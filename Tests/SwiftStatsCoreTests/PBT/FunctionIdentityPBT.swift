@@ -21,7 +21,9 @@ import Testing
 /// exactly the flag to each key in it and changes nothing else (P4.9);
 /// collecting a target's files in any order gives the same resolved
 /// records (P4.10); and appending a uniquely named function changes no
-/// other record (P4.11).
+/// other record (P4.11). A renamed function, matched by `FamilyMatcher`,
+/// pairs by body hash when its body is several stripped lines and never
+/// when it is one, however laid out (P4.12).
 /// Files are decoded as a scan decodes them
 /// (`ParsedFileHarness`) and walked alone, in a test target when a path
 /// component is `Tests`; keys are raw, since the harness doesn't run
