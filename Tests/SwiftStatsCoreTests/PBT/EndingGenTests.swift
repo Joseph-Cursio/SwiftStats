@@ -1,12 +1,3 @@
-//
-//  EndingGenTests.swift
-//  SwiftStatsCoreTests
-//
-//  What P4.8 draws (design §3, D14): the CR LF copy of a file, the hunks
-//  a case lays on its lines and the diff written from them; and, from a
-//  fixed seed, how often P4.8's cases reach each class.
-//
-
 import Foundation
 import PropertyBased
 @testable import SwiftStatsCore
