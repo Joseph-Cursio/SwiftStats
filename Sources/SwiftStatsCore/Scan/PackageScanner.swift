@@ -8,14 +8,9 @@
 //
 
 import Foundation
-import SwiftParser
-import SwiftSyntax
 
 /// Scans a SwiftPM package at the syntax level.
 public struct PackageScanner {
-    /// The UTF-8 byte order mark.
-    private static let byteOrderMark = Array("\u{FEFF}".utf8)
-
     /// Where package descriptions come from.
     let describer: any PackageDescriber
     /// Where the external collectors' tools come from.
@@ -95,25 +90,18 @@ public struct PackageScanner {
         return lhs.message < rhs.message
     }
 
-    /// Reads and parses each target's files, warning about unreadable ones.
+    /// Reads and parses each target's files (`SourceDecoding`), warning
+    /// about unreadable ones.
     private static func parseFiles(of targets: [TargetSummary], root: URL) -> ([[ParsedFile]], [ScanWarning]) {
         var warnings: [ScanWarning] = []
         let parsedByTarget = targets.map { target in
             target.files.compactMap { file -> ParsedFile? in
-                // Decoding drops a UTF-8 byte order mark, as Sitrep's reading
-                // does; the compiler still counts its 3 bytes on line 1.
                 guard let data = try? Data(contentsOf: root.appendingPathComponent(file)),
-                      let source = String(data: data, encoding: .utf8) else {
+                      let parsed = SourceDecoding.parsedFile(data, path: file) else {
                     warnings.append(ScanWarning(file: file, message: "not readable as UTF-8; skipped"))
                     return nil
                 }
-                return ParsedFile(
-                    path: file,
-                    source: source,
-                    tree: Parser.parse(source: source),
-                    hasByteOrderMark: data.starts(with: byteOrderMark),
-                    sha256: ContentHash.sha256(data)
-                )
+                return parsed
             }
         }
         return (parsedByTarget, warnings)
@@ -137,15 +125,13 @@ public struct PackageScanner {
             let testCaseClasses = target.isTest
                 ? TestCaseClassIndex.testCaseClasses(in: parsed.map(\.tree)).union(packageTestCases)
                 : []
-            let typeAccess = TypeAccessIndex(files: parsed.map { ($0.path, $0.tree) })
+            let typeAccess = SourceDecoding.typeAccess(of: parsed)
             for file in parsed {
-                let context = FileContext(
+                let context = SourceDecoding.context(
+                    of: file,
                     module: target.name,
-                    file: file.path,
                     isTestTarget: target.isTest,
                     testCaseClasses: testCaseClasses,
-                    converter: SourceLocationConverter(fileName: file.path, tree: file.tree),
-                    firstLineColumnOffset: file.hasByteOrderMark ? byteOrderMark.count : 0,
                     typeAccess: typeAccess
                 )
                 let functions = FunctionCollector.walked(file.tree, context: context)
