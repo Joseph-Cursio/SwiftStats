@@ -67,17 +67,19 @@ struct SwiftLintAdapterTests {
         defer { package.remove() }
         let tool = try FakeTool.make(outputs: ["0.65.1\n", "[]"], errorText: "", statuses: [0])
         let hold = try FakeTool.hold(tool)
-        defer { try? FileManager.default.removeItem(at: hold) }
         let root = package.root
-        let run = Task.detached { _ = SwiftLintAdapter.run(executable: tool, root: root, targets: []) }
+        let running = ThreadRun { SwiftLintAdapter.run(executable: tool, root: root, targets: []) }
+        defer {
+            try? FileManager.default.removeItem(at: hold)
+            running.wait(within: FakeTool.holdWaitSeconds)
+        }
 
-        let started = try await FakeTool.firstRun(of: tool)
-        let registered = ScratchRegistry.shared.registeredPaths.map(\.path)
+        let seen = await FakeTool.firstRun(of: tool)
         try FileManager.default.removeItem(at: hold)
-        await run.value
+        _ = await running.value
 
         let config = try #require(FakeTool.configPaths(of: tool).last)
-        #expect(started)
+        let registered = try #require(seen, "the fake tool never started").registeredPaths
         #expect(registered.contains(URL(fileURLWithPath: config).deletingLastPathComponent().path))
     }
 
