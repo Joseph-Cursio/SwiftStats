@@ -49,15 +49,27 @@ extension FunctionIdentityPBT {
 
         """
 
-    /// The body lines history reads from `bytes`, the file at `path`,
-    /// decoded and parsed as history does (`HistoryParser.parseAll`), in
-    /// a test target when a component of its path is `Tests`; nil when
-    /// the bytes aren't UTF-8.
-    static func historyLines(_ bytes: [UInt8], path: String) -> BodyLines? {
+    /// The file at `path` as history asks for a version of it, under
+    /// `endingBlob`: in a test target when a component of its path is
+    /// `Tests`.
+    static func endingFile(at path: String) -> WantedFile {
         let isTest = path.split(separator: "/").contains("Tests")
-        let file = WantedFile(blob: endingBlob, path: path, module: ParsedFileHarness.module, isTest: isTest)
-        let parsed = HistoryParser.parseAll([file], contents: [endingBlob: Data(bytes)])
-        return parsed[endingBlob + "\u{0}" + path]?.lines
+        return WantedFile(blob: endingBlob, path: path, module: ParsedFileHarness.module, isTest: isTest)
+    }
+
+    /// The body lines of `file` in `parsed`, what `HistoryParser.parseAll`
+    /// gave for it; nil when it gave nothing, as for bytes that aren't
+    /// UTF-8.
+    static func bodyLines(of file: WantedFile, in parsed: [String: HistoryFile]) -> BodyLines? {
+        parsed[file.blob + "\u{0}" + file.path]?.lines
+    }
+
+    /// The body lines history reads from `bytes`, the file at `path`,
+    /// decoded and parsed as history does (`HistoryParser.parseAll`), for
+    /// the generator's meta-test; nil when the bytes aren't UTF-8.
+    static func historyLines(_ bytes: [UInt8], path: String) -> BodyLines? {
+        let file = endingFile(at: path)
+        return bodyLines(of: file, in: HistoryParser.parseAll([file], contents: [endingBlob: Data(bytes)]))
     }
 
     /// `bytes` as UTF-8 text; empty when they aren't UTF-8.
@@ -115,12 +127,6 @@ extension FunctionIdentityPBT {
         return (classes + (lines.isEmpty ? [] : [withBodyLines])).sorted()
     }
 
-    /// The hunks read from `ending`'s diff, its changed lines ending in LF
-    /// and in CR LF.
-    static func hunks(of ending: EndingCase) -> (lineFeed: [String: [DiffHunk]], crlf: [String: [DiffHunk]]) {
-        (GitOutputPBT.read(ending.diff(.lineFeed)), GitOutputPBT.read(ending.diff(.carriageReturnLineFeed)))
-    }
-
     /// The case of `text` as a corpus file, its diff's hunks placed by
     /// `runs`.
     static func endingCase(_ text: String, runs: [EndingRun]) throws -> (EndingCase, CorpusSource) {
@@ -160,12 +166,24 @@ extension FunctionIdentityPBT {
         let tally = AntecedentTally()
         await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: EndingGen.cases(in: corpus)) { ending in
             PBTTrace.note(ending)
-            guard let plain = Self.historyLines(ending.lineFeed, path: ending.path),
-                  let converted = Self.historyLines(ending.crlf, path: ending.path) else {
+            let file = Self.endingFile(at: ending.path)
+            let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
+            let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
+            guard let plain = Self.bodyLines(of: file, in: stored),
+                  let converted = Self.bodyLines(of: file, in: crlf) else {
                 Issue.record("a corpus file or its CR LF bytes didn't decode as UTF-8: \(ending.path)")
                 return
             }
-            let hunks = Self.hunks(of: ending)
+            let hunks = (
+                lineFeed: GitChanges.hunks(
+                    inDiff: GitChanges.text(of: ending.diff(.lineFeed).data),
+                    packagePath: EndingCase.package
+                ),
+                crlf: GitChanges.hunks(
+                    inDiff: GitChanges.text(of: ending.diff(.carriageReturnLineFeed).data),
+                    packagePath: EndingCase.package
+                )
+            )
             Self.endingLabels(of: ending, source: corpus[ending.fileIndex], lines: plain).forEach(tally.fire)
             if Self.checkEndings(ending, lines: (plain, converted), hunks: hunks) == false {
                 PBTTrace.firstFailure(ending, latch: latch)
@@ -183,9 +201,21 @@ extension FunctionIdentityPBT {
     func crlfKeepsLinesAndHunks() throws {
         let runs = [EndingRun(gap: 1, removed: 1, added: 1), EndingRun(gap: 2, removed: 2, added: 0)]
         let (ending, _) = try Self.endingCase(Self.endingSource, runs: runs)
-        let plain = try #require(Self.historyLines(ending.lineFeed, path: ending.path))
-        let converted = try #require(Self.historyLines(ending.crlf, path: ending.path))
-        let hunks = Self.hunks(of: ending)
+        let file = Self.endingFile(at: ending.path)
+        let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
+        let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
+        let plain = try #require(Self.bodyLines(of: file, in: stored))
+        let converted = try #require(Self.bodyLines(of: file, in: crlf))
+        let hunks = (
+            lineFeed: GitChanges.hunks(
+                inDiff: GitChanges.text(of: ending.diff(.lineFeed).data),
+                packagePath: EndingCase.package
+            ),
+            crlf: GitChanges.hunks(
+                inDiff: GitChanges.text(of: ending.diff(.carriageReturnLineFeed).data),
+                packagePath: EndingCase.package
+            )
+        )
 
         #expect(Self.checkEndings(ending, lines: (plain, converted), hunks: hunks))
         #expect(plain.mapValues(\.count) == ["Lib::func total() -> Int": 3])
@@ -198,9 +228,21 @@ extension FunctionIdentityPBT {
     @Test("U9: a multi-line string literal in CR LF keeps its body lines, though its body hash changes")
     func crlfLiteralKeepsLines() throws {
         let (ending, _) = try Self.endingCase(Self.banner, runs: [EndingRun(gap: 2, removed: 1, added: 1)])
-        let plain = try #require(Self.historyLines(ending.lineFeed, path: ending.path))
-        let converted = try #require(Self.historyLines(ending.crlf, path: ending.path))
-        let hunks = Self.hunks(of: ending)
+        let file = Self.endingFile(at: ending.path)
+        let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
+        let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
+        let plain = try #require(Self.bodyLines(of: file, in: stored))
+        let converted = try #require(Self.bodyLines(of: file, in: crlf))
+        let hunks = (
+            lineFeed: GitChanges.hunks(
+                inDiff: GitChanges.text(of: ending.diff(.lineFeed).data),
+                packagePath: EndingCase.package
+            ),
+            crlf: GitChanges.hunks(
+                inDiff: GitChanges.text(of: ending.diff(.carriageReturnLineFeed).data),
+                packagePath: EndingCase.package
+            )
+        )
         let parse = { (bytes: [UInt8]) in
             HistoryParser.parse(
                 Self.text(of: bytes),
@@ -223,10 +265,19 @@ extension FunctionIdentityPBT {
         let scalarSplit = { (text: String) in
             text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { Substring($0) }
         }
-        let plain = try #require(Self.historyLines(ending.lineFeed, path: ending.path))
-        let converted = try #require(Self.historyLines(ending.crlf, path: ending.path))
-        let hunks = Self.hunks(of: ending)
+        let file = Self.endingFile(at: ending.path)
+        let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
+        let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
+        let plain = try #require(Self.bodyLines(of: file, in: stored))
+        let converted = try #require(Self.bodyLines(of: file, in: crlf))
         let crlfDiff = GitChanges.text(of: ending.diff(.carriageReturnLineFeed).data)
+        let hunks = (
+            lineFeed: GitChanges.hunks(
+                inDiff: GitChanges.text(of: ending.diff(.lineFeed).data),
+                packagePath: EndingCase.package
+            ),
+            crlf: GitChanges.hunks(inDiff: crlfDiff, packagePath: EndingCase.package)
+        )
 
         #expect(Self.historyLines(crlfText, split: scalarSplit) == converted)
         #expect(Self.checkEndings(ending, lines: (plain, converted), hunks: hunks))

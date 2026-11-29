@@ -158,7 +158,9 @@ extension FunctionIdentityPBT {
         }
     }
 
-    /// The facts of `file`, computed as P4.2's body computes them.
+    /// The facts of `file`, computed as P4.2's body computes them, for its
+    /// examples (the property's body calls the collector itself, design
+    /// D3).
     static func collectedLines(of file: ParsedFile) -> CollectedFile {
         let context = context(of: file)
         let records = FunctionCollector.collect(file.tree, context: context)
@@ -235,7 +237,16 @@ extension FunctionIdentityPBT {
                 Issue.record("a corpus file or its edited bytes didn't decode as UTF-8: \(trivia.path)")
                 return
             }
-            let facts = files.map(Self.collectedLines(of:))
+            let facts = files.map { file in
+                let context = Self.context(of: file)
+                let records = FunctionCollector.collect(file.tree, context: context)
+                return CollectedFile(
+                    records: records,
+                    resolution: KeyCollisions.resolve(records),
+                    statementLines: FunctionCollector.topLevelLines(in: file.tree, converter: context.converter),
+                    statementSpans: Self.statementSpans(in: file.tree, converter: context.converter)
+                )
+            }
             Self.lineLabels(of: trivia, in: source, records: facts[0].records, statementLines: facts[0].statementLines)
                 .forEach(tally.fire)
             if Self.checkLines(Self.shift(of: trivia, in: source), before: facts[0], after: facts[1]) == false {

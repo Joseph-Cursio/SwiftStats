@@ -136,22 +136,6 @@ struct FunctionIdentityPBT {
         return max(1, runs / files + (runs.isMultiple(of: files) ? 0 : 1))
     }
 
-    /// Whether collecting `trivia`'s edited bytes gives the records of
-    /// `source`, its file (`checkTrivia`); fires `tally` with the case's
-    /// classes. Records an issue for each law that fails, and when the
-    /// bytes don't decode.
-    static func checkEdits(_ trivia: TriviaCase, of source: CorpusSource, tally: AntecedentTally) -> Bool {
-        guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
-              let edited = ParsedFileHarness.decoded(Data(trivia.edited), path: source.path) else {
-            Issue.record("a corpus file or its edited bytes didn't decode as UTF-8: \(trivia.path)")
-            return false
-        }
-        let before = FunctionCollector.collect(original.tree, context: context(of: original))
-        let after = FunctionCollector.collect(edited.tree, context: context(of: edited))
-        triviaLabels(of: trivia, records: before).forEach(tally.fire)
-        return checkTrivia(before: before, after: after)
-    }
-
     /// `record` with `bodyHash` and `range` instead of its own, as a
     /// planted defect gives it.
     static func copy(of record: FunctionRecord, bodyHash: String, range: SourceSpan) -> FunctionRecord {
@@ -205,7 +189,16 @@ struct FunctionIdentityPBT {
         let tally = AntecedentTally()
         await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: TriviaEditGen.cases(in: corpus)) { trivia in
             PBTTrace.note(trivia)
-            if Self.checkEdits(trivia, of: corpus[trivia.fileIndex], tally: tally) == false {
+            let source = corpus[trivia.fileIndex]
+            guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
+                  let edited = ParsedFileHarness.decoded(Data(trivia.edited), path: source.path) else {
+                Issue.record("a corpus file or its edited bytes didn't decode as UTF-8: \(trivia.path)")
+                return
+            }
+            let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
+            let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
+            Self.triviaLabels(of: trivia, records: before).forEach(tally.fire)
+            if Self.checkTrivia(before: before, after: after) == false {
                 PBTTrace.firstFailure(trivia, latch: latch)
             }
         }
@@ -243,7 +236,15 @@ struct FunctionIdentityPBT {
                 let drawn = TriviaEditGen.rotated(edits, by: index)
                 let trivia = TriviaCase(source: source, fileIndex: index, drawn: drawn)
                 PBTTrace.note(trivia)
-                guard Self.checkEdits(trivia, of: source, tally: tally) else {
+                guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
+                      let edited = ParsedFileHarness.decoded(Data(trivia.edited), path: source.path) else {
+                    Issue.record("a corpus file or its edited bytes didn't decode as UTF-8: \(trivia.path)")
+                    return
+                }
+                let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
+                let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
+                Self.triviaLabels(of: trivia, records: before).forEach(tally.fire)
+                guard Self.checkTrivia(before: before, after: after) else {
                     PBTTrace.firstFailure(trivia, latch: latch)
                     return
                 }
