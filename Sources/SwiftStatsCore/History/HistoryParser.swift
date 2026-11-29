@@ -49,8 +49,9 @@ enum HistoryParser {
 
     /// The line hashes of each record of `records` whose body has at least
     /// `minimumSimilarLines` of them, by key, its lines read from
-    /// `sourceLines`, the file's lines in order.
-    private static func bodyLines(of records: [FunctionRecord], sourceLines: [Substring]) -> [String: [UInt64]] {
+    /// `sourceLines`, the file's lines in order. Internal so a meta-test
+    /// can feed it lines split another way.
+    static func bodyLines(of records: [FunctionRecord], sourceLines: [Substring]) -> [String: [UInt64]] {
         var lines: [String: [UInt64]] = [:]
         for record in records {
             let hashes = bodyLineHashes(record, sourceLines: sourceLines)

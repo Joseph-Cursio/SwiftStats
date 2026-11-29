@@ -27,6 +27,8 @@ import Testing
 /// among structurally valid records (`RecordGen`, not files) gives unique
 /// keys, points children at their parents' new keys, keeps every key's
 /// matching form and is idempotent (P4.7); where it gives up is pinned.
+/// Converting a file to CR LF changes neither the body lines history
+/// reads from it nor the hunks of a diff of it (P4.8, design B5, B6).
 /// Files are decoded as a scan decodes them
 /// (`ParsedFileHarness`) and walked alone, in a test target when a path
 /// component is `Tests`; keys are raw, since the harness doesn't run
@@ -40,13 +42,14 @@ import Testing
 /// feed a planted defect's records to that check.
 @Suite("Function identity: properties", .tags(.pbt))
 struct FunctionIdentityPBT {
-    /// The base runs of the corpus relations (P4.1, P4.2, P4.4, P4.5, P4.9,
-    /// P4.10, P4.11), and the files the soak's walks visit at the least:
-    /// design D4's 25 for corpus relations, below the engine's 100. Two
-    /// decodes and collects, plus one to three reparses for the edits'
+    /// The base runs of the corpus relations (P4.1, P4.2, P4.4, P4.5, P4.8,
+    /// P4.9, P4.10, P4.11), and the files the soak's walks visit at the
+    /// least: design D4's 25 for corpus relations, below the engine's 100.
+    /// Two decodes and collects, plus one to three reparses for the edits'
     /// filter or the literal's sites and check, cost 6 to 10 ms a run
     /// (measured at step 18), so 25 runs take 0.15 to 0.25 s; P4.10's two
-    /// collects of up to sixteen files cost about the same (step 19).
+    /// collects of up to sixteen files cost about the same (step 19), and
+    /// so do P4.8's two history parses and two diffs read (step 21).
     static let corpusRuns = 25
     /// What P4.1's tally counts when the reparse kept an edit of a file
     /// that has records, the antecedent P4.1 needs: it fires in 82 of
