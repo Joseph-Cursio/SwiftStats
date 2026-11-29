@@ -2,7 +2,8 @@ import Foundation
 @testable import SwiftStatsCore
 import Testing
 
-/// The history collector on repositories built at test time (PRD §7.13).
+/// The history collector on repositories built at test time, and the body
+/// lines its parser hashes for similar-body matching (PRD §7.13).
 @Suite("History")
 struct HistoryTests {
     @Test("changes are counted per commit, a pure move isn't a change, and the first commit is the first sighting")
@@ -254,5 +255,34 @@ struct HistoryTests {
 
         #expect(try repository.history() == plain)
         #expect(plain.family("func area()")?.allChanges == 1)
+    }
+
+    @Test("comment-only lines in a body get no line hash, so comments added to a body keep its lines")
+    func commentLinesUnhashed() {
+        let plain = """
+            func total() -> Int {
+                let first = 1
+                let second = 2
+                return first + second
+            }
+
+            """
+        let commented = """
+            func total() -> Int {
+                // note
+                let first = 1
+                /// doc
+                let second = 2
+                    // indented
+                return first + second
+            }
+
+            """
+        let parse = { (source: String) in
+            HistoryParser.parse(source, path: "Sources/Lib/Sum.swift", module: "Lib", isTest: false).lines
+        }
+
+        #expect(parse(plain)["Lib::func total() -> Int"]?.count == 3)
+        #expect(parse(commented) == parse(plain))
     }
 }
