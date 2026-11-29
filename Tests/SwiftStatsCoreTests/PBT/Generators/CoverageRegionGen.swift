@@ -11,7 +11,8 @@
 //  line or so, and of up to `regionGap` lines (assumed: enough for lines
 //  no region touches; design D7 caps gaps at 1,000 lines, and the grid
 //  P2.2 scans grows with every line). P2.3's change raises one region's
-//  count and leaves out one skipped region (`RegionChange`). P2.5's
+//  count and leaves out one skipped region holding no counted region
+//  (`RegionChange`). P2.5's
 //  regions need not nest: their ends come from a few lines and columns,
 //  so ranges repeat, with any kind and count.
 //
@@ -113,7 +114,7 @@ enum CoverageRegionGen {
         .eraseToAny()
 
     /// P2.3's input: well-nested regions, one region's count raised, and
-    /// one skipped region left out.
+    /// one skipped region holding no counted region left out.
     static let change = zip(
         regions,
         Gen<Int>.value(in: 0...largestIndex),

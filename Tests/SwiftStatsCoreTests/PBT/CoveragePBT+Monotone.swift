@@ -4,11 +4,15 @@
 //
 //  P2.3: over the segments `CoverageSegmentBuilder` builds from
 //  well-nested regions, raising one region's count never lowers the count
-//  of a line it leaves mapped, adding a skipped region never adds a mapped
-//  line, and a line no region touches is never mapped. A raise can map or
-//  unmap a line: llvm's builder leaves out a segment that repeats the
-//  count before it, and whether a line's first segment starts a skipped
-//  region can turn on that (`raiseMovesTheFirstSegment` pins it).
+//  of a line it leaves mapped, adding a skipped region that holds no
+//  counted region never adds a mapped line, and a line no region touches
+//  is never mapped. A raise can map or unmap a line: llvm's builder leaves
+//  out a segment that repeats the count before it, and whether a line's
+//  first segment starts a skipped region can turn on that
+//  (`raiseMovesTheFirstSegment` pins it). A skipped region holding a
+//  counted one resumes without a count where that one ends before it,
+//  which can keep a later skipped region from starting a line
+//  (`skippedRegionHoldingAnother` pins it).
 //
 
 import PropertyBased
@@ -96,8 +100,9 @@ extension CoveragePBT {
     // MARK: P2.3
 
     /// Invariant: raising one region's count never lowers the count of a
-    /// line it leaves mapped; adding a skipped region never adds a mapped
-    /// line; a line no region touches is unmapped.
+    /// line it leaves mapped; adding a skipped region that holds no counted
+    /// region never adds a mapped line; a line no region touches is
+    /// unmapped.
     /// Why it holds: `CoverageLineIterator`'s header (a line is mapped by
     /// counted segments wrapping into it or regions starting on it, never
     /// by a count's size; its count is the largest of those; a skipped
@@ -111,7 +116,13 @@ extension CoveragePBT {
     /// the regions so. A raise may map or unmap a line (llvm leaves out a
     /// segment repeating the count before it, which can decide whether a
     /// line's first segment starts a skipped region; pinned by an example),
-    /// so the law compares only lines mapped both before and after.
+    /// so the law compares only lines mapped both before and after. The
+    /// skipped region left out holds no counted region, as no llvm frontend
+    /// emits one that does: where a counted region ends inside it, llvm's
+    /// builder resumes the skipped region without a count or an entry, so a
+    /// skipped region starting later on that line no longer starts it, and
+    /// a count wrapping into the line can map it only with the holding
+    /// region (pinned by an example).
     /// Oracle: metamorphic; planted defects: the builder's uncounted
     /// segment after a top-level region dropped, a raise lowering a line, a
     /// skipped region mapping a line it holds, and a line between regions
@@ -119,8 +130,8 @@ extension CoveragePBT {
     /// Tier: Strict (stop-ship).
     @Test(
         """
-        raising a count never lowers a line it leaves mapped, adding a skipped region maps no line, and a line no \
-        region touches stays unmapped
+        raising a count never lowers a line it leaves mapped, adding a skipped region that holds no counted region \
+        maps no line, and a line no region touches stays unmapped
         """,
         .timeLimit(PBTBudget.timeLimit)
     )
@@ -206,6 +217,28 @@ extension CoveragePBT {
         #expect(leveled.isEmpty)
         #expect(raised.map(Self.shown) == ["2:3"])
         #expect(Self.checkMonotone(regions, base: base, raised: leveled, withoutSkipped: base))
+    }
+
+    @Test("""
+        a skipped region holding another resumes without a count where the inner one ends, so a skipped region \
+        starting later on that line no longer starts it and the line stays mapped, as llvm's builder does
+        """)
+    func skippedRegionHoldingAnother() {
+        // A pin of llvm's behaviour outside P2.3's domain for the holding
+        // region; leaving out the later one is inside it.
+        let enclosing = Self.region((1, 1), (5, 3), 0, kind: CoverageRegion.gapKind)
+        let holding = Self.region((3, 2), (5, 3), 0, kind: CoverageRegion.skippedKind)
+        let inner = Self.region((3, 2), (4, 2), 0, kind: CoverageRegion.gapKind)
+        let later = Self.region((4, 3), (5, 3), 0, kind: CoverageRegion.skippedKind)
+
+        let all = [enclosing, holding, inner, later]
+        let held = CoverageLineIterator.lines(of: CoverageSegmentBuilder.segments(of: all))
+        let alone = CoverageLineIterator.lines(of: CoverageSegmentBuilder.segments(of: [enclosing, inner, later]))
+        let withoutLater = CoverageLineIterator.lines(of: CoverageSegmentBuilder.segments(of: Array(all.dropLast())))
+
+        #expect(held.map(Self.shown) == ["2:0", "3:0", "4:0"])
+        #expect(alone.map(Self.shown) == ["2:0", "3:0"])
+        #expect(Self.checkMonotone(all, base: held, raised: held, withoutSkipped: withoutLater))
     }
 
     @Test("a planted defect's lines fail P2.3's law")
