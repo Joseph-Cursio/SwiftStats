@@ -1,0 +1,222 @@
+//
+//  LiteralEditGen.swift
+//  SwiftStatsCoreTests
+//
+//  One literal of a real file changed, for P4.5, the negative control of
+//  the identity properties (design §3, §4.2): a corpus file, drawn by its
+//  index, and one of its literals. The choice rules (design §3) keep the
+//  literals a change to which must move a body hash and no key: a
+//  literal's innermost syntax is a body expression or statement (it lies
+//  in the body of a function, initialiser, deinitialiser, accessor,
+//  subscript or computed property), outside any signature (a parameter
+//  clause, a default argument, a return clause, a closure's signature, a
+//  generic parameter, argument or `where` clause, as a value-generic
+//  argument is), outside any attribute, and outside any `#if` clause's
+//  condition and `#sourceLocation`. A file-scope statement's literal is
+//  kept too, outside those, and marked: the top-level code record's hash
+//  holds every file-scope statement (a global's initialiser is a
+//  declaration and is refused). A file with no such literal is drawn
+//  again. The change appends a digit `1` to an integer or a float and an
+//  `x` to a segment of a one-line string literal, and swaps `true` and
+//  `false`, so it changes that token's text and nothing else of the parse,
+//  which the generator checks.
+//
+
+import Foundation
+import PropertyBased
+@testable import SwiftStatsCore
+import SwiftSyntax
+
+/// Generators of one literal of a corpus file, changed.
+enum LiteralEditGen {
+    /// The largest literal index drawn, taken modulo a file's count of
+    /// literals the rules allow (assumed: past any fixture file's count,
+    /// so the index falls about evenly over them).
+    static let largestPick = 65_535
+
+    /// What the meta-test and P4.5's tally count for each kind of literal.
+    static let kindLabels: [LiteralSite.Kind: String] = [
+        .boolean: "a Boolean literal", .float: "a float literal", .integer: "an integer literal",
+        .string: "a string literal's segment"
+    ]
+    /// What they count when the literal is on the file's first line.
+    static let firstLine = "a literal on line 1"
+    /// What they count when the literal is in a file-scope statement.
+    static let topLevel = "a literal in a file-scope statement"
+
+    /// A file of `corpus`, which must hold some file with a literal the
+    /// rules allow, and one such literal of it, changed.
+    static func cases(in corpus: [CorpusSource]) -> Generator<LiteralCase, AnySequence<Any>> {
+        zip(Gen<Int>.value(in: corpus.indices), Gen<Int>.value(in: 0...largestPick))
+            .compactMap { index, pick in
+                LiteralCase(source: corpus[index], fileIndex: index, pick: pick)
+            }
+            .eraseToAny()
+    }
+
+    /// The literals of `source` the choice rules allow, in order.
+    static func sites(in source: CorpusSource) -> [LiteralSite] {
+        guard let file = ParsedFileHarness.decoded(source.data, path: source.path) else {
+            return []
+        }
+        return file.tree.tokens(viewMode: .sourceAccurate).compactMap { token in
+            guard let found = change(of: token) else {
+                return nil
+            }
+            let textOffset = token.positionAfterSkippingLeadingTrivia.utf8Offset
+            let isTopLevel = isInFileScopeStatement(textOffset, items: file.tree.statements)
+            guard isAllowed(token, isTopLevel: isTopLevel) else {
+                return nil
+            }
+            let offset = textOffset + source.markLength
+            return LiteralSite(
+                kind: found.kind,
+                offset: offset,
+                text: token.text,
+                replacement: found.replacement,
+                position: source.position(of: offset),
+                isTopLevel: isTopLevel
+            )
+        }
+    }
+
+    /// What `token` changes to and its kind, when it is a literal P4.5
+    /// changes: an integer or a float, a segment of a one-line string
+    /// literal without `#`, or `true` or `false`.
+    static func change(of token: TokenSyntax) -> (kind: LiteralSite.Kind, replacement: String)? {
+        switch token.tokenKind {
+        case .integerLiteral where token.parent?.is(IntegerLiteralExprSyntax.self) == true:
+            return (.integer, token.text + "1")
+
+        case .floatLiteral where token.parent?.is(FloatLiteralExprSyntax.self) == true:
+            return (.float, token.text + "1")
+
+        case .stringSegment:
+            let literal = token.parent?.parent?.parent?.as(StringLiteralExprSyntax.self)
+            guard let literal, literal.openingQuote.tokenKind == .stringQuote, literal.openingPounds == nil else {
+                return nil
+            }
+            return (.string, token.text + "x")
+
+        case .keyword(.true) where token.parent?.is(BooleanLiteralExprSyntax.self) == true:
+            return (.boolean, "false")
+
+        case .keyword(.false) where token.parent?.is(BooleanLiteralExprSyntax.self) == true:
+            return (.boolean, "true")
+
+        default:
+            return nil
+        }
+    }
+
+    /// Whether the choice rules allow `token`, a literal in a file-scope
+    /// statement when `isTopLevel` is set: some body or that statement
+    /// holds it, and no signature, attribute, `#if` condition or
+    /// `#sourceLocation` does.
+    static func isAllowed(_ token: TokenSyntax, isTopLevel: Bool) -> Bool {
+        let offset = token.positionAfterSkippingLeadingTrivia.utf8Offset
+        var inBody = false
+        var node = token.parent
+        while let current = node {
+            if isExcluded(current, offset: offset) {
+                return false
+            }
+            inBody = inBody || isBody(current)
+            node = current.parent
+        }
+        return inBody || isTopLevel
+    }
+
+    /// Whether `node`, an ancestor of the literal at text offset `offset`,
+    /// rules the literal out: a signature, an attribute, `#sourceLocation`,
+    /// or an `#if` clause whose condition holds the literal.
+    static func isExcluded(_ node: Syntax, offset: Int) -> Bool {
+        if let clause = node.as(IfConfigClauseSyntax.self), let condition = clause.condition {
+            return holds(Syntax(condition), offset: offset)
+        }
+        return node.is(AttributeSyntax.self)
+            || node.is(FunctionSignatureSyntax.self)
+            || node.is(FunctionParameterClauseSyntax.self)
+            || node.is(ReturnClauseSyntax.self)
+            || node.is(ClosureSignatureSyntax.self)
+            || node.is(EnumCaseParameterClauseSyntax.self)
+            || node.is(GenericParameterClauseSyntax.self)
+            || node.is(GenericArgumentClauseSyntax.self)
+            || node.is(GenericWhereClauseSyntax.self)
+            || node.is(PoundSourceLocationSyntax.self)
+    }
+
+    /// Whether `node` is a body: the code block of a function, initialiser,
+    /// deinitialiser or accessor, or the getter block of a subscript or a
+    /// computed property.
+    static func isBody(_ node: Syntax) -> Bool {
+        if node.is(CodeBlockSyntax.self), let parent = node.parent {
+            return parent.is(FunctionDeclSyntax.self)
+                || parent.is(InitializerDeclSyntax.self)
+                || parent.is(DeinitializerDeclSyntax.self)
+                || parent.is(AccessorDeclSyntax.self)
+        }
+        if let block = node.as(AccessorBlockSyntax.self), case .getter = block.accessors, let parent = node.parent {
+            return parent.is(SubscriptDeclSyntax.self) || parent.is(PatternBindingSyntax.self)
+        }
+        return false
+    }
+
+    /// Whether the text offset `offset` lies in a file-scope statement of
+    /// `items`: an item that isn't a declaration, looking into the clauses
+    /// of a file-scope `#if`.
+    static func isInFileScopeStatement(_ offset: Int, items: CodeBlockItemListSyntax) -> Bool {
+        guard let item = items.first(where: { holds(Syntax($0), offset: offset) }) else {
+            return false
+        }
+        guard case .decl(let declaration) = item.item else {
+            return true
+        }
+        guard let ifConfig = declaration.as(IfConfigDeclSyntax.self),
+              let clause = ifConfig.clauses.first(where: { holds(Syntax($0), offset: offset) }),
+              case .statements(let nested)? = clause.elements else {
+            return false
+        }
+        return isInFileScopeStatement(offset, items: nested)
+    }
+
+    /// Whether `node`'s text, trivia included, holds the text offset `offset`.
+    static func holds(_ node: Syntax, offset: Int) -> Bool {
+        node.position.utf8Offset <= offset && offset < node.endPosition.utf8Offset
+    }
+
+    /// `source`'s bytes with the literal at `site` changed.
+    static func edited(_ source: CorpusSource, at site: LiteralSite) -> [UInt8] {
+        let end = site.offset + site.text.utf8.count
+        return Array(source.bytes[..<site.offset]) + Array(site.replacement.utf8) + Array(source.bytes[end...])
+    }
+
+    /// Whether `bytes`, `source`'s with the literal at `site` changed,
+    /// parse to `source`'s shape with that one token's text changed: the
+    /// same node kinds, and the same tokens but one, now the replacement.
+    static func changesOnlyItsText(_ bytes: [UInt8], at site: LiteralSite, in source: CorpusSource) -> Bool {
+        guard let file = ParsedFileHarness.decoded(Data(bytes), path: source.path) else {
+            return false
+        }
+        let shape = SyntaxShape(of: file.tree)
+        guard shape.nodes == source.shape.nodes, shape.tokens.count == source.shape.tokens.count else {
+            return false
+        }
+        let changed = zip(shape.tokens, source.shape.tokens).filter { $0 != $1 }
+        return changed.count == 1 && changed.first?.0.text == site.replacement
+    }
+
+    /// The classes `literal` falls in, for P4.5's tally and the meta-test:
+    /// its kind, whether it is on line 1, and whether it is in a file-scope
+    /// statement.
+    static func labels(of literal: LiteralCase) -> [String] {
+        var labels = [kindLabels[literal.site.kind, default: "\(literal.site.kind)"]]
+        if literal.site.position.line == 1 {
+            labels.append(firstLine)
+        }
+        if literal.site.isTopLevel {
+            labels.append(topLevel)
+        }
+        return labels.sorted()
+    }
+}

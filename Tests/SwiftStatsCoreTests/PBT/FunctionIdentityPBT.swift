@@ -1,0 +1,235 @@
+import Foundation
+import PropertyBased
+@testable import SwiftStatsCore
+import Testing
+
+/// Properties of a function's identity under edits that aren't code (PRD
+/// §6.1, design §4.2): trivia-only edits of a real file (whitespace,
+/// comments, blank lines, a re-indent, a byte order mark, CR LF line ends)
+/// change no record's raw key, kind, parent link or body hash, nor the
+/// record count (P4.1); changing one literal in a body or a top-level
+/// statement changes the body hash of exactly the records whose body
+/// holds it, and no key (P4.5, the
+/// negative control, without which a collector that hashed nothing would
+/// pass P4.1); and a byte order mark added to any fixture file keeps every
+/// key and body hash and moves line 1's columns by exactly 3 (P4.3, a walk
+/// over the corpus). Files are decoded as a scan decodes them
+/// (`ParsedFileHarness`) and walked alone, in a test target when a path
+/// component is `Tests`; keys are raw, compared as multisets, since the
+/// harness doesn't run `KeyCollisions`. A CR LF edit across a multi-line
+/// string literal is no trivia edit (its segments change), and its body
+/// hash changes today, as decision U9 keeps (pinned here). The soak
+/// walks P4.1 over every file of SwiftStats' own sources (design D5).
+/// Each property
+/// has its own examples, calling its shared check, and meta-tests that
+/// feed a planted defect's records to that check.
+@Suite("Function identity: properties", .tags(.pbt))
+struct FunctionIdentityPBT {
+    /// The base runs of P4.1 and P4.5, and the files the soak's walks
+    /// visit at the least: design D4's 25 for corpus relations, below the
+    /// engine's 100. Two decodes and collects, plus one to three reparses
+    /// for the edits' filter or the literal's sites and check, cost 6 to
+    /// 10 ms a run (measured at step 18), so 25 runs take 0.15 to 0.25 s.
+    static let corpusRuns = 25
+    /// What P4.1's tally counts when the reparse kept an edit of a file
+    /// that has records, the antecedent P4.1 needs: it fires in 82 of
+    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.82)^25`, about
+    /// 2 * 10^-19, is the chance a run of 25 misses it).
+    static let keptWithRecords = "an edit kept in a file with records"
+
+    /// What identity compares of a record under a trivia edit: its raw key,
+    /// kind, parent link and body hash.
+    static func identity(_ record: FunctionRecord) -> String {
+        "\(record.key) | \(record.kind.rawValue) | parent \(record.parentKey ?? "-") | \(record.bodyHash)"
+    }
+
+    /// The context a corpus file, decoded as `file`, is walked in alone:
+    /// as a test target's file when a component of its path is `Tests`.
+    static func context(of file: ParsedFile) -> FileContext {
+        let isTest = file.path.split(separator: "/").contains("Tests")
+        return ParsedFileHarness.contexts(of: [file], isTestTarget: isTest, testCaseClasses: [])[0]
+    }
+
+    /// `text` as a corpus file at the default path.
+    static func corpusSource(_ text: String) throws -> CorpusSource {
+        try #require(CorpusSource(path: ParsedFileHarness.defaultPath, text: text, byteOrderMark: false))
+    }
+
+    /// Records an issue naming `subject`, in ASCII, for each law in `laws`
+    /// that fails; whether all hold.
+    static func holds(_ laws: [(holds: Bool, law: String)], subject: String) -> Bool {
+        for law in laws where law.holds == false {
+            Issue.record(Comment(rawValue: PBTTrace.ascii("\(subject) fails: it \(law.law)")))
+        }
+        return laws.allSatisfy(\.holds)
+    }
+
+    /// The elements of `first` that `second` lacks, counting repeats, in
+    /// order.
+    static func surplus(_ first: [String], over second: [String]) -> [String] {
+        var counts = Dictionary(second.map { ($0, 1) }, uniquingKeysWith: +)
+        return first.filter { element in
+            guard let count = counts[element], count > 0 else {
+                return true
+            }
+            counts[element] = count - 1
+            return false
+        }
+    }
+
+    /// Whether `after`, the records of a file after trivia-only edits, are
+    /// `before`, its records: as many, with the same raw keys, kinds,
+    /// parent links and body hashes, as multisets. Records an issue for
+    /// each law that fails.
+    static func checkTrivia(before: [FunctionRecord], after: [FunctionRecord]) -> Bool {
+        let old = before.map(identity)
+        let new = after.map(identity)
+        let lost = surplus(old, over: new).joined(separator: "; ")
+        let gained = surplus(new, over: old).joined(separator: "; ")
+        return holds(
+            [
+                (before.count == after.count, "gives \(after.count) records, not \(before.count)"),
+                (lost.isEmpty && gained.isEmpty, "loses [\(lost)] and gains [\(gained)]")
+            ],
+            subject: "collecting the edited file"
+        )
+    }
+
+    /// The classes `trivia`, whose file has `records`, falls in, for P4.1's
+    /// tally: the generator's, and an edit kept in a file with records.
+    static func triviaLabels(of trivia: TriviaCase, records: [FunctionRecord]) -> [String] {
+        let kept = trivia.keptIndices.isEmpty == false && records.isEmpty == false
+        return TriviaEditGen.labels(of: trivia) + (kept ? [keptWithRecords] : [])
+    }
+
+    /// The walks the soak makes over a corpus of `files` files when P4.1
+    /// would draw `runs` cases: each walk visits every file once, and
+    /// there are as many as cover `runs` visits, at least one. So the soak
+    /// visits about as many files as P4.1's runs at its scale, and never
+    /// leaves a file out: a walk of the 720 files of `Sources/` takes
+    /// about 25 s (34 ms a file, measured at step 18's review), so a walk
+    /// per run would take ten minutes at scale 10.
+    static func soakWalks(runs: Int, files: Int) -> Int {
+        guard files > 0 else {
+            return 1
+        }
+        return max(1, runs / files + (runs.isMultiple(of: files) ? 0 : 1))
+    }
+
+    /// Whether collecting `trivia`'s edited bytes gives the records of
+    /// `source`, its file (`checkTrivia`); fires `tally` with the case's
+    /// classes. Records an issue for each law that fails, and when the
+    /// bytes don't decode.
+    static func checkEdits(_ trivia: TriviaCase, of source: CorpusSource, tally: AntecedentTally) -> Bool {
+        guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
+              let edited = ParsedFileHarness.decoded(Data(trivia.edited), path: source.path) else {
+            Issue.record("a corpus file or its edited bytes didn't decode as UTF-8: \(trivia.path)")
+            return false
+        }
+        let before = FunctionCollector.collect(original.tree, context: context(of: original))
+        let after = FunctionCollector.collect(edited.tree, context: context(of: edited))
+        triviaLabels(of: trivia, records: before).forEach(tally.fire)
+        return checkTrivia(before: before, after: after)
+    }
+
+    /// `record` with `bodyHash` and `range` instead of its own, as a
+    /// planted defect gives it.
+    static func copy(of record: FunctionRecord, bodyHash: String, range: SourceSpan) -> FunctionRecord {
+        FunctionRecord(
+            key: record.key,
+            module: record.module,
+            kind: record.kind,
+            name: record.name,
+            accessorKind: record.accessorKind,
+            file: record.file,
+            range: range,
+            strippedLines: record.strippedLines,
+            bodyLines: record.bodyLines,
+            parameterCount: record.parameterCount,
+            isDocumented: record.isDocumented,
+            isAsync: record.isAsync,
+            bodyHash: bodyHash,
+            parentKey: record.parentKey,
+            ifConfig: record.ifConfig,
+            role: record.role,
+            access: record.access
+        )
+    }
+
+    // MARK: P4.1
+
+    /// Invariant: trivia-only edits of a fixture file (whitespace,
+    /// comments, blank lines, a re-indent, a byte order mark, CR LF line
+    /// ends), as many as the reparse keeps, change no record's raw key,
+    /// kind, parent link or body hash, nor the record count.
+    /// Why it holds: PRD §6.1 (keys are built from the declaration's
+    /// tokens and survive reformatting) and §6.6 (the body hash ignores
+    /// comments and whitespace); `BodyHash`'s and `CanonicalText`'s doc
+    /// comments; `SourceDecoding` drops a byte order mark before parsing.
+    /// Why it might not: an edit the reparse refuses (its tokens or node
+    /// kinds changed, as `f\n(x)` or a CR LF inside a multi-line string
+    /// literal do) is no trivia edit and isn't applied; raw keys may repeat
+    /// within a file, so they compare as multisets.
+    /// Oracle: metamorphic (the file before the edits); planted defects:
+    /// the body hash hashing the body's text, trivia included (detected in
+    /// calibration), keys holding the start line and the body hash counting
+    /// lines (meta-test).
+    /// Tier: Strict (stop-ship).
+    @Test(
+        "trivia-only edits of a fixture file change no record's raw key, kind, parent link or body hash, nor the count",
+        .timeLimit(PBTBudget.timeLimit)
+    )
+    func triviaKeepsIdentity() async {
+        let corpus = SourceCorpus.fixtures
+        let latch = FirstFailureLatch()
+        let tally = AntecedentTally()
+        await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: TriviaEditGen.cases(in: corpus)) { trivia in
+            PBTTrace.note(trivia)
+            if Self.checkEdits(trivia, of: corpus[trivia.fileIndex], tally: tally) == false {
+                PBTTrace.firstFailure(trivia, latch: latch)
+            }
+        }
+        tally.report()
+        tally.requireFired([Self.keptWithRecords], unlessFailed: latch, sourceLocation: #_sourceLocation)
+    }
+
+    // MARK: P4.1, soak
+
+    /// Invariant: P4.1's, over every file of SwiftStats' own `Sources/`:
+    /// each run is a walk that edits every file with one drawn list of
+    /// edits, each edit's kind moved along `TriviaEditGen.kinds` by the
+    /// file's index, so every kind lands on about a tenth of the files.
+    /// Why it holds: as P4.1.
+    /// Why it might not: as P4.1; the corpus moves with the sources, so a
+    /// seed replays only on the commit that printed it; the walk stops at
+    /// its first failing file, which the first failing input names (the
+    /// engine's report shows the drawn edits alone); it runs only in a
+    /// long run (design D5), `soakWalks(runs:files:)` times.
+    /// Oracle: metamorphic, as P4.1; planted defect: as P4.1's.
+    /// Tier: Strict (stop-ship), soak only.
+    @Test(
+        "trivia-only edits of every file of SwiftStats' own sources change no record's key, kind, parent or body hash",
+        .tags(.pbt, .soak),
+        .enabled(if: PBTBudget.scale > 1),
+        .timeLimit(PBTBudget.timeLimit)
+    )
+    func ownSourcesKeepIdentity() async {
+        let corpus = SourceCorpus.ownSources
+        let latch = FirstFailureLatch()
+        let tally = AntecedentTally()
+        let walks = Self.soakWalks(runs: PBTBudget.runs(Self.corpusRuns), files: corpus.count)
+        await propertyCheck(count: walks, input: TriviaEditGen.edit.array(of: TriviaEditGen.editCount)) { edits in
+            for (index, source) in corpus.enumerated() {
+                let drawn = TriviaEditGen.rotated(edits, by: index)
+                let trivia = TriviaCase(source: source, fileIndex: index, drawn: drawn)
+                PBTTrace.note(trivia)
+                guard Self.checkEdits(trivia, of: source, tally: tally) else {
+                    PBTTrace.firstFailure(trivia, latch: latch)
+                    return
+                }
+            }
+        }
+        tally.report()
+        tally.requireFired([Self.keptWithRecords], unlessFailed: latch, sourceLocation: #_sourceLocation)
+    }
+}
