@@ -5,12 +5,17 @@
 //  P4.12's input (design §4.2): a function, as decisions, renamed from
 //  `original` to `renamed` between two versions of one file that are
 //  otherwise the same: its body's statements, how the body is laid out,
-//  where the function is declared, and functions beside it that keep
-//  their names. Both versions lay the body out alike, so the record has
-//  the same body lines on both sides, whichever side a matcher reads
-//  them from (B19, decision U7, is still open). The expected outcome is
-//  read from the body's text, not from a record: the body is one
-//  stripped line when every token between its braces is on one line.
+//  where the function is declared, functions beside it that keep their
+//  names, and maybe a twin, a declaration with the same body: a function
+//  or an initialiser, on the old side only, the new side only, both under
+//  one key, or both under two names. Every body with the renamed body's
+//  text is laid out alike on both sides, so each body hash has one body
+//  lines value, whichever side a matcher reads it from (B19, decision U7,
+//  is still open). The expected outcome is read from the body's text and
+//  the twin's decisions, not from a record: the body is one stripped line
+//  when every token between its braces is on one line, and a body hash
+//  pairs only when it is held once on each side among the unmatched,
+//  by one kind (PRD §6.6 rule 4).
 //
 
 import Testing
@@ -39,6 +44,28 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
         case staticMember
     }
 
+    /// Where a twin, a declaration with the renamed function's body, is.
+    enum Twin: Hashable, Sendable, CaseIterable {
+        /// There is none.
+        case absent
+        /// On the old side only: removed.
+        case removed
+        /// On the new side only: added.
+        case added
+        /// On both sides, under one key: matched by key.
+        case kept
+        /// On both sides, under two names: one removed, another added.
+        case swapped
+    }
+
+    /// What a twin is.
+    enum TwinKind: Hashable, Sendable, CaseIterable {
+        /// A function at file scope, of the renamed function's kind.
+        case function
+        /// A struct's initialiser, of another kind.
+        case initializer
+    }
+
     /// The statements a body draws from, simplest first: two of one line,
     /// one over two lines, and a string.
     static let statements = ["print(1)", "_ = [2, 3].count", "_ = 4 +\n        5", "print(\"six\")"]
@@ -49,6 +76,16 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
     static let originalName = "original"
     /// The name after it.
     static let renamedName = "renamed"
+    /// The names a twin function has: on the old side and when kept, then
+    /// on the new side when swapped.
+    static let twinFunctions = ["copy", "duplicate"]
+    /// The names of the structs a twin initialiser is in, likewise.
+    static let twinTypes = ["Copy", "Duplicate"]
+    /// The twin's name on the old side, by where it is: an index into
+    /// `twinFunctions` and `twinTypes`.
+    static let oldTwinNames: [Twin: Int] = [.removed: 0, .kept: 0, .swapped: 0]
+    /// The twin's name on the new side, likewise.
+    static let newTwinNames: [Twin: Int] = [.added: 0, .kept: 0, .swapped: 1]
 
     /// The indices into `statements` of the body's statements, in order.
     let picks: [Int]
@@ -58,6 +95,10 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
     let place: Place
     /// How many functions beside it keep their names.
     let bystanders: Int
+    /// Where its twin is.
+    let twin: Twin
+    /// What its twin is.
+    let twinKind: TwinKind
 
     /// The body's text, braces included.
     var body: String {
@@ -81,37 +122,77 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
         return inner.split(separator: "\n").filter { $0.contains { $0.isWhitespace == false } }.count > 1
     }
 
+    /// Whether the twin holds the body hash among the unmatched families of
+    /// the renamed function's kind on one side or both, so the renamed
+    /// function's hash isn't held once on each side.
+    var twinBlocksPair: Bool {
+        twinKind == .function && [.removed, .added, .swapped].contains(twin)
+    }
+
+    /// Whether the renamed function pairs by body hash: its body is
+    /// several stripped lines and no twin of its kind blocks it.
+    var pairsRenamed: Bool {
+        isMultiLine && twinBlocksPair == false
+    }
+
+    /// Whether the twins pair with each other by body hash: initialisers
+    /// under two names, each the only one of its kind with that hash on
+    /// its side, with a body of several stripped lines.
+    var pairsTwins: Bool {
+        isMultiLine && twinKind == .initializer && twin == .swapped
+    }
+
     /// The file before the rename.
     var oldSource: String {
-        source(named: Self.originalName)
+        source(named: Self.originalName, twin: Self.oldTwinNames[twin])
     }
 
     /// The file after it.
     var newSource: String {
-        source(named: Self.renamedName)
+        source(named: Self.renamedName, twin: Self.newTwinNames[twin])
     }
 
-    /// The layout, the place, the statements and the bystanders.
+    /// The layout, the place, the statements, the bystanders and the twin.
     var testDescription: String {
         let drawn = picks.map { Self.statements[$0].debugDescription }.joined(separator: ", ")
-        return "\(layout) body of [\(drawn)], declared \(place), beside \(bystanders) others"
+        let twinText = twin == .absent ? "" : ", its twin \(twinKind) \(twin)"
+        return "\(layout) body of [\(drawn)], declared \(place), beside \(bystanders) others\(twinText)"
     }
 
-    /// The file with the function named `name`, after its bystanders.
-    func source(named name: String) -> String {
+    /// The file with the function named `name`, after its bystanders, and
+    /// before its twin when `twin` names one (an index into
+    /// `twinFunctions` and `twinTypes`).
+    func source(named name: String, twin: Int?) -> String {
         let others = (0..<bystanders).map { "func keep\($0)() { _ = \(Self.bystanderBase + $0) }\n" }.joined()
+        return others + declaration(named: name) + (twin.map(twinDeclaration(named:)) ?? "")
+    }
+
+    /// The function's declaration, named `name`, where it is placed.
+    func declaration(named name: String) -> String {
         switch place {
         case .file:
-            return others + "func \(name)() \(body)\n"
+            return "func \(name)() \(body)\n"
 
         case .member:
-            return others + "struct Holder {\nfunc \(name)() \(body)\n}\n"
+            return "struct Holder {\nfunc \(name)() \(body)\n}\n"
 
         case .privateFile:
-            return others + "private func \(name)() \(body)\n"
+            return "private func \(name)() \(body)\n"
 
         case .staticMember:
-            return others + "enum Holder {\nstatic func \(name)() \(body)\n}\n"
+            return "enum Holder {\nstatic func \(name)() \(body)\n}\n"
+        }
+    }
+
+    /// The twin's declaration, its name the one at `index` in
+    /// `twinFunctions` or `twinTypes`.
+    func twinDeclaration(named index: Int) -> String {
+        switch twinKind {
+        case .function:
+            return "func \(Self.twinFunctions[index])() \(body)\n"
+
+        case .initializer:
+            return "struct \(Self.twinTypes[index]) {\ninit() \(body)\n}\n"
         }
     }
 }
