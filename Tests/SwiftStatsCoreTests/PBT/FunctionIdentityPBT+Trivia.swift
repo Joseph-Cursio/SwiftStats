@@ -7,10 +7,10 @@
 //  accessors and a subscript; spaces, tabs or block comments before every
 //  token strictly inside a key part of a file whose keys hold `#if`
 //  conditions, extension headers, generic clauses and multi-token types;
-//  the fixture file that starts with a byte
-//  order mark losing it while gaining CR LF line ends and comments; how
-//  many walks the soak makes; and a meta-test that feeds planted
-//  defects' records to the check.
+//  the fixture file that starts with a byte order mark losing it while
+//  gaining CR LF line ends and comments; how many walks the soak makes,
+//  and its time limit; and a meta-test that feeds planted defects'
+//  records to the check.
 //
 
 import Foundation
@@ -160,6 +160,14 @@ extension FunctionIdentityPBT {
         #expect(Self.soakWalks(runs: 2_500, files: 720) == 4)
         #expect(Self.soakWalks(runs: Int.max, files: 720) == Int.max / 720 + 1)
         #expect(Self.soakWalks(runs: 50, files: 0) == 1)
+    }
+
+    @Test("the soak's time limit fits one whole walk at any scale, and grows a minute per unit of scale past it")
+    func soakTimeLimitFitsAWalk() {
+        #expect(Self.soakMinutes(scale: 2) == Self.soakMinimumMinutes)
+        #expect(Self.soakMinutes(scale: Self.soakMinimumMinutes) == Self.soakMinimumMinutes)
+        #expect(Self.soakMinutes(scale: 100) == 100)
+        #expect(Self.soakMinutes(scale: PBTBudget.maximumScale) == PBTBudget.maximumScale)
     }
 
     @Test("a planted defect's records fail P4.1's law")

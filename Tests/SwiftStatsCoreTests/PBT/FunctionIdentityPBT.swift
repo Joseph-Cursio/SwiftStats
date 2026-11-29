@@ -61,6 +61,14 @@ struct FunctionIdentityPBT {
     /// rare to require in 25 runs (D14 would need 59), so it is counted
     /// and printed only, and `keyPartsKeepIdentity` carries it.
     static let keptWithRecords = "an edit kept in a file with records"
+    /// The fewest minutes the soak may take: one whole walk of the 720 files
+    /// of `Sources/` must fit, whatever the scale, since its work doesn't
+    /// grow with the scale below 29 (`soakWalks(runs:files:)`). A walk took
+    /// 33 to 35 s unloaded (step 18's review), 70 s at a load average of
+    /// 85, and 228 to 265 s at 90 to 100 on 8 cores (review of PR 4), past
+    /// the 2 minutes `PBTBudget.timeLimit` gives at scale 2; 10 minutes is
+    /// over twice the slowest walk seen.
+    static let soakMinimumMinutes = 10
 
     /// What identity compares of a record under a trivia edit: its raw key,
     /// kind, parent link and body hash.
@@ -125,6 +133,12 @@ struct FunctionIdentityPBT {
     static func triviaLabels(of trivia: TriviaCase, records: [FunctionRecord]) -> [String] {
         let kept = trivia.keptIndices.isEmpty == false && records.isEmpty == false
         return TriviaEditGen.labels(of: trivia) + (kept ? [keptWithRecords] : [])
+    }
+
+    /// The soak's time limit, in minutes, at `scale`: a minute per unit of
+    /// scale, as every property's, and never under `soakMinimumMinutes`.
+    static func soakMinutes(scale: Int) -> Int {
+        max(soakMinimumMinutes, scale)
     }
 
     /// The walks the soak makes over a corpus of `files` files when P4.1
@@ -232,14 +246,15 @@ struct FunctionIdentityPBT {
     /// seed replays only on the commit that printed it; the walk stops at
     /// its first failing file, which the first failing input names (the
     /// engine's report shows the drawn edits alone); it runs only in a
-    /// long run (design D5), `soakWalks(runs:files:)` times.
+    /// long run (design D5), `soakWalks(runs:files:)` times, with its own
+    /// time limit (`soakMinutes(scale:)`), since one walk is its least work.
     /// Oracle: metamorphic, as P4.1; planted defect: as P4.1's.
     /// Tier: Strict (stop-ship), soak only.
     @Test(
         "trivia-only edits of every file of SwiftStats' own sources change no record's key, kind, parent or body hash",
         .tags(.pbt, .soak),
         .enabled(if: PBTBudget.scale > 1),
-        .timeLimit(PBTBudget.timeLimit)
+        .timeLimit(.minutes(Self.soakMinutes(scale: PBTBudget.scale)))
     )
     func ownSourcesKeepIdentity() async {
         let corpus = SourceCorpus.ownSources
