@@ -52,7 +52,9 @@ enum KeyCollisions {
 
     /// The location suffix that tells `index` apart from the other members:
     /// the file, then `:line` if another member shares the file, then
-    /// `:column` if another shares the line too.
+    /// `:column` if another shares the line too. A key that already names
+    /// a file (a file-scoped one, or one nested under it) gets the location
+    /// alone, at its end; `KeyForm`'s matching forms drop it there.
     private static func suffix(
         for index: Int,
         among members: [Int],

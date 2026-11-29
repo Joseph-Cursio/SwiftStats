@@ -236,6 +236,21 @@ struct FamilyMatchingTests {
         #expect(KeyForm.withoutOrdinals("Lib::func a #b") == "Lib::func a #b")
     }
 
+    @Test("B11: key forms drop a collision location at the end of a segment nested under a file part")
+    func nestedLocationForms() {
+        let key = "Lib::func f() @ Sources/A.swift / func g() #2:12:4 / func h():7"
+
+        #expect(KeyForm.withoutFile(key, file: "Sources/A.swift") == "Lib::func f() / func g() #2 / func h()")
+        #expect(KeyForm.withoutOrdinals(KeyForm.withoutFile(key, file: "Sources/A.swift"))
+            == "Lib::func f() / func g() / func h()")
+        let replaced = KeyForm.replacingFileSegments(in: key, file: "Sources/A.swift", with: " @ B")
+        #expect(replaced == "Lib::func f() @ B / func g() #2 / func h()")
+        // Only a location after the file part is a collision's: elsewhere,
+        // and in another file's key, the text stays.
+        #expect(KeyForm.withoutFile("Lib::func g():3", file: "Sources/A.swift") == "Lib::func g():3")
+        #expect(KeyForm.withoutFile(key, file: "Sources/B.swift") == key)
+    }
+
     @Test("each metric has a fixed direction")
     func directions() {
         #expect(MetricDirection.of("cognitive.p90") == .lowerIsBetter)
