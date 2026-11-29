@@ -34,14 +34,7 @@ enum HistoryParser {
             firstLineColumnOffset: 0
         )
         let records = KeyCollisions.resolve(FunctionCollector.collect(tree, context: context)).records
-        let fileLines = sourceLines(of: source)
-        var lines: [String: [UInt64]] = [:]
-        for record in records {
-            let hashes = bodyLineHashes(record, sourceLines: fileLines)
-            if hashes.count >= minimumSimilarLines {
-                lines[record.key] = hashes
-            }
-        }
+        let lines = bodyLines(of: records, sourceLines: sourceLines(of: source))
         return HistoryFile(rows: records.map { FunctionRow($0, snapshotId: 0) }, lines: lines)
     }
 
@@ -52,6 +45,20 @@ enum HistoryParser {
     /// its CR, which is whitespace, so it hashes as its LF copy.
     private static func sourceLines(of source: String) -> [Substring] {
         source.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { Substring($0) }
+    }
+
+    /// The line hashes of each record of `records` whose body has at least
+    /// `minimumSimilarLines` of them, by key, its lines read from
+    /// `sourceLines`, the file's lines in order.
+    private static func bodyLines(of records: [FunctionRecord], sourceLines: [Substring]) -> [String: [UInt64]] {
+        var lines: [String: [UInt64]] = [:]
+        for record in records {
+            let hashes = bodyLineHashes(record, sourceLines: sourceLines)
+            if hashes.count >= minimumSimilarLines {
+                lines[record.key] = hashes
+            }
+        }
+        return lines
     }
 
     /// The record's inner lines (its first and last lines aside), trimmed,
