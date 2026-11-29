@@ -34,15 +34,24 @@ enum HistoryParser {
             firstLineColumnOffset: 0
         )
         let records = KeyCollisions.resolve(FunctionCollector.collect(tree, context: context)).records
-        let sourceLines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        let fileLines = sourceLines(of: source)
         var lines: [String: [UInt64]] = [:]
         for record in records {
-            let hashes = bodyLineHashes(record, sourceLines: sourceLines)
+            let hashes = bodyLineHashes(record, sourceLines: fileLines)
             if hashes.count >= minimumSimilarLines {
                 lines[record.key] = hashes
             }
         }
         return HistoryFile(rows: records.map { FunctionRow($0, snapshotId: 0) }, lines: lines)
+    }
+
+    /// The lines of `source`, each ended by an LF scalar, as git ends a
+    /// CRLF file's lines too: a CR LF pair is one `Character`, so splitting
+    /// on `Character("\n")` would leave a CRLF file one line long, and its
+    /// bodies no line hashes (design B6, decision U9). A CRLF line keeps
+    /// its CR, which is whitespace, so it hashes as its LF copy.
+    private static func sourceLines(of source: String) -> [Substring] {
+        source.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { Substring($0) }
     }
 
     /// The record's inner lines (its first and last lines aside), trimmed,
