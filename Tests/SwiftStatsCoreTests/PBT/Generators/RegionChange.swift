@@ -12,7 +12,18 @@
 //  (an entry with no count), and one before another region an entry with
 //  the enclosing count, so a region added after it can map its line
 //  (`CoveragePBT.emptyRegionComingLast` pins that); P2.2 covers empty
-//  regions. A failure report shows the regions and both changes.
+//  regions. The skipped region left out holds no counted region (code,
+//  expansion or gap): where one ends before the skipped region holding
+//  it does, llvm's builder resumes that skipped region with a segment
+//  that has no count and enters no region, so a skipped region starting
+//  later on that line no longer starts it, and a count wrapping into the
+//  line can map it only while the holding region is there
+//  (`CoveragePBT.skippedRegionHoldingAnother` pins that). llvm frontends
+//  put no counted region in a skipped one: swiftc's cover inactive `#if`
+//  clauses and directive lines, and nest one in another only for an
+//  unparsed `#if` in an inactive clause; clang's cover inactive
+//  preprocessor blocks, comments and blank lines (not checked against
+//  clang's source). A failure report shows the regions and both changes.
 //
 
 @testable import SwiftStatsCore
@@ -26,8 +37,8 @@ struct RegionChange: Sendable, CustomTestStringConvertible {
     let raisedIndex: Int
     /// What the raise adds; nil when it saturates.
     let raise: Int64?
-    /// The index of the skipped region left out, modulo the skipped
-    /// regions' count.
+    /// The index of the skipped region left out, modulo the count of the
+    /// skipped regions holding no counted region.
     let removedIndex: Int
 
     /// The regions, empty ones left out.
@@ -54,9 +65,15 @@ struct RegionChange: Sendable, CustomTestStringConvertible {
         return regions
     }
 
-    /// The index of the skipped region left out; nil when there is none.
+    /// The index of the skipped region left out, among those holding no
+    /// counted region; nil when there is none.
     var removed: Int? {
-        let skipped = regions.indices.filter { regions[$0].isSkipped }
+        let drawn = regions
+        let skipped = drawn.indices.filter { index in
+            drawn[index].isSkipped && drawn.contains { other in
+                other.isSkipped == false && Self.holds(drawn[index], other)
+            } == false
+        }
         return skipped.isEmpty ? nil : skipped[removedIndex % skipped.count]
     }
 
@@ -77,5 +94,11 @@ struct RegionChange: Sendable, CustomTestStringConvertible {
         let shown = regions.map(RegionListDraft.shown).joined(separator: ", ")
         return "\(regions.count) regions: " + shown + "; "
             + [raising ?? "nothing raised", leaving ?? "no skipped region"].joined(separator: ", ")
+    }
+
+    /// Whether `outer` holds `inner`: `inner` lies within it and is not
+    /// the same range.
+    private static func holds(_ outer: CoverageRegion, _ inner: CoverageRegion) -> Bool {
+        outer.start <= inner.start && inner.end <= outer.end && (outer.start, outer.end) != (inner.start, inner.end)
     }
 }

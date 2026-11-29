@@ -159,8 +159,8 @@ struct CoverageGenTests {
             "a line no region touches between regions": 87,
             "a raise to saturation": 214,
             "a raised count raising a line's": 401,
-            "a skipped region hiding a line": 128,
-            "a skipped region left out": 377
+            "a skipped region hiding a line": 118,
+            "a skipped region left out": 276
         ])
     }
 
