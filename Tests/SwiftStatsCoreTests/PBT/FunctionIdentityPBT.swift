@@ -13,10 +13,15 @@ import Testing
 /// negative control, without which a collector that hashed nothing would
 /// pass P4.1); and a byte order mark added to any fixture file keeps every
 /// key and body hash and moves line 1's columns by exactly 3 (P4.3, a walk
-/// over the corpus). Files are decoded as a scan decodes them
+/// over the corpus). Structural edits keep identity too: blank lines
+/// inserted above a line move every start and end below it down by as
+/// many lines and change no key (P4.2), and a trailing comma added or
+/// removed before `)`, `]` or `>` changes no key or body hash (P4.4).
+/// Files are decoded as a scan decodes them
 /// (`ParsedFileHarness`) and walked alone, in a test target when a path
-/// component is `Tests`; keys are raw, compared as multisets, since the
-/// harness doesn't run `KeyCollisions`. A CR LF edit across a multi-line
+/// component is `Tests`; keys are raw, since the harness doesn't run
+/// `KeyCollisions` (P4.1 compares them as multisets; P4.2 also compares
+/// the resolved keys, in their matching form). A CR LF edit across a multi-line
 /// string literal is no trivia edit (its segments change), and its body
 /// hash changes today, as decision U9 keeps (pinned here). The soak
 /// walks P4.1 over every file of SwiftStats' own sources (design D5).
@@ -25,9 +30,9 @@ import Testing
 /// feed a planted defect's records to that check.
 @Suite("Function identity: properties", .tags(.pbt))
 struct FunctionIdentityPBT {
-    /// The base runs of P4.1 and P4.5, and the files the soak's walks
-    /// visit at the least: design D4's 25 for corpus relations, below the
-    /// engine's 100. Two decodes and collects, plus one to three reparses
+    /// The base runs of the corpus relations (P4.1, P4.2, P4.4, P4.5), and
+    /// the files the soak's walks visit at the least: design D4's 25 for
+    /// corpus relations, below the engine's 100. Two decodes and collects, plus one to three reparses
     /// for the edits' filter or the literal's sites and check, cost 6 to
     /// 10 ms a run (measured at step 18), so 25 runs take 0.15 to 0.25 s.
     static let corpusRuns = 25
