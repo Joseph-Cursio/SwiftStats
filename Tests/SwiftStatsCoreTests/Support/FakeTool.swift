@@ -1,12 +1,19 @@
 import Foundation
+@testable import SwiftStatsCore
 
 /// An executable shell script standing in for an external tool, so adapter
 /// tests don't depend on what is installed.
 enum FakeTool {
+    /// What a held fake tool's first run found registered.
+    struct FirstRun: Sendable {
+        /// The folders registered with `ScratchRegistry`, as paths.
+        let registeredPaths: [String]
+    }
+
     /// The longest a test waits for a held fake tool to start, in seconds.
-    static let holdWaitSeconds = 10
-    /// How often it looks whether the tool has started, in milliseconds.
-    static let pollMilliseconds = 10
+    static let holdWaitSeconds: TimeInterval = 60
+    /// How often it looks whether the tool has started, in seconds.
+    static let pollSeconds: TimeInterval = 0.01
 
     /// A new script that, on its run with 0-based index `n`, prints
     /// `outputs[n]`, writes `errorText` to stderr and exits with
@@ -173,17 +180,23 @@ enum FakeTool {
         return hold
     }
 
-    /// Waits until the fake tool at `tool` has logged a run, polling for up
-    /// to `holdWaitSeconds`; whether it has.
-    static func firstRun(of tool: URL) async throws -> Bool {
-        let deadline = ContinuousClock.now + .seconds(holdWaitSeconds)
-        while arguments(of: tool).isEmpty {
-            guard ContinuousClock.now < deadline else {
-                return false
+    /// The folders registered with `ScratchRegistry` once the held fake
+    /// tool at `tool` has logged its first run; nil when it hasn't within
+    /// `holdWaitSeconds`. The wait and the read happen on a thread of their
+    /// own (`ThreadRun`), not on the cooperative pool, where a busy suite
+    /// can hold a test back past any deadline; the tool should be run on a
+    /// thread of its own too.
+    static func firstRun(of tool: URL) async -> FirstRun? {
+        await ThreadRun { () -> FirstRun? in
+            let deadline = Date().addingTimeInterval(holdWaitSeconds)
+            while arguments(of: tool).isEmpty {
+                guard Date() < deadline else {
+                    return nil
+                }
+                Thread.sleep(forTimeInterval: pollSeconds)
             }
-            try await Task.sleep(for: .milliseconds(pollMilliseconds))
-        }
-        return true
+            return FirstRun(registeredPaths: ScratchRegistry.shared.registeredPaths.map(\.path))
+        }.value
     }
 
     /// The paths each run of the fake tool at `tool` was given after
