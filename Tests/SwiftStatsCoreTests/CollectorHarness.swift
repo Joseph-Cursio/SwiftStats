@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 @testable import SwiftStatsCore
 import SwiftSyntax
@@ -38,6 +39,30 @@ enum CollectorHarness {
             firstLineColumnOffset: 0
         )
         return FunctionCollector.collect(tree, context: context)
+    }
+
+    /// A collector that has walked a production file at the default path,
+    /// for what it notes beside its records (`selectors`).
+    static func walked(_ source: String) -> FunctionCollector {
+        let tree = Parser.parse(source: source)
+        let context = FileContext(
+            module: "Lib",
+            file: defaultFile,
+            isTestTarget: false,
+            testCaseClasses: [],
+            converter: SourceLocationConverter(fileName: defaultFile, tree: tree),
+            firstLineColumnOffset: 0
+        )
+        return FunctionCollector.walked(tree, context: context)
+    }
+
+    /// Records of `files`, each a path and its source, collected as the
+    /// files of one library target of module `Lib`, in order: as a scan
+    /// collects them, sharing one type access index.
+    static func collect(files: [(path: String, source: String)]) -> [FunctionRecord] {
+        let parsed = files.compactMap { ParsedFileHarness.decoded(Data($0.source.utf8), path: $0.path) }
+        let contexts = ParsedFileHarness.contexts(of: parsed)
+        return zip(parsed, contexts).flatMap { FunctionCollector.collect($0.tree, context: $1) }
     }
 
     /// Type records of a production file at the default path.

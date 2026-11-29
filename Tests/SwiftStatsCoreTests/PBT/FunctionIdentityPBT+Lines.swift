@@ -24,20 +24,35 @@ import Testing
 
 /// P4.2: blank lines inserted above a line.
 extension FunctionIdentityPBT {
+    /// P4.2's base runs: 75, past D4's 25 for corpus relations, so each
+    /// class it requires is met (design D14). The rarest, a file with
+    /// top-level statements and a top-level statement moved down, fire in
+    /// 18 of `StructuralGenTests`'s 100 cases: `(1 - 0.18)^75`, about
+    /// 3 * 10^-7, is the chance a run of 75 misses one, where 25 runs would
+    /// miss it with about 7 * 10^-3. A run costs about 6 ms (step 18), so
+    /// 75 take about 0.45 s.
+    static let blankLineRuns = 75
     /// What P4.2's tally counts when a record starts on or below the blank
-    /// lines, the antecedent P4.2 needs: it fires in 68 of
-    /// `StructuralGenTests`'s 100 cases (design D14: `(1 - 0.68)^25`, about
-    /// 4 * 10^-13, is the chance a run of 25 misses it).
+    /// lines, the antecedent P4.2 needs: it fires in 56 of
+    /// `StructuralGenTests`'s 100 cases (design D14: `(1 - 0.56)^75`, about
+    /// 2 * 10^-27, is the chance a run of 75 misses it).
     static let recordMoved = "a record moved down"
     /// What it counts when a record starts above the blank lines and ends
-    /// on or below them, so its end moves and its start doesn't: in 32 of
-    /// the 100 cases, too rare to require in a run of 25 (design D14
-    /// would need 36 runs), so it is counted and printed only.
+    /// on or below them, so its end moves and its start doesn't: in 22 of
+    /// the 100 cases (`(1 - 0.22)^75`, about 8 * 10^-9).
     static let recordStretched = "a record stretched"
     /// What it counts when a record starts above the blank lines.
     static let recordInPlace = "a record left in place"
-    /// What it counts when a top-level statement moves.
+    /// What it counts when a top-level statement moves: in 18 of the 100
+    /// cases.
     static let statementMoved = "a top-level statement moved down"
+    /// What it counts when the file has top-level statements, whose lines
+    /// P4.2's statement clause compares: in 18 of the 100 cases.
+    static let statementFile = "a file with top-level statements"
+    /// What it counts when a record ends on the line right above the blank
+    /// lines, so its end stays where it is though the next line moves: in
+    /// 20 of the 100 cases.
+    static let recordEndAbove = "a record ending right above the blank lines"
 
     /// Two members of one type, in two extensions, whose keys collide,
     /// beside top-level statements.
@@ -141,7 +156,9 @@ extension FunctionIdentityPBT {
             (starts.contains { $0 >= shift.line }, recordMoved),
             (stretched, recordStretched),
             (starts.contains { $0 < shift.line }, recordInPlace),
-            (statementLines.contains { $0 >= shift.line }, statementMoved)
+            (statementLines.contains { $0 >= shift.line }, statementMoved),
+            (statementLines.isEmpty == false, statementFile),
+            (records.contains { $0.range.end.line == shift.line - 1 }, recordEndAbove)
         ]
         labels += classes.filter(\.0).map(\.1)
         return labels.sorted()
@@ -217,7 +234,9 @@ extension FunctionIdentityPBT {
     /// defects: a record's end line worked out from its start and its
     /// stripped lines (detected in calibration), keys holding the start
     /// line, ends left in place, statement lines left in place
-    /// (meta-test).
+    /// (meta-test); SwiftMutator's end one character late, line 1's mark
+    /// left out of its columns, and the statement lines dropped, which the
+    /// generator's places reach (calibration).
     /// Tier: Strict (stop-ship).
     @Test(
         "blank lines above a line move every start and end below it down, keep columns, and change no key",
@@ -227,7 +246,8 @@ extension FunctionIdentityPBT {
         let corpus = SourceCorpus.fixtures
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
-        await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: BlankLinesGen.cases(in: corpus)) { trivia in
+        let cases = BlankLinesGen.cases(in: corpus)
+        await propertyCheck(count: PBTBudget.runs(Self.blankLineRuns), input: cases) { trivia in
             PBTTrace.note(trivia)
             let source = corpus[trivia.fileIndex]
             let files = [source.data, Data(trivia.edited)].compactMap { bytes in
@@ -254,7 +274,14 @@ extension FunctionIdentityPBT {
             }
         }
         tally.report()
-        tally.requireFired([Self.recordMoved], unlessFailed: latch, sourceLocation: #_sourceLocation)
+        tally.requireFired(
+            [
+                Self.recordMoved, Self.recordStretched, Self.statementMoved, Self.statementFile,
+                Self.recordEndAbove, BlankLinesGen.aboveMarkedLine
+            ],
+            unlessFailed: latch,
+            sourceLocation: #_sourceLocation
+        )
     }
 
     @Test("blank lines inside an initialiser's body stretch it, move the records below, and leave those above")

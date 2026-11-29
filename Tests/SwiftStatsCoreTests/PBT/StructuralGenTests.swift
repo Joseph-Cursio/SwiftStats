@@ -75,11 +75,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a record left in place": 59,
-            "a record moved down": 68,
-            "a record stretched": 32,
-            "a top-level statement moved down": 2,
-            "blank lines above a marked line 1": 2,
+            "a file with top-level statements": 18,
+            "a record ending right above the blank lines": 20,
+            "a record left in place": 48,
+            "a record moved down": 56,
+            "a record stretched": 22,
+            "a top-level statement moved down": 18,
+            "blank lines above a marked line 1": 25,
             "blank lines kept": 100
         ])
     }

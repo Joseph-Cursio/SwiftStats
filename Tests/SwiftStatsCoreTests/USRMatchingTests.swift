@@ -164,8 +164,8 @@ struct USRMatchingTests {
     }
 
     @Test("""
-        nothing matches by usr when the roots' kinds differ, a USR is on two unmatched roots of a side, only one \
-        side has the USR, the families have no root (a computed property's accessors), or there are no USRs
+        nothing matches by usr when the roots' kinds differ, a USR is on two unmatched roots of either side, only \
+        one side has the USR, the families have no root (a computed property's accessors), or there are no USRs
         """)
     func unmatched() throws {
         let old = [
@@ -215,6 +215,11 @@ struct USRMatchingTests {
 
         #expect(Self.outcome(old, new, usrs: usrs) == expected)
         #expect(Self.outcome(old, new, usrs: .empty) == expected)
+        // The same with the sides swapped: the shared USR is on two new roots.
+        let swapped = expected.map { line in
+            line.hasPrefix("added ") ? "removed " + line.dropFirst(6) : "added " + line.dropFirst(8)
+        }
+        #expect(Self.outcome(new, old, usrs: IndexFacts(old: usrs.new, new: usrs.old)) == swapped.sorted())
     }
 
     @Test("""

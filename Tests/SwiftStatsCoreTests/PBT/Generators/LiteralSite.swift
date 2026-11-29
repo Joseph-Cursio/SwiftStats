@@ -40,4 +40,7 @@ struct LiteralSite: Hashable, Sendable {
     /// Whether a file-scope statement holds it, whose hash the file's
     /// top-level code record holds.
     let isTopLevel: Bool
+    /// Whether that file-scope statement is a macro expansion
+    /// (`#warning(…)`), which the top-level code record doesn't hold.
+    let isInFileScopeMacro: Bool
 }

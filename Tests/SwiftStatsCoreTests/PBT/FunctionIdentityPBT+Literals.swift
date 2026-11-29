@@ -6,9 +6,10 @@
 //  literal in a body changes the body hash of exactly the records whose
 //  body holds it, and no key. Its check, its classes, the property, its
 //  examples (a literal in a nested function's body, in a subscript's
-//  getter beside a setter and a computed property, and in a file's second
-//  top-level statement), and a meta-test that feeds planted defects'
-//  records to the check.
+//  getter beside a setter and a computed property, in a file's second
+//  top-level statement, in a file-scope loop, an expression beside one
+//  and an `#if` branch, and in a file-scope `#warning`), and a meta-test
+//  that feeds planted defects' records to the check.
 //
 
 import Foundation
@@ -53,6 +54,16 @@ extension FunctionIdentityPBT {
 
         """
 
+    /// Files whose top-level code holds the literal changed (the second of
+    /// each pair) in a statement of each kind the collector's statement walk
+    /// treats apart: an expression after a loop, a loop after an
+    /// expression, and an expression in an `#if` branch.
+    static let statementKinds = [
+        ("for index in 0..<2 { print(index) }\nprint(7)\n", "7"),
+        ("print(1)\nfor index in 0..<2 { print(index) }\n", "2"),
+        ("print(1)\n#if DEBUG\nprint(5)\n#endif\n", "5")
+    ]
+
     /// A subscript with a getter and a setter, beside a computed property.
     static let subscriptSource = """
         struct Box {
@@ -67,10 +78,11 @@ extension FunctionIdentityPBT {
 
     /// Whether `record`'s body holds the literal of `literal`: for top-level
     /// code, whose hash holds the file-scope statements alone, when one of
-    /// them holds it; for any other record, when its range does.
+    /// them other than a macro expansion holds it; for any other record,
+    /// when its range does.
     static func holdsLiteral(_ record: FunctionRecord, _ literal: LiteralCase) -> Bool {
         guard record.kind != .topLevelCode else {
-            return literal.site.isTopLevel
+            return literal.site.isTopLevel && literal.site.isInFileScopeMacro == false
         }
         return record.range.contains(literal.site.position)
     }
@@ -78,10 +90,17 @@ extension FunctionIdentityPBT {
     /// Whether `after`, the records of `literal`'s file with its literal
     /// changed, are `before`, its records, record for record, with the same
     /// keys, kinds and parent links, and a body hash changed exactly where
-    /// the record's body holds the literal. Records an issue for each law
-    /// that fails.
+    /// the record's body holds the literal; and whether `before` holds a
+    /// top-level code record when a file-scope statement other than a macro
+    /// expansion holds the literal (PRD §6.1a: a file with top-level
+    /// statements has one). Records an issue for each law that fails.
     static func checkLiteral(_ literal: LiteralCase, before: [FunctionRecord], after: [FunctionRecord]) -> Bool {
         var laws = [(before.count == after.count, "gives \(after.count) records, not \(before.count)")]
+        laws.append((
+            literal.site.isTopLevel == false || literal.site.isInFileScopeMacro
+                || before.contains { $0.kind == .topLevelCode },
+            "gives no top-level code record, though a file-scope statement holds the literal"
+        ))
         for (old, new) in zip(before, after) {
             let held = holdsLiteral(old, literal)
             laws.append((
@@ -140,7 +159,9 @@ extension FunctionIdentityPBT {
     /// digit, a one-line string's segment gaining a letter, a Boolean
     /// flipped) changes the body hash
     /// of exactly the records whose body holds it, and no record's key,
-    /// kind or parent link, nor the record count.
+    /// kind or parent link, nor the record count; a file whose file-scope
+    /// statement, not a macro expansion, holds it has a top-level code
+    /// record.
     /// Why it holds: PRD §6.6 and `BodyHash`'s doc comment (any edit to
     /// the code itself changes the hash of the body holding it); PRD §6.1
     /// (a key is the declaration, never its body); `FunctionCollector`'s
@@ -156,7 +177,8 @@ extension FunctionIdentityPBT {
     /// calibration and by the meta-test), a nested literal moving only
     /// the innermost holder's hash, and top-level code hashing its first
     /// statement alone (meta-test, and the top-level example in
-    /// calibration).
+    /// calibration); the statement walk skipping a loop, an expression or
+    /// an `#if` branch (the statement examples, SwiftMutator).
     /// Tier: Strict (stop-ship).
     @Test(
         "changing one literal in a body changes the body hash of exactly the records whose body holds it, and no key",
@@ -227,6 +249,35 @@ extension FunctionIdentityPBT {
         #expect(LiteralEditGen.sites(in: source).map(\.isTopLevel) == [false, true])
         #expect(before.map(\.kind) == [.topLevelCode, .function])
         #expect(zip(before, after).map { $0.bodyHash != $1.bodyHash } == [true, false])
+    }
+
+    @Test(
+        "a literal in a file-scope loop, in an expression after one, or in an #if branch moves top-level code's hash",
+        arguments: Self.statementKinds
+    )
+    func statementLiteralMovesTopLevelCode(source text: String, literal changed: String) throws {
+        let (literal, source) = try Self.literalCase(changed, in: text)
+        let original = try #require(ParsedFileHarness.decoded(source.data))
+        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
+        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
+        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
+
+        #expect(Self.checkLiteral(literal, before: before, after: after))
+        #expect(literal.site.isTopLevel)
+        #expect(before.map(\.kind) == [.topLevelCode])
+    }
+
+    @Test("a literal in a file-scope #warning, a macro expansion, makes no top-level code and moves no hash")
+    func macroLiteralMovesNothing() throws {
+        let (literal, source) = try Self.literalCase("later", in: "#warning(\"later\")\nfunc f() {}\n")
+        let original = try #require(ParsedFileHarness.decoded(source.data))
+        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
+        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
+        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
+
+        #expect(Self.checkLiteral(literal, before: before, after: after))
+        #expect(literal.site.isTopLevel && literal.site.isInFileScopeMacro)
+        #expect(before.map(\.kind) == [.function])
     }
 
     @Test("a planted defect's records fail P4.5's law")

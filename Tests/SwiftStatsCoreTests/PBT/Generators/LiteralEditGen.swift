@@ -75,7 +75,8 @@ enum LiteralEditGen {
                 text: token.text,
                 replacement: found.replacement,
                 position: source.position(of: offset),
-                isTopLevel: isTopLevel
+                isTopLevel: isTopLevel,
+                isInFileScopeMacro: isInFileScopeMacro(textOffset, items: file.tree.statements)
             )
         }
     }
@@ -178,6 +179,32 @@ enum LiteralEditGen {
             return false
         }
         return isInFileScopeStatement(offset, items: nested)
+    }
+
+    /// Whether the text offset `offset` lies in a file-scope macro expansion
+    /// written as a statement (`#warning(…)`, `#Preview { … }`), looking into
+    /// the clauses of a file-scope `#if`: it expands to declarations, so the
+    /// top-level code record neither holds it nor is made for it
+    /// (`FunctionCollector.collectStatements`' doc).
+    static func isInFileScopeMacro(_ offset: Int, items: CodeBlockItemListSyntax) -> Bool {
+        guard let item = items.first(where: { holds(Syntax($0), offset: offset) }) else {
+            return false
+        }
+        switch item.item {
+        case .expr(let expression):
+            return expression.is(MacroExpansionExprSyntax.self)
+
+        case .stmt:
+            return false
+
+        case .decl(let declaration):
+            guard let ifConfig = declaration.as(IfConfigDeclSyntax.self),
+                  let clause = ifConfig.clauses.first(where: { holds(Syntax($0), offset: offset) }),
+                  case .statements(let nested)? = clause.elements else {
+                return false
+            }
+            return isInFileScopeMacro(offset, items: nested)
+        }
     }
 
     /// Whether `node`'s text, trivia included, holds the text offset `offset`.

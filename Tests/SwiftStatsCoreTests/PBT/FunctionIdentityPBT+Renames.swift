@@ -5,17 +5,18 @@
 //  P4.12: a function renamed between two versions of a file, collected
 //  through the scan's decode and matched by `FamilyMatcher.match`, is
 //  paired by its body hash when its body, braces aside, is more than one
-//  stripped line, and left removed and added when it is one, however
-//  that line is laid out; the functions beside it match by key; and a
-//  twin with the same body pairs nothing when it holds the hash a second
-//  time on one side, pairs nothing new when kept by key, and never stands
-//  in for a declaration of another kind. Every body with that text is
-//  laid out alike, so the property holds whichever side's body lines the
-//  matcher reads (B19, decision U7, open). Its check, its classes, the
-//  property, its examples (a one-line body over three lines, a
-//  two-statement body, a private function's body over two lines, and
-//  twins on each side), and meta-tests that feed planted defects'
-//  records to the matcher and its result to the check.
+//  stripped line, and left removed and added when it is one or none,
+//  however it is laid out; the functions beside it match by key; a twin
+//  with the same body pairs nothing when it holds the hash a second time
+//  on one side, pairs nothing new when kept by key, and never stands in
+//  for a declaration of another kind; and a decoy renamed beside it pairs
+//  by its own body hash. Every body with that text is laid out alike, so
+//  the property holds whichever side's body lines the matcher reads
+//  (B19, decision U7, open). Its check, its classes, the property, its
+//  examples (a one-line body over three lines, a two-statement body, a
+//  private function's body over two lines, twins on each side, and a
+//  decoy beside a one-line rename), and meta-tests that feed planted
+//  defects' records to the matcher and its result to the check.
 //
 
 import Foundation
@@ -25,15 +26,16 @@ import Testing
 
 /// P4.12: a function renamed.
 extension FunctionIdentityPBT {
-    /// P4.12's base runs: 150, past the engine's 100 (design D4). A case
+    /// P4.12's base runs: 175, past the engine's 100 (design D4). A case
     /// collects two files of a few lines and matches their families, about
-    /// 1 ms. Its required classes fire in 481, 519, 288, 191 and 117 of
-    /// `RenameGenTests`'s 1,000 cases (one stripped line, several, one over
-    /// three lines, a pair a function twin blocks, a pair beside an
-    /// initialiser twin); design D14: `(1 - 0.117)^150`, about 8 * 10^-9,
-    /// is the chance a run of 150 misses the rarest, where 100 runs would
-    /// miss it with about 4 * 10^-6, above D14's 10^-6.
-    static let renameRuns = 150
+    /// 1 ms. Its required classes fire in 349, 406, 245, 216, 176, 79, 485
+    /// and 368 of `RenameGenTests`'s 1,000 cases (one stripped line,
+    /// several, none, one over three lines, a pair a function twin blocks,
+    /// a pair beside an initialiser twin, a decoy pair, a decoy pair beside
+    /// an unpaired rename); design D14: `(1 - 0.079)^175`, about 6 *
+    /// 10^-7, is the chance a run of 175 misses the rarest, where 150 runs
+    /// would miss it with about 4 * 10^-6, above D14's 10^-6.
+    static let renameRuns = 175
     /// The statements of the body P4.12's twin example renames: those of
     /// one line but the first, on lines of their own a body of several
     /// stripped lines.
@@ -79,10 +81,11 @@ extension FunctionIdentityPBT {
     /// and `new`, the resolved records of `rename`'s file before and after
     /// it, pairs by body hash exactly the families PRD §6.6 rule 4 pairs:
     /// the renamed function when its body is several stripped lines and
-    /// no twin of its kind holds its hash a second time on a side, and two
-    /// initialiser twins under two names with such a body; else leaves the
-    /// renamed function removed and added; matches every bystander, and a
-    /// twin kept, by key; and pairs nothing else. Also whether the renamed
+    /// no twin of its kind holds its hash a second time on a side, two
+    /// initialiser twins under two names with such a body, and the decoy
+    /// when there is one; else leaves the renamed function removed and
+    /// added; matches every bystander, and a twin kept, by key; and pairs
+    /// nothing else. Also whether the renamed
     /// record has the same body lines on both sides, which keeps the law
     /// clear of B19. Records an issue for each law that fails.
     static func checkRename(
@@ -102,6 +105,13 @@ extension FunctionIdentityPBT {
         if rename.pairsTwins, let oldTwin = twins.old, let newTwin = twins.new {
             expected.insert("\(oldTwin.key) -> \(newTwin.key)")
         }
+        let decoys = (
+            old: old.first { $0.name == RenameCase.decoyOldName },
+            new: new.first { $0.name == RenameCase.decoyNewName }
+        )
+        if rename.decoy, let oldDecoy = decoys.old, let newDecoy = decoys.new {
+            expected.insert("\(oldDecoy.key) -> \(newDecoy.key)")
+        }
         let unpaired = result.removed.contains { $0.id == original?.key }
             && result.added.contains { $0.id == renamed?.key }
         let byKey = result.matches.filter { $0.method == .key }.count
@@ -110,6 +120,7 @@ extension FunctionIdentityPBT {
         return holds(
             [
                 (original != nil && renamed != nil, "gives no record named \(RenameCase.originalName) or renamed"),
+                (rename.decoy == (decoys.old != nil && decoys.new != nil), "gives the decoy's records wrongly"),
                 (original?.bodyLines == renamed?.bodyLines, "gives the two sides different body lines"),
                 (byHash == expected, "pairs [\(shown(byHash))] by body hash, not [\(shown(expected))]"),
                 (rename.pairsRenamed || unpaired, "doesn't leave the renamed function removed and added"),
@@ -185,9 +196,10 @@ extension FunctionIdentityPBT {
     /// body laid out alike in both, is paired by body hash exactly when
     /// its body, braces aside, holds tokens on more than one line and no
     /// twin of its kind with that body is removed, added or renamed beside
-    /// it; a one-line body, inline or over three lines, is left removed
-    /// and added; the functions beside it, and a twin kept, match by key;
-    /// initialiser twins renamed pair with each other.
+    /// it; a body of one stripped line, inline or over three lines, or of
+    /// none, is left removed and added; the functions beside it, and a
+    /// twin kept, match by key; initialiser twins renamed pair with each
+    /// other, and a decoy renamed beside it by its own body.
     /// Why it holds: PRD §6.6 rule 4 (a body hash held exactly once among
     /// the unmatched on each side pairs two family roots of the same kind
     /// and module whose body has more than one stripped line);
@@ -201,7 +213,10 @@ extension FunctionIdentityPBT {
     /// the braces' lines (detected in calibration, and by the meta-test,
     /// M2's bug), the matcher pairing any unique body hash, pairing a hash
     /// held twice on either side, and ignoring kinds (detected in
-    /// calibration; the last also by a meta-test).
+    /// calibration; the last also by a meta-test), every body hash the
+    /// same (a meta-test); SwiftMutator's `bodyLines != 1` for `> 1`, a
+    /// constant family hash and a constant family identity, which the
+    /// empty bodies and the decoy reach (calibration).
     /// Tier: Strict (stop-ship).
     @Test(
         "a renamed function pairs by body hash when its body is several stripped lines, never when it is one",
@@ -230,7 +245,7 @@ extension FunctionIdentityPBT {
         tally.requireFired(
             [
                 RenameGen.oneLine, RenameGen.severalLines, RenameGen.oneLineOverThree, RenameGen.twinBlocks,
-                RenameGen.otherKindTwin
+                RenameGen.otherKindTwin, RenameGen.noLine, RenameGen.decoyPair, RenameGen.decoyBesideUnpaired
             ],
             unlessFailed: latch,
             sourceLocation: #_sourceLocation
@@ -293,6 +308,33 @@ extension FunctionIdentityPBT {
         let byHash = result.matches.filter { $0.method == .bodyHash }.map { "\($0.old.id) -> \($0.new.id)" }
         #expect(byHash.sorted() == pairs.sorted())
         #expect(Self.twin(in: rename.twin == .added ? new : old)?.bodyLines == 2)
+    }
+
+    @Test("a decoy renamed beside a one-line rename pairs by its own body, and leaves the rename removed and added")
+    func decoyPairsAlone() throws {
+        let rename = RenameCase(
+            picks: [0],
+            layout: .inline,
+            place: .member,
+            bystanders: 1,
+            twin: .absent,
+            twinKind: .function,
+            decoy: true
+        )
+        let old = try Self.renameRecords(rename.oldSource)
+        let new = try Self.renameRecords(rename.newSource)
+        let result = FamilyMatcher.match(old: Self.families(of: old), new: Self.families(of: new))
+        let blind = { (records: [FunctionRecord]) in
+            Self.families(of: records.map { Self.copy(of: $0, bodyHash: "", range: $0.range) })
+        }
+        let planted = FamilyMatcher.match(old: blind(old), new: blind(new))
+
+        #expect(Self.checkRename(rename, old: old, new: new, result: result))
+        #expect(result.matches.filter { $0.method == .bodyHash }.map(\.new.id) == ["Lib::func latter()"])
+        #expect(result.removed.map(\.id) == ["Lib::Holder::func original()"])
+        PlantedDefect.expectDetected("every body hash the same", sourceLocation: #_sourceLocation) {
+            Self.checkRename(rename, old: old, new: new, result: planted)
+        }
     }
 
     @Test("a planted defect's records, seen by a matcher blind to kinds, fail P4.12's law")

@@ -2,11 +2,11 @@ import PropertyBased
 @testable import SwiftStatsCore
 import Testing
 
-/// What P4.12 draws (design §3, D14): each layout's body text and whether
-/// it is one stripped line; the two versions of a file, with and without
-/// a twin; which pairs a twin leaves; and, from a fixed seed, how often
-/// the renamed function's body reaches each class. The
-/// counts hold under this engine's generator code and this standard
+/// What P4.12 draws (design §3, D14): each layout's body text, an empty
+/// one's too, and whether it is one stripped line; the two versions of a
+/// file, with and without a twin or a decoy; which pairs a twin leaves;
+/// and, from a fixed seed, how often the renamed function's body reaches
+/// each class. The counts hold under this engine's generator code and this standard
 /// library; a change to either, or to a list or range in `RenameGen` or
 /// `RenameCase`, redraws them.
 @Suite("Rename generator")
@@ -34,6 +34,11 @@ struct RenameGenTests {
         #expect(three.body == "{\n    print(1); _ = [2, 3].count\n}")
         #expect(lines.body == "{\n    print(1)\n    _ = [2, 3].count\n}")
         #expect([inline, three, lines, spanning].map(\.isMultiLine) == [false, false, true, true])
+        let empty = [RenameCase.Layout.inline, .threeLines, .perLine].map { layout in
+            RenameCase(picks: [], layout: layout, place: .file, bystanders: 0, twin: .absent, twinKind: .function)
+        }
+        #expect(empty.map(\.body) == ["{  }", "{\n    \n}", "{\n\n}"])
+        #expect(empty.allSatisfy { $0.isMultiLine == false && $0.pairsRenamed == false })
     }
 
     @Test("the two versions differ in the function's name alone, after its bystanders")
@@ -77,6 +82,30 @@ struct RenameGenTests {
         ).pairsTwins)
     }
 
+    @Test("a decoy is declared last on each side, under that side's name, with a body of two stripped lines")
+    func decoyVersions() {
+        let rename = RenameCase(
+            picks: [0],
+            layout: .inline,
+            place: .file,
+            bystanders: 0,
+            twin: .removed,
+            twinKind: .function,
+            decoy: true
+        )
+
+        #expect(rename.oldSource == """
+            func original() { print(1) }
+            func copy() { print(1) }
+            func former() {
+                _ = 200
+                _ = 201
+            }
+
+            """)
+        #expect(rename.newSource == "func renamed() { print(1) }\nfunc latter() \(RenameCase.decoyBody)\n")
+    }
+
     @Test("a thousand rename cases reach each class of P4.12 an exact number of times")
     func renameClasses() {
         var random = IdentityGenTests.seeded
@@ -88,27 +117,30 @@ struct RenameGenTests {
         }
 
         #expect(counts == [
-            "a body of one stripped line": 481,
-            "a body of several stripped lines": 519,
-            "a pair a function twin blocks": 191,
-            "a pair beside an initialiser twin": 117,
-            "layout: inline": 334,
-            "layout: perLine": 316,
-            "layout: threeLines": 350,
-            "one stripped line over three lines": 288,
-            "place: file": 259,
-            "place: member": 250,
-            "place: privateFile": 259,
-            "place: staticMember": 232,
-            "twin: function added": 122,
-            "twin: function kept": 130,
-            "twin: function removed": 131,
-            "twin: function swapped": 131,
-            "twin: initializer added": 82,
-            "twin: initializer kept": 74,
-            "twin: initializer removed": 71,
-            "twin: initializer swapped": 72,
-            "twin: absent": 187
+            "a body of no stripped line": 245,
+            "a body of one stripped line": 349,
+            "a body of several stripped lines": 406,
+            "a decoy pair": 485,
+            "a decoy pair beside an unpaired rename": 368,
+            "a pair a function twin blocks": 176,
+            "a pair beside an initialiser twin": 79,
+            "layout: inline": 318,
+            "layout: perLine": 343,
+            "layout: threeLines": 339,
+            "one stripped line over three lines": 216,
+            "place: file": 250,
+            "place: member": 238,
+            "place: privateFile": 262,
+            "place: staticMember": 250,
+            "twin: function added": 128,
+            "twin: function kept": 141,
+            "twin: function removed": 127,
+            "twin: function swapped": 149,
+            "twin: initializer added": 53,
+            "twin: initializer kept": 80,
+            "twin: initializer removed": 67,
+            "twin: initializer swapped": 65,
+            "twin: absent": 190
         ])
     }
 }

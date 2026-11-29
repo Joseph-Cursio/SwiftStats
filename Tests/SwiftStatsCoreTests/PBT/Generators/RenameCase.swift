@@ -8,14 +8,18 @@
 //  where the function is declared, functions beside it that keep their
 //  names, and maybe a twin, a declaration with the same body: a function
 //  or an initialiser, on the old side only, the new side only, both under
-//  one key, or both under two names. Every body with the renamed body's
-//  text is laid out alike on both sides, so each body hash has one body
-//  lines value, whichever side a matcher reads it from (B19, decision U7,
-//  is still open). The expected outcome is read from the body's text and
-//  the twin's decisions, not from a record: the body is one stripped line
-//  when every token between its braces is on one line, and a body hash
-//  pairs only when it is held once on each side among the unmatched,
-//  by one kind (PRD §6.6 rule 4).
+//  one key, or both under two names; and maybe a decoy, another function
+//  renamed beside it, whose body of two stripped lines no other
+//  declaration holds, so it pairs by body hash whatever the renamed
+//  function does, which shows a matcher that ignores the hash's value or
+//  confuses which families it paired. A body may hold no statement. Every
+//  body with the renamed body's text is laid out alike on both sides, so
+//  each body hash has one body lines value, whichever side a matcher
+//  reads it from (B19, decision U7, is still open). The expected outcome
+//  is read from the body's text and the twin's decisions, not from a
+//  record: the body is one stripped line when every token between its
+//  braces is on one line, and a body hash pairs only when it is held once
+//  on each side among the unmatched, by one kind (PRD §6.6 rule 4).
 //
 
 import Testing
@@ -76,6 +80,14 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
     static let originalName = "original"
     /// The name after it.
     static let renamedName = "renamed"
+    /// The decoy's name before the rename.
+    static let decoyOldName = "former"
+    /// The decoy's name after it.
+    static let decoyNewName = "latter"
+    /// The decoy's body: two statements on lines of their own, whose
+    /// literals are past every bystander's, so no other declaration holds
+    /// its body hash.
+    static let decoyBody = "{\n    _ = 200\n    _ = 201\n}"
     /// The names a twin function has: on the old side and when kept, then
     /// on the new side when swapped.
     static let twinFunctions = ["copy", "duplicate"]
@@ -99,6 +111,8 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
     let twin: Twin
     /// What its twin is.
     let twinKind: TwinKind
+    /// Whether a decoy is renamed beside it.
+    let decoy: Bool
 
     /// The body's text, braces included.
     var body: String {
@@ -144,27 +158,63 @@ struct RenameCase: Sendable, CustomTestStringConvertible {
 
     /// The file before the rename.
     var oldSource: String {
-        source(named: Self.originalName, twin: Self.oldTwinNames[twin])
+        source(named: Self.originalName, twin: Self.oldTwinNames[twin], decoy: Self.decoyOldName)
     }
 
     /// The file after it.
     var newSource: String {
-        source(named: Self.renamedName, twin: Self.newTwinNames[twin])
+        source(named: Self.renamedName, twin: Self.newTwinNames[twin], decoy: Self.decoyNewName)
     }
 
     /// The layout, the place, the statements, the bystanders and the twin.
     var testDescription: String {
         let drawn = picks.map { Self.statements[$0].debugDescription }.joined(separator: ", ")
         let twinText = twin == .absent ? "" : ", its twin \(twinKind) \(twin)"
-        return "\(layout) body of [\(drawn)], declared \(place), beside \(bystanders) others\(twinText)"
+        let decoyText = decoy ? ", a decoy renamed beside it" : ""
+        return "\(layout) body of [\(drawn)], declared \(place), beside \(bystanders) others\(twinText)\(decoyText)"
+    }
+
+    /// The case of these decisions.
+    init(
+        picks: [Int],
+        layout: Layout,
+        place: Place,
+        bystanders: Int,
+        twin: Twin,
+        twinKind: TwinKind,
+        decoy: Bool
+    ) {
+        self.picks = picks
+        self.layout = layout
+        self.place = place
+        self.bystanders = bystanders
+        self.twin = twin
+        self.twinKind = twinKind
+        self.decoy = decoy
+    }
+
+    /// The case of these decisions with no decoy beside the function, as
+    /// the examples build it.
+    init(picks: [Int], layout: Layout, place: Place, bystanders: Int, twin: Twin, twinKind: TwinKind) {
+        self.init(
+            picks: picks,
+            layout: layout,
+            place: place,
+            bystanders: bystanders,
+            twin: twin,
+            twinKind: twinKind,
+            decoy: false
+        )
     }
 
     /// The file with the function named `name`, after its bystanders, and
     /// before its twin when `twin` names one (an index into
-    /// `twinFunctions` and `twinTypes`).
-    func source(named name: String, twin: Int?) -> String {
+    /// `twinFunctions` and `twinTypes`), and the decoy, named `decoyName`,
+    /// when there is one.
+    func source(named name: String, twin: Int?, decoy decoyName: String) -> String {
         let others = (0..<bystanders).map { "func keep\($0)() { _ = \(Self.bystanderBase + $0) }\n" }.joined()
-        return others + declaration(named: name) + (twin.map(twinDeclaration(named:)) ?? "")
+        let decoyText = decoy ? "func \(decoyName)() \(Self.decoyBody)\n" : ""
+        return others + declaration(named: name) + (twin.map(twinDeclaration(named:)) ?? "") + decoyText
     }
 
     /// The function's declaration, named `name`, where it is placed.

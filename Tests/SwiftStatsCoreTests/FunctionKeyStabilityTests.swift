@@ -110,4 +110,34 @@ struct FunctionKeyStabilityTests {
         let records = CollectorHarness.collect("@Test func looksLikeATest() { }\nfunc testSomething() { }")
         #expect(records.allSatisfy { $0.role == .production })
     }
+
+    @Test("an XCTest method returning () is a test; a test-named method of another type is a helper")
+    func rolesBySignatureAndOwner() {
+        let unit = CollectorHarness.collect(
+            "class Case: XCTestCase { func testUnit() -> () {} }",
+            isTestTarget: true,
+            testCaseClasses: ["Case"]
+        )
+        let plain = CollectorHarness.collect(
+            "struct Plain { func testNot() {} }",
+            isTestTarget: true,
+            testCaseClasses: ["Case"]
+        )
+
+        #expect(unit.first { $0.name == "testUnit" }?.role == .test)
+        #expect(plain.first { $0.name == "testNot" }?.role == .helper)
+    }
+
+    // A walk stuck in the cycle never returns. The time limit can't stop a
+    // synchronous loop, so such a walk hangs the run; it fails one that
+    // suspends.
+    @Test(
+        "a cycle of superclasses ends the walk, and a class inheriting XCTestCase directly is still found",
+        .timeLimit(.minutes(1))
+    )
+    func superclassCycle() {
+        let trees = [Parser.parse(source: "class A: B {}\nclass B: C {}\nclass C: B {}\nclass T: XCTestCase {}")]
+
+        #expect(TestCaseClassIndex.testCaseClasses(in: trees) == ["T"])
+    }
 }

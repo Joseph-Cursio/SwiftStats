@@ -72,10 +72,13 @@ extension FunctionIdentityPBT {
     /// the records changed in their keys alone, none shared, each shared
     /// one renamed, unique input untouched and unwarned, nothing renamed or
     /// warned again, each child keyed under its parent's new key and
-    /// pointing at it, each matching form the PRD's, and each shared key
-    /// warned of verbatim unless an ancestor of a member holds a shared key
-    /// too, the warnings in key order, once each, naming no
-    /// file. Records an issue for each clause that fails.
+    /// pointing at it, each matching form the PRD's, each key naming its
+    /// file at most once (the `KeyForm` header: a file-scoped key, and every
+    /// key nested under one, carries ` @ <file>`, and `KeyCollisions`
+    /// gives a key that already names a file the location alone), and
+    /// each shared key warned of verbatim unless an ancestor of a member
+    /// holds a shared key too, the warnings in key order, once each,
+    /// naming no file. Records an issue for each clause that fails.
     static func checkCollisions(
         _ input: RecordCase,
         resolved: (records: [FunctionRecord], warnings: [ScanWarning]),
@@ -105,6 +108,7 @@ extension FunctionIdentityPBT {
                 || new[index].key.hasPrefix(new[parent].key + RecordGen.segmentSeparator) == false
         }
         let reformed = indices.filter { forms[$0] != expectedForm(of: old[$0].key, file: old[$0].file) }
+        let twiceFiled = indices.filter { new[$0].key.ranges(of: RecordGen.fileMarker).count > 1 }
         let messages = resolved.warnings.map(\.message)
         let unwarned = unwarnedKeys(of: input, shared: shared, warnings: resolved.warnings)
         let wellFormed = messages == Array(Set(messages)).sorted()
@@ -120,6 +124,7 @@ extension FunctionIdentityPBT {
                 (again.warnings.isEmpty, "warns again: \(again.warnings.map(\.message))"),
                 (strays.isEmpty, "leaves [\(names(strays))] off their parent's new key"),
                 (reformed.isEmpty, "changes the matching forms of [\(names(reformed))]: \(reformed.map { forms[$0] })"),
+                (twiceFiled.isEmpty, "names a file twice in [\(names(twiceFiled))]"),
                 (unwarned.isEmpty, "leaves the shared keys [\(unwarned.joined(separator: "; "))] unwarned"),
                 (wellFormed, "warns out of key order, twice for one key, or naming a file: \(messages)")
             ],
@@ -213,8 +218,8 @@ extension FunctionIdentityPBT {
     /// keys, leaves unique input untouched, warns in key order of every
     /// shared key verbatim (unless a shared key above a member renamed it
     /// first), is idempotent with no warnings the second time,
-    /// points every child at its parent's new key, and keeps each key's
-    /// matching form.
+    /// points every child at its parent's new key, keeps each key's
+    /// matching form, and names a file at most once in each key.
     /// Why it holds: PRD §6.1 (keys are unique; colliding keys get the
     /// file, then the line, then the column) and §6.6 rule 2 (the matching
     /// form drops ` @ <file>` and any collision location); the
@@ -231,7 +236,8 @@ extension FunctionIdentityPBT {
     /// followed, one round only, B11's old `KeyForm`, warnings naming a
     /// member's new key (detected in calibration), stale parent keys,
     /// B11's old form, a member keeping its key, warnings naming a
-    /// member's new key (meta-test).
+    /// member's new key, a child renamed before its parent so its key
+    /// names the file twice (meta-tests).
     /// Tier: Strict (stop-ship).
     @Test(
         "resolving key collisions gives unique keys, follows parents, keeps matching forms and is idempotent",
