@@ -54,7 +54,9 @@ struct CallSignatureTests {
         ("func bucket(accepted: Int = 0, rejected: Int = 0) {}", "bucket(skipped: 1)", false),
         ("func max(count: Int, sortedBy: (Int, Int) -> Bool) {}", "x.max(count: 2)", false),
         ("func max(count: Int, sortedBy: (Int, Int) -> Bool) {}", "x.max(count: 2, sortedBy: <)", true),
-        ("func sample(count: Int, using rng: Int = 0) {}", "x.sample(count: 2)", true)
+        ("func sample(count: Int, using rng: Int = 0) {}", "x.sample(count: 2)", true),
+        // Two routes pass over the defaults to the same refused state.
+        ("func f(_ a: Int = 0, _ b: Int = 0, c: Int) {}", "f(1, x: 2)", false)
     ])
     func defaults(declaration: String, call: String, expected: Bool) throws {
         #expect(try Self.fits(declaration, call) == expected)
@@ -85,7 +87,10 @@ struct CallSignatureTests {
         ("func pack(values: Int..., tag: String) {}", "pack(values: 1, 2)", false),
         // The further arguments a variadic parameter takes are unlabelled.
         ("func pick(_ values: Int..., limit: Int = 0) {}", "pick(1, other: 2)", false),
-        ("func pick(_ values: Int..., limit: Int = 0) {}", "pick(1, 2, limit: 3)", true)
+        ("func pick(_ values: Int..., limit: Int = 0) {}", "pick(1, 2, limit: 3)", true),
+        ("func f(xs: Int...) {}", "f(xs: 1, 2, 3)", true),
+        // A trailing closure isn't one of a variadic parameter's arguments.
+        ("func f(xs: Int...) {}", "f(xs: 1) { }", false)
     ])
     func variadics(declaration: String, call: String, expected: Bool) throws {
         #expect(try Self.fits(declaration, call) == expected)

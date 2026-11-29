@@ -102,4 +102,18 @@ struct APISurfaceTests {
         #expect(surface.finalClasses == 2)
         #expect(surface.overExposed == nil)
     }
+
+    @Test("a member is implicitly internal unless an extension it is in writes its default, internal or not")
+    func implicitlyInternalByExtension() {
+        let source = """
+        struct S { func m() {} }
+        func g() {}
+        extension S { func e() {} }
+        internal extension S { func w() {} }
+        public extension S { func p() {} }
+        """
+        let declarations = CollectorHarness.declarations(source)
+
+        #expect(declarations.map(\.isImplicitlyInternal) == [true, true, true, true, false, false])
+    }
 }

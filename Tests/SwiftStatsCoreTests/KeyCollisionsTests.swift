@@ -99,4 +99,39 @@ struct KeyCollisionsTests {
 
         #expect(keys == ["Lib::func run() @ A.swift:1:10", "Lib::func run() @ A.swift:1:40"])
     }
+
+    /// B11: under a file-scoped parent the key already holds ` @ <file>`, so
+    /// a collision among its children appends only the location, at the end
+    /// of the child's key, before any grandchild's segment. The stored keys
+    /// keep that place; the matching form drops the location there too.
+    @Test("B11: children of a file-scoped parent collide to keys whose matching form drops the location")
+    func fileScopedChildren() {
+        let parent = "Lib::func outer() @ A.swift"
+        let child = parent + " / func help()"
+        let records = [
+            Self.record(parent, file: "A.swift", lines: 1...12, parent: nil),
+            Self.record(child, file: "A.swift", lines: 2...5, parent: parent),
+            Self.record(child + " / func deep()", file: "A.swift", lines: 3...4, parent: child),
+            Self.record(child, file: "A.swift", start: SourcePosition(line: 7, column: 5), endLine: 7, parent: parent),
+            Self.record(child, file: "A.swift", start: SourcePosition(line: 7, column: 30), endLine: 7, parent: parent)
+        ]
+        let (resolved, warnings) = KeyCollisions.resolve(records)
+
+        #expect(resolved.map(\.key) == [
+            parent,
+            child + ":2",
+            child + ":2 / func deep()",
+            child + ":7:5",
+            child + ":7:30"
+        ])
+        #expect(resolved[2].parentKey == child + ":2")
+        #expect(warnings.map(\.message) == [KeyCollisions.warningLead + child])
+        #expect(resolved.map { KeyForm.withoutFile($0.key, file: "A.swift") } == [
+            "Lib::func outer()",
+            "Lib::func outer() / func help()",
+            "Lib::func outer() / func help() / func deep()",
+            "Lib::func outer() / func help()",
+            "Lib::func outer() / func help()"
+        ])
+    }
 }

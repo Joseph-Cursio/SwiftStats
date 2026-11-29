@@ -103,4 +103,26 @@ struct TypePathTests {
             .compactMap(\.locations.first?.owner)
         #expect(owners == ["Lib::Secret @ Sources/Lib/A.swift", "Lib::Secret @ Sources/Lib/B.swift", "Lib::Open"])
     }
+
+    @Test("a member of a type declared in a function has no type path")
+    func localTypeMember() {
+        let records = CollectorHarness.collect("func f() { struct L { func m() {} } }")
+
+        #expect(records.first { $0.name == "m" }.map { $0.typePath == nil } == true)
+    }
+
+    @Test("a subscript's and a computed property's explicit accessors are selected as their owner")
+    func accessorSelectors() {
+        let source = """
+            struct S {
+                subscript(i: Int) -> Int { get { i } set { } }
+                var size: Int { get { 1 } }
+            }
+
+            """
+        let collector = CollectorHarness.walked(source)
+        let selected = collector.records.filter { $0.accessorKind != nil }.map { collector.selectors[$0.range.start] }
+
+        #expect(selected == ["subscript(_:)", "subscript(_:)", "size"])
+    }
 }

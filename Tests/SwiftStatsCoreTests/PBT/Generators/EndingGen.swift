@@ -1,0 +1,217 @@
+//
+//  EndingGen.swift
+//  SwiftStatsCoreTests
+//
+//  A real file converted to CR LF, and a diff of it, for P4.8 (design
+//  §4.2, B5, B6, decision U9): a corpus file, drawn by its index so a
+//  failure shrinks toward the smallest (half the time among the files
+//  whose function-like braces enclose three distinct lines, which may
+//  have body lines), and one to four hunks (`EndingRun`), each after a
+//  gap of unchanged lines, removing up to three of the file's lines and
+//  adding up to two. The hunks are laid on the file's lines in order, at
+//  least one unchanged line apart, as a zero-context diff separates
+//  them; a hunk that would start past the file's last line is left out,
+//  but the first is kept, moved onto the file. A hunk that would change
+//  nothing adds one line. The whole file is converted: every fixture's
+//  lines end in LF, and the fixtures hold no multi-line string literal,
+//  so P4.8's examples carry that class.
+//
+
+import Foundation
+import PropertyBased
+@testable import SwiftStatsCore
+import SwiftSyntax
+
+/// Generators of corpus files converted to CR LF, and diffs of them.
+enum EndingGen {
+    /// How many hunks a case draws (assumed: enough for a CR-ended line
+    /// before a later hunk most of the time; design D7).
+    static let runCount = 1...4
+    /// How many unchanged lines lie before a hunk (assumed: a few, so
+    /// several hunks fit in most fixture files, which are short).
+    static let gaps = 0...6
+    /// How many lines a hunk removes (assumed: 0, an addition alone, to a
+    /// few).
+    static let removals = 0...3
+    /// How many lines a hunk adds (assumed).
+    static let additions = 0...2
+    /// What an added line that replaces a removed one appends to it.
+    static let addedSuffix = " // pbt"
+    /// The fewest lines from a `{` to its `}` for the pair to enclose
+    /// three lines, as many as a body needs for line hashes
+    /// (`HistoryParser.minimumSimilarLines`).
+    static let bodySpan = HistoryParser.minimumSimilarLines + 1
+    /// The draws, out of `branchDraws`, that take a file with a brace pair
+    /// spanning `bodySpan` lines (assumed: one in two, so P4.8 reaches a
+    /// file with body lines often enough to require it in a run of 25,
+    /// design D14; about a third of the fixture files have body lines).
+    static let bodiedDraws = 1...1
+    /// The draws a branch is chosen from: 0 takes any file.
+    static let branchDraws = 0...1
+
+    /// The keywords that make the next `{` a type's or an extension's.
+    static let typeKeywords: Set<TokenKind> = [
+        .keyword(.struct), .keyword(.class), .keyword(.enum), .keyword(.actor), .keyword(.protocol),
+        .keyword(.extension)
+    ]
+
+    /// What the meta-test and P4.8's tally count when the diff has two
+    /// hunks or more of the file, so a CR-ended changed line comes before
+    /// a hunk header of the same file.
+    static let severalHunks = "several hunks of the file"
+    /// What they count when a hunk of the file removes no line.
+    static let additionOnly = "a hunk adding lines alone"
+    /// What they count when a hunk of the file removes several lines.
+    static let severalRemoved = "a hunk removing several lines"
+    /// What they count when a hunk of the file removes its last line.
+    static let lastLine = "a hunk removing the file's last line"
+
+    /// One hunk's decisions.
+    static let run = zip(Gen<Int>.value(in: gaps), Gen<Int>.value(in: removals), Gen<Int>.value(in: additions))
+        .map { gap, removed, added in
+            EndingRun(gap: gap, removed: removed, added: added)
+        }
+
+    /// A file of `corpus`, which must not be empty, and a diff of it:
+    /// half the time a file of `bodied(in:)`, when it lists any.
+    static func cases(in corpus: [CorpusSource]) -> Generator<EndingCase, AnySequence<Any>> {
+        let found = bodied(in: corpus)
+        let bodies = found.isEmpty ? Array(corpus.indices) : found
+        return zip(
+            Gen<Int>.value(in: corpus.indices),
+            Gen<Int>.value(in: bodies.indices),
+            Gen<Int>.value(in: branchDraws),
+            run.array(of: runCount)
+        )
+        .map { index, bodyIndex, branch, runs in
+            let file = bodiedDraws.contains(branch) ? bodies[bodyIndex] : index
+            return EndingCase(source: corpus[file], fileIndex: file, runs: runs)
+        }
+        .eraseToAny()
+    }
+
+    /// The indices of the files of `corpus` with a `{` and its `}` at least
+    /// `bodySpan` lines apart, the lines between them holding at least
+    /// `HistoryParser.minimumSimilarLines` distinct ones that aren't blank
+    /// or a line comment, in order: a cheap filter for files that may have
+    /// body lines, read from their tokens and bytes alone, without
+    /// collecting. A `{` with a type's keyword since the last brace opens
+    /// a type's members, which hold no body lines of their own, so it
+    /// doesn't count.
+    static func bodied(in corpus: [CorpusSource]) -> [Int] {
+        corpus.indices.filter { index in
+            let source = corpus[index]
+            let present = source.shape.tokens.filter { $0.presence == .present }
+            var opened: [(line: Int, isType: Bool)] = []
+            var typeSeen = false
+            for (token, start) in zip(present, source.tokenStarts) {
+                if typeKeywords.contains(token.kind) {
+                    typeSeen = true
+                } else if token.kind == .leftBrace {
+                    opened.append((source.lineIndex(at: start), typeSeen))
+                    typeSeen = false
+                } else if token.kind == .rightBrace {
+                    typeSeen = false
+                    if let open = opened.popLast(), open.isType == false,
+                       encloses(source, from: open.line, to: source.lineIndex(at: start)) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+    }
+
+    /// Whether the lines of `source` strictly between the line indices
+    /// `open` and `close` hold at least `HistoryParser.minimumSimilarLines`
+    /// distinct ones, trimmed, that aren't blank or a line comment.
+    static func encloses(_ source: CorpusSource, from open: Int, to close: Int) -> Bool {
+        guard close - open >= bodySpan else {
+            return false
+        }
+        let inner = (open + 1)..<close
+        let texts = inner.map { index in
+            let bytes = source.bytes[source.lineStarts[index]..<source.lineEnds[index]]
+            return (String(bytes: bytes, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespaces)
+        }
+        let kept = Set(texts.filter { $0.isEmpty == false && $0.hasPrefix("//") == false })
+        return kept.count >= HistoryParser.minimumSimilarLines
+    }
+
+    /// `bytes` with a CR put before every LF that has none.
+    static func crlf(_ bytes: [UInt8]) -> [UInt8] {
+        var converted: [UInt8] = []
+        var previous: UInt8?
+        for byte in bytes {
+            if byte == CorpusSource.lineFeed, previous != CorpusSource.carriageReturn {
+                converted.append(CorpusSource.carriageReturn)
+            }
+            converted.append(byte)
+            previous = byte
+        }
+        return converted
+    }
+
+    /// The lines of `source` as git counts them: an LF ends each, and a
+    /// file ending in LF has no empty line after it.
+    static func lineCount(of source: CorpusSource) -> Int {
+        source.lineStarts.count - (source.bytes.last == CorpusSource.lineFeed ? 1 : 0)
+    }
+
+    /// The bytes of line `line` of `source`, from 1, without its break.
+    static func line(_ line: Int, of source: CorpusSource) -> [UInt8] {
+        Array(source.bytes[source.lineStarts[line - 1]..<source.lineEnds[line - 1]])
+    }
+
+    /// The hunks `runs` place on `source`'s lines, in order: each starts
+    /// its gap after the previous hunk's last removed line and one more
+    /// (or at the file's first line plus its gap) and removes as many of
+    /// the following lines as it draws and the file has; one that would
+    /// start past the last line is left out, but the first is moved onto
+    /// the file. An added line follows the removed line it replaces, with
+    /// `addedSuffix`, or is a new declaration.
+    static func hunks(of source: CorpusSource, runs: [EndingRun]) -> [DiffHunkDraft] {
+        let count = max(1, lineCount(of: source))
+        var hunks: [DiffHunkDraft] = []
+        var next = 1
+        var shift = 0
+        for (index, drawn) in runs.enumerated() {
+            let start = index == 0 ? min(next + drawn.gap, count) : next + drawn.gap
+            guard start <= count else {
+                break
+            }
+            let removedLines = (start..<min(start + drawn.removed, count + 1)).map { line($0, of: source) }
+            let added = removedLines.isEmpty && drawn.added == 0 ? 1 : drawn.added
+            let addedLines = (0..<added).map { place in
+                place < removedLines.count
+                    ? removedLines[place] + Array(addedSuffix.utf8)
+                    : Array("let pbtAdded\(index)x\(place) = \(place)".utf8)
+            }
+            hunks.append(DiffHunkDraft(
+                start: start,
+                count: removedLines.count,
+                writesOne: false,
+                newStart: start + shift,
+                newCount: added,
+                context: nil,
+                removed: removedLines,
+                added: addedLines
+            ))
+            shift += added - removedLines.count
+            next = start + removedLines.count + 1
+        }
+        return hunks
+    }
+
+    /// The classes `ending`, a case of a file of `lineCount` lines, falls
+    /// in, for the meta-test and P4.8's tally.
+    static func labels(of ending: EndingCase, lineCount: Int) -> [String] {
+        let classes = [
+            (ending.hunks.count > 1, severalHunks),
+            (ending.hunks.contains { $0.count < 1 }, additionOnly),
+            (ending.hunks.contains { $0.count > 1 }, severalRemoved),
+            (ending.hunks.contains { $0.count >= 1 && $0.start + $0.count - 1 == lineCount }, lastLine)
+        ]
+        return classes.filter(\.0).map(\.1)
+    }
+}

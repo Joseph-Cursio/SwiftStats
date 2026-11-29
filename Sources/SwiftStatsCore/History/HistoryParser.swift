@@ -34,7 +34,43 @@ enum HistoryParser {
             firstLineColumnOffset: 0
         )
         let records = KeyCollisions.resolve(FunctionCollector.collect(tree, context: context)).records
-        let sourceLines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        let lines = bodyLines(of: records, sourceLines: sourceLines(of: source))
+        return HistoryFile(rows: records.map { FunctionRow($0, snapshotId: 0) }, lines: lines)
+    }
+
+    /// The lines of `source`, split on Unicode scalars where the parser's
+    /// line numbers end them, which number every record's range: at each
+    /// LF, and at each CR not followed by an LF. A CR LF pair is one
+    /// `Character`, so splitting on `Character("\n")` would leave a CRLF
+    /// file one line long, and its bodies no line hashes (design B6,
+    /// decision U9); a lone CR (old Mac line ends, or one stray CR) that
+    /// ended no line here would put every body below it on its
+    /// neighbours' lines. A CRLF line keeps its CR, which is whitespace,
+    /// so it hashes as its LF copy; a lone CR is left out, as an LF is.
+    private static func sourceLines(of source: String) -> [Substring] {
+        let scalars = source.unicodeScalars
+        var lines: [Substring] = []
+        var start = scalars.startIndex
+        var index = start
+        while index < scalars.endIndex {
+            let next = scalars.index(after: index)
+            let endsLine = scalars[index] == "\n"
+                || (scalars[index] == "\r" && (next == scalars.endIndex || scalars[next] != "\n"))
+            if endsLine {
+                lines.append(Substring(scalars[start..<index]))
+                start = next
+            }
+            index = next
+        }
+        lines.append(Substring(scalars[start...]))
+        return lines
+    }
+
+    /// The line hashes of each record of `records` whose body has at least
+    /// `minimumSimilarLines` of them, by key, its lines read from
+    /// `sourceLines`, the file's lines in order. Internal so a meta-test
+    /// can feed it lines split another way.
+    static func bodyLines(of records: [FunctionRecord], sourceLines: [Substring]) -> [String: [UInt64]] {
         var lines: [String: [UInt64]] = [:]
         for record in records {
             let hashes = bodyLineHashes(record, sourceLines: sourceLines)
@@ -42,7 +78,7 @@ enum HistoryParser {
                 lines[record.key] = hashes
             }
         }
-        return HistoryFile(rows: records.map { FunctionRow($0, snapshotId: 0) }, lines: lines)
+        return lines
     }
 
     /// The record's inner lines (its first and last lines aside), trimmed,
