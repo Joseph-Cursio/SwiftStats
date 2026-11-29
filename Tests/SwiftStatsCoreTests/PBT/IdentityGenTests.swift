@@ -119,19 +119,25 @@ struct IdentityGenTests {
         ])
     }
 
-    @Test("a hundred trivia cases keep an edit of a file with records an exact number of times")
+    @Test("a hundred trivia cases keep an edit of a file with records, and one inside a key, an exact number of times")
     func triviaWithRecords() throws {
         var random = Self.seeded
-        var count = 0
+        var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = TriviaEditGen.cases(in: corpus)
+        let required = [FunctionIdentityPBT.keptWithRecords, TriviaEditGen.keptInKey, TriviaEditGen.keptInHeader]
         for _ in 0..<Self.draws {
             let trivia = try generator.run(using: &random, limit: 1)
             let records = Self.records(of: corpus[trivia.fileIndex])
-            count += FunctionIdentityPBT.triviaLabels(of: trivia, records: records)
-                .contains(FunctionIdentityPBT.keptWithRecords) ? 1 : 0
+            for label in FunctionIdentityPBT.triviaLabels(of: trivia, records: records) where required.contains(label) {
+                counts[label, default: 0] += 1
+            }
         }
 
-        #expect(count == 82)
+        #expect(counts == [
+            "an edit kept in a file with records": 91,
+            "an edit kept inside a key part": 53,
+            "an edit kept inside an #if condition or extension header": 21
+        ])
     }
 }

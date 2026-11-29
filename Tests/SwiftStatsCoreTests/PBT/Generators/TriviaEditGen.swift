@@ -15,7 +15,13 @@
 //  shape, else the larger. So `f\n(x)`, whose tokens are `f(x)`'s, is
 //  refused by its node kinds, and a CR LF edit across a multi-line string
 //  literal, which changes a string segment, by its tokens. Edit kinds are
-//  listed simplest first, so a failure shrinks toward spaces.
+//  listed simplest first, so a failure shrinks toward spaces. Keys are
+//  rendered from a small share of a file's tokens, so an edit drawn
+//  evenly over them would hardly ever land inside a key: two in three
+//  in-line edits are aimed inside a key part or an enclosing scope's
+//  header (`TriviaEdit.Aim`), and half the cases draw their file from
+//  those with an `#if` condition or extension header around a member,
+//  which only a few fixture files have.
 //
 
 import Foundation
@@ -43,6 +49,13 @@ enum TriviaEditGen {
     static let spans = 1...8
     /// How many parts a refused list of edits is bisected into.
     static let halves = 2
+    /// Where an in-line edit is aimed, simplest first: two in three inside
+    /// a key part or a header (design D14: an edit kept inside a key part
+    /// then fires in most cases, `IdentityGenTests`).
+    static let aims: [TriviaEdit.Aim] = [.anywhere, .keyPart, .header]
+    /// How a case picks its file: 0 from the whole corpus, 1 from the
+    /// files with a header token (`headerFiles(in:)`).
+    static let fileBranches = 0...1
     /// The comment variants an edit picks from.
     static let variants = 0...(max(TriviaEdit.lineComments.count, TriviaEdit.blockComments.count) - 1)
 
@@ -57,6 +70,12 @@ enum TriviaEditGen {
     static let refusedAll = "every edit refused"
     /// What they count when the file starts with a byte order mark.
     static let markedFile = "a file starting with a byte order mark"
+    /// What they count when an edit kept inserts trivia strictly inside a
+    /// key part, which P4.1's key clause needs.
+    static let keptInKey = "an edit kept inside a key part"
+    /// What they count when an edit kept inserts trivia strictly inside an
+    /// `#if` condition or an extension header.
+    static let keptInHeader = "an edit kept inside an #if condition or extension header"
 
     /// One edit.
     static let edit = zip(
@@ -64,18 +83,28 @@ enum TriviaEditGen {
         Gen<Int>.value(in: 0...largestToken),
         Gen<Int>.value(in: amounts),
         Gen<Int>.value(in: spans),
-        Gen<Int>.value(in: variants)
+        Gen<Int>.value(in: variants),
+        Pick.element(of: aims)
     )
-    .map { kind, token, amount, span, variant in
-        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: variant)
+    .map { kind, token, amount, span, variant, aim in
+        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: variant, aim: aim)
+    }
+
+    /// The indices of the files of `corpus` with a token strictly inside an
+    /// `#if` condition or an extension header around a member, in order.
+    static func headerFiles(in corpus: [CorpusSource]) -> [Int] {
+        corpus.indices.filter { corpus[$0].headerTokens.isEmpty == false }
     }
 
     /// A file of `corpus`, which must not be empty, and the edits drawn
-    /// for it, filtered by the reparse.
+    /// for it, filtered by the reparse: in half the cases (when any has
+    /// one), a file with a header token, else any file.
     static func cases(in corpus: [CorpusSource]) -> Generator<TriviaCase, AnySequence<Any>> {
-        zip(Gen<Int>.value(in: corpus.indices), edit.array(of: editCount))
-            .map { index, edits in
-                TriviaCase(source: corpus[index], fileIndex: index, drawn: edits)
+        let headed = headerFiles(in: corpus)
+        return zip(Gen<Int>.value(in: fileBranches), Gen<Int>.value(in: corpus.indices), edit.array(of: editCount))
+            .map { branch, drawn, edits in
+                let index = branch == 0 || headed.isEmpty ? drawn : headed[drawn % headed.count]
+                return TriviaCase(source: corpus[index], fileIndex: index, drawn: edits)
             }
             .eraseToAny()
     }
@@ -91,7 +120,8 @@ enum TriviaEditGen {
                 token: edit.token,
                 amount: edit.amount,
                 span: edit.span,
-                variant: edit.variant
+                variant: edit.variant,
+                aim: edit.aim
             )
         }
     }
@@ -141,7 +171,8 @@ enum TriviaEditGen {
 
     /// The classes `trivia` falls in, for P4.1's tally and the meta-test:
     /// each kind of edit kept, an edit, a line break or every edit
-    /// refused, and a file starting with a byte order mark.
+    /// refused, a file starting with a byte order mark, and an edit kept
+    /// inside a key part or a header.
     static func labels(of trivia: TriviaCase) -> [String] {
         let refused = trivia.refused
         var labels = Set(trivia.kept.compactMap { keptLabels[$0.kind] })
@@ -156,6 +187,12 @@ enum TriviaEditGen {
         }
         if trivia.hasByteOrderMark {
             labels.insert(markedFile)
+        }
+        if trivia.keptInKey {
+            labels.insert(keptInKey)
+        }
+        if trivia.keptInHeader {
+            labels.insert(keptInHeader)
         }
         return labels.sorted()
     }

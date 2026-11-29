@@ -11,7 +11,10 @@ import Testing
 /// literal's text is in a string segment; the one before its closing
 /// quotes is trivia), keeping the same edit elsewhere; a mismatch is
 /// bisected so only the refused edit goes; a report places each edit
-/// where it lands; rotating edits moves their kinds; and
+/// where it lands; rotating edits moves their kinds; the tokens strictly
+/// inside a file's key parts are found, an aimed edit lands among them
+/// and falls back to every token in a file without them, and a few
+/// fixture files have a header token; and
 /// from a fixed seed, a hundred and fifty cases reach each class an exact
 /// number of times. The counts hold under this engine's generator code,
 /// this standard library and these fixtures; a change to any of them, or
@@ -47,18 +50,18 @@ struct TriviaEditGenTests {
     /// An edit of `kind` placed by `token`, inserting one, covering one
     /// line, with the first comment.
     static func edit(_ kind: TriviaEdit.Kind, token: Int) -> TriviaEdit {
-        TriviaEdit(kind: kind, token: token, amount: 1, span: 1, variant: 0)
+        TriviaEdit(kind: kind, token: token, amount: 1, span: 1, variant: 0, aim: .anywhere)
     }
 
     /// An edit of `kind` placed by `token`, inserting `amount`, covering
     /// `span` lines, with the first comment.
     static func edit(_ kind: TriviaEdit.Kind, token: Int, amount: Int, span: Int) -> TriviaEdit {
-        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: 0)
+        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: 0, aim: .anywhere)
     }
 
     /// A comment edit of `kind` placed by `token`, with comment `variant`.
     static func edit(_ kind: TriviaEdit.Kind, token: Int, variant: Int) -> TriviaEdit {
-        TriviaEdit(kind: kind, token: token, amount: 1, span: 1, variant: variant)
+        TriviaEdit(kind: kind, token: token, amount: 1, span: 1, variant: variant, aim: .anywhere)
     }
 
     /// `text` as a corpus file.
@@ -174,15 +177,63 @@ struct TriviaEditGenTests {
         ])
     }
 
+    @Test("the tokens strictly inside key parts and headers are found, each part's first token aside")
+    func keyParts() throws {
+        let source = try Self.source("""
+            #if DEBUG || os(macOS)
+            extension Swift.Int where Self: Equatable {
+                func scaled<T>(by factor: [T]) throws -> Int { 1 }
+                var half: Int { 2 }
+                let plain: [Int] = []
+            }
+            #endif
+            #if TRACE
+            let traced = 3
+            #endif
+
+            """)
+        let tokens = try #require(ParsedFileHarness.decoded(source.data)).tree.tokens(viewMode: .sourceAccurate)
+        let text = { (indices: [Int]) in
+            indices.map { Array(tokens)[$0].text }
+        }
+
+        #expect(text(source.headerTokens) == ["||", "os", "(", "macOS", ")", ".", "Int", "Self", ":", "Equatable"])
+        #expect(text(source.keyTokens) == [
+            "||", "os", "(", "macOS", ")", ".", "Int", "Self", ":", "Equatable", "T", ">", "T", "]", "Int"
+        ])
+    }
+
+    @Test("an aimed edit lands inside a key part or a header, and on any token in a file without one")
+    func aimedEdits() throws {
+        let source = try Self.source("extension Swift.Int {\n    func half() -> Int { 2 }\n}\n")
+        let plain = try Self.source(Self.twoLines)
+        let aimed = { (aim: TriviaEdit.Aim, token: Int) in
+            TriviaEdit(kind: .spaces, token: token, amount: 1, span: 1, variant: 0, aim: aim)
+        }
+
+        #expect(source.keyTokens == [2, 3, 10] && source.headerTokens == [2, 3])
+        #expect(TriviaEditor.tokenIndex(of: aimed(.keyPart, 5), in: source) == 10)
+        #expect(TriviaEditor.tokenIndex(of: aimed(.header, 5), in: source) == 3)
+        #expect(TriviaEditor.tokenIndex(of: aimed(.anywhere, 5), in: source) == 5)
+        #expect(TriviaEditor.tokenIndex(of: aimed(.header, 5), in: plain) == 5)
+        #expect(TriviaEditor.tokenIndex(of: Self.edit(.blankLines, token: 5), in: source) == 5)
+        #expect(aimed(.keyPart, 5).testDescription == "1 spaces before token 5, aimed inside a key part")
+        #expect(TriviaEditGen.headerFiles(in: SourceCorpus.fixtures).count == 4)
+    }
+
     @Test("rotating edits moves each kind along the list, wrapping, and keeps the rest")
     func rotation() {
-        let edits = [Self.edit(.spaces, token: 7, amount: 2, span: 3), Self.edit(.byteOrderMark, token: 9)]
+        let edits = [
+            TriviaEdit(kind: .spaces, token: 7, amount: 2, span: 3, variant: 0, aim: .header),
+            Self.edit(.byteOrderMark, token: 9)
+        ]
         let rotated = TriviaEditGen.rotated(edits, by: 21)
 
         #expect(rotated.map(\.kind) == [.tabs, .spaces])
         #expect(rotated.map(\.token) == [7, 9])
         #expect(rotated.map(\.amount) == [2, 1])
         #expect(rotated.map(\.span) == [3, 1])
+        #expect(rotated.map(\.aim) == [.header, .anywhere])
         #expect(TriviaEditGen.rotated(edits, by: TriviaEditGen.kinds.count) == edits)
     }
 
@@ -200,19 +251,21 @@ struct TriviaEditGenTests {
 
         #expect(counts == [
             "a file starting with a byte order mark": 4,
-            "a line break refused": 5,
-            "an edit refused": 10,
+            "a line break refused": 1,
+            "an edit kept inside a key part": 75,
+            "an edit kept inside an #if condition or extension header": 33,
+            "an edit refused": 13,
             "every edit refused": 2,
-            "kept: blankLines": 29,
-            "kept: blockComment": 39,
-            "kept: byteOrderMark": 38,
+            "kept: blankLines": 36,
+            "kept: blockComment": 38,
+            "kept: byteOrderMark": 42,
             "kept: crlfFile": 40,
-            "kept: crlfLines": 44,
-            "kept: indent": 52,
-            "kept: lineBreak": 29,
-            "kept: lineComment": 37,
-            "kept: spaces": 32,
-            "kept: tabs": 33
+            "kept: crlfLines": 39,
+            "kept: indent": 45,
+            "kept: lineBreak": 25,
+            "kept: lineComment": 38,
+            "kept: spaces": 47,
+            "kept: tabs": 34
         ])
     }
 }

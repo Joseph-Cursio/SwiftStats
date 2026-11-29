@@ -8,7 +8,9 @@
 //  report names the file and lists the kept and the refused edits, each
 //  where it lands in the file (its token's index, line and column, or its
 //  lines), not by the token index drawn, which is taken modulo the file's
-//  token count.
+//  token count. It also says whether a kept edit inserts trivia strictly
+//  inside a key part, or inside an `#if` condition or extension header,
+//  wherever its aim placed it.
 //
 
 import Testing
@@ -31,6 +33,12 @@ struct TriviaCase: Sendable, CustomTestStringConvertible {
     let keptText: String
     /// The refused edits, each where it lands in the file, in order.
     let refusedText: String
+    /// Whether a kept edit inserts before a token strictly inside a key
+    /// part (`CorpusSource.keyTokens`).
+    let keptInKey: Bool
+    /// Whether a kept edit inserts before a token strictly inside an `#if`
+    /// condition or an extension header (`CorpusSource.headerTokens`).
+    let keptInHeader: Bool
 
     /// The edits the reparse kept, in order.
     var kept: [TriviaEdit] {
@@ -63,5 +71,9 @@ struct TriviaCase: Sendable, CustomTestStringConvertible {
         keptText = indices.map { described[$0] }.joined(separator: "; ")
         let refusedIndices = drawn.indices.filter { keptSet.contains($0) == false }
         refusedText = refusedIndices.map { described[$0] }.joined(separator: "; ")
+        let inLine = indices.map { drawn[$0] }.filter(\.isInLine)
+        let placed = Set(inLine.map { TriviaEditor.tokenIndex(of: $0, in: source) })
+        keptInKey = placed.isDisjoint(with: source.keyTokens) == false
+        keptInHeader = placed.isDisjoint(with: source.headerTokens) == false
     }
 }

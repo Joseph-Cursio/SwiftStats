@@ -5,8 +5,10 @@
 //  One Swift file of a source corpus, read once with what a trivia edit
 //  needs: its bytes as stored, a byte order mark included; where each
 //  token starts, after its leading trivia; where each line starts and
-//  where its line break begins; and the shape of its parse, which an
-//  edited copy must keep (`SyntaxShape`). Every offset counts the stored
+//  where its line break begins; the tokens strictly inside the syntax its
+//  keys are rendered from (`KeyParts`), which aimed edits land in; and
+//  the shape of its parse, which an edited copy must keep
+//  (`SyntaxShape`). Every offset counts the stored
 //  bytes, so line 1 starts after a byte order mark and no edit lands
 //  before one. The file is decoded and parsed as a scan decodes it
 //  (`ParsedFileHarness`).
@@ -39,6 +41,12 @@ struct CorpusSource: Sendable, CustomTestStringConvertible {
     /// The offset at which each line's break begins (its LF, or the CR of
     /// a CR LF), in order; the last line's is the file's length.
     let lineEnds: [Int]
+    /// The indices in `tokenStarts` of the tokens strictly inside a key
+    /// part (`KeyParts`), ascending.
+    let keyTokens: [Int]
+    /// The indices in `tokenStarts` of the tokens strictly inside an `#if`
+    /// condition or an extension header, ascending.
+    let headerTokens: [Int]
     /// The shape of the file's parse.
     let shape: SyntaxShape
 
@@ -70,6 +78,9 @@ struct CorpusSource: Sendable, CustomTestStringConvertible {
         lineEnds = feeds.map { feed in
             feed > mark && bytes[feed - 1] == Self.carriageReturn ? feed - 1 : feed
         } + [bytes.count]
+        let parts = KeyParts(of: file.tree)
+        keyTokens = parts.keyTokens
+        headerTokens = parts.headerTokens
         shape = SyntaxShape(of: file.tree)
     }
 

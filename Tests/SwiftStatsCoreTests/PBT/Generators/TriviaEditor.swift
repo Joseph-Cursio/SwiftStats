@@ -49,10 +49,36 @@ enum TriviaEditor {
         return ParsedFileHarness.byteOrderMarkBytes + result
     }
 
+    /// The indices of the tokens of `source` that `edit` is placed among:
+    /// for an in-line edit, those its aim names, falling back to the next
+    /// wider set when the file has none (empty means every token).
+    static func pool(of edit: TriviaEdit, in source: CorpusSource) -> [Int] {
+        guard edit.isInLine else {
+            return []
+        }
+        switch edit.aim {
+        case .anywhere:
+            return []
+
+        case .keyPart:
+            return source.keyTokens
+
+        case .header:
+            return source.headerTokens.isEmpty ? source.keyTokens : source.headerTokens
+        }
+    }
+
+    /// The index of the token of `source` that `edit` is placed by: its
+    /// drawn index taken modulo the count of the tokens it is placed among.
+    static func tokenIndex(of edit: TriviaEdit, in source: CorpusSource) -> Int {
+        let pool = pool(of: edit, in: source)
+        return pool.isEmpty ? edit.token % source.tokenStarts.count : pool[edit.token % pool.count]
+    }
+
     /// The offset of the token `edit` is placed by, in `source`, and the
     /// index of its line.
     static func anchor(of edit: TriviaEdit, in source: CorpusSource) -> (token: Int, line: Int) {
-        let token = source.tokenStarts[edit.token % source.tokenStarts.count]
+        let token = source.tokenStarts[tokenIndex(of: edit, in: source)]
         return (token, source.lineIndex(at: token))
     }
 
@@ -63,7 +89,7 @@ enum TriviaEditor {
     static func description(of edit: TriviaEdit, in source: CorpusSource) -> String {
         let (token, line) = anchor(of: edit, in: source)
         let position = source.position(of: token)
-        let place = "token \(edit.token % source.tokenStarts.count) (\(position.line):\(position.column))"
+        let place = "token \(tokenIndex(of: edit, in: source)) (\(position.line):\(position.column))"
         let covered = coveredLines(of: edit, in: source)
         let lines = covered.count > 1 ? "lines \(covered.lowerBound + 1)-\(covered.upperBound)" : "line \(line + 1)"
         switch edit.kind {

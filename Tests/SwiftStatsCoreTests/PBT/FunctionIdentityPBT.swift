@@ -52,9 +52,14 @@ struct FunctionIdentityPBT {
     /// so do P4.8's two history parses and two diffs read (step 21).
     static let corpusRuns = 25
     /// What P4.1's tally counts when the reparse kept an edit of a file
-    /// that has records, the antecedent P4.1 needs: it fires in 82 of
-    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.82)^25`, about
-    /// 2 * 10^-19, is the chance a run of 25 misses it).
+    /// that has records, the antecedent P4.1 needs: it fires in 91 of
+    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.91)^25`, about
+    /// 7 * 10^-27, is the chance a run of 25 misses it). P4.1 also needs
+    /// an edit kept inside a key part (`TriviaEditGen.keptInKey`), for its
+    /// key clause: 53 of the 100 (`(1 - 0.53)^25`, about 6 * 10^-9). One
+    /// inside an `#if` condition or extension header comes in 21, too
+    /// rare to require in 25 runs (D14 would need 59), so it is counted
+    /// and printed only, and `keyPartsKeepIdentity` carries it.
     static let keptWithRecords = "an edit kept in a file with records"
 
     /// What identity compares of a record under a trivia edit: its raw key,
@@ -173,11 +178,17 @@ struct FunctionIdentityPBT {
     /// Why it might not: an edit the reparse refuses (its tokens or node
     /// kinds changed, as `f\n(x)` or a CR LF inside a multi-line string
     /// literal do) is no trivia edit and isn't applied; raw keys may repeat
-    /// within a file, so they compare as multisets.
+    /// within a file, so they compare as multisets; keys are rendered from
+    /// few of a file's tokens, so in-line edits are aimed inside key parts
+    /// and headers (`TriviaEdit.Aim`), and half the files drawn have a
+    /// header token.
     /// Oracle: metamorphic (the file before the edits); planted defects:
-    /// the body hash hashing the body's text, trivia included (detected in
-    /// calibration), keys holding the start line and the body hash counting
-    /// lines (meta-test).
+    /// the body hash hashing the body's text, trivia included, and a key
+    /// part rendered with its trivia (`trimmedDescription` for a return
+    /// type, parameter types, an `#if` condition or an extended type;
+    /// detected in calibration, and by `keyPartsKeepIdentity`), keys
+    /// holding the start line and the body hash counting lines
+    /// (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "trivia-only edits of a fixture file change no record's raw key, kind, parent link or body hash, nor the count",
@@ -203,7 +214,11 @@ struct FunctionIdentityPBT {
             }
         }
         tally.report()
-        tally.requireFired([Self.keptWithRecords], unlessFailed: latch, sourceLocation: #_sourceLocation)
+        tally.requireFired(
+            [Self.keptWithRecords, TriviaEditGen.keptInKey],
+            unlessFailed: latch,
+            sourceLocation: #_sourceLocation
+        )
     }
 
     // MARK: P4.1, soak

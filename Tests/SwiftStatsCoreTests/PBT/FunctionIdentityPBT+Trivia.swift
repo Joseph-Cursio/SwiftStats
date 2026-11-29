@@ -4,7 +4,10 @@
 //
 //  P4.1's examples, each calling its shared check: every kind of trivia
 //  edit at once in signatures and bodies of a file with nested functions,
-//  accessors and a subscript; the fixture file that starts with a byte
+//  accessors and a subscript; spaces, tabs or block comments before every
+//  token strictly inside a key part of a file whose keys hold `#if`
+//  conditions, extension headers, generic clauses and multi-token types;
+//  the fixture file that starts with a byte
 //  order mark losing it while gaining CR LF line ends and comments; how
 //  many walks the soak makes; and a meta-test that feeds planted
 //  defects' records to the check.
@@ -40,10 +43,31 @@ extension FunctionIdentityPBT {
 
         """
 
+    /// Declarations whose keys are rendered from many tokens: functions in
+    /// an `#if` and an `#elseif` clause with multi-token conditions, and
+    /// members of an extension of a dotted type with a where clause, with
+    /// generic clauses, effects and multi-token parameter and return types.
+    static let keyPartsSource = """
+        #if os(macOS) && arch(arm64)
+        func mac(_ values: [String: Int]) -> Set<String> { Set(values.keys) }
+        #elseif canImport(Glibc) || os(Linux)
+        func linux() async throws -> Int { 1 }
+        #endif
+        extension Swift.Array where Element == Int {
+            func total<Value: Numeric>(of values: [Value]) -> (sum: Value, size: Int) where Value: Comparable {
+                (values.reduce(0, +), values.count)
+            }
+            var doubled: [Int] { map { $0 * 2 } }
+            subscript(safe index: Int) -> [Int] { [self[index]] }
+            init<Source: Sequence>(copying source: Source) where Source.Element == Int { self.init(source) }
+        }
+
+        """
+
     /// An edit of `kind` placed by `token`, inserting `amount`, covering
     /// `span` lines, with comment `variant`.
     static func edit(_ kind: TriviaEdit.Kind, _ token: Int, amount: Int, span: Int, variant: Int) -> TriviaEdit {
-        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: variant)
+        TriviaEdit(kind: kind, token: token, amount: amount, span: span, variant: variant, aim: .anywhere)
     }
 
     /// `records` with each key followed by the record's start line, as a
@@ -76,6 +100,36 @@ extension FunctionIdentityPBT {
         #expect(trivia.refused.isEmpty)
         #expect(before.count == 7)
         #expect(edited.hasByteOrderMark)
+    }
+
+    @Test(
+        "trivia before every token inside every key part, #if conditions and extension headers too, changes no key",
+        arguments: [TriviaEdit.Kind.spaces, .tabs, .blockComment]
+    )
+    func keyPartsKeepIdentity(kind: TriviaEdit.Kind) throws {
+        let source = try Self.corpusSource(Self.keyPartsSource)
+        let edits = source.keyTokens.indices.map { index in
+            TriviaEdit(kind: kind, token: index, amount: 2, span: 1, variant: index, aim: .keyPart)
+        }
+        let trivia = TriviaCase(source: source, fileIndex: 0, drawn: edits)
+        let original = try #require(ParsedFileHarness.decoded(source.data))
+        let edited = try #require(ParsedFileHarness.decoded(Data(trivia.edited)))
+        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
+        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
+
+        #expect(Self.checkTrivia(before: before, after: after))
+        #expect(trivia.refused.isEmpty, "refused: \(trivia.refusedText)")
+        #expect(trivia.keptInKey && trivia.keptInHeader)
+        #expect(source.keyTokens.count == 63 && source.headerTokens.count == 21)
+        #expect(before.map(\.key) == [
+            "Lib::func mac(_: [String: Int]) -> Set<String> #if os(macOS) && arch(arm64)",
+            "Lib::func linux() async throws -> Int #if !(os(macOS) && arch(arm64)) && (canImport(Glibc) || os(Linux))",
+            "Lib::Swift.Array where Element == Int::func total<Value: Numeric>(of: [Value]) -> (sum: Value, size: Int) "
+                + "where Value: Comparable",
+            "Lib::Swift.Array where Element == Int::var doubled: [Int] { get }",
+            "Lib::Swift.Array where Element == Int::subscript(safe: Int) -> [Int]",
+            "Lib::Swift.Array where Element == Int::init<Source: Sequence>(copying: Source) where Source.Element == Int"
+        ])
     }
 
     @Test("a fixture file starting with a byte order mark loses it, gains CR LF and comments, and keeps every identity")

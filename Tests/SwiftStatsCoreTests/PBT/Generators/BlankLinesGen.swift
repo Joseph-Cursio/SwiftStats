@@ -33,7 +33,7 @@ enum BlankLinesGen {
             Gen<Int>.value(in: TriviaEditGen.amounts)
         )
         .map { index, token, amount in
-            let edit = TriviaEdit(kind: .blankLines, token: token, amount: amount, span: 1, variant: 0)
+            let edit = TriviaEdit(kind: .blankLines, token: token, amount: amount, span: 1, variant: 0, aim: .anywhere)
             return TriviaCase(source: corpus[index], fileIndex: index, drawn: [edit])
         }
         .eraseToAny()
