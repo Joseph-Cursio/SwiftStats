@@ -23,7 +23,10 @@ import Testing
 /// records (P4.10); and appending a uniquely named function changes no
 /// other record (P4.11). A renamed function, matched by `FamilyMatcher`,
 /// pairs by body hash when its body is several stripped lines and never
-/// when it is one, however laid out (P4.12).
+/// when it is one, however laid out (P4.12). Resolving key collisions
+/// among structurally valid records (`RecordGen`, not files) gives unique
+/// keys, points children at their parents' new keys, keeps every key's
+/// matching form and is idempotent (P4.7); where it gives up is pinned.
 /// Files are decoded as a scan decodes them
 /// (`ParsedFileHarness`) and walked alone, in a test target when a path
 /// component is `Tests`; keys are raw, since the harness doesn't run
