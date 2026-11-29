@@ -5,7 +5,8 @@
 //  History of files whose lines end in CR LF (PRD §7.13, design B6,
 //  decision U9): a CRLF file's body lines hash as its LF copy's, so a
 //  function renamed with a small edit in a CRLF file is still matched by
-//  a similar body.
+//  a similar body; and a lone CR ends a line as the parser's line numbers
+//  do, so it moves no body onto its neighbours' lines.
 //
 
 import Foundation
@@ -50,6 +51,21 @@ struct HistoryLineEndingTests {
 
         #expect(plain.lines["Lib::func total() -> Int"]?.count == 7)
         #expect(converted.lines == plain.lines)
+    }
+
+    @Test("a lone CR ends a line as the parser's line numbers do, so every body's line hashes stay its own")
+    func loneCarriageReturns() {
+        let file = Self.sum("total", last: "fourth", crlf: false) + Self.sum("again", last: "third", crlf: false)
+        let parse = { (source: String) in
+            HistoryParser.parse(source, path: "Sources/Lib/Sum.swift", module: "Lib", isTest: false).lines
+        }
+        let plain = parse("// note\n" + file)
+        let insideBodies = file.replacingOccurrences(of: "    let first = 1\n", with: "    let first = 1\r")
+
+        #expect(plain.count == 2)
+        #expect(parse("// note\r" + file) == plain)
+        #expect(parse("// note\n" + insideBodies) == plain)
+        #expect(parse(file.replacingOccurrences(of: "\n", with: "\r")) == parse(file))
     }
 
     @Test("a function renamed with a small edit in a CRLF file is matched by a similar body (design B6)")

@@ -142,8 +142,9 @@ extension FunctionIdentityPBT {
     /// Why it might not: a multi-line string literal's text holds the CR,
     /// so its body hash changes (U9 keeps that; the fixtures hold none, so
     /// an example pins that its body lines don't); only whole files are
-    /// converted, as git stores a CRLF file; a lone CR ends a line for the
-    /// parser and not for either reader, and is out of scope.
+    /// converted, as git stores a CRLF file; no lone CR is drawn: history
+    /// ends a line at one as the parser does (an example pins it), and
+    /// git, which counts LF alone, doesn't.
     /// Oracle: metamorphic (the file as stored, and its diff with LF
     /// changed lines); planted defects: a split on `Character("\n")` in
     /// either reader and a CR hashed with its line (meta-test), and B6's
