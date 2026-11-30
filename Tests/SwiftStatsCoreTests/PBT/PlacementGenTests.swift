@@ -4,14 +4,20 @@ import Testing
 
 /// What P6.1 to P6.4 draw (design §3, D14): placement cases built from
 /// drafts as `PlacementCase` lays them out, valid for every draw, and,
-/// from a fixed seed, how often a case reaches each class. The counts hold
-/// under this engine's generator code and this standard library; a change
-/// to either, or to a pool or range in `RecordGen`, redraws them.
+/// from a fixed seed, how often a case reaches each class, P6.3's end
+/// classes included. The counts hold under this engine's generator code
+/// and this standard library; a change to either, or to a pool or range
+/// in `RecordGen`, redraws them.
 @Suite("Placement generator")
 struct PlacementGenTests {
     /// The cases each meta-test draws: D14's thousand, since a case is
     /// built from decisions alone.
     static let draws = 1_000
+    /// The cases the end classes' meta-test draws, fewer than D14's
+    /// thousand: each is placed on both roles at every point, about 2.5
+    /// milliseconds a case in a debug build, and a generator meta-test
+    /// stays under 1 s (measured: 0.37 s for these, serially).
+    static let endDraws = 200
 
     /// What breaks a case's validity: a key used twice, a record's range
     /// reversed, a statement line inside a root or off an odd line, top-
@@ -93,6 +99,42 @@ struct PlacementGenTests {
             problems += Self.problems(of: try RecordGen.placements.run(using: &random, limit: 1))
         }
         #expect(problems.isEmpty, "\(problems.prefix(3))")
+    }
+
+    @Test("the end classes P6.3 tallies, over two hundred draws from a fixed seed")
+    func endClasses() throws {
+        var random = Xoshiro(seed: (1, 2, 3, 4))
+        var counts: [String: Int] = [:]
+        for _ in 0..<Self.endDraws {
+            let input = try RecordGen.placements.run(using: &random, limit: 1)
+            let spans = PlacementPBT.roles.flatMap { roles in
+                let placement = PositionPlacement(
+                    records: input.records,
+                    types: input.types,
+                    topLevelLines: input.topLevelLines,
+                    fileScopedTypes: [:],
+                    roles: roles
+                )
+                return input.points.flatMap { point in
+                    let free = placement.place(at: point.position, end: nil, in: point.file)
+                    // The labels read where the position goes with no end, never
+                    // the span's own place, so each span is given that place.
+                    return PlacementPBT.ends(for: point, free: free, in: input).map { end in
+                        PlacementPBT.EndPlace(point: point, roles: roles, free: free, end: end, placed: free)
+                    }
+                }
+            }
+            for label in PlacementPBT.endLabels(of: spans, in: input) {
+                counts[label, default: 0] += 1
+            }
+        }
+        #expect(counts == [
+            PlacementPBT.earlierLineEnd: 196,
+            PlacementPBT.laterLineEnd: 200,
+            PlacementPBT.pastEnd: 200,
+            PlacementPBT.typePastEnd: 147,
+            PlacementPBT.withinEnd: 200
+        ])
     }
 
     @Test("the classes of a thousand draws from a fixed seed")

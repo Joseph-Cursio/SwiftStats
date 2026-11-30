@@ -33,8 +33,11 @@ struct PlacementPBT {
     /// `PlacementGenTests`'s 1,000 cases, so 50 runs miss it with chance
     /// `(1 - 0.246)^50`, about 7 * 10^-7 (design D14); the next rarest,
     /// types sharing a start that hold a position no record holds, fires
-    /// in 264 (about 2 * 10^-7), and every other required class in more
-    /// than half.
+    /// in 264 (about 2 * 10^-7), and every other class P6.1, P6.2 or P6.4
+    /// requires in more than half. Of P6.3's end classes, counted in 200
+    /// cases by `PlacementGenTests`, the rarest, an end past the type its
+    /// span goes to, fires in 147 (50 runs miss it with chance about
+    /// 10^-29), and the others in 196 or more.
     static let placeRuns = 50
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
