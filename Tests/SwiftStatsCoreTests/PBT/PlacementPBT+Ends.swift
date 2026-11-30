@@ -13,9 +13,9 @@
 //  the position, within it (when that line isn't above the position's);
 //  then one column after the position; elsewhere only the last. An end at
 //  column 1 is left out and pinned as current behaviour (design B21). Its
-//  check, the property, its examples, B21's pinned example, and two
-//  meta-tests that feed a planted defect's places (the end compared as it
-//  is; an end on another line kept) to the check.
+//  check, the property, its examples and B21's pinned example; the
+//  planted defects and their meta-tests are in
+//  `PlacementPBT+EndDefects.swift`.
 //
 
 import PropertyBased
@@ -146,40 +146,6 @@ extension PlacementPBT {
             return span.placed == wanted ? nil : "places \(span.testDescription), not \(wanted)"
         }
         return report(breaches, subject: "placing spans with an end")
-    }
-
-    /// `placed` as a placement that compares the end itself with its
-    /// record's end, not the position before it, would place each span:
-    /// a planted defect.
-    static func endCompared(_ placed: [EndPlace], in input: PlacementCase) -> [EndPlace] {
-        placed.map { span in
-            guard case .record(let key) = span.free, let range = record(key, at: span.point, in: input)?.range else {
-                return span
-            }
-            let past = PositionPlacement.Place.unmapped(PositionPlacement.pastRecord)
-            let place = span.end > range.end ? past : span.free
-            return EndPlace(point: span.point, roles: span.roles, free: span.free, end: span.end, placed: place)
-        }
-    }
-
-    /// `placed` as a placement that keeps a span ending on another line
-    /// than its record's last on the record, comparing columns only on
-    /// that line, would place each span: a planted defect.
-    static func otherLineKept(_ placed: [EndPlace], in input: PlacementCase) -> [EndPlace] {
-        placed.map { span in
-            guard case .record(let key) = span.free, let range = record(key, at: span.point, in: input)?.range else {
-                return span
-            }
-            let past = PositionPlacement.Place.unmapped(PositionPlacement.pastRecord)
-            let within = span.end.line != range.end.line || span.end.column - 1 <= range.end.column
-            return EndPlace(
-                point: span.point,
-                roles: span.roles,
-                free: span.free,
-                end: span.end,
-                placed: within ? span.free : past
-            )
-        }
     }
 
     // MARK: P6.3
@@ -344,49 +310,5 @@ extension PlacementPBT {
         // end is 7:0, past 6:2, so the span is unmapped.
         #expect(pastLine == .unmapped(PositionPlacement.pastRecord))
         #expect(lastLine == .record("Lib::func run()"))
-    }
-
-    @Test("P6.3's check detects a planted defect: the end compared as it is, not the position before it")
-    func endCheckDetectsComparedEnd() {
-        let input = Self.testCase
-        let placement = PositionPlacement(
-            records: input.records,
-            types: input.types,
-            topLevelLines: input.topLevelLines,
-            fileScopedTypes: [:],
-            roles: .every
-        )
-        let placed = input.points.flatMap { point in
-            let free = placement.place(at: point.position, end: nil, in: point.file)
-            return Self.ends(for: point, free: free, in: input).map { end in
-                EndPlace(point: point, roles: .every, free: free, end: end, placed: free)
-            }
-        }
-
-        PlantedDefect.expectDetected("the end compared as it is", sourceLocation: #_sourceLocation) {
-            Self.checkEnds(input, placed: Self.endCompared(placed, in: input))
-        }
-    }
-
-    @Test("P6.3's check detects a planted defect: a span ending on another line than its record's last kept on it")
-    func endCheckDetectsOtherLineKept() {
-        let input = Self.testCase
-        let placement = PositionPlacement(
-            records: input.records,
-            types: input.types,
-            topLevelLines: input.topLevelLines,
-            fileScopedTypes: [:],
-            roles: .every
-        )
-        let placed = input.points.flatMap { point in
-            let free = placement.place(at: point.position, end: nil, in: point.file)
-            return Self.ends(for: point, free: free, in: input).map { end in
-                EndPlace(point: point, roles: .every, free: free, end: end, placed: free)
-            }
-        }
-
-        PlantedDefect.expectDetected("an end on another line kept", sourceLocation: #_sourceLocation) {
-            Self.checkEnds(input, placed: Self.otherLineKept(placed, in: input))
-        }
     }
 }
