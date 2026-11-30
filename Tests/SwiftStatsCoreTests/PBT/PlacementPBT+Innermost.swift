@@ -20,7 +20,7 @@ import Testing
 extension PlacementPBT {
     /// The classes P6.1 requires to fire at least once.
     static let placeAntecedents = [
-        RecordGen.recordTie, RecordGen.startTie, RecordGen.statementLine, RecordGen.offStatement,
+        RecordGen.recordTie, RecordGen.startTie, RecordGen.endTie, RecordGen.statementLine, RecordGen.offStatement,
         RecordGen.typeOnly, RecordGen.typeTie, RecordGen.typeStartTie, RecordGen.testHolder, RecordGen.fileOnly
     ]
 
@@ -32,6 +32,18 @@ extension PlacementPBT {
         testRoots: 0,
         twins: [],
         types: [TypeDraft(root: 0, shape: .startTwin)],
+        topLevelFile: 0,
+        statements: 0
+    ))
+
+    /// A plain root with a twin of its end, starting one column after it
+    /// under a key after its: only the start tie-break, not the keys, picks
+    /// the twin.
+    static let endTwinCase = PlacementCase(draft: PlacementDraft(
+        drafts: [plainRoot],
+        testRoots: 0,
+        twins: [TwinDraft(record: 0, shape: .endTwin, isTest: false)],
+        types: [],
         topLevelFile: 0,
         statements: 0
     ))
@@ -52,7 +64,7 @@ extension PlacementPBT {
         if roles == .production, record.role != .production {
             return "on \(key), a \(record.role.rawValue) record production placement leaves out"
         }
-        if record.kind == .topLevelCode, record.range.contains(point.position) {
+        if record.kind == .topLevelCode, PlacementCase.holds(record.range, point.position) {
             return "on top-level code off its statement lines"
         }
         return "on \(key), whose range \(PlacementCase.text(of: record.range)) doesn't hold it"
@@ -247,6 +259,31 @@ extension PlacementPBT {
         #expect(place("Sources/Lib/Shelf.swift:2:14") == .type("Lib::Yyy0"))
         #expect(place("Sources/Lib/Shelf.swift:2:15") == .type("Lib::Box0"))
         #expect(RecordGen.placementLabels(of: input).contains(RecordGen.typeStartTie))
+    }
+
+    @Test("a record's end twin, starting a column later under a greater key, takes the positions both hold")
+    func endTwinPlacesByStart() {
+        let input = Self.endTwinCase
+        let placed = Self.roles.map { roles in
+            let placement = PositionPlacement(
+                records: input.records,
+                types: input.types,
+                topLevelLines: input.topLevelLines,
+                fileScopedTypes: [:],
+                roles: roles
+            )
+            return input.points.map { placement.place(at: $0.position, end: nil, in: $0.file) }
+        }
+
+        #expect(Self.checkPlaces(input, placed: placed))
+        let points = input.points.map(\.testDescription)
+        let place = { (text: String) in points.firstIndex(of: text).map { placed[0][$0] } }
+        let records = input.records.map { "\($0.key) \(PlacementCase.text(of: $0.range))" }
+        #expect(records == ["Lib::func run() [0] 2:1-2:13", "Lib::~0 func run() [0] 2:2-2:13"])
+        #expect(place("Sources/Lib/Shelf.swift:2:1") == .record("Lib::func run() [0]"))
+        #expect(place("Sources/Lib/Shelf.swift:2:2") == .record("Lib::~0 func run() [0]"))
+        #expect(place("Sources/Lib/Shelf.swift:2:13") == .record("Lib::~0 func run() [0]"))
+        #expect(RecordGen.placementLabels(of: input).contains(RecordGen.endTie))
     }
 
     @Test("top-level code holds only its statement lines, and a root declared between them holds its own")

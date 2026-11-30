@@ -22,8 +22,9 @@ struct PlacementGenTests {
     /// What breaks a case's validity: a key used twice, a record's range
     /// reversed, a statement line inside a root or off an odd line, top-
     /// level code not running from its first to its last statement line,
-    /// a type not holding its root, a twin not sharing its record's start,
-    /// or a position missing at a record's or type's start or end.
+    /// a type not holding its root, a twin sharing neither a record's
+    /// start nor its end, or a position missing at a record's or type's
+    /// start or end.
     static func problems(of input: PlacementCase) -> [String] {
         var problems: [String] = []
         if Set(input.records.map(\.key)).count < input.records.count {
@@ -54,9 +55,14 @@ struct PlacementGenTests {
         let isTwin = { (record: FunctionRecord) in
             record.key.hasPrefix(lead + RecordGen.keyBefore) || record.key.hasPrefix(lead + RecordGen.keyAfter)
         }
-        let starts = Set(input.records.filter { isTwin($0) == false }.map { "\($0.file) \($0.range.start)" })
-        for twin in input.records where isTwin(twin) && starts.contains("\(twin.file) \(twin.range.start)") == false {
-            problems.append("twin \(twin.key) shares no record's start")
+        let records = input.records.filter { isTwin($0) == false }
+        let edges = Set(
+            records.map { "\($0.file) start \($0.range.start)" } + records.map { "\($0.file) end \($0.range.end)" }
+        )
+        for twin in input.records where isTwin(twin) && edges.isDisjoint(with: [
+            "\(twin.file) start \(twin.range.start)", "\(twin.file) end \(twin.range.end)"
+        ]) {
+            problems.append("twin \(twin.key) shares no record's start or end")
         }
         let points = Set(input.points)
         for (file, range) in input.records.map({ ($0.file, $0.range) }) + input.types.map({ ($0.file, $0.range) }) {
@@ -89,9 +95,10 @@ struct PlacementGenTests {
         #expect(Self.problems(of: PlacementPBT.tiedCase).isEmpty)
         #expect(Self.problems(of: PlacementPBT.testCase).isEmpty)
         #expect(Self.problems(of: PlacementPBT.typeStartCase).isEmpty)
+        #expect(Self.problems(of: PlacementPBT.endTwinCase).isEmpty)
     }
 
-    @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at a start")
+    @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at an edge")
     func structure() throws {
         var random = Xoshiro(seed: (5, 6, 7, 8))
         var problems: [String] = []
@@ -149,15 +156,16 @@ struct PlacementGenTests {
         }
         #expect(counts == [
             PlacementPBT.reordered: 984,
-            PlacementPBT.tieSwapped: 524,
+            PlacementPBT.tieSwapped: 512,
+            RecordGen.endTie: 256,
             RecordGen.fileOnly: 1_000,
             RecordGen.offStatement: 246,
-            RecordGen.recordTie: 551,
-            RecordGen.startTie: 569,
+            RecordGen.recordTie: 473,
+            RecordGen.startTie: 492,
             RecordGen.statementLine: 533,
             RecordGen.testHolder: 920,
-            RecordGen.typeOnly: 733,
-            RecordGen.typeStartTie: 264,
+            RecordGen.typeOnly: 734,
+            RecordGen.typeStartTie: 266,
             RecordGen.typeTie: 506
         ])
     }

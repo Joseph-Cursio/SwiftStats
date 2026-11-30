@@ -83,6 +83,12 @@ extension PlacementCase {
         let range = record.range
         let span: SourceSpan
         switch twin.shape {
+        case .endTwin:
+            span = SourceSpan(
+                start: SourcePosition(line: range.start.line, column: range.start.column + 1),
+                end: range.end
+            )
+
         case .equalAfter, .equalBefore:
             span = range
 

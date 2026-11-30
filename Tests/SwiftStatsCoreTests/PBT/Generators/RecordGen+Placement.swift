@@ -3,10 +3,11 @@
 //  SwiftStatsCoreTests
 //
 //  Placement cases for P6.1 to P6.4 (design §3, §4.3): `RecordGen`'s roots,
-//  with test roots, twins beside records (equal ranges and shared starts),
-//  types around roots or over a file, and top-level code on chosen free
-//  lines, built by `PlacementCase`. Every decision shrinks toward fewer,
-//  plainer records: no test root, no twin, no type, no top-level code.
+//  with test roots, twins beside records (equal ranges, shared starts and
+//  shared ends), types around roots or over a file, and top-level code on
+//  chosen free lines, built by `PlacementCase`. Every decision shrinks
+//  toward fewer, plainer records: no test root, no twin, no type, no
+//  top-level code.
 //  The classes a case falls in are read from the case alone (its records,
 //  types and statement lines), never from a placement, so a placement
 //  defect can't hide the cases that show it.
@@ -57,6 +58,9 @@ extension RecordGen {
     /// What they count when records share a start and end apart: the end
     /// tie-break decides.
     static let startTie = "records sharing a start"
+    /// What they count when records share an end and start apart: the
+    /// start tie-break decides.
+    static let endTie = "records sharing an end"
     /// What they count when there is top-level code.
     static let statementLine = "top-level code"
     /// What they count when top-level code's range holds a line that is no
@@ -139,6 +143,8 @@ extension RecordGen {
             (hasTie(records.map { "\($0.file) \(PlacementCase.text(of: $0.range))" }), recordTie),
             (Dictionary(grouping: records) { "\($0.file) \($0.range.start.line):\($0.range.start.column)" }
                 .values.contains { Set($0.map(\.range.end)).count > 1 }, startTie),
+            (Dictionary(grouping: records) { "\($0.file) \($0.range.end.line):\($0.range.end.column)" }
+                .values.contains { Set($0.map(\.range.start)).count > 1 }, endTie),
             (input.topLevelLines.isEmpty == false, statementLine),
             (records.contains { record in
                 guard record.kind == .topLevelCode else {

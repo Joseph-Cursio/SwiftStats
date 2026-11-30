@@ -89,6 +89,22 @@ struct PositionPlacementTests {
         #expect(every.place(at: inLibrary, end: nil, in: "Sources/Lib/Lib.swift") == .record(first))
     }
 
+    @Test("a line goes to the type whose lines hold it, its first and last lines included, and no line around it")
+    func typeOwnerLines() {
+        let box = FindingMapperTests.type("Box", range: FindingMapperTests.span((4, 2), (8, 1)))
+        let placement = PositionPlacement(
+            records: [],
+            types: [box],
+            topLevelLines: [:],
+            fileScopedTypes: [:],
+            roles: .production
+        )
+
+        let owners = [3, 4, 8, 9].map { placement.typeOwner(holding: $0, in: FindingMapperTests.file) }
+
+        #expect(owners == [nil, "Lib::Box", "Lib::Box", nil])
+    }
+
     /// To accept a deliberate change to where coverage and mutation place,
     /// run with `SWIFTSTATS_UPDATE_GOLDEN=1` and review the diff of
     /// `Tests/Fixtures/ProductionPlacement.golden.txt`.

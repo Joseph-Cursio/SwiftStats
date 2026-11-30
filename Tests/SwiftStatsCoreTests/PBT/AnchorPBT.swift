@@ -12,7 +12,8 @@ import Testing
 /// is asked for the anchor forward (a logical connector's swap) and back
 /// (a side effect removed), and `ByteAnchor`, a port of the M6 checker's
 /// reading of the file's bytes, says which points the file holds and
-/// which byte a position names (P6.5). The twelve layouts are walked
+/// which byte a position names, and the snippet's token spans which token
+/// each anchor is on (P6.5). The twelve layouts are walked
 /// within each run, not by `@Test(arguments:)`, so each snippet's layouts
 /// are compared with each other (design D14's walk, per snippet). Points
 /// lie at scalars' first bytes only (design B22, pinned in
@@ -131,10 +132,12 @@ struct AnchorPBT {
 
     /// Invariant: an anchor of a point the file holds at a scalar's first
     /// byte (or at its end) is at a scalar's first byte inside a token's
-    /// text; a point outside the file, other than the LF of a CR LF, has
-    /// no anchor; a byte order mark
-    /// moves line-1 anchors by exactly 3 columns and no other; CR LF and
-    /// mixed breaks give the anchors LF breaks give.
+    /// text, on the token the snippet's spans give (the point's own when it
+    /// is on one; else the next token's start forward and the previous
+    /// token's last scalar back, each falling back to the other); a point
+    /// outside the file, other than the LF of a CR LF, has no anchor; a
+    /// byte order mark moves line-1 anchors by exactly 3 columns and no
+    /// other; CR LF and mixed breaks give the anchors LF breaks give.
     /// Why it holds: PRD §7.9 ("SwiftMutator's column is a UTF-8 byte
     /// column that doesn't count a byte order mark, so 3 is added on line 1
     /// of a file that has one"; each mutant's anchor is a token's start or
@@ -152,20 +155,27 @@ struct AnchorPBT {
     /// apart by trivia, with no string literal and no comment spanning
     /// lines.
     /// Oracle: `ByteAnchor` (a reference written from the M6 checker and
-    /// PRD §7.9) for the first two laws; metamorphic across layouts for
-    /// the last two; planted defects: a last character's continuation
-    /// bytes not stepped back over, the column's round trip dropped, the
-    /// mark added on every line, the mark left off, lines read by a split
-    /// on `Character("\n")`, a point just past a token taken as its own
+    /// PRD §7.9) and the snippet's token spans (structural, design D12)
+    /// for the first two laws; metamorphic across layouts for the last
+    /// two; planted defects: a last character's continuation bytes not
+    /// stepped back over, the column's round trip dropped, the mark added
+    /// on every line, the mark left off, lines read by a split on
+    /// `Character("\n")`, a point just past a token taken as its own
     /// anchor, the end-of-file token kept as the token before a point,
-    /// each detected in 20 of 20 runs (step 23); four planted anchors
-    /// (meta-test). Which way an operator anchors is outside these laws
+    /// each detected in 20 of 20 runs (step 23), and SwiftMutator's
+    /// mutants that anchor on the wrong token or character, each in 20 of
+    /// 20 (review), the two drawn operators' ways swapped among them; five
+    /// planted anchors (meta-tests). The token law takes the drawn
+    /// operators' ways from `MutantAnchoring`'s rule (a logical
+    /// connector's swap forward, a side effect removed back); which way
+    /// any other operator anchors is outside these laws
     /// (`MutantAnchorTests` pins it).
     /// Tier: Strict (stop-ship).
     @Test(
         """
-        an anchor of a point at a scalar's start is at a scalar's first byte in a token, a point outside the file \
-        other than a CR LF's LF has none, a BOM moves line-1 anchors by 3, and CR LF or mixed breaks anchor as LF does
+        an anchor of a point at a scalar's start is at a scalar's first byte of the token its spans give, a point \
+        outside the file other than a CR LF's LF has none, a BOM moves line-1 anchors by 3, and CR LF or mixed \
+        breaks anchor as LF does
         """,
         .timeLimit(PBTBudget.timeLimit)
     )

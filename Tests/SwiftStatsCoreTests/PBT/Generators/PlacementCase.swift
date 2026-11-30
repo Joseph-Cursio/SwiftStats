@@ -10,20 +10,21 @@
 //  nested in it are test code when the draft says so (a test at an even
 //  root index, a helper at an odd one). Twins lie beside records: the same
 //  range under a key that sorts before or after the record's (`Lib::!`,
-//  `Lib::~`), listed after or before it; or the same start and another
-//  end. The top-level code, when there is one, has as statement lines the
-//  chosen free odd lines of its file (lines no root spans) and runs from
-//  the first to the last, so it holds the roots declared between them, as
-//  a scan's does. Types lie around a root, from column 2 of the line above
-//  to column 1 of the line below (so two consecutive roots' types don't
-//  meet), maybe with a twin of the same range named before or after it, or
-//  with a twin of its start ending one column past the root's end, named
-//  after it; or over a whole file, as an extension would. The positions
-//  placed are derived, not drawn: each record's and type's start and end
-//  and the columns just outside them, column 1 of every odd line from line
-//  1 to three lines past the file's last record line, and line 0. Records
-//  are listed in pre-order with each twin beside its record, then the
-//  top-level code.
+//  `Lib::~`), listed after or before it; the same start and another end;
+//  or the same end, starting one column later under a key after the
+//  record's. The top-level code, when there is one, has as statement
+//  lines the chosen free odd lines of its file (lines no root spans) and
+//  runs from the first to the last, so it holds the roots declared
+//  between them, as a scan's does. Types lie around a root, from column 2
+//  of the line above to column 1 of the line below (so two consecutive
+//  roots' types don't meet), maybe with a twin of the same range named
+//  before or after it, or with a twin of its start ending one column past
+//  the root's end, named after it; or over a whole file, as an extension
+//  would. The positions placed are derived, not drawn: each record's and
+//  type's start and end and the columns just outside them, column 1 of
+//  every odd line from line 1 to three lines past the file's last record
+//  line, and line 0. Records are listed in pre-order with each twin beside
+//  its record, then the top-level code.
 //
 
 @testable import SwiftStatsCore
@@ -110,13 +111,22 @@ struct PlacementCase: Sendable, CustomTestStringConvertible {
         "\(range.start.line):\(range.start.column)-\(range.end.line):\(range.end.column)"
     }
 
+    /// Whether `range` holds `position`, its line and column compared as
+    /// pairs here, not by `SourceSpan.contains` or `SourcePosition`'s
+    /// order, which placement itself calls, so a defect in either can't
+    /// change the postconditions with the subject (design D12).
+    static func holds(_ range: SourceSpan, _ position: SourcePosition) -> Bool {
+        (range.start.line, range.start.column) <= (position.line, position.column)
+            && (position.line, position.column) <= (range.end.line, range.end.column)
+    }
+
     /// The records of `point`'s file of `roles` that hold it: its range
     /// holds the position, and top-level code only on a statement line.
     func holders(of point: Point, roles: PositionPlacement.Roles) -> [FunctionRecord] {
         let statements = topLevelLines[point.file] ?? []
         return (recordsByFile[point.file] ?? []).filter { record in
             (roles == .every || record.role == .production)
-                && record.range.contains(point.position)
+                && Self.holds(record.range, point.position)
                 && (record.kind != .topLevelCode || statements.contains(point.position.line))
         }
     }
@@ -126,8 +136,9 @@ struct PlacementCase: Sendable, CustomTestStringConvertible {
         recordsByKey[key].flatMap { $0.file == file ? $0 : nil }
     }
 
-    /// The types of `point`'s file whose range holds it.
+    /// The types of `point`'s file whose range holds it, as `holds(_:_:)`
+    /// compares.
     func typesHolding(_ point: Point) -> [TypeRecord] {
-        (typesByFile[point.file] ?? []).filter { $0.range.contains(point.position) }
+        (typesByFile[point.file] ?? []).filter { Self.holds($0.range, point.position) }
     }
 }

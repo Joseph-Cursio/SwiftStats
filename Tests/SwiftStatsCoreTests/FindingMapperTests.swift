@@ -6,7 +6,8 @@ import Testing
 /// lines hold the place's line, else the innermost type, else the file.
 /// Records or types of one range resolve by the least key or name, as
 /// `PositionPlacement` resolves them, so the order the scan lists them in
-/// changes nothing (design B26).
+/// changes nothing (design B26). A type is named by `TypeOwner`, a local
+/// one never with its file.
 @Suite("Finding mapper")
 struct FindingMapperTests {
     /// The file every record and type lies in.
@@ -86,5 +87,26 @@ struct FindingMapperTests {
             #expect(inType.attachedTo == .type)
             #expect(inType.owner == "Lib::Alpha")
         }
+    }
+
+    @Test("""
+        a local type is named without its file, though its file declares a file-scoped type of its name, as a \
+        function's frame leaves a local type's name bare
+        """)
+    func localTypeOwner() {
+        let book = TypeRecord(
+            module: "Lib",
+            kind: .structType,
+            name: "Book",
+            file: Self.file,
+            range: Self.span((3, 5), (5, 6)),
+            strippedLines: 3,
+            memberCount: 1,
+            isLocal: true,
+            ifConfig: nil,
+            conformances: []
+        )
+
+        #expect(TypeOwner.of(book, fileScopedTypes: ["Book"]) == "Lib::Book")
     }
 }

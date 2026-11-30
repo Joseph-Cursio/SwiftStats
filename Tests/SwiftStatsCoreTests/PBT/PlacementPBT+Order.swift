@@ -70,7 +70,9 @@ extension PlacementPBT {
     /// then can a tie broken by the array's order (design B26) show.
     static let tieSwapped = "records or types of one range listed in the other order"
     /// The classes P6.2 requires to fire at least once.
-    static let orderAntecedents = [RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, reordered, tieSwapped]
+    static let orderAntecedents = [
+        RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, RecordGen.endTie, reordered, tieSwapped
+    ]
 
     /// The subjects over `records` and `types`, listed so, with `input`'s
     /// top-level statement lines: a placement for each of `roles`, a
@@ -135,7 +137,13 @@ extension PlacementPBT {
     /// record's and type's range of `input`, each end made exclusive as
     /// the tool writes it.
     static func cloneRun(of input: PlacementCase) -> CloneRun {
-        let spans = input.records.map { ($0.file, $0.range) } + input.types.map { ($0.file, $0.range) }
+        cloneRun(spans: input.records.map { ($0.file, $0.range) } + input.types.map { ($0.file, $0.range) })
+    }
+
+    /// A clone run that ran, with one subtree class whose copies are
+    /// `spans`, each a file and a range, each end made exclusive as the
+    /// tool writes it.
+    static func cloneRun(spans: [(file: String, range: SourceSpan)]) -> CloneRun {
         let copies = spans.map { file, range in
             CloneDetectorOutput.Instance(
                 path: file,
@@ -182,8 +190,9 @@ extension PlacementPBT {
     /// no attachment `FindingMapper` gives and no copy `CloneMapper` maps;
     /// a finding goes to the record whose lines hold its line (top-level
     /// code only on its statement lines), else the type, else its file;
-    /// and each copy's `containing` record is the one holding it; each the
-    /// one that starts last, then ends first, then has the least key.
+    /// and `CloneMapper` maps a copy at each record's and type's range,
+    /// whose `containing` record is the one holding it; each the one that
+    /// starts last, then ends first, then has the least key.
     /// Why it holds: `PositionPlacement` and `FindingMapper` take the
     /// innermost by start, end and key (a type by name), a total order on
     /// distinct keys (PRD §6.1 and §7.9 state the key; §7.16 says only
@@ -200,17 +209,19 @@ extension PlacementPBT {
     /// file (no token lines); a tie broken by the array's order shows only
     /// when the drawn order swaps the tied pair, which the tally requires;
     /// a copy is a record's or type's own range, so the holders nested,
-    /// tied and sharing a start are records nested, twins and the record a
-    /// twin shares a start with.
+    /// tied and sharing a start or an end are records nested, twins and the
+    /// record a twin shares a start or an end with.
     /// Oracle: metamorphic (the case's own order); planted defects:
     /// `FindingMapper`'s key tie-break dropped (B26 undone),
     /// `PositionPlacement`'s key tie-break dropped and `CloneMapper`'s
     /// record sort dropped, each detected in 20 of 20 runs (step 22), and
     /// `CloneMapper`'s outermost holder, end tie-break reversed and key
     /// tie-break reversed, each in 20 of 20 (review), and `FindingMapper`'s
-    /// end tie-break reversed, in 20 of 20 (review); the first listed
-    /// innermost record, the longer of two records sharing a start, and
-    /// the outermost holder as a copy's containing record (meta-tests).
+    /// end tie-break reversed, in 20 of 20 (review), and `CloneMapper`'s
+    /// start tie-break skipped and its mapping dropped, each in 20 of 20
+    /// (SwiftMutator, review); the first listed innermost record, the
+    /// longer of two records sharing a start, and the outermost holder as
+    /// a copy's containing record (meta-tests).
     /// The order law is metamorphic; attachments and `containing` are
     /// checked by postconditions.
     /// Tier: Strict (stop-ship).

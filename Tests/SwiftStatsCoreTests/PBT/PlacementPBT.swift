@@ -4,8 +4,8 @@ import Testing
 
 /// Properties of placement (PRD §6.1, design §4.3) on structurally valid
 /// records (`RecordGen.placements`, laid out by `PlacementCase`): records
-/// nested and side by side, twins of one range or one start, test and
-/// helper records, top-level code on chosen statement lines, and types
+/// nested and side by side, twins of one range, one start or one end, test
+/// and helper records, top-level code on chosen statement lines, and types
 /// around roots or over a file, placed at every boundary they have.
 /// `PositionPlacement.place(at:end:in:)` puts a position on the innermost
 /// record of its roles holding it (no holder strictly inside the result,
@@ -32,12 +32,13 @@ struct PlacementPBT {
     /// line of top-level code's range off its statements, fires in 246 of
     /// `PlacementGenTests`'s 1,000 cases, so 50 runs miss it with chance
     /// `(1 - 0.246)^50`, about 7 * 10^-7 (design D14); the next rarest,
-    /// types sharing a start that hold a position no record holds, fires
-    /// in 264 (about 2 * 10^-7), and every other class P6.1, P6.2 or P6.4
-    /// requires in more than half. Of P6.3's end classes, counted in 200
-    /// cases by `PlacementGenTests`, the rarest, an end past the type its
-    /// span goes to, fires in 147 (50 runs miss it with chance about
-    /// 10^-29), and the others in 196 or more.
+    /// records sharing an end, fires in 256 (about 4 * 10^-7), then types
+    /// sharing a start that hold a position no record holds, in 266 (about
+    /// 2 * 10^-7), and every other class P6.1, P6.2 or P6.4 requires in 473
+    /// or more. Of P6.3's end classes, counted in 200 cases by
+    /// `PlacementGenTests`, the rarest, an end past the type its span goes
+    /// to, fires in 147 (50 runs miss it with chance about 10^-29), and the
+    /// others in 196 or more.
     static let placeRuns = 50
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
@@ -161,16 +162,19 @@ struct PlacementPBT {
     /// the roles: production only by default, every role for the build's
     /// timings (PRD §7.7, M7 design §6.2).
     /// Why it might not: the cases are synthetic (`PlacementCase`): ranges
-    /// nest or are disjoint except twins, which share a range or a start,
-    /// as types can; top-level code is production code and its statement
-    /// lines lie outside every root; no type is file-scoped, so a type's
-    /// owner is `Lib::<name>`; no end is given (P6.3 covers ends).
+    /// nest or are disjoint except twins, which share a range, a start or
+    /// an end (types share a range or a start); top-level code is
+    /// production code and its statement lines lie outside every root; no
+    /// type is file-scoped, so a type's owner is `Lib::<name>`; no end is
+    /// given (P6.3 covers ends).
     /// Oracle: postconditions (design D12: no reference re-implements the
-    /// rule); planted defects: the key tie-break reversed, the end
-    /// tie-break dropped, the statement filter dropped, the roles ignored,
-    /// each detected in 20 of 20 runs (step 22), and a type's end ignored,
-    /// in 20 of 20 (review); the outermost holder, the first listed holder
-    /// taken and a type's end ignored (meta-test).
+    /// rule), comparing positions on their own (`PlacementCase.holds`);
+    /// planted defects: the key tie-break reversed, the end tie-break
+    /// dropped, the statement filter dropped, the roles ignored, each
+    /// detected in 20 of 20 runs (step 22), a type's end ignored, in 20 of
+    /// 20 (review), and the start tie-break skipped, in 20 of 20
+    /// (SwiftMutator, review); the outermost holder, the first listed
+    /// holder taken and a type's end ignored (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         """

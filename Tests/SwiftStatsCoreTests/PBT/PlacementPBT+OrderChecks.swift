@@ -103,12 +103,21 @@ extension PlacementPBT {
         }
     }
 
-    /// Whether each of `copies`, mapped over `input`'s records, names as
+    /// Whether `copies`, mapped over `input`'s records from `cloneRun(of:)`,
+    /// are one copy at each of the case's record and type ranges (a run
+    /// that gave no mapping gives none, so fails this), and each names as
     /// `containing` the record holding its range that starts last, then
     /// ends first, then has the least key, and none when no record holds
     /// it. Records an issue for each breach, the first few by name.
     static func checkContaining(_ input: PlacementCase, copies: [CloneInstance]) -> Bool {
-        let breaches = copies.flatMap { copy in
+        let spans = input.records.map { "\($0.file) \(PlacementCase.text(of: $0.range))" }
+            + input.types.map { "\($0.file) \(PlacementCase.text(of: $0.range))" }
+        let mapped = copies.map { "\($0.file) \(PlacementCase.text(of: $0.range))" }
+        let missed = mapped.sorted() == spans.sorted() ? [] : [
+            "maps \(copies.count) copies at \(mapped.sorted().prefix(shownBreaches)), not one at each of the "
+                + "\(spans.count) record and type ranges \(spans.sorted().prefix(shownBreaches))"
+        ]
+        let breaches = missed + copies.flatMap { copy in
             let holders = input.records
                 .filter { $0.file == copy.file && $0.range.contains(copy.range) }
                 .map { (key: $0.key, range: $0.range) }

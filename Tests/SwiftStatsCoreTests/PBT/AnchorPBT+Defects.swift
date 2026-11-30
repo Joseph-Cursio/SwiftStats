@@ -7,10 +7,12 @@
 //  character taken at its last byte rather than its first (the
 //  continuation bytes not stepped back over); a byte order mark's 3 bytes
 //  left off line 1; a point outside the file anchored as the point before
-//  it (the round trip of line and column dropped); and, with CR LF or
-//  mixed breaks, a point on a CR anchored forward whichever the operator.
-//  The last keeps every anchor at a scalar's first byte in a token, so
-//  only the comparison with LF breaks detects it.
+//  it (the round trip of line and column dropped); with CR LF or mixed
+//  breaks, a point on a CR anchored forward whichever the operator; and
+//  every point the file holds anchored on the last token's last scalar.
+//  The last two keep every anchor at a scalar's first byte in a token, so
+//  only the comparison with LF breaks detects the first of them, and only
+//  the token law the second.
 //
 
 @testable import SwiftStatsCore
@@ -96,6 +98,35 @@ extension AnchorPBT {
                 return anchor
             }
             return PointAnchor(point: anchor.point, forward: anchor.forward, backward: anchor.forward)
+        }
+    }
+
+    /// `readings`, `snippet`'s, as an anchoring that anchors every point
+    /// the file holds on the last token's last scalar, either way, would
+    /// give them.
+    static func lastTokenAnchored(_ readings: [Reading], snippet: AnchorSnippet) -> [Reading] {
+        planted(readings) { anchor, _, reference in
+            guard reference.offset(line: anchor.point.line, column: anchor.point.column) != nil,
+                  let last = tokenBytes(of: snippet, reference: reference).last else {
+                return anchor
+            }
+            let position = reference.position(of: lastScalar(of: last, in: reference))
+            return PointAnchor(point: anchor.point, forward: position, backward: position)
+        }
+    }
+
+    @Test("""
+        P6.5's check detects a planted defect that only the token law sees: every anchor on the last token's last \
+        scalar
+        """)
+    func constantAnchorDetected() {
+        let readings = Self.lastTokenAnchored(Self.readings(of: Self.accented), snippet: Self.accented)
+        let breaches = Self.anchorBreaches(Self.accented, readings: readings)
+
+        #expect(breaches.isEmpty == false)
+        #expect(breaches.allSatisfy { $0.contains(Self.tokenLaw) })
+        PlantedDefect.expectDetected("every anchor on the last token's last scalar", sourceLocation: #_sourceLocation) {
+            Self.checkAnchors(Self.accented, readings: readings)
         }
     }
 
