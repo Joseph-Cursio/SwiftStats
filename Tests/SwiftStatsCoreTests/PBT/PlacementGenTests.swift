@@ -82,6 +82,7 @@ struct PlacementGenTests {
         #expect(Self.problems(of: input).isEmpty)
         #expect(Self.problems(of: PlacementPBT.tiedCase).isEmpty)
         #expect(Self.problems(of: PlacementPBT.testCase).isEmpty)
+        #expect(Self.problems(of: PlacementPBT.typeStartCase).isEmpty)
     }
 
     @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at a start")
@@ -105,16 +106,17 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.reordered: 983,
-            PlacementPBT.tieSwapped: 549,
+            PlacementPBT.reordered: 984,
+            PlacementPBT.tieSwapped: 524,
             RecordGen.fileOnly: 1_000,
             RecordGen.offStatement: 246,
             RecordGen.recordTie: 551,
             RecordGen.startTie: 569,
             RecordGen.statementLine: 533,
             RecordGen.testHolder: 920,
-            RecordGen.typeOnly: 724,
-            RecordGen.typeTie: 581
+            RecordGen.typeOnly: 733,
+            RecordGen.typeStartTie: 264,
+            RecordGen.typeTie: 506
         ])
     }
 }

@@ -66,6 +66,9 @@ extension RecordGen {
     static let typeOnly = "a position only a type holds"
     /// What they count when types of one range hold a position.
     static let typeTie = "types of one range"
+    /// What they count when types sharing a start and ending apart hold a
+    /// position no record holds: the type end tie-break decides.
+    static let typeStartTie = "types sharing a start, holding a position no record holds"
     /// What they count when a record other than production code holds a
     /// position.
     static let testHolder = "a test or helper record holding a position"
@@ -146,6 +149,11 @@ extension RecordGen {
             }, offStatement),
             (typeEdges.contains { input.holders(of: $0, roles: .every).isEmpty }, typeOnly),
             (hasTie(typeRanges), typeTie),
+            (typeEdges.contains { point in
+                input.holders(of: point, roles: .every).isEmpty
+                    && Dictionary(grouping: input.typesHolding(point)) { $0.range.start }
+                        .values.contains { Set($0.map(\.range.end)).count > 1 }
+            }, typeStartTie),
             (records.contains { $0.role != .production }, testHolder),
             (input.points.contains { point in
                 point.position.line == 0 && input.holders(of: point, roles: .every).isEmpty

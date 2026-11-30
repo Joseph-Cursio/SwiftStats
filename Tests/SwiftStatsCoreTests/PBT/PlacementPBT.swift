@@ -31,8 +31,10 @@ struct PlacementPBT {
     /// plan's time budget is shared. The rarest class any of them requires, a
     /// line of top-level code's range off its statements, fires in 246 of
     /// `PlacementGenTests`'s 1,000 cases, so 50 runs miss it with chance
-    /// `(1 - 0.246)^50`, about 7 * 10^-7 (design D14); every other
-    /// required class fires in more than half.
+    /// `(1 - 0.246)^50`, about 7 * 10^-7 (design D14); the next rarest,
+    /// types sharing a start that hold a position no record holds, fires
+    /// in 264 (about 2 * 10^-7), and every other required class in more
+    /// than half.
     static let placeRuns = 50
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
@@ -157,15 +159,15 @@ struct PlacementPBT {
     /// timings (PRD §7.7, M7 design §6.2).
     /// Why it might not: the cases are synthetic (`PlacementCase`): ranges
     /// nest or are disjoint except twins, which share a range or a start,
-    /// and types, which can share a range; top-level code is production
-    /// code and its statement lines lie outside every root; no type is
-    /// file-scoped, so a type's owner is `Lib::<name>`; no end is given
-    /// (P6.3 covers ends).
+    /// as types can; top-level code is production code and its statement
+    /// lines lie outside every root; no type is file-scoped, so a type's
+    /// owner is `Lib::<name>`; no end is given (P6.3 covers ends).
     /// Oracle: postconditions (design D12: no reference re-implements the
     /// rule); planted defects: the key tie-break reversed, the end
     /// tie-break dropped, the statement filter dropped, the roles ignored,
-    /// each detected in 20 of 20 runs (step 22); the outermost holder and
-    /// the first listed holder taken (meta-test).
+    /// each detected in 20 of 20 runs (step 22), and a type's end ignored,
+    /// in 20 of 20 (review); the outermost holder, the first listed holder
+    /// taken and a type's end ignored (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         """

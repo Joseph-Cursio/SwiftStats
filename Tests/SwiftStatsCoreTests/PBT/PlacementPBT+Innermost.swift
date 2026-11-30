@@ -8,8 +8,8 @@
 //  else on the innermost type holding it, the least name of its range;
 //  else on its file. Checked by postconditions (design D12). Its check,
 //  its examples, and a meta-test that feeds planted defects' places (the
-//  outermost holder, the first listed holder of a range) to the check;
-//  the property itself is in `PlacementPBT.swift`.
+//  outermost holder, the first listed holder of a range, a type's end
+//  ignored) to the check; the property itself is in `PlacementPBT.swift`.
 //
 
 import PropertyBased
@@ -21,8 +21,20 @@ extension PlacementPBT {
     /// The classes P6.1 requires to fire at least once.
     static let placeAntecedents = [
         RecordGen.recordTie, RecordGen.startTie, RecordGen.statementLine, RecordGen.offStatement,
-        RecordGen.typeOnly, RecordGen.typeTie, RecordGen.testHolder, RecordGen.fileOnly
+        RecordGen.typeOnly, RecordGen.typeTie, RecordGen.typeStartTie, RecordGen.testHolder, RecordGen.fileOnly
     ]
+
+    /// A plain root with a type around it and a twin of that type's start
+    /// ending one column past the root, named after it: only the type end
+    /// tie-break, not the names, picks the twin.
+    static let typeStartCase = PlacementCase(draft: PlacementDraft(
+        drafts: [plainRoot],
+        testRoots: 0,
+        twins: [],
+        types: [TypeDraft(root: 0, shape: .startTwin)],
+        topLevelFile: 0,
+        statements: 0
+    ))
 
     /// What placing `point` on `key`, a record no holder of `roles` has,
     /// breaks: the key names no record of the file, one the roles leave
@@ -170,6 +182,23 @@ extension PlacementPBT {
         return holders.min { $0.range.start < $1.range.start }.map { .record($0.key) } ?? typeOrFile(input, point)
     }
 
+    /// Where a placement that ignores a type's end puts `point`, a planted
+    /// defect: its record as `firstListed(_:_:_:)` finds it, else the type
+    /// holding it that starts last, least name first, else its file.
+    static func typeEndIgnored(
+        _ input: PlacementCase,
+        _ point: PlacementCase.Point,
+        _ roles: PositionPlacement.Roles
+    ) -> PositionPlacement.Place {
+        if case .record(let key) = firstListed(input, point, roles) {
+            return .record(key)
+        }
+        let type = input.typesHolding(point).min { lhs, rhs in
+            lhs.range.start != rhs.range.start ? lhs.range.start > rhs.range.start : lhs.name < rhs.name
+        }
+        return type.map { .type(owner(of: $0)) } ?? .file
+    }
+
     // MARK: P6.1, examples
 
     @Test("records of one range place by the least key, and types of one range by the least name, either listed first")
@@ -193,6 +222,31 @@ extension PlacementPBT {
         #expect(place("Sources/Lib/Shelf.swift:2:13") == .record("Lib::!1 func run() [0]"))
         #expect(place("Sources/Lib/Shelf.swift:1:2") == .type("Lib::Aaa0"))
         #expect(RecordGen.placementLabels(of: input).contains(RecordGen.typeTie))
+    }
+
+    @Test("types sharing a start place by the earlier end, though the type ending later has the lesser name")
+    func typeStartTiePlacesByEnd() {
+        let input = Self.typeStartCase
+        let placed = Self.roles.map { roles in
+            let placement = PositionPlacement(
+                records: input.records,
+                types: input.types,
+                topLevelLines: input.topLevelLines,
+                fileScopedTypes: [:],
+                roles: roles
+            )
+            return input.points.map { placement.place(at: $0.position, end: nil, in: $0.file) }
+        }
+
+        #expect(Self.checkPlaces(input, placed: placed))
+        let points = input.points.map(\.testDescription)
+        let place = { (text: String) in points.firstIndex(of: text).map { placed[0][$0] } }
+        let types = input.types.map { "\($0.name) \(PlacementCase.text(of: $0.range))" }
+        #expect(types == ["Box0 1:2-3:1", "Yyy0 1:2-2:14"])
+        #expect(place("Sources/Lib/Shelf.swift:1:2") == .type("Lib::Yyy0"))
+        #expect(place("Sources/Lib/Shelf.swift:2:14") == .type("Lib::Yyy0"))
+        #expect(place("Sources/Lib/Shelf.swift:2:15") == .type("Lib::Box0"))
+        #expect(RecordGen.placementLabels(of: input).contains(RecordGen.typeStartTie))
     }
 
     @Test("top-level code holds only its statement lines, and a root declared between them holds its own")
@@ -248,7 +302,10 @@ extension PlacementPBT {
         #expect(twinned.map { placed[1][$0] } == .record("Lib::func run() [4]"))
     }
 
-    @Test("P6.1's check detects planted defects: the outermost holder taken, and the first listed of one range")
+    @Test("""
+        P6.1's check detects planted defects: the outermost holder taken, the first listed of one range, and a type's \
+        end ignored
+        """)
     func placeCheckDetectsDefects() {
         PlantedDefect.expectDetected("the outermost holder taken", sourceLocation: #_sourceLocation) {
             let placed = Self.planted(Self.testCase) { Self.outermost(Self.testCase, $0, $1) }
@@ -257,6 +314,10 @@ extension PlacementPBT {
         PlantedDefect.expectDetected("the first listed holder of a range taken", sourceLocation: #_sourceLocation) {
             let placed = Self.planted(Self.tiedCase) { Self.firstListed(Self.tiedCase, $0, $1) }
             return Self.checkPlaces(Self.tiedCase, placed: placed)
+        }
+        PlantedDefect.expectDetected("a type's end ignored", sourceLocation: #_sourceLocation) {
+            let placed = Self.planted(Self.typeStartCase) { Self.typeEndIgnored(Self.typeStartCase, $0, $1) }
+            return Self.checkPlaces(Self.typeStartCase, placed: placed)
         }
     }
 }

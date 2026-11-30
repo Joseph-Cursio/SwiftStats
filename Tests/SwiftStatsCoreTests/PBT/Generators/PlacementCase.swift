@@ -17,11 +17,12 @@
 //  a scan's does. Types lie around a root, from column 2 of the line above
 //  to column 1 of the line below (so two consecutive roots' types don't
 //  meet), maybe with a twin of the same range named before or after it, or
-//  over a whole file, as an extension would. The positions placed are
-//  derived, not drawn: each record's and type's start and end and the
-//  columns just outside them, column 1 of every odd line from line 1 to
-//  three lines past the file's last record line, and line 0. Records are
-//  listed in pre-order with each twin beside its record, then the
+//  with a twin of its start ending one column past the root's end, named
+//  after it; or over a whole file, as an extension would. The positions
+//  placed are derived, not drawn: each record's and type's start and end
+//  and the columns just outside them, column 1 of every odd line from line
+//  1 to three lines past the file's last record line, and line 0. Records
+//  are listed in pre-order with each twin beside its record, then the
 //  top-level code.
 //
 

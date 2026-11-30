@@ -186,7 +186,8 @@ extension PlacementCase {
 
     /// The types `drafts` declare around `roots`, whose files' last free
     /// lines are `lastLines`: the `k`th named `Box<k>`, its twin `Aaa<k>`
-    /// (listed after it) or `Zzz<k>` (listed before).
+    /// (listed after it) or `Zzz<k>` (listed before), and its start twin
+    /// `Yyy<k>` (listed after it).
     static func types(_ drafts: [TypeDraft], roots: [FunctionRecord], lastLines: [String: Int]) -> [TypeRecord] {
         guard roots.isEmpty == false else {
             return []
@@ -201,6 +202,13 @@ extension PlacementCase {
             switch draft.shape {
             case .around:
                 return [box]
+
+            case .startTwin:
+                let shorter = SourceSpan(
+                    start: around.start,
+                    end: SourcePosition(line: root.range.end.line, column: root.range.end.column + 1)
+                )
+                return [box, type("Yyy\(ordinal)", file: root.file, range: shorter)]
 
             case .twinAfter:
                 return [type("Zzz\(ordinal)", file: root.file, range: around), box]
