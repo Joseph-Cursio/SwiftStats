@@ -11,10 +11,13 @@
 //  line after that one column past its last character, both past it; on
 //  the line before its last, a column past both its last character and
 //  the position, within it (when that line isn't above the position's);
-//  then one column after the position; elsewhere only the last. An end at
-//  column 1 is left out and pinned as current behaviour (design B21). Its
-//  check, the property, its examples and B21's pinned example; the
-//  planted defects and their meta-tests are in
+//  for a position going to a type, one and two columns past the type's
+//  last character and on the line after it, the last two past it; for one
+//  going to its file, on the next line; then one column after the
+//  position. A span going to a type or its file keeps that place whatever
+//  its end. An end at column 1 is left out and pinned as current behaviour
+//  (design B21). Its check, the property, its examples and B21's pinned
+//  example; the planted defects and their meta-tests are in
 //  `PlacementPBT+EndDefects.swift`.
 //
 
@@ -59,12 +62,20 @@ extension PlacementPBT {
     /// line than the record's last, at a column past the record's last
     /// character.
     static let earlierLineEnd = "an end on an earlier line within its record"
+    /// What it counts when an end lies past the type its span goes to.
+    static let typePastEnd = "an end past the type its span goes to"
     /// The classes P6.3 requires to fire at least once.
-    static let endAntecedents = [pastEnd, withinEnd, laterLineEnd, earlierLineEnd]
+    static let endAntecedents = [pastEnd, withinEnd, laterLineEnd, earlierLineEnd, typePastEnd]
 
     /// The record of `input` keyed `key` in `point`'s file, if any.
     static func record(_ key: String, at point: PlacementCase.Point, in input: PlacementCase) -> FunctionRecord? {
         input.record(keyed: key, in: point.file)
+    }
+
+    /// The type of `input` holding `point` that `text` names, as a type
+    /// place names it, if any.
+    static func heldType(_ text: String, at point: PlacementCase.Point, in input: PlacementCase) -> TypeRecord? {
+        input.typesHolding(point).first { owner(of: $0) == text }
     }
 
     /// The ends `point` is tried with, given `free`, where it goes with no
@@ -75,8 +86,13 @@ extension PlacementPBT {
         in input: PlacementCase
     ) -> [SourcePosition] {
         let position = point.position
-        var ends = [SourcePosition(line: position.line, column: position.column + 1)]
-        if case .record(let key) = free, let last = record(key, at: point, in: input)?.range.end {
+        let after = SourcePosition(line: position.line, column: position.column + 1)
+        let ends: [SourcePosition]
+        switch free {
+        case .record(let key):
+            guard let last = record(key, at: point, in: input)?.range.end else {
+                return [after]
+            }
             let earlier = SourcePosition(
                 line: last.line - 1,
                 column: max(last.column, position.column) + secondEndColumns
@@ -86,7 +102,24 @@ extension PlacementPBT {
                 SourcePosition(line: last.line, column: last.column + secondEndColumns),
                 SourcePosition(line: last.line + 1, column: secondEndColumns),
                 SourcePosition(line: last.line + secondEndColumns, column: last.column + 1)
-            ] + (earlier.line >= position.line ? [earlier] : []) + ends
+            ] + (earlier.line >= position.line ? [earlier] : []) + [after]
+
+        case .type(let text):
+            guard let last = heldType(text, at: point, in: input)?.range.end else {
+                return [after]
+            }
+            ends = [
+                SourcePosition(line: last.line, column: last.column + 1),
+                SourcePosition(line: last.line, column: last.column + secondEndColumns),
+                SourcePosition(line: last.line + 1, column: secondEndColumns),
+                after
+            ]
+
+        case .file:
+            ends = [SourcePosition(line: position.line + 1, column: secondEndColumns), after]
+
+        case .unmapped:
+            ends = [after]
         }
         return ends.filter { $0.column > 1 }
     }
@@ -109,12 +142,16 @@ extension PlacementPBT {
 
     /// The classes `placed` shows, for P6.3's tally: an end past its
     /// record, one within it, one past it on a later line than its last,
-    /// and one within it on an earlier line at a column past its last
-    /// character.
+    /// one within it on an earlier line at a column past its last
+    /// character, and one past the type its span goes to.
     static func endLabels(of placed: [EndPlace], in input: PlacementCase) -> [String] {
         let past = PositionPlacement.Place.unmapped(PositionPlacement.pastRecord)
         var labels: Set<String> = []
         for span in placed {
+            if case .type(let text) = span.free, let last = heldType(text, at: span.point, in: input)?.range.end,
+               SourcePosition(line: span.end.line, column: span.end.column - 1) > last {
+                labels.insert(typePastEnd)
+            }
             guard case .record(let key) = span.free, let last = record(key, at: span.point, in: input)?.range.end else {
                 continue
             }
@@ -152,8 +189,8 @@ extension PlacementPBT {
 
     /// Invariant: given an end whose column is above 1, a span is
     /// unmapped exactly when the position before its end lies past the end
-    /// of the record its position goes to; otherwise it goes where its
-    /// position goes.
+    /// of the record its position goes to; otherwise, a span going to a
+    /// type or its file included, it goes where its position goes.
     /// Why it holds: `place(at:end:in:)`'s doc comment and
     /// `PositionPlacement`'s header ("given an end, a span ending past its
     /// record is unmapped"); PRD §7.8 ("one whose first region runs past
@@ -161,14 +198,17 @@ extension PlacementPBT {
     /// Why it might not: an end at column 1 makes the position before it
     /// column 0, past a record ending on the line before (design B21,
     /// pinned in `columnOneEndPinned`), so such ends are left out; the
-    /// ends tried are derived from the position's record, not drawn: on
-    /// its last line, on the two lines after it and on the line before
-    /// it, and one column after the position.
+    /// ends tried are derived from where the position goes, not drawn: on
+    /// its record's last line, on the two lines after it and on the line
+    /// before it; on its type's last line and the line after it; on the
+    /// line after a position its file holds (line 0 always is); and one
+    /// column after the position.
     /// Oracle: postconditions relative to the place with no end; planted
     /// defects: `<=` made `<`, the `- 1` dropped, an end on another line
     /// than the record's last kept on it, each detected in 20 of 20 runs
-    /// (step 22); the end compared as it is, and an end on another line
-    /// kept (meta-tests).
+    /// (step 22), and a span ending past its type unmapped, in 20 of 20
+    /// (review); the end compared as it is, an end on another line kept,
+    /// and a span ending past its type unmapped (meta-tests).
     /// Tier: Strict (stop-ship).
     @Test(
         """
@@ -250,6 +290,46 @@ extension PlacementPBT {
         let kept = PositionPlacement.Place.record("Lib::func run() [4]")
         #expect(start.map(\.placed) == [kept, past, past, past, kept])
         #expect(Self.endLabels(of: placed, in: input) == Self.endAntecedents)
+    }
+
+    @Test("a span going to a type, or to its file, keeps that place with an end past the type or on a later line")
+    func endsPastTypeKeep() {
+        let input = Self.testCase
+        let placement = PositionPlacement(
+            records: input.records,
+            types: input.types,
+            topLevelLines: input.topLevelLines,
+            fileScopedTypes: [:],
+            roles: .production
+        )
+        let placed = input.points.flatMap { point in
+            let free = placement.place(at: point.position, end: nil, in: point.file)
+            return Self.ends(for: point, free: free, in: input).map { end in
+                EndPlace(
+                    point: point,
+                    roles: .production,
+                    free: free,
+                    end: end,
+                    placed: placement.place(at: point.position, end: end, in: point.file)
+                )
+            }
+        }
+
+        #expect(Self.checkEnds(input, placed: placed))
+        let spans = { (text: String) in placed.filter { $0.point.testDescription == text } }
+        #expect(spans("Sources/Lib/Shelf.swift:2:1").map(\.end) == [
+            SourcePosition(line: 15, column: 2),
+            SourcePosition(line: 15, column: 3),
+            SourcePosition(line: 16, column: 2),
+            SourcePosition(line: 2, column: 2)
+        ])
+        #expect(spans("Sources/Lib/Shelf.swift:2:1").allSatisfy { $0.placed == .type("Lib::Box0") })
+        #expect(spans("Sources/Lib/Shelf.swift:0:1").map(\.end) == [
+            SourcePosition(line: 1, column: 2),
+            SourcePosition(line: 0, column: 2)
+        ])
+        #expect(spans("Sources/Lib/Shelf.swift:0:1").allSatisfy { $0.placed == .file })
+        #expect(Self.endLabels(of: placed, in: input).contains(Self.typePastEnd))
     }
 
     @Test("a span ending past a nested record but inside its parent is unmapped, not moved to the parent")
