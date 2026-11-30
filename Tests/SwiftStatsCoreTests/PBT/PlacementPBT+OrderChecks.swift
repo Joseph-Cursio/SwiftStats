@@ -2,17 +2,76 @@
 //  PlacementPBT+OrderChecks.swift
 //  SwiftStatsCoreTests
 //
-//  P6.2's check, that two listings of a placement case gave the same
-//  places, attachments and copies, and its planted defect: a finding
+//  P6.2's checks: that two listings of a placement case gave the same
+//  places, attachments and copies, and that each copy's `containing`
+//  record keeps the innermost rule; and their planted defects: a finding
 //  mapper that takes the first listed of the innermost records
-//  (`FindingMapper` before B26's fix).
+//  (`FindingMapper` before B26's fix), and the outermost holder named as
+//  a copy's containing record.
 //
 
 @testable import SwiftStatsCore
 import Testing
 
-/// P6.2's check and planted defect.
+/// P6.2's checks and planted defects.
 extension PlacementPBT {
+    /// What naming `found` breaks of the innermost rule over `holders`,
+    /// each a key and a range holding the same thing: when none holds it,
+    /// naming one; else naming none, one not among them, or one another
+    /// holder beats by a later start, then an earlier end, then a lesser
+    /// key. Empty when it keeps the rule.
+    static func innermostBreaches(found: String?, holders: [(key: String, range: SourceSpan)]) -> [String] {
+        guard let found else {
+            return holders.first.map { ["names nothing though \($0.key) holds it"] } ?? []
+        }
+        guard let range = holders.first(where: { $0.key == found })?.range else {
+            return ["names \(found), which doesn't hold it"]
+        }
+        let later = holders.first { $0.range.start > range.start }
+        let earlier = holders.first { $0.range.start == range.start && $0.range.end < range.end }
+        let lesser = holders.first { $0.range == range && $0.key < found }
+        return [
+            later.map { "names \(found) though \($0.key) holds it and starts later" },
+            earlier.map { "names \(found) though \($0.key) holds it, starts with it and ends first" },
+            lesser.map { "names \(found), not the least key of its range, \($0.key)" }
+        ]
+        .compactMap(\.self)
+    }
+
+    /// Whether each of `copies`, mapped over `input`'s records, names as
+    /// `containing` the record holding its range that starts last, then
+    /// ends first, then has the least key, and none when no record holds
+    /// it. Records an issue for each breach, the first few by name.
+    static func checkContaining(_ input: PlacementCase, copies: [CloneInstance]) -> Bool {
+        let breaches = copies.flatMap { copy in
+            let holders = input.records
+                .filter { $0.file == copy.file && $0.range.contains(copy.range) }
+                .map { (key: $0.key, range: $0.range) }
+            return innermostBreaches(found: copy.containing, holders: holders).map { breach in
+                "maps the copy at \(copy.file) \(PlacementCase.text(of: copy.range)) and \(breach)"
+            }
+        }
+        return report(breaches, subject: "naming a copy's containing record")
+    }
+
+    /// `copies` with each `containing` record replaced by the record of
+    /// `input` holding it that starts first: the outermost holder, a
+    /// planted defect.
+    static func outermostContaining(_ copies: [CloneInstance], in input: PlacementCase) -> [CloneInstance] {
+        copies.map { copy in
+            let outermost = input.records
+                .filter { $0.file == copy.file && $0.range.contains(copy.range) }
+                .min { $0.range.start < $1.range.start }
+            return CloneInstance(
+                file: copy.file,
+                range: copy.range,
+                strippedLines: copy.strippedLines,
+                containing: outermost?.key,
+                wholes: copy.wholes
+            )
+        }
+    }
+
     /// The first index at which `first` and `second` differ, and the text
     /// `<second's element>, not <first's>`; nil when they are equal.
     static func firstDifference<Element: Equatable>(
