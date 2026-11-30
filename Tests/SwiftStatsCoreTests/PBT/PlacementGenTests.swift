@@ -1,0 +1,120 @@
+import PropertyBased
+@testable import SwiftStatsCore
+import Testing
+
+/// What P6.1 to P6.4 draw (design §3, D14): placement cases built from
+/// drafts as `PlacementCase` lays them out, valid for every draw, and,
+/// from a fixed seed, how often a case reaches each class. The counts hold
+/// under this engine's generator code and this standard library; a change
+/// to either, or to a pool or range in `RecordGen`, redraws them.
+@Suite("Placement generator")
+struct PlacementGenTests {
+    /// The cases each meta-test draws: D14's thousand, since a case is
+    /// built from decisions alone.
+    static let draws = 1_000
+
+    /// What breaks a case's validity: a key used twice, a record's range
+    /// reversed, a statement line inside a root or off an odd line, top-
+    /// level code not running from its first to its last statement line,
+    /// a type not holding its root, a twin not sharing its record's start,
+    /// or a position missing at a record's or type's start or end.
+    static func problems(of input: PlacementCase) -> [String] {
+        var problems: [String] = []
+        if Set(input.records.map(\.key)).count < input.records.count {
+            problems.append("a key is used twice")
+        }
+        for record in input.records where record.range.end < record.range.start {
+            problems.append("\(record.key) ends before it starts")
+        }
+        let roots = input.records.filter { $0.parentKey == nil && $0.kind != .topLevelCode }
+        for (file, lines) in input.topLevelLines {
+            for line in lines where line.isMultiple(of: 2) || roots.contains(where: { root in
+                root.file == file && root.range.start.line < line && line < root.range.end.line
+            }) {
+                problems.append("statement line \(file):\(line) is even or inside a root")
+            }
+            let code = input.records.first { $0.kind == .topLevelCode && $0.file == file }
+            if code?.range.start.line != lines.min() || code?.range.end.line != lines.max() {
+                problems.append("top-level code of \(file) doesn't run from its first to its last statement line")
+            }
+        }
+        let holdsRoot = { (type: TypeRecord) in
+            roots.contains { $0.file == type.file && type.range.contains($0.range) }
+        }
+        for type in input.types where holdsRoot(type) == false {
+            problems.append("type \(type.name) holds no root")
+        }
+        let lead = RecordGen.module + "::"
+        let isTwin = { (record: FunctionRecord) in
+            record.key.hasPrefix(lead + RecordGen.keyBefore) || record.key.hasPrefix(lead + RecordGen.keyAfter)
+        }
+        let starts = Set(input.records.filter { isTwin($0) == false }.map { "\($0.file) \($0.range.start)" })
+        for twin in input.records where isTwin(twin) && starts.contains("\(twin.file) \(twin.range.start)") == false {
+            problems.append("twin \(twin.key) shares no record's start")
+        }
+        let points = Set(input.points)
+        for (file, range) in input.records.map({ ($0.file, $0.range) }) + input.types.map({ ($0.file, $0.range) }) {
+            for position in [range.start, range.end]
+            where points.contains(PlacementCase.Point(file: file, position: position)) == false {
+                problems.append("no position at \(file):\(position.line):\(position.column)")
+            }
+        }
+        return problems
+    }
+
+    @Test("a draft becomes doubled lines, unique keys, twins beside their records, types and top-level code")
+    func layout() {
+        let input = PlacementPBT.topLevelCase
+        let places = input.records.map { "\($0.key) \(PlacementCase.text(of: $0.range))" }
+
+        #expect(places == [
+            "Lib::func run() [0] 2:1-2:13",
+            "Lib::func run() [1] 4:1-4:13",
+            "Lib::Shelf::func run() @ Sources/Lib/Store.swift [2] 2:1-14:2",
+            "Lib::Shelf::func run() @ Sources/Lib/Store.swift / func help() [3] 4:5-4:17",
+            "Lib::Shelf::func run() @ Sources/Lib/Store.swift / func help(_: Int) [4] 6:5-12:6",
+            "Lib::Shelf::func run() @ Sources/Lib/Store.swift / func help(_: Int) / func deep() [5] 8:9-8:21",
+            "Lib::<top-level code> @ Sources/Lib/Shelf.swift 1:1-5:10"
+        ])
+        #expect(input.types.map { "\($0.name) \($0.file) \(PlacementCase.text(of: $0.range))" } == [
+            "Box0 Sources/Lib/Store.swift 1:1-15:1"
+        ])
+        #expect(Self.problems(of: input).isEmpty)
+        #expect(Self.problems(of: PlacementPBT.tiedCase).isEmpty)
+        #expect(Self.problems(of: PlacementPBT.testCase).isEmpty)
+    }
+
+    @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at a start")
+    func structure() throws {
+        var random = Xoshiro(seed: (5, 6, 7, 8))
+        var problems: [String] = []
+        for _ in 0..<Self.draws {
+            problems += Self.problems(of: try RecordGen.placements.run(using: &random, limit: 1))
+        }
+        #expect(problems.isEmpty, "\(problems.prefix(3))")
+    }
+
+    @Test("the classes of a thousand draws from a fixed seed")
+    func classes() throws {
+        var random = Xoshiro(seed: (1, 2, 3, 4))
+        var counts: [String: Int] = [:]
+        for _ in 0..<Self.draws {
+            let order = try RecordGen.placementOrders.run(using: &random, limit: 1)
+            for label in PlacementPBT.orderLabels(of: order) {
+                counts[label, default: 0] += 1
+            }
+        }
+        #expect(counts == [
+            PlacementPBT.reordered: 983,
+            PlacementPBT.tieSwapped: 549,
+            RecordGen.fileOnly: 1_000,
+            RecordGen.offStatement: 246,
+            RecordGen.recordTie: 551,
+            RecordGen.startTie: 569,
+            RecordGen.statementLine: 533,
+            RecordGen.testHolder: 920,
+            RecordGen.typeOnly: 724,
+            RecordGen.typeTie: 581
+        ])
+    }
+}

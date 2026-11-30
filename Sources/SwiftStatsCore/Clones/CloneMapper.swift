@@ -55,7 +55,7 @@ struct CloneMapper {
 
     /// A mapper onto `records` and the `parsed` files, as the scan
     /// measured them.
-    private init(records: [FunctionRecord], parsed: [ParsedFile]) {
+    init(records: [FunctionRecord], parsed: [ParsedFile]) {
         recordsByFile = Dictionary(grouping: records, by: \.file)
             .mapValues { $0.sorted(by: PackageScanner.recordOrder) }
         parsedByPath = Dictionary(parsed.map { ($0.path, $0) }) { first, _ in first }
