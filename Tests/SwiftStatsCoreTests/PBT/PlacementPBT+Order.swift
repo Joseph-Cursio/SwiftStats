@@ -8,12 +8,15 @@
 //  P6.3), no attachment of
 //  `FindingMapper` (design B26: equal spans resolve by the least key, not
 //  the array's order) and no copy of `CloneMapper` (copies over every
-//  record's and type's range, one class); and each copy's `containing`
-//  record is the one holding it that starts last, then ends first, then
-//  has the least key. The subjects, the case labels, the property, its
-//  examples, and meta-tests that feed planted defects' attachments
-//  (`FindingMapper` before B26's fix) and copies (the outermost holder
-//  named) to the checks; the checks and the planted defects are in
+//  record's and type's range, one class); each finding goes to the record
+//  whose lines hold its line (top-level code only on its statement
+//  lines), else the type, else its file, and each copy's `containing`
+//  record is the one holding it; each the one that starts last, then ends
+//  first, then has the least key (a type's name). The subjects, the case
+//  labels, the property, its examples, and meta-tests that feed planted
+//  defects' attachments (`FindingMapper` before B26's fix; its end
+//  tie-break reversed) and copies (the outermost holder named) to the
+//  checks; the checks and the planted defects are in
 //  `PlacementPBT+OrderChecks.swift`.
 //
 
@@ -176,8 +179,10 @@ extension PlacementPBT {
     /// Invariant: listing the records and types in another order changes
     /// no place `PositionPlacement` gives (every role and production only),
     /// no attachment `FindingMapper` gives and no copy `CloneMapper` maps;
-    /// and each copy's `containing` record is the one holding it that
-    /// starts last, then ends first, then has the least key.
+    /// a finding goes to the record whose lines hold its line (top-level
+    /// code only on its statement lines), else the type, else its file;
+    /// and each copy's `containing` record is the one holding it; each the
+    /// one that starts last, then ends first, then has the least key.
     /// Why it holds: `PositionPlacement` and `FindingMapper` take the
     /// innermost by start, end and key (a type by name), a total order on
     /// distinct keys (PRD §6.1 and §7.9 state the key; §7.16 says only
@@ -185,8 +190,9 @@ extension PlacementPBT {
     /// its records by file, start and key (`PackageScanner.recordOrder`),
     /// which fixes the order of a copy's `wholes`, and breaks ties for its
     /// `containing` record by start, end and key (§7.12 says only
-    /// "innermost"); `CloneMapper`'s header ("`containing` is the
-    /// innermost record holding the copy").
+    /// "innermost"); `FindingMapper`'s header ("innermost is the latest
+    /// start, then the earliest end, then the least key"); `CloneMapper`'s
+    /// header ("`containing` is the innermost record holding the copy").
     /// Why it might not: keys are unique, as resolved keys are; a key
     /// shared by two records of one range would make the order show; the
     /// clone run is one class built from the case's ranges, with no parsed
@@ -200,15 +206,17 @@ extension PlacementPBT {
     /// `PositionPlacement`'s key tie-break dropped and `CloneMapper`'s
     /// record sort dropped, each detected in 20 of 20 runs (step 22), and
     /// `CloneMapper`'s outermost holder, end tie-break reversed and key
-    /// tie-break reversed, each in 20 of 20 (review); the first listed
-    /// innermost record, and the outermost holder as a copy's containing
-    /// record (meta-tests). The order law is metamorphic; `containing` is
+    /// tie-break reversed, each in 20 of 20 (review), and `FindingMapper`'s
+    /// end tie-break reversed, in 20 of 20 (review); the first listed
+    /// innermost record, the longer of two records sharing a start, and
+    /// the outermost holder as a copy's containing record (meta-tests).
+    /// The order law is metamorphic; attachments and `containing` are
     /// checked by postconditions.
     /// Tier: Strict (stop-ship).
     @Test(
         """
         listing the records and types in another order changes no placement, no finding's attachment and no \
-        clone copy's records, and a copy's containing record is the innermost holding it
+        clone copy's records, and each finding and copy goes to the innermost record holding it
         """,
         .timeLimit(PBTBudget.timeLimit)
     )
@@ -232,6 +240,7 @@ extension PlacementPBT {
             }
             let kept = [
                 Self.checkOrder(order, listed: listings[0], reordered: listings[1]),
+                Self.checkAttachments(input, locations: listings[1].locations),
                 Self.checkContaining(input, copies: listings[1].copies)
             ]
             if kept.contains(false) {
@@ -305,6 +314,32 @@ extension PlacementPBT {
         #expect(containing(nested, "4:5-4:17") == "Lib::func put(_: Int) -> Int / func help() [1]")
     }
 
+    @Test("""
+        a finding attaches to the record of its line that starts last and ends first, though one sharing its start \
+        has the lesser key, else to the type of its line, else to its file
+        """)
+    func findingsAttachToInnermost() {
+        let input = Self.testCase
+        let mapper = FindingMapper(
+            records: input.records,
+            types: input.types,
+            files: Set(RecordGen.files),
+            topLevelLines: input.topLevelLines,
+            fileScopedTypes: [:]
+        )
+        let locations = input.points.map { mapper.location(for: Self.findingPlace(at: $0)) }
+        let owner = { (text: String) in
+            input.points.firstIndex { $0.testDescription == text }.flatMap { locations[$0].owner }
+        }
+
+        #expect(Self.checkAttachments(input, locations: locations))
+        #expect(owner("Sources/Lib/Shelf.swift:4:5") == "Lib::func put(_: Int) -> Int / func help() [1]")
+        let deep = "Lib::func put(_: Int) -> Int / func help(_: Int) / func deep() [3]"
+        #expect(owner("Sources/Lib/Shelf.swift:8:9") == deep)
+        #expect(owner("Sources/Lib/Shelf.swift:1:2") == "Lib::Box0")
+        #expect(owner("Sources/Lib/Shelf.swift:0:1") == nil)
+    }
+
     @Test("P6.2's check detects a planted defect: findings attached to the first listed of the innermost records")
     func orderCheckDetectsFirstListed() {
         let order = PlacementOrder(input: Self.equalTwinsCase, keys: Array((0..<RecordGen.orderKeyCount).reversed()))
@@ -321,6 +356,13 @@ extension PlacementPBT {
 
         PlantedDefect.expectDetected("findings attached to the first listed record", sourceLocation: #_sourceLocation) {
             Self.checkOrder(order, listed: listed, reordered: moved)
+        }
+    }
+
+    @Test("P6.2's attachment check detects a planted defect: a finding attached to the longer of two sharing a start")
+    func attachmentCheckDetectsLongerFirst() {
+        PlantedDefect.expectDetected("the longer record taken", sourceLocation: #_sourceLocation) {
+            Self.checkAttachments(Self.testCase, locations: Self.longerFirstLocations(Self.testCase))
         }
     }
 

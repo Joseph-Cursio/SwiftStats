@@ -3,11 +3,12 @@
 //  SwiftStatsCoreTests
 //
 //  P6.2's checks: that two listings of a placement case gave the same
-//  places, attachments and copies, and that each copy's `containing`
-//  record keeps the innermost rule; and their planted defects: a finding
-//  mapper that takes the first listed of the innermost records
-//  (`FindingMapper` before B26's fix), and the outermost holder named as
-//  a copy's containing record.
+//  places, attachments and copies, and that each finding's attachment and
+//  each copy's `containing` record keep the innermost rule; and their
+//  planted defects: a finding mapper that takes the first listed of the
+//  innermost records (`FindingMapper` before B26's fix), one that takes
+//  the longer of two records sharing a start, and the outermost holder
+//  named as a copy's containing record.
 //
 
 @testable import SwiftStatsCore
@@ -36,6 +37,70 @@ extension PlacementPBT {
             lesser.map { "names \(found), not the least key of its range, \($0.key)" }
         ]
         .compactMap(\.self)
+    }
+
+    /// Whether each of `locations`, the attachments of `input`'s points in
+    /// order, goes where PRD §7.16 and `FindingMapper`'s header say: to the
+    /// record whose lines hold the point's line (top-level code only on its
+    /// statement lines), else the type whose lines hold it, else the
+    /// point's file, each the one that starts last, then ends first, then
+    /// has the least key or name. Records an issue for each breach, the
+    /// first few by name.
+    static func checkAttachments(_ input: PlacementCase, locations: [FindingLocation]) -> Bool {
+        var breaches: [String] = []
+        if locations.count != input.points.count {
+            breaches.append("gives \(locations.count) attachments for \(input.points.count) points")
+        }
+        for (point, location) in zip(input.points, locations) {
+            let line = point.position.line
+            let statements = input.topLevelLines[point.file] ?? []
+            let records = input.records
+                .filter { record in
+                    record.file == point.file && record.range.start.line <= line && line <= record.range.end.line
+                        && (record.kind != .topLevelCode || statements.contains(line))
+                }
+                .map { (key: $0.key, range: $0.range) }
+            let types = input.types
+                .filter { $0.file == point.file && $0.range.start.line <= line && line <= $0.range.end.line }
+                .map { (key: owner(of: $0), range: $0.range) }
+            let target: FindingTarget = records.isEmpty ? (types.isEmpty ? .file : .type) : .function
+            let found = [
+                location.file == point.file && location.line == line && location.column == point.position.column
+                    ? nil : "moves the place to \(location.file):\(String(describing: location.line))",
+                location.attachedTo == target ? nil : "attaches to a \(location.attachedTo), not a \(target)"
+            ]
+            .compactMap(\.self) + innermostBreaches(found: location.owner, holders: records.isEmpty ? types : records)
+            breaches += found.map { "attaches a finding at \(point.testDescription) and \($0)" }
+        }
+        return report(breaches, subject: "attaching findings")
+    }
+
+    /// The attachments a finding mapper that takes the longer of two
+    /// records sharing a start gives at `input`'s points: `FindingMapper`'s
+    /// end tie-break reversed, a planted defect. Its types and files are
+    /// left out, as `firstListedLocations(_:records:)`'s are.
+    static func longerFirstLocations(_ input: PlacementCase) -> [FindingLocation] {
+        input.points.map { point in
+            let line = point.position.line
+            let statements = input.topLevelLines[point.file] ?? []
+            let holding = input.records.filter { record in
+                record.file == point.file && record.range.start.line <= line && line <= record.range.end.line
+                    && (record.kind != .topLevelCode || statements.contains(line))
+            }
+            let innermost = holding.min { lhs, rhs in
+                if lhs.range.start != rhs.range.start {
+                    return lhs.range.start > rhs.range.start
+                }
+                return lhs.range.end != rhs.range.end ? lhs.range.end > rhs.range.end : lhs.key < rhs.key
+            }
+            return FindingLocation(
+                file: point.file,
+                line: line,
+                column: point.position.column,
+                attachedTo: innermost == nil ? .file : .function,
+                owner: innermost?.key
+            )
+        }
     }
 
     /// Whether each of `copies`, mapped over `input`'s records, names as
