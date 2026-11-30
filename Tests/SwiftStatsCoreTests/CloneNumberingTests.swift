@@ -4,9 +4,10 @@ import Testing
 
 /// How SwiftStats numbers clone classes that share their first copy
 /// (PRD §7.12): by pass, the most specific first, then by mass, largest
-/// first, whatever the tool's order or the merge's. The outputs are
-/// hand-written over the Clones fixture's files, since the recorded runs
-/// have no two classes with the same first copy.
+/// first, whatever the tool's order or the merge's, and only then in the
+/// merge's order. The outputs are hand-written over the Clones fixture's
+/// files, since the recorded runs have no two classes with the same first
+/// copy; the last two tests map hand-built runs with no records.
 @Suite("Clone numbering ties")
 struct CloneNumberingTests {
     /// `total` in Core: the first copy of every class here.
@@ -41,6 +42,56 @@ struct CloneNumberingTests {
         ]
         let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         return String(bytes: data, encoding: .utf8) ?? ""
+    }
+
+    /// A copy of `Sources/Core/Totals.swift` from column 1 of line `start`
+    /// to line `end`, the end column exclusive, as the tool writes it.
+    private static func instance(_ start: Int, _ end: Int) -> CloneDetectorOutput.Instance {
+        CloneDetectorOutput.Instance(
+            path: "Sources/Core/Totals.swift",
+            startLine: start,
+            startColumn: 1,
+            endLine: end,
+            endColumn: 3
+        )
+    }
+
+    /// A class of `mass` whose copies run over `lines`, each a copy's first
+    /// and last line.
+    private static func passClone(
+        _ fingerprint: String,
+        mass: Int,
+        _ lines: [(Int, Int)]
+    ) -> CloneDetectorOutput.Clone {
+        CloneDetectorOutput.Clone(
+            fingerprint: fingerprint,
+            mass: mass,
+            lineSpan: 3,
+            similarity: nil,
+            instances: lines.map { Self.instance($0.0, $0.1) }
+        )
+    }
+
+    /// A run that ran, whose passes gave `classes`.
+    private static func run(_ classes: [CloneDetectorPass: [CloneDetectorOutput.Clone]]) -> CloneRun {
+        CloneRun(
+            status: CollectorStatus(
+                name: SwiftCloneDetectorAdapter.name,
+                state: .ran,
+                version: nil,
+                reason: nil,
+                options: []
+            ),
+            executable: nil,
+            milliseconds: 0,
+            fileListHash: "",
+            outputs: classes.mapValues { CloneDetectorOutput(tool: "", version: "", duplicatedLines: 0, clones: $0) }
+        )
+    }
+
+    /// `mapping`'s classes, each as `ordinal fingerprint mass`.
+    private static func numbered(_ mapping: CloneMapping?) -> [String] {
+        (mapping?.report.classes ?? []).map { "\($0.ordinal) \($0.fingerprint) \($0.mass)" }
     }
 
     /// A fake tool whose runs report, all with `total` as their first copy:
@@ -107,5 +158,30 @@ struct CloneNumberingTests {
 
         #expect(first.clones?.classes.map(\.fingerprint) == second.clones?.classes.map(\.fingerprint))
         #expect(first.clones == second.clones)
+    }
+
+    @Test("""
+        a subtree class and a sequence class of half its mass, sharing their first copy, are numbered subtree \
+        first, as the pass orders them
+        """)
+    func passBeforeMass() {
+        let mapping = CloneMapper(records: [], parsed: []).mapping(of: Self.run([
+            .subtree: [Self.passClone("subtree", mass: 100, [(2, 4), (10, 12)])],
+            .sequence: [Self.passClone("sequence", mass: 50, [(2, 4), (20, 22)])]
+        ]))
+
+        #expect(Self.numbered(mapping) == ["1 subtree 100", "2 sequence 50"])
+    }
+
+    @Test("two subtree classes of one mass sharing their first copy keep the merge's order, which is the tool's")
+    func equalClassesInMergeOrder() {
+        let mapping = CloneMapper(records: [], parsed: []).mapping(of: Self.run([
+            .subtree: [
+                Self.passClone("one", mass: 100, [(2, 4), (10, 12)]),
+                Self.passClone("two", mass: 100, [(2, 4), (20, 22)])
+            ]
+        ]))
+
+        #expect(Self.numbered(mapping) == ["1 one 100", "2 two 100"])
     }
 }

@@ -50,9 +50,15 @@ struct CloneMapper {
 
     /// A mapper onto `measured`'s records and files.
     init(measured: ScanMeasurements) {
-        recordsByFile = Dictionary(grouping: measured.records, by: \.file)
+        self.init(records: measured.records, parsed: measured.parsed.map(\.file))
+    }
+
+    /// A mapper onto `records` and the `parsed` files, as the scan
+    /// measured them.
+    init(records: [FunctionRecord], parsed: [ParsedFile]) {
+        recordsByFile = Dictionary(grouping: records, by: \.file)
             .mapValues { $0.sorted(by: PackageScanner.recordOrder) }
-        parsedByPath = Dictionary(measured.parsed.map { ($0.file.path, $0.file) }) { first, _ in first }
+        parsedByPath = Dictionary(parsed.map { ($0.path, $0) }) { first, _ in first }
     }
 
     /// `value` to four decimal places.

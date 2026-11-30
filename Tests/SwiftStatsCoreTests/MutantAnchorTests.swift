@@ -6,7 +6,9 @@ import Testing
 /// SwiftMutator gives depends on the operator, and the anchor is a position
 /// inside a token of the scanned file, so a mutant pointed past a
 /// statement's trailing comment, or at the end of the line before an
-/// operator that starts a line, still lands in the code it changes.
+/// operator that starts a line, still lands in the code it changes. One
+/// edge SwiftMutator never gives, a point inside a multi-line string
+/// literal, is pinned as current behaviour.
 @Suite("Mutant anchors")
 struct MutantAnchorTests {
     /// The file of statements, operators and comparisons.
@@ -235,5 +237,22 @@ struct MutantAnchorTests {
         )
         #expect(pastLines == expected)
         #expect(pastLine == expected)
+    }
+
+    @Test("""
+        a point on a multi-line string literal's blank last line anchors back on that point, where the literal's \
+        empty segment lies, and forward on the closing delimiter: current behaviour, since SwiftMutator writes no \
+        point inside a string literal
+        """)
+    func blankStringLinePinned() throws {
+        let source = "let text = \"\"\"\n    a\n\n    \"\"\"\n"
+        let file = try #require(SourceDecoding.parsedFile(Data(source.utf8), path: "Sources/Lib/Text.swift"))
+        let anchoring = MutantAnchoring(file)
+
+        let forward = anchoring.anchor(line: 3, column: 1, operatorID: "ChangeLogicalConnector", after: "||")
+        let back = anchoring.anchor(line: 3, column: 1, operatorID: "RemoveSideEffects", after: "")
+
+        #expect(forward == SourcePosition(line: 4, column: 5))
+        #expect(back == SourcePosition(line: 3, column: 1))
     }
 }
