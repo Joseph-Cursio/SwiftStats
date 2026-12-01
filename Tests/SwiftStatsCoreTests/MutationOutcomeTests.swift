@@ -35,9 +35,10 @@ struct MutationOutcomeTests {
         }
     }
 
-    /// Every raw outcome, with each `activated` a pass may record, and a
-    /// `leftOutWithOthers` written true (a build error whatever the outcome)
-    /// or false (not left out).
+    /// Every raw outcome, with each `activated` a pass may record, a build
+    /// error both from a run that couldn't run and from one that ended by
+    /// itself, and a `leftOutWithOthers` written true (a build error
+    /// whatever the outcome) or false (not left out).
     static let cases = [
         Case(
             outcome: "failed",
@@ -95,6 +96,16 @@ struct MutationOutcomeTests {
             verdict: .buildError,
             isCrash: false
         ),
+        // The line SwiftMutator writes when a run that ended by itself
+        // shows a build error: the outcome alone makes it one.
+        Case(
+            outcome: "buildError",
+            activated: nil,
+            endedBy: "exited",
+            leftOutWithOthers: nil,
+            verdict: .buildError,
+            isCrash: false
+        ),
         Case(
             outcome: "buildError",
             activated: nil,
@@ -144,6 +155,7 @@ struct MutationOutcomeTests {
         #expect(mutant.isCrash == outcome.isCrash)
         #expect(mutant.outcome == outcome.outcome)
         #expect(mutant.activated == MutantActivation(outcome.activated))
+        #expect(mutant.activated.flag == outcome.activated)
     }
 
     @Test("a line that couldn't run, or was left out of the build with others, is a build error whatever it says")
