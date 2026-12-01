@@ -2,19 +2,23 @@
 //  EndingGen.swift
 //  SwiftStatsCoreTests
 //
-//  A real file converted to CR LF, and a diff of it, for P4.8 (design
-//  §4.2, B5, B6, decision U9): a corpus file, drawn by its index so a
-//  failure shrinks toward the smallest (half the time among the files
-//  whose function-like braces enclose three distinct lines, which may
-//  have body lines), and one to four hunks (`EndingRun`), each after a
-//  gap of unchanged lines, removing up to three of the file's lines and
-//  adding up to two. The hunks are laid on the file's lines in order, at
-//  least one unchanged line apart, as a zero-context diff separates
-//  them; a hunk that would start past the file's last line is left out,
-//  but the first is kept, moved onto the file. A hunk that would change
-//  nothing adds one line. The whole file is converted: every fixture's
-//  lines end in LF, and the fixtures hold no multi-line string literal,
-//  so P4.8's examples carry that class.
+//  A real file, the file converted to CR LF and to lone CRs, and a diff
+//  of it, for P4.8 (design §4.2, B5, B6, decision U9): a corpus file,
+//  drawn by its index so a failure shrinks toward the smallest (a quarter
+//  of the time among the files whose function-like braces enclose three
+//  distinct lines, which may have body lines, a quarter among those whose
+//  such braces also enclose a line comment, and a quarter among those
+//  whose such braces enclose exactly three; and then, two times in three,
+//  cut after the line closing one of those braces, with no line break
+//  after it), and one to four hunks (`EndingRun`), each after a gap of
+//  unchanged lines, removing up to three of the file's lines and adding
+//  up to two. The hunks are laid on the file's lines in order, at least
+//  one unchanged line apart, as a zero-context diff separates them; a
+//  hunk that would start past the file's last line is left out, but the
+//  first is kept, moved onto the file. A hunk that would change nothing
+//  adds one line. The whole file is converted: every fixture's lines end
+//  in LF, and the fixtures hold no multi-line string literal, so P4.8's
+//  examples carry that class.
 //
 
 import Foundation
@@ -42,12 +46,33 @@ enum EndingGen {
     /// (`HistoryParser.minimumSimilarLines`).
     static let bodySpan = HistoryParser.minimumSimilarLines + 1
     /// The draws, out of `branchDraws`, that take a file with a brace pair
-    /// spanning `bodySpan` lines (assumed: one in two, so P4.8 reaches a
-    /// file with body lines often enough to require it in a run of 25,
+    /// spanning `bodySpan` lines (assumed: three in four, so P4.8 reaches
+    /// a file with body lines often enough to require it in a run of 25,
     /// design D14; about a third of the fixture files have body lines).
-    static let bodiedDraws = 1...1
+    static let bodiedDraws = 1...3
+    /// The draws, out of `branchDraws`, that take a file with such a brace
+    /// pair enclosing a line comment (assumed: one in four, so nearly every
+    /// run of 25 reaches a body holding a line comment, as calibration
+    /// needed for `HistoryParser` 96:43; few fixture bodies hold one).
+    /// That falls short of design D14's 10^-6, so P4.8 prints the class
+    /// but doesn't require it.
+    static let commentedDraws = 2...2
+    /// The draws, out of `branchDraws`, that take a file with such a brace
+    /// pair enclosing exactly `HistoryParser.minimumSimilarLines` distinct
+    /// lines (assumed: one in four, so nearly every run of 25 reaches a
+    /// body of exactly that many, as calibration needed for
+    /// `HistoryParser` 77:29). That falls short of design D14's 10^-6, so
+    /// P4.8 prints the class but doesn't require it.
+    static let leanDraws = 3...3
     /// The draws a branch is chosen from: 0 takes any file.
-    static let branchDraws = 0...1
+    static let branchDraws = 0...3
+    /// The draws, out of `cutDraws`, that cut a file taken for its braces
+    /// after one of its closing lines (assumed: two in three, half of all
+    /// cases, so a run of 25 reaches a body on a last line with no
+    /// line break after it, design D14).
+    static let cutChoices = 1...2
+    /// The draws a cut is chosen from: 0 keeps the whole file.
+    static let cutDraws = 0...2
 
     /// The keywords that make the next `{` a type's or an extension's.
     static let typeKeywords: Set<TokenKind> = [
@@ -65,6 +90,9 @@ enum EndingGen {
     static let severalRemoved = "a hunk removing several lines"
     /// What they count when a hunk of the file removes its last line.
     static let lastLine = "a hunk removing the file's last line"
+    /// What they count when the file is cut after a closing line, so its
+    /// last line has no line break after it.
+    static let cutFile = "a file cut after a closing line"
     /// The text that starts a line comment.
     static let lineComment = "//"
 
@@ -74,20 +102,42 @@ enum EndingGen {
             EndingRun(gap: gap, removed: removed, added: added)
         }
 
-    /// A file of `corpus`, which must not be empty, and a diff of it:
-    /// half the time a file of `bodied(in:)`, when it lists any.
+    /// A file of `corpus`, which must not be empty, and a diff of it: as
+    /// `branchDraws` says, a file that `spans(of:)` finds braces in, when
+    /// any has them, or one whose braces also enclose a line comment
+    /// (`holdsComment(_:in:)`), or exactly as many distinct lines as a body
+    /// needs (`holdsLeanBody(_:in:)`), when any does; and then, as `cutDraws`
+    /// says, the file cut after one of those braces' closing lines, drawn
+    /// by its place so it shrinks toward the first.
     static func cases(in corpus: [CorpusSource]) -> Generator<EndingCase, AnySequence<Any>> {
-        let found = bodied(in: corpus)
-        let bodies = found.isEmpty ? Array(corpus.indices) : found
+        let found = corpus.indices.map { (file: $0, spans: spans(of: corpus[$0])) }
+            .filter { $0.spans.isEmpty == false }
+        let bodies = found.isEmpty ? corpus.indices.map { (file: $0, spans: [(open: Int, close: Int)]()) } : found
+        let withComments = bodies.filter { holdsComment(corpus[$0.file], in: $0.spans) }
+        let commented = withComments.isEmpty ? bodies : withComments
+        let withLeanBodies = bodies.filter { holdsLeanBody(corpus[$0.file], in: $0.spans) }
+        let lean = withLeanBodies.isEmpty ? bodies : withLeanBodies
+        let mostSpans = max(1, bodies.map(\.spans.count).max() ?? 1)
         return zip(
             Gen<Int>.value(in: corpus.indices),
             Gen<Int>.value(in: bodies.indices),
+            Gen<Int>.value(in: commented.indices),
+            Gen<Int>.value(in: lean.indices),
             Gen<Int>.value(in: branchDraws),
+            Gen<Int>.value(in: cutDraws),
+            Gen<Int>.value(in: 0...(mostSpans - 1)),
             run.array(of: runCount)
         )
-        .map { index, bodyIndex, branch, runs in
-            let file = bodiedDraws.contains(branch) ? bodies[bodyIndex] : index
-            return EndingCase(source: corpus[file], fileIndex: file, runs: runs)
+        .map { index, bodyIndex, commentIndex, leanIndex, branch, cutDraw, cutPlace, runs in
+            guard bodiedDraws.contains(branch) else {
+                return EndingCase(source: corpus[index], fileIndex: index, cut: nil, runs: runs)
+            }
+            let body = commentedDraws.contains(branch)
+                ? commented[commentIndex]
+                : leanDraws.contains(branch) ? lean[leanIndex] : bodies[bodyIndex]
+            let cuts = cutChoices.contains(cutDraw) && body.spans.isEmpty == false
+            let cut = cuts ? body.spans[cutPlace % body.spans.count].close : nil
+            return EndingCase(source: corpus[body.file], fileIndex: body.file, cut: cut, runs: runs)
         }
         .eraseToAny()
     }
@@ -128,6 +178,23 @@ enum EndingGen {
         return found
     }
 
+    /// Whether a line strictly inside one of `spans` of `source`, trimmed,
+    /// starts a line comment.
+    static func holdsComment(_ source: CorpusSource, in spans: [(open: Int, close: Int)]) -> Bool {
+        spans.contains { span in
+            ((span.open + 1)..<span.close).contains { index in
+                text(ofLine: index, in: source).hasPrefix(lineComment)
+            }
+        }
+    }
+
+    /// Whether one of `spans` of `source` encloses exactly
+    /// `HistoryParser.minimumSimilarLines` distinct lines that aren't blank
+    /// or a line comment.
+    static func holdsLeanBody(_ source: CorpusSource, in spans: [(open: Int, close: Int)]) -> Bool {
+        spans.contains { bodyTexts(of: source, from: $0.open, to: $0.close).count == HistoryParser.minimumSimilarLines }
+    }
+
     /// The distinct lines of `source` strictly between the line indices
     /// `open` and `close`, trimmed, that aren't blank or a line comment.
     static func bodyTexts(of source: CorpusSource, from open: Int, to close: Int) -> Set<String> {
@@ -150,6 +217,22 @@ enum EndingGen {
             return false
         }
         return bodyTexts(of: source, from: open, to: close).count >= HistoryParser.minimumSimilarLines
+    }
+
+    /// `bytes` with every line break a lone CR: each LF that has no CR
+    /// before it made a CR, and each CR LF's LF dropped.
+    static func carriageReturns(_ bytes: [UInt8]) -> [UInt8] {
+        var converted: [UInt8] = []
+        var previous: UInt8?
+        for byte in bytes {
+            if byte != CorpusSource.lineFeed {
+                converted.append(byte)
+            } else if previous != CorpusSource.carriageReturn {
+                converted.append(CorpusSource.carriageReturn)
+            }
+            previous = byte
+        }
+        return converted
     }
 
     /// `bytes` with a CR put before every LF that has none.
@@ -224,7 +307,8 @@ enum EndingGen {
             (ending.hunks.count > 1, severalHunks),
             (ending.hunks.contains { $0.count < 1 }, additionOnly),
             (ending.hunks.contains { $0.count > 1 }, severalRemoved),
-            (ending.hunks.contains { $0.count >= 1 && $0.start + $0.count - 1 == lineCount }, lastLine)
+            (ending.hunks.contains { $0.count >= 1 && $0.start + $0.count - 1 == lineCount }, lastLine),
+            (ending.cut != nil, cutFile)
         ]
         return classes.filter(\.0).map(\.1)
     }

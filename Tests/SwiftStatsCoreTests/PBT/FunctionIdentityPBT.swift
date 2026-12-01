@@ -27,8 +27,9 @@ import Testing
 /// among structurally valid records (`RecordGen`, not files) gives unique
 /// keys, points children at their parents' new keys, keeps every key's
 /// matching form and is idempotent (P4.7); where it gives up is pinned.
-/// Converting a file to CR LF changes neither the body lines history
-/// reads from it nor the hunks of a diff of it (P4.8, design B5, B6).
+/// History reads a file's body lines as its own lines give them, whether
+/// they end in LF, CR LF or lone CRs, and a diff of it, with LF or CR LF
+/// changed lines, reads as its drafted hunks (P4.8, design B5, B6).
 /// Files are decoded as a scan decodes them
 /// (`ParsedFileHarness`) and walked alone, in a test target when a path
 /// component is `Tests`; keys are raw, since the harness doesn't run
@@ -49,8 +50,11 @@ struct FunctionIdentityPBT {
     /// Two decodes and collects, plus one to three reparses for the edits'
     /// filter or the literal's sites and check, cost 6 to 10 ms a run
     /// (measured at step 18), so 25 runs take 0.15 to 0.25 s; P4.10's two
-    /// collects of up to sixteen files cost about the same (step 19), and
-    /// so do P4.8's two history parses and two diffs read (step 21).
+    /// collects of up to sixteen files cost about the same (step 19). P4.8's
+    /// three history parses, `BodyLineModel` and two diffs read cost more
+    /// since the hardening PR added the third parse, the model and more
+    /// bodied files: 25 runs take about 0.3 s (0.28 to 0.35 s serially at
+    /// load about 5), up from 0.14 to 0.19 s.
     static let corpusRuns = 25
     /// What P4.1's tally counts when the reparse kept an edit of a file
     /// that has records, the antecedent P4.1 needs: it fires in 90 of
