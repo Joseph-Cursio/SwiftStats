@@ -3,14 +3,14 @@
 //  SwiftStatsCoreTests
 //
 //  P4.8's input (design §4.2, B5, B6, decision U9): a corpus file's bytes
-//  as stored (every fixture's lines end in LF), the same bytes with every
-//  LF made CR LF, and a zero-context diff of the file whose hunks remove
-//  its own lines (`EndingRun`), followed by another file's hunk, so a
-//  changed line ends just before a hunk header or a file header. The diff
-//  is rendered with the file's changed lines ending in LF or, as git
-//  writes a CRLF file's, in CR LF (`DiffDraft+Text`); either way the
-//  headers end in LF. Built once, when drawn. A failure report names the
-//  file and the hunks.
+//  as stored (every fixture's lines end in LF); its lines as git counts
+//  them; the same bytes with every LF made CR LF; and a zero-context diff
+//  of the file whose hunks remove its own lines (`EndingRun`), followed by
+//  another file's hunk, so a changed line ends just before a hunk header
+//  or a file header. The diff is rendered with the file's changed lines
+//  ending in LF or, as git writes a CRLF file's, in CR LF
+//  (`DiffDraft+Text`); either way the headers end in LF. Built once, when
+//  drawn. A failure report names the file and the hunks.
 //
 
 import Testing
@@ -28,6 +28,10 @@ struct EndingCase: Sendable, CustomTestStringConvertible {
     let path: String
     /// The file's bytes, as stored.
     let lineFeed: [UInt8]
+    /// The file's lines as git counts them, each without its line break
+    /// (or a byte order mark), in order: an LF ends each, and a file
+    /// ending in LF has no empty line after it.
+    let lines: [[UInt8]]
     /// The file's bytes with every LF that has no CR before it made CR LF.
     let crlf: [UInt8]
     /// The diff's hunks of the file, in order, each on its own lines.
@@ -40,13 +44,14 @@ struct EndingCase: Sendable, CustomTestStringConvertible {
     }
 
     /// The case of `source`, at `fileIndex` in its corpus, its diff's
-    /// hunks placed by `runs` (`EndingGen.hunks(of:runs:)`).
+    /// hunks placed by `runs` on its lines (`EndingGen.hunks(of:runs:)`).
     init(source: CorpusSource, fileIndex: Int, runs: [EndingRun]) {
         self.fileIndex = fileIndex
         path = source.path
         lineFeed = source.bytes
+        lines = (1...max(1, EndingGen.lineCount(of: source))).map { EndingGen.line($0, of: source) }
         crlf = EndingGen.crlf(source.bytes)
-        hunks = EndingGen.hunks(of: source, runs: runs)
+        hunks = EndingGen.hunks(of: lines, runs: runs)
     }
 
     /// The diff, in the package `Pkg`: the file, changed, then another

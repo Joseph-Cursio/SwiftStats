@@ -44,7 +44,7 @@ extension FunctionIdentityPBT {
     @Test("a CRLF copy of a file keeps its function's body lines, and a diff of it reads as the same two hunks")
     func crlfKeepsLinesAndHunks() throws {
         let runs = [EndingRun(gap: 1, removed: 1, added: 1), EndingRun(gap: 2, removed: 2, added: 0)]
-        let (ending, _) = try Self.endingCase(Self.endingSource, runs: runs)
+        let ending = try Self.endingCase(Self.endingSource, runs: runs)
         let file = Self.endingFile(at: ending.path)
         let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
         let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
@@ -71,7 +71,7 @@ extension FunctionIdentityPBT {
 
     @Test("U9: a multi-line string literal in CR LF keeps its body lines, though its body hash changes")
     func crlfLiteralKeepsLines() throws {
-        let (ending, _) = try Self.endingCase(Self.banner, runs: [EndingRun(gap: 2, removed: 1, added: 1)])
+        let ending = try Self.endingCase(Self.banner, runs: [EndingRun(gap: 2, removed: 1, added: 1)])
         let file = Self.endingFile(at: ending.path)
         let stored = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.lineFeed)])
         let crlf = HistoryParser.parseAll([file], contents: [Self.endingBlob: Data(ending.crlf)])
@@ -104,7 +104,7 @@ extension FunctionIdentityPBT {
     @Test("a planted defect's body lines or hunks fail P4.8's law")
     func endingDefectsDetected() throws {
         let runs = [EndingRun(gap: 1, removed: 1, added: 1), EndingRun(gap: 2, removed: 2, added: 0)]
-        let (ending, _) = try Self.endingCase(Self.endingSource, runs: runs)
+        let ending = try Self.endingCase(Self.endingSource, runs: runs)
         let crlfText = Self.text(of: ending.crlf)
         let scalarSplit = { (text: String) in
             text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { Substring($0) }

@@ -91,19 +91,16 @@ extension FunctionIdentityPBT {
         )
     }
 
-    /// The classes `ending`, a case of `source`, falls in, for P4.8's
-    /// tally: the generator's, and whether the file has body lines
-    /// (`lines`, as stored).
-    static func endingLabels(of ending: EndingCase, source: CorpusSource, lines: BodyLines) -> [String] {
-        let classes = EndingGen.labels(of: ending, lineCount: EndingGen.lineCount(of: source))
-        return (classes + (lines.isEmpty ? [] : [withBodyLines])).sorted()
+    /// The classes `ending` falls in, for P4.8's tally: the generator's,
+    /// and whether the file has body lines (`lines`, as stored).
+    static func endingLabels(of ending: EndingCase, lines: BodyLines) -> [String] {
+        (EndingGen.labels(of: ending) + (lines.isEmpty ? [] : [withBodyLines])).sorted()
     }
 
     /// The case of `text` as a corpus file, its diff's hunks placed by
     /// `runs`.
-    static func endingCase(_ text: String, runs: [EndingRun]) throws -> (EndingCase, CorpusSource) {
-        let source = try corpusSource(text)
-        return (EndingCase(source: source, fileIndex: 0, runs: runs), source)
+    static func endingCase(_ text: String, runs: [EndingRun]) throws -> EndingCase {
+        EndingCase(source: try corpusSource(text), fileIndex: 0, runs: runs)
     }
 
     // MARK: P4.8
@@ -156,7 +153,7 @@ extension FunctionIdentityPBT {
                     packagePath: EndingCase.package
                 )
             )
-            Self.endingLabels(of: ending, source: corpus[ending.fileIndex], lines: plain).forEach(tally.fire)
+            Self.endingLabels(of: ending, lines: plain).forEach(tally.fire)
             if Self.checkEndings(ending, lines: (plain, converted), hunks: hunks) == false {
                 PBTTrace.firstFailure(ending, latch: latch)
             }

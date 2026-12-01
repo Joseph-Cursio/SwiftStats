@@ -26,8 +26,9 @@ struct EndingGenTests {
             EndingRun(gap: 0, removed: 0, added: 0), EndingRun(gap: 0, removed: 3, added: 2),
             EndingRun(gap: 0, removed: 3, added: 0), EndingRun(gap: 0, removed: 1, added: 1)
         ]
-        let hunks = EndingGen.hunks(of: source, runs: runs)
-        let late = EndingGen.hunks(of: source, runs: [EndingRun(gap: 12, removed: 2, added: 1)])
+        let lines = (1...EndingGen.lineCount(of: source)).map { EndingGen.line($0, of: source) }
+        let hunks = EndingGen.hunks(of: lines, runs: runs)
+        let late = EndingGen.hunks(of: lines, runs: [EndingRun(gap: 12, removed: 2, added: 1)])
 
         #expect(EndingGen.lineCount(of: source) == 8)
         #expect(hunks.map(\.start) == [1, 2, 6])
@@ -79,8 +80,7 @@ struct EndingGenTests {
         for _ in 0..<IdentityGenTests.draws {
             let ending = try generator.run(using: &random, limit: 1)
             let lines = try #require(FunctionIdentityPBT.historyLines(ending.lineFeed, path: ending.path))
-            let source = corpus[ending.fileIndex]
-            for label in FunctionIdentityPBT.endingLabels(of: ending, source: source, lines: lines) {
+            for label in FunctionIdentityPBT.endingLabels(of: ending, lines: lines) {
                 counts[label, default: 0] += 1
             }
         }
