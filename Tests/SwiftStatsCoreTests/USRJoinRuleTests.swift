@@ -25,6 +25,14 @@ struct USRJoinRuleTests {
     /// The lines each of `severalUSRs`' records takes, a blank one after it
     /// included.
     static let recordLines = 4
+    /// How many records `severalUSRs` gives two USRs each. The join walks
+    /// them out of a dictionary, whose order Swift's per-process hash seed
+    /// makes random from run to run, any order of the keys possible; a
+    /// sort of their listings by anything but key (USRJoin 293:58's `!=`
+    /// lists them in the reverse of that order) can only match key order
+    /// by chance, so no input catches it in every run. Twenty records make
+    /// that chance 1/20!, about 4 * 10^-19 a run (six made it 1 in 720).
+    static let severalRecords = 20
 
     /// A production record of `file` keyed `key`, of `kind`, over `range`,
     /// an accessor when `accessor` says so.
@@ -238,13 +246,14 @@ struct USRJoinRuleTests {
         then USR
         """)
     func severalUSRs() {
-        let keys = (0..<6).map { "Lib::func f\($0)()" }
+        let names = (0..<Self.severalRecords).map { $0 < 10 ? "f0\($0)" : "f\($0)" }
+        let keys = names.map { "Lib::func \($0)()" }
         let firstLines = keys.indices.map { Self.recordLines * $0 + 1 }
         let records = keys.indices.map { index in
             Self.function(keys[index], Self.span((firstLines[index], 1), (firstLines[index] + 2, 2)))
         }
-        let later = keys.indices.map { Self.method("s:f\($0)b", at: (line: firstLines[$0] + 1, column: 6)) }
-        let earlier = keys.indices.map { Self.method("s:f\($0)a", at: (line: firstLines[$0], column: 6)) }
+        let later = keys.indices.map { Self.method("s:\(names[$0])b", at: (line: firstLines[$0] + 1, column: 6)) }
+        let earlier = keys.indices.map { Self.method("s:\(names[$0])a", at: (line: firstLines[$0], column: 6)) }
 
         let join = USRJoin(
             snapshot: Self.snapshot(later + earlier),
@@ -253,12 +262,10 @@ struct USRJoinRuleTests {
             changedFiles: []
         )
 
-        // Six records: a sort of the records' listings that kept the
-        // dictionary's order would match key order once in 720 runs.
         #expect(join.primary.isEmpty)
         #expect(join.inDisagreement == Set(keys))
         #expect(Self.shown(join.disagreements) == keys.indices.flatMap { index in
-            ["a", "b"].map { "severalUSRs s:f\(index)\($0) \(keys[index]) -" }
+            ["a", "b"].map { "severalUSRs s:\(names[index])\($0) \(keys[index]) -" }
         })
     }
 }
