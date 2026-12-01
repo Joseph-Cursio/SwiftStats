@@ -12,10 +12,11 @@
 //  location. A key whose members a parent's rename changed first is
 //  exempt: it is warned under its new key, or not at all when the
 //  parent's warning covers it. Its check, its classes, the
-//  property, its examples (siblings under a file-scoped parent, a
-//  collision that renames a key onto a file-scoped twin, and unique
-//  input), and a meta-test that feeds planted defects' output to the
-//  check. Where resolving gives up is pinned in `+Rounds`.
+//  property, its examples (siblings under a file-scoped parent, and a
+//  collision that renames a key onto a file-scoped twin), and a meta-test
+//  that feeds planted defects' output to the check. The longest suffixes
+//  are pinned in `+Locations`; unique input, and where resolving gives up,
+//  in `FunctionIdentityExampleTests` and its `+Rounds`.
 //
 
 import Foundation
@@ -25,15 +26,16 @@ import Testing
 
 /// P4.7: key collisions resolved.
 extension FunctionIdentityPBT {
-    /// P4.7's base runs. A case builds at most 50 records from decisions
-    /// and resolves them twice, well under a millisecond (measured at step
-    /// 20: 200 runs take about 0.07 s with `--no-parallel`), and reads no
-    /// file, so D4's 25 for corpus relations doesn't apply. The rarest
-    /// required classes fire in 94 and 116 of `RecordGenTests`'s 1,000
-    /// cases (members of a shared key on one line; a key shared across
-    /// files); design D14: `(1 - 0.094)^200`, about 3 * 10^-9, is the chance
-    /// a run of 200 misses the rarer, where the engine's 100 would leave
-    /// about 5 * 10^-5.
+    /// P4.7's base runs. A case builds at most 54 records from decisions
+    /// and resolves them twice, well under a millisecond (measured in the
+    /// hardening PR, with `RecordGen`'s crowd: 200 runs take about 0.1 s
+    /// with `--no-parallel`), and reads no file, so the corpus relations'
+    /// count (`corpusRuns`) doesn't apply. The rarest required classes fire in 110
+    /// and 164 of `RecordGenTests`'s 1,000
+    /// cases (keys unique; twins on one line renamed twice, which needs
+    /// `RecordGen`'s crowd); design D14: `(1 - 0.11)^200`, about
+    /// 8 * 10^-11, is the chance a run of 200 misses the rarer, where the
+    /// engine's 100 would leave about 9 * 10^-6.
     static let collisionRuns = 200
     /// What P4.7's tally counts when a warning names a key no input record
     /// holds: a collision among keys an earlier round made (a renamed
@@ -229,15 +231,20 @@ extension FunctionIdentityPBT {
     /// Why it might not: two records at one file, line and column get
     /// identical suffixes every round, and keys that already look suffixed
     /// can need more than four rounds; both give up with keys still shared
-    /// (pinned in `+Rounds`). `RecordGen` draws distinct starts and plain keys
-    /// (assumed bound). B19 doesn't apply: body lines are the hash's.
+    /// (pinned in `FunctionIdentityExampleTests+Rounds`). `RecordGen` draws
+    /// distinct starts and plain keys (assumed bound). B19 doesn't apply:
+    /// body lines are the hash's.
     /// Oracle: postconditions, the matching form from the PRD's rule;
     /// planted defects: the column left out of a suffix, parent keys not
     /// followed, one round only, B11's old `KeyForm`, warnings naming a
     /// member's new key (detected in calibration), stale parent keys,
     /// B11's old form, a member keeping its key, warnings naming a
     /// member's new key, a child renamed before its parent so its key
-    /// names the file twice (meta-tests).
+    /// names the file twice (meta-tests); the matching form keeping the
+    /// location right after the file part (SwiftMutator's KeyForm 102:36,
+    /// 106:37 and 106:42, which show only on twins on one line renamed
+    /// twice, `RecordGen`'s crowd, each detected in 20 of 20 runs in the
+    /// hardening PR, and the four-roots example in `+Locations`).
     /// Tier: Strict (stop-ship).
     @Test(
         "resolving key collisions gives unique keys, follows parents, keeps matching forms and is idempotent",
@@ -260,7 +267,7 @@ extension FunctionIdentityPBT {
         tally.requireFired(
             [
                 RecordGen.uniqueKeys, RecordGen.acrossFiles, RecordGen.nestedUnderFile, RecordGen.oneLine,
-                RecordGen.withChildren, Self.laterRound
+                RecordGen.withChildren, RecordGen.twiceRenamedTwins, Self.laterRound
             ],
             unlessFailed: latch,
             sourceLocation: #_sourceLocation
@@ -317,25 +324,6 @@ extension FunctionIdentityPBT {
         #expect(resolved.warnings.map(\.message) == [
             KeyCollisions.warningLead + "Lib::func run()", KeyCollisions.warningLead + shelf
         ])
-    }
-
-    @Test("records whose keys are unique resolve to themselves, with no warning")
-    func uniqueRecordsUntouched() {
-        let drafts = [
-            RecordDraft(file: 0, declaration: 1, isFileScoped: true, hash: 3, sharesLine: false, children: [
-                RecordDraft(declaration: 0, hash: 0, sharesLine: false, children: []),
-                RecordDraft(declaration: 1, hash: 1, sharesLine: true, children: [])
-            ]),
-            RecordDraft(file: 1, declaration: 2, isFileScoped: false, hash: 0, sharesLine: false, children: [])
-        ]
-        let input = RecordCase(drafts: drafts)
-        let resolved = KeyCollisions.resolve(input.records)
-        let forms = resolved.records.map { KeyForm.withoutFile($0.key, file: $0.file) }
-        let again = KeyCollisions.resolve(resolved.records)
-
-        #expect(Self.checkCollisions(input, resolved: resolved, forms: forms, again: again))
-        #expect(resolved.records == input.records)
-        #expect(resolved.warnings.isEmpty)
     }
 
     @Test("planted defects' resolutions fail P4.7's law")

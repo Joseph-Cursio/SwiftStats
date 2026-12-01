@@ -210,19 +210,20 @@ struct CoveragePBT {
 
     @Test("""
         a line that ran holding a region entry whose count is below 0 is partly run, since a line runs only \
-        when its count is above 0
+        when its count is above 0; a line counted below 0 holding one isn't
         """)
     func negativeRegionEntry() {
         let segments = [
             Self.segment(1, 1, 5, entry: true, gap: false),
             Self.segment(1, 5, -1, entry: true, gap: false),
-            Self.segment(2, 1, nil, entry: false, gap: false)
+            Self.segment(2, 3, -1, entry: true, gap: false),
+            Self.segment(3, 1, nil, entry: false, gap: false)
         ]
 
         let lines = CoverageLineIterator.lines(of: segments)
 
         #expect(Self.checkLines(segments, lines: lines))
-        #expect(lines.map(Self.shown) == ["1:5*", "2:-1"])
+        #expect(lines.map(Self.shown) == ["1:5*", "2:-1", "3:-1"])
     }
 
     @Test("a planted defect's lines fail P2.1's law")

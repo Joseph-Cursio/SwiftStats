@@ -3,10 +3,10 @@
 //  SwiftStatsCoreTests
 //
 //  P9.2's examples, each calling its shared check: the recorded runs'
-//  entries, the reader's fault order on hand-written entries, near misses
-//  of the nine keys, a padded location, and signed and zero lines and
-//  columns; and the meta-tests feeding planted defects' readings to the
-//  check.
+//  entries, the reader's fault order on hand-written entries, and signed
+//  and zero lines and columns; and the meta-tests feeding planted defects'
+//  readings to the check. Near misses of the nine keys and a padded
+//  location are in `PeripheryOutputExampleTests`.
 //
 
 import Foundation
@@ -65,35 +65,6 @@ extension PeripheryOutputPBT {
             #expect(draft.expected == .refused(reason))
             #expect(Self.checkFields(draft.expected, read: read))
         }
-    }
-
-    @Test("""
-        near misses of the nine keys don't stand in for a missing one, and a location whose line has leading \
-        zeros reads as its digits spell it
-        """)
-    func nearMissesAndPadding() throws {
-        let nearMisses = PeripheryEntryDraft(
-            notObject: nil,
-            fields: Self.draft(["kind": .missing]).fields,
-            extras: [
-                JSONText.Member(key: "Kind", value: .string("function.free")),
-                JSONText.Member(key: "location ", value: .string("a:1:1"))
-            ],
-            ordinal: Int.max,
-            run: .production
-        )
-        let zeros = LocationDraft(path: "a:b", line: 7, column: 3, flaw: .padded(zeros: 2, inColumn: false))
-        let paddedDraft = Self.draft(["location": .location(zeros)])
-
-        for draft in [nearMisses, paddedDraft] {
-            let element = try #require(PeripheryEntryDraft.element(of: draft.data))
-            let read = Read { try PeripheryOutput.fields(of: element, ordinal: draft.ordinal, run: draft.run) }
-
-            #expect(Self.checkFields(draft.expected, read: read))
-        }
-        #expect(nearMisses.expected
-            == .refused("JSON lacks \"kind\" in entry 9223372036854775807 of the production run"))
-        #expect(zeros.rendered == "a:b:007:3")
     }
 
     @Test("""

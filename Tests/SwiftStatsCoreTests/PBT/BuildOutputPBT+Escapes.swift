@@ -9,7 +9,6 @@
 //  included, so a sequence's last scalar may join the scalar after it.
 //
 
-import Foundation
 import PropertyBased
 @testable import SwiftStatsCore
 import Testing
@@ -214,30 +213,6 @@ extension BuildOutputPBT {
 
         #expect(Self.checkEscapes(wrapped, original: original, read: read))
         #expect(read.entries.count == 2)
-    }
-
-    /// The generator's byte order marks start only lines whose reading
-    /// they don't change (calibration: with the guard removed, P1.6 passed
-    /// 20 of 20 runs), so this example is what shows the guard works.
-    @Test("a warning starting with a byte order mark is wrapped after the mark, so it reads as before")
-    func byteOrderMarkKeptFirst() {
-        let text = "/p/a.swift:1:2: warning: x [bridged_warning]"
-        let header = BuildLineDraft(
-            .header(
-                location: .file(BuildPlace(path: "/p/a.swift", line: 1, column: 2)),
-                severity: .warning,
-                message: SuffixedText(body: "x", identifier: .valid("bridged_warning"), group: .absent)
-            ),
-            text: String(EscapeWrapGen.byteOrderMark) + text,
-            traits: []
-        )
-        let wrapped = Self.wrapped([header], log: [], wraps: [Self.wrap(.csi, 0, Self.colourStep, joining: false)])
-        let original = BuildOutputReader.read(stderr: wrapped.plainStderr, log: wrapped.plainLog)
-        let read = BuildOutputReader.read(stderr: wrapped.stderr, log: wrapped.log)
-
-        #expect(wrapped.stderrLines.map(\.plain) == [Data((String(EscapeWrapGen.byteOrderMark) + text + "\n").utf8)])
-        #expect(Self.checkEscapes(wrapped, original: original, read: read))
-        #expect(read.diagnostics.map(\.location) == [.file(BuildPlace(path: "/p/a.swift", line: 1, column: 2))])
     }
 
     @Test("a planted defect's reading fails P1.6's laws")

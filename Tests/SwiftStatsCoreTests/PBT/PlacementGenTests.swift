@@ -13,11 +13,12 @@ struct PlacementGenTests {
     /// The cases each meta-test draws: D14's thousand, since a case is
     /// built from decisions alone.
     static let draws = 1_000
-    /// The cases the end classes' meta-test draws, fewer than D14's
-    /// thousand: each is placed on both roles at every point, about 2.5
-    /// milliseconds a case in a debug build, and a generator meta-test
-    /// stays under 1 s (measured: 0.37 s for these, serially).
-    static let endDraws = 200
+    /// The cases the end classes' meta-test draws: design D14's thousand.
+    /// Each is placed on both roles at every point, with and without ends,
+    /// so the thousand take 2.0 s run alone, serially (median of three runs,
+    /// each about 2.0 s, load average 5.3 to 7.8), within the 16 s that leaves
+    /// a fifth of a generator meta-test's 20 s limit for load and noise.
+    static let endDraws = 1_000
 
     /// What breaks a case's validity: a key used twice, a record's range
     /// reversed, a statement line inside a root or off an odd line, top-
@@ -98,6 +99,35 @@ struct PlacementGenTests {
         #expect(Self.problems(of: PlacementPBT.endTwinCase).isEmpty)
     }
 
+    @Test("""
+        a longer or shorter twin whose key agrees with its end sorts on its end's side, and a case holds a longer \
+        record keyed after the shorter's least key only when its key order says so
+        """)
+    func agreeingTwins() {
+        let input = PlacementCase(draft: PlacementDraft(
+            drafts: [PlacementPBT.plainRoot],
+            testRoots: 0,
+            twins: [
+                TwinDraft(record: 0, shape: .longer, isTest: false, keysAgree: true),
+                TwinDraft(record: 0, shape: .shorter, isTest: false, keysAgree: true)
+            ],
+            types: [],
+            topLevelFile: 0,
+            statements: 0
+        ))
+        let holdsLongerKeyedAfter = { (input: PlacementCase) in
+            RecordGen.placementLabels(of: input).contains(RecordGen.longerKeyedAfter)
+        }
+
+        #expect(input.records.map { "\($0.key) \(PlacementCase.text(of: $0.range))" } == [
+            "Lib::func run() [0] 2:1-2:13", "Lib::~0 func run() [0] 2:1-2:14", "Lib::!1 func run() [0] 2:1-2:2"
+        ])
+        #expect(Self.problems(of: input).isEmpty)
+        #expect(holdsLongerKeyedAfter(input))
+        #expect(holdsLongerKeyedAfter(PlacementPBT.tiedCase) == false)
+        #expect(holdsLongerKeyedAfter(PlacementPBT.testCase) == false)
+    }
+
     @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at an edge")
     func structure() throws {
         var random = Xoshiro(seed: (5, 6, 7, 8))
@@ -108,7 +138,7 @@ struct PlacementGenTests {
         #expect(problems.isEmpty, "\(problems.prefix(3))")
     }
 
-    @Test("the end classes P6.3 tallies, over two hundred draws from a fixed seed")
+    @Test("the end classes P6.3 tallies, over a thousand draws from a fixed seed")
     func endClasses() throws {
         var random = Xoshiro(seed: (1, 2, 3, 4))
         var counts: [String: Int] = [:]
@@ -136,11 +166,11 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.earlierLineEnd: 196,
-            PlacementPBT.laterLineEnd: 200,
-            PlacementPBT.pastEnd: 200,
-            PlacementPBT.typePastEnd: 147,
-            PlacementPBT.withinEnd: 200
+            PlacementPBT.earlierLineEnd: 970,
+            PlacementPBT.laterLineEnd: 1_000,
+            PlacementPBT.pastEnd: 1_000,
+            PlacementPBT.typePastEnd: 766,
+            PlacementPBT.withinEnd: 1_000
         ])
     }
 
@@ -155,18 +185,19 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.reordered: 984,
-            PlacementPBT.tieSwapped: 512,
-            RecordGen.endTie: 256,
+            PlacementPBT.reordered: 986,
+            PlacementPBT.tieSwapped: 501,
+            RecordGen.endTie: 245,
             RecordGen.fileOnly: 1_000,
-            RecordGen.offStatement: 246,
-            RecordGen.recordTie: 473,
-            RecordGen.startTie: 492,
-            RecordGen.statementLine: 533,
-            RecordGen.testHolder: 920,
-            RecordGen.typeOnly: 734,
-            RecordGen.typeStartTie: 266,
-            RecordGen.typeTie: 506
+            RecordGen.longerKeyedAfter: 278,
+            RecordGen.offStatement: 244,
+            RecordGen.recordTie: 493,
+            RecordGen.startTie: 471,
+            RecordGen.statementLine: 531,
+            RecordGen.testHolder: 905,
+            RecordGen.typeOnly: 742,
+            RecordGen.typeStartTie: 269,
+            RecordGen.typeTie: 538
         ])
     }
 }

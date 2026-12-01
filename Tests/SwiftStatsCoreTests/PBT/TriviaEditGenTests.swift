@@ -4,7 +4,7 @@ import PropertyBased
 import Testing
 
 /// The source corpus and the trivia edit generator (design §3, D14): the
-/// corpus is the fixture packages' 121 Swift files, smallest first; each
+/// corpus is the fixture packages' 123 Swift files, smallest first; each
 /// edit lands where it says; the reparse refuses `f\n(x)` by its node
 /// kinds though its tokens are `f(x)`'s, and a CR LF edit across a
 /// multi-line string literal by its tokens (a line break inside the
@@ -15,17 +15,19 @@ import Testing
 /// inside a file's key parts are found, an aimed edit lands among them
 /// and falls back to every token in a file without them, and a few
 /// fixture files have a header token; and
-/// from a fixed seed, a hundred and fifty cases reach each class an exact
-/// number of times. The counts hold under this engine's generator code,
-/// this standard library and these fixtures; a change to any of them, or
-/// to a list or range in `TriviaEditGen`, redraws them.
+/// from a fixed seed, a thousand cases reach each class an exact number
+/// of times. The counts hold under this engine's
+/// generator code, this standard library and these fixtures; a change to
+/// any of them, or to a list or range in `TriviaEditGen`, redraws them.
 @Suite("Trivia edit generator")
 struct TriviaEditGenTests {
-    /// The cases the meta-test draws. Fewer than D14's thousand: each case
-    /// reparses its file at least once (2.2 ms a case, and 0.22 s to read
-    /// and parse the corpus first, measured at step 18), and a meta-test
-    /// stays under 1 s. Exact counts don't need a larger sample.
-    static let draws = 150
+    /// The cases the meta-test draws: design D14's thousand. Each case
+    /// reparses its file at least once, so the thousand take 3.8 s run
+    /// alone, serially, the fixture corpus's one-time load (about 0.25 s)
+    /// included (median of three runs, each about 3.8 s, load average 5.3 to
+    /// 7.8), within the 16 s that leaves a fifth of a generator meta-test's
+    /// 20 s limit for load and noise.
+    static let draws = 1_000
     /// The attempts allowed per draw: nothing rejects a value.
     static let attempts = 1
     /// The fixed seed the meta-test draws from.
@@ -74,12 +76,12 @@ struct TriviaEditGenTests {
         try #require(CorpusSource(path: "Example.swift", text: text, byteOrderMark: true))
     }
 
-    @Test("the corpus is the fixture packages' 121 Swift files, smallest first, two starting with a byte order mark")
+    @Test("the corpus is the fixture packages' 123 Swift files, smallest first, two starting with a byte order mark")
     func corpusFiles() {
         let corpus = SourceCorpus.fixtures
 
-        #expect(corpus.count == 121)
-        #expect(corpus.map(\.bytes.count).reduce(0, +) == 70_562)
+        #expect(corpus.count == 123)
+        #expect(corpus.map(\.bytes.count).reduce(0, +) == 71_832)
         #expect(corpus.map(\.bytes.count) == corpus.map(\.bytes.count).sorted())
         #expect(corpus.allSatisfy { source in
             let components = source.path.split(separator: "/")
@@ -237,7 +239,7 @@ struct TriviaEditGenTests {
         #expect(TriviaEditGen.rotated(edits, by: TriviaEditGen.kinds.count) == edits)
     }
 
-    @Test("a hundred and fifty cases reach each class an exact number of times")
+    @Test("a thousand cases reach each class an exact number of times")
     func caseClasses() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
@@ -250,22 +252,22 @@ struct TriviaEditGenTests {
         }
 
         #expect(counts == [
-            "a file starting with a byte order mark": 4,
-            "a line break refused": 1,
-            "an edit kept inside a key part": 75,
-            "an edit kept inside an #if condition or extension header": 33,
-            "an edit refused": 13,
-            "every edit refused": 2,
-            "kept: blankLines": 36,
-            "kept: blockComment": 38,
-            "kept: byteOrderMark": 42,
-            "kept: crlfFile": 40,
-            "kept: crlfLines": 39,
-            "kept: indent": 45,
-            "kept: lineBreak": 25,
-            "kept: lineComment": 38,
-            "kept: spaces": 47,
-            "kept: tabs": 34
+            "a file starting with a byte order mark": 11,
+            "a line break refused": 27,
+            "an edit kept inside a key part": 466,
+            "an edit kept inside an #if condition or extension header": 207,
+            "an edit refused": 85,
+            "every edit refused": 7,
+            "kept: blankLines": 254,
+            "kept: blockComment": 247,
+            "kept: byteOrderMark": 266,
+            "kept: crlfFile": 243,
+            "kept: crlfLines": 273,
+            "kept: indent": 292,
+            "kept: lineBreak": 255,
+            "kept: lineComment": 248,
+            "kept: spaces": 253,
+            "kept: tabs": 257
         ])
     }
 }

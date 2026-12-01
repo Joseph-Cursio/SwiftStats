@@ -59,6 +59,8 @@ struct SwiftLintAdapterTests {
         let scratch = URL(fileURLWithPath: config).deletingLastPathComponent()
         #expect(scratch.lastPathComponent.hasPrefix("SwiftStats-"))
         #expect(FileManager.default.fileExists(atPath: scratch.path) == false)
+        // The configuration SwiftLint was given held SwiftStats' empty one.
+        #expect(FakeTool.log("configs.log", of: tool) == ["disabled_rules: []"])
     }
 
     @Test("the scratch folder of SwiftStats' empty configuration is registered for an interrupt while SwiftLint runs")

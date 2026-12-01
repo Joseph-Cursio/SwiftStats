@@ -10,7 +10,9 @@
 //  the fixture file that starts with a byte order mark losing it while
 //  gaining CR LF line ends and comments; how many walks the soak makes,
 //  and its time limit; and a meta-test that feeds planted defects'
-//  records to the check.
+//  records to the check: keys holding the start line, the body hash
+//  counting lines, and ranges ending a byte late, which CR LF line ends
+//  show.
 //
 
 import Foundation
@@ -84,6 +86,18 @@ extension FunctionIdentityPBT {
         replacingHashes(of: records, with: records.map { "\($0.bodyHash)+\($0.range.end.line - $0.range.start.line)" })
     }
 
+    /// `records` with each range ending a byte later, on the byte after
+    /// its last, as a planted defect gives them (`end.utf8Offset` for
+    /// `end.utf8Offset - 1` in `FileContext.span(from:to:)`): a defect
+    /// like `FileContext+Spans` 68:95's mutant, `+ 1` for `- 1`, but one
+    /// byte nearer, since that mutant ends two bytes past the last.
+    static func endingLate(_ records: [FunctionRecord]) -> [FunctionRecord] {
+        records.map { record in
+            let end = SourcePosition(line: record.range.end.line, column: record.range.end.column + 1)
+            return copy(of: record, bodyHash: record.bodyHash, range: SourceSpan(start: record.range.start, end: end))
+        }
+    }
+
     @Test("every kind of trivia edit at once, in signatures and bodies, changes no record's identity")
     func everyEditKeepsIdentity() throws {
         let source = try Self.corpusSource(Self.everyKind)
@@ -96,7 +110,7 @@ extension FunctionIdentityPBT {
         let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
         let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
 
-        #expect(Self.checkTrivia(before: before, after: after))
+        #expect(Self.checkTrivia(before: before, after: after, files: (source.bytes, trivia.edited)))
         #expect(trivia.refused.isEmpty)
         #expect(before.count == 7)
         #expect(edited.hasByteOrderMark)
@@ -117,7 +131,7 @@ extension FunctionIdentityPBT {
         let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
         let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
 
-        #expect(Self.checkTrivia(before: before, after: after))
+        #expect(Self.checkTrivia(before: before, after: after, files: (source.bytes, trivia.edited)))
         #expect(trivia.refused.isEmpty, "refused: \(trivia.refusedText)")
         #expect(trivia.keptInKey && trivia.keptInHeader)
         #expect(source.keyTokens.count == 63 && source.headerTokens.count == 21)
@@ -147,14 +161,15 @@ extension FunctionIdentityPBT {
         let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
         let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
 
-        #expect(Self.checkTrivia(before: before, after: after))
+        #expect(Self.checkTrivia(before: before, after: after, files: (source.bytes, trivia.edited)))
         #expect(trivia.refused.isEmpty)
         #expect(original.hasByteOrderMark && edited.hasByteOrderMark == false)
         #expect(before.isEmpty == false)
     }
 
-    @Test("the soak walks every file, as often as P4.1's runs at its scale cover, at least once")
+    @Test("the soak walks every file, as often as its runs at its scale cover, at least once")
     func soakWalksCoverRuns() {
+        #expect(Self.soakWalks(runs: PBTBudget.runs(Self.soakRuns, scale: 10), files: 720) == 1)
         #expect(Self.soakWalks(runs: 50, files: 720) == 1)
         #expect(Self.soakWalks(runs: 720, files: 720) == 1)
         #expect(Self.soakWalks(runs: 2_500, files: 720) == 4)
@@ -175,21 +190,35 @@ extension FunctionIdentityPBT {
         let source = try Self.corpusSource(Self.everyKind)
         let blankLines = [Self.edit(.blankLines, 0, amount: 2, span: 1, variant: 0)]
         let lineBreak = [Self.edit(.lineBreak, 30, amount: 1, span: 1, variant: 0)]
+        let crlf = [Self.edit(.crlfFile, 0, amount: 1, span: 1, variant: 0)]
         let original = try #require(ParsedFileHarness.decoded(source.data))
         let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
-        let moved = try #require(ParsedFileHarness.decoded(Data(TriviaEditor.edited(source, by: blankLines))))
-        let broken = try #require(ParsedFileHarness.decoded(Data(TriviaEditor.edited(source, by: lineBreak))))
-        let afterMoving = FunctionCollector.collect(moved.tree, context: Self.context(of: moved))
-        let afterBreaking = FunctionCollector.collect(broken.tree, context: Self.context(of: broken))
+        let edits = [blankLines, lineBreak, crlf].map { TriviaEditor.edited(source, by: $0) }
+        let afters = try edits.map { bytes in
+            let file = try #require(ParsedFileHarness.decoded(Data(bytes)))
+            return FunctionCollector.collect(file.tree, context: Self.context(of: file))
+        }
 
         #expect(TriviaEditGen.keptIndices(of: lineBreak, in: source) == [0])
-        #expect(Self.checkTrivia(before: before, after: afterMoving))
-        #expect(Self.checkTrivia(before: before, after: afterBreaking))
+        for (after, bytes) in zip(afters, edits) {
+            #expect(Self.checkTrivia(before: before, after: after, files: (source.bytes, bytes)))
+        }
         PlantedDefect.expectDetected("keys holding the start line", sourceLocation: #_sourceLocation) {
-            Self.checkTrivia(before: Self.keyingLines(before), after: Self.keyingLines(afterMoving))
+            Self.checkTrivia(
+                before: Self.keyingLines(before), after: Self.keyingLines(afters[0]), files: (source.bytes, edits[0])
+            )
         }
         PlantedDefect.expectDetected("the body hash counting lines", sourceLocation: #_sourceLocation) {
-            Self.checkTrivia(before: Self.hashingLineCounts(before), after: Self.hashingLineCounts(afterBreaking))
+            Self.checkTrivia(
+                before: Self.hashingLineCounts(before),
+                after: Self.hashingLineCounts(afters[1]),
+                files: (source.bytes, edits[1])
+            )
+        }
+        PlantedDefect.expectDetected("ranges ending a byte late", sourceLocation: #_sourceLocation) {
+            Self.checkTrivia(
+                before: Self.endingLate(before), after: Self.endingLate(afters[2]), files: (source.bytes, edits[2])
+            )
         }
     }
 }

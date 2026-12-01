@@ -40,7 +40,8 @@ enum BlankLinesGen {
     /// closing brace. Read from the parse, not from the collector, so a
     /// defect of the collector can't hide the files and lines that show it.
     struct Facts: Sendable {
-        /// Whether the file holds a file-scope statement.
+        /// Whether the file holds a file-scope statement, a file-scope
+        /// macro expansion not counted (`holdsStatement(_:)`).
         let hasStatement: Bool
         /// The indices in the file's `tokenStarts` of the tokens first on
         /// the line right below a body's closing brace, ascending.
@@ -135,10 +136,18 @@ enum BlankLinesGen {
             || owner.is(AccessorDeclSyntax.self)
     }
 
-    /// Whether `items` hold an item that isn't a declaration, looking into
-    /// the clauses of an `#if`.
+    /// Whether `items` hold a statement P4.2's statement clause compares,
+    /// looking into the clauses of an `#if`: an item that isn't a
+    /// declaration, other than a freestanding macro expansion (`#warning`,
+    /// `#Preview { … }`), which parses as an expression but is a compile-time
+    /// directive or a declaration, not code that runs, so a top-level-code
+    /// record (PRD §6.1a) doesn't span it. A file whose only such item is a
+    /// `#warning` has no statement lines to compare.
     static func holdsStatement(_ items: CodeBlockItemListSyntax) -> Bool {
         items.contains { item in
+            if case .expr(let expression) = item.item {
+                return expression.is(MacroExpansionExprSyntax.self) == false
+            }
             guard case .decl(let declaration) = item.item else {
                 return true
             }

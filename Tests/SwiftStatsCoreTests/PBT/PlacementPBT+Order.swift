@@ -17,8 +17,9 @@
 //  defects' attachments (`FindingMapper` before B26's fix; its end
 //  tie-break reversed) and copies (the outermost holder named) to the
 //  checks; the checks and the planted defects are in
-//  `PlacementPBT+OrderChecks.swift`, and the examples of copies'
-//  `containing` records in `PlacementPBT+Copies.swift`.
+//  `PlacementPBT+OrderChecks.swift`, and more examples, of mixed cases
+//  listed backwards and of copies' `containing` records, in
+//  `PlacementExampleTests.swift` and `PlacementExampleTests+Copies.swift`.
 //
 
 import PropertyBased
@@ -55,8 +56,8 @@ extension PlacementPBT {
         drafts: [plainRoot],
         testRoots: 0,
         twins: [
-            TwinDraft(record: 0, shape: .equalAfter, isTest: false),
-            TwinDraft(record: 0, shape: .equalBefore, isTest: false)
+            TwinDraft(record: 0, shape: .equalAfter, isTest: false, keysAgree: false),
+            TwinDraft(record: 0, shape: .equalBefore, isTest: false, keysAgree: false)
         ],
         types: [TypeDraft(root: 0, shape: .twinBefore), TypeDraft(root: 0, shape: .twinAfter)],
         topLevelFile: 0,
@@ -71,7 +72,8 @@ extension PlacementPBT {
     static let tieSwapped = "records or types of one range listed in the other order"
     /// The classes P6.2 requires to fire at least once.
     static let orderAntecedents = [
-        RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, RecordGen.endTie, reordered, tieSwapped
+        RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, RecordGen.endTie, RecordGen.longerKeyedAfter,
+        reordered, tieSwapped
     ]
 
     /// The subjects over `records` and `types`, listed so, with `input`'s
@@ -219,9 +221,12 @@ extension PlacementPBT {
     /// tie-break reversed, each in 20 of 20 (review), and `FindingMapper`'s
     /// end tie-break reversed, in 20 of 20 (review), and `CloneMapper`'s
     /// start tie-break skipped and its mapping dropped, each in 20 of 20
-    /// (SwiftMutator, review); the first listed innermost record, the
-    /// longer of two records sharing a start, and the outermost holder as
-    /// a copy's containing record (meta-tests).
+    /// (SwiftMutator, review), and its end tie-break moving to any other
+    /// end (154:38), in 20 of 20 (hardening PR, at 50 runs and again at
+    /// 200; 11 of 20 before a twin's key could agree with its end); the
+    /// first listed innermost record, the longer of two records sharing a
+    /// start, and the outermost holder as a copy's containing record
+    /// (meta-tests).
     /// The order law is metamorphic; attachments and `containing` are
     /// checked by postconditions.
     /// Tier: Strict (stop-ship).
@@ -285,26 +290,6 @@ extension PlacementPBT {
         #expect(listings[1].locations.compactMap(\.owner).contains("Lib::~0 func run() [0]") == false)
     }
 
-    @Test("top-level code, test records and a type over a file, listed backwards, place, attach and map as listed")
-    func mixedListedBackwards() {
-        for input in [Self.topLevelCase, Self.testCase] {
-            let order = PlacementOrder(input: input, keys: Array((0..<RecordGen.orderKeyCount).reversed()))
-            let listings = [(input.records, input.types), (order.records, order.types)].map { records, types in
-                let subjects = Self.subjects(of: input, records: records, types: types)
-                return Listing(
-                    places: subjects.placements.flatMap { placement in
-                        input.points.map { placement.place(at: $0.position, end: nil, in: $0.file) }
-                    },
-                    locations: input.points.map { subjects.mapper.location(for: Self.findingPlace(at: $0)) },
-                    copies: Self.copies(of: subjects.clones.mapping(of: Self.cloneRun(of: input)))
-                )
-            }
-
-            #expect(Self.checkOrder(order, listed: listings[0], reordered: listings[1]))
-            #expect(Self.orderLabels(of: order).contains(Self.reordered))
-        }
-    }
-
     @Test("""
         a finding attaches to the record of its line that starts last and ends first, though one sharing its start \
         has the lesser key, else to the type of its line, else to its file
@@ -329,6 +314,27 @@ extension PlacementPBT {
         #expect(owner("Sources/Lib/Shelf.swift:8:9") == deep)
         #expect(owner("Sources/Lib/Shelf.swift:1:2") == "Lib::Box0")
         #expect(owner("Sources/Lib/Shelf.swift:0:1") == nil)
+    }
+
+    @Test("""
+        a copy is contained by the least key of its range, a shorter twin's by the twin, a child's by the child over \
+        its longer twin and parent, and a type's by nothing
+        """)
+    func copiesContainedByInnermost() {
+        let tied = Self.copies(of: CloneMapper(records: Self.tiedCase.records, parsed: [])
+            .mapping(of: Self.cloneRun(of: Self.tiedCase)))
+        let nested = Self.copies(of: CloneMapper(records: Self.testCase.records, parsed: [])
+            .mapping(of: Self.cloneRun(of: Self.testCase)))
+        let containing = { (copies: [CloneInstance], range: String) in
+            copies.first { PlacementCase.text(of: $0.range) == range }?.containing
+        }
+
+        #expect(Self.checkContaining(Self.tiedCase, copies: tied))
+        #expect(Self.checkContaining(Self.testCase, copies: nested))
+        #expect(containing(tied, "2:1-2:13") == "Lib::!1 func run() [0]")
+        #expect(containing(tied, "2:1-2:2") == "Lib::~2 func run() [0]")
+        #expect(tied.contains { PlacementCase.text(of: $0.range) == "1:2-3:1" && $0.containing == nil })
+        #expect(containing(nested, "4:5-4:17") == "Lib::func put(_: Int) -> Int / func help() [1]")
     }
 
     @Test("P6.2's check detects a planted defect: findings attached to the first listed of the innermost records")

@@ -140,6 +140,15 @@ struct MutationFileClassTests {
         #expect(composed.place == .record && composed.owner == "Lib::func cafe() -> Int")
     }
 
+    @Test("paths order by their bytes after NFC: a decomposed é sorts after f, though its raw bytes sort before it")
+    func nfcOrder() {
+        // The composed é is C3 A9, after f's 66; the raw decomposed bytes
+        // start with e's 65, before it. The order decides which file the
+        // merge lists first and which path a refusal names.
+        #expect(NFCPath("f.swift") < NFCPath("e\u{301}.swift"))
+        #expect((NFCPath("e\u{301}.swift") < NFCPath("f.swift")) == false)
+    }
+
     @Test("kept files whose paths differ only in case get a warning; a package without such files gets none")
     func caseFolded() throws {
         let package = try TemporaryPackage([
@@ -162,6 +171,11 @@ struct MutationFileClassTests {
             )
         ])
         #expect(plain.mapper.warnings.isEmpty)
+        // The warning is the mapping's own, which results carried onto a
+        // rescan keep with them; the same words about one file aren't.
+        let warning = try #require(harness.mapper.warnings.first)
+        #expect(MutationMapper.isMappingWarning(warning))
+        #expect(MutationMapper.isMappingWarning(ScanWarning(file: "a.swift", message: warning.message)) == false)
     }
 
     @Test("""

@@ -6,9 +6,10 @@
 //  needs: its bytes as stored, a byte order mark included; where each
 //  token starts, after its leading trivia; where each line starts and
 //  where its line break begins; the tokens strictly inside the syntax its
-//  keys are rendered from (`KeyParts`), which aimed edits land in; and
-//  the shape of its parse, which an edited copy must keep
-//  (`SyntaxShape`). Every offset counts the stored
+//  keys are rendered from (`KeyParts`), which aimed edits land in;
+//  whether its top level holds a statement, which P4.5's top-level
+//  draws read; and the shape of its parse, which an edited copy must
+//  keep (`SyntaxShape`). Every offset counts the stored
 //  bytes, so line 1 starts after a byte order mark and no edit lands
 //  before one. The file is decoded and parsed as a scan decodes it
 //  (`ParsedFileHarness`).
@@ -16,6 +17,7 @@
 
 import Foundation
 @testable import SwiftStatsCore
+import SwiftSyntax
 import Testing
 
 /// One Swift file of a source corpus.
@@ -47,6 +49,10 @@ struct CorpusSource: Sendable, CustomTestStringConvertible {
     /// The indices in `tokenStarts` of the tokens strictly inside an `#if`
     /// condition or an extension header, ascending.
     let headerTokens: [Int]
+    /// Whether the file's top level holds an item other than a declaration,
+    /// looking into the clauses of a file-scope `#if`: only such a file can
+    /// hold a literal in top-level code (`LiteralEditGen.topLevelSites(in:)`).
+    let hasFileScopeStatement: Bool
     /// The shape of the file's parse.
     let shape: SyntaxShape
 
@@ -81,6 +87,7 @@ struct CorpusSource: Sendable, CustomTestStringConvertible {
         let parts = KeyParts(of: file.tree)
         keyTokens = parts.keyTokens
         headerTokens = parts.headerTokens
+        hasFileScopeStatement = Self.holdsStatement(file.tree.statements)
         shape = SyntaxShape(of: file.tree)
     }
 
@@ -88,6 +95,22 @@ struct CorpusSource: Sendable, CustomTestStringConvertible {
     /// when `byteOrderMark` is set.
     init?(path: String, text: String, byteOrderMark: Bool) {
         self.init(path: path, bytes: Array(ParsedFileHarness.bytes(of: text, byteOrderMark: byteOrderMark)))
+    }
+
+    /// Whether `items` hold an item other than a declaration, looking into
+    /// the clauses of each `#if` among them.
+    static func holdsStatement(_ items: CodeBlockItemListSyntax) -> Bool {
+        items.contains { item in
+            guard case .decl(let declaration) = item.item else {
+                return true
+            }
+            return declaration.as(IfConfigDeclSyntax.self)?.clauses.contains { clause in
+                guard case .statements(let nested)? = clause.elements else {
+                    return false
+                }
+                return holdsStatement(nested)
+            } ?? false
+        }
     }
 
     /// The index of the line holding the byte at `offset`, from 0.

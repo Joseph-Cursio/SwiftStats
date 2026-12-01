@@ -158,19 +158,6 @@ struct MutantKeyPBT {
         #expect(key.description.hasSuffix(":100:10 RelationalBoundary (#10)"))
     }
 
-    @Test("""
-        outside the domain, an operator ending in ")" after a path holding " (#" spells ambiguously and reads as \
-        no key, and the generator never draws such an operator
-        """)
-    func ambiguousSpelling() {
-        let key = MutantKey(path: "a (#5", operatorID: "x)", line: 1, column: 2, occurrence: 0)
-
-        #expect(key.description == "a (#5:1:2 x)")
-        #expect(MutantKey(spelled: key.description) == nil)
-        #expect(MutantKeyGen.admissible("x)") == "x)_")
-        #expect(MutantKeyGen.admissible("a b") == "a_b")
-    }
-
     @Test("a planted defect's reading fails P3.1's law")
     func readBackDefectsDetected() {
         let key = MutantKey(path: "x\u{600}:y", operatorID: "Op", line: 12, column: 9, occurrence: 1)

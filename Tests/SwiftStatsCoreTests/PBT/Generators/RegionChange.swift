@@ -11,8 +11,8 @@
 //  llvm's builder makes an empty region that comes last a skipped start
 //  (an entry with no count), and one before another region an entry with
 //  the enclosing count, so a region added after it can map its line
-//  (`CoveragePBT.emptyRegionComingLast` pins that); P2.2 covers empty
-//  regions. The skipped region left out holds no counted region (code,
+//  (`CoverageExampleTests.emptyRegionComingLast` pins that); P2.2 covers
+//  empty regions. The skipped region left out holds no counted region (code,
 //  expansion or gap): where one ends before the skipped region holding
 //  it does, llvm's builder resumes that skipped region with a segment
 //  that has no count and enters no region, so a skipped region starting

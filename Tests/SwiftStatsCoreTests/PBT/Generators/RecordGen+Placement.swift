@@ -3,10 +3,11 @@
 //  SwiftStatsCoreTests
 //
 //  Placement cases for P6.1 to P6.4 (design §3, §4.3): `RecordGen`'s roots,
-//  with test roots, twins beside records (equal ranges, shared starts and
-//  shared ends), types around roots or over a file, and top-level code on
-//  chosen free lines, built by `PlacementCase`. Every decision shrinks
-//  toward fewer, plainer records: no test root, no twin, no type, no
+//  with test roots, twins beside records (equal ranges, shared starts with
+//  keys against or with their ends, and shared ends), types around roots
+//  or over a file, and top-level code on chosen free lines, built by
+//  `PlacementCase`. Every decision shrinks toward fewer, plainer records:
+//  no test root, no twin (and a twin's key against its end), no type, no
 //  top-level code.
 //  The classes a case falls in are read from the case alone (its records,
 //  types and statement lines), never from a placement, so a placement
@@ -24,8 +25,8 @@ extension RecordGen {
     /// How many types a case draws (assumed, as `twinCount`).
     static let typeCount = 0...3
     /// The largest record index a twin draws, taken modulo the record
-    /// count (forced: the most records `RecordGen` builds, five roots of
-    /// ten records each, less one).
+    /// count (forced: the most records `RecordGen`'s roots build, five
+    /// roots of ten records each, less one).
     static let largestRecordPick = 49
     /// The free lines whose statement bits a case draws (assumed: enough
     /// for statements before, between and after a file's roots).
@@ -61,6 +62,11 @@ extension RecordGen {
     /// What they count when records share an end and start apart: the
     /// start tie-break decides.
     static let endTie = "records sharing an end"
+    /// What they count when a record's range is held by a longer record
+    /// sharing its start whose key sorts after the least key of that
+    /// range: in key order a longer holder follows the innermost, so an end
+    /// tie-break that moves to any other end names it (CloneMapper 154:38).
+    static let longerKeyedAfter = "a longer record sharing a start, keyed after the least key of the shorter's range"
     /// What they count when there is top-level code.
     static let statementLine = "top-level code"
     /// What they count when top-level code's range holds a line that is no
@@ -80,14 +86,16 @@ extension RecordGen {
     /// line 0 is placed.
     static let fileOnly = "a position nothing holds"
 
-    /// A twin beside a record.
+    /// A twin beside a record; a `longer` or `shorter` one's key agrees
+    /// with its end half the time.
     static let twinDrafts = zip(
         Gen<Int>.value(in: 0...largestRecordPick),
         Gen<Int>.value(in: TwinDraft.Shape.allCases.indices),
+        flag,
         flag
     )
-    .map { record, shape, isTest in
-        TwinDraft(record: record, shape: TwinDraft.Shape.allCases[shape], isTest: isTest)
+    .map { record, shape, isTest, keysAgree in
+        TwinDraft(record: record, shape: TwinDraft.Shape.allCases[shape], isTest: isTest, keysAgree: keysAgree)
     }
 
     /// A type drawn for a root.
@@ -145,6 +153,8 @@ extension RecordGen {
                 .values.contains { Set($0.map(\.range.end)).count > 1 }, startTie),
             (Dictionary(grouping: records) { "\($0.file) \($0.range.end.line):\($0.range.end.column)" }
                 .values.contains { Set($0.map(\.range.start)).count > 1 }, endTie),
+            (Dictionary(grouping: records) { "\($0.file) \($0.range.start.line):\($0.range.start.column)" }
+                .values.contains(where: hasLongerKeyedAfter), longerKeyedAfter),
             (input.topLevelLines.isEmpty == false, statementLine),
             (records.contains { record in
                 guard record.kind == .topLevelCode else {
@@ -167,6 +177,21 @@ extension RecordGen {
             }, fileOnly)
         ]
         return classes.filter(\.0).map(\.1).sorted()
+    }
+
+    /// Whether, among `sharing`, records of one file sharing a start, one
+    /// longer than another has a key after the least key of that other's
+    /// range. Ends are compared as (line, column) pairs, not by
+    /// `SourcePosition`'s order (design D12).
+    static func hasLongerKeyedAfter(_ sharing: [FunctionRecord]) -> Bool {
+        guard sharing.count > 1 else {
+            return false
+        }
+        let end = { (record: FunctionRecord) in (record.range.end.line, record.range.end.column) }
+        return sharing.contains { shorter in
+            let least = sharing.filter { end($0) == end(shorter) }.map(\.key).min() ?? shorter.key
+            return sharing.contains { end($0) > end(shorter) && $0.key > least }
+        }
     }
 
     /// Whether some text of `texts` repeats.

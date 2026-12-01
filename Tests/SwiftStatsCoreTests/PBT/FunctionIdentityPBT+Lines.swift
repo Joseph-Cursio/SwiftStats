@@ -10,10 +10,10 @@
 //  matching form (collision suffixes and file segments dropped,
 //  `KeyForm.withoutFile`), don't change. Its check, its classes, the
 //  property, its examples (blank lines inside an initialiser's body,
-//  above line 1 of a file starting with a byte order mark, between two
-//  colliding members beside top-level statements, and inside a
-//  multi-line top-level statement), and a meta-test that feeds planted
-//  defects' records to the check.
+//  between two colliding members beside top-level statements, and inside
+//  a multi-line top-level statement), and a meta-test that feeds planted
+//  defects' records to the check. Blank lines above line 1 of a file
+//  starting with a byte order mark are in `FunctionIdentityExampleTests`.
 //
 
 import Foundation
@@ -24,34 +24,38 @@ import Testing
 
 /// P4.2: blank lines inserted above a line.
 extension FunctionIdentityPBT {
-    /// P4.2's base runs: 75, past D4's 25 for corpus relations, so each
-    /// class it requires is met (design D14). The rarest, a file with
-    /// top-level statements and a top-level statement moved down, fire in
-    /// 18 of `StructuralGenTests`'s 100 cases: `(1 - 0.18)^75`, about
-    /// 3 * 10^-7, is the chance a run of 75 misses one, where 25 runs would
-    /// miss it with about 7 * 10^-3. A run costs about 6 ms (step 18), so
-    /// 75 take about 0.45 s.
-    static let blankLineRuns = 75
+    /// P4.2's base runs: the engine's 100, as many as the other corpus
+    /// relations (`corpusRuns`), since the user's decision of 2026-11-30
+    /// lets a property that parses files take up to 5 s serially (75
+    /// before, past design D4's 25). Each class it requires is met (design
+    /// D14): the rarest, a record ending right above the blank lines, fires
+    /// in 225 of `StructuralGenTests`'s 1,000 cases: `(1 - 0.225)^100`,
+    /// about 9 * 10^-12, is the chance a run of 100 misses it, where 25
+    /// runs would miss it with about 2 * 10^-3. A run costs about 7 ms:
+    /// 100 runs take 0.72 s serially (`--no-parallel --filter 'PBT$'`,
+    /// median of three runs, 0.64 to 0.76 s, load average 4.5 to 7.1), up
+    /// from 0.56 s at 75.
+    static let blankLineRuns = 100
     /// What P4.2's tally counts when a record starts on or below the blank
-    /// lines, the antecedent P4.2 needs: it fires in 56 of
-    /// `StructuralGenTests`'s 100 cases (design D14: `(1 - 0.56)^75`, about
-    /// 2 * 10^-27, is the chance a run of 75 misses it).
+    /// lines, the antecedent P4.2 needs: it fires in 575 of
+    /// `StructuralGenTests`'s 1,000 cases (design D14: `(1 - 0.575)^100`,
+    /// about 7 * 10^-38, is the chance a run of 100 misses it).
     static let recordMoved = "a record moved down"
     /// What it counts when a record starts above the blank lines and ends
-    /// on or below them, so its end moves and its start doesn't: in 22 of
-    /// the 100 cases (`(1 - 0.22)^75`, about 8 * 10^-9).
+    /// on or below them, so its end moves and its start doesn't: in 260 of
+    /// the 1,000 cases (`(1 - 0.26)^100`, about 8 * 10^-14).
     static let recordStretched = "a record stretched"
     /// What it counts when a record starts above the blank lines.
     static let recordInPlace = "a record left in place"
-    /// What it counts when a top-level statement moves: in 18 of the 100
-    /// cases.
+    /// What it counts when a top-level statement moves: in 256 of the
+    /// 1,000 cases.
     static let statementMoved = "a top-level statement moved down"
     /// What it counts when the file has top-level statements, whose lines
-    /// P4.2's statement clause compares: in 18 of the 100 cases.
+    /// P4.2's statement clause compares: in 261 of the 1,000 cases.
     static let statementFile = "a file with top-level statements"
     /// What it counts when a record ends on the line right above the blank
     /// lines, so its end stays where it is though the next line moves: in
-    /// 20 of the 100 cases.
+    /// 225 of the 1,000 cases.
     static let recordEndAbove = "a record ending right above the blank lines"
 
     /// Two members of one type, in two extensions, whose keys collide,
@@ -75,13 +79,6 @@ extension FunctionIdentityPBT {
             2
         )
         func after() {}
-
-        """
-
-    /// Two functions, the first on line 1.
-    static let firstLineSource = """
-        func first() -> Int { 1 }
-        func second() -> Int { 2 }
 
         """
 
@@ -296,24 +293,6 @@ extension FunctionIdentityPBT {
         #expect(before.records.map(\.range.start.line) == [3, 5, 6, 9, 13, 15, 16])
         #expect(after.records.map(\.range.start.line) == [3, 5, 6, 9, 15, 17, 18])
         #expect(after.records[3].range.end.line == 13)
-    }
-
-    @Test("blank lines above line 1 of a file starting with a byte order mark move it down and drop the mark's columns")
-    func blankLinesBelowMark() throws {
-        let path = ParsedFileHarness.defaultPath
-        let source = try #require(CorpusSource(path: path, text: Self.firstLineSource, byteOrderMark: true))
-        let edits = [Self.edit(.blankLines, 0, amount: 3, span: 1, variant: 0)]
-        let before = try Self.collectedLines(of: source, edits: [])
-        let after = try Self.collectedLines(of: source, edits: edits)
-
-        #expect(Self.checkLines(LineShift(line: 1, added: 3, markLength: 3), before: before, after: after))
-        #expect(before.records.map(\.range.start) == [
-            SourcePosition(line: 1, column: 4), SourcePosition(line: 2, column: 1)
-        ])
-        #expect(after.records.map(\.range.start) == [
-            SourcePosition(line: 4, column: 1), SourcePosition(line: 5, column: 1)
-        ])
-        #expect(after.records[0].range.end == SourcePosition(line: 4, column: 25))
     }
 
     @Test("blank lines between two colliding members move one suffix's line and keep both matching forms")

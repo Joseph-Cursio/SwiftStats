@@ -3,8 +3,8 @@
 //  SwiftStatsCoreTests
 //
 //  P4.5's input: a corpus file, one literal of it that the choice rules
-//  allow (`LiteralEditGen.sites(in:)`), and the file's bytes with that
-//  literal changed; built once, when drawn. A failure report names the
+//  allow (`LiteralEditGen.sites(in:)`), drawn by its index or given, and
+//  the file's bytes with that literal changed; built once, when drawn. A failure report names the
 //  file, the literal, where it is, and what it became.
 //
 
@@ -37,7 +37,14 @@ struct LiteralCase: Sendable, CustomTestStringConvertible {
         guard sites.isEmpty == false else {
             return nil
         }
-        let chosen = sites[pick % sites.count]
+        self.init(source: source, fileIndex: fileIndex, site: sites[pick % sites.count])
+    }
+
+    /// The case of `source`, at `fileIndex` in its corpus, changing the
+    /// literal at `chosen`, one of its sites the choice rules allow
+    /// (`LiteralEditGen.sites(in:)`); nil when the change would alter more
+    /// of the parse than that literal's text (which no rule expects).
+    init?(source: CorpusSource, fileIndex: Int, site chosen: LiteralSite) {
         let bytes = LiteralEditGen.edited(source, at: chosen)
         guard LiteralEditGen.changesOnlyItsText(bytes, at: chosen, in: source) else {
             return nil

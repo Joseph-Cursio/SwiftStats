@@ -10,9 +10,18 @@
 //  non-scoped one that a collision renamed to the same key, and siblings
 //  under one parent (the collector numbers same-named siblings ` #2`, but
 //  `KeyCollisions.resolve` takes any records, and the pools hold a numbered
-//  one too). Every decision shrinks toward the first file, the first
-//  declaration, no scope, the first hash, a line of its own and no
-//  children, so a failure shrinks toward fewer, plainer records.
+//  one too). Half the cases also open with a crowd: four one-line roots
+//  of one declaration in one file, two of them file-scoped, each maybe on
+//  the line of the one before. When one of each scope share a line and
+//  each has a namesake of its scope on another line, round one renames
+//  both to one `<key> @ <file>:<line>`, and round two adds the line and
+//  column again: the file part and three location numbers (the four
+//  location groups of PR 4's triage and of P4.7's example), all of which
+//  the matching form must drop, and which the other roots alone gave in
+//  0 of 8,000 cases (that triage). Every decision
+//  shrinks toward no crowd, the first file, the first declaration, no
+//  scope, the first hash, a line of its own and no children, so a failure
+//  shrinks toward fewer, plainer records.
 //
 
 import PropertyBased
@@ -38,10 +47,23 @@ enum RecordGen {
     /// takes: roots are at 0 (design §3: depth at most three).
     static let deepest = 2
 
-    /// How many roots a case draws (assumed: enough for collisions across
-    /// two files and within one; with at most 3 children of at most 2
-    /// children each, at most 50 records, so a shrink stays short, D7).
+    /// How many roots a case draws besides its crowd (assumed: enough for
+    /// collisions across two files and within one; with at most 3 children
+    /// of at most 2 children each, at most 50 records, 54 with a crowd, so
+    /// a shrink stays short, D7).
     static let rootCount = 1...5
+    /// How many roots a crowd holds (forced: two of each scope, the fewest
+    /// that give three location numbers after the file part).
+    static let crowdSize = 4
+    /// Which of a crowd's roots are file-scoped (`F`) and which not (`o`):
+    /// each of the six ways to pick two of four, those with the most line
+    /// sharings that give three location numbers first (4 of the 8 for the
+    /// alternating ones, 3 for one of each scope at both ends, 1 for two of
+    /// a scope together).
+    static let crowdScopes = ["oFoF", "FoFo", "oFFo", "FooF", "ooFF", "FFoo"].map { $0.map { $0 == "F" } }
+    /// The body hashes that come with one body line, so a record with one
+    /// and no children fits on one line (`bodyLines(of:)`).
+    static let oneLineHashes = 0...1
     /// How many children a root draws (assumed: three, so two siblings can
     /// collide and a third tell them apart or not).
     static let childCount = 0...3
@@ -104,6 +126,11 @@ enum RecordGen {
     /// What they count when a shared key's member has children, whose keys
     /// must follow.
     static let withChildren = "a member of a shared key with children"
+    /// What they count when two roots, one outside a file scope and its
+    /// file-scoped twin, start on one line and each has a namesake of its
+    /// own key in the file on another line, so their keys end in three
+    /// location numbers after the file part (`hasTwiceRenamedTwins`).
+    static let twiceRenamedTwins = "twins on one line renamed twice, to three location numbers"
 
     /// Draws `true` or `false`, shrinking toward `false`.
     static let flag = Gen<Int>.value(in: 0...1).map { $0 == 1 }
@@ -149,8 +176,40 @@ enum RecordGen {
         )
     }
 
-    /// Structurally valid records.
-    static let cases = roots.array(of: rootCount).map(RecordCase.init(drafts:))
+    /// A crowd root's body hash and whether it goes on the line of the
+    /// crowd root before it.
+    static let crowdRoots = zip(Gen<Int>.value(in: oneLineHashes), flag).map { hash, sharesLine in
+        (hash: hash, sharesLine: sharesLine)
+    }
+
+    /// A crowd, as the header describes, or none: drawn in half the cases.
+    static let crowds = zip(
+        flag,
+        Gen<Int>.value(in: files.indices),
+        Gen<Int>.value(in: rootDeclarations.indices),
+        Gen<Int>.value(in: crowdScopes.indices),
+        crowdRoots.array(of: crowdSize)
+    )
+    .map { isDrawn, file, declaration, scopes, crowd in
+        guard isDrawn else {
+            return [RecordDraft]()
+        }
+        return crowd.enumerated().map { index, root in
+            RecordDraft(
+                file: file,
+                declaration: declaration,
+                isFileScoped: crowdScopes[scopes][index],
+                hash: root.hash,
+                sharesLine: root.sharesLine,
+                children: []
+            )
+        }
+    }
+
+    /// Structurally valid records: a crowd or none, then the other roots.
+    static let cases = zip(crowds, roots.array(of: rootCount)).map { crowd, drafts in
+        RecordCase(drafts: crowd + drafts)
+    }
 
     /// An index below `count`, drawn with `extra` more draws going to 0, so
     /// it shrinks toward 0 too.
@@ -206,8 +265,32 @@ enum RecordGen {
                 let places = group.members.map { "\(records[$0].file):\(records[$0].range.start.line)" }
                 return Set(places).count < places.count
             }, oneLine),
-            (shared.contains { $0.members.contains(where: hasChildren.contains) }, withChildren)
+            (shared.contains { $0.members.contains(where: hasChildren.contains) }, withChildren),
+            (hasTwiceRenamedTwins(input), twiceRenamedTwins)
         ]
         return classes.filter(\.0).map(\.1).sorted()
+    }
+
+    /// Whether some root of `input` outside a file scope and a file-scoped
+    /// root of the same declaration, its twin, start on one line of one
+    /// file, and each has a root of its own key in that file on another
+    /// line and none on its line besides itself. Round one then gives both
+    /// `<key> @ <file>:<line>` (the line, since a namesake shares the file;
+    /// no column, since none shares the line), so they collide again, and
+    /// round two adds `:<line>:<column>`: three location numbers after the
+    /// file part. Read from the input alone, so a resolver's defect can't
+    /// hide the case; `RecordGenTests` checks it against the resolution.
+    static func hasTwiceRenamedTwins(_ input: RecordCase) -> Bool {
+        let rootRecords = input.records.indices.filter { input.parents[$0] == nil }.map { input.records[$0] }
+        return rootRecords.contains { root in
+            guard root.key.contains(fileMarker) == false else {
+                return false
+            }
+            let line = root.range.start.line
+            return [root.key, root.key + fileMarker + root.file].allSatisfy { key in
+                let starts = rootRecords.filter { $0.key == key && $0.file == root.file }.map(\.range.start.line)
+                return starts.filter { $0 == line }.count == 1 && starts.contains { $0 != line }
+            }
+        }
     }
 }

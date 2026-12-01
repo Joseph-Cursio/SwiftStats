@@ -17,10 +17,10 @@ import Testing
 /// within each run, not by `@Test(arguments:)`, so each snippet's layouts
 /// are compared with each other (design D14's walk, per snippet). Points
 /// lie at scalars' first bytes only (design B22, pinned in
-/// `midScalarPointPinned`) and never inside a CR LF (design B15, pinned in
-/// `lineBreakPointPinned`). The property has its own examples, calling
-/// its check, and a meta-test that feeds planted defects' anchors to that
-/// check.
+/// `AnchorExampleTests.midScalarPointPinned`) and never inside a CR LF
+/// (design B15, pinned in `AnchorExampleTests.lineBreakPointPinned`). The
+/// property has its own examples, calling its check, and a meta-test that
+/// feeds planted defects' anchors to that check.
 @Suite("Mutant anchoring: properties", .tags(.pbt))
 struct AnchorPBT {
     /// One point's anchors.
@@ -52,14 +52,21 @@ struct AnchorPBT {
         let isDecoded: Bool
     }
 
-    /// The base runs of P6.5, a fifth of the engine's 100: each run
-    /// decodes and parses a snippet twelve times and anchors about forty
-    /// points twice in each layout (measured at step 23: about 23 ms a run
-    /// in a debug build), and the plan's time budget is shared. The rarest
-    /// class it requires, a token on a line after the first, fires in 616
-    /// of `AnchorGenTests`'s 1,000 snippets, so 20 runs miss it with chance
-    /// `(1 - 0.616)^20`, about 5 * 10^-9 (design D14).
-    static let anchorRuns = 20
+    /// The base runs of P6.5, the engine's 100: each run decodes and
+    /// parses a snippet twelve times and anchors about forty points twice
+    /// in each layout, about 22 ms a run in a debug build, and the user's
+    /// decision of 2026-11-30 lets a property that parses snippets take up
+    /// to 5 s serially (20 before, under design D4's 1 s cap). 100 runs
+    /// take 2.20 s serially (`--no-parallel --filter 'PBT$'`, median of
+    /// three runs, 2.09 to 2.22 s, load average 4.5 to 7.1), up from
+    /// 0.44 s at 20. The rarest class it requires, an operator starting a
+    /// line, fires in 308 of `AnchorGenTests`'s 1,000 snippets, so 100 runs
+    /// miss it with chance `(1 - 0.308)^100`, about 10^-16 (design D14;
+    /// 20 runs, at about 6 * 10^-4, left it unrequired); three lines or
+    /// more come in 472 (about 2 * 10^-28; 3 * 10^-6 at 20), a token on a
+    /// line after the first in 616 (about 3 * 10^-42), and the others in
+    /// 782 or more.
+    static let anchorRuns = 100
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
     static let shownBreaches = 3
@@ -72,7 +79,8 @@ struct AnchorPBT {
     static let backwardOperator = "RemoveSideEffects"
     /// The classes P6.5 requires to fire at least once.
     static let anchorAntecedents = [
-        AnchorGen.multiByteEnd, AnchorGen.commentGap, AnchorGen.lineOneToken, AnchorGen.laterToken
+        AnchorGen.multiByteEnd, AnchorGen.leadingOperator, AnchorGen.commentGap, AnchorGen.lineOneToken,
+        AnchorGen.laterToken, AnchorGen.everyBreak
     ]
 
     /// A statement declaring `café`, a line comment after it, then a

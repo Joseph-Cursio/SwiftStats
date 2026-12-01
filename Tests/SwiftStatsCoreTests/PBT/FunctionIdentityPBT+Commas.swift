@@ -18,9 +18,9 @@ import Testing
 /// P4.4: a trailing comma added or removed.
 extension FunctionIdentityPBT {
     /// What P4.4's tally counts when some record's range holds the comma,
-    /// the antecedent P4.4 needs: it fires in 80 of `StructuralGenTests`'s
-    /// 100 cases (design D14: `(1 - 0.8)^25`, about 3 * 10^-18, is the
-    /// chance a run of 25 misses it).
+    /// the antecedent P4.4 needs: it fires in 846 of `StructuralGenTests`'s
+    /// 1,000 cases (design D14: `(1 - 0.846)^100`, about 6 * 10^-82, is
+    /// the chance a run of 100 misses it).
     static let commaInRecord = "a comma a record's range holds"
 
     /// A generic function without trailing commas, and one whose body's

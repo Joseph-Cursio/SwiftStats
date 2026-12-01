@@ -4,19 +4,30 @@ import PropertyBased
 import Testing
 
 /// What P4.8 draws (design §3, D14): every LF gets a CR before it unless
-/// it has one; hunks lie on the file's lines in order, apart, removing the
-/// file's own lines; the diff ends the file's changed lines as asked and
-/// every header in LF; and, from a fixed seed, P4.8's cases reach each
-/// class an exact number of times. The counts hold under this engine's
+/// it has one, or becomes a lone CR; hunks lie on the file's lines in
+/// order, apart, removing the file's own lines; the diff ends the file's
+/// changed lines as asked and every header in LF; a cut file ends at its
+/// closing line, with git's note when its last line is removed; and, from
+/// a fixed seed, P4.8's cases reach each class an exact number of times. The counts hold under this engine's
 /// generator code, this standard library, these fixtures and this
 /// collector; a change to any of them, or to a range in `EndingGen`,
 /// redraws them.
 @Suite("CRLF conversion generator")
 struct EndingGenTests {
-    @Test("an LF gets a CR before it unless it has one, and nothing else changes")
+    /// The cases `endingClasses` draws: design D14's thousand. History parses
+    /// and collects each draw's file, so the thousand take 4.2 s run alone,
+    /// serially, the fixture corpus's one-time load (about 0.25 s) included
+    /// (median of three runs, each about 4.2 s, load average 5.3 to 7.8),
+    /// within the 16 s that leaves a fifth of a generator meta-test's 20 s
+    /// limit for load and noise.
+    static let draws = 1_000
+
+    @Test("an LF gets a CR before it unless it has one, or becomes a lone CR, and nothing else changes")
     func crlfCopy() {
         #expect(EndingGen.crlf(Array("a\nb\r\n\nc".utf8)) == Array("a\r\nb\r\n\r\nc".utf8))
         #expect(EndingGen.crlf([]).isEmpty)
+        #expect(EndingGen.carriageReturns(Array("a\nb\r\n\nc".utf8)) == Array("a\rb\r\rc".utf8))
+        #expect(EndingGen.carriageReturns([]).isEmpty)
     }
 
     @Test("hunks lie in order a line apart, remove the file's own lines, and the first is moved onto a short file")
@@ -26,8 +37,9 @@ struct EndingGenTests {
             EndingRun(gap: 0, removed: 0, added: 0), EndingRun(gap: 0, removed: 3, added: 2),
             EndingRun(gap: 0, removed: 3, added: 0), EndingRun(gap: 0, removed: 1, added: 1)
         ]
-        let hunks = EndingGen.hunks(of: source, runs: runs)
-        let late = EndingGen.hunks(of: source, runs: [EndingRun(gap: 12, removed: 2, added: 1)])
+        let lines = (1...EndingGen.lineCount(of: source)).map { EndingGen.line($0, of: source) }
+        let hunks = EndingGen.hunks(of: lines, runs: runs)
+        let late = EndingGen.hunks(of: lines, runs: [EndingRun(gap: 12, removed: 2, added: 1)])
 
         #expect(EndingGen.lineCount(of: source) == 8)
         #expect(hunks.map(\.start) == [1, 2, 6])
@@ -43,7 +55,7 @@ struct EndingGenTests {
     @Test("the diff ends the file's changed lines as asked and every header in LF, the second file last")
     func diffEndings() throws {
         let source = try FunctionIdentityPBT.corpusSource(FunctionIdentityPBT.endingSource)
-        let ending = EndingCase(source: source, fileIndex: 0, runs: [EndingRun(gap: 1, removed: 1, added: 1)])
+        let ending = EndingCase(source: source, fileIndex: 0, cut: nil, runs: [EndingRun(gap: 1, removed: 1, added: 1)])
         let crlf = ending.diff(.carriageReturnLineFeed).lines
         let plain = ending.diff(.lineFeed).lines
         let carriageReturn = UInt8(ascii: "\r")
@@ -55,42 +67,70 @@ struct EndingGenTests {
         #expect(crlf.last?.role == .changed(file: 1, endsInCR: true))
     }
 
-    @Test("a file counts as bodied by a function's braces around three distinct lines, never by a type's")
+    @Test("a cut file ends at its line with no break, and git notes it only when a hunk removes that line")
+    func cutFile() throws {
+        let source = try FunctionIdentityPBT.corpusSource(FunctionIdentityPBT.endingSource)
+        let kept = EndingCase(source: source, fileIndex: 0, cut: 4, runs: [EndingRun(gap: 1, removed: 1, added: 1)])
+        let removed = EndingCase(source: source, fileIndex: 0, cut: 4, runs: [EndingRun(gap: 4, removed: 1, added: 0)])
+        let whole = EndingCase(source: source, fileIndex: 0, cut: nil, runs: [EndingRun(gap: 7, removed: 1, added: 0)])
+        let note = Array(DiffDraft.noNewline.utf8)
+
+        #expect(kept.lineFeed == Array(FunctionIdentityPBT.endingSource.utf8.prefix(86)))
+        #expect(kept.lines.count == 5)
+        #expect(kept.lines.last == Array("}".utf8))
+        #expect(kept.carriageReturns.last == UInt8(ascii: "}"))
+        #expect(kept.diff(.lineFeed).lines.contains { $0.bytes == note } == false)
+        #expect(removed.hunks.map(\.start) == [5])
+        #expect(removed.diff(.lineFeed).lines.contains { $0.bytes == note })
+        #expect(whole.lines.count == 8)
+        #expect(whole.diff(.lineFeed).lines.contains { $0.bytes == note } == false)
+    }
+
+    @Test("a function's braces around three distinct lines make a file bodied, not a type's; a comment there commented")
     func bodiedFiles() throws {
         let texts = [
             FunctionIdentityPBT.endingSource,
             "struct Shelf {\n    var first = 1\n    var second = 2\n    var third = 3\n}\n",
             "func run() {\n    step()\n    // a note\n    step()\n\n    step()\n}\n",
-            "func run() {\n    one()\n    two()\n    three()\n}\n"
+            "func run() {\n    one()\n    two()\n    three()\n}\n",
+            "func run() {\n    one()\n    // a note\n    two()\n    three()\n}\n"
         ]
         let corpus = try texts.map { try FunctionIdentityPBT.corpusSource($0) }
 
-        #expect(EndingGen.bodied(in: corpus) == [0, 3])
+        #expect(EndingGen.bodied(in: corpus) == [0, 3, 4])
+        #expect(corpus.map { EndingGen.spans(of: $0).map(\.close) } == [[4], [], [], [4], [5]])
+        let commented = corpus.map { EndingGen.holdsComment($0, in: EndingGen.spans(of: $0)) }
+        let lean = corpus.map { EndingGen.holdsLeanBody($0, in: EndingGen.spans(of: $0)) }
+        #expect(commented == [false, false, false, false, true])
+        #expect(lean == [true, false, false, true, true])
     }
 
     /// The fixtures hold no multi-line string literal and no CR, so P4.8's
     /// examples carry those classes.
-    @Test("a hundred CRLF cases reach each class of P4.8 an exact number of times")
+    @Test("a thousand CRLF cases reach each class of P4.8 an exact number of times")
     func endingClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = EndingGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.draws {
             let ending = try generator.run(using: &random, limit: 1)
-            let lines = try #require(FunctionIdentityPBT.historyLines(ending.lineFeed, path: ending.path))
-            let source = corpus[ending.fileIndex]
-            for label in FunctionIdentityPBT.endingLabels(of: ending, source: source, lines: lines) {
+            let stored = try #require(FunctionIdentityPBT.historyFile(ending.lineFeed, path: ending.path))
+            for label in FunctionIdentityPBT.endingLabels(of: ending, stored: stored) {
                 counts[label, default: 0] += 1
             }
         }
 
         #expect(counts == [
-            "a file with body lines": 59,
-            "a hunk adding lines alone": 38,
-            "a hunk removing several lines": 67,
-            "a hunk removing the file's last line": 9,
-            "several hunks of the file": 53
+            "a body of exactly the fewest lines": 301,
+            "a body on a last line with no line break": 509,
+            "a file cut after a closing line": 518,
+            "a file with body lines": 827,
+            "a hunk adding lines alone": 433,
+            "a hunk removing several lines": 706,
+            "a hunk removing the file's last line": 94,
+            "a line comment in a body": 289,
+            "several hunks of the file": 632
         ])
     }
 }

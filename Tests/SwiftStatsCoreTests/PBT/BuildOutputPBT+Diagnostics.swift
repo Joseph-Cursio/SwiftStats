@@ -249,27 +249,6 @@ extension BuildOutputPBT {
         #expect(read.diagnostics.map(\.identifier) == ["pound_warning", "no_throw_in_try", "bridged_warning"])
     }
 
-    /// The decided-rules generator draws a diagnostic twice within one file
-    /// in only 1 of 1,000 outputs (its meta-test), so P1.5's random runs
-    /// leave this case to this example: a reader keeping diagnostics once
-    /// only across the two files would almost always pass them.
-    @Test("the recorded diagnostics printed twice in the standard error are each kept once")
-    func repeatedDiagnosticsKeptOnce() {
-        let sample = GeneratedBuildOutput(
-            rules: .decided,
-            stderr: BuildFileDraft(
-                blocks: BuildOutputGen.recordedGroups + BuildOutputGen.recordedGroups,
-                decorations: [],
-                terminated: true
-            ),
-            log: BuildFileDraft(blocks: [], decorations: [], terminated: true)
-        )
-        let read = BuildOutputReader.read(stderr: sample.stderr, log: sample.log)
-
-        #expect(Self.checkDiagnostics(sample, read: read))
-        #expect(read.diagnostics.map(\.identifier) == ["pound_warning", "no_throw_in_try", "bridged_warning"])
-    }
-
     @Test("""
         a recorded error with no ID takes the failed frontend command printed after it (design B8, decided U10), \
         escapes stripped, paths replaced and the command shortened

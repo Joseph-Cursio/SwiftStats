@@ -30,7 +30,8 @@ struct PeripheryOutputPBT {
     /// the time); a signed line or column as the only fault, the one input
     /// on which a reader skipping the ASCII-digit check shows, comes in 51.
     /// A location read through leading zeros, 18 in 1,000, is tallied but
-    /// not required; an example pins it.
+    /// not required; `PeripheryOutputExampleTests.nearMissesAndPadding`
+    /// pins it.
     static let entryRuns = 450
     /// What P9.2's tally counts when an entry reads.
     static let reads = "an entry that reads"

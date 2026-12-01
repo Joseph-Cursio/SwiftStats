@@ -16,9 +16,13 @@ struct AnchorGenTests {
     /// The snippets the class meta-test draws: D14's thousand, since its
     /// classes are read from the snippet alone.
     static let draws = 1_000
-    /// The snippets the parsing meta-test draws: fewer, since each is
-    /// parsed (about a millisecond each in a debug build).
-    static let parsedDraws = 200
+    /// The snippets the parsing meta-test draws: design D14's thousand. Each
+    /// is parsed (about a millisecond each in a debug build) and its points
+    /// read in all twelve layouts, so the thousand take 1.4 s run alone,
+    /// serially (median of three runs, each about 1.4 s, load average 5.3 to
+    /// 7.8), within the 16 s that leaves a fifth of a generator meta-test's
+    /// 20 s limit for load and noise.
+    static let parsedDraws = 1_000
 
     /// The tokens the parser reads in `snippet`'s LF layout: for each
     /// line, the columns each present token's text spans.
@@ -116,7 +120,7 @@ struct AnchorGenTests {
     }
 
     @Test("""
-        two hundred snippets parse into exactly their drawn tokens, and no point of theirs lies inside a scalar or a \
+        a thousand snippets parse into exactly their drawn tokens, and no point of theirs lies inside a scalar or a \
         CR LF
         """)
     func validity() throws {

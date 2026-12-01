@@ -12,6 +12,24 @@ import Testing
 /// `BlankLinesGen`, `CommaEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Structural edit generators")
 struct StructuralGenTests {
+    /// The blank lines cases `blankLinesClasses` draws: design D14's
+    /// thousand. Each draw parses its file twice and collects it once, so
+    /// the thousand take 3.4 s run alone, serially, the fixture corpus's
+    /// one-time load (about 0.25 s) included (median of three runs, each
+    /// about 3.4 s, load average 5.3 to 7.8), within the 16 s that leaves a
+    /// fifth of a generator meta-test's 20 s limit for load and noise.
+    static let blankLineDraws = 1_000
+    /// The comma cases `commaClasses` draws: design D14's thousand. Each draw
+    /// parses its file at least three times and collects it once, so the
+    /// thousand take 6.7 s run alone, serially, the fixture corpus's load
+    /// included (median of three runs, 6.6 to 6.7 s, load average 5.3 to
+    /// 7.8), within the 16 s that leaves a fifth of a generator meta-test's
+    /// 20 s limit for load and noise.
+    static let commaDraws = 1_000
+    /// The fixture file whose one file-scope item other than a declaration
+    /// is a `#warning`, its path relative to `Tests/Fixtures/`.
+    static let warningsPath = "Index/Sources/IndexCore/Warnings.swift"
+
     /// A file with each kind of closer, after a list, an opener and a
     /// comma: two array types in the signature, whose comma the reparse
     /// refuses, an array type called as an initialiser and a parenthesised
@@ -55,13 +73,13 @@ struct StructuralGenTests {
 
     /// No case is refused: the fixtures hold no multi-line string
     /// literal, so P4.2's examples carry that class.
-    @Test("a hundred blank lines cases reach each class of P4.2 an exact number of times")
+    @Test("a thousand blank lines cases reach each class of P4.2 an exact number of times")
     func blankLinesClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = BlankLinesGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.blankLineDraws {
             let trivia = try generator.run(using: &random, limit: 1)
             let source = corpus[trivia.fileIndex]
             let file = try #require(ParsedFileHarness.decoded(source.data, path: source.path))
@@ -75,27 +93,61 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 18,
-            "a record ending right above the blank lines": 20,
-            "a record left in place": 48,
-            "a record moved down": 56,
-            "a record stretched": 22,
-            "a top-level statement moved down": 18,
-            "blank lines above a marked line 1": 25,
-            "blank lines kept": 100
+            "a file with top-level statements": 261,
+            "a record ending right above the blank lines": 225,
+            "a record left in place": 490,
+            "a record moved down": 575,
+            "a record stretched": 260,
+            "a top-level statement moved down": 256,
+            "blank lines above a marked line 1": 280,
+            "blank lines kept": 1_000
         ])
     }
 
-    /// No case removes a comma or comes before `>`: the fixtures end few
-    /// lists in a comma and close few generic clauses, so P4.4's examples
-    /// carry those classes.
-    @Test("a hundred comma cases reach each class of P4.4 an exact number of times")
+    /// `BlankLinesGen`'s statement files are the files whose top-level
+    /// statements P4.2's statement clause compares: a file-scope
+    /// `#warning`, alone or in an `#if` clause, makes none, as in the
+    /// fixture `Index/Sources/IndexCore/Warnings.swift`, and across the
+    /// fixtures the files the generator picks are those the collector
+    /// finds statement lines in. Each fixture file is parsed once, for
+    /// both: about 0.17 s serially.
+    @Test("blank lines' statement files are those with top-level statement lines, a file-scope #warning not one")
+    func blankLinesStatementFiles() throws {
+        let warned = try #require(CorpusSource(
+            path: "Warned.swift",
+            text: "func run() {}\n#warning(\"later\")\n#if DEBUG\n#warning(\"debug\")\n#endif\n",
+            byteOrderMark: false
+        ))
+        let guarded = try #require(CorpusSource(
+            path: "main.swift", text: "#if DEBUG\n#warning(\"debug\")\nprint(1)\n#endif\n", byteOrderMark: false
+        ))
+        let corpus = SourceCorpus.fixtures
+        let files = try corpus.map { source in
+            try #require(ParsedFileHarness.decoded(source.data, path: source.path))
+        }
+        let picked = files.filter { BlankLinesGen.holdsStatement($0.tree.statements) }.map(\.path)
+        let stated = files.filter { file in
+            let converter = FunctionIdentityPBT.context(of: file).converter
+            return FunctionCollector.topLevelLines(in: file.tree, converter: converter).isEmpty == false
+        }
+        .map(\.path)
+
+        #expect(BlankLinesGen.facts(of: warned).hasStatement == false)
+        #expect(BlankLinesGen.facts(of: guarded).hasStatement)
+        #expect(corpus.contains { $0.path == Self.warningsPath } && picked.contains(Self.warningsPath) == false)
+        #expect(picked == stated && picked.isEmpty == false)
+    }
+
+    /// No case removes a comma and only nine come before `>`: the fixtures
+    /// end few lists in a comma and close few generic clauses, so P4.4's
+    /// examples carry those classes.
+    @Test("a thousand comma cases reach each class of P4.4 an exact number of times")
     func commaClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = CommaEditGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.commaDraws {
             let comma = try generator.run(using: &random, limit: IdentityGenTests.attempts)
             let records = IdentityGenTests.records(of: corpus[comma.fileIndex])
             for label in FunctionIdentityPBT.commaLabels(of: comma, records: records) {
@@ -104,12 +156,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a comma a record's range holds": 80,
-            "a comma in a body": 51,
-            "a comma in a declaration": 49,
-            "a trailing comma added": 100,
-            "before )": 86,
-            "before ]": 14
+            "a comma a record's range holds": 846,
+            "a comma in a body": 455,
+            "a comma in a declaration": 545,
+            "a trailing comma added": 1_000,
+            "before )": 902,
+            "before >": 9,
+            "before ]": 89
         ])
     }
 }

@@ -167,6 +167,18 @@ struct CoverageLineRuleTests {
         ])
     }
 
+    @Test("a run of lines counted 0 or below 0 didn't run, and a run holds its lines from first to last")
+    func runsBelowZero() {
+        let lines = [(1, 0), (2, -1), (3, -1), (4, 2)].map { line, count in
+            CoverageLineIterator.Line(line: line, executionCount: Int64(count), partlyRun: false)
+        }
+
+        let runs = CoverageFileRuns.runs(of: lines)
+
+        #expect(runs.map(\.length) == [1, 2, 1])
+        #expect(runs.map(\.ran) == [false, false, true])
+    }
+
     @Test("a gap no counted segment wraps maps none of its lines, and the walk steps over it in well under a second")
     func unwrappedGap() {
         let resumed = 4 + Self.unwrappedGapLines

@@ -38,12 +38,17 @@ struct BlockingAsyncTests {
 
     /// The calls each parallel test makes in turn.
     private static let calls = 5
-    /// How long a test waits for its thread, in seconds: long enough that
-    /// a full test run's synchronous tests, which hold the cooperative
-    /// pool's threads the bridge's detached task needs, can't use it up
-    /// (30 s did: the bridged calls start only once a pool thread frees,
-    /// about 50 s into a run), while a deadlocked bridge still fails.
-    private static let timeout: TimeInterval = 180
+    /// How long a test waits for its thread, in seconds: 600 s, ten
+    /// minutes. The wait exists only to catch a deadlocked bridge, whose
+    /// thread never ends; a working bridge can still be slow to start.
+    /// The bridged calls start only once a cooperative-pool thread frees
+    /// for the bridge's detached task, and a full test run's synchronous
+    /// tests hold those threads, so the more loaded the run, the later
+    /// they start. 30 s failed about 50 s into a run; 180 s failed in
+    /// five full runs, each at a load average of 150 or more with a
+    /// build or other work beside it. A deadlocked bridge still fails,
+    /// ten minutes in.
+    private static let timeout: TimeInterval = 600
 
     /// The parallel tests' numbers.
     private static let callers = Array(0..<8)

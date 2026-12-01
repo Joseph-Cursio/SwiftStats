@@ -8,7 +8,9 @@ import Testing
 /// and untracked files included; and tracked files git checks out with
 /// other bytes without listing them as changed (`skip-worktree`,
 /// `assume-unchanged`, a filter whose configuration isn't cloned) are
-/// taken from the work tree and counted.
+/// taken from the work tree and counted. The copy's clone and checkout
+/// run without the variables that name a repository (a hook exports
+/// them), so they leave the source's repository as it was.
 @Suite("Mutation work copy repository")
 struct MutationWorkCopyRepositoryTests {
     /// The package's own source file.
@@ -88,5 +90,39 @@ struct MutationWorkCopyRepositoryTests {
         #expect(try WorkCopyHarness.text("Tests/Fixtures/data.txt", in: copy.project) == "local\n")
         #expect(try WorkCopyHarness.text("secret.txt", in: copy.project) == "content\n")
         #expect(copy.fixedFiles == 3)
+    }
+
+    // An exit test: the child process exports the variables, which would
+    // reach every test running beside it in this one.
+    @Test("""
+        the copy's clone and checkout leave the source's repository as it was though GIT_DIR and \
+        GIT_OBJECT_DIRECTORY name it
+        """)
+    func exportedVariablesIgnored() async {
+        await #expect(processExitsWith: .success) {
+            let repository = try HistoryRepository()
+            defer { repository.remove() }
+            let commit = try repository.commit("one", day: 0)
+            let work = try SnapshotHarness.temporaryDirectory("WorkCopyIsolation")
+            defer { try? FileManager.default.removeItem(at: work) }
+            let clone = work.appendingPathComponent("clone")
+            let gitFolder = repository.root.appendingPathComponent(".git")
+            setenv("GIT_DIR", gitFolder.path, 1)
+            setenv("GIT_OBJECT_DIRECTORY", gitFolder.appendingPathComponent("objects").path, 1)
+            let made = Result { () throws(MutationFailure) in
+                try MutationWorkCopy.checkOut(commit, of: repository.root, into: clone)
+            }
+            unsetenv("GIT_DIR")
+            unsetenv("GIT_OBJECT_DIRECTORY")
+            let head = (try? repository.git(["symbolic-ref", "HEAD"])) ?? ""
+            let alternates = gitFolder.appendingPathComponent("objects/info/alternates")
+            let unchanged = (try? made.get()) != nil
+                && head == "refs/heads/main"
+                && FileManager.default.fileExists(atPath: alternates.path) == false
+                && FileManager.default.fileExists(atPath: clone.appendingPathComponent("Package.swift").path)
+            if unchanged == false {
+                exit(EXIT_FAILURE)
+            }
+        }
     }
 }

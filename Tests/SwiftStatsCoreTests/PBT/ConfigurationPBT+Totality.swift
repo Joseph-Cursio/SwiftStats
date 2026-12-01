@@ -6,9 +6,10 @@
 //  holding every section PRD §10.1 names, in block and flow style; the
 //  base-60 `workers` texts that trapped in Yams (design B30), kept as
 //  regression entries; YAML's corners (tags, anchors, a merge key, two
-//  documents, a control character, deep nesting); a file starting with a
-//  byte order mark, which `load` drops before `parse` reads the text; and
-//  the meta-test feeding planted defects' readings to the check.
+//  documents, a control character, deep nesting); and the meta-test
+//  feeding planted defects' readings to the check. A file starting with a
+//  byte order mark, which `load` drops before `parse` reads the text, is
+//  in `ConfigurationExampleTests`.
 //
 
 import Foundation
@@ -104,20 +105,6 @@ extension ConfigurationPBT {
 
             #expect(Self.checkTotal(isValid: false, read: read), "\(text.debugDescription)")
         }
-    }
-
-    @Test("a file starting with a byte order mark loads: the mark is dropped as the file is read, before parse")
-    func byteOrderMarkDropped() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SwiftStatsConfigPBT-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let file = directory.appendingPathComponent(SwiftStatsConfiguration.fileName)
-        try Data([0xEF, 0xBB, 0xBF] + Array("store: a.sqlite\nexcluded: [x]\n".utf8)).write(to: file)
-        let read = Read { try SwiftStatsConfiguration.load(file, root: directory) }
-
-        #expect(Self.checkTotal(isValid: true, read: read))
-        #expect(try read.get().excluded == ["x"])
     }
 
     @Test("a planted defect's reading of a text fails P11.1's law")

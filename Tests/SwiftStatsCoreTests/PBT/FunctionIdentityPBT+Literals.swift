@@ -6,10 +6,11 @@
 //  literal in a body changes the body hash of exactly the records whose
 //  body holds it, and no key. Its check, its classes, the property, its
 //  examples (a literal in a nested function's body, in a subscript's
-//  getter beside a setter and a computed property, in a file's second
-//  top-level statement, in a file-scope loop, an expression beside one
-//  and an `#if` branch, and in a file-scope `#warning`), and a meta-test
-//  that feeds planted defects' records to the check.
+//  getter beside a setter and a computed property, and in a file's second
+//  top-level statement), and a meta-test that feeds planted defects'
+//  records to the check. Its examples in a file-scope loop, an expression
+//  beside one and an `#if` branch, and in a file-scope `#warning`, are in
+//  `FunctionIdentityExampleTests`.
 //
 
 import Foundation
@@ -19,10 +20,29 @@ import Testing
 
 /// P4.5: a literal changed in a body.
 extension FunctionIdentityPBT {
-    /// What P4.5's tally counts when a record's body holds the literal,
-    /// the antecedent P4.5 needs: every case but one whose body lies in a
-    /// macro's argument, which makes no record (all 100 of
-    /// `IdentityGenTests`'s cases, design D14).
+    /// P4.5's base runs: the engine's 100, as many as the other corpus
+    /// relations (`corpusRuns`), since the user's decision of 2026-11-30
+    /// lets a property that parses files take up to 5 s serially (50
+    /// before, past design D4's 25). Each class it requires is met (design
+    /// D14). About 59% of its cases draw a literal of top-level code
+    /// (`LiteralEditGen.cases(in:)`), and the rarest classes it requires,
+    /// one in a file-scope expression and one in another file-scope
+    /// statement, fire in 256 and 345 of `IdentityGenTests`'s 1,000 cases:
+    /// `(1 - 0.256)^100`, about 10^-13, is the chance a run of 100 misses
+    /// the rarer, where 25 runs would miss it with about 6 * 10^-4 (the
+    /// pool itself, 9 of whose 21 literals lie in an expression, also puts
+    /// the rate near 0.25). The other cases, about 41 of the 100, draw a
+    /// body literal, where main's 25 runs drew 25.
+    /// The cost: 100 runs take 1.05 s serially (`--no-parallel --filter
+    /// 'PBT$'`, median of three runs, 0.96 to 1.07 s, load average 4.5 to
+    /// 7.1), up from 0.52 s at 50 and main's 0.16 s at 25 (PR 4); a
+    /// top-level draw edits a 0.8 KB file, 1.3 times the fixtures' mean.
+    static let literalRuns = 100
+    /// What P4.5's tally counts when a record's body holds the literal, an
+    /// antecedent P4.5 needs: every case but those whose literal lies in a
+    /// macro's argument, which makes no record, or in a file-scope macro
+    /// expansion, which top-level code doesn't hold (997 of
+    /// `IdentityGenTests`'s 1,000 cases, design D14).
     static let heldOnce = "a literal one record's body holds"
     /// What it counts when several records' bodies hold the literal: a
     /// nested function's, or an accessor's and its subscript's.
@@ -53,16 +73,6 @@ extension FunctionIdentityPBT {
         print(total * 3)
 
         """
-
-    /// Files whose top-level code holds the literal changed (the second of
-    /// each pair) in a statement of each kind the collector's statement walk
-    /// treats apart: an expression after a loop, a loop after an
-    /// expression, and an expression in an `#if` branch.
-    static let statementKinds = [
-        ("for index in 0..<2 { print(index) }\nprint(7)\n", "7"),
-        ("print(1)\nfor index in 0..<2 { print(index) }\n", "2"),
-        ("print(1)\n#if DEBUG\nprint(5)\n#endif\n", "5")
-    ]
 
     /// A subscript with a getter and a setter, beside a computed property.
     static let subscriptSource = """
@@ -161,7 +171,9 @@ extension FunctionIdentityPBT {
     /// of exactly the records whose body holds it, and no record's key,
     /// kind or parent link, nor the record count; a file whose file-scope
     /// statement, not a macro expansion, holds it has a top-level code
-    /// record.
+    /// record. About 59% of the cases change a literal of top-level code,
+    /// each kind of statement the collector's walk treats apart reached
+    /// (an expression, another statement, one in an `#if` clause).
     /// Why it holds: PRD §6.6 and `BodyHash`'s doc comment (any edit to
     /// the code itself changes the hash of the body holding it); PRD §6.1
     /// (a key is the declaration, never its body); `FunctionCollector`'s
@@ -177,8 +189,10 @@ extension FunctionIdentityPBT {
     /// calibration and by the meta-test), a nested literal moving only
     /// the innermost holder's hash, and top-level code hashing its first
     /// statement alone (meta-test, and the top-level example in
-    /// calibration); the statement walk skipping a loop, an expression or
-    /// an `#if` branch (the statement examples, SwiftMutator).
+    /// calibration); the statement walk skipping an expression, a loop or
+    /// an `#if` branch (SwiftMutator's five top-level code mutants, each
+    /// detected in 20 of 20 runs in the hardening PR, and
+    /// `FunctionIdentityExampleTests.statementLiteralMovesTopLevelCode`).
     /// Tier: Strict (stop-ship).
     @Test(
         "changing one literal in a body changes the body hash of exactly the records whose body holds it, and no key",
@@ -189,7 +203,7 @@ extension FunctionIdentityPBT {
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
         let cases = LiteralEditGen.cases(in: corpus)
-        await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: cases) { literal in
+        await propertyCheck(count: PBTBudget.runs(Self.literalRuns), input: cases) { literal in
             PBTTrace.note(literal)
             let source = corpus[literal.fileIndex]
             guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
@@ -205,7 +219,14 @@ extension FunctionIdentityPBT {
             }
         }
         tally.report()
-        tally.requireFired([Self.heldOnce], unlessFailed: latch, sourceLocation: #_sourceLocation)
+        tally.requireFired(
+            [
+                Self.heldOnce, LiteralEditGen.topLevelExpression, LiteralEditGen.topLevelStatement,
+                LiteralEditGen.topLevelClause
+            ],
+            unlessFailed: latch,
+            sourceLocation: #_sourceLocation
+        )
     }
 
     @Test("a literal in a nested function's body changes its hash and the outer function's, and no other")
@@ -249,35 +270,6 @@ extension FunctionIdentityPBT {
         #expect(LiteralEditGen.sites(in: source).map(\.isTopLevel) == [false, true])
         #expect(before.map(\.kind) == [.topLevelCode, .function])
         #expect(zip(before, after).map { $0.bodyHash != $1.bodyHash } == [true, false])
-    }
-
-    @Test(
-        "a literal in a file-scope loop, in an expression after one, or in an #if branch moves top-level code's hash",
-        arguments: Self.statementKinds
-    )
-    func statementLiteralMovesTopLevelCode(source text: String, literal changed: String) throws {
-        let (literal, source) = try Self.literalCase(changed, in: text)
-        let original = try #require(ParsedFileHarness.decoded(source.data))
-        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
-        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
-        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-
-        #expect(Self.checkLiteral(literal, before: before, after: after))
-        #expect(literal.site.isTopLevel)
-        #expect(before.map(\.kind) == [.topLevelCode])
-    }
-
-    @Test("a literal in a file-scope #warning, a macro expansion, makes no top-level code and moves no hash")
-    func macroLiteralMovesNothing() throws {
-        let (literal, source) = try Self.literalCase("later", in: "#warning(\"later\")\nfunc f() {}\n")
-        let original = try #require(ParsedFileHarness.decoded(source.data))
-        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
-        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
-        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-
-        #expect(Self.checkLiteral(literal, before: before, after: after))
-        #expect(literal.site.isTopLevel && literal.site.isInFileScopeMacro)
-        #expect(before.map(\.kind) == [.function])
     }
 
     @Test("a planted defect's records fail P4.5's law")

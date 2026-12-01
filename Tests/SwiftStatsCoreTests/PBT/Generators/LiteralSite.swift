@@ -8,7 +8,8 @@
 //  becomes the other. Where it is is kept both as an offset into the
 //  file's stored bytes and as the line and column a record's range uses
 //  (UTF-8 columns from 1, line 1's counting a byte order mark's bytes),
-//  with whether it lies in a file-scope statement.
+//  with whether it lies in a file-scope statement, of which kind, and
+//  whether in a file-scope `#if` clause.
 //
 
 @testable import SwiftStatsCore
@@ -43,4 +44,11 @@ struct LiteralSite: Hashable, Sendable {
     /// Whether that file-scope statement is a macro expansion
     /// (`#warning(…)`), which the top-level code record doesn't hold.
     let isInFileScopeMacro: Bool
+    /// Whether that file-scope statement is an expression other than a
+    /// macro expansion (a call, an assignment, a closure called in place),
+    /// not a loop, `if`, `guard`, `switch` or other statement.
+    let isInFileScopeExpression: Bool
+    /// Whether that file-scope statement lies in a clause of a file-scope
+    /// `#if`.
+    let isInFileScopeClause: Bool
 }

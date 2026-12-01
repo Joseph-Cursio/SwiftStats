@@ -8,7 +8,8 @@
 //  taken modulo its size, so placement, sums and rounding run on its
 //  records, and every time is accounted for: each kind's entries counted,
 //  the synthesized ones with their time, none dropped, and the totals
-//  adding each placed function-body time once, rounded half up.
+//  adding each placed function-body time once, rounded half up, and
+//  each record, type and file showing the time the totals count on it.
 //
 
 @testable import SwiftStatsCore
@@ -90,23 +91,51 @@ extension BuildOutputPBT {
 
     /// Whether mapping `given.entries`, all of them in the package's file
     /// or synthesized, placed every entry with a place: none dropped or in
-    /// a macro buffer, and the totals adding each placed function-body
-    /// entry's time exactly once (no record in the file is nested in a
-    /// body), rounded half up. Records an issue for each law that fails.
+    /// a macro buffer, the totals adding each placed function-body entry's
+    /// time exactly once (no record in the file is nested in a body),
+    /// rounded half up, and each record, type and file the totals count
+    /// showing its counted time, rounded half up, in its own figures
+    /// (`records` and `attachments`). Records an issue for each law that
+    /// fails.
     static func checkPlaced(_ given: MappedEntries, subject: String) -> Bool {
         let placed = given.entries.filter { $0.place != nil && $0.kind == .function }.map(\.hundredths)
         let none = BuildEntryCount(entries: 0, milliseconds: 0)
         let dropped = given.mapped.dropped
         let left = [dropped.build, dropped.outsideRoot, dropped.fileChanged, dropped.unscanned]
+        let shown = shownTimes(given.mapped)
+        let counted = given.mapped.counted.mapValues { halfUpMilliseconds([$0]) }
         return holds(
             [
                 (left.allSatisfy { $0 == none }, "drops no entry"),
                 (given.mapped.unmapped.macro == none, "leaves no entry in a macro buffer"),
                 (given.mapped.counted.values.reduce(0, +) == placed.reduce(0, +), "counts each placed time once"),
-                (given.mapped.totals.milliseconds == halfUpMilliseconds(placed), "totals the placed functions' time")
+                (given.mapped.totals.milliseconds == halfUpMilliseconds(placed), "totals the placed functions' time"),
+                (
+                    shown.count == counted.count && Dictionary(shown) { first, _ in first } == counted,
+                    "shows each counted time on its record, type or file"
+                )
             ],
             subject: subject
         )
+    }
+
+    /// The function-body time `mapped` shows on each record, type and
+    /// file, in whole milliseconds, by placement: one pair for each figure
+    /// in `records` and `attachments` that holds a time. With nothing
+    /// nested in a body, these are exactly the placements `counted` holds.
+    static func shownTimes(_ mapped: TimingMapper.Mapped) -> [(TimingMapper.Placement, Int)] {
+        let onRecords = mapped.records.compactMap { record in
+            record.milliseconds.map { (TimingMapper.Placement.record(record.key), $0) }
+        }
+        let onAttachments = mapped.attachments.compactMap { attachment in
+            attachment.milliseconds.map { milliseconds in
+                let placement: TimingMapper.Placement = attachment.attachedTo == .type
+                    ? .type(attachment.owner)
+                    : .file(attachment.owner)
+                return (placement, milliseconds)
+            }
+        }
+        return onRecords + onAttachments
     }
 
     /// Counts in `tally` each placement `mapped` reached: a record, a type

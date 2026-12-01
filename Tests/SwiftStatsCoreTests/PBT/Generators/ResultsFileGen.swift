@@ -12,7 +12,10 @@
 //  4, so a line of a session no readable header started comes up. Each
 //  typed line may be flawed (`ResultsLineDraft.FlawKind`), readable or
 //  not; a header's nested `provenance.toolchain` or `swiftMutator`
-//  written as a string comes most often among a header's flaws. Keys come
+//  written as a string comes most often among a header's flaws, and, in
+//  P3.4's and P3.5's files, a `mutant` line's optional flag
+//  (`leftOutWithOthers`, `activated`) written with another type most often
+//  among its own. Keys come
 //  from a pool: three at one place that differ only in the
 //  operator or the occurrence, one path in both its composed and its
 //  decomposed spelling (one key to the reader), and two drawn from
@@ -99,9 +102,22 @@ enum ResultsFileGen {
     /// drawn only as one of them, a file read as results skipping a header
     /// whose `provenance.toolchain` is mistyped came in 2 of the meta-test's
     /// 1,000 files, and a reader that takes such a header passed every
-    /// property; this weight brings it to 62 of 1,000, past what design D14
-    /// needs for P3.4's 300 runs (`(1 - 0.062)^300`, about 4 * 10^-9).
+    /// property; this weight brings it to 65 of 1,000, past what design D14
+    /// needs for P3.4's 400 runs (`(1 - 0.065)^400`, about 2 * 10^-12).
     static let nestedHeaderWeight = 5.0
+    /// Weight of a `mutant` line whose one flaw is an optional flag
+    /// (`leftOutWithOthers` or `activated`) mistyped, beside its other
+    /// flaws, split evenly between the two. Drawn only as one of the
+    /// eight optional keys of an `optionalMistyped` flaw, a file read as
+    /// results skipping a `mutant` line that would read but for a mistyped
+    /// `leftOutWithOthers` came in about 1 of 1,000 files, and a reader
+    /// that took such a line for one that wasn't left out (SwiftMutator
+    /// run, `MutationResultsFile+Lines` 116:121) failed P3.4 in 5 of 20
+    /// runs; this weight brings it to 56 of 1,000 (48 for `activated`),
+    /// past what design D14 needs for P3.4's 400 runs
+    /// (`ResultsFilePBT.mistypedLeftOutSkipped`). Only P3.4's and P3.5's
+    /// files draw it (`file`); P3.6's and P3.7's draw `lineMutant`.
+    static let flagWeight = 1.5
     /// Weight of a `mutant` line among the lines.
     static let mutantWeight = 6.0
     /// Weight of a header among the lines.
@@ -165,6 +181,23 @@ enum ResultsFileGen {
     /// A flaw of a line: intact, most of the time.
     static let flaw = zip(flawKind(intact: intactWeight), Gen<Int>.value(in: 0...largestSlot))
         .map(ResultsLineDraft.Flaw.init)
+    /// The slots at which an `optionalMistyped` flaw falls on a `mutant`
+    /// line's optional flags.
+    static let flagSlots = ResultsLineRenderer.mutantOptionalKeys.indices.filter { index in
+        ResultsLineRenderer.mutantFlagKeys.contains(ResultsLineRenderer.mutantOptionalKeys[index])
+    }
+    /// A flaw of a `mutant` line: one of a line's flaws, or, with weight
+    /// `flagWeight`, one of its optional flags mistyped, so the
+    /// `optionalMistyped` flaws of `mutant` lines fall on those flags
+    /// most of the time.
+    static let mutantFlaw = Gen.frequency(
+        (intactWeight + flawWeight, flaw.eraseToAny()),
+        (flagWeight, flagFlaw)
+    )
+    /// A `mutant` line's optional flag mistyped.
+    static let flagFlaw = Pick.element(of: flagSlots)
+        .map { slot in ResultsLineDraft.Flaw(kind: .optionalMistyped, slot: slot) }
+        .eraseToAny()
     /// A flaw of a header: intact more often, and its nested objects
     /// mistyped more often than the other flaws.
     static let headerFlaw = zip(
@@ -224,24 +257,40 @@ enum ResultsFileGen {
             flaw: ResultsLineDraft.Flaw(kind: .intact, slot: 0)
         )
     }
-    /// A `mutant` line.
-    static let mutant = zip(
-        lineSession,
-        keyIndex,
-        choice(of: ResultsLineRenderer.outcomes, known: knownWeight),
-        choice(of: ResultsLineRenderer.endings, known: knownWeight),
-        flaw
-    )
-    .map(ResultsLineDraft.MutantDraft.init)
+    /// A `mutant` line, its flag mistyped more often: P3.4's and P3.5's.
+    static let mutant = mutant(flaw: mutantFlaw.eraseToAny())
+    /// A `mutant` line flawed as any other line: P3.6's and P3.7's.
+    static let lineMutant = mutant(flaw: flaw.eraseToAny())
 
-    /// Results files whose headers are all in a format the reader reads.
-    static let file = file(lines: line(header: header))
+    /// Results files whose headers are all in a format the reader reads,
+    /// P3.4's and P3.5's input.
+    static let file = file(lines: line(header: header, mutant: mutant))
     /// Results files whose headers may be in a newer format, P3.6's input.
-    static let anyFile = file(lines: line(header: anyHeader))
+    static let anyFile = file(lines: line(header: anyHeader, mutant: lineMutant))
+    /// Results files whose headers are all in a format the reader reads,
+    /// their `mutant` lines flawed as any other line: what P3.7 changes.
+    static let changedFile = file(lines: line(header: header, mutant: lineMutant))
 
-    /// A line, its headers from `header`.
-    static func line(header: Generator<ResultsLineDraft.HeaderDraft, AnySequence<Any>>)
-        -> Generator<ResultsLineDraft, AnySequence<Any>> {
+    /// A `mutant` line, its flaw from `flaw`.
+    static func mutant(flaw: Generator<ResultsLineDraft.Flaw, AnySequence<Any>>)
+        -> Generator<ResultsLineDraft.MutantDraft, AnySequence<Any>> {
+        zip(
+            lineSession,
+            keyIndex,
+            choice(of: ResultsLineRenderer.outcomes, known: knownWeight),
+            choice(of: ResultsLineRenderer.endings, known: knownWeight),
+            flaw
+        )
+        .map(ResultsLineDraft.MutantDraft.init)
+        .eraseToAny()
+    }
+
+    /// A line, its headers from `header` and its `mutant` lines from
+    /// `mutant`.
+    static func line(
+        header: Generator<ResultsLineDraft.HeaderDraft, AnySequence<Any>>,
+        mutant: Generator<ResultsLineDraft.MutantDraft, AnySequence<Any>>
+    ) -> Generator<ResultsLineDraft, AnySequence<Any>> {
         Gen.frequency(
             (headerWeight, header.map(ResultsLineDraft.header)),
             (mutantWeight, mutant.map(ResultsLineDraft.mutant)),

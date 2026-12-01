@@ -10,7 +10,7 @@
 //  take one of the declarations, listed when the generator is built, that
 //  hold a record with a file-scoped key, whose condition goes before the
 //  file segment. Drawn uniformly, those come up about one draw in 140 (6
-//  of the fixtures' declarations, in 3 of the 100 files with a case). The
+//  of the fixtures' declarations, in 3 of the 101 files with a case). The
 //  wrap rules keep the declarations whose wrapped keys PRD §6.1 spells
 //  without the collector's own algorithm (assumed bounds, each pinned by
 //  an example): no `#if` condition already sits between the file and a
@@ -49,7 +49,8 @@ enum WrapGen {
     static let fileSegment = " @ "
     /// The draws, out of `branchDraws`, that take a declaration holding a
     /// file-scoped key (assumed: one in two, so P4.9 can require that
-    /// class in a run of 25, design D14: `(1 - 0.5)^25`, about 3 * 10^-8).
+    /// class in its 100 runs, design D14: `(1 - 0.5)^100`, about
+    /// 8 * 10^-31).
     static let fileScopedDraws = 1...1
     /// The draws a branch is chosen from: 0 takes any file.
     static let branchDraws = 0...1

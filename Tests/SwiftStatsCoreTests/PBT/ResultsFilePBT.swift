@@ -23,17 +23,19 @@ struct ResultsFilePBT {
     /// costs well under a millisecond, and an `end` line whose only fault
     /// is a reason SwiftMutator doesn't write, the only input on which a
     /// reader that doesn't check the reason skips too few lines, comes in
-    /// 44 of the meta-test's 1,000 files (design D14; 100 runs detected
-    /// that defect in 19 of 20 calibration runs), so `(1 - 0.044)^300`,
-    /// about 10^-6, is the most a run misses it.
-    static let skippedRuns = 300
+    /// 36 of the meta-test's 1,000 files (design D14; 100 runs detected
+    /// that defect in 19 of 20 calibration runs), so `(1 - 0.036)^400`,
+    /// about 4 * 10^-7, is the most a run misses it. (300 runs were
+    /// enough at 44 of 1,000, before `mutant` lines' flags were drawn
+    /// mistyped more often.)
+    static let skippedRuns = 400
     /// What P3.4's tally counts when the model reads the file as results
-    /// (design D14: `ResultsFileGenTests` counts 574 of 1,000 files).
+    /// (design D14: `ResultsFileGenTests` counts 556 of 1,000 files).
     static let readsAsResults = "a file read as results"
-    /// What it counts when such a file has a line skipped (488 of 1,000).
+    /// What it counts when such a file has a line skipped (493 of 1,000).
     static let skipsLines = "a file read as results with a line skipped"
-    /// What it counts when such a file has a line with no bytes (161 of
-    /// 1,000, so `(1 - 0.161)^300`, about 10^-23, is the most a run of
+    /// What it counts when such a file has a line with no bytes (174 of
+    /// 1,000, so `(1 - 0.174)^400`, about 10^-33, is the most a run of
     /// `skippedRuns` misses it).
     static let hasBlank = "a file read as results with a line that isn't counted"
     /// What it counts when such a file skips a header whose
@@ -41,8 +43,29 @@ struct ResultsFilePBT {
     /// by `ResultsFileGenTests`), the input on which a reader that takes
     /// such a header reads a line written unreadable.
     static let mistypedToolchainSkipped = "a file read as results skipping a header with a mistyped toolchain"
+    /// What it counts when such a file skips a `mutant` line that would
+    /// read but for a mistyped `leftOutWithOthers` (design D14:
+    /// `ResultsFileGenTests` counts 56 of 1,000 files, so
+    /// `(1 - 0.056)^400`, about 10^-10, is the most a run misses it), the
+    /// input on which a reader that takes such a line for one not left
+    /// out reads a line written unreadable (SwiftMutator,
+    /// `MutationResultsFile+Lines` 116:121 and 116:33).
+    static let mistypedLeftOutSkipped =
+        "a file read as results skipping a mutant line only for a mistyped leftOutWithOthers"
+    /// What it counts when such a file skips a `mutant` line that would
+    /// read but for a mistyped `activated` (48 of 1,000), the same input
+    /// for the other flag, which is decoded the same way.
+    static let mistypedActivatedSkipped =
+        "a file read as results skipping a mutant line only for a mistyped activated"
     /// The antecedents P3.4 must reach at least once each.
-    static let skippedAntecedents = [readsAsResults, skipsLines, hasBlank, mistypedToolchainSkipped]
+    static let skippedAntecedents = [
+        readsAsResults, skipsLines, hasBlank, mistypedToolchainSkipped, mistypedLeftOutSkipped,
+        mistypedActivatedSkipped
+    ]
+    /// The flag each of P3.4's mistyped-flag antecedents falls on.
+    static let mistypedFlags = [
+        ("leftOutWithOthers", mistypedLeftOutSkipped), ("activated", mistypedActivatedSkipped)
+    ]
     /// The recorded runs whose results files hold results: each fixture
     /// and case.
     static let recordedCases = [
@@ -65,6 +88,30 @@ struct ResultsFilePBT {
                 return false
             }
             return ResultsLineRenderer.flawedKey(of: line.draft, flaw: header.flaw) == toolchainKey
+        }
+    }
+
+    /// Whether `draft`, read by the model as `expected`, skips a `mutant`
+    /// line whose one flaw is its optional key `key` mistyped, and which
+    /// the model reads when that flaw is taken away.
+    static func skipsMistyped(_ key: String, in draft: ResultsFileDraft, expected: ResultsFileModel.Expected) -> Bool {
+        draft.lines.indices.contains { index in
+            guard index < expected.labels.count, expected.labels[index] == .unreadable,
+                  case let .mutant(mutant) = draft.lines[index].draft, mutant.flaw.kind == .optionalMistyped,
+                  ResultsLineRenderer.flawedKey(of: draft.lines[index].draft, flaw: mutant.flaw) == key
+            else {
+                return false
+            }
+            var lines = draft.lines
+            let whole = ResultsLineDraft.MutantDraft(
+                session: mutant.session,
+                key: mutant.key,
+                outcome: mutant.outcome,
+                ending: mutant.ending,
+                flaw: intact
+            )
+            lines[index] = ResultsFileDraft.Line(tag: lines[index].tag, draft: .mutant(whole))
+            return ResultsFileModel.expected(of: draft.replacing(lines: lines)).labels[index] == .readable
         }
     }
 
@@ -182,7 +229,10 @@ struct ResultsFilePBT {
     /// "Increasing and 1-based" holds by construction and isn't stated. A
     /// header whose `provenance.toolchain` is mistyped is drawn often (the
     /// reader takes a header with none, so a reader that took a mistyped
-    /// one for none would read it).
+    /// one for none would read it), and so is a `mutant` line whose one
+    /// flaw is a mistyped `leftOutWithOthers` or `activated` (a reader that
+    /// took the flag for absent would read it); each must be skipped in
+    /// some run (the tally).
     /// Oracle: the generating model (`ResultsFileModel`); planted defects:
     /// line numbers counted from 0, a lone CR not counted, unknown kinds
     /// skipped, empty lines counted, a `mutant` line read without its
@@ -211,6 +261,12 @@ struct ResultsFilePBT {
             }
             if Self.skipsMistypedToolchain(file.draft, expected: expected) {
                 tally.fire(Self.mistypedToolchainSkipped)
+            }
+            let skipped = Self.mistypedFlags.filter { flag, _ in
+                Self.skipsMistyped(flag, in: file.draft, expected: expected)
+            }
+            for (_, label) in skipped {
+                tally.fire(label)
             }
             let read = Read { () throws(MutationFailure) in try MutationResultsFile.read(file.data) }
             if Self.checkSkipped(expected.unreadable, results: Self.results(of: read)) == false {

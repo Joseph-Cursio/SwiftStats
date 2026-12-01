@@ -13,10 +13,11 @@
 //  by its own body hash. Every body with that text is laid out alike, so
 //  the property holds whichever side's body lines the matcher reads
 //  (B19, decision U7, open). Its check, its classes, the property, its
-//  examples (a one-line body over three lines, a two-statement body, a
-//  private function's body over two lines, twins on each side, and a
-//  decoy beside a one-line rename), and meta-tests that feed planted
-//  defects' records to the matcher and its result to the check.
+//  examples (a one-line body over three lines, a two-statement body, and
+//  twins on each side), and meta-tests that feed planted defects' records
+//  to the matcher and its result to the check. A private function's body
+//  over two lines and a decoy beside a one-line rename are in
+//  `FunctionIdentityExampleTests`.
 //
 
 import Foundation
@@ -281,20 +282,6 @@ extension FunctionIdentityPBT {
         #expect(result.matches.map(\.method).sorted { $0.rawValue < $1.rawValue } == [.bodyHash, .key, .key])
     }
 
-    @Test("a renamed private function whose one statement spans two lines, inline, is paired by its body hash")
-    func inlineStatementOverTwoLinesPaired() throws {
-        let rename = RenameCase(
-            picks: [2], layout: .inline, place: .privateFile, bystanders: 0, twin: .absent, twinKind: .function
-        )
-        let old = try Self.renameRecords(rename.oldSource)
-        let new = try Self.renameRecords(rename.newSource)
-        let result = FamilyMatcher.match(old: Self.families(of: old), new: Self.families(of: new))
-
-        #expect(Self.checkRename(rename, old: old, new: new, result: result))
-        #expect(rename.isMultiLine)
-        #expect(result.matches.first?.new.id == "Lib::func renamed() @ \(ParsedFileHarness.defaultPath)")
-    }
-
     @Test(
         "a twin with the renamed function's body pairs it only when kept by key or of another kind",
         arguments: Self.twinPlacements
@@ -308,33 +295,6 @@ extension FunctionIdentityPBT {
         let byHash = result.matches.filter { $0.method == .bodyHash }.map { "\($0.old.id) -> \($0.new.id)" }
         #expect(byHash.sorted() == pairs.sorted())
         #expect(Self.twin(in: rename.twin == .added ? new : old)?.bodyLines == 2)
-    }
-
-    @Test("a decoy renamed beside a one-line rename pairs by its own body, and leaves the rename removed and added")
-    func decoyPairsAlone() throws {
-        let rename = RenameCase(
-            picks: [0],
-            layout: .inline,
-            place: .member,
-            bystanders: 1,
-            twin: .absent,
-            twinKind: .function,
-            decoy: true
-        )
-        let old = try Self.renameRecords(rename.oldSource)
-        let new = try Self.renameRecords(rename.newSource)
-        let result = FamilyMatcher.match(old: Self.families(of: old), new: Self.families(of: new))
-        let blind = { (records: [FunctionRecord]) in
-            Self.families(of: records.map { Self.copy(of: $0, bodyHash: "", range: $0.range) })
-        }
-        let planted = FamilyMatcher.match(old: blind(old), new: blind(new))
-
-        #expect(Self.checkRename(rename, old: old, new: new, result: result))
-        #expect(result.matches.filter { $0.method == .bodyHash }.map(\.new.id) == ["Lib::func latter()"])
-        #expect(result.removed.map(\.id) == ["Lib::Holder::func original()"])
-        PlantedDefect.expectDetected("every body hash the same", sourceLocation: #_sourceLocation) {
-            Self.checkRename(rename, old: old, new: new, result: planted)
-        }
     }
 
     @Test("a planted defect's records, seen by a matcher blind to kinds, fail P4.12's law")

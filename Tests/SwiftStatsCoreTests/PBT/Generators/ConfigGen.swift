@@ -14,7 +14,7 @@
 //  `workers` and `timeout` or no value, and anything as another
 //  collector's `options`; half the `collectors` sections drawn are focused
 //  on coverage and swiftmutator, both always there with `arguments` and
-//  `options`, and `workers` a base-60 number past one digit). The key
+//  `options`, and `workers` a base-60 number of one or two digits). The key
 //  names are written here from PRD §10.1, not taken from the reader's own
 //  lists, so a key the reader forgets is a valid configuration refused.
 //  Values come from short lists holding the edges (`1d`, the longest
@@ -71,6 +71,19 @@ enum ConfigGen {
     /// Base-60 `workers` whose first place has two digits (630), which a
     /// focused `collectors` section gives swiftmutator.
     static let wideBaseSixty = ["10:30", "1_0:30"]
+    /// A base-60 `workers` whose first place has one digit (90): the input
+    /// on which a reader that dropped a base-60 number's first digit
+    /// refuses a valid configuration (SwiftMutator, `MutationOptions`
+    /// 90:93), since it leaves no first place.
+    static let narrowBaseSixty = "1:30"
+    /// The base-60 `workers` a focused `collectors` section gives
+    /// swiftmutator, one picked: the one with a one-digit first place,
+    /// listed twice so it comes half the time, and those with two. Listed
+    /// once, a valid configuration with it came in 17 of the meta-test's
+    /// 1,000 texts, which P11.1's runs (560 then) miss about 7 * 10^-5 of
+    /// the time; listed twice, it comes in 22 and the two-digit ones in 33
+    /// (`ConfigGenTests`), and `ConfigurationPBT.anyRuns` covers both.
+    static let focusedBaseSixty = [narrowBaseSixty, narrowBaseSixty] + wideBaseSixty
     /// swiftmutator's `timeout`, in seconds.
     static let timeouts = ["30", "0.25", "86400", "1:30"]
     /// Other collectors' `options`, accepted with a warning whatever they
@@ -232,13 +245,13 @@ enum ConfigGen {
     /// `collectors` focused on the readers of `arguments` and `options`:
     /// coverage's and swiftmutator's entries mappings, each with
     /// `arguments` (no value half the time) and `options` (swiftmutator's
-    /// no value half the time, else `workers` from `wideBaseSixty`), among
+    /// no value half the time, else `workers` from `focusedBaseSixty`), among
     /// the other entries drawn, in a rotated order.
     static let focusedCollectorsMember = zip(
         collectorsMember,
         collectorDecision,
         collectorDecision,
-        Pick.element(of: wideBaseSixty),
+        Pick.element(of: focusedBaseSixty),
         Gen<Int>.value(in: 0...choiceSpread)
     )
     .map { drawn, coverageDecision, mutatorDecision, workers, rotation -> YAMLDraft.Member in

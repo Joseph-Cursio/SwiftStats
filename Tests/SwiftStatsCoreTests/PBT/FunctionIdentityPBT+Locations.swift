@@ -3,12 +3,12 @@
 //  SwiftStatsCoreTests
 //
 //  P4.7's examples of the longest suffixes and of keys naming their file:
-//  four roots in one file whose second round of renames gives four
-//  `:number` groups after the file part, whose matching forms drop them
-//  all (`RecordGen` draws such a case too rarely for the property to
-//  meet it), and a meta-test that feeds P4.7's check a resolution in
-//  which a child was renamed before its parent, so its key names the
-//  file twice.
+//  four roots in one file whose second round of renames gives the file
+//  part and three `:number` groups after it, four location groups, whose
+//  matching forms drop them all (P4.7 draws such a case through
+//  `RecordGen`'s crowd and requires it; this pins its smallest shape),
+//  and a meta-test that feeds P4.7's check a resolution in which a child
+//  was renamed before its parent, so its key names the file twice.
 //
 
 @testable import SwiftStatsCore

@@ -56,7 +56,8 @@ enum AnchorGen {
     static let multiByteEnd = "a token ending in a multi-byte scalar"
     /// What they count when a line starts with an operator continuing the
     /// statement before it, which a point at the end of the line before is
-    /// anchored on when anchored forward.
+    /// anchored on when anchored forward (P6.5 requires it at its 100 runs;
+    /// at 20 it fell short of design D14).
     static let leadingOperator = "an operator starting a line"
     /// What they count when a block comment lies between two tokens.
     static let commentGap = "a comment between two tokens"
@@ -71,7 +72,8 @@ enum AnchorGen {
     /// What they count when a line holds no token.
     static let triviaLine = "a blank or comment line"
     /// What they count when a snippet has three lines or more, so the
-    /// mixed layout with a break at the end has each of its breaks.
+    /// mixed layout with a break at the end has each of its breaks (P6.5
+    /// requires it at its 100 runs; at 20 it fell short of design D14).
     static let everyBreak = "three lines or more"
     /// The lines a snippet needs for `everyBreak`: one per break of the
     /// mixed layout.
