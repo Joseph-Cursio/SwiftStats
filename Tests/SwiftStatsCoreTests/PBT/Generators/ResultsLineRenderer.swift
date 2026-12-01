@@ -88,6 +88,16 @@ enum ResultsLineRenderer {
     /// header, which only a header's is read.
     static let strayFormatVersion = 9
 
+    /// The optional keys a `mutant` line holds whose type the reader
+    /// checks; `optionalKeys(of:)` gives them for a `mutant` line.
+    static let mutantOptionalKeys = [
+        "exitStatus", "durationSeconds", "killedBy", "failedTestCount", "fileSHA256", "rerun",
+        "leftOutWithOthers", "activated"
+    ]
+    /// A `mutant` line's two optional flags: whether it was left out of
+    /// the build with others, and whether its block ran.
+    static let mutantFlagKeys: Set = ["leftOutWithOthers", "activated"]
+
     /// The keys a line of each kind must hold, each with a value of the
     /// type the reader decodes; `kind` first.
     static func requiredKeys(of draft: ResultsLineDraft) -> [String] {
@@ -134,10 +144,7 @@ enum ResultsLineRenderer {
         case .header:
             ["timeoutSeconds", "mutantsDropped"]
         case .mutant:
-            [
-                "exitStatus", "durationSeconds", "killedBy", "failedTestCount", "fileSHA256", "rerun",
-                "leftOutWithOthers", "activated"
-            ]
+            mutantOptionalKeys
         case .end:
             ["detail"]
         case .stopped:

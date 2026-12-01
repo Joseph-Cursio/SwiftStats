@@ -58,14 +58,14 @@ extension ResultsFileGen {
     }
 
     /// A file and the same file with a line that never reads appended.
-    static let appended = zip(file, Gen<Int>.value(in: ResultsLineRenderer.garbage.indices))
+    static let appended = zip(changedFile, Gen<Int>.value(in: ResultsLineRenderer.garbage.indices))
         .map { file, garbage in
             Appended(file: file, appended: GeneratedResultsFile(draft: appending(garbage, to: file.draft)))
         }
 
     /// A file and the same file with its runs of `mutant` lines interleaved
     /// by drawn picks.
-    static let reordered = zip(file, Gen<Int>.value(in: 0...largestPick).array(of: lineCount))
+    static let reordered = zip(changedFile, Gen<Int>.value(in: 0...largestPick).array(of: lineCount))
         .map { file, picks in
             let lines = interleaved(file.draft.lines, keys: file.draft.keys, picks: picks)
             return Reordered(file: file, reordered: GeneratedResultsFile(draft: file.draft.replacing(lines: lines)))

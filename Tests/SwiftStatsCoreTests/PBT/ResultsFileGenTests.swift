@@ -9,11 +9,12 @@ import Testing
 /// `stopped` line; lines skipped and not counted; a lone CR; a key tested
 /// twice, retired, retired then tested again; a not-covered mutant added;
 /// a line of a session no header started; a `projectDelta` read and not
-/// read; CRLF and no final break; each flaw), a thousand of P3.6's files
-/// reach each refusal, and a thousand of P3.7's inputs read as results and
-/// move a line. The counts hold under this engine's generator code and this
-/// standard library; a change to either, or to a weight or list in
-/// `ResultsFileGen`, redraws them.
+/// read; a `mutant` line skipped only for a mistyped `leftOutWithOthers`
+/// or `activated`; CRLF and no final break; each flaw), a thousand of
+/// P3.6's files reach each refusal, and a thousand of P3.7's inputs read
+/// as results and move a line. The counts hold under this engine's
+/// generator code and this standard library; a change to either, or to a
+/// weight or list in `ResultsFileGen`, redraws them.
 @Suite("Results file generator")
 struct ResultsFileGenTests {
     /// The draws each meta-test makes.
@@ -38,7 +39,13 @@ struct ResultsFileGenTests {
         labels += ResultsFilePBT.mutantLabels(of: draft, expected: expected)
             .filter { $0 != ResultsFilePBT.readsAsResults }
         labels += lineLabels(of: draft, expected: expected)
-        return [
+        let flagClasses: [(Bool, String)] = ResultsFilePBT.mistypedFlags.map { flag, _ in
+            (
+                ResultsFilePBT.skipsMistyped(flag, in: draft, expected: expected),
+                "a mutant line skipped only for a mistyped \(flag)"
+            )
+        }
+        let fileClasses: [(Bool, String)] = [
             (expected.unreadable.isEmpty == false, "a line skipped"),
             (expected.labels.contains(.notCounted), "a line not counted"),
             (draft.crlf, "CRLF"),
@@ -49,8 +56,7 @@ struct ResultsFileGenTests {
                 "a header with a mistyped toolchain skipped"
             )
         ]
-        .filter(\.0)
-        .map(\.1) + Array(Set(labels)).sorted()
+        return (fileClasses + flagClasses).filter(\.0).map(\.1) + Array(Set(labels)).sorted()
     }
 
     /// The classes of the lines of `draft`, read by the model as `expected`.
@@ -149,32 +155,34 @@ struct ResultsFileGenTests {
         let counts = try Self.counts(ResultsFileGen.file, labels: Self.labels(of:))
 
         #expect(counts == [
-            "CRLF": 140,
-            "a delta read": 54,
-            "a flawed delta": 47,
-            "a header with a mistyped toolchain skipped": 62,
-            "a key retired then tested again": 61,
-            "a key tested twice": 92,
-            "a line flawed: absent": 36,
-            "a line flawed: cut": 42,
-            "a line flawed: mistyped": 53,
-            "a line flawed: nestedMistyped": 149,
-            "a line flawed: null": 45,
-            "a line flawed: optionalMistyped": 56,
+            "CRLF": 155,
+            "a delta read": 49,
+            "a flawed delta": 51,
+            "a header with a mistyped toolchain skipped": 65,
+            "a key retired then tested again": 65,
+            "a key tested twice": 72,
+            "a line flawed: absent": 42,
+            "a line flawed: cut": 49,
+            "a line flawed: mistyped": 41,
+            "a line flawed: nestedMistyped": 140,
+            "a line flawed: null": 36,
+            "a line flawed: optionalMistyped": 192,
             "a line flawed: optionalNull": 43,
-            "a line flawed: unknownKey": 49,
-            "a line not counted": 161,
-            "a line skipped": 488,
-            "a lone CR skipped": 47,
-            "a mutant line of a session no header started": 283,
-            "a not-covered mutant added": 317,
-            "a tested key retired": 64,
-            "a whole delta not read": 97,
-            "an end line whose only fault is its reason": 44,
-            "no final break": 92,
-            "outcome: refused: no header": 196,
-            "outcome: results": 574,
-            "outcome: stopped": 230
+            "a line flawed: unknownKey": 37,
+            "a line not counted": 174,
+            "a line skipped": 493,
+            "a lone CR skipped": 63,
+            "a mutant line of a session no header started": 261,
+            "a mutant line skipped only for a mistyped activated": 48,
+            "a mutant line skipped only for a mistyped leftOutWithOthers": 56,
+            "a not-covered mutant added": 319,
+            "a tested key retired": 69,
+            "a whole delta not read": 106,
+            "an end line whose only fault is its reason": 36,
+            "no final break": 84,
+            "outcome: refused: no header": 197,
+            "outcome: results": 556,
+            "outcome: stopped": 247
         ])
     }
 
