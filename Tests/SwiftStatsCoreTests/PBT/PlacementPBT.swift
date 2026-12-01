@@ -29,16 +29,18 @@ struct PlacementPBT {
     /// up to 54 records, twice, one to four milliseconds a run in a debug
     /// build (measured at step 22: 50 runs take 0.06 to 0.19 s), and the
     /// plan's time budget is shared. The rarest class any of them requires, a
-    /// line of top-level code's range off its statements, fires in 246 of
+    /// line of top-level code's range off its statements, fires in 244 of
     /// `PlacementGenTests`'s 1,000 cases, so 50 runs miss it with chance
-    /// `(1 - 0.246)^50`, about 7 * 10^-7 (design D14); the next rarest,
-    /// records sharing an end, fires in 256 (about 4 * 10^-7), then types
-    /// sharing a start that hold a position no record holds, in 266 (about
-    /// 2 * 10^-7), and every other class P6.1, P6.2 or P6.4 requires in 473
+    /// `(1 - 0.244)^50`, about 8 * 10^-7 (design D14); the next rarest,
+    /// records sharing an end, fires in 245 (about 8 * 10^-7), then types
+    /// sharing a start that hold a position no record holds, in 269 (about
+    /// 2 * 10^-7), then a longer record sharing a start keyed after the
+    /// least key of the shorter's range, which P6.2 requires, in 278 (about
+    /// 8 * 10^-8), and every other class P6.1, P6.2 or P6.4 requires in 471
     /// or more. Of P6.3's end classes, counted in 400 cases by
     /// `PlacementGenTests`, the rarest, an end past the type its span goes
-    /// to, fires in 298 (50 runs miss it with chance about 2 * 10^-30), and
-    /// the others in 389 or more.
+    /// to, fires in 306 (50 runs miss it with chance about 4 * 10^-32), and
+    /// the others in 385 or more.
     static let placeRuns = 50
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
@@ -80,9 +82,9 @@ struct PlacementPBT {
         drafts: [plainRoot],
         testRoots: 0,
         twins: [
-            TwinDraft(record: 0, shape: .equalAfter, isTest: false),
-            TwinDraft(record: 0, shape: .equalBefore, isTest: false),
-            TwinDraft(record: 0, shape: .shorter, isTest: false)
+            TwinDraft(record: 0, shape: .equalAfter, isTest: false, keysAgree: false),
+            TwinDraft(record: 0, shape: .equalBefore, isTest: false, keysAgree: false),
+            TwinDraft(record: 0, shape: .shorter, isTest: false, keysAgree: false)
         ],
         types: [TypeDraft(root: 0, shape: .twinBefore), TypeDraft(root: 0, shape: .twinAfter)],
         topLevelFile: 0,
@@ -116,8 +118,8 @@ struct PlacementPBT {
         drafts: [nestedRoot, plainRoot],
         testRoots: 0b1,
         twins: [
-            TwinDraft(record: 1, shape: .longer, isTest: false),
-            TwinDraft(record: 4, shape: .equalBefore, isTest: true)
+            TwinDraft(record: 1, shape: .longer, isTest: false, keysAgree: false),
+            TwinDraft(record: 4, shape: .equalBefore, isTest: true, keysAgree: false)
         ],
         types: [TypeDraft(root: 0, shape: .around)],
         topLevelFile: 0,

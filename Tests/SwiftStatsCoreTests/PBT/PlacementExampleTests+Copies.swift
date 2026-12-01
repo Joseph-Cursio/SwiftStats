@@ -27,7 +27,7 @@ extension PlacementExampleTests {
             PlacementCase(draft: PlacementDraft(
                 drafts: [PlacementPBT.plainRoot],
                 testRoots: 0,
-                twins: shapes.map { TwinDraft(record: 0, shape: $0, isTest: false) },
+                twins: shapes.map { TwinDraft(record: 0, shape: $0, isTest: false, keysAgree: false) },
                 types: [],
                 topLevelFile: 0,
                 statements: 0

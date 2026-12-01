@@ -42,7 +42,7 @@ extension PlacementPBT {
     static let endTwinCase = PlacementCase(draft: PlacementDraft(
         drafts: [plainRoot],
         testRoots: 0,
-        twins: [TwinDraft(record: 0, shape: .endTwin, isTest: false)],
+        twins: [TwinDraft(record: 0, shape: .endTwin, isTest: false, keysAgree: false)],
         types: [],
         topLevelFile: 0,
         statements: 0

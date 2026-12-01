@@ -56,8 +56,8 @@ extension PlacementPBT {
         drafts: [plainRoot],
         testRoots: 0,
         twins: [
-            TwinDraft(record: 0, shape: .equalAfter, isTest: false),
-            TwinDraft(record: 0, shape: .equalBefore, isTest: false)
+            TwinDraft(record: 0, shape: .equalAfter, isTest: false, keysAgree: false),
+            TwinDraft(record: 0, shape: .equalBefore, isTest: false, keysAgree: false)
         ],
         types: [TypeDraft(root: 0, shape: .twinBefore), TypeDraft(root: 0, shape: .twinAfter)],
         topLevelFile: 0,
@@ -72,7 +72,8 @@ extension PlacementPBT {
     static let tieSwapped = "records or types of one range listed in the other order"
     /// The classes P6.2 requires to fire at least once.
     static let orderAntecedents = [
-        RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, RecordGen.endTie, reordered, tieSwapped
+        RecordGen.recordTie, RecordGen.typeTie, RecordGen.startTie, RecordGen.endTie, RecordGen.longerKeyedAfter,
+        reordered, tieSwapped
     ]
 
     /// The subjects over `records` and `types`, listed so, with `input`'s
@@ -220,7 +221,9 @@ extension PlacementPBT {
     /// tie-break reversed, each in 20 of 20 (review), and `FindingMapper`'s
     /// end tie-break reversed, in 20 of 20 (review), and `CloneMapper`'s
     /// start tie-break skipped and its mapping dropped, each in 20 of 20
-    /// (SwiftMutator, review); the first listed innermost record, the
+    /// (SwiftMutator, review), and its end tie-break moving to any other
+    /// end (154:38), in 20 of 20 (hardening PR; 11 of 20 before a twin's
+    /// key could agree with its end); the first listed innermost record, the
     /// longer of two records sharing a start, and the outermost holder as
     /// a copy's containing record (meta-tests).
     /// The order law is metamorphic; attachments and `containing` are

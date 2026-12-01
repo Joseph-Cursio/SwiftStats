@@ -101,6 +101,35 @@ struct PlacementGenTests {
         #expect(Self.problems(of: PlacementPBT.endTwinCase).isEmpty)
     }
 
+    @Test("""
+        a longer or shorter twin whose key agrees with its end sorts on its end's side, and a case holds a longer \
+        record keyed after the shorter's least key only when its key order says so
+        """)
+    func agreeingTwins() {
+        let input = PlacementCase(draft: PlacementDraft(
+            drafts: [PlacementPBT.plainRoot],
+            testRoots: 0,
+            twins: [
+                TwinDraft(record: 0, shape: .longer, isTest: false, keysAgree: true),
+                TwinDraft(record: 0, shape: .shorter, isTest: false, keysAgree: true)
+            ],
+            types: [],
+            topLevelFile: 0,
+            statements: 0
+        ))
+        let holdsLongerKeyedAfter = { (input: PlacementCase) in
+            RecordGen.placementLabels(of: input).contains(RecordGen.longerKeyedAfter)
+        }
+
+        #expect(input.records.map { "\($0.key) \(PlacementCase.text(of: $0.range))" } == [
+            "Lib::func run() [0] 2:1-2:13", "Lib::~0 func run() [0] 2:1-2:14", "Lib::!1 func run() [0] 2:1-2:2"
+        ])
+        #expect(Self.problems(of: input).isEmpty)
+        #expect(holdsLongerKeyedAfter(input))
+        #expect(holdsLongerKeyedAfter(PlacementPBT.tiedCase) == false)
+        #expect(holdsLongerKeyedAfter(PlacementPBT.testCase) == false)
+    }
+
     @Test("every draw is valid: unique keys, statement lines between roots, types around roots, twins at an edge")
     func structure() throws {
         var random = Xoshiro(seed: (5, 6, 7, 8))
@@ -139,10 +168,10 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.earlierLineEnd: 389,
+            PlacementPBT.earlierLineEnd: 385,
             PlacementPBT.laterLineEnd: 400,
             PlacementPBT.pastEnd: 400,
-            PlacementPBT.typePastEnd: 298,
+            PlacementPBT.typePastEnd: 306,
             PlacementPBT.withinEnd: 400
         ])
     }
@@ -158,18 +187,19 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.reordered: 984,
-            PlacementPBT.tieSwapped: 512,
-            RecordGen.endTie: 256,
+            PlacementPBT.reordered: 986,
+            PlacementPBT.tieSwapped: 501,
+            RecordGen.endTie: 245,
             RecordGen.fileOnly: 1_000,
-            RecordGen.offStatement: 246,
-            RecordGen.recordTie: 473,
-            RecordGen.startTie: 492,
-            RecordGen.statementLine: 533,
-            RecordGen.testHolder: 920,
-            RecordGen.typeOnly: 734,
-            RecordGen.typeStartTie: 266,
-            RecordGen.typeTie: 506
+            RecordGen.longerKeyedAfter: 278,
+            RecordGen.offStatement: 244,
+            RecordGen.recordTie: 493,
+            RecordGen.startTie: 471,
+            RecordGen.statementLine: 531,
+            RecordGen.testHolder: 905,
+            RecordGen.typeOnly: 742,
+            RecordGen.typeStartTie: 269,
+            RecordGen.typeTie: 538
         ])
     }
 }
