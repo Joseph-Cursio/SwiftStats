@@ -7,7 +7,8 @@ import Testing
 /// Records or types of one range resolve by the least key or name, as
 /// `PositionPlacement` resolves them, so the order the scan lists them in
 /// changes nothing (design B26). A type is named by `TypeOwner`, a local
-/// one never with its file.
+/// one never with its file. Top-level code holds only its own statement
+/// lines: a type declared between them takes its lines.
 @Suite("Finding mapper")
 struct FindingMapperTests {
     /// The file every record and type lies in.
@@ -15,10 +16,15 @@ struct FindingMapperTests {
 
     /// A production function record of `file` keyed `key`, over `range`.
     static func record(_ key: String, range: SourceSpan) -> FunctionRecord {
+        record(key, range: range, kind: .function)
+    }
+
+    /// A production record of `file` of `kind` keyed `key`, over `range`.
+    static func record(_ key: String, range: SourceSpan, kind: FunctionKind) -> FunctionRecord {
         FunctionRecord(
             key: key,
             module: "Lib",
-            kind: .function,
+            kind: kind,
             name: "twin",
             accessorKind: nil,
             file: file,
@@ -87,6 +93,28 @@ struct FindingMapperTests {
             #expect(inType.attachedTo == .type)
             #expect(inType.owner == "Lib::Alpha")
         }
+    }
+
+    @Test("""
+        a place in a type declared between top-level statements attaches to the type; a place on a statement line \
+        attaches to the top-level code
+        """)
+    func typeAmongTopLevelCode() {
+        let mapper = FindingMapper(
+            records: [Self.record("Lib::<top-level code>", range: Self.span((1, 1), (9, 10)), kind: .topLevelCode)],
+            types: [Self.type("Shape", range: Self.span((4, 1), (6, 2)))],
+            files: [Self.file],
+            topLevelLines: [Self.file: [1, 2, 8, 9]],
+            fileScopedTypes: [:]
+        )
+
+        let inType = mapper.location(for: RawFinding.Place(file: Self.file, line: 5, column: 5))
+        let onStatement = mapper.location(for: RawFinding.Place(file: Self.file, line: 2, column: 1))
+
+        #expect(inType.attachedTo == .type)
+        #expect(inType.owner == "Lib::Shape")
+        #expect(onStatement.attachedTo == .function)
+        #expect(onStatement.owner == "Lib::<top-level code>")
     }
 
     @Test("""
