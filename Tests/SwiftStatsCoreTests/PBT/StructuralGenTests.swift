@@ -12,13 +12,23 @@ import Testing
 /// `BlankLinesGen`, `CommaEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Structural edit generators")
 struct StructuralGenTests {
-    /// The blank lines cases `blankLinesClasses` draws. Fewer than D14's
-    /// thousand: each draw parses its file and collects it, and a
-    /// meta-test stays under 1 s. Exact counts don't need a larger sample.
-    static let blankLineDraws = 100
-    /// The comma cases `commaClasses` draws. Fewer than D14's thousand:
-    /// each draw parses its file twice and collects it once, and a
-    /// meta-test stays under 1 s. Exact counts don't need a larger sample.
+    /// The blank lines cases `blankLinesClasses` draws: fewer than design D14's
+    /// thousand, which took 3.1 s serially (load average 4.5 to 3.4), since
+    /// each draw parses its file twice and collects it once. Run alone, which
+    /// pays the fixture corpus's one-time load (about 0.25 s), a hundred and
+    /// forty-five take 0.888 s and a hundred and fifty 0.901 s, at the line
+    /// (medians of seven runs each, load average 2.7 to 4.9), so this is the
+    /// largest multiple of five whose median is within 0.9 s, which leaves a
+    /// tenth of a generator meta-test's 1 s for load and noise.
+    static let blankLineDraws = 145
+    /// The comma cases `commaClasses` draws: fewer than design D14's thousand,
+    /// which took 6.4 s serially (load average 4.5 to 3.4), since each draw
+    /// parses its file at least three times and collects it once. Run alone,
+    /// which pays the fixture corpus's one-time load (about 0.25 s), a hundred
+    /// take 0.885 s and a hundred and five 0.905 s (medians of nine and two
+    /// runs, load average 2.2 to 4.6), so this is the largest multiple of five
+    /// whose median is within 0.9 s, which leaves a tenth of a generator
+    /// meta-test's 1 s for load and noise.
     static let commaDraws = 100
 
     /// A file with each kind of closer, after a list, an opener and a
@@ -64,7 +74,7 @@ struct StructuralGenTests {
 
     /// No case is refused: the fixtures hold no multi-line string
     /// literal, so P4.2's examples carry that class.
-    @Test("a hundred blank lines cases reach each class of P4.2 an exact number of times")
+    @Test("a hundred and forty-five blank lines cases reach each class of P4.2 an exact number of times")
     func blankLinesClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -84,14 +94,14 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 19,
-            "a record ending right above the blank lines": 20,
-            "a record left in place": 51,
-            "a record moved down": 54,
-            "a record stretched": 24,
-            "a top-level statement moved down": 19,
-            "blank lines above a marked line 1": 25,
-            "blank lines kept": 100
+            "a file with top-level statements": 33,
+            "a record ending right above the blank lines": 29,
+            "a record left in place": 75,
+            "a record moved down": 83,
+            "a record stretched": 38,
+            "a top-level statement moved down": 33,
+            "blank lines above a marked line 1": 39,
+            "blank lines kept": 145
         ])
     }
 

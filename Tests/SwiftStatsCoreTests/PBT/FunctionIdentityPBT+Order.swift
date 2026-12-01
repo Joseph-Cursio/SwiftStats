@@ -22,18 +22,18 @@ import Testing
 /// P4.10: a target's files collected in any order.
 extension FunctionIdentityPBT {
     /// What P4.10's tally counts when resolving gave a warning, so some
-    /// key collided: in 22 of `DeclarationGenTests`'s 60 cases, too rare
-    /// to require in a run of 25 (design D14 would need 31 runs at 0.37),
+    /// key collided: in 24 of `DeclarationGenTests`'s 80 cases, too rare
+    /// to require in a run of 25 (design D14 would need 39 runs at 0.3),
     /// so it is counted and printed only. `TargetOrderGen.reordered`, the
-    /// premise, in 32 of 60, is required (`(1 - 0.53)^25`, about
-    /// 5 * 10^-9), and so is `TargetOrderGen.copied`, in 31 of 60
-    /// (`(1 - 0.52)^25`, about 10^-8): a copy collected in path order
+    /// premise, in 43 of 80, is required (`(1 - 0.54)^25`, about
+    /// 4 * 10^-9), and so is `TargetOrderGen.copied`, in 37 of 80
+    /// (`(1 - 0.46)^25`, about 2 * 10^-7): a copy collected in path order
     /// checks no order.
     static let collided = "keys collided"
     /// What it counts when the drawn order isn't path order and keys
     /// collided, so the order the resolver meets colliding records in
-    /// changed: in 17 of the 60, counted and printed only (design D14
-    /// would need 42 runs at 0.28).
+    /// changed: in 19 of the 80, counted and printed only (design D14
+    /// would need 51 runs at 0.24).
     static let reorderedCollided = "out of path order with keys colliding"
 
     /// The targets of the fixture corpus.

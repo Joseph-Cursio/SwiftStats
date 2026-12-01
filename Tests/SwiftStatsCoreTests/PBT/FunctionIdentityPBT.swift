@@ -60,23 +60,23 @@ struct FunctionIdentityPBT {
     /// load about 5), up from 0.14 to 0.19 s.
     static let corpusRuns = 25
     /// What P4.1's tally counts when the reparse kept an edit of a file
-    /// that has records, the antecedent P4.1 needs: it fires in 90 of
-    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.9)^25`, about
+    /// that has records, the antecedent P4.1 needs: it fires in 72 of
+    /// `IdentityGenTests`'s 80 cases (design D14: `(1 - 0.9)^25`, about
     /// 10^-25, is the chance a run of 25 misses it). P4.1 also needs
     /// an edit kept inside a key part (`TriviaEditGen.keptInKey`), for its
-    /// key clause: 46 of the 100 (`(1 - 0.46)^25`, about 2 * 10^-7). One
-    /// inside an `#if` condition or extension header comes in 18, too
-    /// rare to require in 25 runs (D14 would need 70), so it is counted
+    /// key clause: 37 of the 80 (`(1 - 0.46)^25`, about 2 * 10^-7). One
+    /// inside an `#if` condition or extension header comes in 16, too
+    /// rare to require in 25 runs (D14 would need 62), so it is counted
     /// and printed only, and `keyPartsKeepIdentity` carries it.
     static let keptWithRecords = "an edit kept in a file with records"
     /// What P4.1's tally counts when a kept edit changes the byte right
     /// after a record's range ends (a CR LF line end, a line comment, or
     /// trivia before the next token there), read from the edits and the
     /// original file's records: only then can the range clause see a range
-    /// that ends a byte late. It fires in 37 of `IdentityGenTests`'s 100
+    /// that ends a byte late. It fires in 27 of `IdentityGenTests`'s 80
     /// cases (363 of 1,000 from another seed, each agreeing with the bytes
     /// read after collecting, checked once in the hardening PR): design
-    /// D14 would need 30 runs at 0.37 (`(1 - 0.37)^25`, about 10^-5, is
+    /// D14 would need 34 runs at 0.34 (`(1 - 0.34)^25`, about 3 * 10^-5, is
     /// the chance a run of 25 misses it), so it is counted and printed
     /// only, and the meta-test's ranges ending a byte late carry it.
     static let keptBesideEnd = "an edit kept beside a range's end"

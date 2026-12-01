@@ -15,17 +15,21 @@ import Testing
 /// inside a file's key parts are found, an aimed edit lands among them
 /// and falls back to every token in a file without them, and a few
 /// fixture files have a header token; and
-/// from a fixed seed, a hundred and fifty cases reach each class an exact
-/// number of times. The counts hold under this engine's generator code,
-/// this standard library and these fixtures; a change to any of them, or
-/// to a list or range in `TriviaEditGen`, redraws them.
+/// from a fixed seed, a hundred and seventy-five cases reach each class
+/// an exact number of times. The counts hold under this engine's
+/// generator code, this standard library and these fixtures; a change to
+/// any of them, or to a list or range in `TriviaEditGen`, redraws them.
 @Suite("Trivia edit generator")
 struct TriviaEditGenTests {
-    /// The cases the meta-test draws. Fewer than D14's thousand: each case
-    /// reparses its file at least once (2.2 ms a case, and 0.22 s to read
-    /// and parse the corpus first, measured at step 18), and a meta-test
-    /// stays under 1 s. Exact counts don't need a larger sample.
-    static let draws = 150
+    /// The cases the meta-test draws: fewer than design D14's thousand, which
+    /// took 3.6 s serially (load average 4.5 to 3.4), since each case reparses
+    /// its file at least once. Run alone, which pays the fixture corpus's
+    /// one-time load (about 0.25 s), a hundred and seventy-five take 0.885 s
+    /// and a hundred and eighty 0.919 s (medians of seven and two runs,
+    /// load average 2.4 to 4.5), so this is the largest multiple of five whose
+    /// median is within 0.9 s, which leaves a tenth of a generator meta-test's
+    /// 1 s for load and noise.
+    static let draws = 175
     /// The attempts allowed per draw: nothing rejects a value.
     static let attempts = 1
     /// The fixed seed the meta-test draws from.
@@ -237,7 +241,7 @@ struct TriviaEditGenTests {
         #expect(TriviaEditGen.rotated(edits, by: TriviaEditGen.kinds.count) == edits)
     }
 
-    @Test("a hundred and fifty cases reach each class an exact number of times")
+    @Test("a hundred and seventy-five cases reach each class an exact number of times")
     func caseClasses() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
@@ -252,20 +256,20 @@ struct TriviaEditGenTests {
         #expect(counts == [
             "a file starting with a byte order mark": 2,
             "a line break refused": 2,
-            "an edit kept inside a key part": 67,
-            "an edit kept inside an #if condition or extension header": 28,
-            "an edit refused": 15,
+            "an edit kept inside a key part": 77,
+            "an edit kept inside an #if condition or extension header": 34,
+            "an edit refused": 17,
             "every edit refused": 3,
-            "kept: blankLines": 36,
-            "kept: blockComment": 39,
-            "kept: byteOrderMark": 42,
-            "kept: crlfFile": 40,
-            "kept: crlfLines": 39,
-            "kept: indent": 45,
-            "kept: lineBreak": 24,
-            "kept: lineComment": 38,
-            "kept: spaces": 48,
-            "kept: tabs": 31
+            "kept: blankLines": 43,
+            "kept: blockComment": 49,
+            "kept: byteOrderMark": 47,
+            "kept: crlfFile": 49,
+            "kept: crlfLines": 44,
+            "kept: indent": 57,
+            "kept: lineBreak": 29,
+            "kept: lineComment": 44,
+            "kept: spaces": 49,
+            "kept: tabs": 40
         ])
     }
 }

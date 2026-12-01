@@ -23,18 +23,18 @@ import Testing
 extension FunctionIdentityPBT {
     /// What P4.9's tally counts when a record lies in the wrapped
     /// declaration, the antecedent P4.9 needs: every case, by the wrap
-    /// rules (all 60 of `DeclarationGenTests`'s).
+    /// rules (all 45 of `DeclarationGenTests`'s).
     static let recordWrapped = "a record wrapped"
     /// What it counts when several records do.
     static let severalWrapped = "several records wrapped"
     /// What it counts when a wrapped record's key holds a file segment, the
     /// antecedent of the condition's place before it: half the draws aim
-    /// at it (`WrapGen.fileScopedDraws`), and it fires in 38 of
-    /// `DeclarationGenTests`'s 60 (design D14: `(1 - 0.63)^25`, about
-    /// 10^-11, is the chance a run of 25 misses it).
+    /// at it (`WrapGen.fileScopedDraws`), and it fires in 30 of
+    /// `DeclarationGenTests`'s 45 (design D14: `(1 - 0.67)^25`, about
+    /// 10^-12, is the chance a run of 25 misses it).
     static let fileScopedWrapped = "a file-scoped key wrapped"
     /// What it counts when a wrapped record's key holds a nested record's
-    /// ` / `: too rare to require (none of `DeclarationGenTests`'s 60 cases),
+    /// ` / `: too rare to require (none of `DeclarationGenTests`'s 45 cases),
     /// and no cheap filter finds such declarations (reading every fixture
     /// file's takes about 0.7 s), so it is counted and printed only; the
     /// examples carry it.

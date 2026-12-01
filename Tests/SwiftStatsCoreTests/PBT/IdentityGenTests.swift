@@ -21,16 +21,25 @@ import Testing
 /// `LiteralEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Identity generators")
 struct IdentityGenTests {
-    /// The literal cases `literalClasses` draws. Fewer than D14's
-    /// thousand: each draw parses its file two or three times and collects
-    /// it once (about 6 ms, measured at step 18), and a meta-test stays
-    /// under 1 s. Exact counts don't need a larger sample.
+    /// The literal cases `literalClasses` draws: fewer than design D14's
+    /// thousand, which took 6.6 s serially (load average 4.5 to 3.4), since
+    /// each draw parses its file two or three times and collects it once. Run
+    /// alone, which pays the fixture corpus's one-time load (about 0.25 s), a
+    /// hundred take 0.896 s and a hundred and five 0.927 s (medians of eleven
+    /// and two runs, load average 2.5 to 5.4), so this is the largest multiple
+    /// of five whose median is within 0.9 s, which leaves a tenth of a
+    /// generator meta-test's 1 s for load and noise.
     static let literalDraws = 100
-    /// The trivia cases `triviaWithRecords` draws. Fewer than D14's
-    /// thousand: each draw parses its file two or three times and collects
-    /// it once (about 4 ms, measured at step 18), and a meta-test stays
-    /// under 1 s. Exact counts don't need a larger sample.
-    static let triviaDraws = 100
+    /// The trivia cases `triviaWithRecords` draws: fewer than design D14's
+    /// thousand, which took 7.0 s serially (load average 4.5 to 3.4), since
+    /// each draw parses its file at least twice and collects it once. Run
+    /// alone, which pays the fixture corpus's one-time load (about 0.25 s),
+    /// eighty take 0.870 s and eighty-five 0.906 s (medians of seven and two
+    /// runs, load average 2.8 to 5.2), so this is the largest multiple of five
+    /// whose median is within 0.9 s, which leaves a tenth of a generator
+    /// meta-test's 1 s for load and noise. The hundred drawn before the
+    /// hardening PR took 0.996 s alone (two runs, load average 2.5 to 2.6).
+    static let triviaDraws = 80
     /// The attempts allowed per draw: a file without an allowed literal is
     /// drawn again, and 39 of the 123 fixture files have none.
     static let attempts = 50
@@ -165,7 +174,7 @@ struct IdentityGenTests {
         ])
     }
 
-    @Test("a hundred trivia cases keep edits with records, in a key and beside a range's end an exact number of times")
+    @Test("eighty trivia cases keep edits with records, in a key and beside a range's end an exact number of times")
     func triviaWithRecords() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
@@ -185,10 +194,10 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept beside a range's end": 37,
-            "an edit kept in a file with records": 90,
-            "an edit kept inside a key part": 46,
-            "an edit kept inside an #if condition or extension header": 18
+            "an edit kept beside a range's end": 27,
+            "an edit kept in a file with records": 72,
+            "an edit kept inside a key part": 37,
+            "an edit kept inside an #if condition or extension header": 16
         ])
     }
 }

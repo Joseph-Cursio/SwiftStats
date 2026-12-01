@@ -14,17 +14,34 @@ import Testing
 /// `AppendGen`, redraws them.
 @Suite("Declaration edit generators")
 struct DeclarationGenTests {
-    /// The wrap cases `wrapClasses` draws: fewer than `IdentityGenTests`'s
-    /// hundred, since a wrap case parses its file four times and collects
-    /// it twice (a hundred took 0.8 to 0.9 s, measured at step 19), and a
-    /// meta-test stays well under 1 s.
-    static let wrapDraws = 60
-    /// The target cases `targetClasses` draws, as few, since a target
-    /// case collects up to sixteen files.
-    static let targetDraws = 60
-    /// The append cases `appendClasses` draws, as few, since an append
-    /// case parses its file four times and collects it twice.
-    static let appendDraws = 60
+    /// The wrap cases `wrapClasses` draws: fewer than design D14's thousand,
+    /// which took 12.2 s serially (load average 4.5 to 3.4), since a wrap case
+    /// parses the original four times and the wrapped copy once and collects
+    /// records twice. Run alone, which pays the fixture corpus's one-time load
+    /// (about 0.25 s), forty-five take 0.878 s and fifty 0.929 s (medians of
+    /// seven and two runs, load average 2.3 to 3.9), so this is the largest
+    /// multiple of five whose median is within 0.9 s, which leaves a tenth of a
+    /// generator meta-test's 1 s for load and noise. The sixty drawn before the
+    /// hardening PR took 1.029 s alone (two runs, load average 2.2 to 2.6).
+    static let wrapDraws = 45
+    /// The target cases `targetClasses` draws: fewer than design D14's
+    /// thousand, which took 6.8 s serially (load average 4.5 to 3.4), since a
+    /// target case parses and collects up to sixteen files. Run alone, which
+    /// pays the fixture corpus's one-time load (about 0.25 s), eighty take
+    /// 0.854 s and eighty-five 0.902 s (medians of five and nine runs,
+    /// load average 2.2 to 5.9), so this is the largest multiple of five whose
+    /// median is within 0.9 s, which leaves a tenth of a generator meta-test's
+    /// 1 s for load and noise.
+    static let targetDraws = 80
+    /// The append cases `appendClasses` draws: fewer than design D14's
+    /// thousand, which took 7.8 s serially (load average 4.5 to 3.4), since an
+    /// append case parses the original three times and the appended copy once
+    /// and collects records once. Run alone, which pays the fixture corpus's
+    /// one-time load (about 0.25 s), seventy-five take 0.893 s and eighty
+    /// 0.936 s (medians of seven and two runs, load average 3.4 to 5.9), so
+    /// this is the largest multiple of five whose median is within 0.9 s, which
+    /// leaves a tenth of a generator meta-test's 1 s for load and noise.
+    static let appendDraws = 75
 
     /// A file with a declaration of each place the wrap rules name.
     static let wrapPlacesSource = """
@@ -124,7 +141,7 @@ struct DeclarationGenTests {
     /// About half the cases wrap a file-scoped key, since half the draws
     /// take one of the six declarations `WrapGen.fileScopedSites(in:)`
     /// lists; none wraps a nested key, a class P4.9's examples carry.
-    @Test("sixty wrap cases reach each class of P4.9 an exact number of times")
+    @Test("forty-five wrap cases reach each class of P4.9 an exact number of times")
     func wrapClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -139,17 +156,17 @@ struct DeclarationGenTests {
         }
 
         #expect(counts == [
-            "a file-scoped key wrapped": 38,
-            "a record wrapped": 60,
-            "several records wrapped": 8,
-            "wrapped: actor": 7,
+            "a file-scoped key wrapped": 30,
+            "a record wrapped": 45,
+            "several records wrapped": 5,
+            "wrapped: actor": 4,
             "wrapped: extension": 6,
-            "wrapped: func": 45,
-            "wrapped: struct": 2
+            "wrapped: func": 34,
+            "wrapped: struct": 1
         ])
     }
 
-    @Test("sixty target cases reach each class of P4.10 an exact number of times")
+    @Test("eighty target cases reach each class of P4.10 an exact number of times")
     func targetClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -164,15 +181,15 @@ struct DeclarationGenTests {
         }
 
         #expect(counts == [
-            "a file copied": 31,
-            "a target of several files": 47,
-            "files collected out of path order": 32,
-            "keys collided": 22,
-            "out of path order with keys colliding": 17
+            "a file copied": 37,
+            "a target of several files": 61,
+            "files collected out of path order": 43,
+            "keys collided": 24,
+            "out of path order with keys colliding": 19
         ])
     }
 
-    @Test("sixty append cases reach each class of P4.11 an exact number of times")
+    @Test("seventy-five append cases reach each class of P4.11 an exact number of times")
     func appendClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -187,10 +204,10 @@ struct DeclarationGenTests {
         }
 
         #expect(counts == [
-            "appended at the file's end": 21,
-            "appended to a type's members": 39,
-            "other records kept": 51,
-            "other records moved": 19
+            "appended at the file's end": 24,
+            "appended to a type's members": 51,
+            "other records kept": 66,
+            "other records moved": 28
         ])
     }
 }

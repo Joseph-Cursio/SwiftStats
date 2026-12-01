@@ -20,12 +20,12 @@ import Testing
 /// P4.11: a uniquely named function appended.
 extension FunctionIdentityPBT {
     /// What P4.11's tally counts when the file has records besides the
-    /// new one, the antecedent P4.11 needs: in 51 of `DeclarationGenTests`'s
-    /// 60 cases (design D14: `(1 - 0.85)^25`, about 3 * 10^-21, is the
-    /// chance a run of 25 misses it).
+    /// new one, the antecedent P4.11 needs: in 66 of `DeclarationGenTests`'s
+    /// 75 cases (design D14: `(1 - 0.88)^25`, about 10^-23, is the chance
+    /// a run of 25 misses it).
     static let othersKept = "other records kept"
     /// What it counts when some other record's text lies after the
-    /// insertion, so its range moves: in 19 of the 60 cases, counted and
+    /// insertion, so its range moves: in 28 of the 75 cases, counted and
     /// printed only.
     static let othersMoved = "other records moved"
 

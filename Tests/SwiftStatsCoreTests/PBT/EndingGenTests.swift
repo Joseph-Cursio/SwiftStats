@@ -14,10 +14,15 @@ import Testing
 /// redraws them.
 @Suite("CRLF conversion generator")
 struct EndingGenTests {
-    /// The cases `endingClasses` draws. Fewer than D14's thousand: each
-    /// draw parses its file and reads its history, and a meta-test stays
-    /// under 1 s. Exact counts don't need a larger sample.
-    static let draws = 100
+    /// The cases `endingClasses` draws: fewer than design D14's thousand, which
+    /// took 4.0 s serially (load average 4.5 to 3.4), since history parses and
+    /// collects each draw's file. Run alone, which pays the fixture corpus's
+    /// one-time load (about 0.25 s), a hundred and thirty-five take 0.878 s and
+    /// a hundred and forty 0.902 s (medians of three and nine runs,
+    /// load average 2.8 to 5.7), so this is the largest multiple of five whose
+    /// median is within 0.9 s, which leaves a tenth of a generator meta-test's
+    /// 1 s for load and noise.
+    static let draws = 135
 
     @Test("an LF gets a CR before it unless it has one, or becomes a lone CR, and nothing else changes")
     func crlfCopy() {
@@ -104,7 +109,7 @@ struct EndingGenTests {
 
     /// The fixtures hold no multi-line string literal and no CR, so P4.8's
     /// examples carry those classes.
-    @Test("a hundred CRLF cases reach each class of P4.8 an exact number of times")
+    @Test("a hundred and thirty-five CRLF cases reach each class of P4.8 an exact number of times")
     func endingClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -119,15 +124,15 @@ struct EndingGenTests {
         }
 
         #expect(counts == [
-            "a body of exactly the fewest lines": 22,
-            "a body on a last line with no line break": 44,
-            "a file cut after a closing line": 44,
-            "a file with body lines": 79,
-            "a hunk adding lines alone": 46,
-            "a hunk removing several lines": 68,
-            "a hunk removing the file's last line": 15,
-            "a line comment in a body": 38,
-            "several hunks of the file": 65
+            "a body of exactly the fewest lines": 27,
+            "a body on a last line with no line break": 59,
+            "a file cut after a closing line": 62,
+            "a file with body lines": 109,
+            "a hunk adding lines alone": 59,
+            "a hunk removing several lines": 95,
+            "a hunk removing the file's last line": 18,
+            "a line comment in a body": 51,
+            "several hunks of the file": 92
         ])
     }
 }

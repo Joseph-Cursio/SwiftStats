@@ -13,11 +13,14 @@ struct PlacementGenTests {
     /// The cases each meta-test draws: D14's thousand, since a case is
     /// built from decisions alone.
     static let draws = 1_000
-    /// The cases the end classes' meta-test draws, fewer than D14's
-    /// thousand: each is placed on both roles at every point, about 2.5
-    /// milliseconds a case in a debug build, and a generator meta-test
-    /// stays under 1 s (measured: 0.37 s for these, serially).
-    static let endDraws = 200
+    /// The cases the end classes' meta-test draws: fewer than design D14's
+    /// thousand, which took 2.0 s serially (load average 4.5 to 3.4), since
+    /// each is placed on both roles at every point, with and without ends.
+    /// Four hundred take 0.78 s (load average 4.2) and four hundred and
+    /// fifty 0.87 s (3.2 to 2.5), so this is the largest round count within
+    /// 0.8 s, which leaves a fifth of a generator meta-test's 1 s for load
+    /// and noise.
+    static let endDraws = 400
 
     /// What breaks a case's validity: a key used twice, a record's range
     /// reversed, a statement line inside a root or off an odd line, top-
@@ -108,7 +111,7 @@ struct PlacementGenTests {
         #expect(problems.isEmpty, "\(problems.prefix(3))")
     }
 
-    @Test("the end classes P6.3 tallies, over two hundred draws from a fixed seed")
+    @Test("the end classes P6.3 tallies, over four hundred draws from a fixed seed")
     func endClasses() throws {
         var random = Xoshiro(seed: (1, 2, 3, 4))
         var counts: [String: Int] = [:]
@@ -136,11 +139,11 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.earlierLineEnd: 196,
-            PlacementPBT.laterLineEnd: 200,
-            PlacementPBT.pastEnd: 200,
-            PlacementPBT.typePastEnd: 147,
-            PlacementPBT.withinEnd: 200
+            PlacementPBT.earlierLineEnd: 389,
+            PlacementPBT.laterLineEnd: 400,
+            PlacementPBT.pastEnd: 400,
+            PlacementPBT.typePastEnd: 298,
+            PlacementPBT.withinEnd: 400
         ])
     }
 
