@@ -12,11 +12,11 @@
 //  location. A key whose members a parent's rename changed first is
 //  exempt: it is warned under its new key, or not at all when the
 //  parent's warning covers it. Its check, its classes, the
-//  property, its examples (siblings under a file-scoped parent, a
-//  collision that renames a key onto a file-scoped twin, and unique
-//  input), and a meta-test that feeds planted defects' output to the
-//  check. The longest suffixes are pinned in `+Locations`, and where
-//  resolving gives up in `+Rounds`.
+//  property, its examples (siblings under a file-scoped parent, and a
+//  collision that renames a key onto a file-scoped twin), and a meta-test
+//  that feeds planted defects' output to the check. The longest suffixes
+//  are pinned in `+Locations`; unique input, and where resolving gives up,
+//  in `FunctionIdentityExampleTests` and its `+Rounds`.
 //
 
 import Foundation
@@ -231,8 +231,9 @@ extension FunctionIdentityPBT {
     /// Why it might not: two records at one file, line and column get
     /// identical suffixes every round, and keys that already look suffixed
     /// can need more than four rounds; both give up with keys still shared
-    /// (pinned in `+Rounds`). `RecordGen` draws distinct starts and plain keys
-    /// (assumed bound). B19 doesn't apply: body lines are the hash's.
+    /// (pinned in `FunctionIdentityExampleTests+Rounds`). `RecordGen` draws
+    /// distinct starts and plain keys (assumed bound). B19 doesn't apply:
+    /// body lines are the hash's.
     /// Oracle: postconditions, the matching form from the PRD's rule;
     /// planted defects: the column left out of a suffix, parent keys not
     /// followed, one round only, B11's old `KeyForm`, warnings naming a
@@ -323,25 +324,6 @@ extension FunctionIdentityPBT {
         #expect(resolved.warnings.map(\.message) == [
             KeyCollisions.warningLead + "Lib::func run()", KeyCollisions.warningLead + shelf
         ])
-    }
-
-    @Test("records whose keys are unique resolve to themselves, with no warning")
-    func uniqueRecordsUntouched() {
-        let drafts = [
-            RecordDraft(file: 0, declaration: 1, isFileScoped: true, hash: 3, sharesLine: false, children: [
-                RecordDraft(declaration: 0, hash: 0, sharesLine: false, children: []),
-                RecordDraft(declaration: 1, hash: 1, sharesLine: true, children: [])
-            ]),
-            RecordDraft(file: 1, declaration: 2, isFileScoped: false, hash: 0, sharesLine: false, children: [])
-        ]
-        let input = RecordCase(drafts: drafts)
-        let resolved = KeyCollisions.resolve(input.records)
-        let forms = resolved.records.map { KeyForm.withoutFile($0.key, file: $0.file) }
-        let again = KeyCollisions.resolve(resolved.records)
-
-        #expect(Self.checkCollisions(input, resolved: resolved, forms: forms, again: again))
-        #expect(resolved.records == input.records)
-        #expect(resolved.warnings.isEmpty)
     }
 
     @Test("planted defects' resolutions fail P4.7's law")

@@ -17,10 +17,10 @@ import Testing
 /// within each run, not by `@Test(arguments:)`, so each snippet's layouts
 /// are compared with each other (design D14's walk, per snippet). Points
 /// lie at scalars' first bytes only (design B22, pinned in
-/// `midScalarPointPinned`) and never inside a CR LF (design B15, pinned in
-/// `lineBreakPointPinned`). The property has its own examples, calling
-/// its check, and a meta-test that feeds planted defects' anchors to that
-/// check.
+/// `AnchorExampleTests.midScalarPointPinned`) and never inside a CR LF
+/// (design B15, pinned in `AnchorExampleTests.lineBreakPointPinned`). The
+/// property has its own examples, calling its check, and a meta-test that
+/// feeds planted defects' anchors to that check.
 @Suite("Mutant anchoring: properties", .tags(.pbt))
 struct AnchorPBT {
     /// One point's anchors.

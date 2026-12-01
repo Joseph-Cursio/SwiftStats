@@ -16,8 +16,8 @@
 //  going to its file, on the next line; then one column after the
 //  position. A span going to a type or its file keeps that place whatever
 //  its end. An end at column 1 is left out and pinned as current behaviour
-//  (design B21). Its check, the property, its examples and B21's pinned
-//  example; the planted defects and their meta-tests are in
+//  (design B21, in `PlacementExampleTests`). Its check, the property and
+//  its examples; the planted defects and their meta-tests are in
 //  `PlacementPBT+EndDefects.swift`.
 //
 
@@ -197,12 +197,12 @@ extension PlacementPBT {
     /// its record").
     /// Why it might not: an end at column 1 makes the position before it
     /// column 0, past a record ending on the line before (design B21,
-    /// pinned in `columnOneEndPinned`), so such ends are left out; the
-    /// ends tried are derived from where the position goes, not drawn: on
-    /// its record's last line, on the two lines after it and on the line
-    /// before it; on its type's last line and the line after it; on the
-    /// line after a position its file holds (line 0 always is); and one
-    /// column after the position.
+    /// pinned in `PlacementExampleTests.columnOneEndPinned`), so such ends
+    /// are left out; the ends tried are derived from where the position
+    /// goes, not drawn: on its record's last line, on the two lines after
+    /// it and on the line before it; on its type's last line and the line
+    /// after it; on the line after a position its file holds (line 0 always
+    /// is); and one column after the position.
     /// Oracle: postconditions relative to the place with no end; planted
     /// defects: `<=` made `<`, the `- 1` dropped, an end on another line
     /// than the record's last kept on it, each detected in 20 of 20 runs
@@ -357,38 +357,5 @@ extension PlacementPBT {
         #expect(Self.checkEnds(Self.testCase, placed: placed))
         #expect(free == .record("Lib::func put(_: Int) -> Int / func help(_: Int) / func deep() [3]"))
         #expect(placed.map(\.placed) == [free, .unmapped(PositionPlacement.pastRecord)])
-    }
-
-    @Test("""
-        B21: an end at column 1 of the line after a record's last line leaves the span unmapped, and at column 1 of \
-        its last line keeps it
-        """)
-    func columnOneEndPinned() {
-        let range = SourceSpan(start: SourcePosition(line: 2, column: 1), end: SourcePosition(line: 6, column: 2))
-        let record = PlacementCase.record(
-            Self.testCase.records[4],
-            key: "Lib::func run()",
-            parentKey: nil,
-            range: range,
-            role: .production
-        )
-        let placement = PositionPlacement(
-            records: [record],
-            types: [],
-            topLevelLines: [:],
-            fileScopedTypes: [:],
-            roles: .every
-        )
-        let position = SourcePosition(line: 4, column: 1)
-
-        let pastLine = placement.place(at: position, end: SourcePosition(line: 7, column: 1), in: RecordGen.files[0])
-        let lastLine = placement.place(at: position, end: SourcePosition(line: 6, column: 1), in: RecordGen.files[0])
-
-        // Current behaviour, kept until a producer writes column-1 ends: the
-        // span's last character is the break ending line 6, which the
-        // record, ending at 6:2, doesn't include; the position before the
-        // end is 7:0, past 6:2, so the span is unmapped.
-        #expect(pastLine == .unmapped(PositionPlacement.pastRecord))
-        #expect(lastLine == .record("Lib::func run()"))
     }
 }

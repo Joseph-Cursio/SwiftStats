@@ -6,16 +6,16 @@
 //  naming a few anchors worked out by hand: a statement whose name ends in
 //  a two-byte scalar and a continuation starting with a three-byte
 //  operator; a comment line before a statement with a block comment
-//  between its operands, then a blank line. Then the two pinned edges the
-//  property leaves out, as current behaviour: a point inside a scalar
-//  (design B22) and a point on the LF of a CR LF (design B15).
+//  between its operands, then a blank line. The two pinned edges the
+//  property leaves out, as current behaviour (a point inside a scalar,
+//  design B22, and a point on the LF of a CR LF, design B15), are in
+//  `AnchorExampleTests`.
 //
 
-import Foundation
 @testable import SwiftStatsCore
 import Testing
 
-/// P6.5's examples and pinned edges.
+/// P6.5's examples.
 extension AnchorPBT {
     /// The layout with no mark, LF breaks and no break at the end.
     static let plainLayout = AnchorLayout(byteOrderMark: false, ending: .lineFeed, trailingBreak: false)
@@ -75,51 +75,5 @@ extension AnchorPBT {
             #expect(Self.shown(Self.at(2, 18), in: layout, of: readings) == ["2:19", "2:9"])
             #expect(Self.shown(Self.at(3, 1), in: layout, of: readings) == ["2:25", "2:25"])
         }
-    }
-
-    @Test("""
-        B22: a point on the second byte of a name's é is its own anchor, on that byte, either way: current \
-        behaviour, since SwiftMutator writes columns at scalars' first bytes
-        """)
-    func midScalarPointPinned() throws {
-        let bytes = Self.accented.bytes(in: Self.plainLayout)
-        let file = try #require(ParsedFileHarness.decoded(Data(bytes)))
-        let anchoring = MutantAnchoring(file)
-        let reference = ByteAnchor(bytes)
-
-        let forward = anchoring.anchor(line: 1, column: 9, operatorID: Self.forwardOperator, after: Self.forwardAfter)
-        let backward = anchoring.anchor(line: 1, column: 9, operatorID: Self.backwardOperator, after: "")
-
-        // `é` is bytes 7 and 8 of line 1, columns 8 and 9.
-        #expect(reference.offset(line: 1, column: 9) == 8)
-        #expect(reference.isScalarStart(8) == false)
-        #expect(forward == Self.at(1, 9))
-        #expect(backward == Self.at(1, 9))
-    }
-
-    @Test("""
-        B15: a point on the LF of a CR LF is anchored as the CR before it is, though the checker's reading holds no \
-        such point: current behaviour, since SwiftMutator writes none
-        """)
-    func lineBreakPointPinned() throws {
-        let layout = AnchorLayout(byteOrderMark: false, ending: .carriageReturnLineFeed, trailingBreak: false)
-        let bytes = Self.accented.bytes(in: layout)
-        let file = try #require(ParsedFileHarness.decoded(Data(bytes)))
-        let anchoring = MutantAnchoring(file)
-        let reference = ByteAnchor(bytes)
-
-        let onLineFeed = [
-            anchoring.anchor(line: 1, column: 23, operatorID: Self.forwardOperator, after: Self.forwardAfter),
-            anchoring.anchor(line: 1, column: 23, operatorID: Self.backwardOperator, after: "")
-        ]
-        let onCarriageReturn = [
-            anchoring.anchor(line: 1, column: 22, operatorID: Self.forwardOperator, after: Self.forwardAfter),
-            anchoring.anchor(line: 1, column: 22, operatorID: Self.backwardOperator, after: "")
-        ]
-
-        #expect(reference.isInsideLineBreak(line: 1, column: 23))
-        #expect(reference.offset(line: 1, column: 23) == nil)
-        #expect(onLineFeed == [Self.at(2, 5), Self.at(1, 13)])
-        #expect(onLineFeed == onCarriageReturn)
     }
 }

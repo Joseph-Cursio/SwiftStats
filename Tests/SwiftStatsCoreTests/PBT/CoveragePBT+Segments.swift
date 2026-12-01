@@ -7,10 +7,10 @@
 //  region holding it, half-open at the end; an empty region takes its
 //  enclosing region's count. Empty regions no region holds are left out
 //  of the domain: llvm's builder gives such a region its own count until
-//  the next region starts, a quirk `unheldEmptyRegion` pins without the
-//  law. The segments' entry, gap and count flags follow the laws in
-//  `CoveragePBT+Flags.swift`. The kind-first rule for identical ranges of
-//  different kinds is pinned by an example.
+//  the next region starts, a quirk `CoverageExampleTests.unheldEmptyRegion`
+//  pins without the law. The segments' entry, gap and count flags follow
+//  the laws in `CoveragePBT+Flags.swift`. The kind-first rule for
+//  identical ranges of different kinds is pinned by an example.
 //
 
 import PropertyBased
@@ -176,8 +176,8 @@ extension CoveragePBT {
     /// kind-first rule, pinned by an example, not drawn; an empty region no
     /// region holds is left out, since llvm's builder gives it its own count
     /// until the next region starts (a quirk, pinned by
-    /// `unheldEmptyRegion`); positions are at most `CoverageRegionGen.width`
-    /// columns to a line (assumed).
+    /// `CoverageExampleTests.unheldEmptyRegion`); positions are at most
+    /// `CoverageRegionGen.width` columns to a line (assumed).
     /// Oracle: reference (`BruteForceCoverage`, a grid scan, and its
     /// innermost regions for the flags); planted defects: no resuming
     /// segment, regions of one range summed, an empty region starting its
@@ -271,34 +271,6 @@ extension CoveragePBT {
         #expect(Self.checkPointwise(regions, segments: segments))
         #expect(BruteForceCoverage.count(at: SourcePosition(line: 1, column: 4), segments: segments) == 3)
         #expect(BruteForceCoverage.count(at: SourcePosition(line: 2, column: 3), segments: segments) == nil)
-    }
-
-    @Test("""
-        an empty region no region holds gives its own count until the next region starts, as llvm's builder does, \
-        so the lines between map though no region holds them; last, it gives none
-        """)
-    func unheldEmptyRegion() {
-        // A pin of llvm's behaviour outside P2.2's domain: it doesn't call
-        // `checkPointwise`, whose law fails on the leading case.
-        let leading = [
-            Self.region((1, 3), (1, 3), 5, kind: CoverageRegion.codeKind),
-            Self.region((3, 1), (4, 1), 1, kind: CoverageRegion.codeKind)
-        ]
-        let trailing = [
-            Self.region((1, 1), (2, 1), 1, kind: CoverageRegion.codeKind),
-            Self.region((3, 2), (3, 2), 5, kind: CoverageRegion.codeKind)
-        ]
-
-        let segments = CoverageSegmentBuilder.segments(of: leading)
-        let lines = CoverageLineIterator.lines(of: segments)
-        let trailingSegments = CoverageSegmentBuilder.segments(of: trailing)
-        let trailingLines = CoverageLineIterator.lines(of: trailingSegments)
-
-        #expect(BruteForceCoverage.count(at: SourcePosition(line: 2, column: 1), segments: segments) == 5)
-        #expect(BruteForceCoverage.count(at: SourcePosition(line: 2, column: 1), regions: leading) == nil)
-        #expect(lines.map(Self.shown) == ["1:5", "2:5", "3:5", "4:1"])
-        #expect(trailingLines.map(Self.shown) == ["1:1", "2:1"])
-        #expect(BruteForceCoverage.count(at: SourcePosition(line: 3, column: 2), segments: trailingSegments) == nil)
     }
 
     @Test("a planted defect's segments fail P2.2's law")

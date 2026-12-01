@@ -6,10 +6,11 @@
 //  literal in a body changes the body hash of exactly the records whose
 //  body holds it, and no key. Its check, its classes, the property, its
 //  examples (a literal in a nested function's body, in a subscript's
-//  getter beside a setter and a computed property, in a file's second
-//  top-level statement, in a file-scope loop, an expression beside one
-//  and an `#if` branch, and in a file-scope `#warning`), and a meta-test
-//  that feeds planted defects' records to the check.
+//  getter beside a setter and a computed property, and in a file's second
+//  top-level statement), and a meta-test that feeds planted defects'
+//  records to the check. Its examples in a file-scope loop, an expression
+//  beside one and an `#if` branch, and in a file-scope `#warning`, are in
+//  `FunctionIdentityExampleTests`.
 //
 
 import Foundation
@@ -72,16 +73,6 @@ extension FunctionIdentityPBT {
         print(total * 3)
 
         """
-
-    /// Files whose top-level code holds the literal changed (the second of
-    /// each pair) in a statement of each kind the collector's statement walk
-    /// treats apart: an expression after a loop, a loop after an
-    /// expression, and an expression in an `#if` branch.
-    static let statementKinds = [
-        ("for index in 0..<2 { print(index) }\nprint(7)\n", "7"),
-        ("print(1)\nfor index in 0..<2 { print(index) }\n", "2"),
-        ("print(1)\n#if DEBUG\nprint(5)\n#endif\n", "5")
-    ]
 
     /// A subscript with a getter and a setter, beside a computed property.
     static let subscriptSource = """
@@ -200,8 +191,8 @@ extension FunctionIdentityPBT {
     /// statement alone (meta-test, and the top-level example in
     /// calibration); the statement walk skipping an expression, a loop or
     /// an `#if` branch (SwiftMutator's five top-level code mutants, each
-    /// detected in 20 of 20 runs in the hardening PR, and the statement
-    /// examples).
+    /// detected in 20 of 20 runs in the hardening PR, and
+    /// `FunctionIdentityExampleTests.statementLiteralMovesTopLevelCode`).
     /// Tier: Strict (stop-ship).
     @Test(
         "changing one literal in a body changes the body hash of exactly the records whose body holds it, and no key",
@@ -279,35 +270,6 @@ extension FunctionIdentityPBT {
         #expect(LiteralEditGen.sites(in: source).map(\.isTopLevel) == [false, true])
         #expect(before.map(\.kind) == [.topLevelCode, .function])
         #expect(zip(before, after).map { $0.bodyHash != $1.bodyHash } == [true, false])
-    }
-
-    @Test(
-        "a literal in a file-scope loop, in an expression after one, or in an #if branch moves top-level code's hash",
-        arguments: Self.statementKinds
-    )
-    func statementLiteralMovesTopLevelCode(source text: String, literal changed: String) throws {
-        let (literal, source) = try Self.literalCase(changed, in: text)
-        let original = try #require(ParsedFileHarness.decoded(source.data))
-        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
-        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
-        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-
-        #expect(Self.checkLiteral(literal, before: before, after: after))
-        #expect(literal.site.isTopLevel)
-        #expect(before.map(\.kind) == [.topLevelCode])
-    }
-
-    @Test("a literal in a file-scope #warning, a macro expansion, makes no top-level code and moves no hash")
-    func macroLiteralMovesNothing() throws {
-        let (literal, source) = try Self.literalCase("later", in: "#warning(\"later\")\nfunc f() {}\n")
-        let original = try #require(ParsedFileHarness.decoded(source.data))
-        let edited = try #require(ParsedFileHarness.decoded(Data(literal.edited)))
-        let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
-        let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-
-        #expect(Self.checkLiteral(literal, before: before, after: after))
-        #expect(literal.site.isTopLevel && literal.site.isInFileScopeMacro)
-        #expect(before.map(\.kind) == [.function])
     }
 
     @Test("a planted defect's records fail P4.5's law")

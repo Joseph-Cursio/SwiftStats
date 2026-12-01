@@ -236,56 +236,6 @@ extension PlacementPBT {
         #expect(RecordGen.placementLabels(of: input).contains(RecordGen.typeTie))
     }
 
-    @Test("types sharing a start place by the earlier end, though the type ending later has the lesser name")
-    func typeStartTiePlacesByEnd() {
-        let input = Self.typeStartCase
-        let placed = Self.roles.map { roles in
-            let placement = PositionPlacement(
-                records: input.records,
-                types: input.types,
-                topLevelLines: input.topLevelLines,
-                fileScopedTypes: [:],
-                roles: roles
-            )
-            return input.points.map { placement.place(at: $0.position, end: nil, in: $0.file) }
-        }
-
-        #expect(Self.checkPlaces(input, placed: placed))
-        let points = input.points.map(\.testDescription)
-        let place = { (text: String) in points.firstIndex(of: text).map { placed[0][$0] } }
-        let types = input.types.map { "\($0.name) \(PlacementCase.text(of: $0.range))" }
-        #expect(types == ["Box0 1:2-3:1", "Yyy0 1:2-2:14"])
-        #expect(place("Sources/Lib/Shelf.swift:1:2") == .type("Lib::Yyy0"))
-        #expect(place("Sources/Lib/Shelf.swift:2:14") == .type("Lib::Yyy0"))
-        #expect(place("Sources/Lib/Shelf.swift:2:15") == .type("Lib::Box0"))
-        #expect(RecordGen.placementLabels(of: input).contains(RecordGen.typeStartTie))
-    }
-
-    @Test("a record's end twin, starting a column later under a greater key, takes the positions both hold")
-    func endTwinPlacesByStart() {
-        let input = Self.endTwinCase
-        let placed = Self.roles.map { roles in
-            let placement = PositionPlacement(
-                records: input.records,
-                types: input.types,
-                topLevelLines: input.topLevelLines,
-                fileScopedTypes: [:],
-                roles: roles
-            )
-            return input.points.map { placement.place(at: $0.position, end: nil, in: $0.file) }
-        }
-
-        #expect(Self.checkPlaces(input, placed: placed))
-        let points = input.points.map(\.testDescription)
-        let place = { (text: String) in points.firstIndex(of: text).map { placed[0][$0] } }
-        let records = input.records.map { "\($0.key) \(PlacementCase.text(of: $0.range))" }
-        #expect(records == ["Lib::func run() [0] 2:1-2:13", "Lib::~0 func run() [0] 2:2-2:13"])
-        #expect(place("Sources/Lib/Shelf.swift:2:1") == .record("Lib::func run() [0]"))
-        #expect(place("Sources/Lib/Shelf.swift:2:2") == .record("Lib::~0 func run() [0]"))
-        #expect(place("Sources/Lib/Shelf.swift:2:13") == .record("Lib::~0 func run() [0]"))
-        #expect(RecordGen.placementLabels(of: input).contains(RecordGen.endTie))
-    }
-
     @Test("top-level code holds only its statement lines, and a root declared between them holds its own")
     func topLevelOnStatementLines() {
         let input = Self.topLevelCase

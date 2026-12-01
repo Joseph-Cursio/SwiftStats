@@ -15,9 +15,9 @@
 //  out: llvm's builder gives it its own count until the next region starts
 //  ("otherwise use its predecessor's count", its own when no region is
 //  active), so the lines up to that region map though no region holds
-//  them; `CoveragePBT.unheldEmptyRegion` pins that. The regions come in
-//  closing order, or reversed, since the builder sorts them itself. A
-//  failure report lists them.
+//  them; `CoverageExampleTests.unheldEmptyRegion` pins that. The regions
+//  come in closing order, or reversed, since the builder sorts them
+//  itself. A failure report lists them.
 //
 
 @testable import SwiftStatsCore

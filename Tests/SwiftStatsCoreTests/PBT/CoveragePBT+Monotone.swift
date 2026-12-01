@@ -112,17 +112,18 @@ extension CoveragePBT {
     /// identical range, as P2.2's, and none is empty: llvm's builder makes
     /// an empty region that comes last a skipped start, and one before
     /// another region a counted entry, so adding a region after it can map
-    /// its line (pinned by an example). Leaving out a skipped region keeps
-    /// the regions so. A raise may map or unmap a line (llvm leaves out a
-    /// segment repeating the count before it, which can decide whether a
-    /// line's first segment starts a skipped region; pinned by an example),
-    /// so the law compares only lines mapped both before and after. The
-    /// skipped region left out holds no counted region, as no llvm frontend
-    /// emits one that does: where a counted region ends inside it, llvm's
-    /// builder resumes the skipped region without a count or an entry, so a
-    /// skipped region starting later on that line no longer starts it, and
-    /// a count wrapping into the line can map it only with the holding
-    /// region (pinned by an example).
+    /// its line (pinned by `CoverageExampleTests.emptyRegionComingLast`).
+    /// Leaving out a skipped region keeps the regions so. A raise may map
+    /// or unmap a line (llvm leaves out a segment repeating the count
+    /// before it, which can decide whether a line's first segment starts a
+    /// skipped region; pinned by an example), so the law compares only
+    /// lines mapped both before and after. The skipped region left out
+    /// holds no counted region, as no llvm frontend emits one that does:
+    /// where a counted region ends inside it, llvm's builder resumes the
+    /// skipped region without a count or an entry, so a skipped region
+    /// starting later on that line no longer starts it, and a count
+    /// wrapping into the line can map it only with the holding region
+    /// (pinned by an example).
     /// Oracle: metamorphic; planted defects: the builder's uncounted
     /// segment after a top-level region dropped, a raise lowering a line, a
     /// skipped region mapping a line it holds, and a line between regions
@@ -176,22 +177,6 @@ extension CoveragePBT {
         #expect(base.map(\.line) == [1, 3, 4, 7, 8])
         #expect(without.map(\.line) == [1, 2, 3, 4, 7, 8])
         #expect(raised.map(\.executionCount) == [Int64.max, Int64.max, Int64.max, 2, 2])
-    }
-
-    @Test("""
-        an empty region that comes last is a skipped start, unmapping its line, and a skipped region added after it \
-        makes it a counted entry, mapping the line, as llvm's builder does
-        """)
-    func emptyRegionComingLast() {
-        let enclosing = Self.region((1, 1), (1, 3), 1, kind: CoverageRegion.gapKind)
-        let empty = Self.region((1, 1), (1, 1), 1, kind: CoverageRegion.codeKind)
-        let skipped = Self.region((1, 2), (1, 3), 0, kind: CoverageRegion.skippedKind)
-
-        let alone = CoverageLineIterator.lines(of: CoverageSegmentBuilder.segments(of: [enclosing, empty]))
-        let added = CoverageLineIterator.lines(of: CoverageSegmentBuilder.segments(of: [enclosing, empty, skipped]))
-
-        #expect(alone.isEmpty)
-        #expect(added.map(Self.shown) == ["1:0"])
     }
 
     @Test("""

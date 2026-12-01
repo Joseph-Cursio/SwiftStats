@@ -10,10 +10,10 @@
 //  matching form (collision suffixes and file segments dropped,
 //  `KeyForm.withoutFile`), don't change. Its check, its classes, the
 //  property, its examples (blank lines inside an initialiser's body,
-//  above line 1 of a file starting with a byte order mark, between two
-//  colliding members beside top-level statements, and inside a
-//  multi-line top-level statement), and a meta-test that feeds planted
-//  defects' records to the check.
+//  between two colliding members beside top-level statements, and inside
+//  a multi-line top-level statement), and a meta-test that feeds planted
+//  defects' records to the check. Blank lines above line 1 of a file
+//  starting with a byte order mark are in `FunctionIdentityExampleTests`.
 //
 
 import Foundation
@@ -74,13 +74,6 @@ extension FunctionIdentityPBT {
             2
         )
         func after() {}
-
-        """
-
-    /// Two functions, the first on line 1.
-    static let firstLineSource = """
-        func first() -> Int { 1 }
-        func second() -> Int { 2 }
 
         """
 
@@ -295,24 +288,6 @@ extension FunctionIdentityPBT {
         #expect(before.records.map(\.range.start.line) == [3, 5, 6, 9, 13, 15, 16])
         #expect(after.records.map(\.range.start.line) == [3, 5, 6, 9, 15, 17, 18])
         #expect(after.records[3].range.end.line == 13)
-    }
-
-    @Test("blank lines above line 1 of a file starting with a byte order mark move it down and drop the mark's columns")
-    func blankLinesBelowMark() throws {
-        let path = ParsedFileHarness.defaultPath
-        let source = try #require(CorpusSource(path: path, text: Self.firstLineSource, byteOrderMark: true))
-        let edits = [Self.edit(.blankLines, 0, amount: 3, span: 1, variant: 0)]
-        let before = try Self.collectedLines(of: source, edits: [])
-        let after = try Self.collectedLines(of: source, edits: edits)
-
-        #expect(Self.checkLines(LineShift(line: 1, added: 3, markLength: 3), before: before, after: after))
-        #expect(before.records.map(\.range.start) == [
-            SourcePosition(line: 1, column: 4), SourcePosition(line: 2, column: 1)
-        ])
-        #expect(after.records.map(\.range.start) == [
-            SourcePosition(line: 4, column: 1), SourcePosition(line: 5, column: 1)
-        ])
-        #expect(after.records[0].range.end == SourcePosition(line: 4, column: 25))
     }
 
     @Test("blank lines between two colliding members move one suffix's line and keep both matching forms")

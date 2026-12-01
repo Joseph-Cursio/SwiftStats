@@ -1,5 +1,5 @@
 //
-//  FunctionIdentityPBT+Rounds.swift
+//  FunctionIdentityExampleTests+Rounds.swift
 //  SwiftStatsCoreTests
 //
 //  Where P4.7's law stops: `KeyCollisions.resolve` renames for at most
@@ -9,14 +9,16 @@
 //  round, and members at one file, line and column get identical suffixes
 //  every round; either way resolving gives up with a key still shared,
 //  warning of each round's key, and `diff` leaves such a key unmatched
-//  with a warning (PRD §6.6 rule 1).
+//  with a warning (PRD §6.6 rule 1). Moved out of `FunctionIdentityPBT`,
+//  past design D9's examples of P4.7, so they keep running outside the
+//  property suites.
 //
 
 @testable import SwiftStatsCore
 import Testing
 
 /// P4.7's limit: where resolving key collisions gives up.
-extension FunctionIdentityPBT {
+extension FunctionIdentityExampleTests {
     /// A record of module `Lib` whose key is `key`, in `file`, starting at
     /// `line` and `column` and ending on the same line.
     static func collisionRecord(_ key: String, file: String, line: Int, column: Int) -> FunctionRecord {
