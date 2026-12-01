@@ -30,13 +30,13 @@ extension FunctionIdentityPBT {
     /// What it counts when a wrapped record's key holds a file segment, the
     /// antecedent of the condition's place before it: half the draws aim
     /// at it (`WrapGen.fileScopedDraws`), and it fires in 568 of
-    /// `DeclarationGenTests`'s 1,000 (design D14: `(1 - 0.568)^25`, about
-    /// 8 * 10^-10, is the chance a run of 25 misses it).
+    /// `DeclarationGenTests`'s 1,000 (design D14: `(1 - 0.568)^100`, about
+    /// 4 * 10^-37, is the chance a run of 100 misses it).
     static let fileScopedWrapped = "a file-scoped key wrapped"
     /// What it counts when a wrapped record's key holds a nested record's
     /// ` / `: too rare to require (20 of `DeclarationGenTests`'s 1,000
-    /// cases, so a run of 25 misses it more often than not, and design D14
-    /// would need 684 runs), and no cheap filter finds such declarations
+    /// cases, so a run of 100 misses it with chance about 0.13, and design
+    /// D14 would need 684 runs), and no cheap filter finds such declarations
     /// (reading every fixture file's takes about 0.7 s), so it is counted
     /// and printed only; the examples carry it.
     static let nestedWrapped = "a nested key wrapped"

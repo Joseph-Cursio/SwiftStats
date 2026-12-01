@@ -20,24 +20,24 @@ import Testing
 
 /// P4.5: a literal changed in a body.
 extension FunctionIdentityPBT {
-    /// P4.5's base runs: 50, past D4's 25 for corpus relations, so each
-    /// class it requires is met (design D14). About 59% of its cases draw
-    /// a literal of top-level code (`LiteralEditGen.cases(in:)`), and the
-    /// rarest classes it requires, one in a file-scope expression and one
-    /// in another file-scope statement, fire in 256 and 345 of
-    /// `IdentityGenTests`'s 1,000 cases: `(1 - 0.256)^50`, about
-    /// 4 * 10^-7, is the chance a run of 50 misses the rarer, where 25 runs
-    /// would miss it with about 6 * 10^-4 (the pool itself, 9 of whose 21
-    /// literals lie in an expression, also puts the rate near 0.25). The
-    /// other cases, about 21 of the 50, draw a body literal, where the 25
-    /// runs before drew 25.
-    /// The cost, from alternating serial pairs against main's 25 runs:
-    /// about 1.9 times at a load average of 57-83 (medians 1.5 s and 0.8 s,
-    /// three pairs, 1.3 to 2.7 times by pair) and 2.5 times at 187-207
-    /// (5.4 s and 2.2 s, five pairs), most of it the doubled run count (a
-    /// top-level draw edits a 0.8 KB file, 1.3 times the fixtures' mean);
-    /// from main's 0.16 s unloaded (PR 4), about 0.3-0.4 s.
-    static let literalRuns = 50
+    /// P4.5's base runs: the engine's 100, as many as the other corpus
+    /// relations (`corpusRuns`), since the user's decision of 2026-11-30
+    /// lets a property that parses files take up to 5 s serially (50
+    /// before, past design D4's 25). Each class it requires is met (design
+    /// D14). About 59% of its cases draw a literal of top-level code
+    /// (`LiteralEditGen.cases(in:)`), and the rarest classes it requires,
+    /// one in a file-scope expression and one in another file-scope
+    /// statement, fire in 256 and 345 of `IdentityGenTests`'s 1,000 cases:
+    /// `(1 - 0.256)^100`, about 10^-13, is the chance a run of 100 misses
+    /// the rarer, where 25 runs would miss it with about 6 * 10^-4 (the
+    /// pool itself, 9 of whose 21 literals lie in an expression, also puts
+    /// the rate near 0.25). The other cases, about 41 of the 100, draw a
+    /// body literal, where main's 25 runs drew 25.
+    /// The cost: 100 runs take 1.05 s serially (`--no-parallel --filter
+    /// 'PBT$'`, median of three runs, 0.96 to 1.07 s, load average 4.5 to
+    /// 7.1), up from 0.52 s at 50 and main's 0.16 s at 25 (PR 4); a
+    /// top-level draw edits a 0.8 KB file, 1.3 times the fixtures' mean.
+    static let literalRuns = 100
     /// What P4.5's tally counts when a record's body holds the literal, an
     /// antecedent P4.5 needs: every case but those whose literal lies in a
     /// macro's argument, which makes no record, or in a file-scope macro

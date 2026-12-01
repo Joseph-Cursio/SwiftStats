@@ -24,21 +24,26 @@ import Testing
 
 /// P4.2: blank lines inserted above a line.
 extension FunctionIdentityPBT {
-    /// P4.2's base runs: 75, past D4's 25 for corpus relations, so each
-    /// class it requires is met (design D14). The rarest, a record ending
-    /// right above the blank lines, fires in 225 of `StructuralGenTests`'s
-    /// 1,000 cases: `(1 - 0.225)^75`, about 5 * 10^-9, is the chance a run
-    /// of 75 misses it, where 25 runs would miss it with about 2 * 10^-3. A
-    /// run costs about 6 ms (step 18), so 75 take about 0.45 s.
-    static let blankLineRuns = 75
+    /// P4.2's base runs: the engine's 100, as many as the other corpus
+    /// relations (`corpusRuns`), since the user's decision of 2026-11-30
+    /// lets a property that parses files take up to 5 s serially (75
+    /// before, past design D4's 25). Each class it requires is met (design
+    /// D14): the rarest, a record ending right above the blank lines, fires
+    /// in 225 of `StructuralGenTests`'s 1,000 cases: `(1 - 0.225)^100`,
+    /// about 9 * 10^-12, is the chance a run of 100 misses it, where 25
+    /// runs would miss it with about 2 * 10^-3. A run costs about 7 ms:
+    /// 100 runs take 0.72 s serially (`--no-parallel --filter 'PBT$'`,
+    /// median of three runs, 0.64 to 0.76 s, load average 4.5 to 7.1), up
+    /// from 0.56 s at 75.
+    static let blankLineRuns = 100
     /// What P4.2's tally counts when a record starts on or below the blank
     /// lines, the antecedent P4.2 needs: it fires in 575 of
-    /// `StructuralGenTests`'s 1,000 cases (design D14: `(1 - 0.575)^75`,
-    /// about 10^-28, is the chance a run of 75 misses it).
+    /// `StructuralGenTests`'s 1,000 cases (design D14: `(1 - 0.575)^100`,
+    /// about 7 * 10^-38, is the chance a run of 100 misses it).
     static let recordMoved = "a record moved down"
     /// What it counts when a record starts above the blank lines and ends
     /// on or below them, so its end moves and its start doesn't: in 260 of
-    /// the 1,000 cases (`(1 - 0.26)^75`, about 2 * 10^-10).
+    /// the 1,000 cases (`(1 - 0.26)^100`, about 8 * 10^-14).
     static let recordStretched = "a record stretched"
     /// What it counts when a record starts above the blank lines.
     static let recordInPlace = "a record left in place"

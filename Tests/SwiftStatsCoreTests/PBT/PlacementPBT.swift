@@ -24,24 +24,31 @@ import Testing
 /// and a meta-test that feeds a planted defect's places to that check.
 @Suite("Placement: properties", .tags(.pbt))
 struct PlacementPBT {
-    /// The base runs of every placement property, half the engine's 100:
-    /// a case places about a hundred positions (a few hundred at most) on
-    /// up to 54 records, twice, one to four milliseconds a run in a debug
-    /// build (measured at step 22: 50 runs take 0.06 to 0.19 s), and the
-    /// plan's time budget is shared. The rarest class any of them requires, a
-    /// line of top-level code's range off its statements, fires in 244 of
-    /// `PlacementGenTests`'s 1,000 cases, so 50 runs miss it with chance
-    /// `(1 - 0.244)^50`, about 8 * 10^-7 (design D14); the next rarest,
-    /// records sharing an end, fires in 245 (about 8 * 10^-7), then types
-    /// sharing a start that hold a position no record holds, in 269 (about
-    /// 2 * 10^-7), then a longer record sharing a start keyed after the
-    /// least key of the shorter's range, which P6.2 requires, in 278 (about
-    /// 8 * 10^-8), and every other class P6.1, P6.2 or P6.4 requires in 471
-    /// or more. Of P6.3's end classes, counted in 1,000 cases by
-    /// `PlacementGenTests`, the rarest, an end past the type its span goes
-    /// to, fires in 766 (50 runs miss it with chance about 3 * 10^-32), and
-    /// the others in 970 or more.
-    static let placeRuns = 50
+    /// The base runs of every placement property: twice the engine's 100,
+    /// since the user's decision of 2026-11-30 lets the placement
+    /// properties take up to 5 s serially, with those that parse files (50
+    /// before, under design D4's 1 s cap), so the rate gaps of 50 runs
+    /// close. A case places about a hundred positions (a few hundred at
+    /// most) on up to 54 records, twice, one to five milliseconds a run in
+    /// a debug build:
+    /// 200 runs take, serially (`--no-parallel --filter 'PBT$'`, median of
+    /// three runs at a load average of 4.5 to 7.1), P6.1 0.49 s, P6.2
+    /// 0.91 s, P6.3 0.93 s and P6.4 0.36 s, the slowest run 0.98 s (P6.3),
+    /// up from 0.09 to 0.28 s at 50. The rarest class any of them
+    /// requires, a line of top-level code's range off its statements,
+    /// fires in 244 of `PlacementGenTests`'s 1,000 cases, so 200 runs miss
+    /// it with chance `(1 - 0.244)^200`, about 5 * 10^-25 (design D14; 50
+    /// runs left about 8 * 10^-7); the next rarest, records sharing an end,
+    /// fires in 245 (about 4 * 10^-25), then types sharing a start that
+    /// hold a position no record holds, in 269 (about 6 * 10^-28), then a
+    /// longer record sharing a start keyed after the least key of the
+    /// shorter's range, which P6.2 requires, in 278 (about 5 * 10^-29), and
+    /// every other class P6.1, P6.2 or P6.4 requires in 471 or more. Of
+    /// P6.3's end classes, counted in 1,000 cases by `PlacementGenTests`,
+    /// the rarest, an end past the type its span goes to, fires in 766
+    /// (200 runs miss it with chance about 7 * 10^-127), and the others in
+    /// 970 or more.
+    static let placeRuns = 200
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.
     static let shownBreaches = 3

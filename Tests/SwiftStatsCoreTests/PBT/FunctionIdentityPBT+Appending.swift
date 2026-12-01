@@ -21,12 +21,14 @@ import Testing
 extension FunctionIdentityPBT {
     /// What P4.11's tally counts when the file has records besides the
     /// new one, the antecedent P4.11 needs: in 867 of `DeclarationGenTests`'s
-    /// 1,000 cases (design D14: `(1 - 0.867)^25`, about 10^-22, is the
-    /// chance a run of 25 misses it).
+    /// 1,000 cases (design D14: `(1 - 0.867)^100`, about 2 * 10^-88, is
+    /// the chance a run of 100 misses it).
     static let othersKept = "other records kept"
     /// What it counts when some other record's text lies after the
-    /// insertion, so its range moves: in 341 of the 1,000 cases, counted and
-    /// printed only.
+    /// insertion, so its range moves, the antecedent of P4.11's range
+    /// clause: in 341 of the 1,000 cases (design D14: `(1 - 0.341)^100`,
+    /// about 8 * 10^-19; 25 runs, at about 3 * 10^-5, left it counted and
+    /// printed only).
     static let othersMoved = "other records moved"
 
     /// Two types and top-level code, for appending.
@@ -158,7 +160,7 @@ extension FunctionIdentityPBT {
             }
         }
         tally.report()
-        tally.requireFired([Self.othersKept], unlessFailed: latch, sourceLocation: #_sourceLocation)
+        tally.requireFired([Self.othersKept, Self.othersMoved], unlessFailed: latch, sourceLocation: #_sourceLocation)
     }
 
     @Test("a function appended to the first type's members moves the later type's records down two lines")

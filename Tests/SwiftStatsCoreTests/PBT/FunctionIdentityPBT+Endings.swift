@@ -26,32 +26,32 @@ extension FunctionIdentityPBT {
 
     /// What P4.8's tally counts when, by `BodyLineModel`, the file has
     /// body lines: in 827 of `EndingGenTests`'s 1,000 cases (design D14:
-    /// `(1 - 0.827)^25`, about 9 * 10^-20, is the chance a run of 25 misses
-    /// it). Several hunks of the file, which P4.8 also requires, come in
-    /// 632 (`(1 - 0.632)^25`, about 10^-11).
+    /// `(1 - 0.827)^100`, about 6 * 10^-77, is the chance a run of 100
+    /// misses it). Several hunks of the file, which P4.8 also requires,
+    /// come in 632 (`(1 - 0.632)^100`, about 4 * 10^-44).
     static let withBodyLines = "a file with body lines"
     /// What P4.8's tally counts when, by `BodyLineModel`, a record with
     /// body lines ends on the file's last line, and no line break follows
     /// it, the case a parser that drops a last line without a break gets
-    /// wrong: in 509 of `EndingGenTests`'s 1,000 cases (`(1 - 0.509)^25`,
-    /// about 2 * 10^-8; 518 of the 1,000 are cut).
+    /// wrong: in 509 of `EndingGenTests`'s 1,000 cases (`(1 - 0.509)^100`,
+    /// about 10^-31; 518 of the 1,000 are cut).
     static let bodyOnLastLine = "a body on a last line with no line break"
     /// What P4.8's tally counts when, by `BodyLineModel`, a record with
     /// body lines holds a line comment among its inner lines, the case a
     /// parser that hashes comments gets wrong: in 289 of `EndingGenTests`'s
-    /// 1,000 cases. P4.8 prints it but doesn't require it: a run of 25
-    /// misses it with chance `(1 - 0.289)^25`, about 2 * 10^-4, far above
-    /// design D14's 10^-6, so requiring it would fail a passing run about
-    /// once in 5,000 (a run of 41 would be needed).
-    /// `EndingGenTests.endingClasses` pins the count instead.
+    /// 1,000 cases, which P4.8 requires (design D14: `(1 - 0.289)^100`,
+    /// about 2 * 10^-15, is the chance a run of 100 misses it; a run of 41
+    /// would do, and 25 runs, at about 2 * 10^-4, left it printed only).
+    /// `EndingGenTests.endingClasses` pins the count.
     static let commentInBody = "a line comment in a body"
     /// What P4.8's tally counts when, by `BodyLineModel`, a record has
     /// exactly `BodyLineModel.fewestLines` body lines, the case a parser
     /// that asks for more than the fewest gets wrong: in 301 of
-    /// `EndingGenTests`'s 1,000 cases. P4.8 prints it but doesn't require
-    /// it: a run of 25 misses it with chance `(1 - 0.301)^25`, about
-    /// 10^-4, far above design D14's 10^-6 (a run of 39 would be needed).
-    /// `EndingGenTests.endingClasses` pins the count, and the example
+    /// `EndingGenTests`'s 1,000 cases, which P4.8 requires (design D14:
+    /// `(1 - 0.301)^100`, about 3 * 10^-16, is the chance a run of 100
+    /// misses it; a run of 39 would do, and 25 runs, at about 10^-4, left
+    /// it printed only). `EndingGenTests.endingClasses` pins the count, and
+    /// the example
     /// `crlfKeepsLinesAndHunks` pins such a body (`total()`'s 3 lines),
     /// which a parser asking for more than the fewest drops.
     static let leanBody = "a body of exactly the fewest lines"
@@ -260,7 +260,7 @@ extension FunctionIdentityPBT {
         }
         tally.report()
         tally.requireFired(
-            [Self.withBodyLines, Self.bodyOnLastLine, EndingGen.severalHunks],
+            [Self.withBodyLines, Self.bodyOnLastLine, Self.commentInBody, Self.leanBody, EndingGen.severalHunks],
             unlessFailed: latch,
             sourceLocation: #_sourceLocation
         )

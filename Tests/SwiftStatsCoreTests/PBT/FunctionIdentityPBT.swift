@@ -47,46 +47,65 @@ import Testing
 @Suite("Function identity: properties", .tags(.pbt))
 struct FunctionIdentityPBT {
     /// The base runs of the corpus relations (P4.1, P4.4, P4.8, P4.9,
-    /// P4.10, P4.11; P4.2 has `blankLineRuns`, P4.5 `literalRuns`), and the files the
-    /// soak's walks visit at the least: design D4's 25 for corpus
-    /// relations, below the engine's 100.
+    /// P4.10, P4.11; P4.2 has `blankLineRuns`, P4.5 `literalRuns`; the
+    /// soak has `soakRuns`): the engine's 100. Design D4 set
+    /// 25 under its 1 s cap; the user's decision of 2026-11-30 lets a
+    /// property that parses files take up to 5 s serially, and at 100
+    /// every class these properties require meets design D14, the rarest
+    /// P4.1's edit inside an `#if` condition or extension header (207 of
+    /// `IdentityGenTests`'s 1,000 cases: `(1 - 0.207)^100`, about
+    /// 8 * 10^-11), where 25 runs left seven of them unrequired.
     /// Two decodes and collects, plus one to three reparses for the edits'
     /// filter or the literal's sites and check, cost 6 to 10 ms a run
-    /// (measured at step 18), so 25 runs take 0.15 to 0.25 s; P4.10's two
-    /// collects of up to sixteen files cost about the same (step 19). P4.8's
-    /// three history parses, `BodyLineModel` and two diffs read cost more
-    /// since the hardening PR added the third parse, the model and more
-    /// bodied files: 25 runs take about 0.3 s (0.28 to 0.35 s serially at
-    /// load about 5), up from 0.14 to 0.19 s.
-    static let corpusRuns = 25
+    /// (measured at step 18); P4.10 collects up to sixteen files twice,
+    /// P4.8 parses history three times and reads two diffs, P4.9's wrap
+    /// rules walk the file's declarations. Measured serially
+    /// (`--no-parallel --filter 'PBT$'`, median of three runs at a load
+    /// average of 4.5 to 7.1), 100 runs take: P4.1 0.98 s, P4.4 0.94 s,
+    /// P4.8 1.32 s, P4.9 1.68 s, P4.10 1.02 s, P4.11 1.10 s, the slowest
+    /// run 1.69 s (P4.9), up from 0.16 to 0.50 s at 25.
+    static let corpusRuns = 100
     /// What P4.1's tally counts when the reparse kept an edit of a file
     /// that has records, the antecedent P4.1 needs: it fires in 902 of
-    /// `IdentityGenTests`'s 1,000 cases (design D14: `(1 - 0.902)^25`,
-    /// about 6 * 10^-26, is the chance a run of 25 misses it). P4.1 also
+    /// `IdentityGenTests`'s 1,000 cases (design D14: `(1 - 0.902)^100`,
+    /// about 10^-101, is the chance a run of 100 misses it). P4.1 also
     /// needs an edit kept inside a key part (`TriviaEditGen.keptInKey`),
-    /// for its key clause: 466 of the 1,000 (`(1 - 0.466)^25`, about
-    /// 2 * 10^-7). One inside an `#if` condition or extension header comes
-    /// in 207, too rare to require in 25 runs (D14 would need 60), so it is
-    /// counted and printed only, and `keyPartsKeepIdentity` carries it.
+    /// for its key clause: 466 of the 1,000 (`(1 - 0.466)^100`, about
+    /// 6 * 10^-28), and one inside an `#if` condition or extension header
+    /// (`TriviaEditGen.keptInHeader`), for the key parts a header writes:
+    /// 207 of the 1,000 (`(1 - 0.207)^100`, about 8 * 10^-11; 25 runs
+    /// left it unrequired, and `keyPartsKeepIdentity` still pins it).
     static let keptWithRecords = "an edit kept in a file with records"
     /// What P4.1's tally counts when a kept edit changes the byte right
     /// after a record's range ends (a CR LF line end, a line comment, or
     /// trivia before the next token there), read from the edits and the
     /// original file's records: only then can the range clause see a range
-    /// that ends a byte late. It fires in 350 of `IdentityGenTests`'s 1,000
-    /// cases (363 of 1,000 from another seed, each agreeing with the bytes
-    /// read after collecting, checked once in the hardening PR): design
-    /// D14 would need 33 runs at 0.35 (`(1 - 0.35)^25`, about 2 * 10^-5, is
-    /// the chance a run of 25 misses it), so it is counted and printed
-    /// only, and the meta-test's ranges ending a byte late carry it.
+    /// that ends a byte late, so P4.1 requires it. It fires in 350 of
+    /// `IdentityGenTests`'s 1,000 cases (363 of 1,000 from another seed,
+    /// each agreeing with the bytes read after collecting, checked once in
+    /// the hardening PR): design D14: `(1 - 0.35)^100`, about 2 * 10^-19,
+    /// is the chance a run of 100 misses it (25 runs left it unrequired, at
+    /// about 2 * 10^-5); the meta-test's ranges ending a byte late carry
+    /// it too.
     static let keptBesideEnd = "an edit kept beside a range's end"
+    /// The base runs the soak's walks cover, the files they visit at the
+    /// least: design D4's 25, which the soak kept when `corpusRuns` rose to
+    /// 100 on the user's decision of 2026-11-30. That decision raised the
+    /// cap of a property in a plain run, where the soak never runs; tying
+    /// the soak to 100 would make two walks from scale 8 to 14, so the
+    /// scale-10 run the design calls for would fit its 10 minutes by about
+    /// 1.1 times the slowest pair of walks seen (530 s), not D5's over
+    /// twice. At 25 it makes one walk below scale 29, as `soakMinutes`
+    /// was sized for (`soakMinimumMinutes`).
+    static let soakRuns = 25
     /// The fewest minutes the soak may take: one whole walk of the 720 files
     /// of `Sources/` must fit, whatever the scale, since its work doesn't
-    /// grow with the scale below 29 (`soakWalks(runs:files:)`). A walk took
-    /// 33 to 35 s unloaded (step 18's review), 70 s at a load average of
-    /// 85, and 228 to 265 s at 90 to 100 on 8 cores (review of PR 4), past
-    /// the 2 minutes `PBTBudget.timeLimit` gives at scale 2; 10 minutes is
-    /// over twice the slowest walk seen.
+    /// grow with the scale below 29 (`soakWalks(runs:files:)`, 25
+    /// `soakRuns` a unit of scale). A walk took 33 to 35 s unloaded (step
+    /// 18's review), 70 s at a load average of 85, and 228 to 265 s at 90
+    /// to 100 on 8 cores (review of PR 4), past the 2 minutes
+    /// `PBTBudget.timeLimit` gives at scale 2; 10 minutes is over twice the
+    /// slowest walk seen.
     static let soakMinimumMinutes = 10
 
     /// What identity compares of a record under a trivia edit: its raw key,
@@ -207,13 +226,14 @@ struct FunctionIdentityPBT {
         max(soakMinimumMinutes, scale)
     }
 
-    /// The walks the soak makes over a corpus of `files` files when P4.1
-    /// would draw `runs` cases: each walk visits every file once, and
-    /// there are as many as cover `runs` visits, at least one. So the soak
-    /// visits about as many files as P4.1's runs at its scale, and never
+    /// The walks the soak makes over a corpus of `files` files for `runs`
+    /// cases (`soakRuns` at its scale): each walk visits every file once,
+    /// and there are as many as cover `runs` visits, at least one. So the
+    /// soak visits about as many files as its runs at its scale, and never
     /// leaves a file out: a walk of the 720 files of `Sources/` takes
     /// about 25 s (34 ms a file, measured at step 18's review), so a walk
-    /// per run would take ten minutes at scale 10.
+    /// per run would take about ten minutes for the soak's 25 runs at
+    /// scale 1.
     static func soakWalks(runs: Int, files: Int) -> Int {
         guard files > 0 else {
             return 1
@@ -284,8 +304,11 @@ struct FunctionIdentityPBT {
     /// of the tokens and node kinds alone, which the reparse holds fixed,
     /// and no operator makes the collector read trivia or positions for
     /// them (PR 4's triage). 75:40 and `SourceDecoding` 64:83 move only
-    /// line 1's columns, where few records start (3 and 2 of 20 runs);
-    /// P4.3 carries them.
+    /// line 1's columns, where few records start: the range clause
+    /// detects them in 9 and 5 of 20 runs at 100 runs (3 and 2 of 20 at
+    /// 25), every failure on one of the corpus's two files starting with a
+    /// byte order mark (`Probe/Bom.swift`, `IndexCore/Bom.swift`); P4.3
+    /// carries them.
     /// Tier: Strict (stop-ship).
     @Test(
         "trivia-only edits of a fixture file change no record's key, kind, parent, body hash, range ends or count",
@@ -312,7 +335,7 @@ struct FunctionIdentityPBT {
         }
         tally.report()
         tally.requireFired(
-            [Self.keptWithRecords, TriviaEditGen.keptInKey],
+            [Self.keptWithRecords, Self.keptBesideEnd, TriviaEditGen.keptInKey, TriviaEditGen.keptInHeader],
             unlessFailed: latch,
             sourceLocation: #_sourceLocation
         )
@@ -343,7 +366,7 @@ struct FunctionIdentityPBT {
         let corpus = SourceCorpus.ownSources
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
-        let walks = Self.soakWalks(runs: PBTBudget.runs(Self.corpusRuns), files: corpus.count)
+        let walks = Self.soakWalks(runs: PBTBudget.runs(Self.soakRuns), files: corpus.count)
         await propertyCheck(count: walks, input: TriviaEditGen.edit.array(of: TriviaEditGen.editCount)) { edits in
             for (index, source) in corpus.enumerated() {
                 let drawn = TriviaEditGen.rotated(edits, by: index)

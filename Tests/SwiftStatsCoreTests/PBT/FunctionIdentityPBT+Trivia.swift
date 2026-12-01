@@ -167,8 +167,9 @@ extension FunctionIdentityPBT {
         #expect(before.isEmpty == false)
     }
 
-    @Test("the soak walks every file, as often as P4.1's runs at its scale cover, at least once")
+    @Test("the soak walks every file, as often as its runs at its scale cover, at least once")
     func soakWalksCoverRuns() {
+        #expect(Self.soakWalks(runs: PBTBudget.runs(Self.soakRuns, scale: 10), files: 720) == 1)
         #expect(Self.soakWalks(runs: 50, files: 720) == 1)
         #expect(Self.soakWalks(runs: 720, files: 720) == 1)
         #expect(Self.soakWalks(runs: 2_500, files: 720) == 4)

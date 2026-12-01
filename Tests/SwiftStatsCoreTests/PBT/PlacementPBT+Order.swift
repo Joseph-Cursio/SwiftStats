@@ -222,10 +222,11 @@ extension PlacementPBT {
     /// end tie-break reversed, in 20 of 20 (review), and `CloneMapper`'s
     /// start tie-break skipped and its mapping dropped, each in 20 of 20
     /// (SwiftMutator, review), and its end tie-break moving to any other
-    /// end (154:38), in 20 of 20 (hardening PR; 11 of 20 before a twin's
-    /// key could agree with its end); the first listed innermost record, the
-    /// longer of two records sharing a start, and the outermost holder as
-    /// a copy's containing record (meta-tests).
+    /// end (154:38), in 20 of 20 (hardening PR, at 50 runs and again at
+    /// 200; 11 of 20 before a twin's key could agree with its end); the
+    /// first listed innermost record, the longer of two records sharing a
+    /// start, and the outermost holder as a copy's containing record
+    /// (meta-tests).
     /// The order law is metamorphic; attachments and `containing` are
     /// checked by postconditions.
     /// Tier: Strict (stop-ship).

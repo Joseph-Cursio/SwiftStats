@@ -22,18 +22,20 @@ import Testing
 /// P4.10: a target's files collected in any order.
 extension FunctionIdentityPBT {
     /// What P4.10's tally counts when resolving gave a warning, so some
-    /// key collided: in 364 of `DeclarationGenTests`'s 1,000 cases, too
-    /// rare to require in a run of 25 (design D14 would need 31 runs at
-    /// 0.364; `(1 - 0.364)^25` is about 10^-5), so it is counted and
-    /// printed only. `TargetOrderGen.reordered`, the premise, in 523 of
-    /// 1,000, is required (`(1 - 0.523)^25`, about 9 * 10^-9), and so is
-    /// `TargetOrderGen.copied`, in 502 of 1,000 (`(1 - 0.502)^25`, about
-    /// 3 * 10^-8): a copy collected in path order checks no order.
+    /// key collided: in 364 of `DeclarationGenTests`'s 1,000 cases, which
+    /// P4.10 requires (design D14: `(1 - 0.364)^100`, about 2 * 10^-20, is
+    /// the chance a run of 100 misses it; 25 runs, at about 10^-5, left it
+    /// counted and printed only). `TargetOrderGen.reordered`, the premise,
+    /// in 523 of 1,000, is required (`(1 - 0.523)^100`, about 7 * 10^-33),
+    /// and so is `TargetOrderGen.copied`, in 502 of 1,000
+    /// (`(1 - 0.502)^100`, about 5 * 10^-31): a copy collected in path
+    /// order checks no order.
     static let collided = "keys collided"
     /// What it counts when the drawn order isn't path order and keys
     /// collided, so the order the resolver meets colliding records in
-    /// changed: in 271 of the 1,000, counted and printed only (design D14
-    /// would need 44 runs at 0.271).
+    /// changed: in 271 of the 1,000, which P4.10 requires (design D14:
+    /// `(1 - 0.271)^100`, about 2 * 10^-14; 25 runs, at about 4 * 10^-4,
+    /// left it counted and printed only).
     static let reorderedCollided = "out of path order with keys colliding"
 
     /// The targets of the fixture corpus.
@@ -237,7 +239,9 @@ extension FunctionIdentityPBT {
         }
         tally.report()
         tally.requireFired(
-            [TargetOrderGen.reordered, TargetOrderGen.copied], unlessFailed: latch, sourceLocation: #_sourceLocation
+            [TargetOrderGen.reordered, TargetOrderGen.copied, Self.collided, Self.reorderedCollided],
+            unlessFailed: latch,
+            sourceLocation: #_sourceLocation
         )
     }
 

@@ -49,7 +49,8 @@ enum WrapGen {
     static let fileSegment = " @ "
     /// The draws, out of `branchDraws`, that take a declaration holding a
     /// file-scoped key (assumed: one in two, so P4.9 can require that
-    /// class in a run of 25, design D14: `(1 - 0.5)^25`, about 3 * 10^-8).
+    /// class in its 100 runs, design D14: `(1 - 0.5)^100`, about
+    /// 8 * 10^-31).
     static let fileScopedDraws = 1...1
     /// The draws a branch is chosen from: 0 takes any file.
     static let branchDraws = 0...1

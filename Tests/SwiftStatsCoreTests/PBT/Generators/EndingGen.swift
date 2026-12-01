@@ -47,28 +47,28 @@ enum EndingGen {
     static let bodySpan = HistoryParser.minimumSimilarLines + 1
     /// The draws, out of `branchDraws`, that take a file with a brace pair
     /// spanning `bodySpan` lines (assumed: three in four, so P4.8 reaches
-    /// a file with body lines often enough to require it in a run of 25,
+    /// a file with body lines often enough to require it in its 100 runs,
     /// design D14; about a third of the fixture files have body lines).
     static let bodiedDraws = 1...3
     /// The draws, out of `branchDraws`, that take a file with such a brace
-    /// pair enclosing a line comment (assumed: one in four, so nearly every
-    /// run of 25 reaches a body holding a line comment, as calibration
-    /// needed for `HistoryParser` 96:43; few fixture bodies hold one).
-    /// That falls short of design D14's 10^-6, so P4.8 prints the class
-    /// but doesn't require it.
+    /// pair enclosing a line comment (assumed: one in four, so a run
+    /// reaches a body holding a line comment, as calibration needed for
+    /// `HistoryParser` 96:43; few fixture bodies hold one). The class
+    /// fires in 289 of `EndingGenTests`' 1,000 cases, enough for P4.8 to
+    /// require it in its 100 runs (design D14), not in 25.
     static let commentedDraws = 2...2
     /// The draws, out of `branchDraws`, that take a file with such a brace
     /// pair enclosing exactly `HistoryParser.minimumSimilarLines` distinct
-    /// lines (assumed: one in four, so nearly every run of 25 reaches a
-    /// body of exactly that many, as calibration needed for
-    /// `HistoryParser` 77:29). That falls short of design D14's 10^-6, so
-    /// P4.8 prints the class but doesn't require it.
+    /// lines (assumed: one in four, so a run reaches a body of exactly
+    /// that many, as calibration needed for `HistoryParser` 77:29). The
+    /// class fires in 301 of `EndingGenTests`' 1,000 cases, enough for
+    /// P4.8 to require it in its 100 runs (design D14), not in 25.
     static let leanDraws = 3...3
     /// The draws a branch is chosen from: 0 takes any file.
     static let branchDraws = 0...3
     /// The draws, out of `cutDraws`, that cut a file taken for its braces
     /// after one of its closing lines (assumed: two in three, half of all
-    /// cases, so a run of 25 reaches a body on a last line with no
+    /// cases, so a run of 100 reaches a body on a last line with no
     /// line break after it, design D14).
     static let cutChoices = 1...2
     /// The draws a cut is chosen from: 0 keeps the whole file.

@@ -29,8 +29,8 @@ extension FunctionIdentityPBT {
     /// P4.7's base runs. A case builds at most 54 records from decisions
     /// and resolves them twice, well under a millisecond (measured in the
     /// hardening PR, with `RecordGen`'s crowd: 200 runs take about 0.1 s
-    /// with `--no-parallel`), and reads no file, so D4's 25 for corpus
-    /// relations doesn't apply. The rarest required classes fire in 110
+    /// with `--no-parallel`), and reads no file, so the corpus relations'
+    /// count (`corpusRuns`) doesn't apply. The rarest required classes fire in 110
     /// and 164 of `RecordGenTests`'s 1,000
     /// cases (keys unique; twins on one line renamed twice, which needs
     /// `RecordGen`'s crowd); design D14: `(1 - 0.11)^200`, about
