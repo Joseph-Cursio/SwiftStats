@@ -12,24 +12,20 @@ import Testing
 /// `BlankLinesGen`, `CommaEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Structural edit generators")
 struct StructuralGenTests {
-    /// The blank lines cases `blankLinesClasses` draws: fewer than design D14's
-    /// thousand, which took 3.1 s serially (load average 4.5 to 3.4), since
-    /// each draw parses its file twice and collects it once. Run alone, which
-    /// pays the fixture corpus's one-time load (about 0.25 s), a hundred and
-    /// forty-five take 0.888 s and a hundred and fifty 0.901 s, at the line
-    /// (medians of seven runs each, load average 2.7 to 4.9), so this is the
-    /// largest multiple of five whose median is within 0.9 s, which leaves a
-    /// tenth of a generator meta-test's 1 s for load and noise.
-    static let blankLineDraws = 145
-    /// The comma cases `commaClasses` draws: fewer than design D14's thousand,
-    /// which took 6.4 s serially (load average 4.5 to 3.4), since each draw
-    /// parses its file at least three times and collects it once. Run alone,
-    /// which pays the fixture corpus's one-time load (about 0.25 s), a hundred
-    /// take 0.885 s and a hundred and five 0.905 s (medians of nine and two
-    /// runs, load average 2.2 to 4.6), so this is the largest multiple of five
-    /// whose median is within 0.9 s, which leaves a tenth of a generator
-    /// meta-test's 1 s for load and noise.
-    static let commaDraws = 100
+    /// The blank lines cases `blankLinesClasses` draws: design D14's
+    /// thousand. Each draw parses its file twice and collects it once, so
+    /// the thousand take 3.4 s run alone, serially, the fixture corpus's
+    /// one-time load (about 0.25 s) included (median of three runs, each
+    /// about 3.4 s, load average 5.3 to 7.8), within the 16 s that leaves a
+    /// fifth of a generator meta-test's 20 s limit for load and noise.
+    static let blankLineDraws = 1_000
+    /// The comma cases `commaClasses` draws: design D14's thousand. Each draw
+    /// parses its file at least three times and collects it once, so the
+    /// thousand take 6.7 s run alone, serially, the fixture corpus's load
+    /// included (median of three runs, 6.6 to 6.7 s, load average 5.3 to
+    /// 7.8), within the 16 s that leaves a fifth of a generator meta-test's
+    /// 20 s limit for load and noise.
+    static let commaDraws = 1_000
     /// The fixture file whose one file-scope item other than a declaration
     /// is a `#warning`, its path relative to `Tests/Fixtures/`.
     static let warningsPath = "Index/Sources/IndexCore/Warnings.swift"
@@ -77,7 +73,7 @@ struct StructuralGenTests {
 
     /// No case is refused: the fixtures hold no multi-line string
     /// literal, so P4.2's examples carry that class.
-    @Test("a hundred and forty-five blank lines cases reach each class of P4.2 an exact number of times")
+    @Test("a thousand blank lines cases reach each class of P4.2 an exact number of times")
     func blankLinesClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -97,14 +93,14 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 38,
-            "a record ending right above the blank lines": 32,
-            "a record left in place": 70,
-            "a record moved down": 81,
-            "a record stretched": 34,
-            "a top-level statement moved down": 37,
-            "blank lines above a marked line 1": 39,
-            "blank lines kept": 145
+            "a file with top-level statements": 261,
+            "a record ending right above the blank lines": 225,
+            "a record left in place": 490,
+            "a record moved down": 575,
+            "a record stretched": 260,
+            "a top-level statement moved down": 256,
+            "blank lines above a marked line 1": 280,
+            "blank lines kept": 1_000
         ])
     }
 
@@ -142,10 +138,10 @@ struct StructuralGenTests {
         #expect(picked == stated && picked.isEmpty == false)
     }
 
-    /// No case removes a comma and only one comes before `>`: the fixtures
+    /// No case removes a comma and only nine come before `>`: the fixtures
     /// end few lists in a comma and close few generic clauses, so P4.4's
     /// examples carry those classes.
-    @Test("a hundred comma cases reach each class of P4.4 an exact number of times")
+    @Test("a thousand comma cases reach each class of P4.4 an exact number of times")
     func commaClasses() throws {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
@@ -160,13 +156,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a comma a record's range holds": 82,
-            "a comma in a body": 48,
-            "a comma in a declaration": 52,
-            "a trailing comma added": 100,
-            "before )": 90,
-            "before >": 1,
-            "before ]": 9
+            "a comma a record's range holds": 846,
+            "a comma in a body": 455,
+            "a comma in a declaration": 545,
+            "a trailing comma added": 1_000,
+            "before )": 902,
+            "before >": 9,
+            "before ]": 89
         ])
     }
 }

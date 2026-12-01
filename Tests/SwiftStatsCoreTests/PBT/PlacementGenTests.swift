@@ -13,14 +13,12 @@ struct PlacementGenTests {
     /// The cases each meta-test draws: D14's thousand, since a case is
     /// built from decisions alone.
     static let draws = 1_000
-    /// The cases the end classes' meta-test draws: fewer than design D14's
-    /// thousand, which took 2.0 s serially (load average 4.5 to 3.4), since
-    /// each is placed on both roles at every point, with and without ends.
-    /// Four hundred take 0.78 s (load average 4.2) and four hundred and
-    /// fifty 0.87 s (3.2 to 2.5), so this is the largest round count within
-    /// 0.8 s, which leaves a fifth of a generator meta-test's 1 s for load
-    /// and noise.
-    static let endDraws = 400
+    /// The cases the end classes' meta-test draws: design D14's thousand.
+    /// Each is placed on both roles at every point, with and without ends,
+    /// so the thousand take 2.0 s run alone, serially (median of three runs,
+    /// each about 2.0 s, load average 5.3 to 7.8), within the 16 s that leaves
+    /// a fifth of a generator meta-test's 20 s limit for load and noise.
+    static let endDraws = 1_000
 
     /// What breaks a case's validity: a key used twice, a record's range
     /// reversed, a statement line inside a root or off an odd line, top-
@@ -140,7 +138,7 @@ struct PlacementGenTests {
         #expect(problems.isEmpty, "\(problems.prefix(3))")
     }
 
-    @Test("the end classes P6.3 tallies, over four hundred draws from a fixed seed")
+    @Test("the end classes P6.3 tallies, over a thousand draws from a fixed seed")
     func endClasses() throws {
         var random = Xoshiro(seed: (1, 2, 3, 4))
         var counts: [String: Int] = [:]
@@ -168,11 +166,11 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.earlierLineEnd: 385,
-            PlacementPBT.laterLineEnd: 400,
-            PlacementPBT.pastEnd: 400,
-            PlacementPBT.typePastEnd: 306,
-            PlacementPBT.withinEnd: 400
+            PlacementPBT.earlierLineEnd: 970,
+            PlacementPBT.laterLineEnd: 1_000,
+            PlacementPBT.pastEnd: 1_000,
+            PlacementPBT.typePastEnd: 766,
+            PlacementPBT.withinEnd: 1_000
         ])
     }
 

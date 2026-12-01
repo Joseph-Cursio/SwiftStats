@@ -51,7 +51,9 @@ enum TriviaEditGen {
     static let halves = 2
     /// Where an in-line edit is aimed, simplest first: two in three inside
     /// a key part or a header (design D14: an edit kept inside a key part
-    /// then fires in most cases, `IdentityGenTests`).
+    /// then fires in 466 of `IdentityGenTests`' 1,000 cases, enough for
+    /// P4.1 to require it in a run of 25: `(1 - 0.466)^25`, about
+    /// 2 * 10^-7).
     static let aims: [TriviaEdit.Aim] = [.anywhere, .keyPart, .header]
     /// How a case picks its file: 0 from the whole corpus, 1 from the
     /// files with a header token (`headerFiles(in:)`).

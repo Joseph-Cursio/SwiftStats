@@ -37,10 +37,10 @@ struct PlacementPBT {
     /// 2 * 10^-7), then a longer record sharing a start keyed after the
     /// least key of the shorter's range, which P6.2 requires, in 278 (about
     /// 8 * 10^-8), and every other class P6.1, P6.2 or P6.4 requires in 471
-    /// or more. Of P6.3's end classes, counted in 400 cases by
+    /// or more. Of P6.3's end classes, counted in 1,000 cases by
     /// `PlacementGenTests`, the rarest, an end past the type its span goes
-    /// to, fires in 306 (50 runs miss it with chance about 4 * 10^-32), and
-    /// the others in 385 or more.
+    /// to, fires in 766 (50 runs miss it with chance about 3 * 10^-32), and
+    /// the others in 970 or more.
     static let placeRuns = 50
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.

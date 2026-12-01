@@ -21,25 +21,20 @@ import Testing
 /// `LiteralEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Identity generators")
 struct IdentityGenTests {
-    /// The literal cases `literalClasses` draws: fewer than design D14's
-    /// thousand, which took 6.6 s serially (load average 4.5 to 3.4), since
-    /// each draw parses its file two or three times and collects it once. Run
-    /// alone, which pays the fixture corpus's one-time load (about 0.25 s), a
-    /// hundred take 0.896 s and a hundred and five 0.927 s (medians of eleven
-    /// and two runs, load average 2.5 to 5.4), so this is the largest multiple
-    /// of five whose median is within 0.9 s, which leaves a tenth of a
-    /// generator meta-test's 1 s for load and noise.
-    static let literalDraws = 100
-    /// The trivia cases `triviaWithRecords` draws: fewer than design D14's
-    /// thousand, which took 7.0 s serially (load average 4.5 to 3.4), since
-    /// each draw parses its file at least twice and collects it once. Run
-    /// alone, which pays the fixture corpus's one-time load (about 0.25 s),
-    /// eighty take 0.870 s and eighty-five 0.906 s (medians of seven and two
-    /// runs, load average 2.8 to 5.2), so this is the largest multiple of five
-    /// whose median is within 0.9 s, which leaves a tenth of a generator
-    /// meta-test's 1 s for load and noise. The hundred drawn before the
-    /// hardening PR took 0.996 s alone (two runs, load average 2.5 to 2.6).
-    static let triviaDraws = 80
+    /// The literal cases `literalClasses` draws: design D14's thousand. Each
+    /// draw parses its file two or three times and collects it once, so the
+    /// thousand take 6.9 s run alone, serially, the fixture corpus's one-time
+    /// load (about 0.25 s) included (median of three runs, 6.9 to 7.2 s, load
+    /// average 5.3 to 7.8), within the 16 s that leaves a fifth of a
+    /// generator meta-test's 20 s limit for load and noise.
+    static let literalDraws = 1_000
+    /// The trivia cases `triviaWithRecords` draws: design D14's thousand.
+    /// Each draw parses its file at least twice and collects it once, so the
+    /// thousand take 7.3 s run alone, serially, the fixture corpus's load
+    /// included (median of three runs, 7.3 to 7.4 s, load average 5.3 to
+    /// 7.8), within the 16 s that leaves a fifth of a generator meta-test's
+    /// 20 s limit for load and noise.
+    static let triviaDraws = 1_000
     /// The attempts allowed per draw: a file without an allowed literal is
     /// drawn again, and 39 of the 123 fixture files have none.
     static let attempts = 50
@@ -137,13 +132,14 @@ struct IdentityGenTests {
     }
 
     /// Half the draws aim at top-level code, and a draw of a file without
-    /// an allowed literal is drawn again (`LiteralEditGen`'s header), so 65
-    /// cases land in a file-scope statement, not half: 64 in top-level
+    /// an allowed literal is drawn again (`LiteralEditGen`'s header), so 604
+    /// cases land in a file-scope statement, not half: 601 in top-level
     /// code, most in `TopLevel/Sources/TopLevel/main.swift`, which holds 20
-    /// of the corpus's 21 such literals, and one in a `#warning`, which no
+    /// of the corpus's 21 such literals, and three in a `#warning`, which no
     /// record holds. Each kind of statement P4.5 requires comes in at least
-    /// 30 (`FunctionIdentityPBT.literalRuns`).
-    @Test("a hundred literal cases reach each class of P4.5 an exact number of times")
+    /// 256 (`FunctionIdentityPBT.literalRuns`). One case changes a literal
+    /// on a file's first line.
+    @Test("a thousand literal cases reach each class of P4.5 an exact number of times")
     func literalClasses() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
@@ -158,23 +154,24 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "a Boolean literal": 13,
-            "a float literal": 2,
-            "a literal an accessor's body holds": 4,
-            "a literal in a file-scope expression": 30,
-            "a literal in a file-scope loop, if, guard or other statement": 34,
-            "a literal in a file-scope statement": 65,
-            "a literal in a statement of a file-scope #if clause": 41,
-            "a literal no record's body holds": 1,
-            "a literal one record's body holds": 99,
-            "a literal several records' bodies hold": 1,
-            "a literal top-level code holds": 64,
-            "a string literal's segment": 26,
-            "an integer literal": 59
+            "a Boolean literal": 68,
+            "a float literal": 20,
+            "a literal an accessor's body holds": 28,
+            "a literal in a file-scope expression": 256,
+            "a literal in a file-scope loop, if, guard or other statement": 345,
+            "a literal in a file-scope statement": 604,
+            "a literal in a statement of a file-scope #if clause": 402,
+            "a literal no record's body holds": 3,
+            "a literal on line 1": 1,
+            "a literal one record's body holds": 997,
+            "a literal several records' bodies hold": 15,
+            "a literal top-level code holds": 601,
+            "a string literal's segment": 297,
+            "an integer literal": 615
         ])
     }
 
-    @Test("eighty trivia cases keep edits with records, in a key and beside a range's end an exact number of times")
+    @Test("a thousand trivia cases keep edits with records, in a key and beside a range's end an exact number of times")
     func triviaWithRecords() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
@@ -194,10 +191,10 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept beside a range's end": 27,
-            "an edit kept in a file with records": 72,
-            "an edit kept inside a key part": 37,
-            "an edit kept inside an #if condition or extension header": 16
+            "an edit kept beside a range's end": 350,
+            "an edit kept in a file with records": 902,
+            "an edit kept inside a key part": 466,
+            "an edit kept inside an #if condition or extension header": 207
         ])
     }
 }

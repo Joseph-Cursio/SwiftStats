@@ -24,13 +24,13 @@ extension FunctionIdentityPBT {
     /// class it requires is met (design D14). About 59% of its cases draw
     /// a literal of top-level code (`LiteralEditGen.cases(in:)`), and the
     /// rarest classes it requires, one in a file-scope expression and one
-    /// in another file-scope statement, fire in 30 and 34 of
-    /// `IdentityGenTests`'s 100 cases: `(1 - 0.3)^50`, about 2 * 10^-8, is
-    /// the chance a run of 50 misses one, where 25 runs would miss it with
-    /// about 10^-4. From the pool itself, 9 of whose 21 literals lie in an
-    /// expression, the rate is nearer 0.25: `(1 - 0.25)^50`, about
-    /// 6 * 10^-7. The other cases, about 21 of the 50, draw a body literal,
-    /// where the 25 runs before drew 25.
+    /// in another file-scope statement, fire in 256 and 345 of
+    /// `IdentityGenTests`'s 1,000 cases: `(1 - 0.256)^50`, about
+    /// 4 * 10^-7, is the chance a run of 50 misses the rarer, where 25 runs
+    /// would miss it with about 6 * 10^-4 (the pool itself, 9 of whose 21
+    /// literals lie in an expression, also puts the rate near 0.25). The
+    /// other cases, about 21 of the 50, draw a body literal, where the 25
+    /// runs before drew 25.
     /// The cost, from alternating serial pairs against main's 25 runs:
     /// about 1.9 times at a load average of 57-83 (medians 1.5 s and 0.8 s,
     /// three pairs, 1.3 to 2.7 times by pair) and 2.5 times at 187-207
@@ -39,10 +39,10 @@ extension FunctionIdentityPBT {
     /// from main's 0.16 s unloaded (PR 4), about 0.3-0.4 s.
     static let literalRuns = 50
     /// What P4.5's tally counts when a record's body holds the literal, an
-    /// antecedent P4.5 needs: every case but one whose body lies in a
+    /// antecedent P4.5 needs: every case but those whose literal lies in a
     /// macro's argument, which makes no record, or in a file-scope macro
-    /// expansion, which top-level code doesn't hold (99 of
-    /// `IdentityGenTests`'s 100 cases, design D14).
+    /// expansion, which top-level code doesn't hold (997 of
+    /// `IdentityGenTests`'s 1,000 cases, design D14).
     static let heldOnce = "a literal one record's body holds"
     /// What it counts when several records' bodies hold the literal: a
     /// nested function's, or an accessor's and its subscript's.
