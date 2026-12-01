@@ -210,6 +210,48 @@ struct CloneClassTests {
         #expect(metrics.allSatisfy { MetricDirection.of($0.path) == .lowerIsBetter })
     }
 
+    @Test("""
+        classes of one mass and pass merge from the one whose earliest copy comes first, by path, then start line \
+        and column, then end, whichever order the tool lists them or their copies in
+        """)
+    func earliestCopyFirst() {
+        let copy = { (path: String, start: (Int, Int), end: (Int, Int)) in
+            CloneDetectorOutput.Instance(
+                path: path,
+                startLine: start.0,
+                startColumn: start.1,
+                endLine: end.0,
+                endColumn: end.1
+            )
+        }
+        let subtree = { (fingerprint: String, copies: [CloneDetectorOutput.Instance]) in
+            PassClone(
+                pass: .subtree,
+                clone: CloneDetectorOutput.Clone(
+                    fingerprint: fingerprint,
+                    mass: 50,
+                    lineSpan: 1,
+                    similarity: nil,
+                    instances: copies
+                )
+            )
+        }
+        // Both start on a.swift's line 5; Y's earlier column puts it first,
+        // and neither holds the other, so both stay.
+        let sameLineX = subtree("X", [copy("a.swift", (5, 10), (9, 1)), copy("b.swift", (1, 1), (3, 1))])
+        let sameLineY = subtree("Y", [copy("a.swift", (5, 2), (6, 1)), copy("b.swift", (2, 1), (2, 5))])
+        // Y lists its b.swift copy first, but its earliest is in a.swift,
+        // after X's; X goes first and holds Y, which is dropped.
+        let outer = subtree("X", [copy("a.swift", (1, 1), (10, 1)), copy("b.swift", (5, 1), (14, 1))])
+        let inner = subtree("Y", [copy("b.swift", (6, 1), (8, 1)), copy("a.swift", (2, 1), (4, 1))])
+        let fingerprints = { (classes: [PassClone]) in CloneMerge.merged(classes).map(\.clone.fingerprint) }
+
+        #expect(fingerprints([sameLineX, sameLineY]) == ["Y", "X"])
+        #expect(fingerprints([sameLineY, sameLineX]) == ["Y", "X"])
+        #expect(fingerprints([outer, inner]) == ["X"])
+        #expect(fingerprints([inner, outer]) == ["X"])
+    }
+
     @Test("the Clones section counts classes by kind and the share of stripped lines copies cover")
     func markdown() throws {
         let tool = try CloneHarness.recordedTool()
