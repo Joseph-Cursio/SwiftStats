@@ -24,8 +24,8 @@ extension RecordGen {
     /// How many types a case draws (assumed, as `twinCount`).
     static let typeCount = 0...3
     /// The largest record index a twin draws, taken modulo the record
-    /// count (forced: the most records `RecordGen` builds, five roots of
-    /// ten records each, less one).
+    /// count (forced: the most records `RecordGen`'s roots build, five
+    /// roots of ten records each, less one).
     static let largestRecordPick = 49
     /// The free lines whose statement bits a case draws (assumed: enough
     /// for statements before, between and after a file's roots).

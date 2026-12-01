@@ -72,6 +72,25 @@ struct RecordGenTests {
         return problems
     }
 
+    /// How many `:number` groups follow the first ` @ <file>` in
+    /// `record`'s key: the location numbers a matching form must drop there.
+    static func locationNumbers(of record: FunctionRecord) -> Int {
+        guard let marker = record.key.range(of: RecordGen.fileMarker + record.file) else {
+            return 0
+        }
+        var rest = record.key[marker.upperBound...]
+        var count = 0
+        while rest.first == ":" {
+            let digits = rest.dropFirst().prefix { $0.isASCII && $0.isNumber }
+            guard digits.isEmpty == false else {
+                break
+            }
+            rest = rest.dropFirst(1 + digits.count)
+            count += 1
+        }
+        return count
+    }
+
     @Test("drafts become keyed records laid out top down, a shared line two columns after its sibling")
     func layout() {
         let input = RecordCase(drafts: Self.drafts)
@@ -100,6 +119,19 @@ struct RecordGenTests {
         ].sorted())
     }
 
+    @Test("twins on one line, each with a namesake of its scope on another line, are read as renamed twice")
+    func twiceRenamedTwinsRead() {
+        let crowd = FunctionIdentityPBT.fourRootDrafts
+        let alone = Array(crowd.dropLast())
+        let input = RecordCase(drafts: crowd)
+
+        #expect(RecordGen.hasTwiceRenamedTwins(input))
+        #expect(KeyCollisions.resolve(input.records).records.map { Self.locationNumbers(of: $0) } == [3, 3, 1, 1])
+        #expect(RecordGen.hasTwiceRenamedTwins(RecordCase(drafts: alone)) == false)
+        #expect(KeyCollisions.resolve(RecordCase(drafts: alone).records).records.map { Self.locationNumbers(of: $0) }
+            == [1, 0, 1])
+    }
+
     @Test("every draw is structurally valid: nested ranges, distinct starts, its own file, one body lines per hash")
     func structure() throws {
         var random = Xoshiro(seed: (5, 6, 7, 8))
@@ -118,27 +150,35 @@ struct RecordGenTests {
         #expect(linesByHash.count == RecordGen.bodyHashes.count)
     }
 
-    @Test("the classes of a thousand draws from a fixed seed, P4.7's later rounds among them")
+    @Test("the classes of a thousand draws from a fixed seed, twins renamed twice where resolving gives three numbers")
     func classes() throws {
         var random = Xoshiro(seed: (1, 2, 3, 4))
         var counts: [String: Int] = [:]
+        var misread: [String] = []
         for _ in 0..<Self.draws {
             let input = try RecordGen.cases.run(using: &random, limit: 1)
-            let warnings = KeyCollisions.resolve(input.records).warnings
-            for label in FunctionIdentityPBT.collisionLabels(of: input, warnings: warnings) {
+            let resolved = KeyCollisions.resolve(input.records)
+            for label in FunctionIdentityPBT.collisionLabels(of: input, warnings: resolved.warnings) {
                 counts[label, default: 0] += 1
+            }
+            let reached = resolved.records.contains { Self.locationNumbers(of: $0) > 2 }
+            if reached != RecordGen.hasTwiceRenamedTwins(input) {
+                misread.append(input.testDescription)
             }
         }
 
+        #expect(misread.isEmpty, "\(misread.count) misread, first: \(misread.prefix(1))")
+
         #expect(counts == [
-            FunctionIdentityPBT.laterRound: 433,
-            RecordGen.acrossFiles: 116,
-            RecordGen.fileScopedShared: 539,
-            RecordGen.nestedUnderFile: 518,
-            RecordGen.oneLine: 94,
-            RecordGen.sharedKey: 794,
-            RecordGen.uniqueKeys: 206,
-            RecordGen.withChildren: 694
+            FunctionIdentityPBT.laterRound: 516,
+            RecordGen.acrossFiles: 180,
+            RecordGen.fileScopedShared: 759,
+            RecordGen.nestedUnderFile: 489,
+            RecordGen.oneLine: 370,
+            RecordGen.sharedKey: 890,
+            RecordGen.twiceRenamedTwins: 164,
+            RecordGen.uniqueKeys: 110,
+            RecordGen.withChildren: 704
         ])
     }
 }
