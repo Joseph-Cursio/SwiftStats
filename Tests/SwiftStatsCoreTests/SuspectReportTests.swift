@@ -107,6 +107,8 @@ struct SuspectReportTests {
         #expect([noSummary, unchecked, checked, .unjudged].map { run($0).suspectsJudged }
             == [JSONFlag(false), JSONFlag(false), JSONFlag(true), nil])
         #expect(results.mutants.map(noSummary.judgement(of:)) == [.unjudged])
+        // With no git state, the run isn't marked as from a dirty tree.
+        #expect(run(.unjudged).dirty == false)
     }
 
     @Test("only a kill by a failed test is judged: a crash kill, a survivor and a not-covered mutant aren't")
