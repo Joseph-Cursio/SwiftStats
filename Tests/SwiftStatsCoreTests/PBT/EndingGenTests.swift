@@ -14,6 +14,11 @@ import Testing
 /// redraws them.
 @Suite("CRLF conversion generator")
 struct EndingGenTests {
+    /// The cases `endingClasses` draws. Fewer than D14's thousand: each
+    /// draw parses its file and reads its history, and a meta-test stays
+    /// under 1 s. Exact counts don't need a larger sample.
+    static let draws = 100
+
     @Test("an LF gets a CR before it unless it has one, or becomes a lone CR, and nothing else changes")
     func crlfCopy() {
         #expect(EndingGen.crlf(Array("a\nb\r\n\nc".utf8)) == Array("a\r\nb\r\n\r\nc".utf8))
@@ -105,7 +110,7 @@ struct EndingGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = EndingGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.draws {
             let ending = try generator.run(using: &random, limit: 1)
             let stored = try #require(FunctionIdentityPBT.historyFile(ending.lineFeed, path: ending.path))
             for label in FunctionIdentityPBT.endingLabels(of: ending, stored: stored) {

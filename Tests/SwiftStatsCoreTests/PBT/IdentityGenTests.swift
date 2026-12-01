@@ -21,11 +21,16 @@ import Testing
 /// `LiteralEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Identity generators")
 struct IdentityGenTests {
-    /// The cases each meta-test draws. Fewer than D14's thousand: each
-    /// draw parses its file two or three times and collects it once (about
-    /// 6 ms for a literal, 4 ms for a trivia case, measured at step 18), and a meta-test stays under 1 s. Exact
-    /// counts don't need a larger sample.
-    static let draws = 100
+    /// The literal cases `literalClasses` draws. Fewer than D14's
+    /// thousand: each draw parses its file two or three times and collects
+    /// it once (about 6 ms, measured at step 18), and a meta-test stays
+    /// under 1 s. Exact counts don't need a larger sample.
+    static let literalDraws = 100
+    /// The trivia cases `triviaWithRecords` draws. Fewer than D14's
+    /// thousand: each draw parses its file two or three times and collects
+    /// it once (about 4 ms, measured at step 18), and a meta-test stays
+    /// under 1 s. Exact counts don't need a larger sample.
+    static let triviaDraws = 100
     /// The attempts allowed per draw: a file without an allowed literal is
     /// drawn again, and 39 of the 123 fixture files have none.
     static let attempts = 50
@@ -135,7 +140,7 @@ struct IdentityGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = LiteralEditGen.cases(in: corpus)
-        for _ in 0..<Self.draws {
+        for _ in 0..<Self.literalDraws {
             let literal = try generator.run(using: &random, limit: Self.attempts)
             let records = Self.records(of: corpus[literal.fileIndex])
             for label in FunctionIdentityPBT.literalLabels(of: literal, records: records) {
@@ -170,7 +175,7 @@ struct IdentityGenTests {
             FunctionIdentityPBT.keptWithRecords, FunctionIdentityPBT.keptBesideEnd, TriviaEditGen.keptInKey,
             TriviaEditGen.keptInHeader
         ]
-        for _ in 0..<Self.draws {
+        for _ in 0..<Self.triviaDraws {
             let trivia = try generator.run(using: &random, limit: 1)
             let records = Self.records(of: corpus[trivia.fileIndex])
             let labels = FunctionIdentityPBT.triviaLabels(of: trivia, in: corpus[trivia.fileIndex], records: records)

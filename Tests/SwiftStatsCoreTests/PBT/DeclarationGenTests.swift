@@ -14,12 +14,17 @@ import Testing
 /// `AppendGen`, redraws them.
 @Suite("Declaration edit generators")
 struct DeclarationGenTests {
-    /// The cases each meta-test draws: fewer than `IdentityGenTests`'s
-    /// hundred, since a wrap or an append case parses its file four times
-    /// and collects it twice, and a target case collects up to sixteen
-    /// files (a hundred took 0.8 to 0.9 s, measured at step 19), and a
+    /// The wrap cases `wrapClasses` draws: fewer than `IdentityGenTests`'s
+    /// hundred, since a wrap case parses its file four times and collects
+    /// it twice (a hundred took 0.8 to 0.9 s, measured at step 19), and a
     /// meta-test stays well under 1 s.
-    static let draws = 60
+    static let wrapDraws = 60
+    /// The target cases `targetClasses` draws, as few, since a target
+    /// case collects up to sixteen files.
+    static let targetDraws = 60
+    /// The append cases `appendClasses` draws, as few, since an append
+    /// case parses its file four times and collects it twice.
+    static let appendDraws = 60
 
     /// A file with a declaration of each place the wrap rules name.
     static let wrapPlacesSource = """
@@ -125,7 +130,7 @@ struct DeclarationGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = WrapGen.cases(in: corpus)
-        for _ in 0..<Self.draws {
+        for _ in 0..<Self.wrapDraws {
             let wrap = try generator.run(using: &random, limit: IdentityGenTests.attempts)
             let records = IdentityGenTests.records(of: corpus[wrap.fileIndex])
             for label in FunctionIdentityPBT.wrapLabels(of: wrap, records: records) {
@@ -149,7 +154,7 @@ struct DeclarationGenTests {
         var random = IdentityGenTests.seeded
         var counts: [String: Int] = [:]
         let generator = TargetOrderGen.cases(in: FunctionIdentityPBT.fixtureTargets)
-        for _ in 0..<Self.draws {
+        for _ in 0..<Self.targetDraws {
             let target = try generator.run(using: &random, limit: 1)
             let files = target.files.compactMap { ParsedFileHarness.decoded($0.data, path: $0.path) }
             let resolved = FunctionIdentityPBT.resolvedTarget(files, isTestTarget: target.isTestTarget)
@@ -173,7 +178,7 @@ struct DeclarationGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = AppendGen.cases(in: corpus)
-        for _ in 0..<Self.draws {
+        for _ in 0..<Self.appendDraws {
             let append = try generator.run(using: &random, limit: IdentityGenTests.attempts)
             let records = IdentityGenTests.records(of: corpus[append.fileIndex])
             for label in FunctionIdentityPBT.appendLabels(of: append, records: records) {

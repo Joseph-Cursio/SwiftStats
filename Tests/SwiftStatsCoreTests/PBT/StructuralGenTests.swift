@@ -12,6 +12,15 @@ import Testing
 /// `BlankLinesGen`, `CommaEditGen` or `TriviaEditGen`, redraws them.
 @Suite("Structural edit generators")
 struct StructuralGenTests {
+    /// The blank lines cases `blankLinesClasses` draws. Fewer than D14's
+    /// thousand: each draw parses its file and collects it, and a
+    /// meta-test stays under 1 s. Exact counts don't need a larger sample.
+    static let blankLineDraws = 100
+    /// The comma cases `commaClasses` draws. Fewer than D14's thousand:
+    /// each draw parses its file twice and collects it once, and a
+    /// meta-test stays under 1 s. Exact counts don't need a larger sample.
+    static let commaDraws = 100
+
     /// A file with each kind of closer, after a list, an opener and a
     /// comma: two array types in the signature, whose comma the reparse
     /// refuses, an array type called as an initialiser and a parenthesised
@@ -61,7 +70,7 @@ struct StructuralGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = BlankLinesGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.blankLineDraws {
             let trivia = try generator.run(using: &random, limit: 1)
             let source = corpus[trivia.fileIndex]
             let file = try #require(ParsedFileHarness.decoded(source.data, path: source.path))
@@ -95,7 +104,7 @@ struct StructuralGenTests {
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = CommaEditGen.cases(in: corpus)
-        for _ in 0..<IdentityGenTests.draws {
+        for _ in 0..<Self.commaDraws {
             let comma = try generator.run(using: &random, limit: IdentityGenTests.attempts)
             let records = IdentityGenTests.records(of: corpus[comma.fileIndex])
             for label in FunctionIdentityPBT.commaLabels(of: comma, records: records) {
