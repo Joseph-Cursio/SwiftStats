@@ -14,7 +14,8 @@ import Testing
 /// each kind of literal changes as stated; from a fixed seed, P4.5's cases
 /// reach each class an exact number of times, and P4.1's cases (the
 /// trivia generator's, from its meta-test's seed) keep an edit of a file
-/// with records an exact number of times. The counts hold under this
+/// with records, one inside a key part or header and one beside a
+/// range's end an exact number of times. The counts hold under this
 /// engine's generator code, this standard library, these fixtures and
 /// this collector; a change to any of them, or to a list or range in
 /// `LiteralEditGen` or `TriviaEditGen`, redraws them.
@@ -159,22 +160,27 @@ struct IdentityGenTests {
         ])
     }
 
-    @Test("a hundred trivia cases keep an edit of a file with records, and one inside a key, an exact number of times")
+    @Test("a hundred trivia cases keep edits with records, in a key and beside a range's end an exact number of times")
     func triviaWithRecords() throws {
         var random = Self.seeded
         var counts: [String: Int] = [:]
         let corpus = SourceCorpus.fixtures
         let generator = TriviaEditGen.cases(in: corpus)
-        let required = [FunctionIdentityPBT.keptWithRecords, TriviaEditGen.keptInKey, TriviaEditGen.keptInHeader]
+        let required = [
+            FunctionIdentityPBT.keptWithRecords, FunctionIdentityPBT.keptBesideEnd, TriviaEditGen.keptInKey,
+            TriviaEditGen.keptInHeader
+        ]
         for _ in 0..<Self.draws {
             let trivia = try generator.run(using: &random, limit: 1)
             let records = Self.records(of: corpus[trivia.fileIndex])
-            for label in FunctionIdentityPBT.triviaLabels(of: trivia, records: records) where required.contains(label) {
+            let labels = FunctionIdentityPBT.triviaLabels(of: trivia, in: corpus[trivia.fileIndex], records: records)
+            for label in labels where required.contains(label) {
                 counts[label, default: 0] += 1
             }
         }
 
         #expect(counts == [
+            "an edit kept beside a range's end": 37,
             "an edit kept in a file with records": 90,
             "an edit kept inside a key part": 46,
             "an edit kept inside an #if condition or extension header": 18

@@ -7,7 +7,8 @@ import Testing
 /// §6.1, design §4.2): trivia-only edits of a real file (whitespace,
 /// comments, blank lines, a re-indent, a byte order mark, CR LF line ends)
 /// change no record's raw key, kind, parent link or body hash, nor the
-/// record count (P4.1); changing one literal in a body or a top-level
+/// record count, and leave each range on the bytes it started and ended
+/// on (P4.1); changing one literal in a body or a top-level
 /// statement changes the body hash of exactly the records whose body
 /// holds it, and no key (P4.5, the
 /// negative control, without which a collector that hashed nothing would
@@ -68,6 +69,17 @@ struct FunctionIdentityPBT {
     /// rare to require in 25 runs (D14 would need 70), so it is counted
     /// and printed only, and `keyPartsKeepIdentity` carries it.
     static let keptWithRecords = "an edit kept in a file with records"
+    /// What P4.1's tally counts when a kept edit changes the byte right
+    /// after a record's range ends (a CR LF line end, a line comment, or
+    /// trivia before the next token there), read from the edits and the
+    /// original file's records: only then can the range clause see a range
+    /// that ends a byte late. It fires in 37 of `IdentityGenTests`'s 100
+    /// cases (363 of 1,000 from another seed, each agreeing with the bytes
+    /// read after collecting, checked once in the hardening PR): design
+    /// D14 would need 30 runs at 0.37 (`(1 - 0.37)^25`, about 10^-5, is
+    /// the chance a run of 25 misses it), so it is counted and printed
+    /// only, and the meta-test's ranges ending a byte late carry it.
+    static let keptBesideEnd = "an edit kept beside a range's end"
     /// The fewest minutes the soak may take: one whole walk of the 720 files
     /// of `Sources/` must fit, whatever the scale, since its work doesn't
     /// grow with the scale below 29 (`soakWalks(runs:files:)`). A walk took
@@ -117,29 +129,76 @@ struct FunctionIdentityPBT {
         }
     }
 
+    /// `record`'s raw key and the bytes its range starts and ends on in
+    /// `file`, read by `ByteAnchor` (the reference written from PRD §7.9
+    /// and the M6 checker, not from the collector): a position names its
+    /// line and the byte `column - 1` past the line's start, a byte order
+    /// mark's 3 bytes counted on line 1. A position the file doesn't hold,
+    /// or its end, reads as `none`.
+    static func bounds(of record: FunctionRecord, in file: ByteAnchor) -> String {
+        let ends = [record.range.start, record.range.end].map { position in
+            guard let offset = file.offset(of: position), offset < file.bytes.count else {
+                return "none"
+            }
+            return String(format: "%02X", file.bytes[offset])
+        }
+        return "\(record.key) from \(ends[0]) to \(ends[1])"
+    }
+
     /// Whether `after`, the records of a file after trivia-only edits, are
     /// `before`, its records: as many, with the same raw keys, kinds,
-    /// parent links and body hashes, as multisets. Records an issue for
-    /// each law that fails.
-    static func checkTrivia(before: [FunctionRecord], after: [FunctionRecord]) -> Bool {
+    /// parent links and body hashes, as multisets, and, when those agree,
+    /// each range starting and ending on the same bytes, read in `files`
+    /// (the file's bytes as stored before and after the edits). Records
+    /// an issue for each law that fails.
+    static func checkTrivia(
+        before: [FunctionRecord],
+        after: [FunctionRecord],
+        files: (before: [UInt8], after: [UInt8])
+    ) -> Bool {
         let old = before.map(identity)
         let new = after.map(identity)
         let lost = surplus(old, over: new).joined(separator: "; ")
         let gained = surplus(new, over: old).joined(separator: "; ")
+        let oldFile = ByteAnchor(files.before)
+        let newFile = ByteAnchor(files.after)
+        let oldBounds = before.map { bounds(of: $0, in: oldFile) }
+        let newBounds = after.map { bounds(of: $0, in: newFile) }
+        let unbound = surplus(oldBounds, over: newBounds).joined(separator: "; ")
+        let rebound = surplus(newBounds, over: oldBounds).joined(separator: "; ")
+        let agree = lost.isEmpty && gained.isEmpty
+        let bound = agree == false || (unbound.isEmpty && rebound.isEmpty)
         return holds(
             [
                 (before.count == after.count, "gives \(after.count) records, not \(before.count)"),
-                (lost.isEmpty && gained.isEmpty, "loses [\(lost)] and gains [\(gained)]")
+                (agree, "loses [\(lost)] and gains [\(gained)]"),
+                (bound, "moves range ends [\(unbound)] to [\(rebound)]")
             ],
             subject: "collecting the edited file"
         )
     }
 
-    /// The classes `trivia`, whose file has `records`, falls in, for P4.1's
-    /// tally: the generator's, and an edit kept in a file with records.
-    static func triviaLabels(of trivia: TriviaCase, records: [FunctionRecord]) -> [String] {
+    /// The classes `trivia`, an edit of `source`, whose file has `records`,
+    /// falls in, for P4.1's tally: the generator's, an edit kept in a file
+    /// with records, and one kept beside a range's end.
+    static func triviaLabels(of trivia: TriviaCase, in source: CorpusSource, records: [FunctionRecord]) -> [String] {
         let kept = trivia.keptIndices.isEmpty == false && records.isEmpty == false
-        return TriviaEditGen.labels(of: trivia) + (kept ? [keptWithRecords] : [])
+        let beside = isBesideEnd(trivia, in: source, records: records)
+        return TriviaEditGen.labels(of: trivia) + (kept ? [keptWithRecords] : []) + (beside ? [keptBesideEnd] : [])
+    }
+
+    /// Whether a kept edit of `trivia` inserts bytes, or turns an LF into
+    /// CR LF, at the offset of `source`'s bytes right after the last byte
+    /// of one of `records`' ranges (read by `ByteAnchor`), so that byte
+    /// changes.
+    static func isBesideEnd(_ trivia: TriviaCase, in source: CorpusSource, records: [FunctionRecord]) -> Bool {
+        let file = ByteAnchor(source.bytes)
+        let besides = Set(records.compactMap { file.offset(of: $0.range.end).map { $0 + 1 + file.markLength } })
+        let inserted = trivia.kept.flatMap { TriviaEditor.placements(of: $0, in: source) }
+            .filter { $0.1.isEmpty == false }
+            .map(\.0)
+        let turned = trivia.kept.flatMap { TriviaEditor.feeds(turnedBy: $0, in: source) }
+        return (inserted + turned).contains { besides.contains($0) }
     }
 
     /// The soak's time limit, in minutes, at `scale`: a minute per unit of
@@ -191,11 +250,17 @@ struct FunctionIdentityPBT {
     /// Invariant: trivia-only edits of a fixture file (whitespace,
     /// comments, blank lines, a re-indent, a byte order mark, CR LF line
     /// ends), as many as the reparse keeps, change no record's raw key,
-    /// kind, parent link or body hash, nor the record count.
+    /// kind, parent link or body hash, nor the record count, and each
+    /// record's range still starts and ends on the same bytes of its file.
     /// Why it holds: PRD §6.1 (keys are built from the declaration's
     /// tokens and survive reformatting) and §6.6 (the body hash ignores
     /// comments and whitespace); `BodyHash`'s and `CanonicalText`'s doc
     /// comments; `SourceDecoding` drops a byte order mark before parsing.
+    /// A range runs from the declaration's first token to its last
+    /// token's last byte, in columns that count bytes, a mark's 3 on line
+    /// 1 (`FileContext.span(from:to:)`'s and `position(_:)`'s docs), so
+    /// an edit that keeps every token keeps those two bytes; `ByteAnchor`,
+    /// written from PRD §7.9 and the M6 checker, reads them back.
     /// Why it might not: an edit the reparse refuses (its tokens or node
     /// kinds changed, as `f\n(x)` or a CR LF inside a multi-line string
     /// literal do) is no trivia edit and isn't applied; raw keys may repeat
@@ -208,11 +273,22 @@ struct FunctionIdentityPBT {
     /// part rendered with its trivia (`trimmedDescription` for a return
     /// type, parameter types, an `#if` condition or an extended type;
     /// detected in calibration, and by `keyPartsKeepIdentity`), keys
-    /// holding the start line and the body hash counting lines
-    /// (meta-test).
+    /// holding the start line, the body hash counting lines and ranges
+    /// ending a byte late (meta-test).
+    /// Calibration (hardening PR): three operator mutants in
+    /// `FileContext+Spans` fail the range clause in 20 of 20 runs: 68:95
+    /// (a range ending two bytes past its last byte, `end.utf8Offset + 1`
+    /// for `- 1`), 75:22 and 75:68 (a mark's 3 bytes added to the columns
+    /// of every line, or of every line but 1). The other clauses can't fail by an operator mutant:
+    /// keys, kinds, parent links, body hashes and the count are functions
+    /// of the tokens and node kinds alone, which the reparse holds fixed,
+    /// and no operator makes the collector read trivia or positions for
+    /// them (PR 4's triage). 75:40 and `SourceDecoding` 64:83 move only
+    /// line 1's columns, where few records start (3 and 2 of 20 runs);
+    /// P4.3 carries them.
     /// Tier: Strict (stop-ship).
     @Test(
-        "trivia-only edits of a fixture file change no record's raw key, kind, parent link or body hash, nor the count",
+        "trivia-only edits of a fixture file change no record's key, kind, parent, body hash, range ends or count",
         .timeLimit(PBTBudget.timeLimit)
     )
     func triviaKeepsIdentity() async {
@@ -229,8 +305,8 @@ struct FunctionIdentityPBT {
             }
             let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
             let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-            Self.triviaLabels(of: trivia, records: before).forEach(tally.fire)
-            if Self.checkTrivia(before: before, after: after) == false {
+            Self.triviaLabels(of: trivia, in: source, records: before).forEach(tally.fire)
+            if Self.checkTrivia(before: before, after: after, files: (source.bytes, trivia.edited)) == false {
                 PBTTrace.firstFailure(trivia, latch: latch)
             }
         }
@@ -258,7 +334,7 @@ struct FunctionIdentityPBT {
     /// Oracle: metamorphic, as P4.1; planted defect: as P4.1's.
     /// Tier: Strict (stop-ship), soak only.
     @Test(
-        "trivia-only edits of every file of SwiftStats' own sources change no record's key, kind, parent or body hash",
+        "trivia-only edits of every file of SwiftStats' own sources change no record's key, kind, parent, hash or ends",
         .tags(.pbt, .soak),
         .enabled(if: PBTBudget.scale > 1),
         .timeLimit(.minutes(Self.soakMinutes(scale: PBTBudget.scale)))
@@ -280,8 +356,8 @@ struct FunctionIdentityPBT {
                 }
                 let before = FunctionCollector.collect(original.tree, context: Self.context(of: original))
                 let after = FunctionCollector.collect(edited.tree, context: Self.context(of: edited))
-                Self.triviaLabels(of: trivia, records: before).forEach(tally.fire)
-                guard Self.checkTrivia(before: before, after: after) else {
+                Self.triviaLabels(of: trivia, in: source, records: before).forEach(tally.fire)
+                guard Self.checkTrivia(before: before, after: after, files: (source.bytes, trivia.edited)) else {
                     PBTTrace.firstFailure(trivia, latch: latch)
                     return
                 }
