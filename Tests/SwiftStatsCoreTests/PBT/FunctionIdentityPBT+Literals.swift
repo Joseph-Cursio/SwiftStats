@@ -19,8 +19,26 @@ import Testing
 
 /// P4.5: a literal changed in a body.
 extension FunctionIdentityPBT {
-    /// What P4.5's tally counts when a record's body holds the literal,
-    /// the antecedent P4.5 needs: every case but one whose body lies in a
+    /// P4.5's base runs: 50, past D4's 25 for corpus relations, so each
+    /// class it requires is met (design D14). About 59% of its cases draw
+    /// a literal of top-level code (`LiteralEditGen.cases(in:)`), and the
+    /// rarest classes it requires, one in a file-scope expression and one
+    /// in another file-scope statement, fire in 30 and 34 of
+    /// `IdentityGenTests`'s 100 cases: `(1 - 0.3)^50`, about 2 * 10^-8, is
+    /// the chance a run of 50 misses one, where 25 runs would miss it with
+    /// about 10^-4. From the pool itself, 9 of whose 21 literals lie in an
+    /// expression, the rate is nearer 0.25: `(1 - 0.25)^50`, about
+    /// 6 * 10^-7. The other cases, about 21 of the 50, draw a body literal,
+    /// where the 25 runs before drew 25.
+    /// The cost, from alternating serial pairs against main's 25 runs:
+    /// about 1.9 times at a load average of 57-83 (medians 1.5 s and 0.8 s,
+    /// three pairs, 1.3 to 2.7 times by pair) and 2.5 times at 187-207
+    /// (5.4 s and 2.2 s, five pairs), most of it the doubled run count (a
+    /// top-level draw edits a 0.8 KB file, 1.3 times the fixtures' mean);
+    /// from main's 0.16 s unloaded (PR 4), about 0.3-0.4 s.
+    static let literalRuns = 50
+    /// What P4.5's tally counts when a record's body holds the literal, an
+    /// antecedent P4.5 needs: every case but one whose body lies in a
     /// macro's argument, which makes no record, or in a file-scope macro
     /// expansion, which top-level code doesn't hold (99 of
     /// `IdentityGenTests`'s 100 cases, design D14).
@@ -162,7 +180,9 @@ extension FunctionIdentityPBT {
     /// of exactly the records whose body holds it, and no record's key,
     /// kind or parent link, nor the record count; a file whose file-scope
     /// statement, not a macro expansion, holds it has a top-level code
-    /// record.
+    /// record. About 59% of the cases change a literal of top-level code,
+    /// each kind of statement the collector's walk treats apart reached
+    /// (an expression, another statement, one in an `#if` clause).
     /// Why it holds: PRD §6.6 and `BodyHash`'s doc comment (any edit to
     /// the code itself changes the hash of the body holding it); PRD §6.1
     /// (a key is the declaration, never its body); `FunctionCollector`'s
@@ -178,8 +198,10 @@ extension FunctionIdentityPBT {
     /// calibration and by the meta-test), a nested literal moving only
     /// the innermost holder's hash, and top-level code hashing its first
     /// statement alone (meta-test, and the top-level example in
-    /// calibration); the statement walk skipping a loop, an expression or
-    /// an `#if` branch (the statement examples, SwiftMutator).
+    /// calibration); the statement walk skipping an expression, a loop or
+    /// an `#if` branch (SwiftMutator's five top-level code mutants, each
+    /// detected in 20 of 20 runs in the hardening PR, and the statement
+    /// examples).
     /// Tier: Strict (stop-ship).
     @Test(
         "changing one literal in a body changes the body hash of exactly the records whose body holds it, and no key",
@@ -190,7 +212,7 @@ extension FunctionIdentityPBT {
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
         let cases = LiteralEditGen.cases(in: corpus)
-        await propertyCheck(count: PBTBudget.runs(Self.corpusRuns), input: cases) { literal in
+        await propertyCheck(count: PBTBudget.runs(Self.literalRuns), input: cases) { literal in
             PBTTrace.note(literal)
             let source = corpus[literal.fileIndex]
             guard let original = ParsedFileHarness.decoded(source.data, path: source.path),
@@ -206,7 +228,14 @@ extension FunctionIdentityPBT {
             }
         }
         tally.report()
-        tally.requireFired([Self.heldOnce], unlessFailed: latch, sourceLocation: #_sourceLocation)
+        tally.requireFired(
+            [
+                Self.heldOnce, LiteralEditGen.topLevelExpression, LiteralEditGen.topLevelStatement,
+                LiteralEditGen.topLevelClause
+            ],
+            unlessFailed: latch,
+            sourceLocation: #_sourceLocation
+        )
     }
 
     @Test("a literal in a nested function's body changes its hash and the outer function's, and no other")

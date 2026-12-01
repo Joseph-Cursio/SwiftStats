@@ -5,10 +5,12 @@ import Testing
 
 /// What the identity properties draw (design §3, D14): the literal choice
 /// rules keep a body's literals and a file-scope statement's, marking the
-/// latter, and refuse those in a signature, a default argument, an
+/// latter by their statement's kind and whether an `#if` clause holds
+/// it, and refuse those in a signature, a default argument, an
 /// attribute, a value-generic argument (in a body too), an `#if`
 /// condition, a global's or a stored property's initialiser and a raw
-/// string;
+/// string; the corpus's top-level code literals are found reading only
+/// the files whose top level holds a statement;
 /// each kind of literal changes as stated; from a fixed seed, P4.5's cases
 /// reach each class an exact number of times, and P4.1's cases (the
 /// trivia generator's, from its meta-test's seed) keep an edit of a file
@@ -24,7 +26,7 @@ struct IdentityGenTests {
     /// counts don't need a larger sample.
     static let draws = 100
     /// The attempts allowed per draw: a file without an allowed literal is
-    /// drawn again, and few files have none.
+    /// drawn again, and 39 of the 123 fixture files have none.
     static let attempts = 50
     /// The fixed seed the meta-tests draw from, the trivia meta-test's.
     static let seeded = Xoshiro(seed: (1, 2, 3, 4))
@@ -77,6 +79,34 @@ struct IdentityGenTests {
         ])
     }
 
+    @Test("a file-scope literal is marked by its statement's kind and whether an #if clause holds it")
+    func fileScopeKinds() throws {
+        let text = """
+            print(1)
+            for index in 0..<2 { print(index) }
+            #if DEBUG
+            print(3)
+            if true { print(4) }
+            #warning("later")
+            #endif
+            func run() { print(5) }
+
+            """
+        let source = try #require(CorpusSource(path: "main.swift", text: text, byteOrderMark: false))
+        let sites = LiteralEditGen.sites(in: source)
+        let declared = try #require(CorpusSource(
+            path: "Run.swift", text: "#if DEBUG\nfunc run() { print(1) }\n#endif\n", byteOrderMark: false
+        ))
+
+        #expect(sites.map(\.text) == ["1", "0", "2", "3", "true", "4", "later", "5"])
+        #expect(sites.map(\.isTopLevel) == [true, true, true, true, true, true, true, false])
+        #expect(sites.map(\.isInFileScopeExpression) == [true, false, false, true, false, false, false, false])
+        #expect(sites.map(\.isInFileScopeClause) == [false, false, false, true, true, true, true, false])
+        #expect(source.hasFileScopeStatement && declared.hasFileScopeStatement == false)
+        #expect(LiteralEditGen.topLevelSites(in: [declared, source]).map(\.file) == Array(repeating: 1, count: 6))
+        #expect(LiteralEditGen.topLevelSites(in: [declared, source]).map(\.site) == Array(sites.prefix(6)))
+    }
+
     @Test("a literal's change alters that token's text alone, at its offset")
     func literalChanges() throws {
         let source = try #require(CorpusSource(path: "Rules.swift", text: Self.placesSource, byteOrderMark: true))
@@ -91,10 +121,13 @@ struct IdentityGenTests {
         #expect(edited.map(\.count) == lengths)
     }
 
-    /// Two cases land in a file-scope statement: one in top-level code, in
-    /// `TopLevel/Sources/TopLevel/main.swift`, which holds 20 of the
-    /// corpus's 21 such literals, and one in a `#warning`, which no record
-    /// holds.
+    /// Half the draws aim at top-level code, and a draw of a file without
+    /// an allowed literal is drawn again (`LiteralEditGen`'s header), so 65
+    /// cases land in a file-scope statement, not half: 64 in top-level
+    /// code, most in `TopLevel/Sources/TopLevel/main.swift`, which holds 20
+    /// of the corpus's 21 such literals, and one in a `#warning`, which no
+    /// record holds. Each kind of statement P4.5 requires comes in at least
+    /// 30 (`FunctionIdentityPBT.literalRuns`).
     @Test("a hundred literal cases reach each class of P4.5 an exact number of times")
     func literalClasses() throws {
         var random = Self.seeded
@@ -110,16 +143,19 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "a Boolean literal": 5,
+            "a Boolean literal": 13,
+            "a float literal": 2,
             "a literal an accessor's body holds": 4,
-            "a literal in a file-scope statement": 2,
+            "a literal in a file-scope expression": 30,
+            "a literal in a file-scope loop, if, guard or other statement": 34,
+            "a literal in a file-scope statement": 65,
+            "a literal in a statement of a file-scope #if clause": 41,
             "a literal no record's body holds": 1,
-            "a literal on line 1": 2,
             "a literal one record's body holds": 99,
             "a literal several records' bodies hold": 1,
-            "a literal top-level code holds": 1,
-            "a string literal's segment": 19,
-            "an integer literal": 76
+            "a literal top-level code holds": 64,
+            "a string literal's segment": 26,
+            "an integer literal": 59
         ])
     }
 

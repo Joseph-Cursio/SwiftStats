@@ -15,11 +15,21 @@
 //  condition and `#sourceLocation`. A file-scope statement's literal is
 //  kept too, outside those, and marked: the top-level code record's hash
 //  holds every file-scope statement (a global's initialiser is a
-//  declaration and is refused). A file with no such literal is drawn
-//  again. The change appends a digit `1` to an integer or a float and an
-//  `x` to a segment of a one-line string literal, and swaps `true` and
-//  `false`, so it changes that token's text and nothing else of the parse,
-//  which the generator checks.
+//  declaration and is refused). Half the draws take a file, and one of
+//  its literals, from the whole corpus; the other half take one literal
+//  of the file-scope statements the corpus holds, macro expansions
+//  apart, so P4.5 reaches top-level code of each kind the collector's
+//  statement walk treats apart (an expression, another statement, one in
+//  an `#if` clause), which few fixture files hold. A draw of a file with
+//  no such literal is drawn again, its branch included, and a draw from
+//  the file-scope statements never is, so the second branch takes
+//  1 / (2 - q) of the cases, q the share of files with no such literal:
+//  39 of the 123 fixture files, so about 59% of the cases change
+//  top-level code (588 of 1,000 drawn from one seed), not half. The
+//  change appends a digit `1` to an integer or a float and an `x` to a
+//  segment of a one-line string literal, and swaps `true` and `false`,
+//  so it changes that token's text and nothing else of the parse, which
+//  the generator checks.
 //
 
 import Foundation
@@ -43,15 +53,60 @@ enum LiteralEditGen {
     static let firstLine = "a literal on line 1"
     /// What they count when the literal is in a file-scope statement.
     static let topLevel = "a literal in a file-scope statement"
+    /// What they count when that statement is an expression other than a
+    /// macro expansion, which P4.5 needs: a walk dropping expressions
+    /// fails its law there.
+    static let topLevelExpression = "a literal in a file-scope expression"
+    /// What they count when that statement is a loop, `if`, `guard`,
+    /// `switch` or other statement, which P4.5 needs: a walk dropping
+    /// them fails its law there.
+    static let topLevelStatement = "a literal in a file-scope loop, if, guard or other statement"
+    /// What they count when that statement, not a macro expansion, lies in
+    /// a file-scope `#if` clause, which P4.5 needs: a walk skipping `#if`
+    /// clauses fails its law there.
+    static let topLevelClause = "a literal in a statement of a file-scope #if clause"
+    /// How a case picks its literal: 0 from a file drawn from the whole
+    /// corpus, 1 from the literals of file-scope statements the corpus
+    /// holds (`topLevelSites(in:)`).
+    static let siteBranches = 0...1
 
     /// A file of `corpus`, which must hold some file with a literal the
-    /// rules allow, and one such literal of it, changed.
+    /// rules allow, and one such literal of it, changed: half the draws
+    /// (when the corpus has any) take a literal from `topLevelSites(in:)`,
+    /// the other half one of a file drawn from the whole corpus. A draw of
+    /// a file with no such literal is drawn again, its branch included, so
+    /// more than half the cases come from `topLevelSites(in:)`: about 59%
+    /// of the fixtures' (the type's header says why).
     static func cases(in corpus: [CorpusSource]) -> Generator<LiteralCase, AnySequence<Any>> {
-        zip(Gen<Int>.value(in: corpus.indices), Gen<Int>.value(in: 0...largestPick))
-            .compactMap { index, pick in
-                LiteralCase(source: corpus[index], fileIndex: index, pick: pick)
+        let pooled = topLevelSites(in: corpus)
+        let draws = zip(
+            Gen<Int>.value(in: siteBranches),
+            Gen<Int>.value(in: corpus.indices),
+            Gen<Int>.value(in: 0...largestPick)
+        )
+        return draws
+            .compactMap { branch, index, pick in
+                guard branch == 1, pooled.isEmpty == false else {
+                    return LiteralCase(source: corpus[index], fileIndex: index, pick: pick)
+                }
+                let drawn = pooled[pick % pooled.count]
+                return LiteralCase(source: corpus[drawn.file], fileIndex: drawn.file, site: drawn.site)
             }
             .eraseToAny()
+    }
+
+    /// Every literal of `corpus` the rules allow that lies in a file-scope
+    /// statement other than a macro expansion, with its file's index, in
+    /// order; kept, so a case drawn from them doesn't reparse its file for
+    /// its sites. Only files whose top level holds a statement are read
+    /// (`CorpusSource.hasFileScopeStatement`): reading every fixture file's
+    /// sites reparses all 123, which took 4 s at a load average of 140.
+    static func topLevelSites(in corpus: [CorpusSource]) -> [(file: Int, site: LiteralSite)] {
+        corpus.indices.filter { corpus[$0].hasFileScopeStatement }.flatMap { index in
+            sites(in: corpus[index])
+                .filter { $0.isTopLevel && $0.isInFileScopeMacro == false }
+                .map { (file: index, site: $0) }
+        }
     }
 
     /// The literals of `source` the choice rules allow, in order.
@@ -69,6 +124,8 @@ enum LiteralEditGen {
                 return nil
             }
             let offset = textOffset + source.markLength
+            let statement = fileScopeStatement(textOffset, items: file.tree.statements, isInClause: false)
+            let isMacro = isInFileScopeMacro(textOffset, items: file.tree.statements)
             return LiteralSite(
                 kind: found.kind,
                 offset: offset,
@@ -76,7 +133,9 @@ enum LiteralEditGen {
                 replacement: found.replacement,
                 position: source.position(of: offset),
                 isTopLevel: isTopLevel,
-                isInFileScopeMacro: isInFileScopeMacro(textOffset, items: file.tree.statements)
+                isInFileScopeMacro: isMacro,
+                isInFileScopeExpression: statement?.isExpression == true && isMacro == false,
+                isInFileScopeClause: statement?.isInClause == true
             )
         }
     }
@@ -181,6 +240,36 @@ enum LiteralEditGen {
         return isInFileScopeStatement(offset, items: nested)
     }
 
+    /// The file-scope statement of `items` that holds the text offset
+    /// `offset`, looking into the clauses of a file-scope `#if`: whether it
+    /// is an expression, not a loop, `if`, `guard` or other statement, and
+    /// whether it lies in such a clause (`isInClause` says whether `items`
+    /// are a clause's); nil when a declaration or nothing holds the offset.
+    static func fileScopeStatement(
+        _ offset: Int,
+        items: CodeBlockItemListSyntax,
+        isInClause: Bool
+    ) -> (isExpression: Bool, isInClause: Bool)? {
+        guard let item = items.first(where: { holds(Syntax($0), offset: offset) }) else {
+            return nil
+        }
+        switch item.item {
+        case .expr:
+            return (isExpression: true, isInClause: isInClause)
+
+        case .stmt:
+            return (isExpression: false, isInClause: isInClause)
+
+        case .decl(let declaration):
+            guard let ifConfig = declaration.as(IfConfigDeclSyntax.self),
+                  let clause = ifConfig.clauses.first(where: { holds(Syntax($0), offset: offset) }),
+                  case .statements(let nested)? = clause.elements else {
+                return nil
+            }
+            return fileScopeStatement(offset, items: nested, isInClause: true)
+        }
+    }
+
     /// Whether the text offset `offset` lies in a file-scope macro expansion
     /// written as a statement (`#warning(…)`, `#Preview { … }`), looking into
     /// the clauses of a file-scope `#if`: it expands to declarations, so the
@@ -234,15 +323,24 @@ enum LiteralEditGen {
     }
 
     /// The classes `literal` falls in, for P4.5's tally and the meta-test:
-    /// its kind, whether it is on line 1, and whether it is in a file-scope
-    /// statement.
+    /// its kind, whether it is on line 1, whether it is in a file-scope
+    /// statement, and, for one other than a macro expansion, whether that
+    /// is an expression or another statement and whether it lies in a
+    /// file-scope `#if` clause.
     static func labels(of literal: LiteralCase) -> [String] {
-        var labels = [kindLabels[literal.site.kind, default: "\(literal.site.kind)"]]
-        if literal.site.position.line == 1 {
+        let site = literal.site
+        var labels = [kindLabels[site.kind, default: "\(site.kind)"]]
+        if site.position.line == 1 {
             labels.append(firstLine)
         }
-        if literal.site.isTopLevel {
+        if site.isTopLevel {
             labels.append(topLevel)
+        }
+        if site.isTopLevel, site.isInFileScopeMacro == false {
+            labels.append(site.isInFileScopeExpression ? topLevelExpression : topLevelStatement)
+            if site.isInFileScopeClause {
+                labels.append(topLevelClause)
+            }
         }
         return labels.sorted()
     }

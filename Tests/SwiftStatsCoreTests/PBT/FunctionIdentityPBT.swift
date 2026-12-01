@@ -42,8 +42,8 @@ import Testing
 /// feed a planted defect's records to that check.
 @Suite("Function identity: properties", .tags(.pbt))
 struct FunctionIdentityPBT {
-    /// The base runs of the corpus relations (P4.1, P4.4, P4.5, P4.8,
-    /// P4.9, P4.10, P4.11; P4.2 has `blankLineRuns`), and the files the
+    /// The base runs of the corpus relations (P4.1, P4.4, P4.8, P4.9,
+    /// P4.10, P4.11; P4.2 has `blankLineRuns`, P4.5 `literalRuns`), and the files the
     /// soak's walks visit at the least: design D4's 25 for corpus
     /// relations, below the engine's 100.
     /// Two decodes and collects, plus one to three reparses for the edits'
