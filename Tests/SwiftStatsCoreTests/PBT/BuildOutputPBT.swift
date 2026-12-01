@@ -146,15 +146,17 @@ struct BuildOutputPBT {
     /// Invariant: reading any build output terminates without trapping,
     /// every valid timing line becomes its entry (in order, and nothing
     /// else does), and mapping the entries never traps and accounts for
-    /// every time.
+    /// every time: each record, type and file holding function-body time
+    /// shows it in the mapping's records and attachments.
     /// Why it holds: `BuildOutputReader`'s doc comments (the standard
     /// error's timing lines are its entries, in order; a timing line ends
     /// any message, so none is consumed by one) and `BuildLineGrammar`'s
     /// (a time has at most twelve whole digits, B1); `TimingMapper`'s
     /// header (synthesized entries left out and counted, a sum rounded
     /// once, half up; the totals add the function-body entries on records
-    /// not nested in a body, on types and on files; sums stop at `Int.max`
-    /// rather than trapping, B18).
+    /// not nested in a body, on types and on files, and each record and
+    /// attachment shows its own function-body sum, rounded the same way;
+    /// sums stop at `Int.max` rather than trapping, B18).
     /// Why it might not: the generator draws the decided rules' shapes (U10,
     /// U13), B10's, B23's and B24's among them: a Prepend scalar just
     /// before a timing place's colon stays in the path since B23's fix
