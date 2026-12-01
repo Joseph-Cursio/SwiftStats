@@ -20,7 +20,9 @@ import Testing
 /// So do declaration edits: wrapping a declaration in `#if FLAG` adds
 /// exactly the flag to each key in it and changes nothing else (P4.9);
 /// collecting a target's files in any order gives the same resolved
-/// records (P4.10); and appending a uniquely named function changes no
+/// records (P4.10; a test method's role follows file order when two
+/// nested classes share a simple name, design B37 awaiting U23, pinned
+/// by an example); and appending a uniquely named function changes no
 /// other record (P4.11). A renamed function, matched by `FamilyMatcher`,
 /// pairs by body hash when its body is several stripped lines and never
 /// when it is one, however laid out (P4.12). Resolving key collisions

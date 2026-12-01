@@ -7,8 +7,11 @@
 //  records and the same warnings as collecting them in path order. Its
 //  check, its classes, the property, its examples (a target of three
 //  files, one copied, so members, a nested function and an extension's
-//  members collide across files; and a test target), and a meta-test
-//  that feeds planted defects' records to the check.
+//  members collide across files; a target without a copy; and a test
+//  target whose nested classes share a simple name, where file order
+//  decides a test method's role today, design B37 awaiting U23, pinned
+//  as a known issue), and a meta-test that feeds planted defects'
+//  records to the check.
 //
 
 import Foundation
@@ -61,6 +64,38 @@ extension FunctionIdentityPBT {
 
             """
     ]
+
+    /// The files of a test target, by path, whose two nested classes share
+    /// the simple name `Probe`: `Alpha.Probe`, a test case class, and
+    /// `Beta.Probe`, which isn't one.
+    static let sharedNameSources = [
+        "Tests/LibTests/Alpha.swift": """
+            import XCTest
+
+            enum Alpha {
+                final class Probe: XCTestCase {
+                    func testOne() {}
+                }
+            }
+
+            """,
+        "Tests/LibTests/Beta.swift": """
+            import Foundation
+
+            enum Beta {
+                final class Probe: NSObject {
+                    func helper() {}
+                }
+            }
+
+            """
+    ]
+    /// The known issue `sharedClassNameOrder` pins: design B37, a nested
+    /// test case class's role following file order when another class
+    /// shares its simple name, found in the hardening PR and awaiting U23.
+    static let sharedNameIssue = """
+        B37: awaiting U23 (TestCaseClassIndex keeps one superclass per simple name, the last file's)
+        """
 
     /// Whether `drawn`, the resolved records and warnings of `target`'s
     /// files collected in its drawn order, are `pathOrder`, those of its
@@ -147,10 +182,29 @@ extension FunctionIdentityPBT {
     /// key, the highest cap wins).
     /// Why it might not: no legitimate exception; the copy makes every key
     /// it declares outside a file scope collide, so resolving has work
-    /// in every target, which no fixture target alone gives.
+    /// in every target, which no fixture target alone gives. Today two
+    /// nested classes sharing a simple name in one test target make a
+    /// test method's role follow file order (design B37, awaiting U23,
+    /// pinned by `sharedClassNameOrder`); no fixture target has such a
+    /// pair, so the property doesn't draw it.
     /// Oracle: metamorphic (path order); planted defects: the first
     /// colliding record keeping its key (detected in calibration), a
     /// collision suffix numbering members by their place (meta-test).
+    /// Calibration: the law detects a real defect, the shared class name
+    /// above, in `sharedClassNameOrder`. No operator mutant can make it
+    /// fail through file order, as the hardening PR found: the collector
+    /// walks each file alone, `TypeAccessIndex`'s caps are maxima over a
+    /// module's declarations, `TestCaseClassIndex` gives one set for the
+    /// targets drawn (no fixture target has two classes sharing a simple
+    /// name, and a copied file's classes repeat their superclasses; where
+    /// two such classes differ, the set follows file order, B37 above),
+    /// and `KeyCollisions` groups by key and renames in sorted key order.
+    /// The one operator mutant that makes resolving depend on anything
+    /// beyond the records, `KeyCollisions` 33:60 (the groups' sort by
+    /// `!=`), makes it follow the hash table's iteration order, which the
+    /// two collects in one process nearly always share: it passed the
+    /// property in 20 of 20 runs, while `copiedTargetBackwards` caught it
+    /// in 13 (12 by its pinned keys alone, 1 by the law too).
     /// Tier: Strict (stop-ship).
     @Test(
         "collecting a target's files in any order and resolving collisions gives the same records and warnings",
@@ -215,6 +269,29 @@ extension FunctionIdentityPBT {
         #expect(Self.checkOrder(target, pathOrder: pathOrder, drawn: drawn))
         #expect(target.order == [1, 0, 2])
         #expect(pathOrder.warnings.isEmpty)
+    }
+
+    @Test("nested test classes sharing a simple name give a test method one role in either order (B37, awaiting U23)")
+    func sharedClassNameOrder() throws {
+        let files = try Self.sharedNameSources.keys.sorted().map { path in
+            try #require(CorpusSource(path: path, text: Self.sharedNameSources[path] ?? "", byteOrderMark: false))
+        }
+        let corpusTarget = CorpusTarget(name: "Tests/LibTests", isTestTarget: true, files: files)
+        let target = TargetCase(target: corpusTarget, targetIndex: 0, copies: false, copy: 0, keys: [1, 0])
+        let parsed = try target.files.map { try #require(ParsedFileHarness.decoded($0.data, path: $0.path)) }
+        let pathOrder = Self.resolvedTarget(parsed, isTestTarget: true)
+        let drawn = Self.resolvedTarget(target.order.map { parsed[$0] }, isTestTarget: true)
+        let roles = [pathOrder, drawn].map { resolved in
+            resolved.records.sorted(by: Self.inKeyOrder).map { "\($0.key): \($0.role.rawValue)" }
+        }
+
+        #expect(target.order == [1, 0])
+        #expect(roles[1] == ["Lib::Alpha.Probe::func testOne(): test", "Lib::Beta.Probe::func helper(): helper"])
+        withKnownIssue(Comment(rawValue: Self.sharedNameIssue)) {
+            let agrees = Self.checkOrder(target, pathOrder: pathOrder, drawn: drawn)
+            #expect(agrees)
+            #expect(roles[0] == roles[1])
+        }
     }
 
     @Test("a planted defect's records fail P4.10's law")
