@@ -171,6 +171,11 @@ struct MutationFileClassTests {
             )
         ])
         #expect(plain.mapper.warnings.isEmpty)
+        // The warning is the mapping's own, which results carried onto a
+        // rescan keep with them; the same words about one file aren't.
+        let warning = try #require(harness.mapper.warnings.first)
+        #expect(MutationMapper.isMappingWarning(warning))
+        #expect(MutationMapper.isMappingWarning(ScanWarning(file: "a.swift", message: warning.message)) == false)
     }
 
     @Test("""
