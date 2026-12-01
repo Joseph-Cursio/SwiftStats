@@ -30,6 +30,9 @@ struct StructuralGenTests {
     /// whose median is within 0.9 s, which leaves a tenth of a generator
     /// meta-test's 1 s for load and noise.
     static let commaDraws = 100
+    /// The fixture file whose one file-scope item other than a declaration
+    /// is a `#warning`, its path relative to `Tests/Fixtures/`.
+    static let warningsPath = "Index/Sources/IndexCore/Warnings.swift"
 
     /// A file with each kind of closer, after a list, an opener and a
     /// comma: two array types in the signature, whose comma the reparse
@@ -94,15 +97,49 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 33,
-            "a record ending right above the blank lines": 29,
-            "a record left in place": 75,
-            "a record moved down": 83,
-            "a record stretched": 38,
-            "a top-level statement moved down": 33,
+            "a file with top-level statements": 38,
+            "a record ending right above the blank lines": 32,
+            "a record left in place": 70,
+            "a record moved down": 81,
+            "a record stretched": 34,
+            "a top-level statement moved down": 37,
             "blank lines above a marked line 1": 39,
             "blank lines kept": 145
         ])
+    }
+
+    /// `BlankLinesGen`'s statement files are the files whose top-level
+    /// statements P4.2's statement clause compares: a file-scope
+    /// `#warning`, alone or in an `#if` clause, makes none, as in the
+    /// fixture `Index/Sources/IndexCore/Warnings.swift`, and across the
+    /// fixtures the files the generator picks are those the collector
+    /// finds statement lines in. Each fixture file is parsed once, for
+    /// both: about 0.17 s serially.
+    @Test("blank lines' statement files are those with top-level statement lines, a file-scope #warning not one")
+    func blankLinesStatementFiles() throws {
+        let warned = try #require(CorpusSource(
+            path: "Warned.swift",
+            text: "func run() {}\n#warning(\"later\")\n#if DEBUG\n#warning(\"debug\")\n#endif\n",
+            byteOrderMark: false
+        ))
+        let guarded = try #require(CorpusSource(
+            path: "main.swift", text: "#if DEBUG\n#warning(\"debug\")\nprint(1)\n#endif\n", byteOrderMark: false
+        ))
+        let corpus = SourceCorpus.fixtures
+        let files = try corpus.map { source in
+            try #require(ParsedFileHarness.decoded(source.data, path: source.path))
+        }
+        let picked = files.filter { BlankLinesGen.holdsStatement($0.tree.statements) }.map(\.path)
+        let stated = files.filter { file in
+            let converter = FunctionIdentityPBT.context(of: file).converter
+            return FunctionCollector.topLevelLines(in: file.tree, converter: converter).isEmpty == false
+        }
+        .map(\.path)
+
+        #expect(BlankLinesGen.facts(of: warned).hasStatement == false)
+        #expect(BlankLinesGen.facts(of: guarded).hasStatement)
+        #expect(corpus.contains { $0.path == Self.warningsPath } && picked.contains(Self.warningsPath) == false)
+        #expect(picked == stated && picked.isEmpty == false)
     }
 
     /// No case removes a comma and only one comes before `>`: the fixtures
