@@ -31,7 +31,7 @@ extension FunctionIdentityPBT {
     /// antecedent of its history clause: in 59 of `EndingGenTests`'s 100
     /// cases (design D14: `(1 - 0.59)^25`, about 2 * 10^-10, is the chance
     /// a run of 25 misses it). Several hunks of the file, which P4.8 also
-    /// requires, come in 53 (`(1 - 0.53)^25`, about 6 * 10^-9).
+    /// requires, come in 55 (`(1 - 0.55)^25`, about 2 * 10^-9).
     static let withBodyLines = "a file with body lines"
     /// The blob P4.8 hands history its bytes under.
     static let endingBlob = "pbt"

@@ -53,13 +53,13 @@ struct FunctionIdentityPBT {
     /// so do P4.8's two history parses and two diffs read (step 21).
     static let corpusRuns = 25
     /// What P4.1's tally counts when the reparse kept an edit of a file
-    /// that has records, the antecedent P4.1 needs: it fires in 91 of
-    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.91)^25`, about
-    /// 7 * 10^-27, is the chance a run of 25 misses it). P4.1 also needs
+    /// that has records, the antecedent P4.1 needs: it fires in 90 of
+    /// `IdentityGenTests`'s 100 cases (design D14: `(1 - 0.9)^25`, about
+    /// 10^-25, is the chance a run of 25 misses it). P4.1 also needs
     /// an edit kept inside a key part (`TriviaEditGen.keptInKey`), for its
-    /// key clause: 53 of the 100 (`(1 - 0.53)^25`, about 6 * 10^-9). One
-    /// inside an `#if` condition or extension header comes in 21, too
-    /// rare to require in 25 runs (D14 would need 59), so it is counted
+    /// key clause: 46 of the 100 (`(1 - 0.46)^25`, about 2 * 10^-7). One
+    /// inside an `#if` condition or extension header comes in 18, too
+    /// rare to require in 25 runs (D14 would need 70), so it is counted
     /// and printed only, and `keyPartsKeepIdentity` carries it.
     static let keptWithRecords = "an edit kept in a file with records"
     /// The fewest minutes the soak may take: one whole walk of the 720 files

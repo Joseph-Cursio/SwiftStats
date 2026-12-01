@@ -91,9 +91,10 @@ struct IdentityGenTests {
         #expect(edited.map(\.count) == lengths)
     }
 
-    /// No case lands in a file-scope statement: the fixtures hold one
-    /// such literal (`layout(3)` in `Index/Sources/IndexApp/main.swift`),
-    /// so P4.5's own top-level example carries that class.
+    /// Two cases land in a file-scope statement: one in top-level code, in
+    /// `TopLevel/Sources/TopLevel/main.swift`, which holds 20 of the
+    /// corpus's 21 such literals, and one in a `#warning`, which no record
+    /// holds.
     @Test("a hundred literal cases reach each class of P4.5 an exact number of times")
     func literalClasses() throws {
         var random = Self.seeded
@@ -109,13 +110,16 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "a Boolean literal": 4,
-            "a literal an accessor's body holds": 8,
-            "a literal on line 1": 1,
-            "a literal one record's body holds": 100,
-            "a literal several records' bodies hold": 3,
-            "a string literal's segment": 14,
-            "an integer literal": 82
+            "a Boolean literal": 5,
+            "a literal an accessor's body holds": 4,
+            "a literal in a file-scope statement": 2,
+            "a literal no record's body holds": 1,
+            "a literal on line 1": 2,
+            "a literal one record's body holds": 99,
+            "a literal several records' bodies hold": 1,
+            "a literal top-level code holds": 1,
+            "a string literal's segment": 19,
+            "an integer literal": 76
         ])
     }
 
@@ -135,9 +139,9 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept in a file with records": 91,
-            "an edit kept inside a key part": 53,
-            "an edit kept inside an #if condition or extension header": 21
+            "an edit kept in a file with records": 90,
+            "an edit kept inside a key part": 46,
+            "an edit kept inside an #if condition or extension header": 18
         ])
     }
 }

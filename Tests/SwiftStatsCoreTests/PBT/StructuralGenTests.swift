@@ -75,20 +75,20 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 18,
+            "a file with top-level statements": 19,
             "a record ending right above the blank lines": 20,
-            "a record left in place": 48,
-            "a record moved down": 56,
-            "a record stretched": 22,
-            "a top-level statement moved down": 18,
+            "a record left in place": 51,
+            "a record moved down": 54,
+            "a record stretched": 24,
+            "a top-level statement moved down": 19,
             "blank lines above a marked line 1": 25,
             "blank lines kept": 100
         ])
     }
 
-    /// No case removes a comma or comes before `>`: the fixtures end few
-    /// lists in a comma and close few generic clauses, so P4.4's examples
-    /// carry those classes.
+    /// No case removes a comma and only one comes before `>`: the fixtures
+    /// end few lists in a comma and close few generic clauses, so P4.4's
+    /// examples carry those classes.
     @Test("a hundred comma cases reach each class of P4.4 an exact number of times")
     func commaClasses() throws {
         var random = IdentityGenTests.seeded
@@ -104,12 +104,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a comma a record's range holds": 80,
-            "a comma in a body": 51,
-            "a comma in a declaration": 49,
+            "a comma a record's range holds": 82,
+            "a comma in a body": 48,
+            "a comma in a declaration": 52,
             "a trailing comma added": 100,
-            "before )": 86,
-            "before ]": 14
+            "before )": 90,
+            "before >": 1,
+            "before ]": 9
         ])
     }
 }

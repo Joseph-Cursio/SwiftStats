@@ -81,7 +81,7 @@ struct DeclarationGenTests {
         let targets = FunctionIdentityPBT.fixtureTargets
         let largest = targets.max { $0.files.count < $1.files.count }
 
-        #expect(targets.count == 51)
+        #expect(targets.count == 53)
         #expect(targets.map(\.files.count).reduce(0, +) == SourceCorpus.fixtures.count)
         #expect(largest?.name == "Index/Sources/IndexCore" && largest?.files.count == TargetOrderGen.keyCount - 1)
         #expect(targets.first { $0.name == "Index/Package.swift" }?.files.count == 1)
@@ -118,7 +118,7 @@ struct DeclarationGenTests {
 
     /// About half the cases wrap a file-scoped key, since half the draws
     /// take one of the six declarations `WrapGen.fileScopedSites(in:)`
-    /// lists; one wraps a nested key, a class P4.9's examples carry.
+    /// lists; none wraps a nested key, a class P4.9's examples carry.
     @Test("sixty wrap cases reach each class of P4.9 an exact number of times")
     func wrapClasses() throws {
         var random = IdentityGenTests.seeded
@@ -134,14 +134,12 @@ struct DeclarationGenTests {
         }
 
         #expect(counts == [
-            "a file-scoped key wrapped": 36,
-            "a nested key wrapped": 1,
+            "a file-scoped key wrapped": 38,
             "a record wrapped": 60,
             "several records wrapped": 8,
-            "wrapped: actor": 6,
-            "wrapped: extension": 8,
-            "wrapped: func": 43,
-            "wrapped: init": 1,
+            "wrapped: actor": 7,
+            "wrapped: extension": 6,
+            "wrapped: func": 45,
             "wrapped: struct": 2
         ])
     }
@@ -162,10 +160,10 @@ struct DeclarationGenTests {
 
         #expect(counts == [
             "a file copied": 31,
-            "a target of several files": 44,
-            "files collected out of path order": 33,
-            "keys collided": 24,
-            "out of path order with keys colliding": 21
+            "a target of several files": 47,
+            "files collected out of path order": 32,
+            "keys collided": 22,
+            "out of path order with keys colliding": 17
         ])
     }
 
@@ -186,7 +184,7 @@ struct DeclarationGenTests {
         #expect(counts == [
             "appended at the file's end": 21,
             "appended to a type's members": 39,
-            "other records kept": 50,
+            "other records kept": 51,
             "other records moved": 19
         ])
     }

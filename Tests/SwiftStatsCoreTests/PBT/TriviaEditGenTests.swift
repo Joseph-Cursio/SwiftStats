@@ -4,7 +4,7 @@ import PropertyBased
 import Testing
 
 /// The source corpus and the trivia edit generator (design §3, D14): the
-/// corpus is the fixture packages' 121 Swift files, smallest first; each
+/// corpus is the fixture packages' 123 Swift files, smallest first; each
 /// edit lands where it says; the reparse refuses `f\n(x)` by its node
 /// kinds though its tokens are `f(x)`'s, and a CR LF edit across a
 /// multi-line string literal by its tokens (a line break inside the
@@ -74,12 +74,12 @@ struct TriviaEditGenTests {
         try #require(CorpusSource(path: "Example.swift", text: text, byteOrderMark: true))
     }
 
-    @Test("the corpus is the fixture packages' 121 Swift files, smallest first, two starting with a byte order mark")
+    @Test("the corpus is the fixture packages' 123 Swift files, smallest first, two starting with a byte order mark")
     func corpusFiles() {
         let corpus = SourceCorpus.fixtures
 
-        #expect(corpus.count == 121)
-        #expect(corpus.map(\.bytes.count).reduce(0, +) == 70_562)
+        #expect(corpus.count == 123)
+        #expect(corpus.map(\.bytes.count).reduce(0, +) == 71_832)
         #expect(corpus.map(\.bytes.count) == corpus.map(\.bytes.count).sorted())
         #expect(corpus.allSatisfy { source in
             let components = source.path.split(separator: "/")
@@ -250,22 +250,22 @@ struct TriviaEditGenTests {
         }
 
         #expect(counts == [
-            "a file starting with a byte order mark": 4,
-            "a line break refused": 1,
-            "an edit kept inside a key part": 75,
-            "an edit kept inside an #if condition or extension header": 33,
-            "an edit refused": 13,
-            "every edit refused": 2,
+            "a file starting with a byte order mark": 2,
+            "a line break refused": 2,
+            "an edit kept inside a key part": 67,
+            "an edit kept inside an #if condition or extension header": 28,
+            "an edit refused": 15,
+            "every edit refused": 3,
             "kept: blankLines": 36,
-            "kept: blockComment": 38,
+            "kept: blockComment": 39,
             "kept: byteOrderMark": 42,
             "kept: crlfFile": 40,
             "kept: crlfLines": 39,
             "kept: indent": 45,
-            "kept: lineBreak": 25,
+            "kept: lineBreak": 24,
             "kept: lineComment": 38,
-            "kept: spaces": 47,
-            "kept: tabs": 34
+            "kept: spaces": 48,
+            "kept: tabs": 31
         ])
     }
 }

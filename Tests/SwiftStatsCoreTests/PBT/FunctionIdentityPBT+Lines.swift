@@ -27,27 +27,27 @@ extension FunctionIdentityPBT {
     /// P4.2's base runs: 75, past D4's 25 for corpus relations, so each
     /// class it requires is met (design D14). The rarest, a file with
     /// top-level statements and a top-level statement moved down, fire in
-    /// 18 of `StructuralGenTests`'s 100 cases: `(1 - 0.18)^75`, about
-    /// 3 * 10^-7, is the chance a run of 75 misses one, where 25 runs would
-    /// miss it with about 7 * 10^-3. A run costs about 6 ms (step 18), so
+    /// 19 of `StructuralGenTests`'s 100 cases: `(1 - 0.19)^75`, about
+    /// 10^-7, is the chance a run of 75 misses one, where 25 runs would
+    /// miss it with about 5 * 10^-3. A run costs about 6 ms (step 18), so
     /// 75 take about 0.45 s.
     static let blankLineRuns = 75
     /// What P4.2's tally counts when a record starts on or below the blank
-    /// lines, the antecedent P4.2 needs: it fires in 56 of
-    /// `StructuralGenTests`'s 100 cases (design D14: `(1 - 0.56)^75`, about
-    /// 2 * 10^-27, is the chance a run of 75 misses it).
+    /// lines, the antecedent P4.2 needs: it fires in 54 of
+    /// `StructuralGenTests`'s 100 cases (design D14: `(1 - 0.54)^75`, about
+    /// 5 * 10^-26, is the chance a run of 75 misses it).
     static let recordMoved = "a record moved down"
     /// What it counts when a record starts above the blank lines and ends
-    /// on or below them, so its end moves and its start doesn't: in 22 of
-    /// the 100 cases (`(1 - 0.22)^75`, about 8 * 10^-9).
+    /// on or below them, so its end moves and its start doesn't: in 24 of
+    /// the 100 cases (`(1 - 0.24)^75`, about 10^-9).
     static let recordStretched = "a record stretched"
     /// What it counts when a record starts above the blank lines.
     static let recordInPlace = "a record left in place"
-    /// What it counts when a top-level statement moves: in 18 of the 100
+    /// What it counts when a top-level statement moves: in 19 of the 100
     /// cases.
     static let statementMoved = "a top-level statement moved down"
     /// What it counts when the file has top-level statements, whose lines
-    /// P4.2's statement clause compares: in 18 of the 100 cases.
+    /// P4.2's statement clause compares: in 19 of the 100 cases.
     static let statementFile = "a file with top-level statements"
     /// What it counts when a record ends on the line right above the blank
     /// lines, so its end stays where it is though the next line moves: in

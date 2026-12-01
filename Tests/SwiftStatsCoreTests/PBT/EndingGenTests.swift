@@ -88,9 +88,9 @@ struct EndingGenTests {
         #expect(counts == [
             "a file with body lines": 59,
             "a hunk adding lines alone": 38,
-            "a hunk removing several lines": 67,
+            "a hunk removing several lines": 66,
             "a hunk removing the file's last line": 9,
-            "several hunks of the file": 53
+            "several hunks of the file": 55
         ])
     }
 }

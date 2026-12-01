@@ -21,8 +21,9 @@ import Testing
 extension FunctionIdentityPBT {
     /// What P4.5's tally counts when a record's body holds the literal,
     /// the antecedent P4.5 needs: every case but one whose body lies in a
-    /// macro's argument, which makes no record (all 100 of
-    /// `IdentityGenTests`'s cases, design D14).
+    /// macro's argument, which makes no record, or in a file-scope macro
+    /// expansion, which top-level code doesn't hold (99 of
+    /// `IdentityGenTests`'s 100 cases, design D14).
     static let heldOnce = "a literal one record's body holds"
     /// What it counts when several records' bodies hold the literal: a
     /// nested function's, or an accessor's and its subscript's.
