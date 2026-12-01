@@ -25,14 +25,16 @@ struct ConfigurationPBT {
 
     /// P11.1's base runs, over the engine's 100: drawing and reading one
     /// text costs about a third of a millisecond. The rarest antecedent, a
-    /// configuration written in flow style from the top, comes in 27 of
-    /// the meta-test's 1,000 texts (design D14: `(1 - 0.027)^560`, about
-    /// 2 * 10^-7, is the most a run misses it; 400 runs would miss it about
-    /// 2 * 10^-5 of the time); a base-60 `workers` past `Int`, the input on
-    /// which Yams' reading trapped (B30), comes in 38, an anchored section
-    /// and its alias in 42, and swiftmutator's `options` given no value in
-    /// 44.
-    static let anyRuns = 560
+    /// valid configuration with a one-digit base-60 `workers`, comes in 22
+    /// of the meta-test's 1,000 texts (design D14: `(1 - 0.022)^640`,
+    /// about 7 * 10^-7, is the most a run misses it; the 560 runs that
+    /// were enough before it was counted would miss it about 4 * 10^-6 of
+    /// the time); a configuration written in flow style from the top comes
+    /// in 27, a two-digit base-60 `workers` in 33, a base-60 `workers` past
+    /// `Int`, the input on which Yams' reading trapped (B30), in 38, an
+    /// anchored section and its alias in 42, and swiftmutator's `options`
+    /// given no value in 44.
+    static let anyRuns = 640
     /// What P11.1's tally counts for a valid configuration.
     static let validText = "a valid configuration"
     /// What it counts for a value spelled oddly.
@@ -51,6 +53,10 @@ struct ConfigurationPBT {
     /// What it counts for one with a base-60 `workers` whose first place
     /// has two digits.
     static let wideWorkers = "a valid configuration with a two-digit base-60 workers"
+    /// What it counts for one with a base-60 `workers` whose first place
+    /// has one digit, the input on which a reader dropping that digit
+    /// refuses it.
+    static let narrowWorkers = "a valid configuration with a one-digit base-60 workers"
     /// What it counts for an empty configuration after a document start,
     /// which YAML reads as a null document.
     static let emptyDocument = "an empty configuration after a document start"
@@ -71,7 +77,8 @@ struct ConfigurationPBT {
     /// The antecedents P11.1 must reach at least once each.
     static let anyAntecedents = [
         validText, oddSpelling, baseSixtyWorkers, otherType, badArguments, faultyKey, exoticKey, aliasedSection,
-        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, wideWorkers, emptyDocument
+        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, wideWorkers, narrowWorkers,
+        emptyDocument
     ]
 
     /// Records an issue naming `subject`, in ASCII, for each law in `laws`
@@ -136,7 +143,7 @@ struct ConfigurationPBT {
     /// The classes a valid configuration falls in: empty after a document
     /// start, a collector's `arguments` with no value, swiftmutator's
     /// `options` with no value, a base-60 `workers` whose first place has
-    /// two digits.
+    /// two digits, and one whose first place has one.
     static func validLabels(of draft: ConfigCase) -> [String] {
         let members = draft.members
         let entries = ConfigGen.argumentTaking.sorted().map { name in
@@ -152,7 +159,8 @@ struct ConfigurationPBT {
             (isEmptyDocument, emptyDocument),
             (entries.contains { $0.contains { $0.key.keyText == "arguments" && $0.value == nil } }, nullArguments),
             (options.map { $0.value == nil } == true, nullOptions),
-            (ConfigGen.wideBaseSixty.contains { workers == .text($0) }, wideWorkers)
+            (ConfigGen.wideBaseSixty.contains { workers == .text($0) }, wideWorkers),
+            (workers == .text(ConfigGen.narrowBaseSixty), narrowWorkers)
         ]
         .filter(\.0)
         .map(\.1)

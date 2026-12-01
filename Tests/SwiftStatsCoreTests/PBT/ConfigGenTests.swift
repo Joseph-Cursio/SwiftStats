@@ -6,7 +6,7 @@ import Testing
 /// a thousand texts reach each antecedent of P11.1 an exact number of
 /// times (a valid configuration, an empty one after a document start, and
 /// one with a collector's `arguments` or swiftmutator's `options` given no
-/// value or a two-digit base-60 `workers`; a value spelled oddly, a
+/// value or a one- or two-digit base-60 `workers`; a value spelled oddly, a
 /// base-60 `workers` past `Int` among them; a value of another type;
 /// `arguments` that aren't `--skip` pairs; unknown or repeated keys; a key
 /// that isn't plain text; a section and its alias; text that isn't a
@@ -47,7 +47,8 @@ struct ConfigGenTests {
             "a key that isn't plain text": 71,
             "a section and its alias": 42,
             "a valid configuration": 267,
-            "a valid configuration with a two-digit base-60 workers": 55,
+            "a valid configuration with a one-digit base-60 workers": 22,
+            "a valid configuration with a two-digit base-60 workers": 33,
             "a valid configuration with arguments given no value": 71,
             "a valid configuration with options given no value": 44,
             "a value of another type": 75,
