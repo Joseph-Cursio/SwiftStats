@@ -183,6 +183,8 @@ struct MutationSinceSettingsTests {
         #expect(MutationChanges.isManifest("Nested/Package.swift") == false)
         #expect(MutationChanges.isManifest("Nested/Package@swift-5.9.swift") == false)
         #expect(MutationChanges.isManifest("Sources/Core/Package.swift.orig") == false)
+        #expect(MutationChanges.isManifest("Helper.swift") == false)
+        #expect(MutationChanges.isManifest("Package@swift-5.9.swift/Helper.swift") == false)
     }
 
     @Test("""
