@@ -2,8 +2,10 @@ import PropertyBased
 @testable import SwiftStatsCore
 import Testing
 
-/// The `--since` merge as a model (test design §5.2, M1), phases 25a and
-/// 25b: runs that wrote no results file and runs that wrote one. The base
+/// The `--since` merge as a model (test design §5.2, M1), phases 25a, 25b
+/// and 25c: runs that wrote no results file, runs that wrote one, and
+/// chains of runs, each merged onto the previous one's report
+/// (`MutationMergePBT+Chains`). The base
 /// is the Mutation fixture's recorded full run, mapped as
 /// `MutationMergeTests` maps it (`MergeBase`); a case edits, deletes, adds,
 /// renames in case and respells paths in the new tree, lists paths
@@ -22,8 +24,8 @@ import Testing
 /// path is edited, and give the same report whatever order the base's rows
 /// and the selection come in, the files in NFC order. Examples and
 /// planted-defect meta-tests calling the same checks are in
-/// `MutationMergePBT+Examples`, `+ResultExamples`, `+Defects` and
-/// `+ResultDefects`.
+/// `MutationMergePBT+Examples`, `+ResultExamples`, `+ChainExamples`,
+/// `+Defects`, `+ResultDefects` and `+ChainDefects`.
 @Suite("Mutation merge: properties", .tags(.pbt))
 struct MutationMergePBT {
     /// The base runs of the property: design §5.2's 100 (a run applies a
