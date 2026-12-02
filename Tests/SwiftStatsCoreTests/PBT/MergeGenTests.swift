@@ -40,6 +40,7 @@ struct MergeGenTests {
         MergeGen.label(.unlisted): 429,
         MergeGen.label(.unresolved): 497,
         MergeGen.label(.untested): 663,
+        MergeGen.placedAnew: 617,
         MergeGen.rowsOnly: 149,
         MergeGen.freshRowsOnly: 20,
         MergeGen.reclassed: 690,
@@ -75,7 +76,7 @@ struct MergeGenTests {
 
     @Test("""
         the base lists every file of the recorded run and a file of an accented name, spelled decomposed; \
-        production files are tested by its one run with two rows each, the accented one with one, the others \
+        production files are tested by its one run with two rows each, the accented one with one, reused, the others \
         untested with none; the paths the commands add are absent, and the results complete
         """)
     func base() throws {
@@ -98,6 +99,8 @@ struct MergeGenTests {
                 #expect(file?.disposition == .untested && file?.run == nil && rows.isEmpty, "\(slot)")
             }
         }
+        let reused = base.report.mutants.filter(\.reused).map(\.path)
+        #expect(reused == [MergeSlot.decomposedCafe])
         let cafe = try #require(base.file(of: .cafe))
         #expect(Array(cafe.path.utf8) == Array(MergeSlot.decomposedCafe.utf8))
         #expect(MergeModel.precedes(MergeSlot.caff.path, cafe.path))

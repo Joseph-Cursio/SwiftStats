@@ -19,6 +19,9 @@ import Foundation
 extension MergeBase {
     /// One case applied: the merge's inputs and the model's states.
     struct Run: Sendable {
+        /// Places mutants on the measured fixture, as the merge places the
+        /// rows it carries.
+        let mapper: MutationMapper
         /// The base, its rows in report order.
         let base: MutationBase
         /// The same base, its rows ordered by the case's keys.
@@ -50,6 +53,32 @@ extension MergeBase {
         let fresh: [MutantKey]
         /// What the model knows of its results; nil when it wrote none.
         let runResults: MergeModel.RunResults?
+
+        /// Whether a base row the merge keeps (`MergeModel.keepsRows`)
+        /// holds a placement other than the one `mapper` gives its key, file
+        /// hash and mutated code on this scan's records, so placing it again
+        /// changes it.
+        var placesKeptRowAnew: Bool {
+            base.report.mutants.contains { mutant in
+                guard states[MergeModel.normal(mutant.path)].map(MergeModel.keepsRows) == true else {
+                    return false
+                }
+                var anchorings: [String: MutantAnchoring] = [:]
+                let placed = mapper.place(
+                    mutant.key,
+                    fileSHA256: mutant.fileSHA256,
+                    after: mutant.after,
+                    anchorings: &anchorings
+                )
+                let held = MutationMapper.Placed(
+                    place: mutant.place,
+                    owner: mutant.owner,
+                    reason: mutant.reason,
+                    anchor: mutant.anchor
+                )
+                return placed != held
+            }
+        }
     }
 
     /// The base's files and rows, the new tree and the selection, as a
@@ -222,6 +251,7 @@ extension MergeBase {
             results: written?.model
         )
         return Run(
+            mapper: mapper,
             base: snapshot,
             reordered: Self.base(Self.reordering(held, by: input.rowKeys), at: snapshot.commit),
             changes: changes,

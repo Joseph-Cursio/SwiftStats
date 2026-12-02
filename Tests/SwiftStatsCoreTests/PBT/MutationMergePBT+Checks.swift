@@ -8,7 +8,8 @@
 //  its hash the new tree's or none for a deleted path (outcome); every path of the base's tree and the new tree has one
 //  entry, and the rows are exactly the base rows of carried paths and of
 //  paths in neither tree the run has no mutant in, marked carried, and the
-//  run's fresh ones (conservation); the results are complete exactly when
+//  run's fresh ones, each carried row the base's placed again on this
+//  scan's records (conservation); the results are complete exactly when
 //  the run's are (or it wrote none) and no path is unresolved (the
 //  biconditional); the runs are the base's that a kept row or a carried
 //  entry names, numbered from 0, naming the base, then the run's own,
@@ -81,7 +82,12 @@ extension MutationMergePBT {
     /// no mutant of the run),
     /// each marked carried, and one row for each of the run's fresh keys,
     /// not marked carried (so no base row of a retested, unlisted,
-    /// unresolved or deleted path survives).
+    /// unresolved or deleted path survives); and each carried row is its
+    /// base row placed again on this scan's records, as the run's mapper
+    /// places its key, file hash and mutated code, every field but the run
+    /// it names (`namesRuns`) otherwise the base row's (`MutationMerge`'s
+    /// header: "keeps the base's rows, carried, placed again on this scan's
+    /// records").
     static func checkConservation(_ run: MergeBase.Run, report: MutationReport) -> Bool {
         let listed = run.base.report.files.filter { $0.disposition != .deleted && $0.sha256 != nil }.map(\.path)
         let swift = run.tree.keys.filter { $0.hasSuffix(MergeModel.swiftSuffix) }
@@ -102,7 +108,61 @@ extension MutationMergePBT {
             actual == expected,
             "conservation: rows \(actual.map(PBTTrace.ascii)), kept and fresh \(expected.map(PBTTrace.ascii))"
         )
-        return onceEach && actual == expected
+        let held = Dictionary(run.base.report.mutants.map { (identity(of: $0), $0) }) { first, _ in first }
+        let misplaced = report.mutants.filter(\.carried).compactMap { row -> String? in
+            held[identity(of: row)].flatMap { earlier in
+                row == placedAgain(earlier, run: row.run, mapper: run.mapper) ? nil : identity(of: row)
+            }
+        }
+        #expect(
+            misplaced.isEmpty,
+            "conservation: carried rows not their base rows placed again: \(misplaced.map(PBTTrace.ascii))"
+        )
+        return onceEach && actual == expected && misplaced.isEmpty
+    }
+
+    /// `mutant`, a base row, as a merge carries it: placed again by
+    /// `mapper` on this scan's records (its anchor, place, owner and reason
+    /// as `mapper` gives its key, file hash and mutated code), marked
+    /// carried and naming run `run`, every other field the base row's.
+    static func placedAgain(_ mutant: Mutant, run: Int, mapper: MutationMapper) -> Mutant {
+        var anchorings: [String: MutantAnchoring] = [:]
+        let placed = mapper.place(
+            mutant.key,
+            fileSHA256: mutant.fileSHA256,
+            after: mutant.after,
+            anchorings: &anchorings
+        )
+        return Mutant(
+            path: mutant.path,
+            line: mutant.line,
+            column: mutant.column,
+            occurrence: mutant.occurrence,
+            operatorID: mutant.operatorID,
+            anchor: placed.anchor,
+            verdict: mutant.verdict,
+            outcome: mutant.outcome,
+            activated: mutant.activated,
+            endedBy: mutant.endedBy,
+            exitStatus: mutant.exitStatus,
+            killedBy: mutant.killedBy,
+            killedByComplete: mutant.killedByComplete,
+            failedTestCount: mutant.failedTestCount,
+            suspectOnly: mutant.suspectOnly,
+            fileSHA256: mutant.fileSHA256,
+            before: mutant.before,
+            after: mutant.after,
+            description: mutant.description,
+            run: run,
+            session: mutant.session,
+            durationSeconds: mutant.durationSeconds,
+            carried: true,
+            reused: mutant.reused,
+            rerun: mutant.rerun,
+            place: placed.place,
+            owner: placed.owner,
+            reason: placed.reason
+        )
     }
 
     /// The biconditional: `report` is complete exactly when the run's

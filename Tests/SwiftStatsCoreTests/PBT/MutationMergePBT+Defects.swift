@@ -10,7 +10,8 @@
 //  hash and an entry hashed otherwise than the new tree, the base's
 //  deleted entries
 //  given an entry, a rows-only path's rows dropped, an unresolved path's
-//  rows kept, a path moved out of production keeping its rows,
+//  rows kept, a path moved out of production keeping its rows, a carried
+//  row keeping its base placement or losing its reuse,
 //  completeness ignoring an unresolved path, a copied run naming no base,
 //  runs numbered from 1, a run nothing names copied, an edit moving
 //  another path, and the files in byte order rather than NFC.
@@ -190,6 +191,28 @@ extension MutationMergePBT {
         let name = "a path moved out of production keeping its rows"
         PlantedDefect.expectDetected(name, sourceLocation: #_sourceLocation) {
             Self.checkConservation(run, report: Self.replacing(merged, mutants: merged.mutants + movedOut))
+        }
+    }
+
+    @Test("""
+        M1's conservation check detects planted defects: a carried row keeping the placement the base held, or \
+        losing the reuse of its result
+        """)
+    func conservationCheckDetectsCarriedFields() throws {
+        let base = try MergeBase.shared()
+        let run = try base.applying(MergeCase.unchanged)
+        let merged = Self.merged(run, mapper: base.mapper).report
+        let cafe = MergeModel.normal(MergeSlot.decomposedCafe)
+        let held = try #require(run.base.report.mutants.first { MergeModel.normal($0.path) == cafe })
+        let carried = try #require(merged.mutants.first { MergeModel.normal($0.path) == cafe })
+        #expect(held.reused && carried.reused && (held.place, held.owner) != (carried.place, carried.owner))
+        let stale = merged.mutants.map { $0 == carried ? Self.edited(held, run: carried.run, carried: true) : $0 }
+        PlantedDefect.expectDetected("a carried row keeping its base placement", sourceLocation: #_sourceLocation) {
+            Self.checkConservation(run, report: Self.replacing(merged, mutants: stale))
+        }
+        let unreused = merged.mutants.map { $0 == carried ? MergeBase.reusing($0, reused: false) : $0 }
+        PlantedDefect.expectDetected("a carried row losing its reuse", sourceLocation: #_sourceLocation) {
+            Self.checkConservation(run, report: Self.replacing(merged, mutants: unreused))
         }
     }
 

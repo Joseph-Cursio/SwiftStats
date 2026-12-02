@@ -69,12 +69,13 @@ struct MutationMergePBT {
     /// Invariant: with or without a results file, the merge gives every
     /// path the model's entry, keeps one entry per path of either tree and
     /// exactly the rows of carried paths and of paths in neither tree the
-    /// run has no mutant in, marked carried, and the run's fresh ones, is complete exactly when the run's
-    /// results are (or it wrote none) and no path is unresolved, copies
-    /// exactly the base runs a kept row or carried entry names, numbered from
-    /// 0 and naming the base, then the run's own naming none, every row,
-    /// entry and suspect test renumbered with them, is dated when the
-    /// newest run's first session started, moves only an edited
+    /// run has no mutant in, marked carried and placed again on this scan's
+    /// records, and the run's fresh ones, is complete exactly when the
+    /// run's results are (or it wrote none) and no path is unresolved,
+    /// copies exactly the base runs a kept row or carried entry names,
+    /// numbered from 0 and naming the base, then the run's own naming none,
+    /// every row, entry and suspect test renumbered with them, is dated
+    /// when the newest run's first session started, moves only an edited
     /// path's disposition, and doesn't depend on the order of the base's
     /// rows or the selection, its files in NFC order.
     /// Why it holds: `MutationMerge.swift`'s header (the new tree is the
@@ -82,8 +83,8 @@ struct MutationMergePBT {
     /// path exists when the new tree holds it, compared in NFC; a production
     /// path the run chose or has a mutant in is retested, its rows the
     /// run's; without results a selected production path is unlisted; any
-    /// other unchanged path keeps the base's rows, carried, a path the base
-    /// held unlisted staying so; a base path the new tree lacks is deleted; a
+    /// other unchanged path keeps the base's rows, carried, placed again on
+    /// this scan's records, a path the base held unlisted staying so; a base path the new tree lacks is deleted; a
     /// changed or new production path, one with a hashless row, and one the
     /// base held untested are unresolved and make the results incomplete; an
     /// unchanged path the base held as production that isn't one now keeps

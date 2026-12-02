@@ -18,7 +18,8 @@
 //  model carries, a selected production path not retested with results,
 //  incomplete results with nothing unresolved, the rows kept for a path in
 //  neither tree (and the rows dropped for one the run has a mutant in), a
-//  reclassed path (and an unchanged one moved into production or out of
+//  kept row whose base placement this scan's records don't give (the
+//  merge must place it again), a reclassed path (and an unchanged one moved into production or out of
 //  it), complete merges without a results file and with one, incomplete
 //  merges, a respelling (the one command whose new tree spells a base path
 //  in another Unicode form), and rarer shapes the meta-test counts too (a
@@ -123,6 +124,11 @@ enum MergeGen {
     /// What a case counts when a path in neither tree with base rows has a
     /// mutant of the run (its rows are the run's, `isRowsOnly`).
     static let freshRowsOnly = "rows only, retested"
+    /// What it counts when a row the merge keeps holds a placement its
+    /// mapper doesn't give it on this scan's records (`Café.swift`'s copied
+    /// row, a reclassed or held row copied to another path, a hashless row
+    /// of a path in neither tree), so placing it again changes it.
+    static let placedAnew = "kept row placed anew"
     /// What it counts when a path is reclassed.
     static let reclassed = "reclass"
     /// What it counts when an unchanged path is production now and the
@@ -194,7 +200,7 @@ enum MergeGen {
     static let required = MergeModel.Outcome.allCases.map(label)
         + [rowsOnly, reclassed, movedIn, movedOut, completeWithout, completeWith, incomplete]
         + [retestedByLine, retestedUncovered, retestedChosen, retestedUnchanged, chosenOther]
-        + [selectedWithResults, incompleteResults, respelled]
+        + [selectedWithResults, incompleteResults, respelled, placedAnew]
 
     /// The cases M1 draws.
     static let cases = zip(
@@ -286,6 +292,7 @@ enum MergeGen {
         let classes = [
             (states.contains { MergeModel.outcome(of: $0) == nil && $0.rows > 0 && $0.fresh == false }, rowsOnly),
             (states.contains { MergeModel.outcome(of: $0) == nil && $0.rows > 0 && $0.fresh }, freshRowsOnly),
+            (run.placesKeptRowAnew, placedAnew),
             (input.held.values.contains(.reclass), reclassed),
             (states.contains { isMoved($0, into: true) }, movedIn),
             (states.contains { isMoved($0, into: false) }, movedOut),

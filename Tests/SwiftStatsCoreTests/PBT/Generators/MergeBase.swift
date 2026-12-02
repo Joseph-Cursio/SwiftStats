@@ -12,8 +12,11 @@
 //  a file's later rows add nothing the first two don't; the base is still
 //  one a full run could hold, complete), and the base holds `Café.swift`,
 //  spelled decomposed, tested by its run with one mutant (a copy of the
-//  first mutant, moved to that path), so a respelling and the NFC order
-//  have a path to act on. The package is removed as soon as it is
+//  first mutant, moved to that path, its result reused from an earlier run
+//  as SwiftMutator records one), so a respelling and the NFC order have a
+//  path to act on, and a carried row whose placement and reuse the merge
+//  must redo and keep: the copy keeps the first mutant's placement, which
+//  this scan's records don't give a path they lack. The package is removed as soon as it is
 //  measured: the mapper places mutants on the measured files, never on
 //  disk. Built once per process.
 //
@@ -69,6 +72,41 @@ struct MergeBase: Sendable {
     /// `mutant` with no file hash.
     static func hashless(_ mutant: Mutant) -> Mutant {
         copy(mutant, path: mutant.path, fileSHA256: nil)
+    }
+
+    /// `mutant` with its result reused from an earlier run (`reusedFrom`)
+    /// when `reused`, else tested by its own.
+    static func reusing(_ mutant: Mutant, reused: Bool) -> Mutant {
+        Mutant(
+            path: mutant.path,
+            line: mutant.line,
+            column: mutant.column,
+            occurrence: mutant.occurrence,
+            operatorID: mutant.operatorID,
+            anchor: mutant.anchor,
+            verdict: mutant.verdict,
+            outcome: mutant.outcome,
+            activated: mutant.activated,
+            endedBy: mutant.endedBy,
+            exitStatus: mutant.exitStatus,
+            killedBy: mutant.killedBy,
+            killedByComplete: mutant.killedByComplete,
+            failedTestCount: mutant.failedTestCount,
+            suspectOnly: mutant.suspectOnly,
+            fileSHA256: mutant.fileSHA256,
+            before: mutant.before,
+            after: mutant.after,
+            description: mutant.description,
+            run: mutant.run,
+            session: mutant.session,
+            durationSeconds: mutant.durationSeconds,
+            carried: mutant.carried,
+            reused: reused,
+            rerun: mutant.rerun,
+            place: mutant.place,
+            owner: mutant.owner,
+            reason: mutant.reason
+        )
     }
 
     /// `mutant` at `path`, its file hashed to `fileSHA256`.
@@ -127,7 +165,9 @@ struct MergeBase: Sendable {
             recorded,
             complete: true,
             files: recorded.files + [cafe],
-            mutants: kept + [copy(template, path: MergeSlot.decomposedCafe, fileSHA256: cafeHash)]
+            mutants: kept + [
+                reusing(copy(template, path: MergeSlot.decomposedCafe, fileSHA256: cafeHash), reused: true)
+            ]
         )
         return Self(mapper: harness.mapper, report: MutationRows.normalized(held))
     }
