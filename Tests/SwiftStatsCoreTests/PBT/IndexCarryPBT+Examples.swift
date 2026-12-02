@@ -11,7 +11,9 @@
 //  files, a file's bytes before a file no longer scanned, the least of two
 //  gone families, two added types and two files no longer scanned), each
 //  rule changed and two rules of one reader (named in the header's
-//  order), and every perturbation the carry ignores at once, held-side
+//  order), each compared perturbation of a set applied with its ignored
+//  ones alone (named on its own), and every perturbation the carry ignores
+//  at once, held-side
 //  commands with what they make ignored, carried and carried again; and a
 //  rescan whose build nobody asked for (a plain scan's, a backfill's
 //  without tools) carrying with no notice. The meta-tests feeding planted
@@ -170,6 +172,33 @@ extension IndexCarryPBT {
         ]
         #expect(reasons.map(\.0) == expected)
         #expect(rules.count == 8)
+    }
+
+    @Test("""
+        a held record gone, a type moved, a rule changed and a file changed, each applied alone with a record's \
+        metrics, a file's line counts and a finding of another tool, are refused each naming its own check
+        """)
+    func eachRefusedAlone() throws {
+        let base = try Self.cleanBase()
+        let input = IndexCarryCase(
+            tree: .clean,
+            perturbations: [
+                .metricsChanged, .recordGone, .fileLinesChanged, .typeMoved, .buildMapRule, .scanFindingAdded,
+                .fileChanged
+            ]
+        )
+        let alone = base.alone(input).map { sub, state in
+            (sub, IndexCarry.refusal(of: state.held, onto: state.scan))
+        }
+
+        #expect(Self.checkAlone(alone, base: base))
+        #expect(alone.map(\.0.perturbations.count) == [4, 4, 4, 4])
+        #expect(alone.map(\.1) == [
+            "`\(IndexCarryTarget.two.key)` names no record now",
+            "type `Box` in `\(IndexCarryBase.libFile)` spans other lines or columns now",
+            CarryGen.otherRule(BuildAdapter.name, "map:"),
+            "`\(IndexCarryBase.moreFile)` holds other bytes now"
+        ])
     }
 
     @Test("""
