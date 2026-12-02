@@ -13,10 +13,12 @@
 //  biconditional); the runs are the base's that a kept row or a carried
 //  entry names, numbered from 0, naming the base, then the run's own,
 //  naming none, and every row, entry and suspect test names its run by the
-//  new number (referential integrity); one more edit changes only the
-//  edited path's disposition (locality); and reordering the base's rows
-//  and the selection changes nothing, the files in NFC order (stated
-//  order). Each returns whether its law held and records an
+//  new number (referential integrity); the results are dated when the
+//  newest run's first session started, the run's own when it wrote a
+//  results file and the base's otherwise (time); one more edit changes
+//  only the edited path's disposition (locality); and reordering the
+//  base's rows and the selection changes nothing, the files in NFC order
+//  (stated order). Each returns whether its law held and records an
 //  issue for each way it didn't.
 //
 
@@ -210,6 +212,18 @@ extension MutationMergePBT {
         let (count, expected) = (report.suspectTests.count, suspects.count)
         #expect(suspectsKept, "references: suspect tests \(count), the base's renumbered and the run's \(expected)")
         return rowsNamed && filesNamed && suspectsKept
+    }
+
+    /// Time: `report` is dated when the newest run's first session started
+    /// (`MutationReport.collectedAt`): the start of `run`'s own record
+    /// (`MutationRunRecord.startedAt`) when it wrote a results file, its
+    /// run being the newest, and the base's date otherwise, its runs all
+    /// being the base's.
+    static func checkTime(_ run: MergeBase.Run, report: MutationReport) -> Bool {
+        let expected = run.record?.startedAt ?? run.base.report.collectedAt
+        let newest = run.record == nil ? "the base's date" : "the run's start"
+        #expect(report.collectedAt == expected, "time: dated \(report.collectedAt), \(newest) \(expected)")
+        return report.collectedAt == expected
     }
 
     /// Locality: `local`, the merge of `run` with its locality path edited

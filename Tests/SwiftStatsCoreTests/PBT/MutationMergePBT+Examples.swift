@@ -64,6 +64,7 @@ extension MutationMergePBT {
             checkConservation(run, report: merged.report),
             checkComplete(run.states, results: run.runResults, report: merged.report),
             checkReferences(run, report: merged.report),
+            checkTime(run, report: merged.report),
             checkLocality(run, merged: merged.report, local: local.report),
             checkOrder(merged, reordered: reordered)
         ]

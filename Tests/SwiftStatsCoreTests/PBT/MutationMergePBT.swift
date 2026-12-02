@@ -73,7 +73,8 @@ struct MutationMergePBT {
     /// results are (or it wrote none) and no path is unresolved, copies
     /// exactly the base runs a kept row or carried entry names, numbered from
     /// 0 and naming the base, then the run's own naming none, every row,
-    /// entry and suspect test renumbered with them, moves only an edited
+    /// entry and suspect test renumbered with them, is dated when the
+    /// newest run's first session started, moves only an edited
     /// path's disposition, and doesn't depend on the order of the base's
     /// rows or the selection, its files in NFC order.
     /// Why it holds: `MutationMerge.swift`'s header (the new tree is the
@@ -92,7 +93,8 @@ struct MutationMergePBT {
     /// chose; rows of a path in neither tree kept unless the run tested it,
     /// `isRowsOnly`);
     /// `MutationResults.complete`; `MutationFileDisposition`'s docstrings;
-    /// `MutationReport.runs` (the runs the mutants refer to) and
+    /// `MutationReport.collectedAt` ("when the newest run's first session
+    /// started"); `MutationReport.runs` (the runs the mutants refer to) and
     /// `MutationRunRecord`'s header (a carried run names the snapshot it came
     /// from); `MutationRows`' report order (files by path).
     /// Why it might not: one base (the fixture's run, two rows per production
@@ -147,7 +149,8 @@ struct MutationMergePBT {
         """
         with or without a results file the merge gives every path the model's entry, keeps one entry per path and \
         exactly the carried, rows-only and fresh rows, is complete exactly when the results are and nothing is \
-        unresolved, numbers the runs it names, moves only an edited path, and doesn't depend on row or selection order
+        unresolved, numbers the runs it names, is dated by the newest run, moves only an edited path, and doesn't \
+        depend on row or selection order
         """,
         .timeLimit(PBTBudget.timeLimit)
     )
@@ -175,6 +178,7 @@ struct MutationMergePBT {
                 Self.checkConservation(run, report: merged.report),
                 Self.checkComplete(run.states, results: run.runResults, report: merged.report),
                 Self.checkReferences(run, report: merged.report),
+                Self.checkTime(run, report: merged.report),
                 Self.checkLocality(run, merged: merged.report, local: local.report),
                 Self.checkOrder(merged, reordered: reordered)
             ]

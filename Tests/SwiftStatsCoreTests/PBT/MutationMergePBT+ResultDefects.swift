@@ -11,7 +11,9 @@
 //  carried, a retested path in neither tree keeping its base rows; the
 //  fresh rows naming the base's run, the run's own record naming the base,
 //  its suspect tests numbered as the base's run, a retested entry naming
-//  no run; and the merge complete although the run's results aren't.
+//  no run; the merge complete although the run's results aren't; and a
+//  run that wrote a results file dated by the base, one that wrote none
+//  dated otherwise.
 //
 
 @testable import SwiftStatsCore
@@ -85,6 +87,26 @@ extension MutationMergePBT {
             files: report.files,
             runs: report.runs,
             suspectTests: suspectTests,
+            mutants: report.mutants,
+            records: report.records,
+            attachments: report.attachments,
+            everyMutant: report.everyMutant,
+            dropped: report.dropped,
+            unmapped: report.unmapped
+        )
+    }
+
+    /// `report` dated `collectedAt`.
+    static func dated(_ report: MutationReport, at collectedAt: String) -> MutationReport {
+        MutationReport(
+            collectedAt: collectedAt,
+            complete: report.complete,
+            listsNotCovered: report.listsNotCovered,
+            mode: report.mode,
+            base: report.base,
+            files: report.files,
+            runs: report.runs,
+            suspectTests: report.suspectTests,
             mutants: report.mutants,
             records: report.records,
             attachments: report.attachments,
@@ -216,6 +238,28 @@ extension MutationMergePBT {
         let name = "the merge complete although the run's results aren't"
         PlantedDefect.expectDetected(name, sourceLocation: #_sourceLocation) {
             Self.checkComplete(run.states, results: run.runResults, report: complete)
+        }
+    }
+
+    @Test("""
+        M1's time check detects planted defects: a run that wrote a results file dated by the base, and one that \
+        wrote none dated by another run
+        """)
+    func timeCheckDetects() throws {
+        let base = try MergeBase.shared()
+        let run = try base.applying(Self.everyRetest)
+        let report = Self.merged(run, mapper: base.mapper).report
+        let baseDate = run.base.report.collectedAt
+        let started = try #require(run.record?.startedAt)
+        #expect(started != baseDate && report.collectedAt == started)
+        PlantedDefect.expectDetected("a run with results dated by the base", sourceLocation: #_sourceLocation) {
+            Self.checkTime(run, report: Self.dated(report, at: baseDate))
+        }
+        let unrun = try base.applying(Self.everyOutcome)
+        let merged = Self.merged(unrun, mapper: base.mapper).report
+        #expect(merged.collectedAt == baseDate)
+        PlantedDefect.expectDetected("a run without results dated by another run", sourceLocation: #_sourceLocation) {
+            Self.checkTime(unrun, report: Self.dated(merged, at: started))
         }
     }
 }
