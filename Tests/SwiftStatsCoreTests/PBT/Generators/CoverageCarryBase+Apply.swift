@@ -7,7 +7,9 @@
 //  edits of one field by two perturbations of a set touch disjoint parts
 //  (a commit and a tree are separate fields; each record of S's has at
 //  most one compared perturbation, and the others of it change columns or
-//  family evidence; H's rows are edited by held-side commands alone), so
+//  family evidence; H's rows are edited by held-side commands alone; S's
+//  own coverage run, set by three perturbations, ends as the first of
+//  failed, skipped as asked for and skipped by a backfill among them), so
 //  the order a set is applied in changes no check's outcome. S's report is
 //  rebuilt with its records and types as the perturbations leave them,
 //  everything else kept (`CarryRecords`), and a finding added as a scan
@@ -81,6 +83,21 @@ extension CoverageCarryBase {
         options: [],
         durationMilliseconds: 0
     )
+    /// The own coverage run `ownRunSkipped` gives S: asked for, and
+    /// skipped, as a run whose `swift` can't be found is.
+    static let skippedRun = CarrySamples.notFound
+    /// The own coverage run `ownRunBackfill` gives S: skipped by a backfill
+    /// without tools, which didn't ask for it.
+    static let backfillRun = CollectorRunInfo(
+        name: CoverageAdapter.name,
+        state: .skipped,
+        reason: SnapshotWorkspace.backfillToolSkipReason,
+        version: nil,
+        identity: nil,
+        identityLabel: nil,
+        options: [],
+        durationMilliseconds: 0
+    )
     /// The rule text `mapRuleChanged` and `linksRuleChanged` give H.
     static let olderRule = "an older rule"
     /// The hash `otherChanges` gives S's changes.
@@ -134,7 +151,7 @@ extension CoverageCarryBase {
 
     /// `draft` with `perturbation` applied.
     private func apply(_ perturbation: CarryGen.CoveragePerturbation, to draft: inout Draft) {
-        guard applyState(perturbation, to: &draft) == false else {
+        guard applyState(perturbation, to: &draft) == false, applyOwnRun(perturbation, to: &draft) == false else {
             return
         }
         switch perturbation {
@@ -150,9 +167,6 @@ extension CoverageCarryBase {
 
         case .findingAdded:
             draft.findings.append(Self.finding)
-
-        case .ownRunFailed:
-            draft.ownRun = Self.failedRun
 
         case .recordAdded, .testRecordAdded:
             draft.records.append(added(by: perturbation))
@@ -199,6 +213,26 @@ extension CoverageCarryBase {
         case .treeFlipped:
             let dirty = tree == .clean
             (draft.scanDirty, draft.scanHash) = (dirty, dirty ? Self.flippedHash : nil)
+
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// `draft` with `perturbation` applied when it sets S's own coverage
+    /// run, which ends as the first of failed, skipped as asked for and
+    /// skipped by a backfill that the set gives it; whether it does.
+    private func applyOwnRun(_ perturbation: CarryGen.CoveragePerturbation, to draft: inout Draft) -> Bool {
+        switch perturbation {
+        case .ownRunFailed:
+            draft.ownRun = Self.failedRun
+
+        case .ownRunSkipped:
+            draft.ownRun = draft.ownRun == nil || draft.ownRun == Self.backfillRun ? Self.skippedRun : draft.ownRun
+
+        case .ownRunBackfill:
+            draft.ownRun = draft.ownRun ?? Self.backfillRun
 
         default:
             return false

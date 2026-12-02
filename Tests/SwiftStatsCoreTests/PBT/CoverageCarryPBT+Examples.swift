@@ -79,7 +79,7 @@ extension CoverageCarryPBT {
         let notices = carry.carried.report.warnings.filter { $0.message.contains(CoverageCarry.ownRunLead) }
 
         #expect(Self.checkCarry(carry))
-        #expect(ignored.count == 8)
+        #expect(ignored.count == 10)
         #expect(notices.count == 1)
         #expect(carry.carried.report.findings.contains(CoverageCarryBase.finding))
     }

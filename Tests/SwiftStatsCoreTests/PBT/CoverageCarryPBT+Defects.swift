@@ -8,8 +8,10 @@
 //  out of the comparison; the links rule checked before the map rule; the
 //  greatest added key named; H's spans read in place of its coverage rows
 //  (a record H holds no coverage of named as gone); a record's coverage
-//  carried as zeros; a notice repeated by a second carry; and a held-side
-//  failure carried.
+//  carried as zeros; a notice repeated by a second carry; the notice of a
+//  failed own run left out; a notice of an own run a plain scan didn't
+//  ask for; the warnings mapping H's coverage gave left out of the carry;
+//  and a held-side failure carried.
 //
 
 @testable import SwiftStatsCore
@@ -161,6 +163,64 @@ extension CoverageCarryPBT {
         )
 
         PlantedDefect.expectDetected("the notice repeated", sourceLocation: #_sourceLocation) {
+            Self.checkCarry(planted)
+        }
+    }
+
+    @Test("M2's carry check detects a planted defect: the notice of S's failed coverage run left out")
+    func carryCheckDetectsFailedRunUnsaid() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([.ownRunFailed]))
+        let planted = Carry(
+            perturbed: carry.perturbed,
+            reason: carry.reason,
+            carried: CoverageCarry.carried(carry.perturbed.held, onto: base.scan),
+            reheld: carry.reheld,
+            reheldReason: carry.reheldReason,
+            recarried: carry.recarried
+        )
+
+        PlantedDefect.expectDetected("the failed run's notice left out", sourceLocation: #_sourceLocation) {
+            Self.checkCarry(planted)
+        }
+    }
+
+    @Test("M2's carry check detects a planted defect: a notice of S's coverage run, which a plain scan didn't ask for")
+    func carryCheckDetectsUnaskedRunSaid() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([]))
+        let failed = base.applying([.ownRunFailed]).scan
+        let planted = Carry(
+            perturbed: carry.perturbed,
+            reason: carry.reason,
+            carried: CoverageCarry.carried(carry.perturbed.held, onto: failed),
+            reheld: carry.reheld,
+            reheldReason: carry.reheldReason,
+            recarried: carry.recarried
+        )
+
+        PlantedDefect.expectDetected("an unasked run given a notice", sourceLocation: #_sourceLocation) {
+            Self.checkCarry(planted)
+        }
+    }
+
+    @Test("M2's carry check detects a planted defect: the warnings mapping H's coverage gave left out of the carry")
+    func carryCheckDetectsHeldWarningsDropped() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([.ownRunFailed]))
+        var report = carry.carried.report
+        let notices = report.warnings.filter { $0.message.contains(CoverageCarry.ownRunLead) }
+        report.warnings = carry.perturbed.scan.report.warnings + notices
+        let planted = Carry(
+            perturbed: carry.perturbed,
+            reason: carry.reason,
+            carried: ScannedSnapshot(info: carry.carried.info, report: report),
+            reheld: carry.reheld,
+            reheldReason: carry.reheldReason,
+            recarried: carry.recarried
+        )
+
+        PlantedDefect.expectDetected("H's warnings left out", sourceLocation: #_sourceLocation) {
             Self.checkCarry(planted)
         }
     }

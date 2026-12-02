@@ -22,47 +22,50 @@ struct CoverageCarryGenTests {
     static let heldSide = "held-side"
     /// How often each perturbation occurs in the thousand cases.
     static let perturbationCounts = [
-        "columnsMoved": 180,
-        "familyChanged": 192,
-        "findingAdded": 180,
-        "heldOutsideGit": 214,
-        "heldRowRemoved": 203,
-        "helperRowRemoved": 184,
-        "iteratorRowRemoved": 183,
-        "linksRuleChanged": 178,
-        "mapRuleChanged": 165,
-        "otherChanges": 174,
-        "otherOptionChanged": 179,
-        "ownRunFailed": 185,
-        "recordAdded": 181,
-        "recordGone": 166,
-        "recordGrown": 148,
-        "recordMoved": 177,
-        "recordRefiled": 184,
-        "recordRenamed": 189,
-        "recordResized": 151,
-        "roleChanged": 203,
-        "scanOutsideGit": 157,
-        "testRecordAdded": 187,
-        "testRecordMoved": 172,
-        "treeFlipped": 184,
-        "typeMoved": 195
+        "columnsMoved": 150,
+        "familyChanged": 176,
+        "findingAdded": 147,
+        "heldOutsideGit": 152,
+        "heldRowRemoved": 166,
+        "helperRowRemoved": 182,
+        "iteratorRowRemoved": 167,
+        "linksRuleChanged": 165,
+        "mapRuleChanged": 178,
+        "otherChanges": 181,
+        "otherOptionChanged": 147,
+        "ownRunBackfill": 164,
+        "ownRunFailed": 159,
+        "ownRunSkipped": 174,
+        "recordAdded": 175,
+        "recordGone": 157,
+        "recordGrown": 155,
+        "recordMoved": 190,
+        "recordRefiled": 173,
+        "recordRenamed": 172,
+        "recordResized": 142,
+        "roleChanged": 149,
+        "scanOutsideGit": 176,
+        "testRecordAdded": 190,
+        "testRecordMoved": 171,
+        "treeFlipped": 183,
+        "typeMoved": 170
     ]
     /// How often each tree, label, held-side command and each class
     /// occurs in the thousand cases.
     static let classCounts = [
         "clean tree": 524,
         "dirty tree": 476,
-        Self.compared: 2_913,
-        Self.ignored: 1_598,
-        Self.heldSide: 570,
-        CoverageCarryCase.someIgnored: 859,
-        CoverageCarryCase.onlyIgnored: 19,
-        CoverageCarryCase.severalCompared: 903,
-        CoverageCarryCase.stateAndKey: 661,
-        CoverageCarryCase.heldAndAdded: 472,
-        CoverageCarryCase.heldSide: 482,
-        CoverageCarryCase.unheldEdited: 64
+        Self.compared: 2_769,
+        Self.ignored: 1_742,
+        Self.heldSide: 515,
+        CoverageCarryCase.someIgnored: 887,
+        CoverageCarryCase.onlyIgnored: 20,
+        CoverageCarryCase.severalCompared: 879,
+        CoverageCarryCase.stateAndKey: 620,
+        CoverageCarryCase.heldAndAdded: 436,
+        CoverageCarryCase.heldSide: 440,
+        CoverageCarryCase.unheldEdited: 47,
+        CoverageCarryCase.askedSkip: 150
     ]
 
     @Test("on each base, every target is one record, and H holds exactly the production records, with their spans")
@@ -80,7 +83,7 @@ struct CoverageCarryGenTests {
     }
 
     @Test("""
-        on each base, each perturbation changes H or S, eight are ignored, compared ones of a record of S's each have \
+        on each base, each perturbation changes H or S, ten are ignored, compared ones of a record of S's each have \
         their own, held-side ones remove rows H holds, and the added and renamed keys are new, the added one before \
         every key
         """)
@@ -102,7 +105,7 @@ struct CoverageCarryGenTests {
             #expect(production.allSatisfy { CarryGen.addedKey < $0 })
             let renamed = CarryGen.renamed(base.key(of: .subscriptDeclaration))
             #expect(renamed != base.key(of: .subscriptDeclaration) && production.contains(renamed) == false)
-            #expect(catalogue.count - alone.count == 8)
+            #expect(catalogue.count - alone.count == 10)
         }
     }
 

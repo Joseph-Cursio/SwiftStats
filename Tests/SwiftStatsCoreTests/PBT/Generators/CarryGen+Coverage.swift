@@ -21,7 +21,8 @@
 //  is a production record added or H's coverage row of one removed while
 //  S still has it as production code; columns, a record's family
 //  evidence (its body hash and lines), test records, types, findings, H's
-//  other options and S's own coverage run are ignored. So a perturbation's
+//  other options and S's own coverage run (failed, skipped as asked for,
+//  or skipped by a backfill without tools) are ignored. So a perturbation's
 //  label is a function of H as the set leaves it, and of S's production
 //  records for a removed row: removing `helper()`'s row and `helper()`
 //  from S, or `makeIterator()`'s row and making it test code, carries.
@@ -61,8 +62,14 @@ extension CarryGen {
         case otherChanges
         /// H's `tests:` option is another.
         case otherOptionChanged
+        /// S's own coverage run was skipped by a backfill without tools,
+        /// which didn't ask for it.
+        case ownRunBackfill
         /// S's own coverage run was asked for and failed.
         case ownRunFailed
+        /// S's own coverage run was asked for and skipped, as a run whose
+        /// `swift` can't be found is.
+        case ownRunSkipped
         /// S gains a production record, keyed before every key of H's.
         case recordAdded
         /// S loses `helper()`.
@@ -138,8 +145,8 @@ extension CarryGen {
                 return .testBag
 
             case .findingAdded, .heldOutsideGit, .linksRuleChanged, .mapRuleChanged, .otherChanges,
-                .otherOptionChanged, .ownRunFailed, .recordAdded, .scanOutsideGit, .testRecordAdded, .treeFlipped,
-                .typeMoved:
+                .otherOptionChanged, .ownRunBackfill, .ownRunFailed, .ownRunSkipped, .recordAdded, .scanOutsideGit,
+                .testRecordAdded, .treeFlipped, .typeMoved:
                 return nil
             }
         }
@@ -189,8 +196,8 @@ extension CarryGen {
                 let effect = CarryEffect(rank: CarryGen.addedKeyCheck, key: key, words: CarryGen.uncovered)
                 return base.holds(key) && production ? [effect] : []
 
-            case .columnsMoved, .familyChanged, .findingAdded, .otherOptionChanged, .ownRunFailed, .testRecordAdded,
-                .testRecordMoved, .typeMoved:
+            case .columnsMoved, .familyChanged, .findingAdded, .otherOptionChanged, .ownRunBackfill, .ownRunFailed,
+                .ownRunSkipped, .testRecordAdded, .testRecordMoved, .typeMoved:
                 return []
             }
         }

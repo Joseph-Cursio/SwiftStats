@@ -14,8 +14,10 @@ import Testing
 /// in sorted order, then the least added production key); the snapshot
 /// overload must agree with it; and `CoverageCarry.carried(_:onto:)` must
 /// carry H's coverage whole under its original run, say when it was
-/// collected, and be a fixed point: holding its carry and carrying that
-/// again gives the same snapshot, with no new warning. The property
+/// collected, keep the warnings mapping it gave, say in one notice how S's
+/// own coverage run ended when it was asked for and failed or was skipped
+/// (none otherwise), and be a fixed point: holding its carry and carrying
+/// that again gives the same snapshot, with no new warning. The property
 /// samples sets of three to six perturbations; the walk visits the base,
 /// every single perturbation and every ordered pair, on both trees; the
 /// held-side walk damages H's stored rows (its collector failed, a
@@ -29,16 +31,20 @@ struct CoverageCarryPBT {
     /// run applies its set whole, its ignored perturbations alone and each
     /// compared one with them, asks for the refusals and carries twice,
     /// under a millisecond in a debug build. The rarest class the property
-    /// requires, a held key failing with an added key, fires in 472 of
-    /// `CoverageCarryGenTests`'s 1,000 cases, so 100 runs miss it with
-    /// chance `(1 - 0.472)^100`, about 10^-28 (design D14); a held-side
-    /// command fires in 482, a state check with a key check in 661, an
-    /// ignored perturbation in 859 and several checks failing in 903. Two
-    /// classes aren't required: only ignored perturbations, in 19, as every
-    /// run with an ignored perturbation carries those; and H holding no
-    /// coverage of a record S edits, in 64, which 100 runs miss with chance
-    /// about 0.0013, so the walk visits its four pairs on each tree instead
-    /// (`CoverageCarryGenTests.ignoringIsClosed`).
+    /// requires, S's own coverage run asked for and skipped (the notice of
+    /// a skip), fires in 150 of `CoverageCarryGenTests`'s 1,000 cases, so
+    /// 100 runs miss it with chance `(1 - 0.150)^100`, about 9 x 10^-8
+    /// (design D14); a held key failing with an added key fires in 436
+    /// (about 10^-25), a held-side command in 440, a state check with a key
+    /// check in 620, several checks failing in 879 and an ignored
+    /// perturbation in 887. Two classes aren't required: only ignored
+    /// perturbations, in 20, as every run with an ignored perturbation
+    /// carries those; and H holding no coverage of a record S edits, in 47,
+    /// which 100 runs miss with chance about 0.008, so the walk visits its
+    /// four pairs on each tree instead
+    /// (`CoverageCarryGenTests.ignoringIsClosed`). Every run checks the
+    /// notice of S's own run: a base S's run is a plain scan's skip, which
+    /// gives none, and a failed run (159 cases) gives one.
     static let modelRuns = 100
     /// The base of `input`'s tree among `bases`.
     static func base(of input: CoverageCarryCase, in bases: [CoverageCarryBase]) -> CoverageCarryBase? {
@@ -51,14 +57,20 @@ struct CoverageCarryPBT {
     /// of H or S changed, naming the first check that fails in its order,
     /// the snapshot overload agreeing, and refuses each compared change
     /// among the ignored ones naming it; what it ignores it carries whole,
-    /// and carrying its carry again changes nothing and adds no warning.
+    /// with the warnings mapping it gave and a notice of S's own run when
+    /// it was asked for and didn't run, and carrying its carry again
+    /// changes nothing and adds no warning.
     /// Why it holds: `CoverageCarry`'s header ("both scans saw a commit
     /// ... and the same tree ..., the coverage was mapped by the rule this
     /// build maps by and its public functions linked to tests by the rule
     /// this build links by, and its records are exactly the new scan's
     /// production records, each over the same lines"; "a carried run keeps
     /// the original's identity, version, options and duration, and says
-    /// when its coverage was collected"); `recordsRefusal`'s docstring
+    /// when its coverage was collected"; "the warnings mapping it gave come
+    /// with it"; "a rescan whose run was asked for and failed or was
+    /// skipped ... says so in a warning", the reasons of an unasked skip
+    /// restated from their constants' docstrings, `unaskedReasons`);
+    /// `recordsRefusal`'s docstring
     /// ("naming the first key that differs"); `HeldCoverage`'s header for
     /// what a carry is held as; `CollectorRunInfo+Carry`'s header (a date
     /// an earlier carry put there isn't repeated); `carried`'s docstring (a
@@ -82,7 +94,10 @@ struct CoverageCarryPBT {
     /// H's commit not compared, test records compared, the snapshot
     /// overload comparing H's git with itself, a record dropped from the
     /// carried coverage and a carried run's date repeated, each detected in
-    /// 20 of 20 runs. Two order defects are pair-specific, so the walk and
+    /// 20 of 20 runs; and (the SwiftMutator review) the notice reading
+    /// another collector's run, never given, not given for a failed run or
+    /// an asked-for skip, or given for an unasked skip in place of an asked
+    /// one, and H's mapping warnings left out of the carry. Two order defects are pair-specific, so the walk and
     /// meta-tests calibrate them: the links rule checked before the map
     /// rule (the property 17 of 20) and the greatest added key named (12
     /// of 20), as a set must hold both perturbations of the pair; the walk

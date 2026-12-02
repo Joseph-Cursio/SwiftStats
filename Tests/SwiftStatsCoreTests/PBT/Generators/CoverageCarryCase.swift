@@ -9,7 +9,8 @@
 //  perturbations among its own (carried, then carried again: monotonicity
 //  and the fixed point), several compared ones (order), a state check
 //  failing with a key check, a held key failing with an added one, the
-//  held-side command, and H holding no coverage of a record S edits.
+//  held-side command, H holding no coverage of a record S edits, and S's
+//  own coverage run skipped as asked for (the notice of a skip).
 //
 
 import Testing
@@ -30,8 +31,11 @@ struct CoverageCarryCase: Sendable, CustomTestStringConvertible {
     static let heldSide = "a held-side command"
     /// The class of a case removing H's coverage row of a record S edits.
     static let unheldEdited = "H holding no coverage of a record S edits"
+    /// The class of a case whose S's own coverage run ends skipped as
+    /// asked for, so the carry's notice says it was skipped.
+    static let askedSkip = "S's own coverage run asked for and skipped"
     /// The classes the property requires to fire.
-    static let required = [someIgnored, severalCompared, stateAndKey, heldAndAdded, heldSide]
+    static let required = [someIgnored, severalCompared, stateAndKey, heldAndAdded, heldSide, askedSkip]
 
     /// The tree both scans saw.
     let tree: CoverageCarryBase.Tree
@@ -91,7 +95,8 @@ struct CoverageCarryCase: Sendable, CustomTestStringConvertible {
             (Self.stateAndKey, state && keys),
             (Self.heldAndAdded, ranks.isSuperset(of: [CarryGen.heldKeyCheck, CarryGen.addedKeyCheck])),
             (Self.heldSide, perturbations.contains(where: \.isHeldSide)),
-            (Self.unheldEdited, editsUnheld)
+            (Self.unheldEdited, editsUnheld),
+            (Self.askedSkip, perturbations.contains(.ownRunSkipped) && perturbations.contains(.ownRunFailed) == false)
         ]
         return classes.filter(\.1).map(\.0)
     }
