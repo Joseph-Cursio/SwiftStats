@@ -63,6 +63,30 @@ struct IndexCarryRefusalTests {
     }
 
     @Test("""
+        of two types added, handed over in an order not by file, the refusal names the one of the least file, `Zebra` \
+        in `Lib.swift` though `Extra` in `More.swift` comes first, as a scan's measured types run target by target
+        """)
+    func addedTypesByFile() throws {
+        let base = try #require(try IndexCarryBase.all().first { $0.tree == .clean })
+        let box = try #require(base.scan.report.types.first { $0.name == "Box" })
+        let added = [CarryGen.IndexPerturbation.typeAdded, .typeAddedEarlier].map { perturbation in
+            IndexCarryBase.extra(copying: box, by: perturbation)
+        }
+        let report = base.scan.report
+
+        let reason = IndexCarry.refusal(
+            of: base.held,
+            git: base.scan.info.git,
+            records: report.records,
+            types: report.types + added,
+            files: report.files
+        )
+
+        #expect(added.map(\.file) == [IndexCarryBase.moreFile, IndexCarryBase.libFile])
+        #expect(reason == "type `\(IndexCarryBase.zebraType)` in `\(IndexCarryBase.libFile)` has no index results")
+    }
+
+    @Test("""
         a rescan of the same tree is refused when a record's start column, family, owning type or file changed, or \
         a record is gone or new, naming the first key in order
         """)

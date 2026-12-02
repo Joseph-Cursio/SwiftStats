@@ -4,7 +4,8 @@
 //
 //  Hand-written lines of SwiftMutator's results.jsonl (M6, design §2),
 //  shaped as SwiftMutator b16642de writes them, for the reader's tests:
-//  headers with a whole tree or a `projectDelta`, `mutant`, `retired`,
+//  headers with a whole tree or a `projectDelta` (and a `--since` run's
+//  `since`), `mutant`, `retired`,
 //  `control`, `end` and `stopped` lines. Keys are sorted and slashes
 //  unescaped, as SwiftMutator writes them.
 //
@@ -56,6 +57,8 @@ enum ResultsLines {
         var operators = ["RelationalBoundary", "SwapTernary"]
         /// The SwiftMutator build's hash.
         var executableSHA256 = "5138cbf1"
+        /// What a `--since` run chose, written when not nil.
+        var since: Since?
     }
 
     /// A session's `end` line, for `end(_:)`.
@@ -145,6 +148,9 @@ enum ResultsLines {
         }
         if let dropped = header.dropped {
             record["mutantsDropped"] = dropped
+        }
+        if let since = header.since {
+            record["since"] = sinceObject(since)
         }
         if let delta = header.delta {
             record["projectDelta"] = projectDelta(delta)

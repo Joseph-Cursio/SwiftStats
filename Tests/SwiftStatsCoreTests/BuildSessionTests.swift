@@ -234,6 +234,21 @@ struct BuildSessionTests {
         }
     }
 
+    @Test("exactly five changed files are all listed and all named in the warning, with no count of more")
+    func fiveChangedFiles() throws {
+        var scenario = try FakeToolchain.recordedBuild()
+        let sorted = Array(BuildHarness.files.keys.sorted().prefix(5))
+        scenario.edits = sorted.reversed()
+        try BuildHarness.run(scenario) { outcome in
+            #expect(outcome.run.products?.changedFiles == sorted)
+            #expect(outcome.run.status.reason == "5 files changed during the scan")
+            #expect(outcome.run.warnings.map(\.message) == [
+                "build: 5 files changed during the scan; their records get no USR, timing, warnings or dead-code "
+                    + "mapping: \(sorted.joined(separator: ", "))"
+            ])
+        }
+    }
+
     @Test("a build that writes no index store runs, and the store check says why the readers can't read it")
     func noStore() throws {
         var scenario = try FakeToolchain.recordedBuild()

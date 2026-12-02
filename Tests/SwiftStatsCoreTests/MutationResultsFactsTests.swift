@@ -8,7 +8,7 @@ import Testing
 /// record, and whether each mutant's `killedBy` list is whole, not
 /// recorded where nothing was collected; the toolchain facts come from a
 /// `provenance.toolchain` object, and a header where it is mistyped
-/// doesn't read.
+/// doesn't read; a `--since` run's header names what it chose.
 @Suite("Mutation results facts")
 struct MutationResultsFactsTests {
     /// The library file the hand-written runs mutate.
@@ -142,6 +142,33 @@ struct MutationResultsFactsTests {
 
         #expect(results.mutants.map(\.key.line) == [3, 4, 5, 9])
         #expect(results.mutants.map(\.killedByComplete) == [.notRecorded, .incomplete, .complete, .notRecorded])
+    }
+
+    @Test("""
+        a --since run's header reads as its choice, the revision, its commit and merge base and the files it \
+        chose with their hashes, sorted; a header without one is a full run's
+        """)
+    func sinceChoice() throws {
+        let testPath = "Tests/LibTests/LibTests.swift"
+        let otherHash = String(repeating: "c", count: 64)
+        let since = ResultsLines.Since(files: [testPath: otherHash, Self.path: Self.firstHash])
+        let chosen = try ResultsLines.results([
+            ResultsLines.header(.init(since: since)),
+            ResultsLines.end(.init())
+        ])
+        let full = try ResultsLines.results([ResultsLines.header(.init()), ResultsLines.end(.init())])
+
+        #expect(chosen.facts.since == MutationSince(
+            ref: "main",
+            commit: ResultsLines.sinceCommit,
+            mergeBase: ResultsLines.sinceCommit,
+            files: [
+                MutationSince.File(path: Self.path, sha256: Self.firstHash),
+                MutationSince.File(path: testPath, sha256: otherHash)
+            ],
+            foldersNotCompared: []
+        ))
+        #expect(full.facts.since == nil)
     }
 
     @Test("a header whose provenance.toolchain isn't an object doesn't read, so a file with only it has no header")

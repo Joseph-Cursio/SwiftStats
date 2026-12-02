@@ -67,4 +67,32 @@ struct MutationCarryAddedTests {
         #expect(MutationCarry.refusal(of: stored, onto: rescan) == reason)
         #expect(MutationCarry.unparsedRefusal(of: results.mutants, onto: held.report.files) == nil)
     }
+
+    @Test("""
+        a held mutant left unmapped for a reason other than its file being excluded or not parsed refuses nothing, \
+        though the rescan scans its file
+        """)
+    func otherUnmappedReason() throws {
+        let template = try #require(try MutationCarrySamples.results().mutants.first { $0.place == .record })
+        let file = FileRecord(
+            path: "Sources/Lib/Lib.swift",
+            module: "Lib",
+            lines: 3,
+            strippedLines: 3,
+            generated: false,
+            sha256: "h"
+        )
+        let reasons = [
+            MutationMapper.fileChanged, MutationMapper.symlink, MutationMapper.noFileHash,
+            MutationMapper.noSuchPosition, PositionPlacement.pastRecord
+        ]
+        for reason in reasons {
+            var row = MutantRow(template, ordinal: 0, snapshotId: 0)
+            (row.path, row.place, row.owner, row.reason, row.fileSHA256) = (file.path, .unmapped, nil, reason, "other")
+            let mutant = try row.mutant
+
+            #expect(MutationCarry.unparsedRefusal(of: [mutant], onto: [file]) == nil, "\(reason)")
+            #expect(MutationCarry.filesRefusal(of: [mutant], onto: [file]) == nil, "\(reason)")
+        }
+    }
 }
