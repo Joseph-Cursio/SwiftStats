@@ -7,7 +7,8 @@
 //  preconditions it meets (`MergeSlot`), whether SwiftMutator's selection
 //  holds it, and at most one command of a results file; whether the run
 //  wrote a results file, complete or not (tree commands are rarer when it
-//  wrote none); the locality check's pick; and the keys reordering the
+//  wrote none; `Café.swift`, the one path a respelling acts on, takes one
+//  more often); the locality check's pick; and the keys reordering the
 //  base's rows and the selection. Each decision shrinks toward no command,
 //  no selection, no results file and no reordering. And the classes a case
 //  falls in, which `MergeGenTests` counts exactly and the property
@@ -17,11 +18,12 @@
 //  model carries, a selected production path not retested with results,
 //  incomplete results with nothing unresolved, the rows kept for a path in
 //  neither tree (and the rows dropped for one the run has a mutant in), a
-//  reclassed path (and an unchanged one moved into
-//  production or out of it), complete merges without a results file and
-//  with one, incomplete merges, and rarer shapes the meta-test counts too
-//  (a respelling, a case-only rename, a path the base lists deleted added
-//  again, a marked test path).
+//  reclassed path (and an unchanged one moved into production or out of
+//  it), complete merges without a results file and with one, incomplete
+//  merges, a respelling (the one command whose new tree spells a base path
+//  in another Unicode form), and rarer shapes the meta-test counts too (a
+//  case-only rename, a path the base lists deleted added again, a marked
+//  test path).
 //
 
 import PropertyBased
@@ -58,6 +60,17 @@ enum MergeGen {
     /// two, so about one tree command a case is what leaves complete
     /// merges without results firing in about one case in six too.
     static let treeNoneWithout = 180
+    /// The least tree decision of `Café.swift` that means a respelling
+    /// beside its commands: from here up to the values meaning a command,
+    /// its decision respells it. Assumed: the respelling is the only draw
+    /// whose new tree spells a base path in another form than the base,
+    /// and among `Café.swift`'s four commands it fired in 20 cases of
+    /// 1,000; turning 28 (with results) or 40 (without) of its 168 or 180
+    /// values that mean no command into a respelling makes it fire in about
+    /// one case in five. A respelling keeps the path's bytes, so the
+    /// path stays carried as with no command, and no other path's draw
+    /// changes.
+    static let cafeRespellFrom = 140
     /// The values a path's base decision takes, every path's count of base
     /// commands (0, 1, 2 or 3) dividing the 6 that mean one.
     static let heldChoices = 30
@@ -181,7 +194,7 @@ enum MergeGen {
     static let required = MergeModel.Outcome.allCases.map(label)
         + [rowsOnly, reclassed, movedIn, movedOut, completeWithout, completeWith, incomplete]
         + [retestedByLine, retestedUncovered, retestedChosen, retestedUnchanged, chosenOther]
-        + [selectedWithResults, incompleteResults]
+        + [selectedWithResults, incompleteResults, respelled]
 
     /// The cases M1 draws.
     static let cases = zip(
@@ -229,7 +242,9 @@ enum MergeGen {
         var recorded: [MergeSlot: MergeSlot.ResultCommand] = [:]
         let wroteResults = results >= resultsNone
         for (slot, decision) in zip(MergeSlot.allCases, decisions) {
-            let command = pick(decision.tree, none: wroteResults ? treeNone : treeNoneWithout, among: slot.treeCommands)
+            let unchanged = wroteResults ? treeNone : treeNoneWithout
+            let respells = slot == .cafe && (cafeRespellFrom..<unchanged).contains(decision.tree)
+            let command = respells ? .respell : pick(decision.tree, none: unchanged, among: slot.treeCommands)
             tree[slot] = command
             held[slot] = pick(decision.held, none: heldNone, among: slot.heldCommands)
             if decision.select == selectChoices - 1 {

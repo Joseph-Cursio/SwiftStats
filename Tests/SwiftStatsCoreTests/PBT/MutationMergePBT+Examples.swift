@@ -5,8 +5,8 @@
 //  M1's examples for a run that wrote no results file, each calling every
 //  shared check: no command (every production path carried with its rows,
 //  complete, the base's run copied); one case reaching every outcome
-//  without results, a path in neither tree keeping its rows and both
-//  reclasses; every production path edited (nothing carried, so no run
+//  without results, a path in neither tree keeping its rows, both
+//  reclasses and a respelling; every production path edited (nothing carried, so no run
 //  copied); and the spellings and order (`Café.swift` respelled,
 //  `Caff.swift` added before it in NFC, a case-only rename, the rows and
 //  selection reordered). The examples of runs that wrote a results file
@@ -22,8 +22,8 @@ extension MutationMergePBT {
     /// The case reaching every outcome without results.
     static let everyOutcome = MergeCase.commands(
         tree: [
-            .added: .add, .bounds: .edit, .caff: .add, .dormant: .delete, .notes: .add, .outside: .add,
-            .signTests: .caseRename, .unused: .rowsOnly
+            .added: .add, .bounds: .edit, .cafe: .respell, .caff: .add, .dormant: .delete, .notes: .add,
+            .outside: .add, .signTests: .caseRename, .unused: .rowsOnly
         ],
         held: [
             .boundsTests: .reclass, .normalizeA: .reclass, .normalizeB: .stripHash, .outside: .heldDeleted,
@@ -89,7 +89,7 @@ extension MutationMergePBT {
 
     @Test("""
         one case reaches every outcome without results: deleted, unlisted, unresolved, carried, untested, an \
-        unlisted path staying so, a path in neither tree keeping its rows, and both reclasses
+        unlisted path staying so, a path in neither tree keeping its rows, both reclasses and a respelling
         """)
     func everyOutcomeWithoutResults() throws {
         let base = try MergeBase.shared()

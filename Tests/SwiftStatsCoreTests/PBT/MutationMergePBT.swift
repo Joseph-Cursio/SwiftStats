@@ -36,13 +36,14 @@ struct MutationMergePBT {
     /// requires, a chosen path that isn't production keeping its rows,
     /// fires in 142 of `MergeGenTests`' 1,000 cases, so 100 runs miss it
     /// with chance `(1 - 0.142)^100`, about 2.3 × 10^-7 (91 runs meet
-    /// design D14's 10^-6). Each branch's complete merges are required on
-    /// their own: without a results file they fire in 163 (miss chance
-    /// about 1.9 × 10^-8), with one in 165; a path in neither tree keeping
-    /// its rows fires in 149, incomplete results with nothing unresolved
-    /// in 175, a selected production path with results in 206, an
-    /// unchanged path moved into production in 225, and every other
-    /// required class in 377 or more.
+    /// design D14's 10^-6). A path in neither tree keeping its rows fires
+    /// in 149 (miss chance about 9.9 × 10^-8). Each branch's complete
+    /// merges are required on their own: without a results file they fire
+    /// in 163, with one in 165; incomplete results with nothing unresolved
+    /// fire in 175, a respelling (the one draw whose new tree spells a base
+    /// path in another form) in 203, a selected production path with
+    /// results in 206, an unchanged path moved into production in 225, and
+    /// every other required class in 377 or more.
     static let modelRuns = 100
 
     /// The merge of `run` as drawn, through `mapper`.
