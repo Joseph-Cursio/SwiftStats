@@ -144,7 +144,14 @@ struct MutationMergePBT {
     /// a meta-test catch it too. A shrunk counterexample often fails
     /// locality alone (an edit of one path), so the outcome check's planted
     /// defects are also kept as meta-tests in `MutationMergePBT+Defects` and
-    /// `+ResultDefects`.
+    /// `+ResultDefects`. The review's: a retested path in neither tree
+    /// keeping its base rows (its antecedent fires in about one case in
+    /// fifty, so `rowsOnlyRetestedWithResults` and a meta-test catch it
+    /// too), a respelled entry spelled as the base and a respelled path
+    /// compared by its bytes, the results dated by the base or by the run's
+    /// end, a deleted entry keeping the base's hash and a live one the
+    /// base's, and a carried row keeping its base anchor, place, owner or
+    /// reason, or losing the reuse of its result; each 20 of 20.
     /// Tier: Strict (stop-ship).
     @Test(
         """

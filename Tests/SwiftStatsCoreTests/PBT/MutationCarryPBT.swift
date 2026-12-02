@@ -112,7 +112,8 @@ struct MutationCarryPBT {
     /// in byte order, not NFC (6 of 20), as a set must hold both
     /// perturbations of the pair and nothing failing earlier; the walk
     /// detects each, 1 of 1, and so does a meta-test in
-    /// `MutationCarryPBT+Defects`.
+    /// `MutationCarryPBT+Defects`. The review's: an own run a backfill
+    /// without tools skipped read as asked for (its notice given), 20 of 20.
     /// Tier: Strict (stop-ship).
     @Test(
         """

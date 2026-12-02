@@ -170,7 +170,9 @@ extension MutationMergePBT {
     /// detected in 39 of 40 runs here, and always by `entryOnlyChain`.
     /// Idempotence compares the whole report: whether the merge lists code
     /// no test ran, read from whether its base had a base of its own, is
-    /// detected in 20 of 20.
+    /// detected in 20 of 20. The review's checks run per run here too: the
+    /// results dated by the base, a carried row keeping its base anchor and
+    /// a deleted entry keeping its hash are each detected in 5 of 5 runs.
     /// Tier: Strict (stop-ship).
     @Test(
         """

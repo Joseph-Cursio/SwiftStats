@@ -124,7 +124,10 @@ struct IndexCarryPBT {
     /// failing earlier; and a failed reader's rule compared (20 of 20),
     /// which needs the reader's failure and its rule's change in one set.
     /// The walk detects each, 1 of 1, and so does a meta-test in
-    /// `IndexCarryPBT+Defects`.
+    /// `IndexCarryPBT+Defects`. The review's: a build a backfill without
+    /// tools skipped read as asked for (its notice given), a type moved into
+    /// another file worded as moved rather than gone, and such a type left
+    /// out of the types gone, each 20 of 20.
     /// Tier: Strict (stop-ship).
     @Test(
         """
