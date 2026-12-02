@@ -24,7 +24,9 @@
 //  tree has no entry: its base rows are kept when the run has no mutant in
 //  it, and dropped for the run's when it has one (the run tested it, as
 //  `MutationMerge+Paths.isRowsOnly` says). Test paths the selection
-//  holds, and test paths deleted since the base, are marked. The results
+//  holds, and test paths deleted since the base, are marked. An entry's
+//  hash is the new tree's, and a deleted path's none (`MutationFile.sha256`:
+//  "nil for a deleted path"). The results
 //  are complete exactly when the run's are (or it wrote none) and no path
 //  is unresolved. Classes come from the package's targets as the test
 //  writes them (`MappingHarness.mutationTargets`), never from the merge's
@@ -141,16 +143,23 @@ enum MergeModel {
 
     /// What the merged tree says of a path that has an entry.
     struct Entry: Hashable, Sendable, CustomTestStringConvertible {
+        /// The hex digits of a hash a failure report shows.
+        static let shownHash = 8
+
         /// The path as the entry spells it.
         let spelling: String
+        /// Its hash; nil for a deleted path.
+        let sha256: String?
         /// Its disposition.
         let disposition: MutationFileDisposition
         /// Whether it is marked a changed test file.
         let marked: Bool
 
-        /// The entry, for a failure report.
+        /// The entry, for a failure report: its spelling, the start of its
+        /// hash, its disposition and its mark.
         var testDescription: String {
-            "\(PBTTrace.ascii(spelling)) \(disposition.rawValue)\(marked ? " (changed test)" : "")"
+            let hash = sha256.map { "hash \($0.prefix(Self.shownHash))" } ?? "no hash"
+            return "\(PBTTrace.ascii(spelling)) \(hash) \(disposition.rawValue)\(marked ? " (changed test)" : "")"
         }
     }
 
@@ -236,20 +245,22 @@ enum MergeModel {
         }
     }
 
-    /// The entry of the path in `state`, nil when it has none: spelled as
-    /// the new tree spells it, else as the base; marked when it is a test
-    /// path the selection holds or a test path deleted since the base.
+    /// The entry of the path in `state`, nil when it has none: spelled and
+    /// hashed as the new tree has it, else spelled as the base with no
+    /// hash; marked when it is a test path the selection holds or a test
+    /// path deleted since the base.
     static func entry(of state: PathState) -> Entry? {
         guard let outcome = outcome(of: state) else {
             return nil
         }
         guard let current = state.current else {
             return treeEntry(state).map { held in
-                Entry(spelling: held.spelling, disposition: .deleted, marked: state.listedClass == .test)
+                Entry(spelling: held.spelling, sha256: nil, disposition: .deleted, marked: state.listedClass == .test)
             }
         }
         return Entry(
             spelling: current.spelling,
+            sha256: current.sha256,
             disposition: disposition(of: outcome, in: state),
             marked: state.currentClass == .test && state.selected
         )

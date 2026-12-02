@@ -4,8 +4,8 @@
 //
 //  M1's postconditions (test design §5.2), each a check the property, its
 //  examples and the planted-defect meta-tests share, over runs that wrote
-//  a results file and runs that didn't: every path's entry is the model's
-//  (outcome); every path of the base's tree and the new tree has one
+//  a results file and runs that didn't: every path's entry is the model's,
+//  its hash the new tree's or none for a deleted path (outcome); every path of the base's tree and the new tree has one
 //  entry, and the rows are exactly the base rows of carried paths and of
 //  paths in neither tree the run has no mutant in, marked carried, and the
 //  run's fresh ones (conservation); the results are complete exactly when
@@ -43,7 +43,8 @@ extension MutationMergePBT {
     }
 
     /// Outcome: each path of `states` that has an entry has exactly the
-    /// model's in `report` (disposition, mark, and spelling by its bytes),
+    /// model's in `report` (hash, disposition, mark, and spelling by its
+    /// bytes),
     /// and `report` has no entry the model lacks.
     static func checkOutcome(_ states: [String: MergeModel.PathState], report: MutationReport) -> Bool {
         let actual = entries(of: report.files)
@@ -52,7 +53,12 @@ extension MutationMergePBT {
             let expected = MergeModel.entry(of: state)
             let file = actual[path]
             let entry = file.map { file in
-                MergeModel.Entry(spelling: file.path, disposition: file.disposition, marked: file.changedTest)
+                MergeModel.Entry(
+                    spelling: file.path,
+                    sha256: file.sha256,
+                    disposition: file.disposition,
+                    marked: file.changedTest
+                )
             }
             let sameSpelling = Array(entry?.spelling.utf8 ?? "".utf8) == Array(expected?.spelling.utf8 ?? "".utf8)
             if entry != expected || sameSpelling == false {

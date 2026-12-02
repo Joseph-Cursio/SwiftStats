@@ -90,7 +90,8 @@ struct MergeModelTests {
         let rowsOnly = Draft(path: "Sources/Core/Gone.swift", listed: nil, rows: 1, current: nil).state
         let listedDeleted = Draft(path: "Sources/Core/Back.swift", listed: .deleted, listedHash: nil).state
 
-        let deleted = MergeModel.Entry(spelling: "Sources/Core/Bounds.swift", disposition: .deleted, marked: false)
+        let path = "Sources/Core/Bounds.swift"
+        let deleted = MergeModel.Entry(spelling: path, sha256: nil, disposition: .deleted, marked: false)
         #expect(MergeModel.entry(of: production) == deleted)
         #expect(MergeModel.keepsRows(production) == false)
         #expect(MergeModel.entry(of: test)?.marked == true)
@@ -135,6 +136,7 @@ struct MergeModelTests {
         #expect(MergeModel.outcome(of: Draft(path: path, rows: 2, hashless: 1).state) == .unresolved)
         #expect(MergeModel.outcome(of: Draft(path: path, listed: .untested).state) == .unresolved)
         #expect(MergeModel.outcome(of: Draft(path: path, current: Self.otherHash).state) == .unresolved)
+        #expect(MergeModel.entry(of: Draft(path: path, current: Self.otherHash).state)?.sha256 == Self.otherHash)
         #expect(MergeModel.outcome(of: Draft(path: path, listed: nil).state) == .unresolved)
     }
 

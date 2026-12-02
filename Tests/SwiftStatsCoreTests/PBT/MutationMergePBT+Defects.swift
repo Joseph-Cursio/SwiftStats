@@ -6,7 +6,9 @@
 //  function of the merge's own report: each outcome's condition broken
 //  once (a selected production path, a hashless row, a path the base held
 //  untested or held as production, a deleted path, a path the base held
-//  unlisted, a respelling), each mark dropped, the base's deleted entries
+//  unlisted, a respelling), each mark dropped, a deleted entry given a
+//  hash and an entry hashed otherwise than the new tree, the base's
+//  deleted entries
 //  given an entry, a rows-only path's rows dropped, an unresolved path's
 //  rows kept, a path moved out of production keeping its rows,
 //  completeness ignoring an unresolved path, a copied run naming no base,
@@ -59,8 +61,23 @@ extension MutationMergePBT {
                 changedTest: file.changedTest,
                 run: file.run
             )
-        }
+        },
+        hashing("a deleted entry given a hash", MergeSlot.dormant.path, as: MergeBase.editedHash),
+        hashing("an entry hashed otherwise than the new tree", MergeSlot.bounds.path, as: MergeBase.localHash)
     ]
+
+    /// The defect `name`: `path`'s entry in `everyOutcome` hashed `sha256`.
+    static func hashing(_ name: String, _ path: String, as sha256: String) -> EntryDefect {
+        EntryDefect(name: name, input: everyOutcome, path: path) { file in
+            MutationFile(
+                path: file.path,
+                sha256: sha256,
+                disposition: file.disposition,
+                changedTest: file.changedTest,
+                run: file.run
+            )
+        }
+    }
 
     /// The defect `name`: `path`'s entry in `everyOutcome` carried.
     static func carrying(_ name: String, _ path: String) -> EntryDefect {
