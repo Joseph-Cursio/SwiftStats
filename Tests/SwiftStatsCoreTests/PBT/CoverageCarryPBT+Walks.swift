@@ -82,7 +82,7 @@ extension CoverageCarryPBT {
                 break
             }
         }
-        return report(breaches, subject: "the store after \(command)")
+        return CarryLaws.report(breaches, subject: "the store after \(command)")
     }
 
     /// How the intact command's outcome breaks its postconditions: H read

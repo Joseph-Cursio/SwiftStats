@@ -8,9 +8,10 @@
 //  (a commit and a tree are separate fields; each record of S's has at
 //  most one compared perturbation, and the others of it change columns or
 //  family evidence; H's rows are edited by held-side commands alone), so
-//  the order a set is applied in changes no check's outcome. S's report is rebuilt with its records and types as
-//  the perturbations leave them, everything else kept, and a finding added
-//  as a scan attaches a tool's findings.
+//  the order a set is applied in changes no check's outcome. S's report is
+//  rebuilt with its records and types as the perturbations leave them,
+//  everything else kept (`CarryRecords`), and a finding added as a scan
+//  attaches a tool's findings.
 //
 
 @testable import SwiftStatsCore
@@ -138,7 +139,7 @@ extension CoverageCarryBase {
         }
         switch perturbation {
         case .columnsMoved:
-            edit(.getter, in: &draft) { $0.range = Self.shifted($0.range, lines: 0, columns: 1) }
+            edit(.getter, in: &draft) { $0.range = CarryRecords.shifted($0.range, lines: 0, columns: 1) }
 
         case .familyChanged:
             edit(.getter, in: &draft) { fields in
@@ -161,7 +162,7 @@ extension CoverageCarryBase {
 
         case .typeMoved:
             draft.types = draft.types.map { type in
-                type.name == "Bag" ? Self.moved(type) : type
+                type.name == "Bag" ? CarryRecords.moved(type) : type
             }
 
         default:
@@ -219,7 +220,7 @@ extension CoverageCarryBase {
                 )
 
             case .recordMoved:
-                fields.range = Self.shifted(fields.range, lines: 1, columns: 0)
+                fields.range = CarryRecords.shifted(fields.range, lines: 1, columns: 0)
 
             case .recordRefiled:
                 fields.file = Self.otherFile
@@ -237,7 +238,7 @@ extension CoverageCarryBase {
                 fields.role = .test
 
             case .testRecordMoved:
-                fields.range = Self.shifted(fields.range, lines: Self.testShift, columns: 0)
+                fields.range = CarryRecords.shifted(fields.range, lines: Self.testShift, columns: 0)
 
             default:
                 break
@@ -253,9 +254,9 @@ extension CoverageCarryBase {
         guard let original = scan.report.records.first(where: template.matches) else {
             return scan.report.records[0]
         }
-        var fields = RecordFields(original)
+        var fields = CarryRecords.Fields(original)
         let below = original.range.end.line - original.range.start.line + Self.copyGap
-        fields.range = Self.shifted(original.range, lines: below, columns: 0)
+        fields.range = CarryRecords.shifted(original.range, lines: below, columns: 0)
         if perturbation == .recordAdded {
             (fields.key, fields.name) = (CarryGen.addedKey, "a")
         } else {
@@ -266,11 +267,15 @@ extension CoverageCarryBase {
     }
 
     /// `draft` with the first record `target` names changed by `change`.
-    private func edit(_ target: CoverageCarryTarget, in draft: inout Draft, change: (inout RecordFields) -> Void) {
+    private func edit(
+        _ target: CoverageCarryTarget,
+        in draft: inout Draft,
+        change: (inout CarryRecords.Fields) -> Void
+    ) {
         guard let index = draft.records.firstIndex(where: target.matches) else {
             return
         }
-        var fields = RecordFields(draft.records[index])
+        var fields = CarryRecords.Fields(draft.records[index])
         change(&fields)
         draft.records[index] = fields.record
     }
@@ -308,34 +313,7 @@ extension CoverageCarryBase {
     /// S as `draft` leaves it.
     private func rescan(of draft: Draft) -> ScannedSnapshot {
         let old = scan.report
-        var report = ScanReport(
-            schemaVersion: old.schemaVersion,
-            tool: old.tool,
-            metrics: old.metrics,
-            package: old.package,
-            configuration: old.configuration,
-            targets: old.targets,
-            records: draft.records,
-            types: draft.types,
-            files: old.files,
-            rollups: old.rollups,
-            sitrep: old.sitrep,
-            collectors: old.collectors,
-            findings: old.findings,
-            tests: old.tests,
-            dependencies: old.dependencies,
-            warnings: old.warnings,
-            effects: old.effects,
-            properties: old.properties,
-            clones: old.clones,
-            laws: old.laws,
-            coverage: old.coverage,
-            mutation: old.mutation
-        )
-        report.build = old.build
-        report.index = old.index
-        report.deadCode = old.deadCode
-        report.history = old.history
+        var report = CarryRecords.report(old, records: draft.records, types: draft.types, files: old.files)
         if draft.findings.isEmpty == false {
             report = report.with(findings: draft.findings, of: Self.findingTool)
         }

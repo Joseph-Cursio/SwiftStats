@@ -23,7 +23,7 @@ extension CoverageCarryPBT {
         let planted = base.alone(input).map { sub, state in
             let records = state.scan.report.records.map { record in
                 let span = state.held.spans[record.key]
-                return CoverageCarryBase.starting(record, atLine: span?.startLine ?? record.range.start.line)
+                return CarryRecords.starting(record, atLine: span?.startLine ?? record.range.start.line)
             }
             return (sub, CoverageCarry.refusal(of: state.held, git: state.scan.info.git, records: records))
         }
@@ -87,7 +87,7 @@ extension CoverageCarryPBT {
         let perturbed = base.applying(input.perturbations)
         let records = perturbed.scan.report.records.map { record in
             let span = perturbed.held.spans[record.key]
-            return CoverageCarryBase.ending(record, atLine: span?.endLine ?? record.range.end.line)
+            return CarryRecords.ending(record, atLine: span?.endLine ?? record.range.end.line)
         }
         let planted = CoverageCarry.refusal(of: perturbed.held, git: perturbed.scan.info.git, records: records)
 

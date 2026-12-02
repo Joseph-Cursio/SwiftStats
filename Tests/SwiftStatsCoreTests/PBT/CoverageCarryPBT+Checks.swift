@@ -46,7 +46,7 @@ extension CoverageCarryPBT {
             let given = (String(describing: snapshotReason), String(describing: reason))
             breaches.append("gave \(given.0) by the snapshot, \(given.1) by git and records")
         }
-        return report(breaches, subject: "the refusal of \(input.testDescription)")
+        return CarryLaws.report(breaches, subject: "the refusal of \(input.testDescription)")
     }
 
     /// Whether each of `alone`, the case of a compared perturbation and the
@@ -59,7 +59,7 @@ extension CoverageCarryPBT {
                 "\(breach), given \(input.testDescription)"
             }
         }
-        return report(breaches, subject: "the refusal of one compared perturbation")
+        return CarryLaws.report(breaches, subject: "the refusal of one compared perturbation")
     }
 
     /// Whether `carry` keeps the carry's postconditions: no refusal; H's
@@ -85,7 +85,7 @@ extension CoverageCarryPBT {
             breaches.append("recorded the run \(String(describing: run)), not H's carried from \(date)")
         }
         breaches += fixedPointBreaches(carry)
-        return report(breaches, subject: "the carry")
+        return CarryLaws.report(breaches, subject: "the carry")
     }
 
     /// How holding `carry`'s carry and carrying it again breaks the fixed

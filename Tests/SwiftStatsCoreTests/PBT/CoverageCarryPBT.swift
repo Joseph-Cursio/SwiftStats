@@ -40,23 +40,6 @@ struct CoverageCarryPBT {
     /// about 0.0013, so the walk visits its four pairs on each tree instead
     /// (`CoverageCarryGenTests.ignoringIsClosed`).
     static let modelRuns = 100
-    /// The most breaches a failing check records one by one; the rest are
-    /// counted in one more issue.
-    static let shownBreaches = 3
-
-    /// Records an issue naming `subject`, in ASCII, for each of the first
-    /// `shownBreaches` of `breaches`, and one counting the rest; whether
-    /// there are none.
-    static func report(_ breaches: [String], subject: String) -> Bool {
-        for breach in breaches.prefix(shownBreaches) {
-            Issue.record(Comment(rawValue: PBTTrace.ascii("\(subject): it \(breach)")))
-        }
-        if breaches.count > shownBreaches {
-            Issue.record("\(subject) fails in \(breaches.count - shownBreaches) more ways")
-        }
-        return breaches.isEmpty
-    }
-
     /// The base of `input`'s tree among `bases`.
     static func base(of input: CoverageCarryCase, in bases: [CoverageCarryBase]) -> CoverageCarryBase? {
         bases.first { $0.tree == input.tree }
