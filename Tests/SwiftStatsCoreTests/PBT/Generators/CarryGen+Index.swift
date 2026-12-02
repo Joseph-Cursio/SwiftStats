@@ -30,8 +30,11 @@
 //  another file), a record renamed, and a record of any role added are
 //  compared; a family gone from S that H's family references name at
 //  either end, or its family-type references name (while the index ran),
-//  is compared; a type gone, moved or added (two added, in files whose
-//  order differs from their names') is compared; a file changed, added or
+//  is compared; a type gone, moved, moved into another file under its name
+//  (gone from its file, as `typesRefusal` words a type no type of its
+//  module, name and file is left for, and added in the other) or added
+//  (two added, in files whose order differs from their names') is
+//  compared; a file changed, added or
 //  no longer scanned (two no longer scanned), or a file whose hash H's
 //  index lacks (while the index ran), is compared; a
 //  record's role and metrics, a file's line counts, a type's metrics,
@@ -180,6 +183,9 @@ extension CarryGen {
         case typeMetricsChanged
         /// S's type `Box`, in `Lib.swift`, moves a line down.
         case typeMoved
+        /// S's type `Hidden` moves from `Shapes.swift` to another file,
+        /// under the same module and name, over the same span.
+        case typeRefiled
 
         /// Which snapshot it edits and what.
         var testDescription: String {
@@ -252,7 +258,7 @@ extension CarryGen {
             case .blankUnscanned:
                 return IndexCarryBase.blankFile
 
-            case .heldHashMissing, .typeGone, .typeMetricsChanged:
+            case .heldHashMissing, .typeGone, .typeMetricsChanged, .typeRefiled:
                 return IndexCarryBase.shapesFile
 
             default:
@@ -337,6 +343,11 @@ extension CarryGen {
                 let key = IndexCarryBase.addedKeys[self] ?? ""
                 let effect = CarryEffect(rank: IndexCheck.addedKey.rawValue, key: key, words: CarryGen.unindexed)
                 return base.held.records[key] == nil ? [effect] : []
+
+            case .typeRefiled:
+                let gone = CarryEffect(rank: IndexCheck.typeMissing.rawValue, key: file, words: CarryGen.goneNow)
+                let other = IndexCarryBase.otherFile
+                return [gone, CarryEffect(rank: IndexCheck.typeAdded.rawValue, key: other, words: CarryGen.unindexed)]
 
             default:
                 guard let (check, words) = failure, isCompared(by: base.view(by: set), in: base) else {

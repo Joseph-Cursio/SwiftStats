@@ -244,6 +244,9 @@ extension IndexCarryBase {
         case .typeMetricsChanged:
             draft.types = draft.types.map { $0.name == "Hidden" ? Self.measuredAgain($0) : $0 }
 
+        case .typeRefiled:
+            draft.types = draft.types.map { $0.name == "Hidden" ? Self.refiled($0) : $0 }
+
         case .typeMoved:
             draft.types = draft.types.map { $0.name == "Box" ? CarryRecords.moved($0) : $0 }
 

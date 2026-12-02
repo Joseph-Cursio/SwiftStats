@@ -19,8 +19,8 @@ import Foundation
 extension IndexCarryBase {
     /// The file `fileAdded` scans.
     static let newFile = "Sources/Lib/New.swift"
-    /// The file `recordRefiled` moves a record to, and `typeFileChanged`
-    /// the type owning one.
+    /// The file `recordRefiled` moves a record to, `typeFileChanged` the
+    /// type owning one, and `typeRefiled` the type `Hidden`.
     static let otherFile = "Sources/Lib/Other.swift"
     /// The type `typeChanged` gives a record.
     static let otherType = "Crate"
@@ -324,6 +324,22 @@ extension IndexCarryBase {
             isLocal: type.isLocal,
             ifConfig: type.ifConfig,
             conformances: type.conformances + ["Sendable"]
+        )
+    }
+
+    /// `type` in `otherFile`, over the same span, everything else kept.
+    static func refiled(_ type: TypeRecord) -> TypeRecord {
+        TypeRecord(
+            module: type.module,
+            kind: type.kind,
+            name: type.name,
+            file: otherFile,
+            range: type.range,
+            strippedLines: type.strippedLines,
+            memberCount: type.memberCount,
+            isLocal: type.isLocal,
+            ifConfig: type.ifConfig,
+            conformances: type.conformances
         )
     }
 

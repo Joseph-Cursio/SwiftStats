@@ -30,29 +30,30 @@ import Testing
 /// and meta-tests feed planted defects' reasons to them.
 @Suite("Index carry refusals: properties", .tags(.pbt))
 struct IndexCarryPBT {
-    /// The base runs of the property: the engine's 100 (design §5.1). A
-    /// run applies its set whole, its ignored perturbations alone and each
-    /// compared one with them, asks for the refusals and carries twice,
-    /// about one and a half milliseconds in a debug build, most of it the
-    /// refusals themselves (each groups S's records into families). The
-    /// rarest class the property requires, a record check failing with a
-    /// family check, fires in 145 of `IndexCarryGenTests`'s 1,000 cases,
-    /// so 100 runs miss it with chance `(1 - 0.145)^100`, about 2 x 10^-7
-    /// (design D14; 89 runs would still meet 10^-6); a held key with an
-    /// added key fires in 214, a held-side command in 291, a state check
-    /// with a key check in 479, an ignored perturbation in 765 and several
-    /// checks failing in 911. Thirteen classes aren't required: only
-    /// ignored perturbations, in 16, as every run with an ignored
+    /// The base runs of the property: 110, a tenth more than the engine's
+    /// 100 (design §5.1), as design D14 asks. A run applies its set whole,
+    /// its ignored perturbations alone and each compared one with them,
+    /// asks for the refusals and carries twice, about one and a half
+    /// milliseconds in a debug build, most of it the refusals themselves
+    /// (each groups S's records into families). The rarest class the
+    /// property requires, a record check failing with a family check,
+    /// fires in 122 of `IndexCarryGenTests`'s 1,000 cases, so 110 runs miss
+    /// it with chance `(1 - 0.122)^110`, about 6 x 10^-7 (100 would miss it
+    /// with chance 2.2 x 10^-6; 107 runs meet D14's 10^-6); a held key with
+    /// an added key fires in 216, a held-side command in 290, a state check
+    /// with a key check in 454, an ignored perturbation in 786 and several
+    /// checks failing in 904. Thirteen classes aren't required: only
+    /// ignored perturbations, in 11, as every run with an ignored
     /// perturbation carries those; and twelve that hang on a specific pair
     /// of perturbations or checks, which the walk visits instead: two
-    /// rules (126), a failed or skipped reader emptying another
-    /// perturbation (84), a type check with a file check (76), a family
-    /// check with a type check (63), a scanned file with one no longer
-    /// scanned (26), two fields of one key (21), a type gone or moved with
-    /// a type added (20), two gone families (16), two types added (16),
-    /// both added production keys (7), the types `Box` and `Alpha` (4) and
-    /// two files no longer scanned (3).
-    static let modelRuns = 100
+    /// rules (104), a type check with a file check (103), a type gone or
+    /// moved with a type added (95), a failed or skipped reader emptying
+    /// another perturbation (92), a family check with a type check (59), a
+    /// scanned file with one no longer scanned (30), two gone families
+    /// (22), two fields of one key (21), two types added (10), the types
+    /// `Box` and `Alpha` (8), both added production keys (8) and two files
+    /// no longer scanned (6).
+    static let modelRuns = 110
 
     /// The base of `input`'s tree among `bases`.
     static func base(of input: IndexCarryCase, in bases: [IndexCarryBase]) -> IndexCarryBase? {

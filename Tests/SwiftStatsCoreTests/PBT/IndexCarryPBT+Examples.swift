@@ -92,16 +92,28 @@ extension IndexCarryPBT {
 
     @Test("""
         the type `Alpha` gone and the type `Box` moved are refused naming `Box`, whose file comes first though its \
-        name doesn't
+        name doesn't; the type `Hidden` moved into another file is refused as gone from its file, though a type of \
+        its module and name is scanned elsewhere, even with its metrics changed
         """)
     func typesByFile() throws {
         let base = try Self.cleanBase()
-        let input = IndexCarryCase(tree: .clean, perturbations: [.typeGone, .typeMoved])
-        let reasons = Self.refusals(of: [input], on: base)
+        let inputs = [
+            IndexCarryCase(tree: .clean, perturbations: [.typeGone, .typeMoved]),
+            IndexCarryCase(tree: .clean, perturbations: [.typeRefiled]),
+            IndexCarryCase(tree: .clean, perturbations: [.typeMetricsChanged, .typeRefiled])
+        ]
+        let reasons = Self.refusals(of: inputs, on: base)
 
-        #expect(Self.checkRefusal(input, base: base, reason: reasons[0].0, snapshotReason: reasons[0].1))
-        #expect(reasons[0].0 == "type `Box` in `\(IndexCarryBase.libFile)` spans other lines or columns now")
+        for (input, (reason, snapshotReason)) in zip(inputs, reasons) {
+            #expect(Self.checkRefusal(input, base: base, reason: reason, snapshotReason: snapshotReason))
+        }
+        let refiled = "type `Hidden` in `\(IndexCarryBase.shapesFile)` is gone now"
+        #expect(reasons.map(\.0) == [
+            "type `Box` in `\(IndexCarryBase.libFile)` spans other lines or columns now", refiled, refiled
+        ])
         #expect("Alpha" < "Box" && IndexCarryBase.shapesFile > IndexCarryBase.libFile)
+        let scanned = base.applying([.typeRefiled]).scan.report.types.filter { $0.name == "Hidden" }
+        #expect(scanned.map(\.file) == [IndexCarryBase.otherFile])
     }
 
     @Test("""
