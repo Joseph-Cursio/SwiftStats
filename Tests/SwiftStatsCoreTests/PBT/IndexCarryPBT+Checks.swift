@@ -9,7 +9,10 @@
 //  ignored perturbations: no refusal; H's build, index and dead-code
 //  blocks, its type-check totals and its `swiftc` findings carried whole,
 //  S's other findings kept; each of H's three runs carried in the state it
-//  ended in with the date the results were collected; the warnings
+//  ended in with the date the results were collected, and the report's
+//  statuses theirs and S's others, sorted by name as a scan sorts them
+//  (the header: a carried group "keeps each collector's original identity,
+//  version, options, duration and state"); the warnings
 //  describing them kept, with one notice when S's own build was asked for
 //  and failed or was skipped (`IndexCarry`'s header: "a rescan whose build
 //  was asked for and failed or was skipped says so in a warning"); and the
@@ -79,7 +82,8 @@ extension IndexCarryPBT {
     /// three blocks, type-check totals and `swiftc` findings carried whole
     /// and S's other findings kept; each of H's runs carried in the state
     /// it ended in, its reason starting with the date the results were
-    /// collected, its identity, version, options and duration H's; H's
+    /// collected, its identity, version, options and duration H's, and the
+    /// report's statuses S's with those three the carried runs'; H's
     /// warnings among the carry's, with one notice saying how S's own
     /// build ended when it was asked for and failed or was skipped, and
     /// none otherwise; and the carry held and carried again carries, giving
@@ -103,6 +107,7 @@ extension IndexCarryPBT {
             breaches.append("carried findings other than H's `swiftc` findings and S's others")
         }
         breaches += runBreaches(carry)
+        breaches += statusBreaches(carry)
         if held.warnings.allSatisfy(report.warnings.contains) == false {
             breaches.append("left out warnings describing H's results: \(held.warnings.map(\.message))")
         }
@@ -147,6 +152,19 @@ extension IndexCarryPBT {
             } ?? false
             return isHeldRun ? nil : "recorded the run \(String(describing: run)), not H's carried from \(collected)"
         }
+    }
+
+    /// How `carry`'s report statuses differ from S's own with each of the
+    /// carried runs' in place of S's of that collector, sorted by name.
+    static func statusBreaches(_ carry: Carry) -> [String] {
+        let carried = carry.carried.info.collectors.filter { IndexCarry.names.contains($0.name) }.map(\.status)
+        let own = carry.perturbed.scan.report.collectors.filter { IndexCarry.names.contains($0.name) == false }
+        let expected = (own + carried).sorted { $0.name < $1.name }
+        let statuses = carry.carried.report.collectors
+        guard statuses != expected else {
+            return []
+        }
+        return ["listed the statuses \(statuses.map(\.name)), not S's with the carried runs' \(carried)"]
     }
 
     /// How S's own build `run` ended, as a notice says it, when it was

@@ -17,7 +17,8 @@ import Testing
 /// scanned files by path and the files no longer scanned); the snapshot
 /// overload must agree with it; and `IndexCarry.carried(_:onto:)` must
 /// carry H's three blocks, totals and `swiftc` findings whole under its
-/// original runs, say when they were collected, keep the warnings
+/// original runs, its report's statuses theirs and S's others, say when
+/// they were collected, keep the warnings
 /// describing them and S's other findings, and be a fixed point: holding
 /// its carry and carrying that again gives the same snapshot, with no new
 /// warning. The property samples sets of three to six perturbations; the
@@ -129,8 +130,9 @@ struct IndexCarryPBT {
     /// `IndexCarryPBT+Defects`. The review's: a build a backfill without
     /// tools skipped read as asked for (its notice given), a type moved into
     /// another file worded as moved rather than gone, and such a type left
-    /// out of the types gone, each 20 of 20. The SwiftMutator review's: the
-    /// types compared by file alone, by start in place of name, with no name
+    /// out of the types gone, each 20 of 20. The SwiftMutator review's: a
+    /// carried status taken from another run (20 of 20), and the types
+    /// compared by file alone, by start in place of name, with no name
     /// order, or with the last type of the least file named, each by the
     /// walk's pairs of `Shapes.swift`'s types, 1 of 1 (`typeGone` with
     /// `typeRefiled` names `Alpha`, `typeRefiled` with `typeGoneLater`

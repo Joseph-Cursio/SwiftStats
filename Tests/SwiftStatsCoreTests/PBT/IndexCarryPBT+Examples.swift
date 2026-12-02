@@ -16,8 +16,9 @@
 //  at once, held-side
 //  commands with what they make ignored, carried and carried again; and a
 //  rescan whose build nobody asked for (a plain scan's, a backfill's
-//  without tools) carrying with no notice; and two and three types of
-//  one file gone (named by name, not by place). The meta-tests feeding planted
+//  without tools) carrying with no notice; two and three types of one
+//  file gone (named by name, not by place); and a carry's statuses (the
+//  carried runs' in S's list). The meta-tests feeding planted
 //  defects to the checks are in `IndexCarryPBT+Defects`.
 //
 
@@ -140,6 +141,26 @@ extension IndexCarryPBT {
         #expect(reasons.map(\.0) == [gone("Alpha"), gone("Beta"), gone("Alpha")])
         let shapes = base.held.types.filter { $0.file == IndexCarryBase.shapesFile }.map(\.name)
         #expect(shapes == ["Alpha", "Hidden", "Beta"])
+    }
+
+    @Test("""
+        a carry lists S's statuses with each of the build's, the index's and periphery's the carried run's, sorted \
+        by name as a scan sorts them
+        """)
+    func carriedStatuses() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([.metricsChanged]))
+        let statuses = carry.carried.report.collectors
+
+        #expect(Self.checkCarry(carry))
+        for name in IndexCarry.names {
+            let run = carry.carried.info.collectors.first { $0.name == name }
+            #expect(run?.state == base.held.runs.first { $0.name == name }?.state, "\(name)")
+            #expect(statuses.first { $0.name == name } == run?.status, "\(name)")
+        }
+        let others = { (rows: [CollectorStatus]) in rows.filter { IndexCarry.names.contains($0.name) == false } }
+        #expect(others(statuses) == others(base.scan.report.collectors))
+        #expect(statuses.map(\.name) == statuses.map(\.name).sorted())
     }
 
     @Test("""
