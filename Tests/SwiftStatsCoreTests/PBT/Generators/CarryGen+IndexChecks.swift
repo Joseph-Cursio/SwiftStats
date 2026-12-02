@@ -1,0 +1,127 @@
+//
+//  CarryGen+IndexChecks.swift
+//  SwiftStatsCoreTests
+//
+//  The index carry's order of checks (design §5.1, M2), as its catalogue
+//  (`CarryGen+Index.swift`) names them: the checks, each a rank of
+//  `CarryEffect` (the state, each reader's rules in `IndexCarry`'s order,
+//  the held keys, the added key, the families, the types gone or moved,
+//  the types added, the scanned files, the files no longer scanned); the
+//  fields of a held key, each a field of `CarryEffect`, in the order the
+//  carry checks them; the rules the catalogue changes in H, one per rule
+//  the header lists; and the words of its reasons.
+//
+
+@testable import SwiftStatsCore
+
+extension CarryGen {
+    /// The index carry's checks, in its order; the raw value is the rank
+    /// (`CarryEffect.rank`). The rules are checked in `IndexCarry`'s
+    /// order of collectors and options.
+    enum IndexCheck: Int, CaseIterable {
+        /// Both scans saw a commit.
+        case commit
+        /// Both saw the same tree.
+        case tree
+        /// H's build `map:` rule is this build's.
+        case buildMap
+        /// H's build `warnings:` rule.
+        case buildWarnings
+        /// H's index `units:` rule.
+        case indexUnits
+        /// H's index `usr:` rule.
+        case indexUSR
+        /// H's index `references:` rule.
+        case indexReferences
+        /// H's index `types:` rule.
+        case indexTypes
+        /// H's periphery `classes:` rule.
+        case peripheryClasses
+        /// H's periphery `map:` rule.
+        case peripheryMap
+        /// Each held key, in sorted order, field by field.
+        case heldKey
+        /// The least key H doesn't hold.
+        case addedKey
+        /// The least family id H's references name that S lacks.
+        case family
+        /// Each held type gone or over another span, in order.
+        case typeMissing
+        /// The least type H didn't have.
+        case typeAdded
+        /// Each scanned file, by path: new, or other bytes.
+        case file
+        /// The least path H hashed that isn't scanned.
+        case fileGone
+    }
+
+    /// The fields the index carry checks for a held key, in its order;
+    /// the raw value is the field (`CarryEffect.field`).
+    enum IndexField: Int {
+        /// The key names a record.
+        case gone
+        /// Its file.
+        case file
+        /// Its full span.
+        case span
+        /// Its family.
+        case family
+        /// Its owning type and that type's file.
+        case type
+    }
+
+    /// A rule of the index carry's that a perturbation of H's run options
+    /// changes.
+    struct IndexRule: Sendable {
+        /// The check that compares it.
+        let check: IndexCheck
+        /// The collector whose option names it.
+        let collector: String
+        /// What the option starts with, before a space, as the refusal
+        /// names it (`map:`).
+        let lead: String
+    }
+
+    /// The rule each rule perturbation changes: every rule `IndexCarry`'s
+    /// header lists ("`build`'s `map:` and `warnings:`, `index`'s `units:`,
+    /// `usr:`, `references:` and `types:`, `periphery`'s `classes:` and
+    /// `map:`"), each checked in that order.
+    static let indexRules: [IndexPerturbation: IndexRule] = [
+        .buildMapRule: IndexRule(check: .buildMap, collector: BuildAdapter.name, lead: "map:"),
+        .buildWarningsRule: IndexRule(check: .buildWarnings, collector: BuildAdapter.name, lead: "warnings:"),
+        .indexUnitsRule: IndexRule(check: .indexUnits, collector: IndexAdapter.name, lead: "units:"),
+        .indexUSRRule: IndexRule(check: .indexUSR, collector: IndexAdapter.name, lead: "usr:"),
+        .indexReferencesRule: IndexRule(check: .indexReferences, collector: IndexAdapter.name, lead: "references:"),
+        .indexTypesRule: IndexRule(check: .indexTypes, collector: IndexAdapter.name, lead: "types:"),
+        .peripheryClassesRule: IndexRule(check: .peripheryClasses, collector: PeripheryAdapter.name, lead: "classes:"),
+        .peripheryMapRule: IndexRule(check: .peripheryMap, collector: PeripheryAdapter.name, lead: "map:")
+    ]
+
+    /// What the index carry's refusal says of each held key's field.
+    static let fieldWords: [IndexField: String] = [
+        .gone: gone,
+        .file: "is in another file now",
+        .span: otherSpan,
+        .family: "belongs to another family now",
+        .type: "belongs to another type now"
+    ]
+    /// What it says of a key or span over other lines or columns.
+    static let otherSpan = "spans other lines or columns now"
+    /// What it says of a key, or a type, it holds no results for.
+    static let unindexed = "has no index results"
+    /// What it says of a family or type gone.
+    static let goneNow = "is gone now"
+    /// What it says of a file scanned that the index didn't hash.
+    static let newlyScanned = "is scanned now, but wasn't when the index was built"
+
+    /// What the index carry's refusal says of a rule `lead` of collector
+    /// `name` that isn't this build's.
+    static func otherRule(_ name: String, _ lead: String) -> String {
+        "`\(name)` was collected under another `\(lead)` rule"
+    }
+
+    /// The effect of a held key's `field` failing for `key`.
+    static func effect(_ field: IndexField, key: String) -> CarryEffect {
+        CarryEffect(rank: IndexCheck.heldKey.rawValue, key: key, words: fieldWords[field] ?? "", field: field.rawValue)
+    }
+}
