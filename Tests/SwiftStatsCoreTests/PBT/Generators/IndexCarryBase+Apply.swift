@@ -10,7 +10,8 @@
 //  perturbation; each field of a record of S's has at most one; each type
 //  and each file's scan record has at most one; the family references and
 //  family-type references are added to; S's own build is failed when a set
-//  fails it, whatever else skips it; a reader failed or skipped is applied
+//  fails it, whatever else skips it, and skipped as asked for when a set
+//  skips it so, whatever backfill skips it; a reader failed or skipped is applied
 //  last, whatever else edits its block or options, and failed when a set
 //  both fails and skips it; the records added, the types added and the
 //  family references added are put in order of key, file and name, and
@@ -113,7 +114,10 @@ extension IndexCarryBase {
             draft.ownRun = Self.failedRun
 
         case .ownBuildSkipped:
-            draft.ownRun = draft.ownRun ?? Self.skippedRun
+            draft.ownRun = draft.ownRun == nil || draft.ownRun == Self.backfillRun ? Self.skippedRun : draft.ownRun
+
+        case .ownBuildBackfill:
+            draft.ownRun = draft.ownRun ?? Self.backfillRun
 
         default:
             editRecord(perturbation, in: &draft)

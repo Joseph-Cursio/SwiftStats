@@ -97,6 +97,15 @@ extension IndexCarryBase {
         options: [],
         milliseconds: 0
     )
+    /// The own build `ownBuildBackfill` gives S: skipped by a backfill
+    /// without tools, which didn't ask for it.
+    static let backfillRun = IndexCarrySamples.ended(
+        BuildAdapter.name,
+        .skipped,
+        reason: SnapshotWorkspace.backfillToolSkipReason,
+        options: [],
+        milliseconds: 0
+    )
     /// The finding `scanFindingAdded` gives S: one of a tool outside the
     /// T1 group.
     static let lintFinding = Finding(

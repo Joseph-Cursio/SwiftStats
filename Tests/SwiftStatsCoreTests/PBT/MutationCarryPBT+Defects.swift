@@ -9,7 +9,8 @@
 //  NFC; the files check leaving out mutants placed in a type; the unparsed
 //  files checked before the files holding mapped mutants; a record no
 //  mutant names compared; a mutant dropped from the carried results; the
-//  notice of an own run asked for and skipped left out; a notice repeated
+//  notice of an own run asked for and skipped left out; a notice of an own
+//  run a backfill without tools skipped; a notice repeated
 //  by a second carry; and a held-side failure carried.
 //
 
@@ -179,6 +180,25 @@ extension MutationCarryPBT {
         )
 
         PlantedDefect.expectDetected("the skipped run's notice left out", sourceLocation: #_sourceLocation) {
+            Self.checkCarry(planted)
+        }
+    }
+
+    @Test("M2's mutation carry check detects a planted defect: a notice of an own run a backfill without tools skipped")
+    func carryCheckDetectsBackfillRunSaid() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([.ownRunBackfill, .columnsMoved]))
+        let asked = base.applying([.ownRunSkipped, .columnsMoved]).scan
+        let planted = Carry(
+            perturbed: carry.perturbed,
+            reason: carry.reason,
+            carried: MutationCarry.carried(carry.perturbed.held, onto: asked),
+            reheld: carry.reheld,
+            reheldReason: carry.reheldReason,
+            recarried: carry.recarried
+        )
+
+        PlantedDefect.expectDetected("a backfill's skipped run given a notice", sourceLocation: #_sourceLocation) {
             Self.checkCarry(planted)
         }
     }

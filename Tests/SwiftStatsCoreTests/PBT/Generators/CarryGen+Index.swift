@@ -38,7 +38,9 @@
 //  findings' text (H's `swiftc` finding, S's finding of another tool),
 //  H's index results other than the families its references name, a
 //  family reference naming a family S has, H's index `reader:` option and
-//  S's own build (asked for and failed, or skipped) are ignored. Rule strings, family references,
+//  S's own build (asked for and failed or skipped, or skipped by a
+//  backfill without tools, which didn't ask for it) are ignored. Rule
+//  strings, family references,
 //  hashes, findings and index results of H's are edits of H (its runs'
 //  options, its index block); a family is gone only by such an edit, since
 //  perturbing S's families trips "belongs to another family" first. The
@@ -117,6 +119,9 @@ extension CarryGen {
         case openShifted
         /// S's uncommitted changes are hashed otherwise.
         case otherChanges
+        /// S's own build was skipped by a backfill without tools: not
+        /// asked for.
+        case ownBuildBackfill
         /// S's own build was asked for and failed.
         case ownBuildFailed
         /// S's own build was asked for and skipped.

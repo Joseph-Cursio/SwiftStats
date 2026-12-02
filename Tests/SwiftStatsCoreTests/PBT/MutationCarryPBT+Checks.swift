@@ -34,6 +34,15 @@ extension MutationCarryPBT {
         let recarried: ScannedSnapshot?
     }
 
+    /// The reasons a SwiftMutator run is skipped for when nobody asked for
+    /// it: a plain scan's (`MutationAdapter.notRequestedReason`, "why a scan
+    /// that didn't ask for mutation testing skipped it") and a backfill's
+    /// without tools (`SnapshotWorkspace.backfillToolSkipReason`, "why a
+    /// backfill without tools skips the external collectors").
+    static let unaskedReasons: Set<String> = [
+        MutationAdapter.notRequestedReason, SnapshotWorkspace.backfillToolSkipReason
+    ]
+
     /// Whether `reason`, the pure overload's refusal for `input` applied to
     /// `base`, and `snapshotReason`, the snapshot overload's, keep the
     /// refusal laws over `input`'s effects and agree; records an issue for
@@ -107,15 +116,14 @@ extension MutationCarryPBT {
 
     /// How S's own SwiftMutator run `run` ended, as a notice says it, when
     /// it was asked for and didn't run: "failed (" or "was skipped ("; nil
-    /// when it ran, isn't there, or wasn't asked for: skipped for a reason
-    /// `MutationCarry.unaskedSkips` lists ("skip reasons a SwiftMutator run
-    /// gives when it wasn't asked for").
+    /// when it ran, isn't there, or wasn't asked for: skipped for one of
+    /// `unaskedReasons`.
     static func askedEnding(of run: CollectorRunInfo?) -> String? {
         switch run?.state {
         case .failed:
             return "failed ("
 
-        case .skipped where MutationCarry.unaskedSkips.contains(run?.reason ?? "") == false:
+        case .skipped where unaskedReasons.contains(run?.reason ?? "") == false:
             return "was skipped ("
 
         case .ran, .skipped, nil:

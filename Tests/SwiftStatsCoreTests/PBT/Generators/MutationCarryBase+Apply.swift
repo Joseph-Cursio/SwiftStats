@@ -8,7 +8,8 @@
 //  (a commit and a tree are separate fields; each record of S's has at
 //  most one compared perturbation, and the other of it changes columns;
 //  each file of S's has at most one perturbation; S's own run is failed
-//  when a set fails it, whatever else skips it; H's mutants are edited by
+//  when a set fails it, whatever else skips it, and skipped as asked for
+//  when a set skips it so, whatever backfill skips it; H's mutants are edited by
 //  held-side commands alone), so the order a set is
 //  applied in changes no check's outcome. S's report is rebuilt with its
 //  records and files as the perturbations leave them, everything else
@@ -60,6 +61,9 @@ extension MutationCarryBase {
         .skipped,
         reason: "`\(MutationAdapter.name)` not found on PATH; set collectors.\(MutationAdapter.name).path"
     )
+    /// The own SwiftMutator run `ownRunBackfill` gives S: skipped by a
+    /// backfill without tools, which didn't ask for it.
+    static let backfillRun = MutationCarrySamples.ended(.skipped, reason: SnapshotWorkspace.backfillToolSkipReason)
     /// The rule text `mapRuleChanged` gives H.
     static let olderRule = "an older rule"
     /// The hash `otherChanges` gives S's changes.
@@ -132,7 +136,10 @@ extension MutationCarryBase {
             draft.ownRun = Self.failedRun
 
         case .ownRunSkipped:
-            draft.ownRun = draft.ownRun ?? Self.skippedRun
+            draft.ownRun = draft.ownRun == nil || draft.ownRun == Self.backfillRun ? Self.skippedRun : draft.ownRun
+
+        case .ownRunBackfill:
+            draft.ownRun = draft.ownRun ?? Self.backfillRun
 
         case .lateRecordAdded, .recordAdded, .testRecordAdded:
             draft.records.append(added(by: perturbation))

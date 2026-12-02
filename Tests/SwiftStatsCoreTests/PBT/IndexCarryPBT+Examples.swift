@@ -12,9 +12,10 @@
 //  gone families, two added types and two files no longer scanned), each
 //  rule changed and two rules of one reader (named in the header's
 //  order), and every perturbation the carry ignores at once, held-side
-//  commands with what they make ignored, carried and carried again. The
-//  meta-tests feeding
-//  planted defects to the checks are in `IndexCarryPBT+Defects`.
+//  commands with what they make ignored, carried and carried again; and a
+//  rescan whose build nobody asked for (a plain scan's, a backfill's
+//  without tools) carrying with no notice. The meta-tests feeding planted
+//  defects to the checks are in `IndexCarryPBT+Defects`.
 //
 
 @testable import SwiftStatsCore
@@ -184,5 +185,24 @@ extension IndexCarryPBT {
         let readers = carry.carried.info.collectors.filter { names.contains($0.name) }
         #expect(readers.map(\.state) == [.failed, .failed])
         #expect(IndexCarryBase.totals(of: carry.carried.report) == base.held.typeCheckTotals)
+    }
+
+    @Test("""
+        a rescan whose build a plain scan didn't ask for, or a backfill without tools skipped, carries H's results \
+        with no notice of its build, and carrying the carry again adds none
+        """)
+    func unaskedBuildCarries() throws {
+        let base = try Self.cleanBase()
+        let plain = base.scan.info.collectors.first { $0.name == BuildAdapter.name }
+        #expect(plain?.state == .skipped && plain?.reason == BuildAdapter.notRequestedReason)
+        let backfill = base.applying([.ownBuildBackfill]).scan.info.collectors.first { $0.name == BuildAdapter.name }
+        #expect(backfill?.state == .skipped && backfill?.reason == SnapshotWorkspace.backfillToolSkipReason)
+        for perturbations: [CarryGen.IndexPerturbation] in [[.metricsChanged], [.ownBuildBackfill, .metricsChanged]] {
+            let carry = Self.carry(of: base.applying(perturbations))
+            let notices = carry.carried.report.warnings.filter { $0.message.contains(BuildAdapter.ownRunLead) }
+
+            #expect(Self.checkCarry(carry))
+            #expect(notices.isEmpty, "\(perturbations)")
+        }
     }
 }

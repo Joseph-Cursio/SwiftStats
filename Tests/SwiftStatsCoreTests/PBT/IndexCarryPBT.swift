@@ -39,19 +39,19 @@ struct IndexCarryPBT {
     /// family check, fires in 145 of `IndexCarryGenTests`'s 1,000 cases,
     /// so 100 runs miss it with chance `(1 - 0.145)^100`, about 2 x 10^-7
     /// (design D14; 89 runs would still meet 10^-6); a held key with an
-    /// added key fires in 206, a held-side command in 285, a state check
-    /// with a key check in 494, an ignored perturbation in 765 and several
-    /// checks failing in 924. Thirteen classes aren't required: only
-    /// ignored perturbations, in 7, as every run with an ignored
+    /// added key fires in 214, a held-side command in 291, a state check
+    /// with a key check in 479, an ignored perturbation in 765 and several
+    /// checks failing in 911. Thirteen classes aren't required: only
+    /// ignored perturbations, in 16, as every run with an ignored
     /// perturbation carries those; and twelve that hang on a specific pair
     /// of perturbations or checks, which the walk visits instead: two
-    /// rules (104), a type check with a file check (94), a failed or
-    /// skipped reader emptying another perturbation (93), a family check
-    /// with a type check (48), two fields of one key (27), two gone
-    /// families (21), a scanned file with one no longer scanned (20), a
-    /// type gone or moved with a type added (16), the types `Box` and
-    /// `Alpha` (6), both added production keys (6), two files no longer
-    /// scanned (5) and two types added (3).
+    /// rules (126), a failed or skipped reader emptying another
+    /// perturbation (84), a type check with a file check (76), a family
+    /// check with a type check (63), a scanned file with one no longer
+    /// scanned (26), two fields of one key (21), a type gone or moved with
+    /// a type added (20), two gone families (16), two types added (16),
+    /// both added production keys (7), the types `Box` and `Alpha` (4) and
+    /// two files no longer scanned (3).
     static let modelRuns = 100
 
     /// The base of `input`'s tree among `bases`.

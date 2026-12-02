@@ -32,8 +32,9 @@
 //  `Latin1.swift`) is compared when H holds a mutant unmapped as excluded
 //  or not parsed in it; columns, records no mutant names, test records,
 //  files holding no mapped mutant (one with no mutant, one whose mutant
-//  was dropped), H's other options and S's own run (asked for and failed,
-//  or skipped) are ignored. The refusal reads only S's git state, records
+//  was dropped), H's other options and S's own run (asked for and failed
+//  or skipped, or skipped by a backfill without tools, which didn't ask
+//  for it) are ignored. The refusal reads only S's git state, records
 //  and files, so S's types and findings can't reach it, and the catalogue
 //  doesn't perturb them, nor a record's family evidence. Rule strings and
 //  H's mutants are edits of H (`held.run.options`, the rows the store
@@ -103,6 +104,9 @@ extension CarryGen {
         case otherChanges
         /// H's `coverage:` option is another.
         case otherOptionChanged
+        /// S's own SwiftMutator run was skipped by a backfill without
+        /// tools: not asked for.
+        case ownRunBackfill
         /// S's own SwiftMutator run was asked for and failed.
         case ownRunFailed
         /// S's own SwiftMutator run was asked for and skipped.
@@ -259,8 +263,9 @@ extension CarryGen {
             case .droppedFileScanned, .latinScanned, .unparsedScanned:
                 return (.unparsed, CarryGen.unmappedScanned)
 
-            case .columnsMoved, .excludedRowRemoved, .largeRowsRemoved, .otherOptionChanged, .ownRunFailed,
-                .ownRunSkipped, .lateRecordAdded, .recordAdded, .recordRenamed, .secretRowRemoved, .testRecordAdded:
+            case .columnsMoved, .excludedRowRemoved, .largeRowsRemoved, .otherOptionChanged, .ownRunBackfill,
+                .ownRunFailed, .ownRunSkipped, .lateRecordAdded, .recordAdded, .recordRenamed, .secretRowRemoved,
+                .testRecordAdded:
                 return nil
             }
         }

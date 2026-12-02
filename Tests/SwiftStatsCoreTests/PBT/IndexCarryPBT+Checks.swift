@@ -37,6 +37,13 @@ extension IndexCarryPBT {
         let recarried: ScannedSnapshot?
     }
 
+    /// The reasons a build is skipped for when nobody asked for it: a plain
+    /// scan's (`BuildAdapter.notRequestedReason`, "why a scan that didn't
+    /// ask for the T1 group skipped each of its collectors") and a
+    /// backfill's without tools (`SnapshotWorkspace.backfillToolSkipReason`,
+    /// "why a backfill without tools skips the external collectors").
+    static let unaskedReasons: Set<String> = [BuildAdapter.notRequestedReason, SnapshotWorkspace.backfillToolSkipReason]
+
     /// Whether `reason`, the pure overload's refusal for `input` applied to
     /// `base`, and `snapshotReason`, the snapshot overload's, keep the
     /// refusal laws over `input`'s effects and agree; records an issue for
@@ -144,15 +151,14 @@ extension IndexCarryPBT {
 
     /// How S's own build `run` ended, as a notice says it, when it was
     /// asked for and didn't run: "failed (" or "was skipped ("; nil when it
-    /// ran, isn't there, or wasn't asked for: skipped for a reason
-    /// `IndexCarry.unaskedSkips` lists ("skip reasons a build gives when it
-    /// wasn't asked for").
+    /// ran, isn't there, or wasn't asked for: skipped for one of
+    /// `unaskedReasons`.
     static func askedEnding(of run: CollectorRunInfo?) -> String? {
         switch run?.state {
         case .failed:
             return "failed ("
 
-        case .skipped where IndexCarry.unaskedSkips.contains(run?.reason ?? "") == false:
+        case .skipped where unaskedReasons.contains(run?.reason ?? "") == false:
             return "was skipped ("
 
         case .ran, .skipped, nil:

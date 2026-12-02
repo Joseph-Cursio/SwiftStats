@@ -35,19 +35,19 @@ struct MutationCarryPBT {
     /// about two milliseconds in a debug build, most of it the refusals
     /// themselves (each puts every scanned file and held mutant's path in
     /// NFC). The rarest class the property requires, a held key failing
-    /// with an added key, fires in 262 of `MutationCarryGenTests`'s 1,000
-    /// cases, so 100 runs miss it with chance `(1 - 0.262)^100`, about
-    /// 10^-13 (design D14; 46 runs would still meet 10^-6); a held-side
-    /// command fires in 372, a record check with a file check in 505, a
-    /// state check with a key check in 548, an ignored perturbation in 838
-    /// and several checks failing in 898. Six classes aren't required:
-    /// only ignored perturbations, in 11, as every run with an ignored
-    /// perturbation carries those; and five that hang on a specific pair
-    /// of perturbations, which the walk visits instead: a mapped file
-    /// failing with an unparsed one (104; 100 runs would miss it with
-    /// chance about 10^-5), H holding no mutant in what S edits (63), both
-    /// files holding unparsed mutants (25), both added keys (18) and both
-    /// files of the NFC pair (11).
+    /// with an added key, fires in 280 of `MutationCarryGenTests`'s 1,000
+    /// cases, so 100 runs miss it with chance `(1 - 0.280)^100`, about
+    /// 5 x 10^-15 (design D14; 43 runs would still meet 10^-6); a
+    /// held-side command fires in 363, a record check with a file check in
+    /// 470, a state check with a key check in 498, several checks failing
+    /// in 868 and an ignored perturbation in 870. Six classes aren't
+    /// required: only ignored perturbations, in 18, as every run with an
+    /// ignored perturbation carries those; and five that hang on a specific
+    /// pair of perturbations, which the walk visits instead: a mapped file
+    /// failing with an unparsed one (116; 100 runs would miss it with
+    /// chance about 4 x 10^-6), H holding no mutant in what S edits (53),
+    /// both added keys (21), both files of the NFC pair (18) and both files
+    /// holding unparsed mutants (12).
     static let modelRuns = 100
 
     /// The base of `input`'s tree among `bases`.

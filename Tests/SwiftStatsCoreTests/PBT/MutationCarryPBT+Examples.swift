@@ -159,6 +159,25 @@ extension MutationCarryPBT {
     }
 
     @Test("""
+        a rescan whose own run a plain scan didn't ask for, or a backfill without tools skipped, carries H's results \
+        with no notice of its run
+        """)
+    func unaskedRunCarries() throws {
+        let base = try Self.cleanBase()
+        let plain = base.scan.info.collectors.first { $0.name == MutationAdapter.name }
+        #expect(plain?.state == .skipped && plain?.reason == MutationAdapter.notRequestedReason)
+        let backfill = base.applying([.ownRunBackfill]).scan.info.collectors.first { $0.name == MutationAdapter.name }
+        #expect(backfill?.state == .skipped && backfill?.reason == SnapshotWorkspace.backfillToolSkipReason)
+        for perturbations: [CarryGen.MutationPerturbation] in [[.columnsMoved], [.ownRunBackfill, .columnsMoved]] {
+            let carry = Self.carry(of: base.applying(perturbations))
+            let notices = carry.carried.report.warnings.filter { $0.message.contains(MutationCarry.ownRunLead) }
+
+            #expect(Self.checkCarry(carry))
+            #expect(notices.isEmpty, "\(perturbations)")
+        }
+    }
+
+    @Test("""
         every perturbation the mutation carry ignores, with the S-side ones the held-side commands make ignored, at \
         once, carries H's results as its rows hold them with one notice of the failed run (which a skip doesn't \
         overrule), and carrying the carry again changes nothing

@@ -15,7 +15,8 @@
 //  skipped reader's rule compared; the family references' `fromFamily`
 //  end left out; the family-type references left out; a carry with zeros
 //  for H's type-check totals; the notice of a build asked for and skipped
-//  left out; and a held-side failure carried with zeros.
+//  left out; a notice of a build a backfill without tools skipped; and a
+//  held-side failure carried with zeros.
 //
 
 @testable import SwiftStatsCore
@@ -340,6 +341,25 @@ extension IndexCarryPBT {
         )
 
         PlantedDefect.expectDetected("the skipped build's notice left out", sourceLocation: #_sourceLocation) {
+            Self.checkCarry(planted)
+        }
+    }
+
+    @Test("M2's index carry check detects a planted defect: a notice of a build a backfill without tools skipped")
+    func carryCheckDetectsBackfillBuildSaid() throws {
+        let base = try Self.cleanBase()
+        let carry = Self.carry(of: base.applying([.ownBuildBackfill, .metricsChanged]))
+        let asked = base.applying([.ownBuildSkipped, .metricsChanged]).scan
+        let planted = Carry(
+            perturbed: carry.perturbed,
+            reason: carry.reason,
+            carried: IndexCarry.carried(carry.perturbed.held, onto: asked),
+            reheld: carry.reheld,
+            reheldReason: carry.reheldReason,
+            recarried: carry.recarried
+        )
+
+        PlantedDefect.expectDetected("a backfill's skipped build given a notice", sourceLocation: #_sourceLocation) {
             Self.checkCarry(planted)
         }
     }

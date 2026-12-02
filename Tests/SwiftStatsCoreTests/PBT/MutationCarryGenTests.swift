@@ -23,62 +23,63 @@ struct MutationCarryGenTests {
     /// What it counts for a held-side command.
     static let heldSide = "held-side"
     /// How many perturbations the carry ignores on their own.
-    static let ignoredAlone = 11
+    static let ignoredAlone = 12
     /// How often each perturbation occurs in the thousand cases.
     static let perturbationCounts = [
-        "cafeChanged": 145,
-        "caffChanged": 153,
-        "columnsMoved": 140,
-        "droppedFileScanned": 133,
-        "excludedRowRemoved": 127,
-        "fileChanged": 139,
-        "fileUnscanned": 135,
-        "heldOutsideGit": 138,
-        "largeRowsRemoved": 145,
-        "lateRecordAdded": 135,
-        "latinScanned": 145,
-        "mapRuleChanged": 130,
-        "otherChanges": 169,
-        "otherOptionChanged": 122,
-        "ownRunFailed": 136,
-        "ownRunSkipped": 132,
-        "recordAdded": 140,
+        "cafeChanged": 138,
+        "caffChanged": 122,
+        "columnsMoved": 129,
+        "droppedFileScanned": 138,
+        "excludedRowRemoved": 126,
+        "fileChanged": 130,
+        "fileUnscanned": 148,
+        "heldOutsideGit": 148,
+        "largeRowsRemoved": 147,
+        "lateRecordAdded": 148,
+        "latinScanned": 131,
+        "mapRuleChanged": 146,
+        "otherChanges": 150,
+        "otherOptionChanged": 132,
+        "ownRunBackfill": 129,
+        "ownRunFailed": 140,
+        "ownRunSkipped": 138,
+        "recordAdded": 149,
         "recordGone": 139,
         "recordGrown": 126,
-        "recordMoved": 146,
-        "recordRefiled": 148,
-        "recordRenamed": 121,
+        "recordMoved": 134,
+        "recordRefiled": 131,
+        "recordRenamed": 133,
         "recordResized": 140,
-        "roleChanged": 146,
-        "scanOutsideGit": 165,
-        "secretRowRemoved": 157,
-        "testRecordAdded": 153,
-        "treeFlipped": 148,
-        "typedFileChanged": 143,
-        "unlinkedFileChanged": 149,
-        "unnamedMoved": 129,
-        "unparsedScanned": 137
+        "roleChanged": 132,
+        "scanOutsideGit": 118,
+        "secretRowRemoved": 143,
+        "testRecordAdded": 142,
+        "treeFlipped": 126,
+        "typedFileChanged": 152,
+        "unlinkedFileChanged": 130,
+        "unnamedMoved": 140,
+        "unparsedScanned": 136
     ]
     /// How often each tree, label, held-side command and each class
     /// occurs in the thousand cases.
     static let classCounts = [
         "clean tree": 524,
         "dirty tree": 476,
-        Self.compared: 2_924,
-        Self.ignored: 1_587,
-        Self.heldSide: 429,
-        MutationCarryCase.someIgnored: 838,
-        MutationCarryCase.onlyIgnored: 11,
-        MutationCarryCase.severalCompared: 898,
-        MutationCarryCase.stateAndKey: 548,
-        MutationCarryCase.heldAndAdded: 262,
-        MutationCarryCase.recordAndFile: 505,
-        MutationCarryCase.fileAndUnparsed: 104,
-        MutationCarryCase.nfcPair: 11,
-        MutationCarryCase.unparsedPair: 25,
-        MutationCarryCase.addedPair: 18,
-        MutationCarryCase.heldSide: 372,
-        MutationCarryCase.unheldEdited: 63
+        Self.compared: 2_824,
+        Self.ignored: 1_687,
+        Self.heldSide: 416,
+        MutationCarryCase.someIgnored: 870,
+        MutationCarryCase.onlyIgnored: 18,
+        MutationCarryCase.severalCompared: 868,
+        MutationCarryCase.stateAndKey: 498,
+        MutationCarryCase.heldAndAdded: 280,
+        MutationCarryCase.recordAndFile: 470,
+        MutationCarryCase.fileAndUnparsed: 116,
+        MutationCarryCase.nfcPair: 18,
+        MutationCarryCase.unparsedPair: 12,
+        MutationCarryCase.addedPair: 21,
+        MutationCarryCase.heldSide: 363,
+        MutationCarryCase.unheldEdited: 53
     ]
     /// The S-side perturbation each held-side command makes ignored.
     static let emptied: [CarryGen.MutationPerturbation: CarryGen.MutationPerturbation] = [
@@ -116,7 +117,7 @@ struct MutationCarryGenTests {
     }
 
     @Test("""
-        on each base, each perturbation changes H or S, eleven are ignored on their own, compared ones of a record \
+        on each base, each perturbation changes H or S, twelve are ignored on their own, compared ones of a record \
         or file of S's each have their own, each held-side command makes one S-side perturbation ignored, and the \
         added and renamed keys are new, one added key before every key a mutant names and the other after every key
         """)
