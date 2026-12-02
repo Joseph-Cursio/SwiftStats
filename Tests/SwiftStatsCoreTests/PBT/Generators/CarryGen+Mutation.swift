@@ -140,7 +140,8 @@ extension CarryGen {
         /// S's `Limits.swift`, whose one mutant is placed in its type,
         /// holds other bytes.
         case typedFileChanged
-        /// S's `Unlinked.swift`, which holds no mutant, holds other bytes.
+        /// S's `Unlinked.swift`, which holds no mapped mutant, holds other
+        /// bytes.
         case unlinkedFileChanged
         /// S's `Counter.init()`, which no mutant names, moves a line down.
         case unnamedMoved
@@ -342,7 +343,8 @@ extension CarryGen {
     static let secretsFile = "Sources/Probe/Secrets.swift"
     /// `Bom.swift`, which holds mapped mutants.
     static let bomFile = "Sources/Probe/Bom.swift"
-    /// `Unlinked.swift`, which holds no mutant.
+    /// `Unlinked.swift`, which holds no mapped mutant (one unmapped as its
+    /// file changed).
     static let unlinkedFile = "Sources/Unlinked/Unlinked.swift"
     /// `Excluded.swift`, which the configuration excludes, holding a
     /// mutant unmapped as excluded.

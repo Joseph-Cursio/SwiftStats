@@ -91,7 +91,7 @@ struct MutationCarryGenTests {
     @Test("""
         on each base, every target is one record, H's spans are exactly the production records', the base carries, \
         a mutant names exactly the targets the catalogue says, and S lists `Limits.swift`, whose one mutant is placed \
-        in its type
+        in its type, and `Unlinked.swift`, whose one mutant is unmapped as its file changed
         """)
     func targets() throws {
         let unnamed: Set<MutationCarryTarget> = [.addsAndDoubles, .counterInit, .unlinked]
@@ -113,6 +113,9 @@ struct MutationCarryGenTests {
             let typed = base.held.results.report.mutants.filter { $0.path == MutationCarryBase.typed }
             #expect(typed.map(\.place) == [.type] && typed.map(\.owner) == [MutationCarryBase.typedOwner])
             #expect(scan.report.files.contains { $0.path == MutationCarryBase.typed })
+            let unlinked = base.held.results.report.mutants.filter { $0.path == CarryGen.unlinkedFile }
+            #expect(unlinked.map(\.place) == [.unmapped] && unlinked.map(\.reason) == [MutationMapper.fileChanged])
+            #expect(scan.report.files.contains { $0.path == CarryGen.unlinkedFile })
         }
     }
 

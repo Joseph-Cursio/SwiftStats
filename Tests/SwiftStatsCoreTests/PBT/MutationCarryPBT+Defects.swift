@@ -8,7 +8,9 @@
 //  line left out of the comparison; the files checked in byte order, not
 //  NFC; the files check leaving out mutants placed in a type; the unparsed
 //  files checked before the files holding mapped mutants; a record no
-//  mutant names compared; a mutant dropped from the carried results; the
+//  mutant names compared; a mutant left unmapped for another reason (its
+//  file changed) refusing as an unparsed one does; a mutant dropped from
+//  the carried results; the
 //  notice of an own run asked for and skipped left out; a notice of an own
 //  run a backfill without tools skipped; a notice repeated
 //  by a second carry; and a held-side failure carried.
@@ -139,6 +141,31 @@ extension MutationCarryPBT {
         let planted = MutationCarry.refusal(of: everyRecord, onto: perturbed.scan)
 
         PlantedDefect.expectDetected("a record no mutant names compared", sourceLocation: #_sourceLocation) {
+            Self.checkRefusal(input, base: base, reason: planted, snapshotReason: planted)
+        }
+    }
+
+    @Test("""
+        M2's mutation refusal check detects a planted defect: a mutant unmapped as its file changed refusing, as an \
+        unparsed one does, once its file is scanned
+        """)
+    func refusalCheckDetectsOtherUnmappedRefusing() throws {
+        let base = try Self.cleanBase()
+        let input = MutationCarryCase(tree: .clean, perturbations: [.unlinkedFileChanged, .columnsMoved])
+        let perturbed = base.applying(input.perturbations)
+        let mutants = try perturbed.held.results.report.mutants.map { mutant in
+            guard mutant.reason == MutationMapper.fileChanged else {
+                return mutant
+            }
+            var row = MutantRow(mutant, ordinal: 0, snapshotId: 0)
+            row.reason = PackageFileClassifier.notParsedReason
+            return try row.mutant
+        }
+        let planted = MutationCarry.unparsedRefusal(of: mutants, onto: perturbed.scan.report.files)
+            ?? Self.refusal(of: perturbed)
+
+        #expect(planted?.contains(CarryGen.unlinkedFile) == true)
+        PlantedDefect.expectDetected("a changed file's unmapped mutant refusing", sourceLocation: #_sourceLocation) {
             Self.checkRefusal(input, base: base, reason: planted, snapshotReason: planted)
         }
     }

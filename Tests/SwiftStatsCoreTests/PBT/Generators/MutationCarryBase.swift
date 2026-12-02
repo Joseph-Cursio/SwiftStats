@@ -9,7 +9,7 @@
 //  the hand-made run (mapped by this build's rule), with a mapping warning
 //  and a warning of another kind, and rescanned a day later by a plain
 //  scan at the same commit `c1`, on a clean tree or over the same
-//  uncommitted changes. Four mutants join the recorded ones, as
+//  uncommitted changes. Five mutants join the recorded ones, as
 //  `MutationFileClassTests` makes them: two attached to files both scans
 //  list, `Café.swift`, which the mutant spells decomposed and the scans
 //  precomposed (one path in NFC), and `Caff.swift`, which sorts before it
@@ -20,8 +20,12 @@
 //  `Accessors.swift` with mutants placed in records), so the files check
 //  can be seen to compare a file for its type-placed mutants; and one
 //  unmapped as not parsed in `Latin1.swift`, which the scans don't parse,
-//  beside the recorded one unmapped as excluded in `Excluded.swift`. The
-//  held results are what
+//  beside the recorded one unmapped as excluded in `Excluded.swift`; and
+//  one unmapped as its file changed in `Unlinked.swift`, a file both scans
+//  parse that holds no mapped mutant, so a mutant unmapped for a reason
+//  other than its file being excluded or not parsed can be seen to refuse
+//  nothing (`MutationCarry`'s header refuses only for a mutant "left
+//  unmapped because its file wasn't parsed"). The held results are what
 //  the store reads back for a rescan (`HeldMutation`'s header): where the
 //  snapshot stood in git, its swiftmutator run, the results as its rows
 //  give them back, the warnings describing them, and the span of each of
@@ -204,7 +208,10 @@ struct MutationCarryBase: Sendable {
         var unparsed = MutantRow(excluded, ordinal: 0, snapshotId: 0)
         (unparsed.path, unparsed.reason) = (latin1, PackageFileClassifier.notParsedReason)
         unparsed.fileSHA256 = hash(of: latin1)
-        let added = attached + [try inType.mutant, try unparsed.mutant]
+        var changed = MutantRow(excluded, ordinal: 0, snapshotId: 0)
+        (changed.path, changed.reason) = (CarryGen.unlinkedFile, MutationMapper.fileChanged)
+        changed.fileSHA256 = hash(of: latin1)
+        let added = attached + [try inType.mutant, try unparsed.mutant, try changed.mutant]
         let results = MutationRows.normalized(Self.results(recorded, mutants: recorded.mutants + added))
         let plain = ScannedSnapshot(info: scanned.info, report: report)
         return try Tree.allCases.map { tree in
