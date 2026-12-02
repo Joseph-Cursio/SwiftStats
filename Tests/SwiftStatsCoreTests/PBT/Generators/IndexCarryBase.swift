@@ -8,7 +8,8 @@
 //  function and a test) with five files added, so that each perturbation
 //  of the catalogue has a record, a type or a file of its own (four more
 //  free functions; a type with a computed property's accessors and a
-//  method, and a file-scoped type with a method, in one file; two files
+//  method, a file-scoped type with a method and an empty file-scoped type
+//  declared after it but before it by name, in one file; two files
 //  holding no declaration; a second test), scanned once, held with the
 //  hand-made build, index and dead-code blocks made the scan's own
 //  (`IndexCarrySamples.held`: the index listing every record and the
@@ -59,7 +60,8 @@ struct IndexCarryBase: Sendable {
     static let libFile = IndexCarrySamples.libPath
     /// The file of four free functions.
     static let moreFile = "Sources/Lib/More.swift"
-    /// The file of a type with accessors and a file-scoped type.
+    /// The file of a type with accessors and two file-scoped types,
+    /// `Hidden` and, after it, `Beta`.
     static let shapesFile = "Sources/Lib/Shapes.swift"
     /// A file holding no declaration.
     static let emptyFile = "Sources/Lib/Empty.swift"
@@ -90,6 +92,8 @@ struct IndexCarryBase: Sendable {
             private struct Hidden {
                 func peek() -> Int { 3 }
             }
+
+            private struct Beta {}
 
             """,
         emptyFile: "// Nothing here.\n",

@@ -9,7 +9,8 @@
 //  the types added, the scanned files, the files no longer scanned); the
 //  fields of a held key, each a field of `CarryEffect`, in the order the
 //  carry checks them; the rules the catalogue changes in H, one per rule
-//  the header lists; and the words of its reasons.
+//  the header lists; the words of its reasons; and the effects of the
+//  type perturbations, which name the type.
 //
 
 @testable import SwiftStatsCore
@@ -114,10 +115,48 @@ extension CarryGen {
     /// What it says of a file scanned that the index didn't hash.
     static let newlyScanned = "is scanned now, but wasn't when the index was built"
 
+    /// The type each type perturbation edits, by name: gone from its file
+    /// or over another span in H's, or added in S's (`Hidden` gone from
+    /// `Shapes.swift` and added in `Other.swift` by `typeRefiled`).
+    static let typeNames: [IndexPerturbation: String] = [
+        .typeGone: "Alpha", .typeGoneLater: "Beta", .typeMoved: "Box", .typeRefiled: "Hidden",
+        .typeAdded: IndexCarryBase.extraType, .typeAddedEarlier: IndexCarryBase.zebraType
+    ]
+
     /// What the index carry's refusal says of a rule `lead` of collector
     /// `name` that isn't this build's.
     static func otherRule(_ name: String, _ lead: String) -> String {
         "`\(name)` was collected under another `\(lead)` rule"
+    }
+
+    /// The effects of a type perturbation, as `typesRefusal`'s docstring
+    /// and words give them: a held type gone ("type `Alpha` in
+    /// `Sources/Lib/Shapes.swift` is gone now") or over another span, or a
+    /// type added ("has no index results"), keyed by its file, its words
+    /// naming the type, its field the name's place among `typeNames`' in
+    /// `String` order, so of two types of one file failing one check the
+    /// earliest effect is the least by name (types in order: by file, then
+    /// name).
+    static func typeEffects(of perturbation: IndexPerturbation) -> [CarryEffect] {
+        let name = typeNames[perturbation] ?? ""
+        let field = Set(typeNames.values).sorted().firstIndex(of: name) ?? 0
+        let effect = { (check: IndexCheck, file: String, words: String) in
+            CarryEffect(rank: check.rawValue, key: file, words: "`\(name)` in `\(file)` \(words)", field: field)
+        }
+        let file = perturbation.file ?? ""
+        switch perturbation {
+        case .typeAdded, .typeAddedEarlier:
+            return [effect(.typeAdded, file, unindexed)]
+
+        case .typeMoved:
+            return [effect(.typeMissing, file, otherSpan)]
+
+        case .typeRefiled:
+            return [effect(.typeMissing, file, goneNow), effect(.typeAdded, IndexCarryBase.otherFile, unindexed)]
+
+        default:
+            return [effect(.typeMissing, file, goneNow)]
+        }
     }
 
     /// The effect of a held key's `field` failing for `key`.

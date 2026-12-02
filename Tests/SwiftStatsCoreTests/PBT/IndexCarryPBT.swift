@@ -13,7 +13,7 @@ import Testing
 /// carry's order, by its field and key, family or file (order: the state
 /// and each ran reader's rules, then each held key in sorted order and its
 /// fields in order, then the least added key, then the least gone family,
-/// then the types gone or moved by file and the types added, then the
+/// then the types gone or moved by file and name and the types added, then the
 /// scanned files by path and the files no longer scanned); the snapshot
 /// overload must agree with it; and `IndexCarry.carried(_:onto:)` must
 /// carry H's three blocks, totals and `swiftc` findings whole under its
@@ -37,22 +37,23 @@ struct IndexCarryPBT {
     /// milliseconds in a debug build, most of it the refusals themselves
     /// (each groups S's records into families). The rarest class the
     /// property requires, a record check failing with a family check,
-    /// fires in 122 of `IndexCarryGenTests`'s 1,000 cases, so 110 runs miss
-    /// it with chance `(1 - 0.122)^110`, about 6 x 10^-7 (100 would miss it
-    /// with chance 2.2 x 10^-6; 107 runs meet D14's 10^-6); a held key with
-    /// an added key fires in 216, a held-side command in 290, a state check
-    /// with a key check in 454, an ignored perturbation in 786 and several
-    /// checks failing in 904. Thirteen classes aren't required: only
-    /// ignored perturbations, in 11, as every run with an ignored
-    /// perturbation carries those; and twelve that hang on a specific pair
-    /// of perturbations or checks, which the walk visits instead: two
-    /// rules (104), a type check with a file check (103), a type gone or
-    /// moved with a type added (95), a failed or skipped reader emptying
-    /// another perturbation (92), a family check with a type check (59), a
-    /// scanned file with one no longer scanned (30), two gone families
-    /// (22), two fields of one key (21), two types added (10), the types
-    /// `Box` and `Alpha` (8), both added production keys (8) and two files
-    /// no longer scanned (6).
+    /// fires in 136 of `IndexCarryGenTests`'s 1,000 cases, so 110 runs miss
+    /// it with chance `(1 - 0.136)^110`, about 10^-7 (design D14; 110 were
+    /// set when it fired in 122, and are kept: 100 would now miss it with
+    /// chance 4.5 x 10^-7); a held key with an added key fires in 200, a
+    /// held-side command in 285, a state check with a key check in 440, an
+    /// ignored perturbation in 768 and several checks failing in 913.
+    /// Fourteen classes aren't required: only ignored perturbations, in
+    /// 11, as every run with an ignored perturbation carries those; and
+    /// thirteen that hang on a specific pair of perturbations or checks,
+    /// which the walk visits instead: a type check with a file check
+    /// (151), a type gone or moved with a type added (117), a failed or
+    /// skipped reader emptying another perturbation (97), two rules (94),
+    /// a family check with a type check (67), a scanned file with one no
+    /// longer scanned (35), two fields of one key (19), two types added
+    /// (14), two types of one file (13), two files no longer scanned (10),
+    /// two gone families (9), the types `Box` and `Alpha` (4) and both
+    /// added production keys (2).
     static let modelRuns = 110
 
     /// The base of `input`'s tree among `bases`.
@@ -86,8 +87,9 @@ struct IndexCarryPBT {
     /// `HeldIndex`'s header for what a carry is held as; `carried`'s
     /// docstring (a warning "which a later carry doesn't repeat").
     /// Why it might not: the bases are one small package's records (eleven
-    /// production records in three files, two of the test target), three
-    /// types and six files, with hand-made blocks; each compared
+    /// production records in three files, two of the test target), four
+    /// types (three in one file, declared in an order other than their
+    /// names') and six files, with hand-made blocks; each compared
     /// perturbation of S has its own record field, type or file, so no two
     /// of a set cancel; the held-side commands fail or skip H's index or
     /// periphery run, which makes ignored the rules, family references and
@@ -127,7 +129,14 @@ struct IndexCarryPBT {
     /// `IndexCarryPBT+Defects`. The review's: a build a backfill without
     /// tools skipped read as asked for (its notice given), a type moved into
     /// another file worded as moved rather than gone, and such a type left
-    /// out of the types gone, each 20 of 20.
+    /// out of the types gone, each 20 of 20. The SwiftMutator review's: the
+    /// types compared by file alone, by start in place of name, with no name
+    /// order, or with the last type of the least file named, each by the
+    /// walk's pairs of `Shapes.swift`'s types, 1 of 1 (`typeGone` with
+    /// `typeRefiled` names `Alpha`, `typeRefiled` with `typeGoneLater`
+    /// names `Beta`), and by examples; and the types added compared with no
+    /// file order, by the walk's pair of the types added (S's added types
+    /// come after its own, not in file order).
     /// Tier: Strict (stop-ship).
     @Test(
         """

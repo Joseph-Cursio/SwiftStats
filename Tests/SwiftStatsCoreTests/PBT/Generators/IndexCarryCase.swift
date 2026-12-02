@@ -12,7 +12,8 @@
 //  fields of one key failing, a record check failing with a family check,
 //  a family check with a type check, a type check with a file check, a
 //  type gone or moved with a type added, the two types in files whose
-//  order differs from their names', two types added, a scanned file with a
+//  order differs from their names', two types of one file, two types
+//  added, a scanned file with a
 //  file no longer scanned, two files no longer scanned, two gone families,
 //  both added production keys, a held-side command, and a held-side
 //  command making ignored what another perturbation of the case does.
@@ -47,6 +48,9 @@ struct IndexCarryCase: Sendable, CustomTestStringConvertible {
     /// The class of a case failing the checks of `Box` and `Alpha`, whose
     /// files' order differs from their names'.
     static let typePair = "Box and Alpha failing"
+    /// The class of a case failing two types of one file, gone or over
+    /// another span.
+    static let typeFilePair = "two types of one file failing"
     /// The class of a case failing two types added, in files whose order
     /// differs from their names'.
     static let addedTypePair = "two types added failing"
@@ -123,6 +127,7 @@ struct IndexCarryCase: Sendable, CustomTestStringConvertible {
         let has = { (checks: [Check]) in checks.contains { ranks.contains($0.rawValue) } }
         let rules = ranks.filter { (Check.buildMap.rawValue...Check.peripheryMap.rawValue).contains($0) }
         let keys = Dictionary(grouping: effects.filter { $0.rank == Check.heldKey.rawValue }) { $0.key ?? "" }
+        let missing = Dictionary(grouping: effects.filter { $0.rank == Check.typeMissing.rawValue }) { $0.key ?? "" }
         let named = Set(effects.compactMap(\.key))
         let several = { (check: Check) in effects.count { $0.rank == check.rawValue } > 1 }
         let classes: [(String, Bool)] = [
@@ -138,6 +143,7 @@ struct IndexCarryCase: Sendable, CustomTestStringConvertible {
             (Self.typeAndFile, has([.typeMissing, .typeAdded]) && has([.file, .fileGone])),
             (Self.missingAndAdded, has([.typeMissing]) && has([.typeAdded])),
             (Self.typePair, perturbations.contains(.typeMoved) && perturbations.contains(.typeGone)),
+            (Self.typeFilePair, missing.values.contains { $0.count > 1 }),
             (Self.addedTypePair, several(.typeAdded)),
             (Self.filePair, has([.file]) && has([.fileGone])),
             (Self.goneFilePair, several(.fileGone)),

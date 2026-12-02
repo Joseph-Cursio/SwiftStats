@@ -238,8 +238,8 @@ extension IndexCarryBase {
             let box = types.first { $0.name == "Box" } ?? types[0]
             draft.addedTypes.append(Self.extra(copying: box, by: perturbation))
 
-        case .typeGone:
-            draft.types.removeAll { $0.name == "Alpha" }
+        case .typeGone, .typeGoneLater:
+            draft.types.removeAll { $0.name == CarryGen.typeNames[perturbation] }
 
         case .typeMetricsChanged:
             draft.types = draft.types.map { $0.name == "Hidden" ? Self.measuredAgain($0) : $0 }
@@ -348,7 +348,11 @@ extension IndexCarryBase {
     private func rescan(of draft: Draft) -> ScannedSnapshot {
         let old = scan.report
         let records = draft.records + draft.added.sorted { $0.key < $1.key }
-        let types = draft.types + draft.addedTypes.sorted { ($0.file, $0.name) < ($1.file, $1.name) }
+        // The added types follow S's in an order not by file: the scan's full
+        // check before the build (`SnapshotWorkspace.fullIndexCheck`) hands
+        // the refusal its measured types, which run target by target, not
+        // by path, so the refusal can't count on its types' order.
+        let types = draft.types + draft.addedTypes.sorted { ($0.file, $0.name) > ($1.file, $1.name) }
         var report = CarryRecords.report(old, records: records, types: types, files: draft.files)
         if draft.findings.isEmpty == false {
             report = report.with(findings: draft.findings, of: Self.lintFinding.tool)

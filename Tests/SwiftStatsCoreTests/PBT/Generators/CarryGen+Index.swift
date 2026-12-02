@@ -30,7 +30,8 @@
 //  another file), a record renamed, and a record of any role added are
 //  compared; a family gone from S that H's family references name at
 //  either end, or its family-type references name (while the index ran),
-//  is compared; a type gone, moved, moved into another file under its name
+//  is compared; a type gone (two of one file, declared in an order other
+//  than their names'), moved, moved into another file under its name
 //  (gone from its file, as `typesRefusal` words a type no type of its
 //  module, name and file is left for, and added in the other) or added
 //  (two added, in files whose order differs from their names') is
@@ -179,6 +180,9 @@ extension CarryGen {
         case typeFamilyGone
         /// S loses the type `Alpha`, in `Shapes.swift`.
         case typeGone
+        /// S loses the type `Beta`, in `Shapes.swift`: declared after
+        /// `Hidden`, before it by name.
+        case typeGoneLater
         /// S's `Hidden`'s member count and conformances change.
         case typeMetricsChanged
         /// S's type `Box`, in `Lib.swift`, moves a line down.
@@ -258,7 +262,7 @@ extension CarryGen {
             case .blankUnscanned:
                 return IndexCarryBase.blankFile
 
-            case .heldHashMissing, .typeGone, .typeMetricsChanged, .typeRefiled:
+            case .heldHashMissing, .typeGone, .typeGoneLater, .typeMetricsChanged, .typeRefiled:
                 return IndexCarryBase.shapesFile
 
             default:
@@ -299,15 +303,6 @@ extension CarryGen {
             case .familyGone, .fromFamilyGone, .typeFamilyGone:
                 return (.family, CarryGen.goneNow)
 
-            case .typeGone:
-                return (.typeMissing, CarryGen.goneNow)
-
-            case .typeMoved:
-                return (.typeMissing, CarryGen.otherSpan)
-
-            case .typeAdded, .typeAddedEarlier:
-                return (.typeAdded, CarryGen.unindexed)
-
             case .fileAdded:
                 return (.file, CarryGen.newlyScanned)
 
@@ -344,10 +339,8 @@ extension CarryGen {
                 let effect = CarryEffect(rank: IndexCheck.addedKey.rawValue, key: key, words: CarryGen.unindexed)
                 return base.held.records[key] == nil ? [effect] : []
 
-            case .typeRefiled:
-                let gone = CarryEffect(rank: IndexCheck.typeMissing.rawValue, key: file, words: CarryGen.goneNow)
-                let other = IndexCarryBase.otherFile
-                return [gone, CarryEffect(rank: IndexCheck.typeAdded.rawValue, key: other, words: CarryGen.unindexed)]
+            case .typeAdded, .typeAddedEarlier, .typeGone, .typeGoneLater, .typeMoved, .typeRefiled:
+                return CarryGen.typeEffects(of: self)
 
             default:
                 guard let (check, words) = failure, isCompared(by: base.view(by: set), in: base) else {

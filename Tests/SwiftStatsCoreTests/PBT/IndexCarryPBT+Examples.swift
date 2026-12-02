@@ -16,7 +16,8 @@
 //  at once, held-side
 //  commands with what they make ignored, carried and carried again; and a
 //  rescan whose build nobody asked for (a plain scan's, a backfill's
-//  without tools) carrying with no notice. The meta-tests feeding planted
+//  without tools) carrying with no notice; and two and three types of
+//  one file gone (named by name, not by place). The meta-tests feeding planted
 //  defects to the checks are in `IndexCarryPBT+Defects`.
 //
 
@@ -116,6 +117,29 @@ extension IndexCarryPBT {
         #expect("Alpha" < "Box" && IndexCarryBase.shapesFile > IndexCarryBase.libFile)
         let scanned = base.applying([.typeRefiled]).scan.report.types.filter { $0.name == "Hidden" }
         #expect(scanned.map(\.file) == [IndexCarryBase.otherFile])
+    }
+
+    @Test("""
+        of `Shapes.swift`'s types, declared `Alpha`, `Hidden`, `Beta`, `Alpha` and `Hidden` gone are refused naming \
+        `Alpha`, `Hidden` and `Beta` naming `Beta`, and all three naming `Alpha`: the least by name, not the first or \
+        last declared
+        """)
+    func typesOfOneFileByName() throws {
+        let base = try Self.cleanBase()
+        let inputs = [
+            IndexCarryCase(tree: .clean, perturbations: [.typeGone, .typeRefiled]),
+            IndexCarryCase(tree: .clean, perturbations: [.typeRefiled, .typeGoneLater]),
+            IndexCarryCase(tree: .clean, perturbations: [.typeGoneLater, .typeRefiled, .typeGone])
+        ]
+        let reasons = Self.refusals(of: inputs, on: base)
+
+        for (input, (reason, snapshotReason)) in zip(inputs, reasons) {
+            #expect(Self.checkRefusal(input, base: base, reason: reason, snapshotReason: snapshotReason))
+        }
+        let gone = { (name: String) in "type `\(name)` in `\(IndexCarryBase.shapesFile)` is gone now" }
+        #expect(reasons.map(\.0) == [gone("Alpha"), gone("Beta"), gone("Alpha")])
+        let shapes = base.held.types.filter { $0.file == IndexCarryBase.shapesFile }.map(\.name)
+        #expect(shapes == ["Alpha", "Hidden", "Beta"])
     }
 
     @Test("""
