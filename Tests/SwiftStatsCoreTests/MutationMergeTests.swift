@@ -12,15 +12,18 @@ import Testing
 /// a path spelled in another Unicode form is the same path; a path the
 /// base held unlisted stays so while unchanged; a test file deleted since
 /// the base is a changed test file; and an unchanged path the base held as
-/// production that isn't one now keeps none of its rows.
+/// production that isn't one now keeps none of its rows. Two changed files
+/// a run selected and wrote no results for are noted in the plural, and a
+/// run that copies no run keeps the base's word on listing code no test
+/// ran.
 @Suite("Mutation merge")
 struct MutationMergeTests {
     /// The fixture's `main`, as the recordings name it.
-    private static let commit = "37124375f4e9e6e1429daf2651e47fc91132142f"
+    static let commit = "37124375f4e9e6e1429daf2651e47fc91132142f"
 
     /// The mapped package, and the base: the recorded full run's results
     /// as the store holds them.
-    private static func base() throws -> (MappingHarness, MutationBase) {
+    static func base() throws -> (MappingHarness, MutationBase) {
         let harness = try MappingHarness.mutation()
         let (results, suspects) = try MappingHarness.fullRun(of: MutationFixture.directory)
         let report = MutationRows.normalized(harness.report(results, suspects: suspects))
@@ -28,13 +31,13 @@ struct MutationMergeTests {
     }
 
     /// The base's tree, by path.
-    private static func tree(of base: MutationBase) -> [String: String] {
+    static func tree(of base: MutationBase) -> [String: String] {
         Dictionary(uniqueKeysWithValues: base.report.files.compactMap { file in file.sha256.map { (file.path, $0) } })
     }
 
     /// The merge onto `harness` of a run that wrote no results file over
     /// `tree`, with SwiftMutator's selection `selection`, with `base`.
-    private static func merged(
+    static func merged(
         _ harness: MappingHarness,
         base: MutationBase,
         tree: [String: String],
@@ -45,7 +48,7 @@ struct MutationMergeTests {
     }
 
     /// The disposition of `path` in `report`'s tree.
-    private static func disposition(_ path: String, in report: MutationReport) -> MutationFileDisposition? {
+    static func disposition(_ path: String, in report: MutationReport) -> MutationFileDisposition? {
         report.files.first { $0.path == path }?.disposition
     }
 
