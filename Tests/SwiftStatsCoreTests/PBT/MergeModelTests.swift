@@ -100,6 +100,28 @@ struct MergeModelTests {
     }
 
     @Test("""
+        a path in neither tree that the run has a mutant in has no entry and keeps none of its base rows, the run \
+        having tested it; one it has no mutant in keeps them
+        """)
+    func freshRowsOnly() throws {
+        let path = "Sources/Core/Bounds.swift"
+        let fresh = Draft(path: path, listed: nil, rows: 2, current: nil, fresh: true, ranWithResults: true).state
+        #expect(MergeModel.outcome(of: fresh) == nil && MergeModel.entry(of: fresh) == nil)
+        #expect(MergeModel.keepsRows(fresh) == false)
+        let unretested = Draft(path: path, listed: nil, rows: 2, current: nil, ranWithResults: true).state
+        #expect(MergeModel.keepsRows(unretested))
+        let rows = try MergeBase.shared().rows(of: .bounds)
+        let states = MergeModel.states(
+            files: [],
+            rows: rows,
+            changes: MutationChanges(selection: [], tree: [:]),
+            targets: MappingHarness.mutationTargets,
+            results: .init(chosen: [], fresh: [path], complete: true, tree: [:])
+        )
+        #expect(states[path].map(MergeModel.keepsRows) == false)
+    }
+
+    @Test("""
         without results a selected production path is unlisted, even unchanged; an unchanged production path is \
         carried, stays unlisted when the base held it so, and is unresolved with a hashless row or when the base \
         held it untested; a changed or new production path is unresolved

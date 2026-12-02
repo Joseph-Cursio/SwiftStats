@@ -16,7 +16,8 @@
 //  retested, a chosen path that isn't production keeping the rows the
 //  model carries, a selected production path not retested with results,
 //  incomplete results with nothing unresolved, the rows kept for a path in
-//  neither tree, a reclassed path (and an unchanged one moved into
+//  neither tree (and the rows dropped for one the run has a mutant in), a
+//  reclassed path (and an unchanged one moved into
 //  production or out of it), complete merges without a results file and
 //  with one, incomplete merges, and rarer shapes the meta-test counts too
 //  (a respelling, a case-only rename, a path the base lists deleted added
@@ -77,6 +78,14 @@ enum MergeGen {
     /// production paths unresolved, and chooses a path that isn't
     /// production and keeps its rows in about one case in six.
     static let resultNone = 2
+    /// The results decisions meaning no command on a production path held
+    /// as rows only: six in eight, a mutant line and a not-covered mutant
+    /// taking one each. Assumed: a fresh result on such a path drops the
+    /// rows it would keep, so recording one only one time in four keeps a
+    /// path in neither tree keeping its rows (a required class) about as
+    /// common with results as without, and still draws its rows dropped
+    /// for the run's in about one case in fifty.
+    static let rowsOnlyResultNone = 6
     /// The values the case's results decision takes: below `resultsNone`
     /// no results file, at it a complete one, above it an incomplete one.
     static let resultsChoices = 4
@@ -98,6 +107,9 @@ enum MergeGen {
 
     /// What a case counts when a path in neither tree keeps its rows.
     static let rowsOnly = "rows only"
+    /// What a case counts when a path in neither tree with base rows has a
+    /// mutant of the run (its rows are the run's, `isRowsOnly`).
+    static let freshRowsOnly = "rows only, retested"
     /// What it counts when a path is reclassed.
     static let reclassed = "reclass"
     /// What it counts when an unchanged path is production now and the
@@ -223,7 +235,8 @@ enum MergeGen {
             if decision.select == selectChoices - 1 {
                 selected.insert(slot)
             }
-            recorded[slot] = pick(decision.result, none: resultNone, among: slot.resultCommands(after: command))
+            let none = command == .rowsOnly ? rowsOnlyResultNone : resultNone
+            recorded[slot] = pick(decision.result, none: none, among: slot.resultCommands(after: command))
         }
         return MergeCase(
             tree: tree,
@@ -252,9 +265,12 @@ enum MergeGen {
         let outcomes = Set(states.compactMap(MergeModel.outcome))
         let entries = states.compactMap(MergeModel.entry)
         let isComplete = MergeModel.isComplete(states, results: run.runResults)
-        let recorded = input.results.map { Array($0.commands.values) } ?? []
+        let recorded = input.results.map { results in
+            results.commands.filter { input.tree[$0.key] != .rowsOnly }.map(\.value)
+        } ?? []
         let classes = [
-            (states.contains { MergeModel.outcome(of: $0) == nil && $0.rows > 0 }, rowsOnly),
+            (states.contains { MergeModel.outcome(of: $0) == nil && $0.rows > 0 && $0.fresh == false }, rowsOnly),
+            (states.contains { MergeModel.outcome(of: $0) == nil && $0.rows > 0 && $0.fresh }, freshRowsOnly),
             (input.held.values.contains(.reclass), reclassed),
             (states.contains { isMoved($0, into: true) }, movedIn),
             (states.contains { isMoved($0, into: false) }, movedOut),

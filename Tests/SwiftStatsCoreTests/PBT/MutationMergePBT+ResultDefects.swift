@@ -8,10 +8,10 @@
 //  though the run wrote results, a chosen test path retested, a path
 //  chosen alone left unresolved; a retested path's base rows kept, a chosen
 //  test path's rows dropped, a fresh row dropped, a fresh row marked
-//  carried; the fresh rows naming the base's run, the run's own record
-//  naming the base, its suspect tests numbered as the base's run, a
-//  retested entry naming no run; and the merge complete although the
-//  run's results aren't.
+//  carried, a retested path in neither tree keeping its base rows; the
+//  fresh rows naming the base's run, the run's own record naming the base,
+//  its suspect tests numbered as the base's run, a retested entry naming
+//  no run; and the merge complete although the run's results aren't.
 //
 
 @testable import SwiftStatsCore
@@ -136,6 +136,23 @@ extension MutationMergePBT {
         let marked = report.mutants.map { $0 == fresh.first ? Self.edited($0, run: $0.run, carried: true) : $0 }
         PlantedDefect.expectDetected("a fresh row marked carried", sourceLocation: #_sourceLocation) {
             Self.checkConservation(run, report: Self.replacing(report, mutants: marked))
+        }
+    }
+
+    @Test("""
+        M1's conservation check detects a planted defect: a path in neither tree that the run has a mutant in keeping \
+        its base rows beside the run's
+        """)
+    func conservationCheckDetectsRowsOnlyRetested() throws {
+        let base = try MergeBase.shared()
+        let run = try base.applying(Self.rowsOnlyRetested)
+        let report = Self.merged(run, mapper: base.mapper).report
+        let held = run.base.report.mutants.filter { $0.path == MergeSlot.unused.path }
+        #expect(held.isEmpty == false)
+        let kept = held.map { Self.edited($0, run: $0.run, carried: true) }
+        let name = "a retested path in neither tree keeping its rows"
+        PlantedDefect.expectDetected(name, sourceLocation: #_sourceLocation) {
+            Self.checkConservation(run, report: Self.replacing(report, mutants: report.mutants + kept))
         }
     }
 

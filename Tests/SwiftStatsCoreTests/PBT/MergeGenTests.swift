@@ -26,8 +26,8 @@ struct MergeGenTests {
         "heldUnlisted": 536,
         "reclass": 1_078,
         "respell": 20,
-        "retest": 963,
-        "retestUncovered": 999,
+        "retest": 972,
+        "retestUncovered": 1_013,
         "rowsOnly": 191,
         "select": 4_745,
         "stripHash": 530
@@ -40,7 +40,8 @@ struct MergeGenTests {
         MergeGen.label(.unlisted): 429,
         MergeGen.label(.unresolved): 497,
         MergeGen.label(.untested): 663,
-        MergeGen.rowsOnly: 168,
+        MergeGen.rowsOnly: 149,
+        MergeGen.freshRowsOnly: 20,
         MergeGen.reclassed: 690,
         MergeGen.movedIn: 225,
         MergeGen.movedOut: 377,
@@ -147,6 +148,27 @@ struct MergeGenTests {
         }
         #expect(MergeModel.normal(MergeSlot.decomposedCafe) == MergeModel.normal(MergeSlot.precomposedCafe))
         #expect(MergeSlot.signs.caseRenamed == "Sources/Core/signs.swift")
+    }
+
+    @Test("""
+        a production path held as rows only takes a fresh result of either kind, a key on its path the new tree \
+        lacks, and no choice; any other path held as rows only takes none
+        """)
+    func rowsOnlyResults() throws {
+        let base = try MergeBase.shared()
+        for slot in MergeSlot.allCases where slot.treeCommands.contains(.rowsOnly) {
+            let commands = slot.resultCommands(after: .rowsOnly)
+            #expect(commands == (slot.isProduction ? [.retest, .retestUncovered] : []), "\(slot)")
+            for command in commands {
+                let results = MergeCase.Results(complete: true, commands: [slot: command])
+                let input = MergeCase.commands(tree: [slot: .rowsOnly], held: [:], selected: [], results: results)
+                let run = try base.applying(input)
+                let normal = MergeModel.normal(slot.path)
+                #expect(run.fresh.map { MergeModel.normal($0.path) } == [normal], "\(command) \(slot)")
+                #expect(run.tree.keys.contains { MergeModel.normal($0) == normal } == false, "\(slot)")
+                #expect(run.states[normal]?.fresh == true && run.states[normal]?.rows ?? 0 > 0, "\(slot)")
+            }
+        }
     }
 
     @Test("""

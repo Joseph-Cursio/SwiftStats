@@ -13,8 +13,8 @@ import Testing
 /// in neither tree, reclasses paths in the base, selects paths, and, when
 /// the run wrote a results file (complete or not, written through
 /// `ResultsLines` and read through `MutationResultsFile.read`), retests
-/// paths by a mutant line or a not-covered mutant and chooses paths
-/// (`MergeGen`). `MutationMerge.merged(results:run:suspects:)` must give
+/// paths by a mutant line or a not-covered mutant (a path held as rows
+/// only too) and chooses paths (`MergeGen`). `MutationMerge.merged(results:run:suspects:)` must give
 /// every path the entry the model (`MergeModel`, from the merge's header)
 /// gives it, keep one entry per path of either tree and exactly the rows
 /// the model keeps plus the run's fresh ones, be complete exactly when the
@@ -39,7 +39,7 @@ struct MutationMergePBT {
     /// design D14's 10^-6). Each branch's complete merges are required on
     /// their own: without a results file they fire in 163 (miss chance
     /// about 1.9 × 10^-8), with one in 165; a path in neither tree keeping
-    /// its rows fires in 168, incomplete results with nothing unresolved
+    /// its rows fires in 149, incomplete results with nothing unresolved
     /// in 175, a selected production path with results in 206, an
     /// unchanged path moved into production in 225, and every other
     /// required class in 377 or more.
@@ -67,8 +67,8 @@ struct MutationMergePBT {
 
     /// Invariant: with or without a results file, the merge gives every
     /// path the model's entry, keeps one entry per path of either tree and
-    /// exactly the rows of carried paths and of paths in neither tree, marked
-    /// carried, and the run's fresh ones, is complete exactly when the run's
+    /// exactly the rows of carried paths and of paths in neither tree the
+    /// run has no mutant in, marked carried, and the run's fresh ones, is complete exactly when the run's
     /// results are (or it wrote none) and no path is unresolved, copies
     /// exactly the base runs a kept row or carried entry names, numbered from
     /// 0 and naming the base, then the run's own naming none, every row,
@@ -88,7 +88,8 @@ struct MutationMergePBT {
     /// none of its rows; test paths selected or deleted are marked);
     /// `MutationMerge+Paths`' header (the base's deleted paths left out; the
     /// paths the run has a mutant in, tested or not covered, and the ones it
-    /// chose; rows of a path in neither tree kept, `isRowsOnly`);
+    /// chose; rows of a path in neither tree kept unless the run tested it,
+    /// `isRowsOnly`);
     /// `MutationResults.complete`; `MutationFileDisposition`'s docstrings;
     /// `MutationReport.runs` (the runs the mutants refer to) and
     /// `MutationRunRecord`'s header (a carried run names the snapshot it came

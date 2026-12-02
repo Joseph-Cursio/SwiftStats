@@ -12,7 +12,9 @@
 //  unresolved edit; and every production path
 //  edited and retested by incomplete results, so nothing is unresolved,
 //  the merge is incomplete, no base run is copied and the run's own is
-//  numbered 0.
+//  numbered 0; and two production paths held as rows only, one of them
+//  retested by a mutant line (its base rows dropped for the run's) and the
+//  other keeping its rows.
 //
 
 @testable import SwiftStatsCore
@@ -31,6 +33,14 @@ extension MutationMergePBT {
                 .scaleTests: .choose, .signTests: .choose
             ]
         )
+    )
+    /// The case of two production paths held as rows only, one retested by
+    /// a mutant line, with complete results.
+    static let rowsOnlyRetested = MergeCase.commands(
+        tree: [.dormant: .rowsOnly, .unused: .rowsOnly],
+        held: [:],
+        selected: [],
+        results: MergeCase.Results(complete: true, commands: [.unused: .retest])
     )
     /// The paths the base holds as production.
     static let productionPaths: [MergeSlot] = [
@@ -99,5 +109,28 @@ extension MutationMergePBT {
         #expect(merged.report.mutants.count == 8)
         #expect(merged.report.mutants.allSatisfy { $0.run == 0 && $0.carried == false })
         #expect(merged.report.suspectTests.map(\.run) == [0])
+    }
+
+    @Test("""
+        a path in neither tree that the run has a mutant in keeps none of its base rows, only the run's, and has no \
+        entry; one the run has no mutant in keeps its rows, carried
+        """)
+    func rowsOnlyRetestedWithResults() throws {
+        let base = try MergeBase.shared()
+        let run = try base.applying(Self.rowsOnlyRetested)
+        let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
+
+        #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
+        let labels = MergeGen.labels(of: Self.rowsOnlyRetested, in: run)
+        #expect(labels.contains(MergeGen.freshRowsOnly) && labels.contains(MergeGen.rowsOnly))
+        let unused = merged.report.mutants.filter { $0.path == MergeSlot.unused.path }
+        #expect(unused.count == 1 && unused.allSatisfy { $0.carried == false && $0.run == 1 })
+        let dormant = merged.report.mutants.filter { $0.path == MergeSlot.dormant.path }
+        #expect(dormant.count == MergeBase.rowsPerFile && dormant.allSatisfy(\.carried))
+        let paths = Set(merged.report.files.map(\.path))
+        #expect(paths.contains(MergeSlot.unused.path) == false && paths.contains(MergeSlot.dormant.path) == false)
     }
 }

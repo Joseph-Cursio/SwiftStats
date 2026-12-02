@@ -254,18 +254,25 @@ enum MergeSlot: String, CaseIterable, Sendable {
     }
 
     /// The commands of a run that wrote a results file whose preconditions
-    /// the path meets after the tree command `command`: none when the new
-    /// tree lacks it (deleted, held as rows only, or a path the base lacks
-    /// that isn't added) or it isn't Swift; a production path can be
-    /// retested by a mutant line or a not-covered mutant, or chosen alone;
-    /// any other Swift path can only be chosen (a `--since` run chooses
-    /// test files too, `MutationSince`). Assumed: a fresh result only on a
-    /// production path. SwiftMutator mutates production files, and its
-    /// mutants elsewhere are dropped by design; a fresh result on another
-    /// path is retested by the merge and carried or untested by
-    /// `MergeModel`'s reading of the header, which differ only in base rows
-    /// such a path never holds here, and which reading is meant is open.
+    /// the path meets after the tree command `command`: a production path
+    /// held as rows only can be retested by a mutant line (of no file hash,
+    /// the tree lacking it) or a not-covered mutant, a mutant SwiftMutator
+    /// reports outside its listing (`MutationMerge+Paths.isRowsOnly`);
+    /// otherwise none when the new tree lacks it (deleted, held as rows
+    /// only, or a path the base lacks that isn't added) or it isn't Swift;
+    /// a production path can be retested by a mutant line or a not-covered
+    /// mutant, or chosen alone; any other Swift path can only be chosen (a
+    /// `--since` run chooses test files too, `MutationSince`). Assumed: a
+    /// fresh result only on a production path. SwiftMutator mutates
+    /// production files, and its mutants elsewhere are dropped by design; a
+    /// fresh result on another path is retested by the merge and carried
+    /// or untested by `MergeModel`'s reading of the header, which differ
+    /// only in base rows such a path never holds here, and which reading is
+    /// meant is open.
     func resultCommands(after command: TreeCommand?) -> [ResultCommand] {
+        if command == .rowsOnly, isProduction {
+            return [.retest, .retestUncovered]
+        }
         let inTree = isHeld ? command != .delete && command != .rowsOnly : command == .add
         guard inTree, path.hasSuffix(MergeModel.swiftSuffix) else {
             return []

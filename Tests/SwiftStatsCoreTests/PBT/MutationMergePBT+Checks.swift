@@ -7,16 +7,16 @@
 //  a results file and runs that didn't: every path's entry is the model's
 //  (outcome); every path of the base's tree and the new tree has one
 //  entry, and the rows are exactly the base rows of carried paths and of
-//  paths in neither tree, marked carried, and the run's fresh ones
-//  (conservation); the results are complete exactly when the run's are
-//  (or it wrote none) and no path is unresolved (the biconditional); the
-//  runs are the base's that a kept row or a carried entry names, numbered
-//  from 0, naming the base, then the run's own, naming none, and every
-//  row, entry and suspect test names its run by the new number
-//  (referential integrity); one more edit
-//  changes only the edited path's disposition (locality); and reordering
-//  the base's rows and the selection changes nothing, the files in NFC
-//  order (stated order). Each returns whether its law held and records an
+//  paths in neither tree the run has no mutant in, marked carried, and the
+//  run's fresh ones (conservation); the results are complete exactly when
+//  the run's are (or it wrote none) and no path is unresolved (the
+//  biconditional); the runs are the base's that a kept row or a carried
+//  entry names, numbered from 0, naming the base, then the run's own,
+//  naming none, and every row, entry and suspect test names its run by the
+//  new number (referential integrity); one more edit changes only the
+//  edited path's disposition (locality); and reordering the base's rows
+//  and the selection changes nothing, the files in NFC order (stated
+//  order). Each returns whether its law held and records an
 //  issue for each way it didn't.
 //
 
@@ -69,7 +69,8 @@ extension MutationMergePBT {
     /// Conservation: `report` has one entry per path of `run`'s base tree
     /// (its files neither listed deleted nor without a hash) and new tree
     /// (its Swift files), in NFC; its rows are exactly the base's rows of
-    /// the paths the model keeps rows for (carried, or in neither tree),
+    /// the paths the model keeps rows for (carried, or in neither tree with
+    /// no mutant of the run),
     /// each marked carried, and one row for each of the run's fresh keys,
     /// not marked carried (so no base row of a retested, unlisted,
     /// unresolved or deleted path survives).

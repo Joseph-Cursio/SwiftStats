@@ -21,7 +21,9 @@
 //  An unchanged path the base held as production that isn't one now keeps
 //  none of its rows, and any other path that isn't production is untested
 //  (a test file, another package's, a build product). A path in neither
-//  tree has no entry, and its base rows are kept. Test paths the selection
+//  tree has no entry: its base rows are kept when the run has no mutant in
+//  it, and dropped for the run's when it has one (the run tested it, as
+//  `MutationMerge+Paths.isRowsOnly` says). Test paths the selection
 //  holds, and test paths deleted since the base, are marked. The results
 //  are complete exactly when the run's are (or it wrote none) and no path
 //  is unresolved. Classes come from the package's targets as the test
@@ -34,11 +36,12 @@
 //  production path SwiftMutator chose, or one the run has a mutant in" is
 //  read as production in both halves, so a path that isn't production is
 //  never retested; the merge retests any path the run has a mutant in. The
-//  two differ only in a path that isn't production, has a fresh result
-//  and base rows the model would carry; the generator draws fresh results
-//  on production paths only (SwiftMutator mutates production files; its
-//  mutants elsewhere are dropped by design, `MergeSlot.resultCommands`),
-//  so the readings agree on every drawn case. Another:
+//  two differ only in a path of the new tree that isn't production, has a
+//  fresh result and base rows the model would carry; the generator draws
+//  fresh results on production paths only (SwiftMutator mutates
+//  production files; its mutants elsewhere are dropped by design,
+//  `MergeSlot.resultCommands`), so the readings agree on every drawn case.
+//  Another:
 //  "one with a base row of no file hash" is read as a production path, as
 //  the sentence it ends begins, so an unchanged path that isn't production
 //  and that the base held untested keeps its rows, hashless or not; the
@@ -253,10 +256,11 @@ enum MergeModel {
     }
 
     /// Whether the merged results keep the base rows of the path in
-    /// `state`: those of a carried path and of a path in neither tree.
+    /// `state`: those of a carried path and of a path in neither tree that
+    /// the run has no mutant in (one it has a mutant in, it tested).
     static func keepsRows(_ state: PathState) -> Bool {
         let outcome = outcome(of: state)
-        return outcome == nil || outcome == .carried
+        return outcome == .carried || (outcome == nil && state.fresh == false)
     }
 
     /// Whether merged results whose paths are in `states` are complete,

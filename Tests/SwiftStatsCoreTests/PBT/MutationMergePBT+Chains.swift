@@ -143,7 +143,9 @@ extension MutationMergePBT {
     /// 25b, and later runs no base command (the base is the previous
     /// merge's report) and no rows-only command;
     /// each run tests its own commit and names its own suspect test; a
-    /// fresh result on a production path only, as `MergeSlot` assumes; the
+    /// fresh result on a production path of the new tree only (as
+    /// `MergeSlot` assumes; `mergeFollowsTheModel` also draws one on a path
+    /// held as rows only, which no chain does); the
     /// assumed bounds of `mergeFollowsTheModel` hold run by run; a chain
     /// stops at its first incomplete merge, so idempotence is claimed for
     /// complete merges only.
