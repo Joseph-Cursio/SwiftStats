@@ -29,6 +29,8 @@ extension MergeBase {
         let localResults: MutationResults
         /// The run's record.
         let record: MutationRunRecord
+        /// The report that judged its kills.
+        let suspects: SuspectReport
         /// The keys of its mutants, tested or not covered, as written.
         let fresh: [MutantKey]
         /// What the model knows of it.
@@ -37,8 +39,6 @@ extension MergeBase {
 
     /// The commit the run tested.
     static let runCommit = "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
-    /// Where the store keeps the run's results file.
-    static let resultsFile = ".swiftstats/mutation/runs/\(runCommit)/results.jsonl"
     /// The operator of the key on a path the base holds no row of.
     static let freshOperator = "RelationalBoundary"
     /// The report that judged the run's kills: suspects checked, one
@@ -59,6 +59,11 @@ extension MergeBase {
         unreadableKeys: 0,
         read: true
     )
+
+    /// Where the store keeps the results file of a run at `commit`.
+    static func resultsFile(at commit: String) -> String {
+        ".swiftstats/mutation/runs/\(commit)/results.jsonl"
+    }
 
     /// The lines of a results file over `tree` with a mutant line for each
     /// of `tested`, `uncovered` listed as not covered, `chosen` chosen,
@@ -108,18 +113,39 @@ extension MergeBase {
 
     /// `results`, `input`'s run's, written over `tree` and, for the
     /// locality check, over `localTree`, each path spelled as the results
-    /// spell it after `input`'s tree command, and read.
+    /// spell it after `input`'s tree command, and read: a run at
+    /// `runCommit` whose kills `suspects` judged.
     func written(
         _ results: MergeCase.Results,
         of input: MergeCase,
         tree: [String: String],
         localTree: [String: String]
     ) throws -> Written {
+        let spellings = MergeSlot.allCases.map { slot in (slot, slot.resultSpelling(after: input.tree[slot])) }
+        return try written(
+            results,
+            spelled: Dictionary(uniqueKeysWithValues: spellings),
+            tree: tree,
+            localTree: localTree,
+            run: (Self.runCommit, Self.suspects)
+        )
+    }
+
+    /// `results` written over `tree` and, for the locality check, over
+    /// `localTree`, each path spelled as `spellings` says, and read: the
+    /// results of a run at `run.commit` whose kills `run.suspects` judged.
+    func written(
+        _ results: MergeCase.Results,
+        spelled spellings: [MergeSlot: String],
+        tree: [String: String],
+        localTree: [String: String],
+        run: (commit: String, suspects: SuspectReport)
+    ) throws -> Written {
         var tested: [MutantKey] = []
         var uncovered: [MutantKey] = []
         var chosen: [String] = []
         for slot in MergeSlot.allCases {
-            let spelling = slot.resultSpelling(after: input.tree[slot])
+            let spelling = spellings[slot] ?? slot.path
             switch results.commands[slot] {
             case nil:
                 break
@@ -148,10 +174,11 @@ extension MergeBase {
             record: MutationMapper.run(
                 drawn,
                 ordinal: 0,
-                resultsFile: Self.resultsFile,
-                git: SnapshotHarness.git(commit: Self.runCommit),
-                suspects: Self.suspects
+                resultsFile: Self.resultsFile(at: run.commit),
+                git: SnapshotHarness.git(commit: run.commit),
+                suspects: run.suspects
             ),
+            suspects: run.suspects,
             fresh: fresh,
             model: MergeModel.RunResults(chosen: chosen, fresh: fresh.map(\.path), complete: complete, tree: tree)
         )

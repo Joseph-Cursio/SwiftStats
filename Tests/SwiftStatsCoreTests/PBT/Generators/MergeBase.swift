@@ -58,9 +58,12 @@ struct MergeBase: Sendable {
         try built.get()
     }
 
-    /// `report` as a base at the fixture's `main`.
-    static func base(_ report: MutationReport) -> MutationBase {
-        MutationBase(revision: "main", commit: commit, report: report, options: [])
+    /// `report` as the base snapshot at `commit`, the revision naming it
+    /// `main` for the fixture's and the commit's first ten hex digits
+    /// otherwise (as a later `--since` run in a chain names its base).
+    static func base(_ report: MutationReport, at snapshot: String) -> MutationBase {
+        let revision = snapshot == commit ? "main" : MutationBase.short(snapshot)
+        return MutationBase(revision: revision, commit: snapshot, report: report, options: [])
     }
 
     /// `mutant` with no file hash.

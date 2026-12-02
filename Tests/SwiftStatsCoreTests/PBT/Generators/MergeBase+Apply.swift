@@ -181,17 +181,39 @@ extension MergeBase {
             apply(slot, of: input, to: &inputs)
         }
         let held = MappingHarness.rebuilt(report, complete: true, files: inputs.files, mutants: inputs.rows)
-        let selection = inputs.selection.sorted()
-        let local = Self.localPath(of: input, in: inputs.tree)
-        var localTree = inputs.tree
+        return try assembled(
+            Self.base(held, at: Self.commit),
+            input: input,
+            tree: inputs.tree,
+            selection: inputs.selection
+        ) { results, tree, localTree in
+            try self.written(results, of: input, tree: tree, localTree: localTree)
+        }
+    }
+
+    /// The run of `input` over the base snapshot `snapshot`, the new tree
+    /// being `tree` and the selection `selection` (in path order): the
+    /// locality path `input` picks in `tree`, the run's results file, when
+    /// it wrote one, as `write` writes it over the new tree and over the
+    /// tree with that path edited again, and what the model says of each
+    /// path; throws when the results file doesn't read.
+    func assembled(
+        _ snapshot: MutationBase,
+        input: MergeCase,
+        tree: [String: String],
+        selection: [String],
+        write: (MergeCase.Results, [String: String], [String: String]) throws -> Written
+    ) throws -> Run {
+        let held = snapshot.report
+        let sorted = selection.sorted()
+        let local = Self.localPath(of: input, in: tree)
+        var localTree = tree
         if let local {
             localTree[local.spelling] = Self.localHash
         }
-        let written = try input.results.map { results in
-            try self.written(results, of: input, tree: inputs.tree, localTree: localTree)
-        }
-        let copyTree = written == nil ? inputs.tree : [:]
-        let changes = MutationChanges(selection: selection, tree: copyTree)
+        let written = try input.results.map { results in try write(results, tree, localTree) }
+        let copyTree = written == nil ? tree : [:]
+        let changes = MutationChanges(selection: sorted, tree: copyTree)
         let states = MergeModel.states(
             files: held.files,
             rows: held.mutants,
@@ -200,22 +222,22 @@ extension MergeBase {
             results: written?.model
         )
         return Run(
-            base: Self.base(held),
-            reordered: Self.base(Self.reordering(held, by: input.rowKeys)),
+            base: snapshot,
+            reordered: Self.base(Self.reordering(held, by: input.rowKeys), at: snapshot.commit),
             changes: changes,
             reorderedChanges: MutationChanges(
-                selection: MergeCase.ordered(inputs.selection, by: input.selectionKeys),
+                selection: MergeCase.ordered(selection, by: input.selectionKeys),
                 tree: copyTree
             ),
-            localChanges: MutationChanges(selection: selection, tree: written == nil ? localTree : [:]),
+            localChanges: MutationChanges(selection: sorted, tree: written == nil ? localTree : [:]),
             localPath: local?.normal,
             states: states,
             localStates: local.map { Self.editing(states, at: $0.normal) } ?? states,
-            tree: inputs.tree,
+            tree: tree,
             results: written?.results,
             localResults: written?.localResults,
             record: written?.record,
-            suspects: written == nil ? .unjudged : Self.suspects,
+            suspects: written?.suspects ?? .unjudged,
             fresh: written?.fresh ?? [],
             runResults: written?.model
         )
