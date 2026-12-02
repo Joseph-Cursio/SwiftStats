@@ -3,14 +3,17 @@
 //  SwiftStatsCoreTests
 //
 //  M1's postconditions (test design §5.2), each a check the property, its
-//  examples and the planted-defect meta-tests share: every path's entry is
-//  the model's (outcome); every path of the base's tree and the new tree
-//  has one entry, and the rows kept are exactly the base rows of carried
-//  paths and of paths in neither tree (conservation); the results are
-//  complete exactly when no path is unresolved (the biconditional); the
+//  examples and the planted-defect meta-tests share, over runs that wrote
+//  a results file and runs that didn't: every path's entry is the model's
+//  (outcome); every path of the base's tree and the new tree has one
+//  entry, and the rows are exactly the base rows of carried paths and of
+//  paths in neither tree, marked carried, and the run's fresh ones
+//  (conservation); the results are complete exactly when the run's are
+//  (or it wrote none) and no path is unresolved (the biconditional); the
 //  runs are the base's that a kept row or a carried entry names, numbered
-//  from 0, naming the base, and every row, entry and suspect test names
-//  its run by the new number (referential integrity); one more edit
+//  from 0, naming the base, then the run's own, naming none, and every
+//  row, entry and suspect test names its run by the new number
+//  (referential integrity); one more edit
 //  changes only the edited path's disposition (locality); and reordering
 //  the base's rows and the selection changes nothing, the files in NFC
 //  order (stated order). Each returns whether its law held and records an
@@ -29,7 +32,12 @@ extension MutationMergePBT {
 
     /// A row as conservation compares it: its key, its path in NFC.
     static func identity(of mutant: Mutant) -> String {
-        "\(MergeModel.normal(mutant.path)):\(mutant.line):\(mutant.column)#\(mutant.occurrence) \(mutant.operatorID)"
+        identity(of: mutant.key)
+    }
+
+    /// A key as conservation compares it, its path in NFC.
+    static func identity(of key: MutantKey) -> String {
+        "\(MergeModel.normal(key.path)):\(key.line):\(key.column)#\(key.occurrence) \(key.operatorID)"
     }
 
     /// Outcome: each path of `states` that has an entry has exactly the
@@ -62,10 +70,12 @@ extension MutationMergePBT {
     /// (its files neither listed deleted nor without a hash) and new tree
     /// (its Swift files), in NFC; its rows are exactly the base's rows of
     /// the paths the model keeps rows for (carried, or in neither tree),
-    /// each marked carried.
+    /// each marked carried, and one row for each of the run's fresh keys,
+    /// not marked carried (so no base row of a retested, unlisted,
+    /// unresolved or deleted path survives).
     static func checkConservation(_ run: MergeBase.Run, report: MutationReport) -> Bool {
         let listed = run.base.report.files.filter { $0.disposition != .deleted && $0.sha256 != nil }.map(\.path)
-        let swift = run.changes.tree.keys.filter { $0.hasSuffix(MergeModel.swiftSuffix) }
+        let swift = run.tree.keys.filter { $0.hasSuffix(MergeModel.swiftSuffix) }
         let paths = Set((listed + swift).map(MergeModel.normal))
         let entries = report.files.map { MergeModel.normal($0.path) }
         let onceEach = entries.count == Set(entries).count && Set(entries) == paths
@@ -76,48 +86,54 @@ extension MutationMergePBT {
         let kept = run.base.report.mutants.filter { mutant in
             run.states[MergeModel.normal(mutant.path)].map(MergeModel.keepsRows) ?? false
         }
-        let expected = kept.map(identity).sorted()
-        let actual = report.mutants.map(identity).sorted()
+        let expected = (kept.map { "carried \(identity(of: $0))" } + run.fresh.map { "fresh \(identity(of: $0))" })
+            .sorted()
+        let actual = report.mutants.map { "\($0.carried ? "carried" : "fresh") \(identity(of: $0))" }.sorted()
         #expect(
             actual == expected,
-            "conservation: rows \(actual.map(PBTTrace.ascii)), kept \(expected.map(PBTTrace.ascii))"
+            "conservation: rows \(actual.map(PBTTrace.ascii)), kept and fresh \(expected.map(PBTTrace.ascii))"
         )
-        let carried = report.mutants.allSatisfy(\.carried)
-        #expect(carried, "conservation: a kept row isn't marked carried")
-        return onceEach && actual == expected && carried
+        return onceEach && actual == expected
     }
 
-    /// The biconditional: `report` is complete exactly when no path of
-    /// `states` is unresolved (the run wrote no results file). It restates
-    /// the merge's own expression, so it pins that expression as a
-    /// regression, not as an independent oracle.
-    static func checkComplete(_ states: [String: MergeModel.PathState], report: MutationReport) -> Bool {
-        let expected = MergeModel.isComplete(states.values, results: nil)
+    /// The biconditional: `report` is complete exactly when the run's
+    /// `results` are (or it wrote none, nil) and no path of `states` is
+    /// unresolved. It restates the merge's own expression, so it pins that
+    /// expression as a regression, not as an independent oracle.
+    static func checkComplete(
+        _ states: [String: MergeModel.PathState],
+        results: MergeModel.RunResults?,
+        report: MutationReport
+    ) -> Bool {
+        let expected = MergeModel.isComplete(states.values, results: results)
         #expect(report.complete == expected, "biconditional: complete is \(report.complete), the model \(expected)")
         return report.complete == expected
     }
 
-    /// Referential integrity, for a run that wrote no results file (so it
-    /// adds no run): `report`'s runs are numbered `0..<runs.count`, each a
-    /// copy of a run of `run`'s base renumbered and naming the base it came
-    /// from (`MutationRunRecord.renumbered`), copied exactly when a kept row
-    /// or a carried entry names it (the runs the mutants refer to,
-    /// `MutationReport.runs`); each kept row and each entry with a run
-    /// names, by its new number, the run its base row or entry named; and
-    /// the suspect tests are the base's of the runs copied, renumbered with
-    /// them (design v1 §5.1's ReferentialIntegrity).
+    /// Referential integrity: `report`'s runs are numbered
+    /// `0..<runs.count`: first copies of runs of `run`'s base, each
+    /// renumbered and naming the base it came from
+    /// (`MutationRunRecord.renumbered`), copied exactly when a kept row or
+    /// a carried entry names it (the runs the mutants refer to,
+    /// `MutationReport.runs`), then, when the run wrote a results file, its
+    /// own record, numbered next and naming no base; and every row, entry
+    /// and suspect test names its run by the new number (`namesRuns`)
+    /// (design v1 §5.1's ReferentialIntegrity).
     static func checkReferences(_ run: MergeBase.Run, report: MutationReport) -> Bool {
         let base = run.base.report
         let numbered = report.runs.map(\.ordinal) == Array(0..<report.runs.count)
         #expect(numbered, "references: runs numbered \(report.runs.map(\.ordinal))")
+        let copies = run.record == nil ? report.runs : Array(report.runs.dropLast())
+        let ordinal = copies.count
+        let own = run.record.map { report.runs.last == $0.renumbered(ordinal, carriedFrom: nil) } ?? true
+        #expect(own, "references: the last run isn't the run's own, numbered \(ordinal) and naming no base")
         var origin: [Int: Int] = [:]
-        for copy in report.runs {
+        for copy in copies {
             let source = base.runs.first { $0.renumbered(copy.ordinal, carriedFrom: run.base.source) == copy }
             origin[copy.ordinal] = source?.ordinal
         }
-        let copied = origin.count == report.runs.count && Set(origin.values).count == origin.count
-        let ordinals = report.runs.map(\.ordinal)
-        #expect(copied, "references: runs \(ordinals) aren't each a base run carried from the base")
+        let copied = origin.count == copies.count && Set(origin.values).count == origin.count
+        #expect(copied, "references: runs \(copies.map(\.ordinal)) aren't each a base run carried from the base")
         let carried = base.files.filter { file in
             run.states[MergeModel.normal(file.path)].flatMap(MergeModel.entry)?.disposition == .carried
         }
@@ -125,33 +141,74 @@ extension MutationMergePBT {
         let named = Set(kept.map(\.run) + carried.compactMap(\.run))
         let copiedRuns = Set(origin.values)
         #expect(copiedRuns == named, "references: runs copied \(copiedRuns.sorted()), named \(named.sorted())")
+        let renumbered = namesRuns(run, report: report, origin: origin, ordinal: ordinal)
+        return numbered && own && copied && copiedRuns == named && renumbered
+    }
+
+    /// Whether every row, entry and suspect test of `report` names its run
+    /// by the new number, `origin` mapping each copied run's new number to
+    /// its base number and `ordinal` being the run's own: a kept row and a
+    /// carried entry name the copy of the run their base row or entry
+    /// named, a fresh row and a retested entry the run's own, and any other
+    /// entry none (the run that tested it, `MutationFile.run`); the
+    /// suspect tests are the base's of the runs copied, renumbered with
+    /// them, then those of the report that judged the run's kills, numbered
+    /// as the run is.
+    static func namesRuns(
+        _ run: MergeBase.Run,
+        report: MutationReport,
+        origin: [Int: Int],
+        ordinal: Int
+    ) -> Bool {
+        let base = run.base.report
+        let isOwn = { (number: Int) in run.record != nil && number == ordinal }
         let rows = Dictionary(base.mutants.map { (identity(of: $0), $0.run) }) { first, _ in first }
-        let rowsNamed = report.mutants.allSatisfy { origin[$0.run] == rows[identity(of: $0)] }
-        #expect(rowsNamed, "references: a kept row names another run than its base row's")
+        let rowsNamed = report.mutants.allSatisfy { mutant in
+            mutant.carried ? origin[mutant.run] == rows[identity(of: mutant)] : isOwn(mutant.run)
+        }
+        #expect(rowsNamed, "references: a row names another run than its base row's, or a fresh one not the run's")
         let files = Dictionary(base.files.map { (MergeModel.normal($0.path), $0.run) }) { first, _ in first }
         let filesNamed = report.files.allSatisfy { file in
-            file.run.map { origin[$0] == files[MergeModel.normal(file.path)] } ?? true
+            switch file.disposition {
+            case .tested:
+                file.run.map(isOwn) ?? false
+
+            case .carried:
+                file.run.map { origin[$0] == files[MergeModel.normal(file.path)] } ?? false
+
+            case .deleted, .unlisted, .unresolved, .untested:
+                file.run == nil
+            }
         }
-        #expect(filesNamed, "references: an entry names another run than the base's entry")
+        #expect(filesNamed, "references: an entry names another run than the one that tested it (`MutationFile.run`)")
         let renumber = Dictionary(origin.map { ($1, $0) }) { first, _ in first }
-        let suspects = base.suspectTests.compactMap { test in
-            renumber[test.run].map { run in
+        let carried = base.suspectTests.compactMap { test in
+            renumber[test.run].map { number in
                 MutationSuspectTest(
                     name: test.name,
                     file: test.file,
-                    run: run,
+                    run: number,
                     why: test.why,
                     files: test.files,
                     filesWithKills: test.filesWithKills
                 )
             }
         }
+        let own = run.record == nil ? [] : run.suspects.suspectTests.map { test in
+            MutationSuspectTest(
+                name: test.name,
+                file: test.file,
+                run: ordinal,
+                why: test.reason,
+                files: test.files,
+                filesWithKills: test.filesWithKills
+            )
+        }
+        let suspects = carried + own
         let suspectsKept = Set(report.suspectTests) == Set(suspects) && report.suspectTests.count == suspects.count
-        #expect(
-            suspectsKept,
-            "references: suspect tests \(report.suspectTests.count), the base's renumbered \(suspects.count)"
-        )
-        return numbered && copied && copiedRuns == named && rowsNamed && filesNamed && suspectsKept
+        let (count, expected) = (report.suspectTests.count, suspects.count)
+        #expect(suspectsKept, "references: suspect tests \(count), the base's renumbered and the run's \(expected)")
+        return rowsNamed && filesNamed && suspectsKept
     }
 
     /// Locality: `local`, the merge of `run` with its locality path edited

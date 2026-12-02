@@ -133,7 +133,7 @@ extension MutationMergePBT {
     func outcomeCheckDetects(_ defect: EntryDefect) throws {
         let base = try MergeBase.shared()
         let run = try base.applying(defect.input)
-        let report = Self.merged(run.base, changes: run.changes, mapper: base.mapper).report
+        let report = Self.merged(run, mapper: base.mapper).report
         let files = report.files.compactMap { file in
             Array(file.path.utf8) == Array(defect.path.utf8) ? defect.change(file) : file
         }
@@ -152,14 +152,14 @@ extension MutationMergePBT {
     func conservationCheckDetects() throws {
         let base = try MergeBase.shared()
         let listed = try base.applying(MergeCase.commands(tree: [:], held: [.caff: .heldDeleted], selected: []))
-        let report = Self.merged(listed.base, changes: listed.changes, mapper: base.mapper).report
+        let report = Self.merged(listed, mapper: base.mapper).report
         let caff = MergeSlot.caff.path
         let deleted = MutationFile(path: caff, sha256: nil, disposition: .deleted, changedTest: false, run: nil)
         PlantedDefect.expectDetected("a path the base lists deleted given an entry", sourceLocation: #_sourceLocation) {
             Self.checkConservation(listed, report: Self.replacing(report, files: report.files + [deleted]))
         }
         let run = try base.applying(Self.everyOutcome)
-        let merged = Self.merged(run.base, changes: run.changes, mapper: base.mapper).report
+        let merged = Self.merged(run, mapper: base.mapper).report
         let dropped = merged.mutants.filter { $0.path != MergeSlot.unused.path }
         PlantedDefect.expectDetected("a rows-only path's rows dropped", sourceLocation: #_sourceLocation) {
             Self.checkConservation(run, report: Self.replacing(merged, mutants: dropped))
@@ -183,7 +183,7 @@ extension MutationMergePBT {
     func referencesCheckDetects() throws {
         let base = try MergeBase.shared()
         let run = try base.applying(Self.everyOutcome)
-        let report = Self.merged(run.base, changes: run.changes, mapper: base.mapper).report
+        let report = Self.merged(run, mapper: base.mapper).report
         #expect(report.runs.isEmpty == false)
         let unnamed = report.runs.map { $0.renumbered($0.ordinal, carriedFrom: nil) }
         PlantedDefect.expectDetected("a copied run naming no base", sourceLocation: #_sourceLocation) {
@@ -194,7 +194,7 @@ extension MutationMergePBT {
             Self.checkReferences(run, report: Self.replacing(report, runs: shifted))
         }
         let edited = try base.applying(Self.everyProductionEdited)
-        let none = Self.merged(edited.base, changes: edited.changes, mapper: base.mapper).report
+        let none = Self.merged(edited, mapper: base.mapper).report
         let copied = edited.base.report.runs.map { $0.renumbered($0.ordinal, carriedFrom: edited.base.source) }
         #expect(none.runs.isEmpty && copied.isEmpty == false)
         PlantedDefect.expectDetected("a run nothing names copied", sourceLocation: #_sourceLocation) {
@@ -209,7 +209,7 @@ extension MutationMergePBT {
     func otherChecksDetect() throws {
         let base = try MergeBase.shared()
         let run = try base.applying(Self.everyOutcome)
-        let merged = Self.merged(run.base, changes: run.changes, mapper: base.mapper)
+        let merged = Self.merged(run, mapper: base.mapper)
         let report = merged.report
         PlantedDefect.expectDetected("complete despite an unresolved path", sourceLocation: #_sourceLocation) {
             let complete = Self.replacing(
@@ -219,9 +219,9 @@ extension MutationMergePBT {
                 complete: true,
                 runs: report.runs
             )
-            return Self.checkComplete(run.states, report: complete)
+            return Self.checkComplete(run.states, results: run.runResults, report: complete)
         }
-        let local = Self.merged(run.base, changes: run.localChanges, mapper: base.mapper).report
+        let local = Self.local(run, mapper: base.mapper).report
         let moved = local.files.map { file in
             MergeModel.normal(file.path) == run.localPath || file.disposition != .carried
                 ? file
@@ -231,7 +231,7 @@ extension MutationMergePBT {
             Self.checkLocality(run, merged: merged.report, local: Self.replacing(local, files: moved))
         }
         let pair = try base.applying(Self.nfcPair)
-        let paired = Self.merged(pair.base, changes: pair.changes, mapper: base.mapper)
+        let paired = Self.merged(pair, mapper: base.mapper)
         let bytes = paired.report.files.sorted { Array($0.path.utf8).lexicographicallyPrecedes(Array($1.path.utf8)) }
         #expect(bytes != paired.report.files)
         let planted = MutationMerge.Merged(report: Self.replacing(paired.report, files: bytes), notes: paired.notes)

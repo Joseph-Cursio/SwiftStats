@@ -9,8 +9,10 @@
 //  reclasses; every production path edited (nothing carried, so no run
 //  copied); and the spellings and order (`Café.swift` respelled,
 //  `Caff.swift` added before it in NFC, a case-only rename, the rows and
-//  selection reordered). The meta-tests
-//  feeding planted defects to the checks are in `MutationMergePBT+Defects`.
+//  selection reordered). The examples of runs that wrote a results file
+//  are in `MutationMergePBT+ResultExamples`; the meta-tests feeding planted
+//  defects to the checks are in `MutationMergePBT+Defects` and
+//  `+ResultDefects`.
 //
 
 @testable import SwiftStatsCore
@@ -60,7 +62,7 @@ extension MutationMergePBT {
         [
             checkOutcome(run.states, report: merged.report),
             checkConservation(run, report: merged.report),
-            checkComplete(run.states, report: merged.report),
+            checkComplete(run.states, results: run.runResults, report: merged.report),
             checkReferences(run, report: merged.report),
             checkLocality(run, merged: merged.report, local: local.report),
             checkOrder(merged, reordered: reordered)
@@ -73,9 +75,9 @@ extension MutationMergePBT {
         let base = try MergeBase.shared()
         let run = try base.applying(MergeCase.unchanged)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
-            .merged(results: nil, run: nil, suspects: .unjudged)
-        let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
-        let local = Self.merged(run.base, changes: run.localChanges, mapper: base.mapper)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
 
         #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
         #expect(merged.report.complete && merged.report.mutants.count == base.report.mutants.count)
@@ -93,9 +95,9 @@ extension MutationMergePBT {
         let base = try MergeBase.shared()
         let run = try base.applying(Self.everyOutcome)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
-            .merged(results: nil, run: nil, suspects: .unjudged)
-        let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
-        let local = Self.merged(run.base, changes: run.localChanges, mapper: base.mapper)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
 
         #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
         let labels = MergeGen.labels(of: Self.everyOutcome, in: run)
@@ -113,9 +115,9 @@ extension MutationMergePBT {
         let base = try MergeBase.shared()
         let run = try base.applying(Self.everyProductionEdited)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
-            .merged(results: nil, run: nil, suspects: .unjudged)
-        let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
-        let local = Self.merged(run.base, changes: run.localChanges, mapper: base.mapper)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
 
         #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
         #expect(merged.report.runs.isEmpty && merged.report.mutants.isEmpty)
@@ -130,9 +132,9 @@ extension MutationMergePBT {
         let base = try MergeBase.shared()
         let run = try base.applying(Self.spellings)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
-            .merged(results: nil, run: nil, suspects: .unjudged)
-        let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
-        let local = Self.merged(run.base, changes: run.localChanges, mapper: base.mapper)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
 
         #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
         let paths = merged.report.files.map { Array($0.path.utf8) }
