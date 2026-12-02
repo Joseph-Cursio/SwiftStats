@@ -20,6 +20,10 @@ struct CarryGenTests {
     static let heldC = CarryEffect(rank: 1, key: "c", words: "spans other lines now")
     /// An effect of the third check, on key `a`.
     static let addedA = CarryEffect(rank: 2, key: "a", words: "has no coverage")
+    /// An effect of the second check, on key `b`'s second field.
+    static let movedB = CarryEffect(rank: 1, key: "b", words: "spans other lines or columns now", field: 1)
+    /// An effect of the second check, on key `b`'s first field.
+    static let refiledB = CarryEffect(rank: 1, key: "b", words: "is in another file now", field: 0)
 
     @Test("picks read as a Lehmer code name distinct indices in drawn order, stopping when the catalogue runs out")
     func lehmerCode() {
@@ -71,10 +75,15 @@ struct CarryGenTests {
         #expect(visited.allSatisfy { Set($0).count == $0.count })
     }
 
-    @Test("the first effect is the least rank, then the least key, and a reason names it by its words and its key")
+    @Test("""
+        the first effect is the least rank, then the least key, then the least field, and a reason names it by its \
+        words and its key
+        """)
     func firstEffect() {
         #expect(CarryEffect.earliest(among: [Self.addedA, Self.heldC, Self.heldB]) == Self.heldB)
         #expect(CarryEffect.earliest(among: [Self.heldB, Self.state]) == Self.state)
+        #expect(CarryEffect.earliest(among: [Self.movedB, Self.heldC, Self.refiledB]) == Self.refiledB)
+        #expect(CarryEffect.earliest(among: [Self.heldC, Self.movedB]) == Self.movedB)
         #expect(CarryEffect.earliest(among: []) == nil)
         #expect(Self.heldB.isNamed(by: "`b` names no record now"))
         #expect(Self.heldB.isNamed(by: "`bb` names no record now") == false)
