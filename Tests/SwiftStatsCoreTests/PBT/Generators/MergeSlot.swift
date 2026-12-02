@@ -11,7 +11,8 @@
 //  NFC order can be told from byte order), a test file, a Swift file in no
 //  target's folder, a build product, and a file that isn't Swift. Each path
 //  lists the commands whose preconditions it meets: what can happen to it
-//  in the new tree, and what the base can hold of it.
+//  in the new tree, what the base can hold of it, and what a run that
+//  wrote a results file can record of it.
 //
 
 /// A path M1's commands act on.
@@ -78,6 +79,12 @@ enum MergeSlot: String, CaseIterable, Sendable {
         /// The base lists the path it otherwise lacks as deleted, with no
         /// hash.
         case heldDeleted
+        /// The base held the test or other path untested, as it does, but
+        /// with one row of its hash. A full run leaves no row there, yet
+        /// the header carries an unchanged path's rows whatever its class,
+        /// so a run choosing the path shows whether choosing retests only
+        /// production paths.
+        case heldRows
         /// The base held the production path unlisted, with no rows.
         case heldUnlisted
         /// The path moved between production and the other classes since
@@ -86,6 +93,18 @@ enum MergeSlot: String, CaseIterable, Sendable {
         case reclass
         /// One of the path's base rows lost its file hash.
         case stripHash
+    }
+
+    /// What a run that wrote a results file can record of a path.
+    enum ResultCommand: String, CaseIterable, Sendable {
+        /// The run chose the path (its header's `since.files`) and has no
+        /// mutant in it.
+        case choose
+        /// A mutant line for one of the path's keys.
+        case retest
+        /// One of the path's keys among the header's not-covered mutants,
+        /// with no line.
+        case retestUncovered
     }
 
     /// `Café.swift` as the base spells it: `e` and a combining acute accent.
@@ -192,15 +211,21 @@ enum MergeSlot: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether the path is under a production target's folder.
+    var isProduction: Bool {
+        MergeModel.pathClass(path, targets: MappingHarness.mutationTargets) == .production
+    }
+
     /// The commands of the base whose preconditions the path meets: a Swift
     /// path the base lacks can be listed deleted; a production path with
     /// rows can lose a row's hash, be held unlisted or be reclassed; any
-    /// other base path can be reclassed. Assumed: only a production path's
-    /// row loses its hash. A path that isn't production, unchanged, held
-    /// untested, with a hashless row is one the header leaves to "any other
-    /// path" (its rows kept, as `MergeModel` reads it) while the merge
-    /// drops them (`rowsHaveHashes` reads every path); no base a full run
-    /// leaves holds rows there, and which reading is meant is open.
+    /// other base path can be reclassed or held with a row. Assumed: only a
+    /// production path's row loses its hash. A path that isn't production,
+    /// unchanged, held untested, with a hashless row is one the header
+    /// leaves to "any other path" (its rows kept, as `MergeModel` reads it)
+    /// while the merge drops them (`rowsHaveHashes` reads every path); no
+    /// base a full run leaves holds rows there, and which reading is meant
+    /// is open, so the rows `heldRows` gives such a path keep their hash.
     var heldCommands: [HeldCommand] {
         switch self {
         case .added, .addedTest, .buildProduct, .caff, .outside:
@@ -213,7 +238,38 @@ enum MergeSlot: String, CaseIterable, Sendable {
             [.stripHash, .heldUnlisted, .reclass]
 
         case .boundsTests, .manifest, .normalizeTests, .scaleTests, .signTests:
-            [.reclass]
+            [.reclass, .heldRows]
         }
+    }
+
+    /// The path as a run's results spell it when the new tree holds it
+    /// after `command`: renamed in case after a case-only rename, and
+    /// `Café.swift` always precomposed, so it matches a decomposed tree in
+    /// NFC only (as the selection spells it).
+    func resultSpelling(after command: TreeCommand?) -> String {
+        if self == .cafe {
+            return Self.precomposedCafe
+        }
+        return command == .caseRename ? caseRenamed : path
+    }
+
+    /// The commands of a run that wrote a results file whose preconditions
+    /// the path meets after the tree command `command`: none when the new
+    /// tree lacks it (deleted, held as rows only, or a path the base lacks
+    /// that isn't added) or it isn't Swift; a production path can be
+    /// retested by a mutant line or a not-covered mutant, or chosen alone;
+    /// any other Swift path can only be chosen (a `--since` run chooses
+    /// test files too, `MutationSince`). Assumed: a fresh result only on a
+    /// production path. SwiftMutator mutates production files, and its
+    /// mutants elsewhere are dropped by design; a fresh result on another
+    /// path is retested by the merge and carried or untested by
+    /// `MergeModel`'s reading of the header, which differ only in base rows
+    /// such a path never holds here, and which reading is meant is open.
+    func resultCommands(after command: TreeCommand?) -> [ResultCommand] {
+        let inTree = isHeld ? command != .delete && command != .rowsOnly : command == .add
+        guard inTree, path.hasSuffix(MergeModel.swiftSuffix) else {
+            return []
+        }
+        return isProduction ? [.retest, .retestUncovered, .choose] : [.choose]
     }
 }

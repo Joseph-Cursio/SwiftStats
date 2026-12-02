@@ -3,7 +3,8 @@ import PropertyBased
 import Testing
 
 /// The `--since` merge as a model (test design §5.2, M1), phase 25a: runs
-/// that wrote no results file. The base is the Mutation fixture's recorded
+/// that wrote no results file (`MergeGen`'s cases, their results file
+/// dropped). The base is the Mutation fixture's recorded
 /// full run, mapped as `MutationMergeTests` maps it (`MergeBase`); a case
 /// edits, deletes, adds, renames in case and respells paths in the new
 /// tree, lists paths deleted, holds them unlisted, strips a row's hash,
@@ -20,19 +21,34 @@ import Testing
 /// and `MutationMergePBT+Defects`.
 @Suite("Mutation merge: properties", .tags(.pbt))
 struct MutationMergePBT {
-    /// The base runs of the property: 80, the fewest that meet design D14,
-    /// below design §5.2's 100 to keep PR 6 within its time (a run applies
-    /// a case and merges three times, as drawn, reordered, and with the
-    /// locality path edited, about three milliseconds in a debug build,
-    /// most of it the merges placing the carried rows again). The rarest
-    /// class the property requires, complete results, fires in 159 of
-    /// `MergeGenTests`' 1,000 cases, so 80 runs miss it with chance
-    /// `(1 - 0.159)^80`, about 9.6 × 10^-7 (79 runs: 1.1 × 10^-6); an
-    /// unchanged path moved into production fires in 328, a path in neither
-    /// tree keeping its rows in 397, an unchanged path moved out of
-    /// production with rows in 522, and each outcome a run without results
-    /// can reach, a reclass and incomplete results in 799 or more.
+    /// The base runs of the property: 80, below design §5.2's 100 to keep
+    /// PR 6 within its time (a run applies a case and merges three times,
+    /// as drawn, reordered, and with the locality path edited, about three
+    /// milliseconds in a debug build, most of it the merges placing the
+    /// carried rows again). Over 1,000 of `casesWithoutResults` from
+    /// `MergeGenTests`' seed, the rarest class the property requires, a
+    /// path in neither tree keeping its rows, fires in 168, so 80 runs miss
+    /// it with chance `(1 - 0.168)^80`, about 4.1 × 10^-7 (76 runs meet
+    /// design D14's 10^-6); complete merges fire in 309, an unchanged path
+    /// moved into production in 364, one moved out of production with rows
+    /// in 377, and each outcome a run without results can reach, a reclass
+    /// and incomplete results in 468 or more.
     static let modelRuns = 80
+
+    /// The cases of the property: `MergeGen`'s, each with its results file
+    /// dropped, so its run wrote none (step 25b's runs that wrote one come
+    /// with their postconditions).
+    static let casesWithoutResults = MergeGen.cases.map { input in
+        MergeCase(
+            tree: input.tree,
+            held: input.held,
+            selected: input.selected,
+            results: nil,
+            local: input.local,
+            rowKeys: input.rowKeys,
+            selectionKeys: input.selectionKeys
+        )
+    }
 
     /// The merge of `changes` onto `base`, through `mapper`, by a run that
     /// wrote no results file.
@@ -107,9 +123,13 @@ struct MutationMergePBT {
         let base = try MergeBase.shared()
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
-        await propertyCheck(count: PBTBudget.runs(Self.modelRuns), input: MergeGen.cases) { input in
+        await propertyCheck(count: PBTBudget.runs(Self.modelRuns), input: Self.casesWithoutResults) { input in
             PBTTrace.note(input)
-            let run = base.applying(input)
+            guard let run = try? base.applying(input) else {
+                Issue.record("the case didn't apply: \(input.testDescription)")
+                PBTTrace.firstFailure(input, latch: latch)
+                return
+            }
             MergeGen.labels(of: input, in: run).forEach(tally.fire)
             let mapper = base.mapper
             let merged = MutationMerge(base: run.base, mapper: mapper, changes: run.changes)
@@ -131,6 +151,7 @@ struct MutationMergePBT {
             }
         }
         tally.report()
-        tally.requireFired(MergeGen.required, unlessFailed: latch, sourceLocation: #_sourceLocation)
+        let required = MergeGen.required.filter { MergeGen.resultsOnly.contains($0) == false }
+        tally.requireFired(required, unlessFailed: latch, sourceLocation: #_sourceLocation)
     }
 }

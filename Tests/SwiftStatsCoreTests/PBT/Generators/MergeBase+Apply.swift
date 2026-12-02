@@ -7,8 +7,10 @@
 //  selection as its tree commands and selection make them, the same base
 //  with its rows reordered and the selection reordered by the case's keys,
 //  the new tree with the locality check's path edited again, and what the
-//  model says of each path in both trees. A run that wrote no results file
-//  (step 25a): the new tree is the copy's own hashes.
+//  model says of each path in both trees. The new tree is the copy's own
+//  hashes when the run wrote no results file, and otherwise its results
+//  file's header's (`MergeBase+Results`), the copy's tree then empty, as
+//  `MutationChanges` holds it.
 //
 
 import Foundation
@@ -34,6 +36,20 @@ extension MergeBase {
         let states: [String: MergeModel.PathState]
         /// The same, with `localPath` edited again.
         let localStates: [String: MergeModel.PathState]
+        /// The new tree, whichever input holds it.
+        let tree: [String: String]
+        /// The run's results file, read; nil when it wrote none.
+        let results: MutationResults?
+        /// The same with `localPath` edited again in its tree.
+        let localResults: MutationResults?
+        /// The run's record; nil when it wrote no results file.
+        let record: MutationRunRecord?
+        /// The report that judged its kills.
+        let suspects: SuspectReport
+        /// The keys of its mutants, tested or not covered.
+        let fresh: [MutantKey]
+        /// What the model knows of its results; nil when it wrote none.
+        let runResults: MergeModel.RunResults?
     }
 
     /// The base's files and rows, the new tree and the selection, as a
@@ -122,7 +138,8 @@ extension MergeBase {
     /// other held tested by `template`'s run with one row, a copy of
     /// `template` moved to it with its hash (as a base that tested it
     /// would hold it, so the rows an unchanged path moved out of production
-    /// must lose are there to lose); one row's hash stripped.
+    /// must lose are there to lose); held untested with that one row; one
+    /// row's hash stripped.
     private static func held(
         _ file: MutationFile,
         rows: [Mutant],
@@ -146,13 +163,19 @@ extension MergeBase {
             }
             return (MutationFile(path: path, sha256: hash, disposition: .untested, changedTest: false, run: nil), rows)
 
+        case .heldRows:
+            let moved = template.map { copy($0, path: path, fileSHA256: hash) }
+            let entry = MutationFile(path: path, sha256: hash, disposition: .untested, changedTest: false, run: nil)
+            return (entry, [moved].compactMap(\.self))
+
         case .stripHash:
             return (file, rows.enumerated().map { index, row in index == 0 ? hashless(row) : row })
         }
     }
 
-    /// `input` applied to the base.
-    func applying(_ input: MergeCase) -> Run {
+    /// `input` applied to the base; throws when its results file doesn't
+    /// read.
+    func applying(_ input: MergeCase) throws -> Run {
         var inputs = Inputs()
         for slot in MergeSlot.allCases {
             apply(slot, of: input, to: &inputs)
@@ -164,13 +187,17 @@ extension MergeBase {
         if let local {
             localTree[local.spelling] = Self.localHash
         }
-        let changes = MutationChanges(selection: selection, tree: inputs.tree)
+        let written = try input.results.map { results in
+            try self.written(results, of: input, tree: inputs.tree, localTree: localTree)
+        }
+        let copyTree = written == nil ? inputs.tree : [:]
+        let changes = MutationChanges(selection: selection, tree: copyTree)
         let states = MergeModel.states(
             files: held.files,
             rows: held.mutants,
             changes: changes,
             targets: MappingHarness.mutationTargets,
-            results: nil
+            results: written?.model
         )
         return Run(
             base: Self.base(held),
@@ -178,12 +205,19 @@ extension MergeBase {
             changes: changes,
             reorderedChanges: MutationChanges(
                 selection: MergeCase.ordered(inputs.selection, by: input.selectionKeys),
-                tree: inputs.tree
+                tree: copyTree
             ),
-            localChanges: MutationChanges(selection: selection, tree: localTree),
+            localChanges: MutationChanges(selection: selection, tree: written == nil ? localTree : [:]),
             localPath: local?.normal,
             states: states,
-            localStates: local.map { Self.editing(states, at: $0.normal) } ?? states
+            localStates: local.map { Self.editing(states, at: $0.normal) } ?? states,
+            tree: inputs.tree,
+            results: written?.results,
+            localResults: written?.localResults,
+            record: written?.record,
+            suspects: written == nil ? .unjudged : Self.suspects,
+            fresh: written?.fresh ?? [],
+            runResults: written?.model
         )
     }
 
@@ -191,8 +225,7 @@ extension MergeBase {
     private func apply(_ slot: MergeSlot, of input: MergeCase, to inputs: inout Inputs) {
         let command = input.tree[slot]
         if input.selected.contains(slot) {
-            let spelled = command == .caseRename ? slot.caseRenamed : slot.path
-            inputs.selection.append(slot == .cafe ? MergeSlot.precomposedCafe : spelled)
+            inputs.selection.append(slot.resultSpelling(after: command))
         }
         guard let file = file(of: slot), let hash = file.sha256 else {
             applyFresh(slot, of: input, to: &inputs)

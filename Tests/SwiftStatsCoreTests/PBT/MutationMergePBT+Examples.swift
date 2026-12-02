@@ -43,6 +43,7 @@ extension MutationMergePBT {
         tree: [.cafe: .respell, .caff: .add, .signs: .caseRename],
         held: [:],
         selected: [.cafe, .caff, .normalizeTests, .signs],
+        results: nil,
         local: MergeGen.largestPick,
         rowKeys: Array((0..<MergeGen.rowKeyCount).reversed()),
         selectionKeys: Array((0..<MergeSlot.allCases.count).reversed())
@@ -70,7 +71,7 @@ extension MutationMergePBT {
     @Test("with no command every production path is carried with its rows, the others untested, and complete")
     func noCommand() throws {
         let base = try MergeBase.shared()
-        let run = base.applying(MergeCase.unchanged)
+        let run = try base.applying(MergeCase.unchanged)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
             .merged(results: nil, run: nil, suspects: .unjudged)
         let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
@@ -90,7 +91,7 @@ extension MutationMergePBT {
         """)
     func everyOutcomeWithoutResults() throws {
         let base = try MergeBase.shared()
-        let run = base.applying(Self.everyOutcome)
+        let run = try base.applying(Self.everyOutcome)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
             .merged(results: nil, run: nil, suspects: .unjudged)
         let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
@@ -98,7 +99,8 @@ extension MutationMergePBT {
 
         #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
         let labels = MergeGen.labels(of: Self.everyOutcome, in: run)
-        #expect(MergeGen.required.allSatisfy { labels.contains($0) || $0 == MergeGen.complete })
+        let reachable = MergeGen.required.filter { MergeGen.resultsOnly.contains($0) == false }
+        #expect(reachable.allSatisfy { labels.contains($0) || $0 == MergeGen.completeWithout })
         #expect(labels.contains(MergeGen.staysUnlisted) && labels.contains(MergeGen.hashless))
         #expect(merged.report.complete == false)
         #expect(merged.report.mutants.contains { $0.path == MergeSlot.unused.path })
@@ -109,7 +111,7 @@ extension MutationMergePBT {
     @Test("with every production path edited nothing is carried, so the merge copies no run of the base")
     func nothingCarried() throws {
         let base = try MergeBase.shared()
-        let run = base.applying(Self.everyProductionEdited)
+        let run = try base.applying(Self.everyProductionEdited)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
             .merged(results: nil, run: nil, suspects: .unjudged)
         let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)
@@ -126,7 +128,7 @@ extension MutationMergePBT {
         """)
     func spellingsAndOrder() throws {
         let base = try MergeBase.shared()
-        let run = base.applying(Self.spellings)
+        let run = try base.applying(Self.spellings)
         let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
             .merged(results: nil, run: nil, suspects: .unjudged)
         let reordered = Self.merged(run.reordered, changes: run.reorderedChanges, mapper: base.mapper)

@@ -32,8 +32,13 @@
 //
 //  One reading is the model's own, as the header leaves it open: "a
 //  production path SwiftMutator chose, or one the run has a mutant in" is
-//  read as production in both halves (SwiftMutator mutates no test file).
-//  Step 25a draws no results file, so neither half arises yet. Another:
+//  read as production in both halves, so a path that isn't production is
+//  never retested; the merge retests any path the run has a mutant in. The
+//  two differ only in a path that isn't production, has a fresh result
+//  and base rows the model would carry; the generator draws fresh results
+//  on production paths only (SwiftMutator mutates production files; its
+//  mutants elsewhere are dropped by design, `MergeSlot.resultCommands`),
+//  so the readings agree on every drawn case. Another:
 //  "one with a base row of no file hash" is read as a production path, as
 //  the sentence it ends begins, so an unchanged path that isn't production
 //  and that the base held untested keeps its rows, hashless or not; the
@@ -118,15 +123,17 @@ enum MergeModel {
         let ranWithResults: Bool
     }
 
-    /// What a run that wrote a results file chose, has mutants in, and
-    /// whether its results are complete.
+    /// What a run that wrote a results file chose, has mutants in, whether
+    /// its results are complete, and its header's tree.
     struct RunResults: Hashable, Sendable {
         /// The paths it chose.
         let chosen: [String]
-        /// The paths it has a mutant in.
+        /// The paths it has a mutant in, tested or not covered.
         let fresh: [String]
         /// Whether its results are complete.
         let complete: Bool
+        /// Its last header's tree: the new tree.
+        let tree: [String: String]
     }
 
     /// What the merged tree says of a path that has an entry.
@@ -272,10 +279,11 @@ enum MergeModel {
     }
 
     /// What the model knows of each path, by NFC spelling, when the base
-    /// lists `files` and holds `rows`, `changes` holds the new tree (its
-    /// Swift files only count) and SwiftMutator's selection, the package's
-    /// targets are `targets`, and the run left `results` (nil when it
-    /// wrote no results file). Assumed: no two of the base's entries, and
+    /// lists `files` and holds `rows`, `changes` holds SwiftMutator's
+    /// selection, the package's targets are `targets`, and the run left
+    /// `results` (nil when it wrote no results file). The new tree is the
+    /// results' header's, or `changes`' when there are none (its Swift
+    /// files only count). Assumed: no two of the base's entries, and
     /// no two of the tree's, are one path in NFC (the generator draws none;
     /// a tree can't hold both, its keys being `String`s, design §0 B12).
     static func states(
@@ -286,7 +294,7 @@ enum MergeModel {
         results: RunResults?
     ) -> [String: PathState] {
         let listed = Dictionary(files.map { (normal($0.path), $0) }) { first, _ in first }
-        let swift = changes.tree.filter { $0.key.hasSuffix(swiftSuffix) }
+        let swift = (results?.tree ?? changes.tree).filter { $0.key.hasSuffix(swiftSuffix) }
         let entries = swift.map { path, hash in (normal(path), Current(spelling: path, sha256: hash)) }
         let current = Dictionary(entries) { first, _ in first }
         let held = Dictionary(grouping: rows) { normal($0.path) }

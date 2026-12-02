@@ -4,7 +4,8 @@ import Testing
 
 /// What M1 draws (test design §5.2, D14): the base as the commands expect
 /// it, each command changing the merge's inputs as its precondition says,
-/// the locality edit and the reordering keeping what the model sees, and,
+/// a drawn results file reading back as drawn, the locality edit and the
+/// reordering keeping what the model sees, and,
 /// from a fixed seed, how often a case holds each command and falls in
 /// each class the property tallies. The counts hold under this engine's
 /// generator code and this standard library; a change to either, or to
@@ -15,39 +16,54 @@ struct MergeGenTests {
     static let draws = 1_000
     /// How often each command occurs in the thousand cases.
     static let commandCounts = [
-        "add": 1_490,
-        "caseRename": 774,
-        "delete": 947,
-        "edit": 973,
-        "heldDeleted": 1_039,
-        "heldUnlisted": 504,
-        "reclass": 1_484,
-        "respell": 48,
-        "rowsOnly": 507,
-        "select": 4_781,
-        "stripHash": 515
+        "add": 560,
+        "caseRename": 281,
+        "choose": 3_052,
+        "delete": 384,
+        "edit": 338,
+        "heldDeleted": 949,
+        "heldRows": 508,
+        "heldUnlisted": 536,
+        "reclass": 1_078,
+        "respell": 20,
+        "retest": 963,
+        "retestUncovered": 999,
+        "rowsOnly": 191,
+        "select": 4_745,
+        "stripHash": 530
     ]
     /// How often each class occurs in the thousand cases.
     static let classCounts = [
         MergeGen.label(.carried): 1_000,
-        MergeGen.label(.deleted): 819,
-        MergeGen.label(.unlisted): 885,
-        MergeGen.label(.unresolved): 841,
-        MergeGen.label(.untested): 923,
-        MergeGen.rowsOnly: 397,
-        MergeGen.reclassed: 799,
-        MergeGen.movedIn: 328,
-        MergeGen.movedOut: 522,
-        MergeGen.complete: 159,
-        MergeGen.incomplete: 841,
-        MergeGen.staysUnlisted: 258,
-        MergeGen.hashless: 341,
-        MergeGen.caseRenamed: 541,
-        MergeGen.respelled: 48,
-        MergeGen.readded: 246,
-        MergeGen.changedTest: 665,
-        MergeGen.deletedTest: 530,
-        MergeGen.notSwift: 242
+        MergeGen.label(.deleted): 468,
+        MergeGen.label(.retested): 516,
+        MergeGen.label(.unlisted): 429,
+        MergeGen.label(.unresolved): 497,
+        MergeGen.label(.untested): 663,
+        MergeGen.rowsOnly: 168,
+        MergeGen.reclassed: 690,
+        MergeGen.movedIn: 225,
+        MergeGen.movedOut: 377,
+        MergeGen.completeWithout: 163,
+        MergeGen.completeWith: 165,
+        MergeGen.incomplete: 672,
+        MergeGen.retestedByLine: 444,
+        MergeGen.retestedUncovered: 455,
+        MergeGen.retestedChosen: 466,
+        MergeGen.retestedUnchanged: 516,
+        MergeGen.chosenOther: 142,
+        MergeGen.selectedWithResults: 206,
+        MergeGen.incompleteResults: 175,
+        MergeGen.withResults: 516,
+        MergeGen.withoutResults: 484,
+        MergeGen.staysUnlisted: 208,
+        MergeGen.hashless: 217,
+        MergeGen.caseRenamed: 242,
+        MergeGen.respelled: 20,
+        MergeGen.readded: 79,
+        MergeGen.changedTest: 673,
+        MergeGen.deletedTest: 217,
+        MergeGen.notSwift: 88
     ]
 
     /// The bytes of each path `tree` spells: a `String` key compares
@@ -90,31 +106,43 @@ struct MergeGenTests {
 
     @Test("""
         each command of each path changes the merge's inputs as its precondition says, a path moved out of \
-        production holds one row with its hash, a case-only rename changes only the file name's case, a \
-        respelling keeps the path in NFC, and no command gives the locality hash
+        production holds one row with its hash, a path held with rows holds one with its hash, untested, a \
+        case-only rename changes only the file name's case, a respelling keeps the path in NFC, and no command \
+        gives the locality hash
         """)
     func commands() throws {
         let base = try MergeBase.shared()
-        let plain = base.applying(MergeCase.unchanged)
+        let plain = try base.applying(MergeCase.unchanged)
         for slot in MergeSlot.allCases {
             for command in slot.treeCommands {
-                let run = base.applying(MergeCase.commands(tree: [slot: command], held: [:], selected: []))
+                let run = try base.applying(MergeCase.commands(tree: [slot: command], held: [:], selected: []))
                 let respelled = Self.spellings(run.changes.tree) != Self.spellings(plain.changes.tree)
                 #expect(run.changes != plain.changes || run.base != plain.base || respelled, "\(command) \(slot)")
                 #expect(run.changes.tree.values.contains(MergeBase.localHash) == false)
             }
             for command in slot.heldCommands {
-                let run = base.applying(MergeCase.commands(tree: [:], held: [slot: command], selected: []))
+                let run = try base.applying(MergeCase.commands(tree: [:], held: [slot: command], selected: []))
                 #expect(run.base != plain.base, "\(command) \(slot)")
                 let pathClass = MergeModel.pathClass(slot.path, targets: MappingHarness.mutationTargets)
-                if command == .reclass, pathClass != .production {
+                if command == .reclass || command == .heldRows, pathClass != .production {
                     let moved = run.base.report.mutants.filter { $0.path == slot.path }
                     let hash = base.file(of: slot)?.sha256
                     #expect(moved.count == 1 && moved.allSatisfy { $0.fileSHA256 == hash }, "\(slot)")
+                    let entry = run.base.report.files.first { $0.path == slot.path }
+                    #expect(entry?.disposition == (command == .reclass ? .tested : .untested), "\(slot)")
                 }
             }
-            let selected = base.applying(MergeCase.commands(tree: [:], held: [:], selected: [slot]))
+            let selected = try base.applying(MergeCase.commands(tree: [:], held: [:], selected: [slot]))
             #expect(selected.changes.selection.count == 1, "\(slot)")
+            let tree: [MergeSlot: MergeSlot.TreeCommand] = slot.isHeld ? [:] : [slot: .add]
+            let empty = MergeCase.Results(complete: true, commands: [:])
+            let unrecorded = try base.applying(MergeCase.commands(tree: tree, held: [:], selected: [], results: empty))
+            for command in slot.resultCommands(after: tree[slot]) {
+                let results = MergeCase.Results(complete: true, commands: [slot: command])
+                let run = try base.applying(MergeCase.commands(tree: tree, held: [:], selected: [], results: results))
+                let changed = run.results != unrecorded.results && run.runResults != unrecorded.runResults
+                #expect(changed, "\(command) \(slot)")
+            }
             #expect(slot.caseRenamed.lowercased() == slot.path.lowercased())
         }
         #expect(MergeModel.normal(MergeSlot.decomposedCafe) == MergeModel.normal(MergeSlot.precomposedCafe))
@@ -122,15 +150,15 @@ struct MergeGenTests {
     }
 
     @Test("""
-        the locality edit changes exactly the picked path's hash, and reordering the rows and the selection changes \
-        neither the model's states nor what the base and selection hold
+        the locality edit changes exactly the picked path's hash, in the results file too, and reordering the rows \
+        and the selection changes neither the model's states nor what the base and selection hold
         """)
     func localityAndOrder() throws {
         let base = try MergeBase.shared()
         var random = Xoshiro(seed: (5, 6, 7, 8))
         for _ in 0..<Self.draws / 10 {
             let input = try MergeGen.cases.run(using: &random, limit: 1)
-            let run = base.applying(input)
+            let run = try base.applying(input)
             let changed = run.states.keys.filter { run.states[$0] != run.localStates[$0] }
             #expect(changed == [run.localPath].compactMap(\.self), "\(input.testDescription)")
             #expect(run.localPath.flatMap { run.localStates[$0]?.current?.sha256 } == MergeBase.localHash)
@@ -138,7 +166,42 @@ struct MergeGenTests {
             #expect(run.reordered.report.files == run.base.report.files)
             #expect(Set(run.reorderedChanges.selection) == Set(run.changes.selection))
             #expect(run.reorderedChanges.tree == run.changes.tree)
+            if let results = run.results, let local = run.localResults {
+                let edited = Set(results.tree.keys).union(local.tree.keys).filter { results.tree[$0] != local.tree[$0] }
+                #expect(edited.map(MergeModel.normal) == [run.localPath].compactMap(\.self))
+                #expect(local.mutants.map(\.key) == results.mutants.map(\.key))
+                #expect(local.facts.since?.files.map(\.path) == results.facts.since?.files.map(\.path))
+            }
         }
+    }
+
+    @Test("""
+        a drawn results file reads back as drawn: its tree is the new tree, spelled byte for byte, its mutants are \
+        the retested keys, those retested uncovered not covered, its choice the chosen paths, and it is complete \
+        exactly when drawn so; the copy's tree is then empty
+        """)
+    func resultsFile() throws {
+        let base = try MergeBase.shared()
+        var random = Xoshiro(seed: (9, 10, 11, 12))
+        var read = 0
+        for _ in 0..<Self.draws / 10 {
+            let input = try MergeGen.cases.run(using: &random, limit: 1)
+            let run = try base.applying(input)
+            guard let results = run.results, let drawn = input.results, let model = run.runResults else {
+                #expect(run.results == nil && run.runResults == nil && run.changes.tree == run.tree)
+                continue
+            }
+            read += 1
+            #expect(Self.spellings(results.tree) == Self.spellings(run.tree) && run.changes.tree.isEmpty)
+            #expect(results.mutants.map(\.key) == run.fresh.sorted(), "\(input.testDescription)")
+            let uncovered = drawn.commands.values.count { $0 == .retestUncovered }
+            #expect(results.mutants.count { $0.verdict == .notCovered } == uncovered)
+            let chosen = results.facts.since?.files.map { Array($0.path.utf8) }
+            #expect(chosen == model.chosen.sorted().map { Array($0.utf8) })
+            #expect(results.complete == drawn.complete && model.complete == drawn.complete)
+            #expect(run.localResults?.tree.count == results.tree.count)
+        }
+        #expect(read > 0)
     }
 
     @Test("a thousand cases reach each command and each class of the merge model an exact number of times")
@@ -156,7 +219,10 @@ struct MergeGenTests {
                 commands[command.rawValue, default: 0] += 1
             }
             commands["select", default: 0] += input.selected.count
-            for label in MergeGen.labels(of: input, in: base.applying(input)) {
+            for command in input.results.map({ Array($0.commands.values) }) ?? [] {
+                commands[command.rawValue, default: 0] += 1
+            }
+            for label in MergeGen.labels(of: input, in: try base.applying(input)) {
                 counts[label, default: 0] += 1
             }
         }
