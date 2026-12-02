@@ -19,9 +19,12 @@
 //  tallies, once per chain: a second and a third run merged onto merged
 //  bases, a base holding several runs, a base run dropped or renumbered, a
 //  copied run copied again, a base suspect test dropped or renumbered, a
-//  base listing deleted paths, holding rows of a path it has no entry for,
-//  or holding unlisted paths, each outcome in a later run, and a run merged
-//  again onto its own merge, with a results file and without one.
+//  base listing deleted paths, holding rows of a path it has no entry for
+//  (and that path added back), or holding unlisted paths, each outcome in
+//  a later run, and a run merged again onto its own merge, with a results
+//  file and without one. A run's rows decision holds a production path as
+//  rows only in the first run, and adds such paths back in a later one,
+//  more often than a command's pick among all the paths would.
 //
 
 import PropertyBased
@@ -58,12 +61,29 @@ enum ChainGen {
         let results: Int
         /// Whether it sweeps, a later run only: from `sweepNone` on.
         let sweep: Int
+        /// In the first run, from `firstRowsNone` on, the production path
+        /// it holds as rows only (`rowsSlots`, by the value past it); in a
+        /// later run, from `laterRowsNone` on, whether it adds back every
+        /// path an earlier run held as rows only.
+        let rows: Int
         /// The raw pick of the locality path.
         let local: Int
         /// The keys ordering the base's rows.
         let rowKeys: [Int]
         /// The keys ordering the selection.
         let selectionKeys: [Int]
+    }
+
+    /// What the runs before a run left it: how their last tree spells
+    /// paths, the production paths the last one retested, and the paths
+    /// they held as rows only.
+    struct Earlier: Sendable {
+        /// How the previous tree spells each path it holds.
+        var spellings = MergeChain.initial
+        /// The production paths the previous run retested.
+        var retested: Set<MergeSlot> = []
+        /// The paths an earlier run held as rows only.
+        var heldAsRows: Set<MergeSlot> = []
     }
 
     /// A run's tree and base commands, and the production paths whose
@@ -134,6 +154,24 @@ enum ChainGen {
     /// second run's base one run only.
     static let sweepNone = 1
 
+    /// The values a run's rows decision takes.
+    static let rowsChoices = 32
+    /// The rows decisions meaning the first run holds no path as rows only
+    /// by that decision (a tree command may still): three in four, the
+    /// other eight each one of `rowsSlots`. Assumed: a path held as rows
+    /// only and added back later (a base keeping rows of a path the new
+    /// tree holds) needs both decisions, and a tree command reaches a
+    /// path held as rows only in about one chain in nine.
+    static let firstRowsNone = 24
+    /// The rows decisions meaning a later run adds back no path an earlier
+    /// run held as rows only: one in four, so a run adds them back three
+    /// times in four, not only when one of its commands happens to pick
+    /// such a path among all the paths.
+    static let laterRowsNone = 8
+    /// The production paths a run can hold as rows only, in `MergeSlot`'s
+    /// order.
+    static let rowsSlots = MergeSlot.allCases.filter { $0.treeCommands.contains(.rowsOnly) }
+
     /// What a chain counts when its second run merges onto a merged base.
     static let secondRun = "second run merged"
     /// What it counts when its third run does.
@@ -157,6 +195,9 @@ enum ChainGen {
     /// What it counts when a later run's base holds rows of a path it has
     /// no entry for.
     static let baseRowsOnly = "base holds rows only"
+    /// What it counts when a later run's base holds rows of a path it has
+    /// no entry for, and the new tree holds that path.
+    static let rowsAddedBack = "a path held as rows only, added back later"
     /// What it counts when a later run's base holds an unlisted path.
     static let baseUnlisted = "base holds an unlisted path"
     /// What it counts when a complete merge of a run that wrote a results
@@ -166,12 +207,12 @@ enum ChainGen {
     static let againWithout = "merged again, no results file"
 
     /// The classes the property requires to have fired: every class but a
-    /// base holding rows only and a later run's unresolved path, which
-    /// fire in about one chain in nine and one in thirty (a path held as
-    /// rows only is a first-run command, and an unresolved path ends the
-    /// chain), and which `MergeChainGenTests` counts.
+    /// later run's unresolved path, which fires in about one chain in
+    /// twelve (an unresolved path ends the chain), and which
+    /// `MergeChainGenTests` counts.
     static let required = [secondRun, thirdRun, severalRuns, runDropped, runRenumbered, copiedAgain]
-        + [suspectDropped, suspectRenumbered, baseDeleted, baseUnlisted, againWith, againWithout]
+        + [suspectDropped, suspectRenumbered, baseDeleted, baseRowsOnly, rowsAddedBack, baseUnlisted]
+        + [againWith, againWithout]
         + [MergeModel.Outcome.carried, .deleted, .retested, .unlisted, .untested].map(later)
 
     /// One run's commands.
@@ -189,15 +230,23 @@ enum ChainGen {
 
     /// One run's decisions.
     static let links = zip(
-        steps,
+        zip(steps, Gen<Int>.value(in: 0...(rowsChoices - 1))),
         Gen<Int>.value(in: 0...(resultsChoices - 1)),
         Gen<Int>.value(in: 0...(sweepChoices - 1)),
         Gen<Int>.value(in: 0...MergeGen.largestPick),
         Gen<Int>.value(in: 0...(MergeGen.rowKeyCount - 1)).array(of: MergeGen.rowKeyCount),
         Gen<Int>.value(in: 0...(MergeSlot.allCases.count - 1)).array(of: MergeSlot.allCases.count)
     )
-    .map { steps, results, sweep, local, rowKeys, selectionKeys in
-        Link(steps: steps, results: results, sweep: sweep, local: local, rowKeys: rowKeys, selectionKeys: selectionKeys)
+    .map { stepsAndRows, results, sweep, local, rowKeys, selectionKeys in
+        Link(
+            steps: stepsAndRows.0,
+            results: results,
+            sweep: sweep,
+            rows: stepsAndRows.1,
+            local: local,
+            rowKeys: rowKeys,
+            selectionKeys: selectionKeys
+        )
     }
 
     /// The chains M1 draws.
@@ -207,25 +256,33 @@ enum ChainGen {
     /// The chain of the first `runs` of `links`, each run's commands read
     /// against the tree the runs before it left.
     static func chain(_ links: [Link], runs: Int) -> MergeChain {
-        var spellings = MergeChain.initial
-        var retested: Set<MergeSlot> = []
+        var earlier = Earlier()
         var cases: [MergeCase] = []
         for (index, link) in links.prefix(runs).enumerated() {
-            let drawn = mergeCase(link, first: index == 0, spellings: spellings, retestedBefore: retested)
+            let drawn = mergeCase(link, first: index == 0, earlier: earlier)
             cases.append(drawn)
-            spellings = MergeChain.spellings(after: drawn.tree, from: spellings)
-            retested = Set((drawn.results?.commands.keys).map(Array.init) ?? []).filter(\.isProduction)
+            earlier.heldAsRows.formUnion(drawn.tree.filter { $0.value == .rowsOnly }.keys)
+            earlier.spellings = MergeChain.spellings(after: drawn.tree, from: earlier.spellings)
+            earlier.retested = Set((drawn.results?.commands.keys).map(Array.init) ?? []).filter(\.isProduction)
         }
         return MergeChain(links: cases)
     }
 
-    /// The tree and base commands `link`'s steps make of a run, the first
-    /// of its chain or not (`first`), whose previous tree spells paths as
-    /// `spellings` says: the first step on a path of each kind counts, and
-    /// a covered step changing a production path (an add, an edit, a
-    /// case-only rename) is covered, by the command its cover variant
-    /// picks.
-    static func treeSteps(_ link: Link, first: Bool, spellings: [MergeSlot: MergeChain.Spelling]) -> TreeSteps {
+    /// The tree and base commands `link` makes of a run, the first of its
+    /// chain or not (`first`), whose previous tree spells paths as
+    /// `spellings` says, an earlier run having held `heldAsRows` as rows
+    /// only: the first step on a path of each kind counts, and a covered
+    /// step changing a production path (an add, an edit, a case-only
+    /// rename) is covered, by the command its cover variant picks; then its
+    /// rows decision holds a path as rows only (the first run) or adds back
+    /// each path held so that the previous tree lacks (a later run),
+    /// uncovered, unless a step commands that path already.
+    static func treeSteps(
+        _ link: Link,
+        first: Bool,
+        spellings: [MergeSlot: MergeChain.Spelling],
+        heldAsRows: Set<MergeSlot>
+    ) -> TreeSteps {
         let slots = MergeSlot.allCases
         var drawn = TreeSteps()
         for step in link.steps where step.kind <= heldKind {
@@ -243,12 +300,22 @@ enum ChainGen {
                 drawn.covered[slot] = step.coverVariant
             }
         }
+        if first, link.rows >= firstRowsNone {
+            let slot = rowsSlots[(link.rows - firstRowsNone) % rowsSlots.count]
+            drawn.tree[slot] = drawn.tree[slot] ?? .rowsOnly
+        } else if first == false, link.rows >= laterRowsNone {
+            for slot in heldAsRows.sorted(by: { $0.path < $1.path }) where spellings[slot] == nil {
+                drawn.tree[slot] = drawn.tree[slot] ?? .add
+            }
+        }
         return drawn
     }
 
     /// The case `link` makes of a run, the first of its chain or not
-    /// (`first`), whose previous tree spells paths as `spellings` says, and
-    /// whose previous run retested the production paths `retestedBefore`:
+    /// (`first`), after the runs before it (`earlier`): its previous tree
+    /// spells paths as `spellings` says, its previous run retested the
+    /// production paths `retested`, and they held `heldAsRows` as rows
+    /// only:
     /// its tree and base commands (`treeSteps`), its selection and results
     /// file commands read after its tree commands, then each covered path
     /// and, when it sweeps, each production path of its new tree the
@@ -257,11 +324,12 @@ enum ChainGen {
     static func mergeCase(
         _ link: Link,
         first: Bool,
-        spellings: [MergeSlot: MergeChain.Spelling],
-        retestedBefore: Set<MergeSlot>
+        earlier: Earlier
     ) -> MergeCase {
         let slots = MergeSlot.allCases
-        let drawn = treeSteps(link, first: first, spellings: spellings)
+        let spellings = earlier.spellings
+        let retestedBefore = earlier.retested
+        let drawn = treeSteps(link, first: first, spellings: spellings, heldAsRows: earlier.heldAsRows)
         let tree = drawn.tree
         let covered = drawn.covered
         let after = MergeChain.spellings(after: tree, from: spellings)

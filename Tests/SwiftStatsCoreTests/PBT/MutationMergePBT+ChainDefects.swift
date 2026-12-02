@@ -7,8 +7,10 @@
 //  onto its own merge keeping a deleted entry, dropping a carried row,
 //  carrying a retested path, leaving the copied runs naming the first base
 //  or naming the first base itself, flipping whether it lists code no test
-//  ran, or changing its mode; and a later run's merge keeping a
-//  copied run's base number, or its suspect test's.
+//  ran, or changing its mode; a later run's merge keeping a copied run's
+//  base number, or its suspect test's; and a later run's merge keeping
+//  the rows of a path its base held as rows only, though the run adds
+//  that path back.
 //
 
 @testable import SwiftStatsCore
@@ -156,6 +158,24 @@ extension MutationMergePBT {
         }
         PlantedDefect.expectDetected("a suspect test keeping its run's base number", sourceLocation: #_sourceLocation) {
             Self.checkReferences(second, report: Self.replacing(report, suspectTests: suspects))
+        }
+    }
+
+    @Test("""
+        M1's conservation check detects a planted defect on a later run: the rows of a path its base held as rows \
+        only kept, though the run adds that path back
+        """)
+    func conservationCheckDetectsRowsAddedBackKept() throws {
+        let base = try MergeBase.shared()
+        let first = try base.applying(Self.rowsAddedBack.links[0])
+        let one = Self.merged(first, mapper: base.mapper).report
+        let second = try base.applying(Self.rowsAddedBack.links[1], run: 1, after: first, merged: one)
+        let two = Self.merged(second, mapper: base.mapper).report
+        let bounds = MergeModel.normal(MergeSlot.bounds.path)
+        let rows = one.mutants.filter { MergeModel.normal($0.path) == bounds }
+        #expect(Self.checkConservation(second, report: two) && rows.isEmpty == false)
+        PlantedDefect.expectDetected("the rows of a path added back kept", sourceLocation: #_sourceLocation) {
+            Self.checkConservation(second, report: Self.replacing(two, mutants: two.mutants + rows))
         }
     }
 }

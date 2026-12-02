@@ -6,7 +6,8 @@
 //  25c, D14), read from the run applied and the report its merge left:
 //  for a later run, which run of the chain it is, what its base (the
 //  previous merge's report) holds (several runs, a deleted path, rows of a
-//  path it has no entry for, an unlisted path), what the merge did with
+//  path it has no entry for, which the new tree may hold again, an
+//  unlisted path), what the merge did with
 //  the base's runs and suspect tests (dropped, renumbered, a copied run
 //  copied again) and the model's outcomes; and for any run whose merge is
 //  complete, that it is merged again, with a results file or without one.
@@ -35,6 +36,8 @@ extension ChainGen {
         let held = Dictionary(base.runs.map { ($0.commit, $0) }) { first, _ in first }
         let kept = Dictionary(merged.suspectTests.map { ($0.name, $0.run) }) { first, _ in first }
         let entries = Set(base.files.map { MergeModel.normal($0.path) })
+        let rowsOnly = Set(base.mutants.map { MergeModel.normal($0.path) }).subtracting(entries)
+        let tree = Set(run.tree.keys.map(MergeModel.normal))
         let outcomes = Set(run.states.values.compactMap(MergeModel.outcome))
         let classes = [
             (index == 1, secondRun),
@@ -46,7 +49,8 @@ extension ChainGen {
             (base.suspectTests.contains { kept[$0.name] == nil }, suspectDropped),
             (base.suspectTests.contains { test in kept[test.name].map { $0 != test.run } ?? false }, suspectRenumbered),
             (base.files.contains { $0.disposition == .deleted }, baseDeleted),
-            (base.mutants.contains { entries.contains(MergeModel.normal($0.path)) == false }, baseRowsOnly),
+            (rowsOnly.isEmpty == false, baseRowsOnly),
+            (rowsOnly.contains(where: tree.contains), rowsAddedBack),
             (base.files.contains { $0.disposition == .unlisted }, baseUnlisted)
         ]
         return classes.filter(\.0).map(\.1)

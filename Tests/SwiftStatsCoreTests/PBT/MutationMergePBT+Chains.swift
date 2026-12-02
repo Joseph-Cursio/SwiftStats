@@ -25,13 +25,14 @@ extension MutationMergePBT {
     /// and again onto its own merge, about eleven milliseconds a chain in a
     /// debug build). The rarest class the property requires, a later run
     /// copying a base run under another number (and so renumbering its
-    /// suspect test), fires in 247 of `MergeChainGenTests`' 1,000 chains,
-    /// so 50 runs miss it with chance `(1 - 0.247)^50`, about 6.9 × 10^-7
-    /// (25 would miss it with chance 8.3 × 10^-4, and 49 runs meet D14's
-    /// 10^-6); a base holding an unlisted path fires in 291, a copied run
-    /// copied again in 324, a later run's unlisted path in 453, a base
-    /// listing a deleted path in 472, a later run's untested path in 473
-    /// and every other required class in 514 or more.
+    /// suspect test), fires in 255 of `MergeChainGenTests`' 1,000 chains,
+    /// so 50 runs miss it with chance `(1 - 0.255)^50`, about 4 × 10^-7
+    /// (25 would miss it with chance 6.3 × 10^-4); a path held as rows only
+    /// and added back later fires in 263 (2.4 × 10^-7), a base holding rows
+    /// only in 300, a copied run copied again in 303, a base holding an
+    /// unlisted path in 312, a later run's unlisted path in 468, a later
+    /// run's untested path in 492, a base listing a deleted path in 493 and
+    /// every other required class in 514 or more.
     static let chainRuns = 50
 
     /// Idempotence: `again`, the merge of a run whose merge left `merged`
@@ -141,7 +142,8 @@ extension MutationMergePBT {
     /// drawn commands each (besides the paths a run covers or sweeps,
     /// `ChainGen`); a chain's first run draws the commands of phases 25a and
     /// 25b, and later runs no base command (the base is the previous
-    /// merge's report) and no rows-only command;
+    /// merge's report) and no rows-only command (a path the first run held
+    /// as rows only can be added back);
     /// each run tests its own commit and names its own suspect test; a
     /// fresh result on a production path of the new tree only (as
     /// `MergeSlot` assumes; `mergeFollowsTheModel` also draws one on a path
@@ -173,6 +175,9 @@ extension MutationMergePBT {
     /// detected in 20 of 20. The review's checks run per run here too: the
     /// results dated by the base, a carried row keeping its base anchor and
     /// a deleted entry keeping its hash are each detected in 5 of 5 runs.
+    /// The SwiftMutator review's: the rows of a path the base held as rows
+    /// only kept though the new tree holds it again, by conservation, in
+    /// 20 of 20 runs, and always by `rowsOnlyAddedBack`.
     /// Tier: Strict (stop-ship).
     @Test(
         """

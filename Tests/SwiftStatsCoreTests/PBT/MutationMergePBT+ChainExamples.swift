@@ -13,7 +13,9 @@
 //  deleted path, hold an unlisted one and hold two runs, one of them a
 //  copy copied again; and a run choosing one path alone, then a run
 //  changing nothing, so the second merge copies a run that only an entry
-//  names.
+//  names; and a run holding a path as rows only, then a run adding it back
+//  with no results file, so the second merge drops the rows of a path the
+//  new tree holds.
 //
 
 @testable import SwiftStatsCore
@@ -60,6 +62,14 @@ extension MutationMergePBT {
             results: MergeCase.Results(complete: true, commands: [.scale: .choose])
         ),
         MergeCase.unchanged
+    ])
+
+    /// A run holding `Bounds.swift` as rows only (gone from its tree, its
+    /// rows kept with no entry), then a run adding it back, neither
+    /// writing a results file.
+    static let rowsAddedBack = MergeChain(links: [
+        MergeCase.commands(tree: [.bounds: .rowsOnly], held: [:], selected: []),
+        MergeCase.commands(tree: [.bounds: .add], held: [:], selected: [])
     ])
 
     /// Every postcondition of run `index` of a chain, applied as `run` and
@@ -152,6 +162,33 @@ extension MutationMergePBT {
         let reached = [ChainGen.thirdRun, ChainGen.severalRuns, ChainGen.copiedAgain, ChainGen.later(.carried)]
         #expect(reached.allSatisfy(labels.contains))
         #expect(ChainGen.labels(ofRun: 1, in: second, merged: two.report).contains(ChainGen.baseDeleted))
+    }
+
+    @Test("""
+        a run holding a path as rows only, then a run adding it back with no results file: the first merge keeps \
+        the path's rows with no entry, the second keeps none of them, the path unresolved, and each merge meets \
+        every postcondition
+        """)
+    func rowsOnlyAddedBack() throws {
+        let base = try MergeBase.shared()
+        let first = try base.applying(Self.rowsAddedBack.links[0])
+        let one = MutationMerge(base: first.base, mapper: base.mapper, changes: first.changes)
+            .merged(results: first.results, run: first.record, suspects: first.suspects)
+        let second = try base.applying(Self.rowsAddedBack.links[1], run: 1, after: first, merged: one.report)
+        let two = MutationMerge(base: second.base, mapper: base.mapper, changes: second.changes)
+            .merged(results: second.results, run: second.record, suspects: second.suspects)
+        let bounds = MergeModel.normal(MergeSlot.bounds.path)
+        let holdsBounds = { (report: MutationReport) in
+            report.mutants.contains { MergeModel.normal($0.path) == bounds }
+        }
+
+        #expect(Self.checkChained(first, merged: one, index: 0, mapper: base.mapper))
+        #expect(Self.checkChained(second, merged: two, index: 1, mapper: base.mapper))
+        #expect(Self.checkConservation(second, report: two.report))
+        #expect(holdsBounds(one.report) && Self.entry(of: .bounds, in: one.report) == nil)
+        #expect(holdsBounds(two.report) == false)
+        #expect(Self.entry(of: .bounds, in: two.report)?.disposition == .unresolved)
+        #expect(ChainGen.labels(ofRun: 1, in: second, merged: two.report).contains(ChainGen.rowsAddedBack))
     }
 
     @Test("""
