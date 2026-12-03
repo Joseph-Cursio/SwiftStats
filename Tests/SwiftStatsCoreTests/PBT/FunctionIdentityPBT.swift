@@ -21,15 +21,17 @@ import Testing
 /// So do declaration edits: wrapping a declaration in `#if FLAG` adds
 /// exactly the flag to each key in it and changes nothing else (P4.9);
 /// collecting a target's files in any order gives the same resolved
-/// records (P4.10; a test method's role follows file order when two
-/// nested classes share a simple name, design B37 awaiting U23, pinned
-/// by an example); and appending a uniquely named function changes no
-/// other record (P4.11). A renamed function, matched by `FamilyMatcher`,
-/// pairs by body hash when its body is several stripped lines and never
-/// when it is one, however laid out (P4.12). Resolving key collisions
-/// among structurally valid records (`RecordGen`, not files) gives unique
-/// keys, points children at their parents' new keys, keeps every key's
-/// matching form and is idempotent (P4.7); where it gives up is pinned.
+/// records (P4.10; an example checks it for two nested classes sharing a
+/// simple name, design B37, fixed by decision U23); and appending a
+/// uniquely named function changes no other record (P4.11). A renamed
+/// function, matched by `FamilyMatcher`, pairs by body hash when its body
+/// is several stripped lines and never when it is one, however laid out
+/// (P4.12). Resolving key collisions among structurally valid records
+/// (`RecordGen`, not files) gives unique keys, points children at their
+/// parents' new keys, keeps every key's matching form and is idempotent
+/// (P4.7); where it gives up is pinned. Models drafted apart from files
+/// check rules the invariance properties can't see, a rule broken alike
+/// on both sides: test case classes (`+TestClasses`).
 /// History reads a file's body lines as its own lines give them, whether
 /// they end in LF, CR LF or lone CRs, and a diff of it, with LF or CR LF
 /// changed lines, reads as its drafted hunks (P4.8, design B5, B6).
@@ -41,9 +43,8 @@ import Testing
 /// string literal is no trivia edit (its segments change), and its body
 /// hash changes today, as decision U9 keeps (pinned here). The soak
 /// walks P4.1 over every file of SwiftStats' own sources (design D5).
-/// Each property
-/// has its own examples, calling its shared check, and meta-tests that
-/// feed a planted defect's records to that check.
+/// Each property has its own examples, calling its shared check, and
+/// meta-tests that feed a planted defect's records to that check.
 @Suite("Function identity: properties", .tags(.pbt))
 struct FunctionIdentityPBT {
     /// The base runs of the corpus relations (P4.1, P4.4, P4.8, P4.9,

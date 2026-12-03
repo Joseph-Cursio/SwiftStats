@@ -8,10 +8,10 @@
 //  check, its classes, the property, its examples (a target of three
 //  files, one copied, so members, a nested function and an extension's
 //  members collide across files; a target without a copy; and a test
-//  target whose nested classes share a simple name, where file order
-//  decides a test method's role today, design B37 awaiting U23, pinned
-//  as a known issue), and a meta-test that feeds planted defects'
-//  records to the check.
+//  target whose nested classes share a simple name, which gives a test
+//  method one role in either file order since design B37 was fixed by
+//  decision U23), and a meta-test that feeds planted defects' records to
+//  the check.
 //
 
 import Foundation
@@ -69,7 +69,9 @@ extension FunctionIdentityPBT {
 
     /// The files of a test target, by path, whose two nested classes share
     /// the simple name `Probe`: `Alpha.Probe`, a test case class, and
-    /// `Beta.Probe`, which isn't one.
+    /// `Beta.Probe`, which isn't one; `Probe` counts as a test case class
+    /// in either file order, and `Beta.Probe.helper()`, not named
+    /// `test…`, stays a helper.
     static let sharedNameSources = [
         "Tests/LibTests/Alpha.swift": """
             import XCTest
@@ -92,12 +94,6 @@ extension FunctionIdentityPBT {
 
             """
     ]
-    /// The known issue `sharedClassNameOrder` pins: design B37, a nested
-    /// test case class's role following file order when another class
-    /// shares its simple name, found in the hardening PR and awaiting U23.
-    static let sharedNameIssue = """
-        B37: awaiting U23 (TestCaseClassIndex keeps one superclass per simple name, the last file's)
-        """
 
     /// Whether `drawn`, the resolved records and warnings of `target`'s
     /// files collected in its drawn order, are `pathOrder`, those of its
@@ -179,28 +175,29 @@ extension FunctionIdentityPBT {
     /// context sharing the target's type access index, and resolving
     /// collisions, gives the records and warnings path order gives.
     /// Why it holds: PRD §6.1 (keys are the declarations; a collision's
-    /// suffix is the record's own file, line and column); `KeyCollisions`
-    /// and `TypeAccessIndex` read no file order (renames go by sorted
-    /// key, the highest cap wins).
+    /// suffix is the record's own file, line and column; §7.8, a name is a
+    /// test case class when any class declared with it reaches
+    /// `XCTestCase`); `KeyCollisions`, `TypeAccessIndex` and
+    /// `TestCaseClassIndex` read no file order (renames go by sorted key,
+    /// the highest cap wins, every declaration's superclass is kept).
     /// Why it might not: no legitimate exception; the copy makes every key
     /// it declares outside a file scope collide, so resolving has work
-    /// in every target, which no fixture target alone gives. Today two
-    /// nested classes sharing a simple name in one test target make a
-    /// test method's role follow file order (design B37, awaiting U23,
-    /// pinned by `sharedClassNameOrder`); no fixture target has such a
-    /// pair, so the property doesn't draw it.
+    /// in every target, which no fixture target alone gives. Two nested
+    /// classes sharing a simple name in one test target made a test
+    /// method's role follow file order (design B37) until decision U23
+    /// made a name a test case class when any class declared with it
+    /// reaches `XCTestCase`; no fixture target has such a pair, so the
+    /// property doesn't draw it, and `sharedClassNameOrder` checks it.
     /// Oracle: metamorphic (path order); planted defects: the first
     /// colliding record keeping its key (detected in calibration), a
     /// collision suffix numbering members by their place (meta-test).
-    /// Calibration: the law detects a real defect, the shared class name
-    /// above, in `sharedClassNameOrder`. No operator mutant can make it
-    /// fail through file order, as the hardening PR found: the collector
-    /// walks each file alone, `TypeAccessIndex`'s caps are maxima over a
-    /// module's declarations, `TestCaseClassIndex` gives one set for the
-    /// targets drawn (no fixture target has two classes sharing a simple
-    /// name, and a copied file's classes repeat their superclasses; where
-    /// two such classes differ, the set follows file order, B37 above),
-    /// and `KeyCollisions` groups by key and renames in sorted key order.
+    /// Calibration: the law detected a real defect, the shared class name
+    /// above (B37, now fixed), in `sharedClassNameOrder`. No operator
+    /// mutant can make it fail through file order, as the hardening PR
+    /// found: the collector walks each file alone, `TypeAccessIndex`'s
+    /// caps are maxima over a module's declarations, `TestCaseClassIndex`
+    /// gives one set in any file order (B37 above), and `KeyCollisions`
+    /// groups by key and renames in sorted key order.
     /// The one operator mutant that makes resolving depend on anything
     /// beyond the records, `KeyCollisions` 33:60 (the groups' sort by
     /// `!=`), makes it follow the hash table's iteration order, which the
@@ -275,7 +272,7 @@ extension FunctionIdentityPBT {
         #expect(pathOrder.warnings.isEmpty)
     }
 
-    @Test("nested test classes sharing a simple name give a test method one role in either order (B37, awaiting U23)")
+    @Test("nested test classes sharing a simple name give a test method one role in either order (B37)")
     func sharedClassNameOrder() throws {
         let files = try Self.sharedNameSources.keys.sorted().map { path in
             try #require(CorpusSource(path: path, text: Self.sharedNameSources[path] ?? "", byteOrderMark: false))
@@ -289,13 +286,10 @@ extension FunctionIdentityPBT {
             resolved.records.sorted(by: Self.inKeyOrder).map { "\($0.key): \($0.role.rawValue)" }
         }
 
+        #expect(Self.checkOrder(target, pathOrder: pathOrder, drawn: drawn))
         #expect(target.order == [1, 0])
-        #expect(roles[1] == ["Lib::Alpha.Probe::func testOne(): test", "Lib::Beta.Probe::func helper(): helper"])
-        withKnownIssue(Comment(rawValue: Self.sharedNameIssue)) {
-            let agrees = Self.checkOrder(target, pathOrder: pathOrder, drawn: drawn)
-            #expect(agrees)
-            #expect(roles[0] == roles[1])
-        }
+        #expect(roles[0] == ["Lib::Alpha.Probe::func testOne(): test", "Lib::Beta.Probe::func helper(): helper"])
+        #expect(roles[1] == roles[0])
     }
 
     @Test("a planted defect's records fail P4.10's law")
