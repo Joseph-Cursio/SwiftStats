@@ -126,13 +126,13 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
         guard let mapping = node.mapping else {
             throw ScanError.configurationInvalid(path, "the top level must be a mapping")
         }
-        let keys = mapping.keys.compactMap(\.string)
+        let keys = keyTexts(of: mapping)
         let repeated = Set(keys.filter { key in keys.filter { $0 == key }.count > 1 }).sorted()
         guard repeated.isEmpty else {
             let names = repeated.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "key(s) given more than once: \(names)")
         }
-        let unknown = Set(keys).subtracting(knownKeys).sorted()
+        let unknown = unknownKeys(in: mapping, allowed: knownKeys)
         guard unknown.isEmpty else {
             throw ScanError.configurationInvalid(path, "unknown key(s): \(unknown.joined(separator: ", "))")
         }

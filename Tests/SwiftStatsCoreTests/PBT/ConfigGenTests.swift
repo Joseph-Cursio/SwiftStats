@@ -14,7 +14,8 @@ import Testing
 /// configuration; flow style from the top, CRLF line ends, something
 /// before the first key), a thousand key faults reach
 /// each antecedent of P11.3 (unknown keys at each level, two in one
-/// mapping, a key repeated as written, in other quotes, read as two types
+/// mapping, one that isn't text, a key repeated as written, in other
+/// quotes, read as two types
 /// at the top and nested, a collector named twice), and a thousand of one
 /// edge's cases reach each class of P11.2 (the edge, one step outside, far
 /// outside, quoted, flow style). Every valid configuration of a
@@ -77,17 +78,19 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a collector named twice": 72,
+            "a collector named twice": 39,
             "a key read as two types at the top": 19,
             "a key read as two types, nested": 74,
-            "a key repeated as written": 185,
-            "a key repeated in other quotes, read alike": 260,
+            "a key repeated as written": 178,
+            "a key repeated in other quotes, read alike": 234,
+            "an unknown key among the collector names": 33,
             "an unknown key at the top": 121,
             "an unknown key in a collector's entry": 78,
             "an unknown key in swiftmutator's options": 34,
+            "an unknown key that isn't text": 175,
             "an unknown key under history or signals": 72,
             "an unknown key under history.coupling or a signal": 157,
-            "two unknown keys in one mapping": 205
+            "two unknown keys in one mapping": 225
         ])
     }
 

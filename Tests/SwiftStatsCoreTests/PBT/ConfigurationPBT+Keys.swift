@@ -23,7 +23,10 @@ extension ConfigurationPBT {
     /// confidence; the meta-test's one seed gives 19 of 1,000, above the
     /// rate). Design D14: `(1 - 0.0163)^900`, about 4 * 10^-7, is the most
     /// a run misses it; 800 runs would miss it about 10^-6 of the time.
-    /// Unknown keys in swiftmutator's options came in 3.8%.
+    /// Unknown keys in swiftmutator's options came in 3.8%; of the
+    /// meta-test's 1,000, an unknown key that isn't text comes in 175,
+    /// one among the collector names in 33 and a collector named twice
+    /// in 39.
     static let keyRuns = 900
     /// What P11.3's tally counts for unknown keys at the top level.
     static let unknownAtTop = "an unknown key at the top"
@@ -33,10 +36,15 @@ extension ConfigurationPBT {
     static let unknownDeeper = "an unknown key under history.coupling or a signal"
     /// What it counts for unknown keys in a collector's entry.
     static let unknownInCollector = "an unknown key in a collector's entry"
+    /// What it counts for unknown keys among the collector names, keys
+    /// that aren't text.
+    static let unknownName = "an unknown key among the collector names"
     /// What it counts for unknown keys in swiftmutator's options.
     static let unknownInOptions = "an unknown key in swiftmutator's options"
     /// What it counts for two unknown keys in one mapping.
     static let twoUnknown = "two unknown keys in one mapping"
+    /// What it counts for an unknown key that isn't text.
+    static let nonTextKey = "an unknown key that isn't text"
     /// What it counts for a key repeated as written.
     static let repeatedAlike = "a key repeated as written"
     /// What it counts for a key repeated in other quotes, read alike.
@@ -49,8 +57,8 @@ extension ConfigurationPBT {
     static let collectorTwice = "a collector named twice"
     /// The antecedents P11.3 must reach at least once each.
     static let keyAntecedents = [
-        unknownAtTop, unknownInSection, unknownDeeper, unknownInCollector, unknownInOptions, twoUnknown, repeatedAlike,
-        repeatedRequoted, twoTypesAtTop, twoTypesNested, collectorTwice
+        unknownAtTop, unknownInSection, unknownDeeper, unknownName, unknownInCollector, unknownInOptions, twoUnknown,
+        nonTextKey, repeatedAlike, repeatedRequoted, twoTypesAtTop, twoTypesNested, collectorTwice
     ]
 
     /// The classes `fault` falls in, for P11.3's tally and the generator's
@@ -69,6 +77,9 @@ extension ConfigurationPBT {
             case (_, 0):
                 place = unknownAtTop
 
+            case ("collectors", ConfigGen.namesLevel.count):
+                place = unknownName
+
             case ("collectors", ConfigGen.workersPath.count - 1):
                 place = unknownInOptions
 
@@ -81,7 +92,12 @@ extension ConfigurationPBT {
             default:
                 place = unknownDeeper
             }
-            return Set(keys.compactMap(\.keyText)).count > 1 ? [place, twoUnknown] : [place]
+            return [place] + [
+                (Set(keys.map(KeyFault.keyName)).count > 1, twoUnknown),
+                (keys.contains { $0.keyText == nil }, nonTextKey)
+            ]
+            .filter(\.0)
+            .map(\.1)
         }
     }
 
@@ -126,12 +142,16 @@ extension ConfigurationPBT {
     /// are an error"; unknown keys under the signals "are errors naming
     /// the key"); design §4.1.6 (P11.3); the reader's doc comments and
     /// messages (unknown keys named sorted, by their dotted path in a
-    /// collector's entry; a top-level key repeated "given more than
-    /// once"); Yams refuses a repeat of the same YAML type as it composes.
+    /// collector's entry, a key that isn't text in flow style; a top-level
+    /// key repeated "given more than once"); Yams refuses a repeat of the
+    /// same YAML type as it composes.
     /// Why it might not: an unknown collector name is accepted with a
-    /// warning (PRD §10.1), so it is never drawn as unknown; keys are
-    /// plain or quoted scalars only (assumed: a tagged key or one that
-    /// isn't text is design B31 and B32, awaiting U21, pinned in
+    /// warning (PRD §10.1), so only a key that isn't text is drawn as
+    /// unknown there; a key that isn't text (a list or a mapping) is
+    /// unknown at every level the reader reads, the collector names too
+    /// (U21; no `options` but swiftmutator's is drawn), named in flow
+    /// style; scalar keys are plain or quoted only
+    /// (assumed: a tagged key is design B32, awaiting U21, pinned in
     /// `ConfigurationKeyTests`); a key YAML reads as two types is unknown
     /// at every nested level, so it is named as unknown there.
     /// Oracle: the generating model (`KeyFault.expected`); planted
@@ -155,11 +175,14 @@ extension ConfigurationPBT {
         tally.requireFired(Self.keyAntecedents, unlessFailed: latch, sourceLocation: #_sourceLocation)
     }
 
-    @Test("unknown keys at each level are refused in the reader's words, sorted, a collector's by their path")
+    @Test("""
+        unknown keys at each level are refused in the reader's words, sorted, a collector's by their path, one that \
+        isn't text in flow style
+        """)
     func unknownKeysNamed() {
         let texts: [(String, String)] = [
             ("stores: x\nexclude: [a]\n", "unknown key(s): exclude, stores"),
-            ("history:\n  windows: 3d\n", "unknown key(s) under `history`: windows"),
+            ("history:\n  windows: 3d\n  [window]: 4d\n", "unknown key(s) under `history`: [window], windows"),
             ("history: {coupling: {min_support: 3, Window: 1}}\n", "unknown key(s) under `history.coupling`: Window"),
             ("signals:\n  hotspot:\n    thresholds: 5\n", "unknown key(s) under `signals.hotspot`: thresholds"),
             (

@@ -34,8 +34,7 @@ enum MutationOptions {
         guard let mapping = value.mapping else {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a mapping of workers and timeout")
         }
-        let names = mapping.keys.map { $0.string ?? "\($0)" }
-        let unknown = Set(names).subtracting(keys).sorted()
+        let unknown = SwiftStatsConfiguration.unknownKeys(in: mapping, allowed: keys)
         guard unknown.isEmpty else {
             let listed = unknown.map { "\(key).\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(listed)")

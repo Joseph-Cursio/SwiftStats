@@ -8,9 +8,15 @@
 //  and swiftmutator reads `options` (`workers`, `timeout`; M6). The T1
 //  group's `build` takes no `path` either, since it uses the coverage
 //  collector's `swift` (M7). `options` under any other collector, and
-//  collectors no milestone has built yet, are accepted with a warning; any
-//  other key is an error. A collector named with no value, and a key of
-//  its entry given null, read as missing: no settings and no warning.
+//  collectors no milestone has built yet, are accepted with a warning;
+//  such an `options` isn't read, so its keys aren't checked, and a list
+//  or mapping key in it is no error. Any other key is an error. A
+//  collector named with no value, and a key of its entry given null,
+//  read as missing: no settings and no warning. A collector name that
+//  isn't text (a list or a mapping) is an unknown key, an error naming
+//  it by its dotted path in flow style (`collectors.[a]`); a plain `1`,
+//  `true` or `~` is read by its text, a collector no milestone has
+//  built.
 //
 
 import Yams
@@ -32,7 +38,8 @@ extension SwiftStatsConfiguration {
 
     /// The settings `value` gives each collector, and the keys it holds that
     /// nothing reads yet, as `collectors.<name>[.options]`. A collector
-    /// whose entry is null is left out, as if it weren't named.
+    /// whose entry is null is left out, as if it weren't named; a name that
+    /// isn't text is refused as an unknown key.
     static func collectorSettings(
         _ value: Node?,
         path: String
@@ -43,12 +50,15 @@ extension SwiftStatsConfiguration {
         guard let mapping = value.mapping else {
             throw ScanError.configurationInvalid(path, "`collectors` must be a mapping of collector names")
         }
+        let nonText = nonTextKeys(in: mapping)
+        guard nonText.isEmpty else {
+            let names = nonText.map { "collectors.\($0)" }.joined(separator: ", ")
+            throw ScanError.configurationInvalid(path, "unknown key(s): \(names)")
+        }
         var settings: [String: CollectorSettings] = [:]
         var unused = Set<String>()
         for (key, entry) in mapping {
-            guard let name = key.string else {
-                throw ScanError.configurationInvalid(path, "`collectors` must be a mapping of collector names")
-            }
+            let name = keyName(key)
             guard entry.null == nil else {
                 continue
             }
@@ -81,7 +91,7 @@ extension SwiftStatsConfiguration {
         guard let mapping = entry.mapping else {
             throw ScanError.configurationInvalid(path, "`collectors.\(name)` must be a mapping")
         }
-        let unknown = Set(mapping.keys.compactMap(\.string)).subtracting(collectorKeys).sorted()
+        let unknown = unknownKeys(in: mapping, allowed: collectorKeys)
         guard unknown.isEmpty else {
             let names = unknown.map { "collectors.\(name).\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(names)")

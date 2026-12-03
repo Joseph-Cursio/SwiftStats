@@ -114,7 +114,8 @@ extension SwiftStatsConfiguration {
         return SignalThresholds(percents: percents, limits: try signalLimits(mapping, path: path))
     }
 
-    /// `value` as a mapping whose keys are all in `allowed`.
+    /// `value` as a mapping whose keys are all text and in `allowed`, each
+    /// given once.
     static func mapping(
         _ value: Node,
         key: String,
@@ -124,8 +125,8 @@ extension SwiftStatsConfiguration {
         guard let mapping = value.mapping else {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a mapping")
         }
-        let keys = mapping.keys.compactMap(\.string)
-        let unknown = Set(keys).subtracting(allowed).sorted()
+        let keys = keyTexts(of: mapping)
+        let unknown = unknownKeys(in: mapping, allowed: allowed)
         guard unknown.isEmpty else {
             let names = unknown.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s) under `\(key)`: \(names)")

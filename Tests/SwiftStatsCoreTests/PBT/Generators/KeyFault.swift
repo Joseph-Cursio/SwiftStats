@@ -7,15 +7,18 @@
 //  unknown keys, at any level, ... are an error"), design §4.1.6 ("an
 //  unknown key or a duplicate key is always refused, naming it") and the
 //  reader's messages: unknown keys are named sorted, joined by commas, at
-//  the top level bare, under a collector's entry or swiftmutator's
-//  `options` by their full dotted path, elsewhere after "under `<level>`".
+//  the top level bare, among the collector names, under a collector's
+//  entry or swiftmutator's `options` by their full dotted path,
+//  elsewhere after "under `<level>`".
 //  A key repeated with the same YAML type is refused by Yams as the text
 //  is composed, naming it; a key YAML reads as two types (`1` plain, an
 //  integer, and `"1"` quoted, a string) reaches the reader, which names a
 //  top-level repeat as given more than once and, since no known key is
-//  such a word, names a nested one as unknown. Keys are scalars only,
-//  plain or quoted (assumed: a key that is tagged, or not text, is design
-//  B31 and B32, awaiting U21; `ConfigGen+Cases` draws those for P11.1).
+//  such a word, names a nested one as unknown. An unknown key may also be
+//  one that isn't text (a list or a mapping, U21), named in flow style
+//  (`[a, b]`, `{a: b}`), its items and keys named alike. Scalar keys are
+//  plain or quoted (assumed: a tagged key is design B32, awaiting U21;
+//  `ConfigGen+Cases` draws those for P11.1).
 //
 
 /// Unknown or repeated keys at one level of a configuration.
@@ -24,7 +27,7 @@ struct KeyFault: Hashable, Sendable, CustomStringConvertible {
     enum Kind: Hashable, Sendable {
         /// One key, written twice, first and second as quoted.
         case duplicate(key: String, first: YAMLDraft.Quote, second: YAMLDraft.Quote)
-        /// Keys no level of PRD §10.1 knows, each a scalar.
+        /// Keys no level of PRD §10.1 knows: scalars, lists or mappings.
         case unknown([YAMLDraft])
     }
 
@@ -71,7 +74,24 @@ struct KeyFault: Hashable, Sendable, CustomStringConvertible {
             return .refused("key(s) given more than once: \(key)")
 
         case .unknown(let keys):
-            return .refused(Self.unknownReason(keys.compactMap(\.keyText), at: level))
+            return .refused(Self.unknownReason(keys.map(Self.keyName), at: level))
+        }
+    }
+
+    /// `key` as the reader names it (PRD §10.1, U21): a scalar by its text,
+    /// a list or a mapping in flow style, `[a, b]` or `{a: b}`, its items
+    /// and keys named alike, a member with no value naming it `~`.
+    static func keyName(_ key: YAMLDraft) -> String {
+        switch key {
+        case .mapping(let members):
+            let pairs = members.map { member in keyName(member.key) + ": " + (member.value.map(keyName) ?? "~") }
+            return "{" + pairs.joined(separator: ", ") + "}"
+
+        case .raw(let text), .scalar(let text, _):
+            return text
+
+        case .sequence(let items):
+            return "[" + items.map(keyName).joined(separator: ", ") + "]"
         }
     }
 
