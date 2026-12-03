@@ -9,7 +9,9 @@ import Testing
 /// (`MutantKeyGen`): every key in the domain reads back from its spelling
 /// (P3.1), and any string `MutantKey(spelled:)` accepts re-spells as
 /// itself, its key in that domain, and none traps (P3.3). The two stand
-/// for injectivity, which P3.1 implies. `MutationOutcomeTests` holds the
+/// for injectivity, which P3.1 implies. Keys' `<` is a strict total order,
+/// consistent with `==`, in the order its doc comment lists (P3.2, over
+/// triples of keys a step apart). `MutationOutcomeTests` holds the
 /// fixed examples; each property here has its own, calling its shared
 /// check, and meta-tests that feed a planted defect's output to that check.
 @Suite("Mutant keys: properties", .tags(.pbt))
