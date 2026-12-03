@@ -8,7 +8,7 @@ M3 scope (PRD §11): the history collector (churn, stability, change-coupling pa
 
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
-| 1 | On two repos, the top 20 hotspots are labelled and at least 12 are judged worth attention; the labels are kept as a test fixture | **Waiting on labels** | Both lists are in `Tests/Fixtures/HotspotLabels/`: SwiftProjectLint's rules package (`Packages/SwiftProjectLintRules`) at `6477efac57`, and SwiftInferProperties at `7990852508`. Every `label` is still `null`. `LabelFixtureTests.hotspots` checks the files now, and checks for at least 12 `worth` labels once all 20 are filled in. `SWIFTSTATS_LABEL_REPOS=1 swift test --filter LabelFixtureTests` rebuilds both lists from the repositories and finds no unlabelled entry in either top 20. |
+| 1 | On two repos, the top 20 hotspots are labelled and at least 12 are judged worth attention; the labels are kept as a test fixture | **Met** | The owner labelled both lists on 2026-12-03, and the labels are kept in `Tests/Fixtures/HotspotLabels/`. SwiftInferProperties at `7990852508`: 12 worth attention and 8 not, exactly at the bar. SwiftProjectLint's rules package (`Packages/SwiftProjectLintRules`) at `6477efac57`: 14 worth attention and 6 not. All 20 in each list are members of the top 10%. `swift test --filter LabelFixtureTests` passes; `LabelFixtureTests.hotspots` checks for at least 12 `worth` labels in each list. With `SWIFTSTATS_LABEL_REPOS=1`, `LabelFixtureTests.recompute` rebuilds both lists from the repositories and checks that no unlabelled entry is in either top 20 and that at least 12 are labelled `worth`. |
 | 2 | A backfilled trend of stripped lines and median complexity is produced for one repo | Met | `swiftstats backfill --weekly` on SwiftInferProperties scanned 29 commits in 3 min 8 s, with 0 failed. One commit (`e0f692ed88`) was scanned with its `.swift-version` pin removed. `trend fileLength.total --part production` and `trend cognitive.median --part production` are below. |
 
 ### The backfilled trend (SwiftInferProperties, production code)
@@ -60,11 +60,26 @@ The less certain links on SwiftInferProperties:
 
 Both repositories merge by `merge`. There were 5 sweeps on the rules package and 13 on SwiftInferProperties.
 
-The top hotspots look like the right places. On the rules package they are the large syntax visitors that keep being revised: `NonInjectedNondeterminismVisitor`, `ConcreteTypeUsageVisitor` and `DirectInstantiationVisitor`. On SwiftInferProperties they are the interactive triage stubs, `InteractiveTriage.totalityStub` and `handleAccept`, followed by `StubApplicationArity.declineReason`. Whether they deserve attention is for the labels to say.
+The labels are the owner's. On 2026-12-03 the owner labelled all 100 items, 20 hotspots and 30 commits per repository, from a sheet that showed each hotspot's source and `git log -L` history at the pinned commit, and each commit's message, file list and Swift diff. A second-labeller review followed: independent AI reviewers raised disagreements, and an agent argued for the owner's call on each. The owner accepted the 14 label changes that survived, 2 hotspots and 12 commits, along with corrected notes.
+
+Most top hotspots were judged worth attention. On the rules package the top two, in large syntax visitors that keep being revised (`NonInjectedNondeterminismVisitor` and `ConcreteTypeUsageVisitor`), are worth attention; the third, `DirectInstantiationVisitor.isServiceLikeCall`, is not. On SwiftInferProperties the top five are all worth attention: the interactive triage stubs, `InteractiveTriage.totalityStub` and `handleAccept`, then `StubApplicationArity.declineReason`, `GuardDomainRebinding.scan` and `ConstructionUniverse.walk`.
+
+Most notes on worth-attention items give length and complexity as the reason. Two name defects. `projectTypeGenerator` is an order-sensitive fallback chain that needed an ordering fix (`3dc867d3`), and its resolver and syntaxNode lookups are written out twice. Both later edits to `CalleeReference.call` fixed wrong generated Swift. Two not-worth notes, both on the rules package, say why: `isServiceLikeCall` is mostly comments around a flat list of documented exemptions, unchanged since early September, and `UndeclaredTargetDependencyVisitor.report` changed only on the evening its rule was written, mostly in message strings. The other 12 not-worth labels have no note.
 
 ## Fix detection
 
-Only 3 commits in each repository's window match the default fix patterns. Neither repository writes subjects in a `fix:` style, so the defaults find little. `Tests/Fixtures/FixLabels/` holds the matched commits plus a sample of unmatched ones, 30 per repository. Once those are labelled `fix` or `not-fix`, they give the precision and recall that PRD §13 asks for. `LabelFixtureTests.fixes` already computes precision when every label is filled in. Both repositories may need their own `history.fix_patterns`.
+PRD §13 asks for the precision and recall of fix detection on a hand-labelled sample per repository. `Tests/Fixtures/FixLabels/` holds the commits that match the default `history.fix_patterns`, plus a systematic sample of the unmatched ones, 30 commits per repository. The owner labelled each `fix` or `not-fix` on 2026-12-03. The window is every non-merge commit in the 90-day window that touches a `.swift` file under the package. That is a little more than the history table's 396 and 196, which count only commits that changed a file a target compiles.
+
+| Package | Commits in window | Matched | Excluded | Counted | Counted that are fixes | Unmatched sampled | Sample that are fixes |
+|---|---|---|---|---|---|---|---|
+| SwiftInferProperties `7990852508` | 436 | 3 | 1 (sweep) | 2 | 2 | 27 (every 16th of 433) | 14 |
+| SwiftProjectLintRules `6477efac57` | 197 | 3 | 2 (by subject) | 1 | 1 | 27 (every 7th of 194) | 14 |
+
+The exclusions were right. All three excluded commits are SwiftLint cleanups, labelled `not-fix`: `3477f68c` on SwiftInferProperties, and `f4bd4c3a` and `73137741` on the rules package. Every counted commit is a fix, so precision is 100%, but on 2 and 1 commits, too few to mean much.
+
+Recall is an estimate from the systematic sample. In each repository 14 of the 27 unmatched commits sampled are fixes, about 52%. Scaled to all unmatched commits, the patterns miss about 225 of 433 on SwiftInferProperties and about 101 of 194 on the rules package. Recall is then about 2 / (2 + 225) ≈ 1% and 1 / (1 + 101) ≈ 1%.
+
+So the default patterns barely find fixes in these repositories. Their subjects rarely use fix-style words; a fix is often written as the behaviour it corrects, such as "Stop reporting a clock read as an extractable pure kernel". Both repositories need their own `history.fix_patterns`. Until then, the bug-prone and unstable-fixes signals see almost none of these repositories' fixes. `LabelFixtureTests.fixes` checks that every commit is labelled and computes precision.
 
 ## Decisions
 
@@ -106,6 +121,5 @@ The design was critiqued before any code was written, and the decisions above ca
 
 ## Not done
 
-- **Done-when 1 needs your labels.** Fill in `label` in `Tests/Fixtures/HotspotLabels/*.json` with `"worth"` or `"not-worth"` (20 per repository), and in `Tests/Fixtures/FixLabels/*.json` with `"fix"` or `"not-fix"` (30 per repository). Then run `swift test --filter LabelFixtureTests`.
-- **Fix precision and recall** come from those labels. Repository-specific `fix_patterns` may follow.
+- **Repository-specific `history.fix_patterns`** for SwiftInferProperties and SwiftProjectLint, since the defaults find about 1% of their fixes (see Fix detection).
 - **Hidden coupling** (pairs with no static dependency), along with a table and a `top` view of the pairs, waits for M7, as the PRD says.
