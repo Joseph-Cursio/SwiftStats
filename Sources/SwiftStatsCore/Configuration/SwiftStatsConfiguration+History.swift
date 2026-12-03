@@ -2,10 +2,11 @@
 //  SwiftStatsConfiguration+History.swift
 //  SwiftStatsCore
 //
-//  Parsing `history:` and `signals:` (PRD §10.1). Unknown sub-keys, bad
-//  durations and invalid regular expressions are errors, like unknown
-//  top-level keys. The mutation signals' and hidden coupling's limits
-//  are read in `SwiftStatsConfiguration+Signals.swift`.
+//  Parsing `history:` and `signals:` (PRD §10.1). Unknown sub-keys, a
+//  sub-key given twice by its text, bad durations and invalid regular
+//  expressions are errors, like unknown top-level keys. The mutation
+//  signals' and hidden coupling's limits are read in
+//  `SwiftStatsConfiguration+Signals.swift`.
 //
 
 import Foundation
@@ -125,14 +126,15 @@ extension SwiftStatsConfiguration {
         guard let mapping = value.mapping else {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a mapping")
         }
-        let keys = keyTexts(of: mapping)
         let unknown = unknownKeys(in: mapping, allowed: allowed)
         guard unknown.isEmpty else {
             let names = unknown.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s) under `\(key)`: \(names)")
         }
-        guard Set(keys).count == keys.count else {
-            throw ScanError.configurationInvalid(path, "a key under `\(key)` is given more than once")
+        let repeated = repeatedKeys(in: mapping)
+        guard repeated.isEmpty else {
+            let names = repeated.joined(separator: ", ")
+            throw ScanError.configurationInvalid(path, "key(s) under `\(key)` given more than once: \(names)")
         }
         return mapping
     }

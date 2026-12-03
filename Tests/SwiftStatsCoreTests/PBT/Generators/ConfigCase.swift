@@ -6,7 +6,9 @@
 //  in, laid out as text; or text that isn't a configuration at all. A
 //  valid one drawn from the generator's valid branch holds keys given
 //  null (PRD §10.1: each reads exactly as if it were missing), and then
-//  the text without those keys too.
+//  the text without those keys too; it may also hold a key written after
+//  a tag (PRD §10.1, U21: a key is read by its text, whatever its tag),
+//  and then the text without the tag too.
 //
 
 import Testing
@@ -24,6 +26,8 @@ struct ConfigCase: Sendable, CustomTestStringConvertible {
     /// The paths of the keys `members` give null, none a prefix of
     /// another; empty for none.
     let nulled: [[String]]
+    /// The path of the key `members` write after a tag; empty for none.
+    let tagged: [String]
 
     /// Whether the text is the valid configuration, unflawed.
     var isValid: Bool {
@@ -45,12 +49,22 @@ struct ConfigCase: Sendable, CustomTestStringConvertible {
         return layout.text(of: unset)
     }
 
+    /// The text of a valid configuration holding a tagged key, with the
+    /// key written without its tag; nil for any other text.
+    var untaggedText: String? {
+        guard isValid, tagged.isEmpty == false else {
+            return nil
+        }
+        return layout.text(of: YAMLDraft.untagging(at: tagged, in: members))
+    }
+
     /// The text as a Swift literal, and its flaw, in ASCII, so a
     /// failure's seed reaches the console.
     var testDescription: String {
         let made = soup != nil ? "not a configuration" : flaw.map { "flaw: \($0)" } ?? "valid"
         let nulls = nulled.map { $0.joined(separator: ".") }.joined(separator: ", ")
         let null = nulled.isEmpty ? "" : ", \(nulls) given null"
-        return PBTTrace.ascii("YAML \(text.debugDescription) (\(made)\(null))")
+        let tag = tagged.isEmpty ? "" : ", \(tagged.joined(separator: ".")) tagged"
+        return PBTTrace.ascii("YAML \(text.debugDescription) (\(made)\(null)\(tag))")
     }
 }

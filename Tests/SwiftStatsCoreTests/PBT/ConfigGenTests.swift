@@ -6,17 +6,17 @@ import Testing
 /// a thousand texts reach each antecedent of P11.1 an exact number of
 /// times (a valid configuration, an empty one after a document start, and
 /// one with a collector's `arguments` or swiftmutator's `options` given no
-/// value, a key given null, or a one- or two-digit base-60 `workers`; a
-/// value spelled oddly, a
+/// value, a key given null, a tagged key, or a one- or two-digit base-60
+/// `workers`; a value spelled oddly, a
 /// base-60 `workers` past `Int` among them; a value of another type;
 /// `arguments` that aren't `--skip` pairs; unknown or repeated keys; a key
 /// that isn't plain text; a section and its alias; text that isn't a
 /// configuration; flow style from the top, CRLF line ends, something
 /// before the first key), a thousand key faults reach
 /// each antecedent of P11.3 (unknown keys at each level, two in one
-/// mapping, one that isn't text, a key repeated as written, in other
-/// quotes, read as two types
-/// at the top and nested, a collector named twice), and a thousand of one
+/// mapping, one that isn't text, one with a tag, a key repeated as
+/// written, in other quotes, after `!t` or `!!str`, read as two types at
+/// the top and nested, a collector named twice), and a thousand of one
 /// edge's cases reach each class of P11.2 (the edge, one step outside, far
 /// outside, quoted, flow style). Every valid configuration of a
 /// thousand reads. The counts hold under this engine's generator code and
@@ -45,24 +45,25 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a base-60 workers past Int": 39,
-            "a key that isn't plain text": 87,
-            "a section and its alias": 20,
-            "a valid configuration": 282,
-            "a valid configuration with a key given null": 184,
-            "a valid configuration with a one-digit base-60 workers": 22,
-            "a valid configuration with a two-digit base-60 workers": 14,
-            "a valid configuration with arguments given no value": 81,
-            "a valid configuration with options given no value": 55,
-            "a value of another type": 68,
-            "a value spelled oddly": 220,
-            "an empty configuration after a document start": 98,
-            "an unknown or repeated key": 80,
-            "arguments that aren't --skip pairs": 81,
-            "flow style from the top": 39,
-            "lines ending in CRLF": 207,
-            "something before the first key": 269,
-            "text that isn't a configuration": 162
+            "a base-60 workers past Int": 50,
+            "a key that isn't plain text": 86,
+            "a section and its alias": 38,
+            "a valid configuration": 257,
+            "a valid configuration with a key given null": 180,
+            "a valid configuration with a one-digit base-60 workers": 13,
+            "a valid configuration with a tagged key": 82,
+            "a valid configuration with a two-digit base-60 workers": 16,
+            "a valid configuration with arguments given no value": 66,
+            "a valid configuration with options given no value": 45,
+            "a value of another type": 76,
+            "a value spelled oddly": 202,
+            "an empty configuration after a document start": 77,
+            "an unknown or repeated key": 72,
+            "arguments that aren't --skip pairs": 78,
+            "flow style from the top": 43,
+            "lines ending in CRLF": 184,
+            "something before the first key": 263,
+            "text that isn't a configuration": 191
         ])
     }
 
@@ -78,19 +79,22 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a collector named twice": 39,
-            "a key read as two types at the top": 19,
-            "a key read as two types, nested": 74,
-            "a key repeated as written": 178,
-            "a key repeated in other quotes, read alike": 234,
-            "an unknown key among the collector names": 33,
-            "an unknown key at the top": 121,
-            "an unknown key in a collector's entry": 78,
-            "an unknown key in swiftmutator's options": 34,
-            "an unknown key that isn't text": 175,
-            "an unknown key under history or signals": 72,
-            "an unknown key under history.coupling or a signal": 157,
-            "two unknown keys in one mapping": 225
+            "a collector named twice": 37,
+            "a key read as two types at the top": 18,
+            "a key read as two types, nested": 93,
+            "a key repeated after !!str, one key to YAML": 63,
+            "a key repeated as written": 121,
+            "a key repeated in other quotes, read alike": 144,
+            "a key repeated with a tag, read by its text": 71,
+            "an unknown key among the collector names": 40,
+            "an unknown key at the top": 112,
+            "an unknown key in a collector's entry": 73,
+            "an unknown key in swiftmutator's options": 36,
+            "an unknown key that isn't text": 177,
+            "an unknown key under history or signals": 78,
+            "an unknown key under history.coupling or a signal": 151,
+            "an unknown key with a tag": 221,
+            "two unknown keys in one mapping": 248
         ])
     }
 

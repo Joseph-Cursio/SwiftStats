@@ -127,7 +127,7 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
             throw ScanError.configurationInvalid(path, "the top level must be a mapping")
         }
         let keys = keyTexts(of: mapping)
-        let repeated = Set(keys.filter { key in keys.filter { $0 == key }.count > 1 }).sorted()
+        let repeated = repeatedKeys(in: mapping)
         guard repeated.isEmpty else {
             let names = repeated.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "key(s) given more than once: \(names)")

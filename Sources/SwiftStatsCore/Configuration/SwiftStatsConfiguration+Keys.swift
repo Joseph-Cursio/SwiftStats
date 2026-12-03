@@ -13,21 +13,36 @@
 //  list or a mapping (`[a, b]: c`, `? {a: b}`) is an unknown key in
 //  every mapping a reader reads, among the collectors' names too, named
 //  in flow style, `[a, b]`; an `options` no reader reads yet, any
-//  collector's but swiftmutator's, isn't checked. A plain `1`, `true` or
-//  `~` key is a scalar, read by its text.
+//  collector's but swiftmutator's, isn't checked. A key is read by its
+//  text everywhere, whatever its tag or quotes (`!t excluded` is
+//  `excluded`; a plain `1`, `true` or `~` is a scalar read by its text
+//  too), so a key given twice by its text is refused as repeated in
+//  every mapping a reader reads, before any value is read, even where
+//  YAML reads the two as different keys. A repeat YAML reads as one key
+//  twice, the same text with the same tag, never gets here: Yams refuses
+//  it as the file is composed, and `parse` reports it as invalid YAML.
 //
 
 import Yams
 
 extension SwiftStatsConfiguration {
-    /// The value `key` holds in `mapping`; nil when the key is missing or
-    /// its value is YAML null (plain, empty or `~`, `null`, `Null` or
-    /// `NULL`, whatever its tag), which reads as the key missing.
+    /// The value of the key whose text is `key` in `mapping`, whatever its
+    /// tag or quotes; nil when no key has that text or its value is YAML
+    /// null (plain, empty or `~`, `null`, `Null` or `NULL`, whatever its
+    /// tag), which reads as the key missing. Callers have refused a key
+    /// given twice by its text, so at most one has it.
     static func value(_ key: String, in mapping: Node.Mapping) -> Node? {
-        guard let value = mapping[key], value.null == nil else {
+        guard let value = mapping.first(where: { $0.key.scalar?.string == key })?.value, value.null == nil else {
             return nil
         }
         return value
+    }
+
+    /// The texts of `mapping`'s keys given more than once, whatever their
+    /// tags or quotes, sorted and each named once.
+    static func repeatedKeys(in mapping: Node.Mapping) -> [String] {
+        let keys = keyTexts(of: mapping)
+        return Set(keys.filter { key in keys.filter { $0 == key }.count > 1 }).sorted()
     }
 
     /// The keys of `mapping` not in `allowed`, sorted and each named once:
@@ -42,6 +57,17 @@ extension SwiftStatsConfiguration {
     /// by `keyName(_:)`, sorted and each named once.
     static func nonTextKeys(in mapping: Node.Mapping) -> [String] {
         Set(mapping.keys.filter { $0.scalar == nil }.map(keyName)).sorted()
+    }
+
+    /// Throws, naming each key by `prefix`, a dot and its text (the
+    /// dotted path a collector's keys are named by), when `mapping` gives
+    /// a key more than once by its text.
+    static func refuseRepeats(in mapping: Node.Mapping, under prefix: String, path: String) throws {
+        let repeated = repeatedKeys(in: mapping)
+        guard repeated.isEmpty else {
+            let names = repeated.map { "\(prefix).\($0)" }.joined(separator: ", ")
+            throw ScanError.configurationInvalid(path, "key(s) given more than once: \(names)")
+        }
     }
 
     /// The texts of `mapping`'s scalar keys, in order; a key that isn't

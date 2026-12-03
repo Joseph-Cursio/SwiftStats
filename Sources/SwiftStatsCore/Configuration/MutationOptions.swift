@@ -6,10 +6,10 @@
 //  `timeout`, passed to `swift-mutator run` as `--workers` and `--timeout`.
 //  `options` is the key PRD §10.1 reserves for per-collector settings;
 //  swiftmutator is the first collector to read it, and any other key under
-//  it is an error. `workers` is read as Yams reads a YAML 1.1 integer
-//  (`0x10`, `010`, `1_000`, base 60 `1:30`), but a base-60 text is read
-//  here, with every step checked, since Yams' own reading traps on
-//  overflow (design B30).
+//  it, or either key given twice by its text, is an error. `workers` is
+//  read as Yams reads a YAML 1.1 integer (`0x10`, `010`, `1_000`, base 60
+//  `1:30`), but a base-60 text is read here, with every step checked,
+//  since Yams' own reading traps on overflow (design B30).
 //
 
 import Yams
@@ -39,6 +39,7 @@ enum MutationOptions {
             let listed = unknown.map { "\(key).\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(listed)")
         }
+        try SwiftStatsConfiguration.refuseRepeats(in: mapping, under: key, path: path)
         return (
             try workers(SwiftStatsConfiguration.value("workers", in: mapping), key: "\(key).workers", path: path),
             try timeout(SwiftStatsConfiguration.value("timeout", in: mapping), key: "\(key).timeout", path: path)

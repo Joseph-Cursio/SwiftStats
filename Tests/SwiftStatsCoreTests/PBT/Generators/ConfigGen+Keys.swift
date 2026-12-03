@@ -9,14 +9,15 @@
 //  where the reader's own repeat check lies), one or two unknown
 //  keys (near misses of known ones, an accented word, a space, a colon, a
 //  leading `-` or `#`, a merge key, the words plain YAML reads as an
-//  integer or a boolean, and keys that aren't text: a list or a mapping,
-//  empty or not, one holding a known key), or one key written twice: a
-//  known key of that
-//  level, or a word plain YAML reads as another type, each time plain,
-//  single- or double-quoted. Unknown collector names are accepted with a
-//  warning (PRD §10.1), so among the collector names an unknown key is
-//  always one that isn't text, which is refused there too (U21). The
-//  known keys of each level are written here from PRD §10.1.
+//  integer or a boolean, each sometimes after a tag, `!t` or `!!str`, and
+//  keys that aren't text: a list or a mapping, empty or not, one holding a
+//  known key), or one key written twice: a known key of that level, the
+//  second time sometimes after a tag, or a word plain YAML reads as
+//  another type, each time plain, single- or double-quoted. Unknown
+//  collector names are accepted with a warning (PRD §10.1), so among the
+//  collector names an unknown key is always one that isn't text, which
+//  is refused there too (U21). The known keys of each level are written
+//  here from PRD §10.1.
 //
 
 import PropertyBased
@@ -72,6 +73,12 @@ extension ConfigGen {
     static let unknownChoices = Array(0..<(unknownNames.count + nonTextKeys.count))
     /// How a key is written.
     static let quotes: [YAMLDraft.Quote] = [.plain, .single, .double]
+    /// The tags a key is written after, by half: none, `!t`, which YAML
+    /// reads as another key than the untagged text, or `!!str`, which it
+    /// reads as the same key. A repeated word YAML reads as two types is
+    /// never tagged, so those repeats come as often as before
+    /// (`ConfigurationPBT.keyRuns`).
+    static let keyTags: [String?] = [nil, nil, "!t", KeyFault.stringTag]
     /// How many unknown keys a fault puts in.
     static let unknownCount = 1...2
     /// The share of faults that repeat a key.
@@ -83,20 +90,23 @@ extension ConfigGen {
         Gen.bool(duplicateRate),
         Pick.element(of: unknownChoices).array(of: unknownCount),
         Pick.element(of: quotes).array(of: unknownCount),
+        Pick.element(of: keyTags).array(of: unknownCount),
         Gen<Int>.value(in: 0...choiceSpread),
         Pick.element(of: quotes),
         Pick.element(of: quotes),
+        Pick.element(of: keyTags),
         Gen<Int>.value(in: 0...choiceSpread)
     )
-    .map { levelIndex, repeats, choices, nameQuotes, keyChoice, firstQuote, secondQuote, position in
+    .map { levelIndex, repeats, choices, nameQuotes, nameTags, keyChoice, firstQuote, secondQuote, tag, position in
         let level = keyLevels[levelIndex]
         guard repeats else {
             let picks = level.path == namesLevel
                 ? choices.map { unknownNames.count + $0 % nonTextKeys.count }
                 : choices
             var seen = Set<String>()
-            let keys = zip(picks, nameQuotes + nameQuotes).compactMap { choice, quote -> YAMLDraft? in
-                let key = unknownKey(choice, quote: quote)
+            let spellings = zip(nameQuotes + nameQuotes, nameTags + nameTags)
+            let keys = zip(picks, spellings).compactMap { choice, spelling -> YAMLDraft? in
+                let key = unknownKey(choice, quote: spelling.0, tag: spelling.1)
                 return seen.insert(KeyFault.keyName(key)).inserted ? key : nil
             }
             return KeyFault(level: level.path, kind: .unknown(keys), position: position)
@@ -108,7 +118,9 @@ extension ConfigGen {
         let key = candidates[keyChoice % candidates.count]
         let first = quote(firstQuote, for: key)
         let second = quote(secondQuote, for: key)
-        return KeyFault(level: level.path, kind: .duplicate(key: key, first: first, second: second), position: position)
+        let secondTag = KeyFault.typedKeys.contains(key) ? nil : tag
+        let kind = KeyFault.Kind.duplicate(key: key, first: first, second: second, tag: secondTag)
+        return KeyFault(level: level.path, kind: kind, position: position)
     }
 
     /// A configuration holding a key fault, laid out.
@@ -116,12 +128,14 @@ extension ConfigGen {
         .map { members, fault, layout in KeyFaultCase(members: members, fault: fault, layout: layout) }
 
     /// The unknown key `choice` picks: a name of `unknownNames` written as
-    /// `quote` says, or a key of `nonTextKeys`.
-    static func unknownKey(_ choice: Int, quote: YAMLDraft.Quote) -> YAMLDraft {
+    /// `quote` says, after `tag` if there is one, or a key of
+    /// `nonTextKeys`.
+    static func unknownKey(_ choice: Int, quote: YAMLDraft.Quote, tag: String?) -> YAMLDraft {
         guard choice < unknownNames.count else {
             return nonTextKeys[choice - unknownNames.count]
         }
-        return keyScalar(unknownNames[choice], quote: quote)
+        let key = keyScalar(unknownNames[choice], quote: quote)
+        return tag.map { .tagged($0, key) } ?? key
     }
 
     /// `text` as a key written as `quote` says, double-quoted when it

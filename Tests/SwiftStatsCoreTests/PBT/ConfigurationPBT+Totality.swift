@@ -8,9 +8,9 @@
 //  regression entries; YAML's corners (tags, anchors, a merge key, two
 //  documents, a control character, deep nesting); and the meta-test
 //  feeding planted defects' readings to the check, among them one of two
-//  keys given null read as a value. A file starting with a byte order
-//  mark, which `load` drops before `parse` reads the text, is in
-//  `ConfigurationExampleTests`.
+//  keys given null read as a value and a tagged key's value ignored. A
+//  file starting with a byte order mark, which `load` drops before
+//  `parse` reads the text, is in `ConfigurationExampleTests`.
 //
 
 import Foundation
@@ -138,13 +138,21 @@ extension ConfigurationPBT {
             flaw: nil,
             soup: nil,
             layout: ConfigLayout(flowDepth: ConfigGen.blockDepth, prefix: "", endsInCRLF: false),
-            nulled: nullPaths
+            nulled: nullPaths,
+            tagged: []
         )
         let withoutNulls = try SwiftStatsConfiguration.parse(try #require(twoNulls.unsetText), path: Self.file)
         #expect(twoNulls.text == "excluded:\n  - a\nstore:\nhistory:\n  window:\n")
         #expect(twoNulls.unsetText == "excluded:\n  - a\nhistory: {}\n")
         PlantedDefect.expectDetected("one of two keys given null read as a value", sourceLocation: #_sourceLocation) {
             Self.checkTotal(isValid: true, read: .success(stored), unset: .success(withoutNulls))
+        }
+        let untagged = try SwiftStatsConfiguration.parse("excluded: [b]\n", path: Self.file)
+        #expect(
+            Self.checkTotal(isValid: true, read: .success(untagged), unset: nil, untagged: .success(untagged))
+        )
+        PlantedDefect.expectDetected("a tagged key's value ignored", sourceLocation: #_sourceLocation) {
+            Self.checkTotal(isValid: true, read: .success(unset), unset: nil, untagged: .success(untagged))
         }
     }
 }

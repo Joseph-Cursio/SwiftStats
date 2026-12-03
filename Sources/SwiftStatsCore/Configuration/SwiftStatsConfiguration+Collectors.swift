@@ -10,13 +10,15 @@
 //  collector's `swift` (M7). `options` under any other collector, and
 //  collectors no milestone has built yet, are accepted with a warning;
 //  such an `options` isn't read, so its keys aren't checked, and a list
-//  or mapping key in it is no error. Any other key is an error. A
-//  collector named with no value, and a key of its entry given null,
-//  read as missing: no settings and no warning. A collector name that
-//  isn't text (a list or a mapping) is an unknown key, an error naming
-//  it by its dotted path in flow style (`collectors.[a]`); a plain `1`,
-//  `true` or `~` is read by its text, a collector no milestone has
-//  built.
+//  or mapping key in it, or a key repeated by its text, is no error. Any
+//  other key is an error. A collector named with no value, and a key of
+//  its entry given null, read as missing: no settings and no warning. A
+//  collector name that isn't text (a list or a mapping) is an unknown
+//  key, an error naming it by its dotted path in flow style
+//  (`collectors.[a]`); a plain `1`, `true` or `~` is read by its text,
+//  a collector no milestone has built. A collector, or a key of its
+//  entry or of swiftmutator's `options`, named twice by its text is an
+//  error naming it by its dotted path.
 //
 
 import Yams
@@ -55,6 +57,7 @@ extension SwiftStatsConfiguration {
             let names = nonText.map { "collectors.\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(names)")
         }
+        try refuseRepeats(in: mapping, under: "collectors", path: path)
         var settings: [String: CollectorSettings] = [:]
         var unused = Set<String>()
         for (key, entry) in mapping {
@@ -86,7 +89,7 @@ extension SwiftStatsConfiguration {
     }
 
     /// The entry for collector `name`, not null, as a mapping holding only
-    /// known keys.
+    /// known keys, each once.
     private static func collectorMapping(_ entry: Node, name: String, path: String) throws -> Node.Mapping {
         guard let mapping = entry.mapping else {
             throw ScanError.configurationInvalid(path, "`collectors.\(name)` must be a mapping")
@@ -96,6 +99,7 @@ extension SwiftStatsConfiguration {
             let names = unknown.map { "collectors.\(name).\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(names)")
         }
+        try refuseRepeats(in: mapping, under: "collectors.\(name)", path: path)
         if argumentCollectors.contains(name) == false, Self.value("arguments", in: mapping) != nil {
             throw ScanError.configurationInvalid(
                 path,

@@ -4,8 +4,8 @@
 //
 //  P11.3, its shared check, its examples (unknown keys at each level with
 //  the reader's exact words, keys Yams refuses as repeated, a key YAML
-//  reads as two types) and the meta-tests feeding planted defects'
-//  readings to the check.
+//  reads as two types, and a tagged key read by its text) and the
+//  meta-tests feeding planted defects' readings to the check.
 //
 
 import Foundation
@@ -17,16 +17,16 @@ import Testing
 extension ConfigurationPBT {
     /// P11.3's base runs, over the engine's 100: drawing and reading one
     /// text costs about a third of a millisecond. The rarest antecedent, a
-    /// key YAML reads as two types repeated at the top, the one input on
-    /// which the reader's own repeat check shows, came in 3,454 of 200,000
-    /// faults drawn from 200 seeds (1.73%; at least 1.63% at 99.9%
-    /// confidence; the meta-test's one seed gives 19 of 1,000, above the
-    /// rate). Design D14: `(1 - 0.0163)^900`, about 4 * 10^-7, is the most
-    /// a run misses it; 800 runs would miss it about 10^-6 of the time.
-    /// Unknown keys in swiftmutator's options came in 3.8%; of the
-    /// meta-test's 1,000, an unknown key that isn't text comes in 175,
-    /// one among the collector names in 33 and a collector named twice
-    /// in 39.
+    /// key YAML reads as two types repeated at the top, came in 3,454 of
+    /// 200,000 faults drawn from 200 seeds (1.73%; at least 1.63% at 99.9%
+    /// confidence; the meta-test's one seed gives 18 of 1,000, above the
+    /// rate). Tags are drawn apart from it, so its rate stays. Design D14:
+    /// `(1 - 0.0163)^900`, about 4 * 10^-7, is the most a run misses it;
+    /// 800 runs would miss it about 10^-6 of the time. Unknown keys in
+    /// swiftmutator's options came in 3.8%; of the meta-test's 1,000, an
+    /// unknown key that isn't text comes in 177, one among the collector
+    /// names in 40, a collector named twice in 37, a tagged unknown key in
+    /// 221, a key repeated after `!t` in 71 and after `!!str` in 63.
     static let keyRuns = 900
     /// What P11.3's tally counts for unknown keys at the top level.
     static let unknownAtTop = "an unknown key at the top"
@@ -45,6 +45,12 @@ extension ConfigurationPBT {
     static let twoUnknown = "two unknown keys in one mapping"
     /// What it counts for an unknown key that isn't text.
     static let nonTextKey = "an unknown key that isn't text"
+    /// What it counts for an unknown key written after a tag.
+    static let taggedUnknown = "an unknown key with a tag"
+    /// What it counts for a key repeated after `!t`, another key to YAML.
+    static let repeatedTagged = "a key repeated with a tag, read by its text"
+    /// What it counts for a key repeated after `!!str`, the same key to YAML.
+    static let repeatedStringTag = "a key repeated after !!str, one key to YAML"
     /// What it counts for a key repeated as written.
     static let repeatedAlike = "a key repeated as written"
     /// What it counts for a key repeated in other quotes, read alike.
@@ -58,46 +64,58 @@ extension ConfigurationPBT {
     /// The antecedents P11.3 must reach at least once each.
     static let keyAntecedents = [
         unknownAtTop, unknownInSection, unknownDeeper, unknownName, unknownInCollector, unknownInOptions, twoUnknown,
-        nonTextKey, repeatedAlike, repeatedRequoted, twoTypesAtTop, twoTypesNested, collectorTwice
+        nonTextKey, taggedUnknown, repeatedAlike, repeatedRequoted, repeatedTagged, repeatedStringTag,
+        twoTypesAtTop, twoTypesNested, collectorTwice
     ]
 
     /// The classes `fault` falls in, for P11.3's tally and the generator's
     /// meta-test.
     static func keyLabels(of fault: KeyFault) -> [String] {
         switch fault.kind {
-        case let .duplicate(key, first, second):
+        case let .duplicate(key, first, second, tag):
             let twoTypes = KeyFault.typedKeys.contains(key) && (first == .plain) != (second == .plain)
-            let kind = twoTypes ? (fault.level.isEmpty ? twoTypesAtTop : twoTypesNested)
-                : (first == second ? repeatedAlike : repeatedRequoted)
+            let kind: String
+            if twoTypes {
+                kind = fault.level.isEmpty ? twoTypesAtTop : twoTypesNested
+            } else if let tag {
+                kind = tag == KeyFault.stringTag ? repeatedStringTag : repeatedTagged
+            } else {
+                kind = first == second ? repeatedAlike : repeatedRequoted
+            }
             return fault.level == ConfigGen.namesLevel ? [kind, collectorTwice] : [kind]
 
         case .unknown(let keys):
-            let place: String
-            switch (fault.level.first ?? "", fault.level.count) {
-            case (_, 0):
-                place = unknownAtTop
-
-            case ("collectors", ConfigGen.namesLevel.count):
-                place = unknownName
-
-            case ("collectors", ConfigGen.workersPath.count - 1):
-                place = unknownInOptions
-
-            case ("collectors", _):
-                place = unknownInCollector
-
-            case (_, 1):
-                place = unknownInSection
-
-            default:
-                place = unknownDeeper
-            }
-            return [place] + [
+            return [unknownPlace(at: fault.level)] + [
                 (Set(keys.map(KeyFault.keyName)).count > 1, twoUnknown),
-                (keys.contains { $0.keyText == nil }, nonTextKey)
+                (keys.contains { $0.keyText == nil }, nonTextKey),
+                (keys.contains { if case .tagged = $0 { true } else { false } }, taggedUnknown)
             ]
             .filter(\.0)
             .map(\.1)
+        }
+    }
+
+    /// The class P11.3's tally counts an unknown key at `level` in, by
+    /// where it is.
+    static func unknownPlace(at level: [String]) -> String {
+        switch (level.first ?? "", level.count) {
+        case (_, 0):
+            return unknownAtTop
+
+        case ("collectors", ConfigGen.namesLevel.count):
+            return unknownName
+
+        case ("collectors", ConfigGen.workersPath.count - 1):
+            return unknownInOptions
+
+        case ("collectors", _):
+            return unknownInCollector
+
+        case (_, 1):
+            return unknownInSection
+
+        default:
+            return unknownDeeper
         }
     }
 
@@ -142,18 +160,20 @@ extension ConfigurationPBT {
     /// are an error"; unknown keys under the signals "are errors naming
     /// the key"); design §4.1.6 (P11.3); the reader's doc comments and
     /// messages (unknown keys named sorted, by their dotted path in a
-    /// collector's entry, a key that isn't text in flow style; a top-level
-    /// key repeated "given more than once"); Yams refuses a repeat of the
-    /// same YAML type as it composes.
+    /// collector's entry, a key that isn't text in flow style; a key
+    /// repeated by its text "given more than once", by its dotted path
+    /// under the collectors); every key is read by its text, whatever its
+    /// tag (U21); Yams refuses a repeat of the same YAML type and tag as
+    /// it composes.
     /// Why it might not: an unknown collector name is accepted with a
     /// warning (PRD §10.1), so only a key that isn't text is drawn as
     /// unknown there; a key that isn't text (a list or a mapping) is
     /// unknown at every level the reader reads, the collector names too
     /// (U21; no `options` but swiftmutator's is drawn), named in flow
-    /// style; scalar keys are plain or quoted only
-    /// (assumed: a tagged key is design B32, awaiting U21, pinned in
-    /// `ConfigurationKeyTests`); a key YAML reads as two types is unknown
-    /// at every nested level, so it is named as unknown there.
+    /// style; a key repeated after `!t` is two keys to YAML, so only
+    /// the reader's own check by text refuses it; a key YAML reads as two
+    /// types is unknown at every nested level, and the reader checks for
+    /// unknown keys first there, so it is named as unknown.
     /// Oracle: the generating model (`KeyFault.expected`); planted
     /// defects: the keys accepted, unknown keys named unsorted, a
     /// collector's keys named without their path, and a repeat not named,
@@ -204,7 +224,7 @@ extension ConfigurationPBT {
 
     @Test("""
         a key repeated with one YAML type is refused by Yams naming it, at the top, nested and as a collector; one \
-        read as two types is given more than once at the top and unknown nested
+        read as two types is given more than once at the top and unknown nested; one tagged is read by its text
         """)
     func repeatedKeysNamed() {
         let texts: [(String, KeyFault.Expected)] = [
@@ -212,7 +232,16 @@ extension ConfigurationPBT {
             ("history:\n  window: 3d\n  \"window\": 4d\n", .duplicateInYAML("window")),
             ("collectors: {swiftlint: ~, swiftlint: {}}\n", .duplicateInYAML("swiftlint")),
             ("1: a\n\"1\": b\n", .refused("key(s) given more than once: 1")),
-            ("signals:\n  true: 1\n  'true': 2\n", .refused("unknown key(s) under `signals`: true"))
+            ("signals:\n  true: 1\n  'true': 2\n", .refused("unknown key(s) under `signals`: true")),
+            ("store: a\n!!str store: b\n", .duplicateInYAML("store")),
+            (
+                "history:\n  window: 3d\n  !t window: 4d\n",
+                .refused("key(s) under `history` given more than once: window")
+            ),
+            (
+                "collectors: {swiftlint: {}, !t swiftlint: {}}\n",
+                .refused("key(s) given more than once: collectors.swiftlint")
+            )
         ]
 
         for (text, expected) in texts {
@@ -239,7 +268,7 @@ extension ConfigurationPBT {
             Self.checkKeys(.refused("unknown key(s): collectors.jazzy.enable"), read: .failure(pathless))
         }
         PlantedDefect.expectDetected("a repeat not named", sourceLocation: #_sourceLocation) {
-            Self.checkKeys(.duplicateInYAML("window"), read: .failure(unnamed))
+            Self.checkKeys(.refused("key(s) under `history` given more than once: window"), read: .failure(unnamed))
         }
     }
 }

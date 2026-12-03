@@ -7,13 +7,15 @@ import Testing
 /// U21: a key that isn't text (`[a, b]: c`, `? {a: b}`) was dropped where
 /// the reader listed keys, so it was accepted; it is now an unknown key
 /// at every level the reader reads, the collectors' names too, named in
-/// flow style, while an `options` nothing reads yet isn't checked. Still
-/// pinned as known issues (design D17): B32, a tagged key (`!t excluded`)
-/// counts as its text when the reader checks keys but isn't found when it
-/// reads values, so its value is ignored, and a repeat by text is refused
-/// unnamed under `history` and `signals` and not refused under a
-/// collector or swiftmutator's `options`; the expectations are U21's
-/// reading, keys read by their text everywhere. B33: swiftmutator's
+/// flow style, while an `options` nothing reads yet isn't checked. B32,
+/// settled by U21: a tagged key (`!t excluded`) counted as its text when
+/// the reader checked keys but wasn't found when it read values, so its
+/// value was ignored, and a repeat by text was refused unnamed under
+/// `history` and `signals` and not refused under the collectors, a
+/// collector or swiftmutator's `options`; keys are now read by their text
+/// everywhere, and a repeat by text is refused at every level the reader
+/// reads, naming it.
+/// Still pinned as a known issue (design D17): B33, swiftmutator's
 /// `workers` and `timeout` take only YAML numbers, through Yams, so a
 /// quoted number is refused there, where every other numeric key reads
 /// its text, quoted or not; the expectation is U22's reading, a quoted
@@ -64,6 +66,20 @@ struct ConfigurationKeyTests {
         #expect(accepted.collectors["swiftlint"]?.enabled == true)
     }
 
+    @Test(
+        """
+        a key given twice by its text, once tagged, in an options no reader reads yet is accepted with the \
+        options' warning (U21)
+        """
+    )
+    func unreadOptionsRepeats() throws {
+        let text = "collectors:\n  swiftlint: {options: {x: 1, !t x: 2}}\n  jazzy: {options: {y: 1, !t y: 2}}\n"
+        let accepted = try Self.parsed(text).get()
+
+        #expect(accepted.unusedKeys == ["collectors.jazzy", "collectors.jazzy.options", "collectors.swiftlint.options"])
+        #expect(accepted.collectors["swiftlint"]?.enabled == true)
+    }
+
     @Test("a plain 1, true or ~ among the collectors' names is read by its text, a collector not built yet (U21)")
     func scalarCollectorNames() throws {
         let named = try Self.parsed("collectors: {1: {}, true: ~, ~: {enabled: false}}\n").get()
@@ -72,19 +88,72 @@ struct ConfigurationKeyTests {
         #expect(named.collectors.isEmpty)
     }
 
-    @Test("a tagged key is read by its text: its value taken, a repeat by text refused naming it (B32, awaiting U21)")
+    @Test("a tagged key is read by its text at every level, its value taken (B32, U21)")
     func taggedKeys() throws {
-        let tagged = try Self.parsed("!t excluded: [b]\n").get()
-        let collectorRepeat = Self.parsed("collectors:\n  swiftlint:\n    enabled: true\n    !t enabled: false\n")
-        let historyRepeat = Self.parsed("history:\n  window: 3d\n  !t window: 4d\n")
+        let text = """
+            !t excluded: [b]
+            history: {!!str window: 3d, !t bulk_files: 5, coupling: {!t min_support: 4}}
+            signals: {!t hotspot: {!t threshold: 5}, weak-tests: {!t mutants: 6}}
+            collectors: {!t swiftlint: {!t enabled: false}, swiftmutator: {!t options: {!t workers: 2}}}
 
-        withKnownIssue("B32: awaiting U21") {
-            #expect(tagged.excluded == ["b"])
-            #expect(throws: ScanError.self) { try collectorRepeat.get() }
-            #expect("\(historyRepeat)".contains("window"))
+            """
+        let tagged = try Self.parsed(text).get()
+
+        #expect(tagged.excluded == ["b"])
+        #expect(tagged.history.windowDays == 3)
+        #expect(tagged.history.bulkFiles == 5)
+        #expect(tagged.history.couplingMinSupport == 4)
+        #expect(tagged.signals.percent(for: "hotspot") == 5)
+        #expect(tagged.signals.limits["weak-tests"]?["mutants"] == 6)
+        #expect(tagged.collectors["swiftlint"]?.enabled == false)
+        #expect(tagged.collectors["swiftmutator"]?.workers == 2)
+    }
+
+    @Test(
+        "a key given twice by its text, once tagged, is refused at every level the reader reads, naming it (B32, U21)",
+        arguments: [
+            ("excluded: [a]\n!t excluded: [b]\n", "key(s) given more than once: excluded"),
+            ("history:\n  window: 3d\n  !t window: 4d\n", "key(s) under `history` given more than once: window"),
+            (
+                "history: {coupling: {min_support: 2, !t min_support: 3}}\n",
+                "key(s) under `history.coupling` given more than once: min_support"
+            ),
+            ("signals: {hotspot: {}, !t hotspot: {}}\n", "key(s) under `signals` given more than once: hotspot"),
+            (
+                "signals: {hotspot: {threshold: 5, !t threshold: 6}}\n",
+                "key(s) under `signals.hotspot` given more than once: threshold"
+            ),
+            ("collectors:\n  swiftlint: ~\n  !t swiftlint: {}\n", "key(s) given more than once: collectors.swiftlint"),
+            (
+                "collectors:\n  swiftlint:\n    enabled: true\n    !t enabled: false\n",
+                "key(s) given more than once: collectors.swiftlint.enabled"
+            ),
+            (
+                "collectors: {swiftmutator: {options: {workers: 2, !t workers: 3}}}\n",
+                "key(s) given more than once: collectors.swiftmutator.options.workers"
+            )
+        ]
+    )
+    func taggedRepeats(text: String, reason: String) {
+        #expect(throws: ScanError.configurationInvalid("c.yml", reason)) { try Self.parsed(text).get() }
+    }
+
+    @Test(
+        "a key given twice with the same text and tag is refused as invalid YAML, naming it, at any level",
+        arguments: [
+            ("excluded: [a]\n'excluded': [b]\n", "excluded"), ("history: {window: 3d, \"window\": 4d}\n", "window"),
+            ("collectors: {swiftlint: {options: {x: 1, x: 2}}}\n", "x")
+        ]
+    )
+    func exactRepeats(text: String, key: String) {
+        var reason = ""
+        if case .failure(let error) = Self.parsed(text) {
+            reason = "\(error)"
         }
-        #expect(throws: ScanError.self) { try historyRepeat.get() }
-        #expect(throws: ScanError.self) { try Self.parsed("excluded: [a]\n!t excluded: [b]\n").get() }
+
+        #expect(reason.hasPrefix("c.yml: not valid YAML: "))
+        #expect(reason.contains("duplicated key(s): '\(key)'"))
+        #expect(reason.contains("given more than once") == false)
     }
 
     @Test("a quoted number reads as the plain one for workers and timeout, as for other numbers (B33, awaiting U22)")

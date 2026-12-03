@@ -6,7 +6,8 @@ import Testing
 /// Properties of reading `.swiftstats.yml` (PRD §10.1, design §4.1.6):
 /// any YAML text reads as a configuration or a configuration error naming
 /// the file, never traps, and a valid configuration reads, one holding
-/// keys given null as the one without them (P11.1); each
+/// keys given null as the one without them, and one holding a tagged key
+/// as the one without the tag (P11.1); each
 /// bound PRD §10.1 states accepts its edge, read as written, and refuses
 /// one step outside it and beyond, naming the key, whatever the style
 /// (P11.2); and an unknown key, or a key given twice, at any level is
@@ -26,25 +27,26 @@ struct ConfigurationPBT {
 
     /// P11.1's base runs, over the engine's 100: drawing and reading one
     /// text costs about half a millisecond, and a valid one is read
-    /// again without its keys given null. The rarest antecedents, a valid
-    /// configuration with a one-digit or a two-digit base-60 `workers`,
-    /// came in 3,314 and 3,401 of 200,000 texts drawn from 200 seeds
-    /// (1.66% and 1.70%, fewer than when one valid draft in two gave one
-    /// key null, since a key given null may now be `workers` or a mapping
-    /// holding it; at least 1.57% at 99.9% confidence; the meta-test's one
-    /// seed gives the counts `ConfigGenTests` pins). Design D14:
-    /// `(1 - 0.0157)^900`, about 6.6 * 10^-7, is the most a run misses one;
-    /// 700 runs would miss it about 1.6 * 10^-5 of the time, and 874 is the
-    /// fewest under 10^-6. An anchored section and its alias came in 3.6%,
-    /// flow style from the top in 3.7%, and a base-60 `workers` past `Int`,
-    /// the input on which Yams' reading trapped (B30), in 3.9%. Of the
-    /// paths given null, the rarest, `collectors`, came in 2,381 texts
-    /// (1.19%: it is dropped when drawn after a key inside it), so a run
-    /// misses it about 2.1 * 10^-5 of the time; every other path came in
-    /// 2,714 or more (`history`), and each key whose collector doesn't take
-    /// it (`collectors.swiftlint.arguments`, `collectors.index.path`,
-    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,837 or
-    /// more (1.92%), missed about 3 * 10^-8.
+    /// again without its keys given null, and again without its tag when
+    /// it has one. The rarest antecedents, a valid configuration with a
+    /// two-digit or a one-digit base-60 `workers`, came in 3,327 and 3,344
+    /// of 200,000 texts drawn from 200 seeds (1.66% and 1.67%, fewer than
+    /// when one valid draft in two gave one key null, since a key given
+    /// null may now be `workers` or a mapping holding it; at least 1.57% at
+    /// 99.9% confidence; the meta-test's one seed gives the counts
+    /// `ConfigGenTests` pins). Design D14: `(1 - 0.0157)^900`, about
+    /// 6.6 * 10^-7, is the most a run misses one; 700 runs would miss it
+    /// about 1.6 * 10^-5 of the time, and 874 is the fewest under 10^-6.
+    /// An anchored section and its alias came in 3.6%, flow style from the
+    /// top in 3.7%, and a base-60 `workers` past `Int`, the input on which
+    /// Yams' reading trapped (B30), in 3.8%. Of the paths given null, the
+    /// rarest, `collectors`, came in 2,395 texts (1.20%: it is dropped when
+    /// drawn after a key inside it), so a run misses it about 1.9 * 10^-5
+    /// of the time; every other path came in 2,665 or more (`history`), and
+    /// each key whose collector doesn't take it
+    /// (`collectors.swiftlint.arguments`, `collectors.index.path`,
+    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,720 or
+    /// more (1.86%), missed about 5 * 10^-8.
     static let anyRuns = 900
     /// What P11.1's tally counts for a valid configuration.
     static let validText = "a valid configuration"
@@ -73,6 +75,9 @@ struct ConfigurationPBT {
     static let emptyDocument = "an empty configuration after a document start"
     /// What it counts for a valid configuration holding a key given null.
     static let nullKey = "a valid configuration with a key given null"
+    /// What it counts for a valid configuration holding a key written
+    /// after a tag.
+    static let taggedKey = "a valid configuration with a tagged key"
     /// What it counts for unknown or repeated keys.
     static let faultyKey = "an unknown or repeated key"
     /// What it counts for a key that isn't plain text.
@@ -91,7 +96,7 @@ struct ConfigurationPBT {
     static let anyAntecedents = [
         validText, oddSpelling, baseSixtyWorkers, otherType, badArguments, faultyKey, exoticKey, aliasedSection,
         soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, wideWorkers, narrowWorkers,
-        emptyDocument, nullKey
+        emptyDocument, nullKey, taggedKey
     ]
 
     /// Records an issue naming `subject`, in ASCII, for each law in `laws`
@@ -156,7 +161,8 @@ struct ConfigurationPBT {
     /// The classes a valid configuration falls in: empty after a document
     /// start, a collector's `arguments` with no value, swiftmutator's
     /// `options` with no value, a base-60 `workers` whose first place has
-    /// two digits, one whose first place has one, and a key given null.
+    /// two digits, one whose first place has one, a key given null, and a
+    /// tagged key.
     static func validLabels(of draft: ConfigCase) -> [String] {
         let members = draft.members
         let entries = ConfigGen.argumentTaking.sorted().map { name in
@@ -174,7 +180,8 @@ struct ConfigurationPBT {
             (options.map { $0.value == nil } == true, nullOptions),
             (ConfigGen.wideBaseSixty.contains { workers == .text($0) }, wideWorkers),
             (workers == .text(ConfigGen.narrowBaseSixty), narrowWorkers),
-            (draft.nulled.isEmpty == false, nullKey)
+            (draft.nulled.isEmpty == false, nullKey),
+            (draft.tagged.isEmpty == false, taggedKey)
         ]
         .filter(\.0)
         .map(\.1)
@@ -193,21 +200,35 @@ struct ConfigurationPBT {
     /// null gave, the same configuration. Records an issue for each law
     /// that fails.
     static func checkTotal(isValid: Bool, read: Read, unset: Read?) -> Bool {
+        checkTotal(isValid: isValid, read: read, unset: unset, untagged: nil)
+    }
+
+    /// Whether `read`, what reading a text gave, is a configuration, or a
+    /// configuration error naming `file` for a text that isn't `isValid`;
+    /// given `unset`, what reading the text without the keys it gives null
+    /// gave, the same configuration; and given `untagged`, what reading
+    /// the text with its tagged key written without the tag gave, the same
+    /// configuration. Records an issue for each law that fails.
+    static func checkTotal(isValid: Bool, read: Read, unset: Read?, untagged: Read?) -> Bool {
         let subject = "reading the text"
         guard case .failure(let error) = read else {
-            guard case .success(let configuration) = read, let unset else {
+            guard case .success(let configuration) = read else {
                 return true
             }
-            let without = try? unset.get()
-            return holds(
-                [
-                    (
-                        without == configuration,
-                        "reads a key given null as \(configuration), not as the text without it, \(unset)"
-                    )
-                ],
-                subject: subject
-            )
+            var laws: [(holds: Bool, law: String)] = []
+            if let unset {
+                laws.append((
+                    (try? unset.get()) == configuration,
+                    "reads a key given null as \(configuration), not as the text without it, \(unset)"
+                ))
+            }
+            if let untagged {
+                laws.append((
+                    (try? untagged.get()) == configuration,
+                    "reads a tagged key as \(configuration), not as the text without the tag, \(untagged)"
+                ))
+            }
+            return holds(laws, subject: subject)
         }
         guard let reason = reason(of: error) else {
             return holds([(false, "throws \(error), not a configuration error naming \(file)")], subject: subject)
@@ -220,12 +241,14 @@ struct ConfigurationPBT {
     /// Invariant: reading any YAML text returns a configuration or throws
     /// a configuration error naming the file, never traps and never throws
     /// another error, and a valid configuration is read, one holding keys
-    /// given null as the same text without those keys.
+    /// given null as the same text without those keys, and one holding a
+    /// key written after a tag as the same text without the tag.
     /// Why it holds: design §4.1.6 (P11.1); `SwiftStatsConfiguration`'s
     /// doc comments (`parse` wraps every YAML error as "not valid YAML",
     /// and every other refusal is `ScanError.configurationInvalid` naming
-    /// the path); PRD §10.1 for what a valid configuration holds, and that
-    /// a key given null reads exactly as if it were missing.
+    /// the path); PRD §10.1 for what a valid configuration holds, that a
+    /// key given null reads exactly as if it were missing, and that a key
+    /// is read by its text, whatever its tag (U21).
     /// Why it might not: a flawed text may be accepted (an anchored
     /// section aliased under another key the other key takes) or refused,
     /// whichever the reader's rules say; only valid texts must read.
@@ -236,12 +259,13 @@ struct ConfigurationPBT {
     /// planted defects: Yams' error thrown unwrapped, an error naming
     /// another file, a valid configuration refused (a known key or a valid
     /// spelling forgotten), a key given null read as a value (one of two
-    /// such), and B30's trap undone, each detected.
+    /// such), a tagged key's value ignored, and B30's trap undone, each
+    /// detected.
     /// Tier: Strict (stop-ship).
     @Test(
         """
         reading any YAML text returns a configuration or a configuration error naming the file, and a valid one \
-        reads, a key given null as if it were missing
+        reads, a key given null as if it were missing and a tagged key as if untagged
         """,
         .timeLimit(PBTBudget.timeLimit)
     )
@@ -255,7 +279,10 @@ struct ConfigurationPBT {
             let unset = draft.unsetText.map { unsetText in
                 Read { try SwiftStatsConfiguration.parse(unsetText, path: Self.file) }
             }
-            if Self.checkTotal(isValid: draft.isValid, read: read, unset: unset) == false {
+            let untagged = draft.untaggedText.map { untaggedText in
+                Read { try SwiftStatsConfiguration.parse(untaggedText, path: Self.file) }
+            }
+            if Self.checkTotal(isValid: draft.isValid, read: read, unset: unset, untagged: untagged) == false {
                 PBTTrace.firstFailure(draft, latch: latch)
             }
         }
