@@ -240,8 +240,6 @@ struct FamilyMatchingTests {
         #expect(KeyForm.withoutFile("Lib::func a() @ F / func g() @ F / func h()", file: "F")
             == "Lib::func a() / func g() / func h()")
         #expect(KeyForm.withoutFile("Lib::func run() @ F: / func g()", file: "F") == "Lib::func run(): / func g()")
-        // Whether `F` should match the start of another file's name, as in
-        // ` @ Fx12`, is left open, so no such key is pinned.
         #expect(KeyForm.withoutFile("Lib::func run() @ F / func g():", file: "F") == "Lib::func run() / func g():")
     }
 

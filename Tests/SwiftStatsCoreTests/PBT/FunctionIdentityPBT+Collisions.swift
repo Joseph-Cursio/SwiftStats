@@ -7,9 +7,10 @@
 //  record whose key was shared, leaves unique input untouched, is
 //  idempotent with no warnings the second time, points every child at its
 //  parent's new key, keeps each key's matching form (`KeyForm.withoutFile`,
-//  B11), and warns of every shared key verbatim, as it was when it
-//  collided, which `USRJoin` reads back by appending each member's
-//  location. A key whose members a parent's rename changed first is
+//  B11), is read as naming its file exactly when it does
+//  (`KeyForm.hasFileSegment`), and warns of every shared key verbatim,
+//  as it was when it collided, which `USRJoin` reads back by appending
+//  each member's location. A key whose members a parent's rename changed first is
 //  exempt: it is warned under its new key, or not at all when the
 //  parent's warning covers it. Its check, its classes, the
 //  property, its examples (siblings under a file-scoped parent, and a
@@ -112,6 +113,10 @@ extension FunctionIdentityPBT {
         }
         let reformed = indices.filter { forms[$0] != expectedForm(of: old[$0].key, file: old[$0].file) }
         let twiceFiled = indices.filter { new[$0].key.ranges(of: RecordGen.fileMarker).count > 1 }
+        let misfiled = indices.filter { index in
+            KeyForm.hasFileSegment(new[index].key, file: new[index].file)
+                != new[index].key.contains(RecordGen.fileMarker + new[index].file)
+        }
         let messages = resolved.warnings.map(\.message)
         let unwarned = unwarnedKeys(of: input, shared: shared, warnings: resolved.warnings)
         let wellFormed = messages == Array(Set(messages)).sorted()
@@ -128,6 +133,7 @@ extension FunctionIdentityPBT {
                 (strays.isEmpty, "leaves [\(names(strays))] off their parent's new key"),
                 (reformed.isEmpty, "changes the matching forms of [\(names(reformed))]: \(reformed.map { forms[$0] })"),
                 (twiceFiled.isEmpty, "names a file twice in [\(names(twiceFiled))]"),
+                (misfiled.isEmpty, "reads the file part of [\(names(misfiled))] wrongly"),
                 (unwarned.isEmpty, "leaves the shared keys [\(unwarned.joined(separator: "; "))] unwarned"),
                 (wellFormed, "warns out of key order, twice for one key, or naming a file: \(messages)")
             ],
@@ -222,7 +228,9 @@ extension FunctionIdentityPBT {
     /// shared key verbatim (unless a shared key above a member renamed it
     /// first), is idempotent with no warnings the second time,
     /// points every child at its parent's new key, keeps each key's
-    /// matching form, and names a file at most once in each key.
+    /// matching form, names a file at most once in each key, and is read
+    /// as naming its file exactly when it does (`KeyForm.hasFileSegment`;
+    /// `RecordGen`'s two file names aren't one a prefix of the other).
     /// Why it holds: PRD §6.1 (keys are unique; colliding keys get the
     /// file, then the line, then the column) and §6.6 rule 2 (the matching
     /// form drops ` @ <file>` and any collision location); the
