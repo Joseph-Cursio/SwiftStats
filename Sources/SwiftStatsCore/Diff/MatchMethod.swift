@@ -9,7 +9,8 @@
 
 /// How a family in one snapshot was matched to one in the other.
 public enum MatchMethod: String, Codable, Hashable, Sendable {
-    /// The same unique, non-trivial body hash.
+    /// The same unique body hash, non-trivial (more than one stripped
+    /// line) on both sides.
     case bodyHash = "body-hash"
     /// The same key apart from its file-scoped part and location suffixes.
     case fileScopedKey = "file-scoped-key"

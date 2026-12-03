@@ -5,7 +5,9 @@ import Testing
 
 /// Properties of reading `.swiftstats.yml` (PRD §10.1, design §4.1.6):
 /// any YAML text reads as a configuration or a configuration error naming
-/// the file, never traps, and a valid configuration reads (P11.1); each
+/// the file, never traps, and a valid configuration reads, one holding
+/// keys given null as the one without them, and one holding a tagged key
+/// as the one without the tag (P11.1); each
 /// bound PRD §10.1 states accepts its edge, read as written, and refuses
 /// one step outside it and beyond, naming the key, whatever the style
 /// (P11.2); and an unknown key, or a key given twice, at any level is
@@ -24,22 +26,34 @@ struct ConfigurationPBT {
     static let file = "c.yml"
 
     /// P11.1's base runs, over the engine's 100: drawing and reading one
-    /// text costs about a third of a millisecond. The rarest antecedent, a
-    /// valid configuration with a one-digit base-60 `workers`, comes in 22
-    /// of the meta-test's 1,000 texts (design D14: `(1 - 0.022)^640`,
-    /// about 7 * 10^-7, is the most a run misses it; the 560 runs that
-    /// were enough before it was counted would miss it about 4 * 10^-6 of
-    /// the time); a configuration written in flow style from the top comes
-    /// in 27, a two-digit base-60 `workers` in 33, a base-60 `workers` past
-    /// `Int`, the input on which Yams' reading trapped (B30), in 38, an
-    /// anchored section and its alias in 42, and swiftmutator's `options`
-    /// given no value in 44.
-    static let anyRuns = 640
+    /// text costs about half a millisecond, and a valid one is read
+    /// again without its keys given null, and again without its tag when
+    /// it has one. The rarest antecedents, a valid configuration with a
+    /// quoted `workers` or one with a leading zero, came in 3,314 and
+    /// 3,314 of 200,000 texts drawn from 200 seeds (1.66% each, fewer
+    /// than when one valid draft in two gave one key null, since a key
+    /// given null may now be `workers` or a mapping holding it; at least
+    /// 1.57% at 99.9% confidence; the meta-test's one seed gives the
+    /// counts `ConfigGenTests` pins). Design D14: `(1 - 0.0157)^900`,
+    /// about 6.6 * 10^-7, is the most a run misses one; 700 runs would
+    /// miss it about 1.6 * 10^-5 of the time, and 874 is the fewest under
+    /// 10^-6. An anchored section and its alias came in 3.6%, flow style
+    /// from the top in 3.6%, and a base-60 `workers` past `Int`, the input
+    /// on which Yams' reading trapped (B30), in 3.7%. Of the paths given
+    /// null, the rarest, `collectors`, came in 2,350 texts (1.18%: it is
+    /// dropped when drawn after a key inside it), so a run misses it
+    /// about 2.4 * 10^-5 of the time; every other path came in 2,741 or
+    /// more (`history`), and each key whose collector doesn't take it
+    /// (`collectors.swiftlint.arguments`, `collectors.index.path`,
+    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,735 or
+    /// more (1.87%), missed about 4 * 10^-8.
+    static let anyRuns = 900
     /// What P11.1's tally counts for a valid configuration.
     static let validText = "a valid configuration"
     /// What it counts for a value spelled oddly.
     static let oddSpelling = "a value spelled oddly"
-    /// What it counts for a base-60 `workers` past `Int`.
+    /// What it counts for a base-60 `workers` past `Int`, which trapped
+    /// Yams' reading (B30) and is refused since U22.
     static let baseSixtyWorkers = "a base-60 workers past Int"
     /// What it counts for a value of another type.
     static let otherType = "a value of another type"
@@ -50,16 +64,20 @@ struct ConfigurationPBT {
     static let nullArguments = "a valid configuration with arguments given no value"
     /// What it counts for one with swiftmutator's `options` given no value.
     static let nullOptions = "a valid configuration with options given no value"
-    /// What it counts for one with a base-60 `workers` whose first place
-    /// has two digits.
-    static let wideWorkers = "a valid configuration with a two-digit base-60 workers"
-    /// What it counts for one with a base-60 `workers` whose first place
-    /// has one digit, the input on which a reader dropping that digit
-    /// refuses it.
-    static let narrowWorkers = "a valid configuration with a one-digit base-60 workers"
+    /// What it counts for one with swiftmutator's `workers` quoted, which
+    /// a reader taking YAML's integer refuses (B33).
+    static let quotedWorkers = "a valid configuration with a quoted workers"
+    /// What it counts for one with a `workers` with a leading zero, which
+    /// YAML 1.1 reads in octal or not at all.
+    static let zeroLedWorkers = "a valid configuration with a workers with a leading zero"
     /// What it counts for an empty configuration after a document start,
     /// which YAML reads as a null document.
     static let emptyDocument = "an empty configuration after a document start"
+    /// What it counts for a valid configuration holding a key given null.
+    static let nullKey = "a valid configuration with a key given null"
+    /// What it counts for a valid configuration holding a key written
+    /// after a tag.
+    static let taggedKey = "a valid configuration with a tagged key"
     /// What it counts for unknown or repeated keys.
     static let faultyKey = "an unknown or repeated key"
     /// What it counts for a key that isn't plain text.
@@ -77,8 +95,8 @@ struct ConfigurationPBT {
     /// The antecedents P11.1 must reach at least once each.
     static let anyAntecedents = [
         validText, oddSpelling, baseSixtyWorkers, otherType, badArguments, faultyKey, exoticKey, aliasedSection,
-        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, wideWorkers, narrowWorkers,
-        emptyDocument
+        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, quotedWorkers, zeroLedWorkers,
+        emptyDocument, nullKey, taggedKey
     ]
 
     /// Records an issue naming `subject`, in ASCII, for each law in `laws`
@@ -142,8 +160,8 @@ struct ConfigurationPBT {
 
     /// The classes a valid configuration falls in: empty after a document
     /// start, a collector's `arguments` with no value, swiftmutator's
-    /// `options` with no value, a base-60 `workers` whose first place has
-    /// two digits, and one whose first place has one.
+    /// `options` with no value, a quoted `workers`, one with a leading
+    /// zero, a key given null, and a tagged key.
     static func validLabels(of draft: ConfigCase) -> [String] {
         let members = draft.members
         let entries = ConfigGen.argumentTaking.sorted().map { name in
@@ -159,8 +177,10 @@ struct ConfigurationPBT {
             (isEmptyDocument, emptyDocument),
             (entries.contains { $0.contains { $0.key.keyText == "arguments" && $0.value == nil } }, nullArguments),
             (options.map { $0.value == nil } == true, nullOptions),
-            (ConfigGen.wideBaseSixty.contains { workers == .text($0) }, wideWorkers),
-            (workers == .text(ConfigGen.narrowBaseSixty), narrowWorkers)
+            (workers.map(ConfigGen.quotedWorkers.contains) == true, quotedWorkers),
+            (workers.map(ConfigGen.zeroLedWorkers.contains) == true, zeroLedWorkers),
+            (draft.nulled.isEmpty == false, nullKey),
+            (draft.tagged.isEmpty == false, taggedKey)
         ]
         .filter(\.0)
         .map(\.1)
@@ -170,9 +190,44 @@ struct ConfigurationPBT {
     /// configuration error naming `file` for a text that isn't `isValid`.
     /// Records an issue for each law that fails.
     static func checkTotal(isValid: Bool, read: Read) -> Bool {
+        checkTotal(isValid: isValid, read: read, unset: nil)
+    }
+
+    /// Whether `read`, what reading a text gave, is a configuration, or a
+    /// configuration error naming `file` for a text that isn't `isValid`;
+    /// and, given `unset`, what reading the text without the keys it gives
+    /// null gave, the same configuration. Records an issue for each law
+    /// that fails.
+    static func checkTotal(isValid: Bool, read: Read, unset: Read?) -> Bool {
+        checkTotal(isValid: isValid, read: read, unset: unset, untagged: nil)
+    }
+
+    /// Whether `read`, what reading a text gave, is a configuration, or a
+    /// configuration error naming `file` for a text that isn't `isValid`;
+    /// given `unset`, what reading the text without the keys it gives null
+    /// gave, the same configuration; and given `untagged`, what reading
+    /// the text with its tagged key written without the tag gave, the same
+    /// configuration. Records an issue for each law that fails.
+    static func checkTotal(isValid: Bool, read: Read, unset: Read?, untagged: Read?) -> Bool {
         let subject = "reading the text"
         guard case .failure(let error) = read else {
-            return true
+            guard case .success(let configuration) = read else {
+                return true
+            }
+            var laws: [(holds: Bool, law: String)] = []
+            if let unset {
+                laws.append((
+                    (try? unset.get()) == configuration,
+                    "reads a key given null as \(configuration), not as the text without it, \(unset)"
+                ))
+            }
+            if let untagged {
+                laws.append((
+                    (try? untagged.get()) == configuration,
+                    "reads a tagged key as \(configuration), not as the text without the tag, \(untagged)"
+                ))
+            }
+            return holds(laws, subject: subject)
         }
         guard let reason = reason(of: error) else {
             return holds([(false, "throws \(error), not a configuration error naming \(file)")], subject: subject)
@@ -184,11 +239,15 @@ struct ConfigurationPBT {
 
     /// Invariant: reading any YAML text returns a configuration or throws
     /// a configuration error naming the file, never traps and never throws
-    /// another error, and a valid configuration is read.
+    /// another error, and a valid configuration is read, one holding keys
+    /// given null as the same text without those keys, and one holding a
+    /// key written after a tag as the same text without the tag.
     /// Why it holds: design §4.1.6 (P11.1); `SwiftStatsConfiguration`'s
     /// doc comments (`parse` wraps every YAML error as "not valid YAML",
     /// and every other refusal is `ScanError.configurationInvalid` naming
-    /// the path); PRD §10.1 for what a valid configuration holds.
+    /// the path); PRD §10.1 for what a valid configuration holds, that a
+    /// key given null reads exactly as if it were missing, and that a key
+    /// is read by its text, whatever its tag (U21).
     /// Why it might not: a flawed text may be accepted (an anchored
     /// section aliased under another key the other key takes) or refused,
     /// whichever the reader's rules say; only valid texts must read.
@@ -198,10 +257,15 @@ struct ConfigurationPBT {
     /// Oracle: postconditions, and the generating model for valid texts;
     /// planted defects: Yams' error thrown unwrapped, an error naming
     /// another file, a valid configuration refused (a known key or a valid
-    /// spelling forgotten), and B30's trap undone, each detected.
+    /// spelling forgotten), a key given null read as a value (one of two
+    /// such), a tagged key's value ignored, and B30's trap undone, each
+    /// detected.
     /// Tier: Strict (stop-ship).
     @Test(
-        "reading any YAML text returns a configuration or a configuration error naming the file, and a valid one reads",
+        """
+        reading any YAML text returns a configuration or a configuration error naming the file, and a valid one \
+        reads, a key given null as if it were missing and a tagged key as if untagged
+        """,
         .timeLimit(PBTBudget.timeLimit)
     )
     func anyTextReads() async {
@@ -211,7 +275,13 @@ struct ConfigurationPBT {
             PBTTrace.note(draft)
             Self.anyLabels(of: draft).forEach(tally.fire)
             let read = Read { try SwiftStatsConfiguration.parse(draft.text, path: Self.file) }
-            if Self.checkTotal(isValid: draft.isValid, read: read) == false {
+            let unset = draft.unsetText.map { unsetText in
+                Read { try SwiftStatsConfiguration.parse(unsetText, path: Self.file) }
+            }
+            let untagged = draft.untaggedText.map { untaggedText in
+                Read { try SwiftStatsConfiguration.parse(untaggedText, path: Self.file) }
+            }
+            if Self.checkTotal(isValid: draft.isValid, read: read, unset: unset, untagged: untagged) == false {
                 PBTTrace.firstFailure(draft, latch: latch)
             }
         }

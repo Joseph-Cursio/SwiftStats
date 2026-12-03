@@ -256,7 +256,9 @@ struct BuildOutputGenTests {
 
     /// How often, over `draws` outputs under the decided rules starting
     /// from `seeded`, the entries P1.1 moves into its package reach each
-    /// placement it requires (`BuildOutputPBT.placements`), and a line P1.7
+    /// placement it requires (`BuildOutputPBT.placements`), its entries as
+    /// read lie under the root in a file the package doesn't hold and
+    /// outside the root (`BuildOutputPBT.asReadPlaces`), and a line P1.7
     /// ends with CRLF ended with a line feed (`lineFeedChanged`): the
     /// antecedents those properties count per run.
     static func readingCounts(library: TimingFigureTests.Library) throws -> [String: Int] {
@@ -267,15 +269,14 @@ struct BuildOutputGenTests {
             let output = try generator.run(using: &random, limit: attempts)
             let read = BuildOutputReader.read(stderr: output.stderr, log: output.log)
             BuildOutputPBT.tally(library.mapper.map(BuildOutputPBT.moved(read.entries, into: library.root)), in: tally)
+            let rooted = BuildOutputPBT.rooted(read.entries, at: library.root)
+            BuildOutputPBT.tallyAsRead(rooted, root: library.root, in: tally)
             if output.lines.contains(where: { $0.lineBreak == "\n" }) {
                 tally.fire(BuildOutputPBT.lineFeedChanged)
             }
         }
-        return Dictionary(
-            uniqueKeysWithValues: (BuildOutputPBT.placements + [BuildOutputPBT.lineFeedChanged]).map { label in
-                (label, tally.count(label))
-            }
-        )
+        let labels = BuildOutputPBT.placements + BuildOutputPBT.asReadPlaces + [BuildOutputPBT.lineFeedChanged]
+        return Dictionary(uniqueKeysWithValues: labels.map { ($0, tally.count($0)) })
     }
 
     @Test("the rules from before step 7's fixes draw none of B10's, B23's or B24's shapes")
@@ -294,7 +295,7 @@ struct BuildOutputGenTests {
         #expect(counts.longest <= BuildOutputInterpreter.lineCap)
     }
 
-    @Test("the decided rules' outputs reach each placement P1.1 requires and a line feed P1.7 changes")
+    @Test("the decided rules' outputs reach each place P1.1 requires, moved and as read, and a line feed P1.7 changes")
     func readingAntecedents() throws {
         guard let library = try BuildOutputPBT.library() else {
             return
@@ -306,6 +307,8 @@ struct BuildOutputGenTests {
             counts == [
                 "a line feed made CRLF": 979,
                 "a synthesized entry": 213,
+                "an entry as read outside the root": 577,
+                "an entry as read under the root, in a file the package doesn't hold": 233,
                 "an entry on a record": 403,
                 "an entry on a type or the file": 480
             ]

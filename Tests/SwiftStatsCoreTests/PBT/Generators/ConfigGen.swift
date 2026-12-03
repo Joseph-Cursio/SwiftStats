@@ -14,12 +14,14 @@
 //  `workers` and `timeout` or no value, and anything as another
 //  collector's `options`; half the `collectors` sections drawn are focused
 //  on coverage and swiftmutator, both always there with `arguments` and
-//  `options`, and `workers` a base-60 number of one or two digits). The key
+//  `options`, and `workers` quoted or with a leading zero). The key
 //  names are written here from PRD §10.1, not taken from the reader's own
 //  lists, so a key the reader forgets is a valid configuration refused.
 //  Values come from short lists holding the edges (`1d`, the longest
-//  duration, `5e-324`, a million), and YAML 1.1's integer spellings for
-//  `workers` (`0x10`, `1:30`, `10:30`). `ConfigGen+Cases` adds flaws and text
+//  duration, `5e-324`, a million), and the spellings Swift's grammar
+//  reads for `workers` and `timeout` but YAML 1.1 reads otherwise or not
+//  at all (`"4"`, `010`, `'30'`, `0x10` seconds; PRD §10.1, U22).
+//  `ConfigGen+Cases` adds flaws and text
 //  that isn't a configuration; `ConfigGen+Keys` adds unknown and repeated
 //  keys; `ConfigGen+Bounds` draws the styles a bound is written in. Every
 //  draw is a list of decisions a pure interpreter turns into a draft, so a
@@ -66,26 +68,25 @@ enum ConfigGen {
     static let toolPaths = ["tools/bin/tool", "/usr/local/bin/tool"]
     /// `--skip` regular expressions.
     static let skipPatterns = ["Slow", "a b", "^Live.*$", "(?i)flaky"]
-    /// swiftmutator's `workers`, as YAML 1.1 integers.
-    static let workerCounts = ["4", "1", "0x10", "1:30", "10:30", "1_0:30"]
-    /// Base-60 `workers` whose first place has two digits (630), which a
-    /// focused `collectors` section gives swiftmutator.
-    static let wideBaseSixty = ["10:30", "1_0:30"]
-    /// A base-60 `workers` whose first place has one digit (90): the input
-    /// on which a reader that dropped a base-60 number's first digit
-    /// refuses a valid configuration (SwiftMutator, `MutationOptions`
-    /// 90:93), since it leaves no first place.
-    static let narrowBaseSixty = "1:30"
-    /// The base-60 `workers` a focused `collectors` section gives
-    /// swiftmutator, one picked: the one with a one-digit first place,
-    /// listed twice so it comes half the time, and those with two. Listed
-    /// once, a valid configuration with it came in 17 of the meta-test's
-    /// 1,000 texts, which P11.1's runs (560 then) miss about 7 * 10^-5 of
-    /// the time; listed twice, it comes in 22 and the two-digit ones in 33
-    /// (`ConfigGenTests`), and `ConfigurationPBT.anyRuns` covers both.
-    static let focusedBaseSixty = [narrowBaseSixty, narrowBaseSixty] + wideBaseSixty
-    /// swiftmutator's `timeout`, in seconds.
-    static let timeouts = ["30", "0.25", "86400", "1:30"]
+    /// `workers` quoted, which Yams reads as no integer, so a reader
+    /// taking YAML's number refuses a valid configuration (design B33).
+    static let quotedWorkers: [YAMLDraft] = [.scalar("4", .double), .scalar("16", .single)]
+    /// `workers` with a leading zero: `09`, no YAML 1.1 integer, and
+    /// `010`, octal 8 to YAML 1.1 (its value is pinned by examples).
+    static let zeroLedWorkers: [YAMLDraft] = [.scalar("09", .plain), .scalar("010", .plain)]
+    /// swiftmutator's `workers`, read as `Int` reads the text (PRD §10.1,
+    /// U22): plain, signed, with a leading zero, quoted.
+    static let workerCounts: [YAMLDraft] = [.text("4"), .text("1"), .text("+5")] + zeroLedWorkers + quotedWorkers
+    /// The `workers` a focused `collectors` section gives swiftmutator, one
+    /// picked: quoted half the time, with a leading zero the other half,
+    /// each class as often as the base-60 ones it replaces (U22), so
+    /// `ConfigurationPBT.anyRuns` covers both.
+    static let focusedWorkers = quotedWorkers + zeroLedWorkers
+    /// swiftmutator's `timeout`, in seconds, read as `Double` reads the
+    /// text: plain, quoted, with an exponent, in hexadecimal (16).
+    static let timeouts: [YAMLDraft] = [
+        .text("30"), .text("0.25"), .text("86400"), .scalar("30", .single), .text("3e1"), .scalar("0x10", .plain)
+    ]
     /// Other collectors' `options`, accepted with a warning whatever they
     /// hold.
     static let otherOptions: [YAMLDraft] = [
@@ -245,13 +246,13 @@ enum ConfigGen {
     /// `collectors` focused on the readers of `arguments` and `options`:
     /// coverage's and swiftmutator's entries mappings, each with
     /// `arguments` (no value half the time) and `options` (swiftmutator's
-    /// no value half the time, else `workers` from `focusedBaseSixty`), among
+    /// no value half the time, else `workers` from `focusedWorkers`), among
     /// the other entries drawn, in a rotated order.
     static let focusedCollectorsMember = zip(
         collectorsMember,
         collectorDecision,
         collectorDecision,
-        Pick.element(of: focusedBaseSixty),
+        Pick.element(of: focusedWorkers),
         Gen<Int>.value(in: 0...choiceSpread)
     )
     .map { drawn, coverageDecision, mutatorDecision, workers, rotation -> YAMLDraft.Member in

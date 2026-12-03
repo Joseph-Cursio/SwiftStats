@@ -12,12 +12,14 @@
 //  depth, or, when it and the sibling before it fit on one line, on that
 //  sibling's line two columns after its end, so starts are distinct within
 //  a file; a child's range lies inside its parent's, between its parent's
-//  first and last lines, and siblings don't overlap. A body hash always
-//  comes with the same body lines (`RecordGen.bodyLines`), whichever record
-//  carries it (B19, decision U7, is still open), and a record spans enough
-//  lines to hold them: one line only when its body is one line and it has
-//  no children. The parent of each record is kept by index, so a check
-//  needn't find it by key.
+//  first and last lines, and siblings don't overlap. A record's body lines
+//  (`RecordGen.bodyLines`) are drawn apart from its body hash, so one hash
+//  comes with one body line on one record and several on another, as a
+//  body joined onto one line or split over several keeps its hash (B19's
+//  case, which decision U7 settled on 2026-12-01), and a record spans
+//  enough lines to hold them: one line only when its body is one line and
+//  it has no children. The parent of each record is kept by index, so a
+//  check needn't find it by key.
 //
 
 @testable import SwiftStatsCore

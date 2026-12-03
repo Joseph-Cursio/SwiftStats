@@ -4,7 +4,8 @@
 //
 //  Edits of a configuration draft at a path of key texts (`["signals",
 //  "hotspot", "threshold"]`): set a value, remove a key, read the mapping
-//  at a path, or add a member to it at a position. A key is found by its
+//  at a path, add a member to it at a position, or write a key after a
+//  tag or without its tag. A key is found by its
 //  text, the last member holding it, as the reader names keys; a mapping
 //  missing on the way, or a value on the way that isn't a mapping, is
 //  made an empty mapping, so any edit applies to any draft.
@@ -71,6 +72,42 @@ extension YAMLDraft {
             return inner
         }
         return setting(.mapping(inner), at: path, in: members)
+    }
+
+    /// `members` with the key at `path` written after `tag` (`!t`,
+    /// `!!str`); unchanged when there is none.
+    static func tagging(_ tag: String, at path: [String], in members: [Member]) -> [Member] {
+        rekeyed(at: path, in: members) { .tagged(tag, $0) }
+    }
+
+    /// `members` with the key at `path` written without its tag;
+    /// unchanged when there is none or it has no tag.
+    static func untagging(at path: [String], in members: [Member]) -> [Member] {
+        rekeyed(at: path, in: members) { key in
+            guard case .tagged(_, let node) = key else {
+                return key
+            }
+            return node
+        }
+    }
+
+    /// `members` with the key at `path` replaced by `transform` of it,
+    /// its value kept; unchanged when there is none.
+    private static func rekeyed(at path: [String], in members: [Member], _ transform: (Self) -> Self) -> [Member] {
+        guard let key = path.first, let index = members.lastIndex(where: { $0.key.keyText == key }) else {
+            return members
+        }
+        var edited = members
+        guard path.count > 1 else {
+            edited[index] = Member(key: transform(members[index].key), value: members[index].value)
+            return edited
+        }
+        guard case .mapping(let inner)? = members[index].value else {
+            return members
+        }
+        let rest = Array(path.dropFirst())
+        edited[index] = Member(key: members[index].key, value: .mapping(rekeyed(at: rest, in: inner, transform)))
+        return edited
     }
 
     /// The members of `member`'s value when it is a mapping; none

@@ -43,7 +43,8 @@ struct CoverageConfigurationTests {
             arguments: ["--skip", "MeasuredTests|PerformanceTests", "--skip", "^Slow"]
         ))
         #expect(configuration.unusedKeys.isEmpty)
-        #expect(bare.collectors["coverage"] == CollectorSettings(enabled: true, path: nil, arguments: []))
+        // Named with no value, coverage reads as not named (PRD §10.1).
+        #expect(bare.collectors["coverage"] == nil)
     }
 
     @Test("any other coverage argument is an error naming it and the allowed form")

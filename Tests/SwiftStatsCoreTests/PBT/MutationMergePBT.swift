@@ -81,14 +81,17 @@ struct MutationMergePBT {
     /// Why it holds: `MutationMerge.swift`'s header (the new tree is the
     /// run's last header's, or the copy's own hashes without results; a
     /// path exists when the new tree holds it, compared in NFC; a production
-    /// path the run chose or has a mutant in is retested, its rows the
-    /// run's; without results a selected production path is unlisted; any
-    /// other unchanged path keeps the base's rows, carried, placed again on
-    /// this scan's records, a path the base held unlisted staying so; a base path the new tree lacks is deleted; a
-    /// changed or new production path, one with a hashless row, and one the
-    /// base held untested are unresolved and make the results incomplete; an
-    /// unchanged path the base held as production that isn't one now keeps
-    /// none of its rows; test paths selected or deleted are marked);
+    /// path the run chose, or any path it has a mutant in, is retested, its
+    /// rows the run's; without results a selected production path is
+    /// unlisted; any other unchanged path none of whose base rows lacks a
+    /// file hash keeps the base's rows, carried, placed again on this scan's
+    /// records, a path the base held unlisted staying so; a base path the
+    /// new tree lacks is deleted; a changed or new production path, one with
+    /// a hashless row, and one the base held untested are unresolved and
+    /// make the results incomplete; a path that isn't production with a
+    /// hashless row, and an unchanged path the base held as production that
+    /// isn't one now, keep none of their rows; test paths selected or
+    /// deleted are marked);
     /// `MutationMerge+Paths`' header (the base's deleted paths left out; the
     /// paths the run has a mutant in, tested or not covered, and the ones it
     /// chose; rows of a path in neither tree kept unless the run tested it,
@@ -107,7 +110,7 @@ struct MutationMergePBT {
     /// unresolved path (an incomplete base is refused, `MutationBase`), so a
     /// base run is never renumbered until step 25c; a results file is one
     /// session, its fresh results on production paths only (`MergeSlot`'s
-    /// assumed bound, a reading left open), each naming one of the path's
+    /// assumed bound, as in a full run), each naming one of the path's
     /// keys; only production paths' rows lose a hash (another assumed
     /// bound); no two of a tree's paths, or of the base's, are one path in
     /// NFC (design §0 B12); the selection, the run's choice and its keys

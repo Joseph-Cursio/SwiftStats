@@ -105,6 +105,15 @@ struct FunctionKeyStabilityTests {
         #expect(TestCaseClassIndex.testCaseClasses(in: trees) == ["BaseCase", "MathTests"])
     }
 
+    @Test("a simple name is a test case class when any class declared with it reaches XCTestCase, in either file order")
+    func sharedSimpleNameEitherOrder() {
+        let reaching = Parser.parse(source: "enum Alpha { final class Probe: XCTestCase { } }\nclass Deep: Probe { }")
+        let other = Parser.parse(source: "enum Beta { final class Probe: NSObject { } }")
+
+        #expect(TestCaseClassIndex.testCaseClasses(in: [reaching, other]) == ["Deep", "Probe"])
+        #expect(TestCaseClassIndex.testCaseClasses(in: [other, reaching]) == ["Deep", "Probe"])
+    }
+
     @Test("production targets give every record the production role")
     func productionRole() {
         let records = CollectorHarness.collect("@Test func looksLikeATest() { }\nfunc testSomething() { }")

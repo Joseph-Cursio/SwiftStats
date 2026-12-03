@@ -11,7 +11,10 @@
 //  file. So in a key nested under a file part, a collision's location ends
 //  a segment (the key's own, or a parent's before ` / `); the matching
 //  forms drop it in both places, and stored keys keep it where it is (B11).
-//  Nested local functions of the same name are numbered ` #2`, ` #3`, ….
+//  A file part names the whole file: ` @ <file>` counts only when the end
+//  of the key, a `:` or ` / ` follows it, so `F` is no part of ` @ Fx12`
+//  (decided 2026-12-01). Nested local functions of the same name are
+//  numbered ` #2`, ` #3`, ….
 //
 
 /// Rewrites keys for matching.
@@ -25,9 +28,9 @@ enum KeyForm {
     /// How many `:number` groups a collision can add.
     private static let maximumLocationGroups = 2
 
-    /// Whether `key` carries ` @ <file>`.
+    /// Whether `key` carries ` @ <file>`, naming the whole file.
     static func hasFileSegment(_ key: String, file: String) -> Bool {
-        key.contains(fileMarker + file)
+        fileRange(of: fileMarker + file, in: Substring(key)) != nil
     }
 
     /// `key` with each ` @ <file>` and the location after it replaced by
@@ -40,7 +43,7 @@ enum KeyForm {
         var rest = Substring(key)
         var isPastFile = false
         while true {
-            let markerRange = rest.range(of: marker)
+            let markerRange = fileRange(of: marker, in: rest)
             if isPastFile, let separator = rest.range(of: segmentSeparator),
                markerRange.map({ separator.lowerBound < $0.lowerBound }) ?? true {
                 result += droppingEndLocation(rest[..<separator.lowerBound]) + segmentSeparator
@@ -56,7 +59,8 @@ enum KeyForm {
         return result + (isPastFile ? droppingEndLocation(rest) : rest)
     }
 
-    /// `key` without its file-scoped parts and location suffixes.
+    /// `key` without its file-scoped parts and location suffixes; a part
+    /// naming another file that starts with `file`'s name stays.
     static func withoutFile(_ key: String, file: String) -> String {
         replacingFileSegments(in: key, file: file, with: "")
     }
@@ -78,6 +82,21 @@ enum KeyForm {
             }
         }
         return result + rest
+    }
+
+    /// The first `marker`, ` @ <file>`, in `text` that names the whole
+    /// file: the end of `text`, a `:` (a location) or ` / ` (a nested
+    /// segment) follows it (decided 2026-12-01).
+    private static func fileRange(of marker: String, in text: Substring) -> Range<Substring.Index>? {
+        var searched = text
+        while let range = searched.range(of: marker) {
+            let after = text[range.upperBound...]
+            if after.isEmpty || after.hasPrefix(":") || after.hasPrefix(segmentSeparator) {
+                return range
+            }
+            searched = text[text.index(after: range.lowerBound)...]
+        }
+        return nil
     }
 
     /// `text` without up to two `:number` groups at its end, each number

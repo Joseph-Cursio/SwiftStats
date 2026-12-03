@@ -4,8 +4,8 @@
 //
 //  The model's state while it reads a drafted results file line by line:
 //  the readable sessions and the trees they record, the last readable
-//  header, each key's winning line, the last readable `stopped` line, and
-//  each line's label.
+//  header, each key's winning line, the last readable `stopped` line,
+//  each line's label, and the occurrence below 0 that refused the file.
 //
 
 @testable import SwiftStatsCore
@@ -50,6 +50,9 @@ extension ResultsFileModel {
         private var winners: [MutantKey: Winner] = [:]
         /// The tag of the last readable `stopped` line.
         private var stopped: Int?
+        /// The first occurrence below 0 in the readable line that refused
+        /// the file; nil while none has.
+        private(set) var negativeOccurrence: Int?
 
         /// The label of `line` of `draft`, taking in what it records;
         /// `unbroken` when a line break follows it.
@@ -62,7 +65,7 @@ extension ResultsFileModel {
             case .unknown:
                 return .readable
             case let .header(header):
-                return read(header, tag: line.tag)
+                return read(header, tag: line.tag, keys: draft.keys)
             case let .mutant(mutant):
                 return read(mutant, tag: line.tag, keys: draft.keys)
             case let .retired(session, indices, flaw):
@@ -92,21 +95,23 @@ extension ResultsFileModel {
             guard flaw.isReadable, hasSession(session) else {
                 return .unreadable
             }
+            refuseNegative(in: indices, keys: keys)
             for index in indices {
                 winners.removeValue(forKey: ResultsLineObjects.key(at: index, in: keys))
             }
             return .readable
         }
 
-        /// The label of the header `header`, tagged `tag`, opening its
-        /// session when it reads.
-        private mutating func read(_ header: ResultsLineDraft.HeaderDraft, tag: Int) -> Label {
+        /// The label of the header `header`, tagged `tag`, its not-covered
+        /// keys from `keys`, opening its session when it reads.
+        private mutating func read(_ header: ResultsLineDraft.HeaderDraft, tag: Int, keys: [MutantKey]) -> Label {
             let trees = ResultsLineRenderer.trees.count
             guard header.flaw.isReadable, header.formatVersion <= newestFormatVersion,
                   treeReads(header.tree, poolSize: trees)
             else {
                 return .unreadable
             }
+            refuseNegative(in: header.listsNotCovered ? header.notCovered : [], keys: keys)
             let tree = treeIndex(header.tree, poolSize: trees)
             sessions.append(Session(number: header.session, tree: tree))
             lastHeader = LastHeader(tag: tag, notCovered: header.listsNotCovered ? header.notCovered : [], tree: tree)
@@ -121,6 +126,7 @@ extension ResultsFileModel {
             else {
                 return .unreadable
             }
+            refuseNegative(in: [mutant.key], keys: keys)
             winners[ResultsLineObjects.key(at: mutant.key, in: keys)] = Winner(tag: tag, session: mutant.session)
             return .readable
         }
@@ -157,6 +163,13 @@ extension ResultsFileModel {
                 }
             }
             return Expected(outcome: .results, labels: labels, mutants: mutants, tested: winners.count)
+        }
+
+        /// Notes the first occurrence below 0 among the pool keys
+        /// `indices` of a line that reads, its keys from `keys`.
+        private mutating func refuseNegative(in indices: [Int], keys: [MutantKey]) {
+            let occurrences = indices.map { ResultsLineObjects.key(at: $0, in: keys).occurrence }
+            negativeOccurrence = occurrences.first { $0 < 0 }
         }
 
         /// Whether a readable session numbered `number` is above.

@@ -7,13 +7,13 @@
 //  writes it just before SwiftMutator starts, without the results file,
 //  which only SwiftMutator names. An interrupted scan, which ends before
 //  the step could judge the run, names the file once it has stopped
-//  SwiftMutator, or removes the record when no file has a readable header
+//  SwiftMutator, or removes the record when no file reads
 //  (`MutationSession+Interrupted`); a record without one is left only by a
 //  scan killed outright (SIGKILL) or written by an older SwiftStats, and
 //  its resume finds the file in SwiftMutator's log folder in the kept
 //  copy. Once the run has been judged, the record names the results
-//  file when the run failed with one a resume can continue (a readable
-//  header, design §1.5), and is removed otherwise, except after a run that
+//  file when the run failed with one a resume can continue (one that
+//  reads, design §1.5), and is removed otherwise, except after a run that
 //  ran in a scan that stores its snapshot: then it names the results kept
 //  in `runs/<id>/` (`kept`) until the snapshot is stored, so a save that is
 //  refused can be resumed without running SwiftMutator again (design §6.4,

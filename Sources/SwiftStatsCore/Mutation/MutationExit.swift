@@ -11,8 +11,8 @@
 //  which had nothing left to test once its selection was filtered (design
 //  §6.1); exit 255 with SwiftMutator's "nothing to test" line ran with no
 //  results; everything else failed, with a reason that holds no path. A
-//  failed run whose results file has a readable header can be resumed, so
-//  its copy is kept.
+//  failed run whose results file reads can be resumed, so its copy is
+//  kept.
 //
 
 import Foundation
@@ -123,7 +123,7 @@ struct MutationExit: Equatable, Sendable {
     }
 
     /// The state after an interruption by signal `number`: failed, and
-    /// resumable when the results file has a readable header.
+    /// resumable when the results file reads.
     private static func interrupted(by number: Int32, output: Output) -> Self {
         let canResume = if case .results = output { true } else { false }
         let words = "interrupted by \(signalName(number))" + (canResume ? "; \(resumeHint)" : "")
@@ -164,7 +164,7 @@ struct MutationExit: Equatable, Sendable {
     }
 
     /// The state after an abort mid-run: failed, with the end line's
-    /// detail, and resumable when the results file has a readable header.
+    /// detail, and resumable when the results file reads.
     private static func aborted(_ output: Output) -> Self {
         guard case .results(let results) = output else {
             if case .stopped(let stop) = output {

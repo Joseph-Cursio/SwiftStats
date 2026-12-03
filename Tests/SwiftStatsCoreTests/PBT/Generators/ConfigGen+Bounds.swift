@@ -5,8 +5,8 @@
 //  P11.2's inputs for one edge (design §4.1.6: "walk over the bounds,
 //  sampled over styles"): the edge, the value one step outside it, or the
 //  value far outside it, a third of the time each; written plain, single-
-//  or double-quoted where the key takes a quoted value (not swiftmutator's
-//  `workers` and `timeout`, design B33, awaiting U22); in a valid
+//  or double-quoted, since every number is read from its text alike (PRD
+//  §10.1, U22; swiftmutator's `workers` and `timeout` among them); in a valid
 //  configuration laid out in block style, flow style from any depth, after
 //  any prefix, with either line end.
 //
@@ -28,7 +28,7 @@ extension ConfigGen {
                     bound: bound,
                     isOutside: side > 0,
                     isFar: side > 1,
-                    quote: bound.isQuotable ? quote : .plain,
+                    quote: quote,
                     members: members,
                     layout: layout
                 )

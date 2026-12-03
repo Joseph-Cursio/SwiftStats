@@ -5,7 +5,9 @@
 //  Renders syntax as text that ignores comments and formatting, so a key
 //  built from it survives reformatting. Tokens are joined with a space only
 //  where Swift needs one (between two words) or where it reads better (after
-//  `,` and `:`, around `->`, `=` and operators).
+//  `,` and `:`, around `->`, `=` and operators). Trailing commas are left
+//  out: one before `)`, `>` or `]`, and one ending a `where` clause
+//  (decided 2026-12-01).
 //
 
 import SwiftSyntax
@@ -31,6 +33,17 @@ enum CanonicalText {
             previous = kind
         }
         return text
+    }
+
+    /// A `where` clause's text, without a comma ending it (decided
+    /// 2026-12-01): `where T: Equatable,` reads as `where T: Equatable`,
+    /// as a comma before `)`, `>` or `]` is left out.
+    static func render(whereClause clause: GenericWhereClauseSyntax) -> String {
+        var tokens = clause.tokens(viewMode: .sourceAccurate).filter { $0.presence == .present }
+        if tokens.last?.tokenKind == .comma {
+            tokens.removeLast()
+        }
+        return render(tokens: tokens)
     }
 
     /// The node's token texts joined by single spaces: the input to the body

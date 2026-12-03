@@ -5,7 +5,12 @@
 //  P11.1's inputs: "parsing any YAML text" (design §4.1.6), from all of
 //  the generator's branches. A valid configuration, laid out in block or
 //  flow style, after a document start, a comment or a version directive,
-//  with `\n` or `\r\n` line ends; an empty one after a document start,
+//  with `\n` or `\r\n` line ends, with one to four keys given null at
+//  any level, none inside another (four drawn, a repeat or one nesting
+//  with another dropped; PRD §10.1: each reads exactly as if it were
+//  missing, so the configuration stays valid), and half the time one key
+//  it holds written after `!t` or `!!str` (U21: a key is read by its
+//  text, whatever its tag); an empty one after a document start,
 //  which YAML reads as a null document (PRD §10.1 makes every section
 //  optional); the same with one flaw put in (`ConfigFlaw`); or text that
 //  isn't a configuration, a run of YAML's syntax, the configuration's
@@ -13,7 +18,9 @@
 //  odd spelling goes at swiftmutator's `workers` half the time, and a
 //  third of spellings are base-60 numbers whose places, a place's value
 //  or its sign pass `Int`, since Yams' base-60 reading trapped on those
-//  (design B30): about one draw in twenty-five puts one at `workers`.
+//  (design B30), kept as regression inputs now that `workers` is read
+//  with Swift's grammar, which refuses them (U22): about one draw in
+//  twenty-five puts one at `workers`.
 //
 
 import PropertyBased
@@ -44,8 +51,52 @@ extension ConfigGen {
     static let prefixes = ["---\n", "# .swiftstats.yml\n", "%YAML 1.1\n---\n"]
     /// The share of texts whose lines end in `\r\n`.
     static let crlfRate: Float = 0.25
+    /// The keys a valid configuration may give null, at every level: each
+    /// section, history's options, signals and their thresholds and
+    /// limits, collectors built and not, their entries' keys (`arguments`
+    /// and `path` where the collector takes neither among them), and
+    /// swiftmutator's `options` and what they hold. A key the draft lacks
+    /// is added, with any mapping on the way.
+    static let nullPaths: [[String]] = [
+        ["excluded"], ["generated"], ["store"], ["history"], ["signals"], ["collectors"], ["history", "window"],
+        ["history", "repeat_window"], ["history", "half_life"], ["history", "bulk_files"],
+        ["history", "fix_patterns"], ["history", "fix_exclude_patterns"], ["history", "ignore_revs"],
+        ["history", "coupling"], ["history", "coupling", "min_support"], ["signals", "hotspot"],
+        ["signals", "bug-prone", "threshold"], ["signals", "clone-hotspot", "threshold"], ["signals", "weak-tests"],
+        ["signals", "genuinely-under-tested", "ratio"], ["signals", "uneven-clone-mutation", "high"],
+        ["signals", "hidden-coupling", "support"], ["collectors", "swiftlint"], ["collectors", "jazzy"],
+        ["collectors", "swiftlint", "enabled"], ["collectors", "coverage", "path"], ["collectors", "index", "path"],
+        ["collectors", "build", "path"], ["collectors", "swiftlint", "arguments"],
+        ["collectors", "coverage", "arguments"], ["collectors", "jazzy", "options"],
+        ["collectors", "swiftmutator", "options"], workersPath, ["collectors", "swiftmutator", "options", "timeout"]
+    ]
+    /// How many keys a valid configuration draws to give null: a repeat,
+    /// or one inside or holding another drawn earlier, is dropped, so it
+    /// gives one to four.
+    static let nullCandidates = 4
     /// The top-level keys.
     static let topKeys = ["excluded", "generated", "store", "history", "signals", "collectors"]
+    /// The tags a key may be written after: one YAML doesn't know, and
+    /// the string tag.
+    static let validKeyTags = ["!t", KeyFault.stringTag]
+    /// The keys an entry of `collectors` may hold.
+    static let entryKeys = ["enabled", "path", "arguments", "options"]
+    /// The keys a valid configuration may write after a tag, at every
+    /// level: the sections, history's options, signals, their thresholds
+    /// and limits, collector names, each entry's keys, and swiftmutator's
+    /// `workers` and `timeout`. One the draft holds, with a value, is
+    /// tagged.
+    static let tagPaths: [[String]] = topKeys.map { [$0] }
+        + (durationKeys + ["bulk_files"] + patternKeys + ["ignore_revs", "coupling"]).map { ["history", $0] }
+        + [["history", "coupling", "min_support"]]
+        + (rankedSignals + Array(Set(limitSlots.map { $0.path[0] })).sorted() + [unevenCloneMutation])
+            .map { ["signals", $0] }
+        + rankedSignals.map { ["signals", $0, "threshold"] }
+        + limitSlots.map { ["signals"] + $0.path }
+        + ["high", "low", "mutants"].map { ["signals", unevenCloneMutation, $0] }
+        + collectorNames.map { ["collectors", $0] }
+        + collectorNames.flatMap { name in entryKeys.map { ["collectors", name, $0] } }
+        + [workersPath, ["collectors", "swiftmutator", "options", "timeout"]]
     /// swiftmutator's `workers`.
     static let workersPath = ["collectors", "swiftmutator", "options", "workers"]
     /// Paths of scalar values a spelling flaw writes over.
@@ -67,7 +118,8 @@ extension ConfigGen {
         "99999999999999999999", "\u{FF11}", "100.00000000000001", "-5e-324", "1000001", "106751991167301d", "\"4\"",
         "'30d'", "!!str 4", "!!int 4", "!!float 1", "!!binary aGk=", "&n 5", "~", "\"\"", "true", "[]", "{}"
     ]
-    /// Base-60 numbers past `Int`, each trapping Yams' reading: eleven
+    /// Base-60 numbers past `Int`, each trapping Yams' reading, which
+    /// `workers` no longer takes (U22): eleven
     /// places (the place value after the last passes it), twelve (the last
     /// place's value passes it), a place too large, and a sum that is
     /// `Int.min`, negated.
@@ -186,8 +238,29 @@ extension ConfigGen {
     /// The document start an empty configuration comes after.
     static let documentStart = "---\n"
 
-    /// Any configuration text: valid, empty, flawed (most), or not a
-    /// configuration.
+    /// The keys a valid configuration gives null: four paths drawn, a
+    /// repeat or one inside another drawn earlier (or holding one)
+    /// dropped, so one to four, and one when all four shrink to the first.
+    static let nullDraw = Pick.element(of: nullPaths).array(of: nullCandidates).map { paths in
+        paths.reduce(into: [[String]]()) { kept, path in
+            let nests = kept.contains { other in
+                other.starts(with: path) || path.starts(with: other)
+            }
+            if nests == false {
+                kept.append(path)
+            }
+        }
+    }
+
+    /// The key a valid configuration writes after a tag, half the time:
+    /// which of the tag paths its members hold with a value, and the tag.
+    static let tagDraw = zip(
+        Gen<Int>.value(in: tagPaths.indices).optional(valueRate: presentRate),
+        Pick.element(of: validKeyTags)
+    )
+
+    /// Any configuration text: valid (one to four keys given null, a key
+    /// tagged half the time), empty, flawed (most), or not a configuration.
     static let anyCase = zip(
         valid,
         layout,
@@ -198,19 +271,45 @@ extension ConfigGen {
             (commonWeight, Gen.always(Branch.flawed)),
             (classWeight, Gen.always(Branch.soup)),
             (rareWeight, Gen.always(Branch.empty))
-        )
+        ),
+        nullDraw,
+        tagDraw
     )
-    .map { members, layout, flaw, soup, branch in
+    .map { members, layout, flaw, soup, branch, nulls, tag in
         guard branch != .empty else {
             let prefix = layout.prefix.hasSuffix(documentStart) ? layout.prefix : documentStart
             let blockLayout = ConfigLayout(flowDepth: blockDepth, prefix: prefix, endsInCRLF: layout.endsInCRLF)
-            return ConfigCase(members: [], flaw: nil, soup: nil, layout: blockLayout)
+            return ConfigCase(members: [], flaw: nil, soup: nil, layout: blockLayout, nulled: [], tagged: [])
         }
+        guard branch == .valid else {
+            return ConfigCase(
+                members: members,
+                flaw: branch == .flawed ? flaw : nil,
+                soup: branch == .soup ? soup : nil,
+                layout: layout,
+                nulled: [],
+                tagged: []
+            )
+        }
+        let nulledMembers = nulls.reduce(members) { edited, path in YAMLDraft.setting(nil, at: path, in: edited) }
+        let tagged = tag.0.map { choice in taggable(in: nulledMembers, choice: choice) } ?? []
         return ConfigCase(
-            members: members,
-            flaw: branch == .flawed ? flaw : nil,
-            soup: branch == .soup ? soup : nil,
-            layout: layout
+            members: YAMLDraft.tagging(tag.1, at: tagged, in: nulledMembers),
+            flaw: nil,
+            soup: nil,
+            layout: layout,
+            nulled: nulls,
+            tagged: tagged
         )
+    }
+
+    /// The tag path `choice` picks, modulo their number, among those
+    /// `members` hold with a value; empty when they hold none.
+    static func taggable(in members: [YAMLDraft.Member], choice: Int) -> [String] {
+        let held = tagPaths.filter { path in
+            YAMLDraft.members(at: Array(path.dropLast()), in: members)
+                .last { $0.key.keyText == path.last }?.value != nil
+        }
+        return held.isEmpty ? [] : held[choice % held.count]
     }
 }

@@ -5,7 +5,9 @@
 //  Matches function families between two snapshots (PRD §6.6): by key, then
 //  by key apart from its file-scoped part, then, when the index compares, by
 //  the roots' primary USR (M7, design §10.3), then by a unique non-trivial
-//  body hash. Everything else is added or removed.
+//  body hash: one whose body is more than one stripped line on both sides
+//  (decided 2026-12-01), so the match doesn't depend on which snapshot is
+//  older. Everything else is added or removed.
 //
 
 /// Matches families between an older and a newer snapshot.
@@ -77,7 +79,8 @@ enum FamilyMatcher {
             new: paired.unmatchedNew.filter { usrNew.contains($0.identity) == false }
         )
 
-        // 4. A unique, non-trivial body hash, with the same kind and module.
+        // 4. A unique body hash, non-trivial on both sides, with the same
+        // kind and module.
         let byHash = matchByHash(leftByUSR.old, leftByUSR.new)
         let hashOld = Set(byHash.map(\.old.identity))
         let hashNew = Set(byHash.map(\.new.identity))
@@ -143,14 +146,17 @@ enum FamilyMatcher {
     }
 
     /// Matches families whose body hash, kind and module occur once on each
-    /// side and whose body, braces aside, has more than one stripped line.
+    /// side and whose bodies, braces aside, each have more than one stripped
+    /// line: the body hash ignores layout, so one side's body can be one
+    /// line and the other's several, and a one-line body on either side is
+    /// no evidence, whichever side is older (decided 2026-12-01).
     private static func matchByHash(_ old: [FunctionFamily], _ new: [FunctionFamily]) -> [Match] {
         let signature: (FunctionFamily) -> String = { "\($0.bodyHash)\u{0}\($0.kind.rawValue)\u{0}\($0.module)" }
         let oldBySignature = Dictionary(grouping: old, by: signature)
         let newBySignature = Dictionary(grouping: new, by: signature)
         return oldBySignature.compactMap { value, families in
             guard families.count == 1, families[0].bodyLines > 1,
-                  let others = newBySignature[value], others.count == 1 else {
+                  let others = newBySignature[value], others.count == 1, others[0].bodyLines > 1 else {
                 return nil
             }
             return Match(old: families[0], new: others[0], method: .bodyHash)

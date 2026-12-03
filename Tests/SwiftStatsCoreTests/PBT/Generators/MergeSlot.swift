@@ -221,11 +221,12 @@ enum MergeSlot: String, CaseIterable, Sendable {
     /// rows can lose a row's hash, be held unlisted or be reclassed; any
     /// other base path can be reclassed or held with a row. Assumed: only a
     /// production path's row loses its hash. A path that isn't production,
-    /// unchanged, held untested, with a hashless row is one the header
-    /// leaves to "any other path" (its rows kept, as `MergeModel` reads it)
-    /// while the merge drops them (`rowsHaveHashes` reads every path); no
-    /// base a full run leaves holds rows there, and which reading is meant
-    /// is open, so the rows `heldRows` gives such a path keep their hash.
+    /// unchanged, held untested, with a hashless row keeps none of its rows
+    /// (`MutationMerge`'s header as amended on 2026-12-02, and
+    /// `MergeModel`, whose examples pin it, as
+    /// `MutationMergePBT.hashlessTestRowDropped` pins the merge); no base a
+    /// full run leaves holds rows there, so the rows `heldRows` gives such
+    /// a path keep their hash.
     var heldCommands: [HeldCommand] {
         switch self {
         case .added, .addedTest, .buildProduct, .caff, .outside:
@@ -265,10 +266,11 @@ enum MergeSlot: String, CaseIterable, Sendable {
     /// `--since` run chooses test files too, `MutationSince`). Assumed: a
     /// fresh result only on a production path. SwiftMutator mutates
     /// production files, and its mutants elsewhere are dropped by design; a
-    /// fresh result on another path is retested by the merge and carried
-    /// or untested by `MergeModel`'s reading of the header, which differ
-    /// only in base rows such a path never holds here, and which reading is
-    /// meant is open.
+    /// fresh result on another path retests it, listed untested
+    /// (`MutationMerge`'s header as amended on 2026-12-02, and
+    /// `MergeModel`, whose examples pin it, as
+    /// `MutationMergePBT.freshTestPathRetested` pins the merge), which no
+    /// full run gives.
     func resultCommands(after command: TreeCommand?) -> [ResultCommand] {
         if command == .rowsOnly, isProduction {
             return [.retest, .retestUncovered]

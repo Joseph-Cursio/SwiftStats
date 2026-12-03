@@ -166,10 +166,10 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.earlierLineEnd: 970,
+            PlacementPBT.earlierLineEnd: 978,
             PlacementPBT.laterLineEnd: 1_000,
             PlacementPBT.pastEnd: 1_000,
-            PlacementPBT.typePastEnd: 766,
+            PlacementPBT.typePastEnd: 776,
             PlacementPBT.withinEnd: 1_000
         ])
     }
@@ -185,19 +185,19 @@ struct PlacementGenTests {
             }
         }
         #expect(counts == [
-            PlacementPBT.reordered: 986,
-            PlacementPBT.tieSwapped: 501,
-            RecordGen.endTie: 245,
+            PlacementPBT.reordered: 981,
+            PlacementPBT.tieSwapped: 506,
+            RecordGen.endTie: 282,
             RecordGen.fileOnly: 1_000,
-            RecordGen.longerKeyedAfter: 278,
-            RecordGen.offStatement: 244,
-            RecordGen.recordTie: 493,
-            RecordGen.startTie: 471,
-            RecordGen.statementLine: 531,
-            RecordGen.testHolder: 905,
-            RecordGen.typeOnly: 742,
-            RecordGen.typeStartTie: 269,
-            RecordGen.typeTie: 538
+            RecordGen.longerKeyedAfter: 259,
+            RecordGen.offStatement: 229,
+            RecordGen.recordTie: 461,
+            RecordGen.startTie: 459,
+            RecordGen.statementLine: 503,
+            RecordGen.testHolder: 903,
+            RecordGen.typeOnly: 710,
+            RecordGen.typeStartTie: 263,
+            RecordGen.typeTie: 525
         ])
     }
 }

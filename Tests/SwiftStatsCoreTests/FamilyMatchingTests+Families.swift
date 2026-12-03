@@ -4,10 +4,12 @@ import Testing
 /// How records form families and when families match (PRD §6.6), where
 /// the rules meet duplicates and properties: a key held twice on a side
 /// matches nothing and is warned of once; a computed property renamed is
-/// paired by its getter's body; a getter's nested function and local
-/// property belong to its family, not as its root or its accessors;
-/// families come sorted; and a record whose parent row is missing heads a
-/// family under its own key.
+/// paired by its getter's body; a body hash pairs only when its body is
+/// more than one stripped line on both sides, whichever side is older,
+/// never when one side's is none; a
+/// getter's nested function and local property belong to its family, not
+/// as its root or its accessors; families come sorted; and a record whose
+/// parent row is missing is its own family's root.
 extension FamilyMatchingTests {
     /// A function of two body lines.
     private static let twoLines = "func f() -> Int {\n    let a = 1\n    return a\n}\n"
@@ -16,6 +18,22 @@ extension FamilyMatchingTests {
     /// lines.
     private static func property(named name: String) -> String {
         "struct S {\n    var \(name): Int {\n        let a = 1\n        return a + 2\n    }\n}\n"
+    }
+
+    /// A function `name` whose one statement, `[1, 2]` mapped and summed,
+    /// is laid out over `lines` lines (one to three: the first `lines - 1`
+    /// parts on lines of their own, the rest joined on the last), so its
+    /// body hash is the same whatever `lines` is, and its body lines are
+    /// `lines`.
+    private static func summing(named name: String, over lines: Int) -> String {
+        let parts = ["[1, 2]", ".map { $0 + 1 }", ".reduce(0, +)"]
+        let laidOut = parts.prefix(lines - 1) + [parts.dropFirst(lines - 1).joined()]
+        return "func \(name)() -> Int {\n" + laidOut.map { "    " + $0 + "\n" }.joined() + "}\n"
+    }
+
+    /// The families of a file holding `summing(named:over:)` once.
+    private static func summingFamilies(named name: String, over lines: Int) -> [FunctionFamily] {
+        FunctionFamily.families(Self.rows(["Sources/Lib/A.swift": Self.summing(named: name, over: lines)]))
     }
 
     @Test("""
@@ -48,6 +66,54 @@ extension FamilyMatchingTests {
         #expect(family.bodyLines == 2 && family.bodyHash.isEmpty == false)
     }
 
+    @Test("a body hash whose body is one stripped line on either side pairs nothing, whichever side is older")
+    func oneSideOneLineUnpaired() {
+        let split = Self.summingFamilies(named: "total", over: 2)
+        let joined = Self.summingFamilies(named: "sum", over: 1)
+
+        #expect(split.map(\.bodyLines) == [2] && joined.map(\.bodyLines) == [1])
+        #expect(split.map(\.bodyHash) == joined.map(\.bodyHash))
+        for (old, new) in [(split, joined), (joined, split)] {
+            let result = FamilyMatcher.match(old: old, new: new)
+
+            #expect(result.matches.isEmpty, "\(old.map(\.id)) -> \(new.map(\.id))")
+            #expect(result.removed.map(\.id) == old.map(\.id) && result.added.map(\.id) == new.map(\.id))
+        }
+    }
+
+    @Test("a body of no stripped line on one side pairs with nothing, whichever side is older")
+    func noLineOneSideUnpaired() {
+        let split = Self.summingFamilies(named: "total", over: 2)
+        var emptied = Self.rows(["Sources/Lib/A.swift": Self.summing(named: "sum", over: 2)])
+        for index in emptied.indices {
+            emptied[index].bodyLines = 0
+        }
+        let empty = FunctionFamily.families(emptied)
+
+        #expect(split.map(\.bodyLines) == [2] && empty.map(\.bodyLines) == [0])
+        #expect(split.map(\.bodyHash) == empty.map(\.bodyHash))
+        for (old, new) in [(split, empty), (empty, split)] {
+            let result = FamilyMatcher.match(old: old, new: new)
+
+            #expect(result.matches.isEmpty, "\(old.map(\.id)) -> \(new.map(\.id))")
+            #expect(result.removed.map(\.id) == old.map(\.id) && result.added.map(\.id) == new.map(\.id))
+        }
+    }
+
+    @Test("a body hash whose body is several stripped lines on both sides pairs, though their counts differ")
+    func severalLinesBothSidesPaired() {
+        let three = Self.summingFamilies(named: "total", over: 3)
+        let two = Self.summingFamilies(named: "sum", over: 2)
+
+        #expect(three.map(\.bodyLines) == [3] && two.map(\.bodyLines) == [2])
+        for (old, new) in [(three, two), (two, three)] {
+            let result = FamilyMatcher.match(old: old, new: new)
+
+            #expect(result.matches.map(\.method) == [.bodyHash], "\(old.map(\.id)) -> \(new.map(\.id))")
+            #expect(result.removed.isEmpty && result.added.isEmpty)
+        }
+    }
+
     @Test("a getter's nested function and local property join its property's family, as neither root nor accessor")
     func getterHoldingDeclarations() throws {
         let source = """
@@ -77,11 +143,18 @@ extension FamilyMatchingTests {
         #expect(ids == ids.sorted())
     }
 
-    @Test("a nested record whose parent row is missing forms a family under its own key")
-    func orphanFamily() {
-        let rows = Self.rows(["Sources/Lib/A.swift": "func outer() {\n    func inner() {}\n}\n"])
+    @Test("a nested record whose parent row is missing is its own family's root, with its own nested records")
+    func orphanFamily() throws {
+        let source = "func outer() {\n    func inner() {\n        func deep() {}\n        deep()\n    }\n}\n"
+        let rows = Self.rows(["Sources/Lib/A.swift": source])
         let orphans = rows.filter { $0.parentKey != nil }
+        let inner = try #require(orphans.first { $0.key == "Lib::func outer() / func inner()" })
+        let families = FunctionFamily.families(orphans)
+        let family = try #require(families.first)
 
-        #expect(FunctionFamily.families(orphans).map(\.id) == ["Lib::func outer() / func inner()"])
+        #expect(families.map(\.id) == [inner.key])
+        #expect(family.root?.key == inner.key)
+        #expect(family.kind == .function && family.bodyHash == inner.bodyHash && family.accessors.isEmpty)
+        #expect(family.members.map(\.key) == [inner.key, inner.key + " / func deep()"])
     }
 }

@@ -11,7 +11,8 @@ import Testing
 /// a line of a session no header started; a `projectDelta` read and not
 /// read; a `mutant` line skipped only for a mistyped `leftOutWithOthers`
 /// or `activated`; CRLF and no final break; each flaw), a thousand of
-/// P3.6's files reach each refusal, and a thousand of P3.7's inputs read
+/// P3.6's files reach each refusal (by a newer format, and by an
+/// occurrence below 0 in each kind of line), and a thousand of P3.7's inputs read
 /// as results and move a line. The counts hold under this engine's
 /// generator code and this standard library; a change to either, or to a
 /// weight or list in `ResultsFileGen`, redraws them.
@@ -32,6 +33,9 @@ struct ResultsFileGenTests {
         var labels = ["outcome: " + ResultsFilePBT.label(of: expected.outcome)]
         if case .newer = expected.outcome {
             labels += newerLabels(of: draft)
+        }
+        if case let .negativeOccurrence(occurrence) = expected.outcome {
+            labels += negativeLabels(of: draft, refusingAt: expected.labels.count, occurrence: occurrence)
         }
         guard expected.outcome == .results else {
             return labels
@@ -193,14 +197,22 @@ struct ResultsFileGenTests {
         }
 
         #expect(counts == [
-            "outcome: refused by a newer format": 223,
-            "outcome: refused: no header": 191,
-            "outcome: results": 345,
-            "outcome: stopped": 241,
-            "refused after a header": 170,
-            "refused before any header": 53,
-            "refused by a flawed header": 82,
-            "refused by a whole header": 141
+            "outcome: refused by a newer format": 186,
+            "outcome: refused by an occurrence below 0": 146,
+            "outcome: refused: no header": 189,
+            "outcome: results": 269,
+            "outcome: stopped": 210,
+            "refused after a header": 137,
+            "refused before any header": 49,
+            "refused by a delta header's not-covered list": 1,
+            "refused by a flawed header": 71,
+            "refused by a line holding two occurrences below 0": 2,
+            "refused by a mutant line": 31,
+            "refused by a retired line": 24,
+            "refused by another header's not-covered list": 90,
+            "refused by a whole header": 115,
+            "refused naming -1": 74,
+            "refused naming Int.min": 72
         ])
     }
 

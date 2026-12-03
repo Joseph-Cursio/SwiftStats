@@ -1,11 +1,15 @@
+import SwiftParser
 @testable import SwiftStatsCore
+import SwiftSyntax
 import Testing
 
 /// Keys a type's scope and the canonical text decide: a local type's
 /// members name no file, whatever their modifiers; a file-scoped type
 /// declared after another type, or in a private extension, gives its
-/// extensions' members the file segment; and the text of a `where` clause
-/// and of an optional tuple renders as written.
+/// extensions' members the file segment; the text of a `where` clause
+/// and of an optional tuple renders as written; and a comma ending a
+/// `where` clause is left out of the key (decided 2026-12-01), though
+/// the plain canonical text of the clause's node keeps it.
 extension FunctionCollectorTests {
     /// The file segment a file-scoped key ends in.
     private static let fileSegment = " @ Sources/Lib/File.swift"
@@ -49,15 +53,37 @@ extension FunctionCollectorTests {
         #expect(CollectorHarness.keys("func pair() -> (Int, Int)? { nil }") == ["Lib::func pair() -> (Int, Int)?"])
     }
 
-    // Whether the trailing comma belongs in the key is left open: only
-    // the text before it is pinned.
-    @Test("a where clause ending in a comma keeps its requirements in the key")
+    @Test("a comma ending a where clause is left out of the key, of a function, initialiser, subscript or extension")
     func whereClauseTrailingComma() {
-        let source = "func f<T>() where T: Equatable, {}\nextension Array where Element: Equatable, { func e() {} }\n"
-        let keys = CollectorHarness.keys(source)
+        let source = """
+            func f<T>() where T: Equatable, T: Hashable, {}
+            extension Array where Element: Equatable, { func e() {} }
+            struct S {
+                init<T>(_: T) where T: Hashable,
+                {}
+                subscript<T>(_: T) -> Int where T: Hashable, { 0 }
+            }
 
-        #expect(keys.count == 2)
-        #expect(keys.first?.hasPrefix("Lib::func f<T>() where T: Equatable") == true)
-        #expect(keys.last?.hasPrefix("Lib::Array where Element: Equatable") == true)
+            """
+
+        #expect(CollectorHarness.keys(source) == [
+            "Lib::func f<T>() where T: Equatable, T: Hashable",
+            "Lib::Array where Element: Equatable::func e()",
+            "Lib::S::init<T>(_: T) where T: Hashable",
+            "Lib::S::subscript<T>(_: T) -> Int where T: Hashable"
+        ])
+    }
+
+    /// Plain `render` drops a comma only before `)`, `>` or `]`, so a
+    /// node whose last token is a comma keeps it; this also reaches the
+    /// comma check with nothing after the comma.
+    @Test("the plain canonical text of a where clause keeps a comma ending it, which its key rendering leaves out")
+    func whereClauseNodeKeepsItsComma() throws {
+        let source = "func f<T>() where T: Equatable, {}"
+        let function = try #require(Parser.parse(source: source).statements.first?.item.as(FunctionDeclSyntax.self))
+        let clause = try #require(function.genericWhereClause)
+
+        #expect(CanonicalText.render(clause) == "where T: Equatable,")
+        #expect(CanonicalText.render(whereClause: clause) == "where T: Equatable")
     }
 }

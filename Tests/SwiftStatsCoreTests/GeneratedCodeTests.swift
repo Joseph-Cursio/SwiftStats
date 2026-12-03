@@ -52,15 +52,17 @@ struct GeneratedCodeTests {
         #expect(GeneratedCode.isGenerated(Self.file("Sources/Lib/A.swift", late), globs: []) == false)
     }
 
-    @Test("`generated:` replaces the default globs; an empty list leaves only headers")
+    @Test("`generated:` replaces the default globs; an empty list leaves only headers, and no value keeps the defaults")
     func configuration() throws {
         let custom = try SwiftStatsConfiguration.parse("generated:\n  - Sources/Lib/Mocks\n", path: "c.yml")
-        let empty = try SwiftStatsConfiguration.parse("generated:\n", path: "c.yml")
+        let empty = try SwiftStatsConfiguration.parse("generated: []\n", path: "c.yml")
         let none = try SwiftStatsConfiguration.parse("excluded: []\n", path: "c.yml")
+        let unset = try SwiftStatsConfiguration.parse("generated:\n", path: "c.yml")
 
         #expect(custom.generated == ["Sources/Lib/Mocks"])
         #expect(empty.generated.isEmpty)
         #expect(none.generated == GeneratedCode.defaultGlobs)
+        #expect(unset.generated == GeneratedCode.defaultGlobs)
         #expect(custom.unusedKeys.isEmpty)
         #expect(throws: ScanError.self) {
             try SwiftStatsConfiguration.parse("generated: Sources\n", path: "c.yml")

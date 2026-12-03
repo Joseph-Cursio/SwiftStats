@@ -45,11 +45,9 @@ struct IndexConfigurationTests {
             "periphery": CollectorSettings(enabled: true, path: "tools/outskirts")
         ])
         #expect(configuration.unusedKeys.isEmpty)
-        #expect(bare.collectors == [
-            "build": CollectorSettings(enabled: true, path: nil),
-            "index": CollectorSettings(enabled: true, path: nil),
-            "periphery": CollectorSettings(enabled: true, path: nil)
-        ])
+        // Named with no value, each reads as not named (PRD §10.1): no
+        // settings, so the defaults apply.
+        #expect(bare.collectors.isEmpty)
         #expect(bare.unusedKeys.isEmpty)
     }
 

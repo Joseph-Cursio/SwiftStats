@@ -4,14 +4,17 @@
 //
 //  P3.6: a results file is refused exactly when some header-kind line's
 //  `formatVersion` decodes as an integer above 4, wherever it is and
-//  whatever else in it fails, or when no header and no `stopped` line
-//  reads; a file with no readable header but a readable `stopped` line is
-//  that line. Over files whose headers may be in a newer format
-//  (`ResultsFileGen.anyFile`), with its examples (the recorded files; a
-//  newer header with a key missing still refuses, where an unknown kind's
-//  `formatVersion` doesn't), an example pinning that formats 0 and -1
-//  read, as the reader is built, awaiting a decision, and the meta-test
-//  feeding planted defects' readings to its check.
+//  whatever else in it fails, when a line that reads holds a key whose
+//  occurrence is below 0, or when no header and no `stopped` line reads;
+//  a file with no readable header but a readable `stopped` line is that
+//  line. Over files whose headers may be in a newer format and whose keys
+//  may have occurrences below 0 (`ResultsFileGen.anyFile`), with its
+//  examples (the recorded files; a newer header with a key missing still
+//  refuses, where an unknown kind's `formatVersion` doesn't; a negative
+//  occurrence refuses only where its line reads, after a newer header),
+//  an example pinning that formats 0 and -1 read, as the reader is
+//  built, awaiting a decision, and the meta-test feeding planted defects'
+//  readings to its check.
 //
 
 import Foundation
@@ -21,23 +24,32 @@ import Testing
 
 /// P3.6, its examples and its planted defects.
 extension ResultsFilePBT {
-    /// P3.6's base runs, over the engine's 100: each outcome comes in 19
-    /// to 35 files in a hundred, but a newer header that doesn't otherwise
+    /// P3.6's base runs, over the engine's 100: each outcome comes in 14
+    /// to 27 files in a hundred, and a newer header that doesn't otherwise
     /// read, the only input on which a reader checking the format only of
-    /// readable headers fails, comes in about 8 (design D14: 82 of the
-    /// meta-test's 1,000), and 200 runs miss it with odds below 10^-7.
-    static let refusalRuns = 200
+    /// readable headers fails, in about 7 (design D14: 71 of the
+    /// meta-test's 1,000). The rarest refusal by an occurrence below 0 the
+    /// property must see is one by a `retired` line, 24 of the 1,000 (a
+    /// `mutant` line's, 31; another header's not-covered list, 90): 569
+    /// runs miss it with odds below 10^-6, and 600 with odds of about
+    /// 5 * 10^-7. A `projectDelta` header's not-covered list, which the
+    /// reader checks on its own path, refuses in 1 of the 1,000, so an
+    /// example (`negativeOccurrenceRefusesWhereItReads`) holds it.
+    static let refusalRuns = 600
     /// What P3.6's tally counts when the model expects a refusal by a newer
     /// format.
     static let refusedNewer = "refused by a newer format"
     /// What it counts when the model expects a refusal for want of a header.
     static let refusedNoHeader = "refused: no header"
+    /// What it counts when the model expects a refusal by an occurrence
+    /// below 0.
+    static let refusedNegative = "refused by an occurrence below 0"
     /// What it counts when the model expects a `stopped` line.
     static let stoppedOnly = "stopped"
     /// What it counts when the model expects results.
     static let resultsRead = "results"
     /// The antecedents P3.6 must reach at least once each.
-    static let refusalAntecedents = [refusedNewer, refusedNoHeader, stoppedOnly, resultsRead]
+    static let refusalAntecedents = [refusedNewer, refusedNoHeader, refusedNegative, stoppedOnly, resultsRead]
 
     /// The tally label of `outcome`.
     static func label(of outcome: ResultsFileModel.Outcome) -> String {
@@ -46,6 +58,8 @@ extension ResultsFilePBT {
             refusedNewer
         case .noHeader:
             refusedNoHeader
+        case .negativeOccurrence:
+            refusedNegative
         case .stopped:
             stoppedOnly
         case .results:
@@ -54,8 +68,8 @@ extension ResultsFilePBT {
     }
 
     /// Whether `read` is what `expected` says: refused naming the newer
-    /// format, refused for having no header, the `stopped` line the model
-    /// names, or results. Each reason is written out from the reading
+    /// format, refused for having no header, refused naming the occurrence
+    /// below 0, the `stopped` line the model names, or results. Each reason is written out from the reading
     /// rules' text, not taken from the reader. Records an issue for each
     /// law that fails.
     static func checkContents(_ expected: ResultsFileModel.Outcome, read: Read) -> Bool {
@@ -66,6 +80,9 @@ extension ResultsFilePBT {
             law = (failure.description == reason, "is refused as \(failure.description.debugDescription)")
         case let (.noHeader, .failure(failure)):
             let reason = "the results file has no header SwiftStats can read, so it holds no results"
+            law = (failure.description == reason, "is refused as \(failure.description.debugDescription)")
+        case let (.negativeOccurrence(occurrence), .failure(failure)):
+            let reason = "the results file has occurrence \(occurrence); SwiftMutator writes 0 or more"
             law = (failure.description == reason, "is refused as \(failure.description.debugDescription)")
         case let (.stopped(tag), .success(.stopped(stop))):
             let step = stop.step.debugDescription
@@ -78,33 +95,66 @@ extension ResultsFilePBT {
         return holds([law], subject: "reading the file")
     }
 
+    /// A file of `drafts`, tagged in order, over the generator's fixed keys
+    /// and two more: the first at occurrence -1, the second at `Int.min`.
+    static func negativeDraft(_ drafts: [ResultsLineDraft]) -> ResultsFileDraft {
+        let negatives = [-1, Int.min].map { occurrence in
+            MutantKey(
+                path: "Sources/Lib/Odd.swift",
+                operatorID: "SwapTernary",
+                line: 1,
+                column: 1,
+                occurrence: occurrence
+            )
+        }
+        let draft = Self.draft(drafts)
+        return ResultsFileDraft(
+            lines: draft.lines,
+            keys: ResultsFileGen.fixedKeys + negatives,
+            crlf: draft.crlf,
+            finalBreak: draft.finalBreak
+        )
+    }
+
     /// Invariant: the file is refused exactly when some header-kind line's
-    /// `formatVersion` decodes as an integer above 4, wherever it is, or
-    /// when there is no readable header and no readable `stopped` line;
-    /// with no readable header, the last readable `stopped` line is the
-    /// file.
+    /// `formatVersion` decodes as an integer above 4, wherever it is; when
+    /// a line that reads (a `mutant` line, a `retired` line, or a header
+    /// listing not-covered mutants) holds a key whose occurrence is below
+    /// 0, naming the first such occurrence in the first such line; or when
+    /// there is no readable header and no readable `stopped` line. Read in
+    /// order, the first of these to happen is the reason. With no readable
+    /// header, the last readable `stopped` line is the file.
     /// Why it holds: `MutationResultsFile`'s header (each header is read
     /// on its own, formats 1 to 4, a newer one refusing the file; a file
     /// without a readable header holds only a `stopped` line, or isn't a
     /// results file) and `MutationResultsReader.add(_:)`, which reads the
     /// format alone before the header, so a newer header refuses even when
-    /// the rest of it doesn't read.
+    /// the rest of it doesn't read; and the decision of 2026-12-01 that an
+    /// occurrence below 0, which SwiftMutator never writes, refuses the
+    /// file where its line reads (`MutationResultsFile.read(_:)`).
     /// Why it might not: a newer header whose `kind` or `formatVersion`
     /// doesn't decode, or that is cut off, refuses nothing; a line of an
     /// unknown kind (`Header`, `someday`) holding `formatVersion` 9 refuses
     /// nothing. No format below 1 is drawn: the reader reads one, which is
     /// its code's rule, where SwiftMutator's docs say a reader refuses a
     /// format it doesn't know; that awaits a decision
-    /// (`formatsBelowOneRead`). Each of the four outcomes must be expected
-    /// at least once (the tally).
+    /// (`formatsBelowOneRead`). A line that doesn't read, or whose session
+    /// has no readable header, refuses nothing whatever occurrence it
+    /// holds; a header in a newer format refuses as newer before its own
+    /// entries are looked at. Each of the five outcomes must be expected at
+    /// least once (the tally).
     /// Oracle: the generating model (`ResultsFileModel`); planted defects:
     /// format 4 refused, the format checked only on headers that read,
     /// only the first header's format checked, a `stopped` line taken
     /// over results, and the first `stopped` line kept, each detected in
-    /// 20 of 20 calibration runs.
+    /// 20 of 20 calibration runs; a negative occurrence read, and the
+    /// last negative occurrence named, fed to the check below.
     /// Tier: Strict (stop-ship).
     @Test(
-        "a file is refused exactly when a header's format is newer than 4, or no header and no stopped line reads",
+        """
+        a file is refused exactly when a header's format is newer than 4, a line that reads holds an occurrence \
+        below 0, or no header and no stopped line reads
+        """,
         .timeLimit(PBTBudget.timeLimit)
     )
     func refusedExactlyByTheRules() async {
@@ -173,6 +223,55 @@ extension ResultsFilePBT {
         #expect(Self.checkContents(.results, read: read))
     }
 
+    @Test("""
+        a negative occurrence refuses where its line reads, naming the line's first, in a delta header's list too; \
+        a newer header refuses first, and a header whose delta doesn't rebuild refuses nothing
+        """)
+    func negativeOccurrenceRefusesWhereItReads() {
+        let negativeIndex = ResultsFileGen.fixedKeys.count
+        let minimumIndex = negativeIndex + 1
+        let newer = ResultsLineDraft.HeaderDraft(
+            session: 2,
+            formatVersion: 5,
+            tree: .noTree,
+            listsNotCovered: true,
+            notCovered: [minimumIndex],
+            flaw: Self.intact
+        )
+        let rebuilt = ResultsLineDraft.HeaderDraft(
+            session: 2,
+            formatVersion: ResultsFileModel.newestFormatVersion,
+            tree: .delta(base: 0, target: 1, honest: true),
+            listsNotCovered: true,
+            notCovered: [0, minimumIndex, negativeIndex],
+            flaw: Self.intact
+        )
+        let unrebuilt = ResultsLineDraft.HeaderDraft(
+            session: 2,
+            formatVersion: ResultsFileModel.newestFormatVersion,
+            tree: .delta(base: 0, target: 1, honest: false),
+            listsNotCovered: true,
+            notCovered: [minimumIndex],
+            flaw: Self.intact
+        )
+        let header = Self.header(session: 1, tree: 0, notCovered: [])
+        let retired = ResultsLineDraft.retired(session: 1, keys: [0, negativeIndex, minimumIndex], flaw: Self.intact)
+        let cases: [(lines: [ResultsLineDraft], outcome: ResultsFileModel.Outcome)] = [
+            ([header, .header(newer), retired], .newer(5)),
+            ([header, Self.mutant(session: 1, key: 0), retired, .header(newer)], .negativeOccurrence(-1)),
+            ([header, .header(unrebuilt), Self.mutant(session: 2, key: minimumIndex)], .results),
+            ([header, .header(rebuilt), Self.mutant(session: 1, key: 0)], .negativeOccurrence(Int.min))
+        ]
+
+        for (lines, outcome) in cases {
+            let draft = Self.negativeDraft(lines)
+            let read = Read { () throws(MutationFailure) in try MutationResultsFile.read(draft.data) }
+
+            #expect(ResultsFileModel.expected(of: draft).outcome == outcome)
+            #expect(Self.checkContents(outcome, read: read))
+        }
+    }
+
     /// Pins what the reader does with a header in a format below 1, which
     /// the generators don't draw: it reads it, as `MutationResultsReader`
     /// is built (it refuses only newer formats, as SwiftMutator's own
@@ -208,6 +307,7 @@ extension ResultsFilePBT {
         let stop = MutationStop(step: "draft 1", reason: "failed", detail: nil, failedTests: [], failedTestCount: nil)
 
         let formatFour = MutationFailure(description: MutationResultsFile.newerFormatReason(4))
+        let lastNegative = MutationFailure(description: MutationResultsFile.negativeOccurrenceReason(Int.min))
 
         PlantedDefect.expectDetected("format 4 refused", sourceLocation: #_sourceLocation) {
             Self.checkContents(.results, read: .failure(formatFour))
@@ -220,6 +320,12 @@ extension ResultsFilePBT {
         }
         PlantedDefect.expectDetected("the first stopped line kept", sourceLocation: #_sourceLocation) {
             Self.checkContents(.stopped(tag: 4), read: .success(.stopped(stop)))
+        }
+        PlantedDefect.expectDetected("a negative occurrence read", sourceLocation: #_sourceLocation) {
+            Self.checkContents(.negativeOccurrence(-1), read: .success(.stopped(stop)))
+        }
+        PlantedDefect.expectDetected("the line's last negative occurrence named", sourceLocation: #_sourceLocation) {
+            Self.checkContents(.negativeOccurrence(-1), read: .failure(lastNegative))
         }
     }
 }

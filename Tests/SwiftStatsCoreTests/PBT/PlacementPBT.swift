@@ -14,7 +14,8 @@ import Testing
 /// postconditions, since the PRD's sentence is the code's algorithm,
 /// design D12). Listing the records and types in another order changes no
 /// placement of `PositionPlacement`, no attachment of `FindingMapper` and
-/// no copy of `CloneMapper` (P6.2, design B26). Given an end with a column
+/// no copy of `CloneMapper`, whose `wholes` are the records each covers,
+/// by start, then key (P6.2, design B26). Given an end with a column
 /// above 1, a span is unmapped exactly when the position before its end
 /// lies past its record's end (P6.3); an end at column 1 is pinned as
 /// current behaviour (design B21). `USRJoin.innermost(of:holding:)`, a
@@ -36,18 +37,19 @@ struct PlacementPBT {
     /// 0.91 s, P6.3 0.93 s and P6.4 0.36 s, the slowest run 0.98 s (P6.3),
     /// up from 0.09 to 0.28 s at 50. The rarest class any of them
     /// requires, a line of top-level code's range off its statements,
-    /// fires in 244 of `PlacementGenTests`'s 1,000 cases, so 200 runs miss
-    /// it with chance `(1 - 0.244)^200`, about 5 * 10^-25 (design D14; 50
-    /// runs left about 8 * 10^-7); the next rarest, records sharing an end,
-    /// fires in 245 (about 4 * 10^-25), then types sharing a start that
-    /// hold a position no record holds, in 269 (about 6 * 10^-28), then a
-    /// longer record sharing a start keyed after the least key of the
-    /// shorter's range, which P6.2 requires, in 278 (about 5 * 10^-29), and
-    /// every other class P6.1, P6.2 or P6.4 requires in 471 or more. Of
-    /// P6.3's end classes, counted in 1,000 cases by `PlacementGenTests`,
-    /// the rarest, an end past the type its span goes to, fires in 766
-    /// (200 runs miss it with chance about 7 * 10^-127), and the others in
-    /// 970 or more.
+    /// fires in 229 of `PlacementGenTests`'s 1,000 cases (redrawn when
+    /// `RecordGen` began drawing body lines apart from body hashes, after
+    /// decision U7), so 200 runs miss it with chance `(1 - 0.229)^200`,
+    /// about 3 * 10^-23 (design D14; 50 runs would leave about 2 * 10^-6);
+    /// the next rarest, a longer record sharing a start keyed after the
+    /// least key of the shorter's range, which P6.2 requires, fires in 259
+    /// (about 9 * 10^-27), then types sharing a start that hold a position
+    /// no record holds, in 263 (about 3 * 10^-27), then records sharing an
+    /// end, in 282 (about 2 * 10^-29), and every other class P6.1, P6.2 or
+    /// P6.4 requires in 459 or more. Of P6.3's end classes, counted in
+    /// 1,000 cases by `PlacementGenTests`, the rarest, an end past the type
+    /// its span goes to, fires in 776 (200 runs miss it with chance about
+    /// 10^-130), and the others in 978 or more.
     static let placeRuns = 200
     /// The most breaches a failing check records one by one; the rest are
     /// counted in one more issue.

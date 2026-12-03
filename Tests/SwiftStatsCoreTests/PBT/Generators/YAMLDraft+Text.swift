@@ -10,7 +10,8 @@
 //  document in flow style. An empty mapping or sequence, a key and a
 //  sequence's item are always written inline, in flow style. A member
 //  with no value is written `key:` in block style and `key: ~` in flow
-//  style, both read as null. Scalars are written as `YAMLText` says.
+//  style, both read as null. Scalars are written as `YAMLText` says; a
+//  tagged node is its tag, a space and the node.
 //
 
 /// Writing a draft as YAML.
@@ -33,6 +34,9 @@ extension YAMLDraft {
 
         case .sequence(let items):
             return "[" + items.map(\.flowText).joined(separator: ", ") + "]"
+
+        case let .tagged(tag, node):
+            return tag + " " + node.flowText
         }
     }
 

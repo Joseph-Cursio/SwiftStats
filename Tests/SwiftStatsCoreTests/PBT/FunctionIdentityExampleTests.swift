@@ -119,6 +119,7 @@ struct FunctionIdentityExampleTests {
         let rename = RenameCase(
             picks: [0],
             layout: .inline,
+            newLayout: .inline,
             place: .member,
             bystanders: 1,
             twin: .absent,

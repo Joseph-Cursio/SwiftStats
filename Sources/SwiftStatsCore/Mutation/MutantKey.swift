@@ -35,6 +35,9 @@ struct MutantKey: Hashable, Sendable, Comparable, CustomStringConvertible {
     /// mark not counted.
     let column: Int
     /// 0, or n for the nth repeat of the same place and operator in a run.
+    /// A results file with one below 0 in a line that reads is refused at
+    /// read (`MutationResultsReader`, decided 2026-12-01), so no key read
+    /// from one is negative.
     let occurrence: Int
 
     /// The key as SwiftMutator spells it. The repeat number is counted in

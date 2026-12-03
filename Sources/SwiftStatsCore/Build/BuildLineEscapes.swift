@@ -7,8 +7,16 @@
 //  colours diagnostics and wraps group names in OSC-8 links when it isn't
 //  passed, even into a pipe: ANSI CSI sequences (`ESC [ … final`), OSC
 //  sequences (`ESC ] … BEL` or `ESC ] … ESC \`) and two-character escapes
-//  are taken out before a line is read. Sequences are read on Unicode
-//  scalars, not Characters: a combining mark just after a sequence's last
+//  are taken out before a line is read. An OSC ends as xterm ends it on
+//  these (decided 2026-12-01): after its BEL or its string terminator
+//  `ESC \`; just before an `ESC` that doesn't start `ESC \`, which then
+//  starts the next sequence, so `ESC ]8;;url ESC [31mred` leaves `red`;
+//  or, cut off by the line's end, at that end, as any cut-off sequence
+//  does. Nothing else ends one here: CAN and SUB, which also cancel an OSC
+//  in xterm and which Swift doesn't emit, are taken out as part of it
+//  (decided 2026-12-02; pinned by `BuildLineEscapeTests`). A backslash
+//  after a BEL is text. Sequences are read on Unicode scalars, not
+//  Characters: a combining mark just after a sequence's last
 //  scalar joins it into one Character, but it isn't part of the sequence
 //  and is kept (design B24, decided U13), as the checker reads code points.
 //
@@ -44,7 +52,10 @@ enum BuildLineEscapes {
 
     /// Where the escape sequence whose escape character came just before
     /// `start` ends: after a CSI's final scalar, an OSC's bell or string
-    /// terminator, or a two-character escape's second scalar.
+    /// terminator (`ESC \`), or a two-character escape's second scalar. An
+    /// OSC that an escape not starting `ESC \` cuts off ends just before
+    /// that escape, which starts the next sequence, as xterm reads it; a
+    /// sequence the line's end cuts off ends there.
     private static func end(in scalars: String.UnicodeScalarView, from start: String.Index) -> String.Index {
         guard start < scalars.endIndex else {
             return start

@@ -12,12 +12,14 @@
 //  whose lines hold its line (top-level code only on its statement
 //  lines), else the type, else its file, and each copy's `containing`
 //  record is the one holding it; each the one that starts last, then ends
-//  first, then has the least key (a type's name). The subjects, the case
+//  first, then has the least key (a type's name); and each copy's `wholes`
+//  are the records it covers, by start, then key. The subjects, the case
 //  labels, the property, its examples, and meta-tests that feed planted
 //  defects' attachments (`FindingMapper` before B26's fix; its end
 //  tie-break reversed) and copies (the outermost holder named) to the
 //  checks; the checks and the planted defects are in
-//  `PlacementPBT+OrderChecks.swift`, and more examples, of mixed cases
+//  `PlacementPBT+OrderChecks.swift` and `PlacementPBT+Wholes.swift`, and
+//  more examples, of mixed cases
 //  listed backwards and of copies' `containing` records, in
 //  `PlacementExampleTests.swift` and `PlacementExampleTests+Copies.swift`.
 //
@@ -194,13 +196,16 @@ extension PlacementPBT {
     /// code only on its statement lines), else the type, else its file;
     /// and `CloneMapper` maps a copy at each record's and type's range,
     /// whose `containing` record is the one holding it; each the one that
-    /// starts last, then ends first, then has the least key.
+    /// starts last, then ends first, then has the least key; and each
+    /// copy's `wholes` are the records its range covers whole, nested ones
+    /// included, by start, then key.
     /// Why it holds: `PositionPlacement` and `FindingMapper` take the
     /// innermost by start, end and key (a type by name), a total order on
     /// distinct keys (PRD §6.1 and §7.9 state the key; §7.16 says only
     /// "innermost"; `FindingMapper` since B26's fix); `CloneMapper` sorts
     /// its records by file, start and key (`PackageScanner.recordOrder`),
-    /// which fixes the order of a copy's `wholes`, and breaks ties for its
+    /// which fixes the order of a copy's `wholes` (`CloneInstance.wholes`:
+    /// "in source order"), and breaks ties for its
     /// `containing` record by start, end and key (§7.12 says only
     /// "innermost"); `FindingMapper`'s header ("innermost is the latest
     /// start, then the earliest end, then the least key"); `CloneMapper`'s
@@ -223,17 +228,23 @@ extension PlacementPBT {
     /// start tie-break skipped and its mapping dropped, each in 20 of 20
     /// (SwiftMutator, review), and its end tie-break moving to any other
     /// end (154:38), in 20 of 20 (hardening PR, at 50 runs and again at
-    /// 200; 11 of 20 before a twin's key could agree with its end); the
+    /// 200; 11 of 20 before a twin's key could agree with its end), and a
+    /// file's records sorted by key alone (PackageScanner 56:46), which
+    /// lists a child's key before its parent's in a copy's `wholes`,
+    /// detected by the wholes check alone, in 20 of 20 (decisions PR, at
+    /// 200 runs: every listing gives the same wrong copies, so the order
+    /// law can't see it); the
     /// first listed innermost record, the longer of two records sharing a
-    /// start, and the outermost holder as a copy's containing record
-    /// (meta-tests).
-    /// The order law is metamorphic; attachments and `containing` are
-    /// checked by postconditions.
+    /// start, the outermost holder as a copy's containing record, and a
+    /// copy's wholes listed by key alone (meta-tests).
+    /// The order law is metamorphic; attachments, `containing` and `wholes`
+    /// are checked by postconditions.
     /// Tier: Strict (stop-ship).
     @Test(
         """
         listing the records and types in another order changes no placement, no finding's attachment and no \
-        clone copy's records, and each finding and copy goes to the innermost record holding it
+        clone copy's records, each finding and copy goes to the innermost record holding it, and each copy lists \
+        the records it covers by start, then key
         """,
         .timeLimit(PBTBudget.timeLimit)
     )
@@ -258,7 +269,8 @@ extension PlacementPBT {
             let kept = [
                 Self.checkOrder(order, listed: listings[0], reordered: listings[1]),
                 Self.checkAttachments(input, locations: listings[1].locations),
-                Self.checkContaining(input, copies: listings[1].copies)
+                Self.checkContaining(input, copies: listings[1].copies),
+                Self.checkWholes(input, copies: listings[1].copies)
             ]
             if kept.contains(false) {
                 PBTTrace.firstFailure(order, latch: latch)

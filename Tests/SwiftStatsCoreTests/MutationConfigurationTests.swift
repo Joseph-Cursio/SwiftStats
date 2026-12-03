@@ -57,7 +57,8 @@ struct MutationConfigurationTests {
             timeout: 42.5
         ))
         #expect(configuration.unusedKeys.isEmpty)
-        #expect(bare.collectors["swiftmutator"] == CollectorSettings(enabled: true, path: nil))
+        // Named with no value, swiftmutator reads as not named (PRD §10.1).
+        #expect(bare.collectors["swiftmutator"] == nil)
         #expect(wholeSeconds.collectors["swiftmutator"]?.timeout == 86_400)
         #expect(wholeSeconds.collectors["swiftmutator"]?.workers == nil)
         #expect(nullOptions.collectors["swiftmutator"] == CollectorSettings(enabled: true, path: nil))
@@ -100,20 +101,18 @@ struct MutationConfigurationTests {
 
     @Test(
         """
-        workers written in base 60 reads as YAML 1.1 reads it, plain only, underscores dropped, the sign applying \
-        to the whole sum, ten places at most, and one quoted, of more places, or whose value, a place's value or \
-        its sign would pass Int, is refused naming the key, not a trap (design B30)
+        workers reads its text as Int does, quoted or plain, a sign and leading zeros read, and a YAML 1.1 \
+        spelling (base 60, a radix prefix, underscores) or a number past Int is refused naming the key, not \
+        read as YAML reads it nor a trap (U22, design B30)
         """,
         arguments: [
-            ("1:30", 90), ("+1:30", 90), ("1:-5", 55), ("2:0:0", 7_200),
-            ("1:0:0:0:0:0:0:0:0:0", 10_077_696_000_000_000), ("1:0:0:0:0:0:0:0:0:0:0", nil),
-            ("9223372036854775807:0", nil), ("153722867280912931:0", nil),
-            ("--153722867280912930:-8", nil), ("01:30", nil), ("1::30", nil),
-            ("'1:30'", nil), ("\"1:30\"", nil), ("1_0:30", 630), ("1_000:0", 60_000),
-            ("-1:30", nil), ("-1:-120", 60), ("+01:30", nil), ("+0:30", nil), ("+-153722867280912930:-9", nil)
+            ("1:30", nil), ("+1:30", nil), ("2:0:0", nil), ("1:0:0:0:0:0:0:0:0:0:0", nil),
+            ("9223372036854775807:0", nil), ("--153722867280912930:-8", nil), ("'1:30'", nil), ("1_0:30", nil),
+            ("0x10", nil), ("0o10", nil), ("1_000", nil), ("9223372036854775808", nil), ("+5", 5), ("010", 10),
+            ("'010'", 10), ("\"4\"", 4), ("9223372036854775807", Int.max)
         ]
     )
-    func baseSixtyWorkers(text: String, workers: Int?) throws {
+    func yamlSpelledWorkers(text: String, workers: Int?) throws {
         let parsed = Self.parsed("collectors:\n  swiftmutator:\n    options:\n      workers: \(text)\n")
 
         guard let workers else {

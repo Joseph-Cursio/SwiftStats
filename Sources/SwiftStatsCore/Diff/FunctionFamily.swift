@@ -3,14 +3,17 @@
 //  SwiftStatsCore
 //
 //  A function record with its nested functions and accessors, or a computed
-//  property's accessors (PRD §6.6): the unit `diff` reports changes on.
+//  property's accessors (PRD §6.6): the unit `diff` reports changes on. A
+//  record whose parent key names no row is its own family's root, with its
+//  nested records (decided 2026-12-01), as one with no parent is.
 //
 
 /// A family of function records.
 struct FunctionFamily {
     /// The root's key, or the property's key without its accessor part.
     let id: String
-    /// The record with no parent; nil for a computed property's accessors.
+    /// The record with no parent row (no parent key, or one naming no
+    /// row); nil for a computed property's accessors.
     let root: FunctionRow?
     /// Every record in the family, sorted by key, then line.
     let members: [FunctionRow]
@@ -70,7 +73,7 @@ struct FunctionFamily {
         }
         return groups.values.map { indices in
             let familyMembers = indices.map { rows[$0] }.sorted { ($0.key, $0.startLine) < ($1.key, $1.startLine) }
-            let familyRoot = familyMembers.first { $0.parentKey == nil && isPropertyAccessor($0) == false }
+            let familyRoot = familyMembers.first { isRoot($0, byKey: byKey) }
             return Self(id: familyRoot?.key ?? ownerKey(of: familyMembers[0]), root: familyRoot, members: familyMembers)
         }
         .sorted { ($0.id, $0.file, $0.startLine) < ($1.id, $1.file, $1.startLine) }
@@ -79,6 +82,17 @@ struct FunctionFamily {
     /// Whether `row` is a computed property's accessor, which has no parent record.
     static func isPropertyAccessor(_ row: FunctionRow) -> Bool {
         row.kind == .accessor && row.parentKey == nil
+    }
+
+    /// Whether `row` heads its family: it is no computed property's
+    /// accessor, and it has no parent key or one naming no row of the
+    /// snapshot. Such an orphan is its own root (decided 2026-12-01), so
+    /// its kind and body hash are its own.
+    private static func isRoot(_ row: FunctionRow, byKey: [String: [Int]]) -> Bool {
+        guard isPropertyAccessor(row) == false else {
+            return false
+        }
+        return row.parentKey.map { byKey[$0] == nil } ?? true
     }
 
     /// A property accessor's key without its ` { get }` part.

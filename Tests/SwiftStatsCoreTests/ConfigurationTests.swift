@@ -113,8 +113,8 @@ struct ConfigurationTests {
         """
         let configuration = try SwiftStatsConfiguration.parse(text, path: "c.yml")
 
+        // `dependencies:`, named with no value, reads as not named (PRD §10.1).
         #expect(configuration.collectors == [
-            "dependencies": CollectorSettings(enabled: true, path: nil),
             "swiftlint": CollectorSettings(enabled: false, path: nil),
             "swiftprojectlint": CollectorSettings(enabled: true, path: "tools/spl")
         ])

@@ -34,10 +34,6 @@ struct ConfigBound: Sendable, CustomTestStringConvertible {
     let reason: String
     /// The bounded key's value in a configuration, nil when it isn't set.
     let read: @Sendable (SwiftStatsConfiguration) -> Double?
-    /// Whether the value may be written quoted and read alike (not for
-    /// swiftmutator's `workers` and `timeout`, which take only YAML
-    /// numbers: design B33, awaiting U22).
-    let isQuotable: Bool
     /// Other keys set before the edge (to the text given) or removed (nil).
     let others: [(path: [String], text: String?)]
 

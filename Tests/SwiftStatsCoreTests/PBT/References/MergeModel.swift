@@ -10,20 +10,22 @@
 //  tree, or SwiftStats' hash of each Swift file of the copy). A path of the
 //  base's tree the new tree lacks is deleted; the base's tree is its files
 //  but those it lists as deleted (a deleted entry has no hash, so the merge
-//  keeps the entries with one). A production path the run chose, or one
-//  the run has a mutant in, is retested. A run that wrote no results file
-//  tested nothing, so a production path its selection holds is unlisted.
-//  Any other path whose hash is the base's keeps the base's rows, carried
-//  (a path the base held unlisted stays so), unless it is a production
-//  path one of whose base rows has no file hash, or a production path the
-//  base held untested (moved into a production target since): those, and
-//  a production path whose hash changed or the base lacks, are unresolved.
-//  An unchanged path the base held as production that isn't one now keeps
-//  none of its rows, and any other path that isn't production is untested
-//  (a test file, another package's, a build product). A path in neither
-//  tree has no entry: its base rows are kept when the run has no mutant in
-//  it, and dropped for the run's when it has one (the run tested it, as
-//  `MutationMerge+Paths.isRowsOnly` says). Test paths the selection
+//  keeps the entries with one). A production path the run chose, or any
+//  path of the new tree the run has a mutant in, production or not, is
+//  retested, one that isn't production listed untested. A run that wrote
+//  no results file tested nothing, so a production path its selection
+//  holds is unlisted. Any other path whose hash is the base's keeps the
+//  base's rows, carried (a path the base held unlisted stays so), unless
+//  one of its base rows has no file hash, or it is a production path the
+//  base held untested (moved into a production target since): a
+//  production path among those, and a production path whose hash changed
+//  or the base lacks, is unresolved. An unchanged path the base held as
+//  production that isn't one now keeps none of its rows, and any other
+//  path that isn't production is untested (a test file, another
+//  package's, a build product), one with a hashless base row included. A
+//  path in neither tree has no entry: its base rows are kept when the run
+//  has no mutant in it, and dropped for the run's when it has one (the run
+//  tested it, as `MutationMerge+Paths.isRowsOnly` says). Test paths the selection
 //  holds, and test paths deleted since the base, are marked. An entry's
 //  hash is the new tree's, and a deleted path's none (`MutationFile.sha256`:
 //  "nil for a deleted path"). The results
@@ -34,22 +36,17 @@
 //  under a test target's a test path, and any other (the manifest, a file
 //  in no target's folder, a build product under `.build`) neither.
 //
-//  One reading is the model's own, as the header leaves it open: "a
-//  production path SwiftMutator chose, or one the run has a mutant in" is
-//  read as production in both halves, so a path that isn't production is
-//  never retested; the merge retests any path the run has a mutant in. The
-//  two differ only in a path of the new tree that isn't production, has a
-//  fresh result and base rows the model would carry; the generator draws
+//  Two of those rules are the header's as amended on 2026-12-02, where it
+//  had left the reading open: a path that isn't production with a fresh
+//  result is retested, so its base rows give way to the run's; and a
+//  hashless base row stops any path being carried, not only a production
+//  one. The generator reaches neither, since no full run does: it draws
 //  fresh results on production paths only (SwiftMutator mutates
-//  production files; its mutants elsewhere are dropped by design,
-//  `MergeSlot.resultCommands`), so the readings agree on every drawn case.
-//  Another:
-//  "one with a base row of no file hash" is read as a production path, as
-//  the sentence it ends begins, so an unchanged path that isn't production
-//  and that the base held untested keeps its rows, hashless or not; the
-//  merge drops them when one has no hash. No base a full run leaves holds
-//  rows there, so the generator strips hashes from production paths only
-//  (`MergeSlot.heldCommands`).
+//  production files, `MergeSlot.resultCommands`) and strips hashes from
+//  production paths' rows only (`MergeSlot.heldCommands`), so
+//  `MergeModelTests` pins the model on both, and `MutationMergePBT`'s
+//  examples `freshTestPathRetested` and `hashlessTestRowDropped` pin the
+//  merge itself on them.
 //
 
 import Foundation
@@ -82,7 +79,8 @@ enum MergeModel {
         case unlisted
         /// A production path neither retested, unlisted nor carried.
         case unresolved
-        /// Not a production path, and not carried: none of its rows kept.
+        /// Not a production path, neither retested nor carried: none of its
+        /// rows kept.
         case untested
     }
 
@@ -202,24 +200,24 @@ enum MergeModel {
             return held == nil ? nil : .deleted
         }
         let isProduction = state.currentClass == .production
-        if isProduction, state.chosen || state.fresh {
+        if state.fresh || (isProduction && state.chosen) {
             return .retested
         }
         if state.ranWithResults == false, isProduction, state.selected {
             return .unlisted
         }
-        let isUnchanged = held?.sha256 == current.sha256
+        let carries = held?.sha256 == current.sha256 && state.hashlessRows == 0
         let heldAsProduction = held.map { productionDispositions.contains($0.disposition) } ?? false
         if isProduction {
-            return isUnchanged && heldAsProduction && state.hashlessRows == 0 ? .carried : .unresolved
+            return carries && heldAsProduction ? .carried : .unresolved
         }
-        return isUnchanged && heldAsProduction == false ? .carried : .untested
+        return carries && heldAsProduction == false ? .carried : .untested
     }
 
     /// The disposition `outcome`, of the path in `state`, gives its entry:
     /// a carried production path stays unlisted when the base held it so
-    /// and is carried otherwise, and a carried path that isn't production
-    /// is untested.
+    /// and is carried otherwise, and a carried or retested path that isn't
+    /// production is untested.
     static func disposition(of outcome: Outcome, in state: PathState) -> MutationFileDisposition {
         switch outcome {
         case .carried:
@@ -232,7 +230,7 @@ enum MergeModel {
             return .deleted
 
         case .retested:
-            return .tested
+            return state.currentClass == .production ? .tested : .untested
 
         case .unlisted:
             return .unlisted

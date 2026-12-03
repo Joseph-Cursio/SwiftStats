@@ -4,8 +4,9 @@
 //
 //  A YAML node as the configuration generators build it (design §4.1.6):
 //  a scalar written plain or quoted, a sequence, a mapping of members in
-//  order, or raw text written exactly as given (a tag, an anchor or an
-//  alias before a value, or a key that isn't text). `YAMLDraft+Text`
+//  order, a node written after a tag (`!t window`), or raw text written
+//  exactly as given (a tag, an anchor or an alias before a value, or a
+//  key that isn't text). `YAMLDraft+Text`
 //  writes a draft out, in block style above a depth and in flow style
 //  from it; `YAMLDraft+Edits` sets, removes and adds members at a path of
 //  key texts. Writing YAML by hand, rather than through Yams' emitter,
@@ -23,6 +24,8 @@ indirect enum YAMLDraft: Hashable, Sendable {
     case scalar(String, Quote)
     /// A sequence's items, in order.
     case sequence([Self])
+    /// A node written after a tag, `!t` or `!!str`.
+    case tagged(String, Self)
 
     /// One member of a mapping.
     struct Member: Hashable, Sendable {
@@ -42,13 +45,20 @@ indirect enum YAMLDraft: Hashable, Sendable {
         case single
     }
 
-    /// The text of a scalar key, however it is quoted; nil for any other
-    /// node. The reader names keys by this text.
+    /// The text of a scalar key, however it is quoted or tagged; nil for
+    /// any other node. The reader reads and names keys by this text (PRD
+    /// §10.1, U21).
     var keyText: String? {
-        guard case let .scalar(text, _) = self else {
+        switch self {
+        case .scalar(let text, _):
+            return text
+
+        case .tagged(_, let node):
+            return node.keyText
+
+        case .mapping, .raw, .sequence:
             return nil
         }
-        return text
     }
 
     /// `text` as a scalar: plain when YAML reads it back plain as the same

@@ -12,7 +12,9 @@ import Testing
 /// branch a planted defect can drop (accepted, with a repeat, refused;
 /// each flawed part; a sign or leading zero alone; a repeat of 1 alone; an
 /// empty path or operator alone; a number past `Int` alone, and from any
-/// source).
+/// source), and a thousand triples reach each antecedent of P3.2 (equal
+/// keys, equal keys whose paths differ in scalars, keys differing only in
+/// each part, keys differing in two parts, three different keys).
 /// The counts hold under this engine's generator code and this standard
 /// library; a change to either, or to a weight or list in `MutantKeyGen`,
 /// redraws them.
@@ -155,6 +157,30 @@ struct MutantKeyGenTests {
             "path holding a space": 368,
             "recorded operator": 522,
             "recorded path": 307
+        ])
+    }
+
+    @Test("a thousand triples reach each antecedent of P3.2 an exact number of times")
+    func orderClasses() throws {
+        var random = Self.seeded
+        var counts: [String: Int] = [:]
+        for _ in 0..<Self.draws {
+            let triple = try MutantKeyGen.triple.run(using: &random, limit: Self.attempts)
+            for label in MutantKeyGen.orderLabels(of: triple.keys) {
+                counts[label, default: 0] += 1
+            }
+        }
+
+        #expect(counts == [
+            "a pair differing in two parts": 361,
+            "a pair differing only in the column": 249,
+            "a pair differing only in the line": 282,
+            "a pair differing only in the occurrence": 215,
+            "a pair differing only in the operatorID": 255,
+            "a pair differing only in the path": 249,
+            "a pair equal": 553,
+            "a pair equal, its paths differing in scalars": 108,
+            "three different keys": 447
         ])
     }
 

@@ -8,24 +8,29 @@
 //  hash of each Swift file of the copy. A path exists when the new tree
 //  holds it (never a look on disk, so a case-only rename on a
 //  case-insensitive volume can't keep its old spelling), compared in NFC.
-//  A production path SwiftMutator chose, or one the run has a mutant in,
-//  is retested: its rows are the run's, the base's dropped, every function
-//  of it fresh. A run that wrote no results file tested nothing, so a
-//  production path its selection holds is unlisted: its rows are dropped
-//  and its code no test ran isn't listed. Any other path whose hash is the
-//  base's keeps the base's rows, carried, placed again on this scan's
-//  records and pointing at a copy of the run that tested them, which
-//  names the base it came from (a path the base held unlisted stays so).
-//  A path of the base the new tree lacks is deleted. A production path
-//  whose hash changed, or the base lacks, that wasn't retested or
+//  A production path SwiftMutator chose, or any path of the new tree the
+//  run has a mutant in, production or not, is retested: its rows are the
+//  run's, the base's dropped, every function of it fresh; one that isn't
+//  production is listed untested (SwiftMutator mutates production files,
+//  so a full run has no mutant elsewhere). A run that wrote no results
+//  file tested nothing, so a production path its selection holds is
+//  unlisted: its rows are dropped and its code no test ran isn't listed.
+//  Any other path whose hash is the base's, and none of whose base rows
+//  lacks a file hash, keeps the base's rows, carried, placed again on this
+//  scan's records and pointing at a copy of the run that tested them,
+//  which names the base it came from (a path the base held unlisted stays
+//  so). A path of the base the new tree lacks is deleted. A production
+//  path whose hash changed, or the base lacks, that wasn't retested or
 //  unlisted (an ignored file edited, a nested repository's), one with a
 //  base row of no file hash, and an unchanged one the base held untested
 //  (moved into a production target since), is unresolved: no results, and
-//  the merged results are incomplete. An unchanged path the base held as
-//  production that isn't one now keeps none of its rows (a manifest change
-//  is refused before the run, so this is a guard). Test paths the
-//  selection holds, and test paths deleted since the base, are marked:
-//  carried verdicts weren't retested against them.
+//  the merged results are incomplete. Any other path that isn't
+//  production is untested and keeps none of its rows: one whose hash
+//  changed or the base lacks, one with a base row of no file hash (which
+//  no full run leaves there), and an unchanged one the base held as
+//  production (a manifest change is refused before the run, so this is a
+//  guard). Test paths the selection holds, and test paths deleted since
+//  the base, are marked: carried verdicts weren't retested against them.
 //
 
 import Foundation
@@ -52,7 +57,8 @@ struct MutationMerge {
         case deleted
         /// Changed, neither retested nor unlisted: no results.
         case unresolved
-        /// Changed, but not a production path: none of its rows kept.
+        /// Not a production path, neither retested nor carried: none of its
+        /// rows kept.
         case untested
     }
 

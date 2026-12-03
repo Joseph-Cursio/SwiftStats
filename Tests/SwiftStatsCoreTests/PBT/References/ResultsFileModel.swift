@@ -27,6 +27,12 @@
 //  a reader should refuse a format it doesn't know. Until the user decides
 //  which stands, the generator draws no format below 1 and
 //  `ResultsFilePBT.formatsBelowOneRead` pins the code's behaviour.
+//  A key whose occurrence is below 0, which SwiftMutator never writes,
+//  refuses the file at the first line, in file order, that reads and
+//  holds one: a `mutant` line's key, a `retired` line's, or a readable
+//  header's not-covered entry, naming the first such key in the line
+//  (decided 2026-12-01). A header in a newer format refuses before its
+//  entries are looked at, as the reader orders the two.
 //
 
 @testable import SwiftStatsCore
@@ -36,6 +42,9 @@ import Testing
 enum ResultsFileModel {
     /// How a file reads as a whole.
     enum Outcome: Equatable, Sendable, CustomTestStringConvertible {
+        /// Refused by the first readable line holding a key whose
+        /// occurrence is below 0, naming its first such occurrence.
+        case negativeOccurrence(Int)
         /// Refused by the first header in a newer format, this one.
         case newer(Int)
         /// Refused: no readable header and no readable `stopped` line.
@@ -52,6 +61,8 @@ enum ResultsFileModel {
                 "refused by formatVersion \(version)"
             case .noHeader:
                 "refused: no readable header and no readable stopped line"
+            case let .negativeOccurrence(occurrence):
+                "refused by occurrence \(occurrence)"
             case .results:
                 "results"
             case let .stopped(tag):
@@ -135,7 +146,16 @@ enum ResultsFileModel {
                 return Expected(outcome: .newer(header.formatVersion), labels: state.labels, mutants: [:], tested: 0)
             }
             let isLast = index == draft.lines.count - 1
-            state.labels.append(state.read(line, in: draft, unbroken: isLast == false || draft.finalBreak))
+            let label = state.read(line, in: draft, unbroken: isLast == false || draft.finalBreak)
+            if let occurrence = state.negativeOccurrence {
+                return Expected(
+                    outcome: .negativeOccurrence(occurrence),
+                    labels: state.labels,
+                    mutants: [:],
+                    tested: 0
+                )
+            }
+            state.labels.append(label)
         }
         return state.expected(keys: draft.keys)
     }

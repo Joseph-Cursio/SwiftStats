@@ -8,9 +8,10 @@
 //  capped by its effective level, worked out with the scope rules
 //  (`AccessScope`) through every type or extension it is nested in; a
 //  `private` type at file scope caps them at `fileprivate`. An extension
-//  names a type by its path as written, generic arguments dropped; the
-//  declaration in the extension's own file wins, and a file-scoped type of
-//  another file is never the one meant.
+//  names a type by its path as written, generic arguments dropped, a `->`
+//  inside them closing no bracket (`Box<() -> Void>` is `Box`, decided
+//  2026-12-01); the declaration in the extension's own file wins, and a
+//  file-scoped type of another file is never the one meant.
 //
 
 import SwiftSyntax
@@ -172,18 +173,22 @@ struct TypeAccessIndex {
         declarations = found
     }
 
-    /// `path` without generic arguments: `Outer.Inner` for `Outer<T>.Inner<U>`.
+    /// `path` without generic arguments: `Outer.Inner` for `Outer<T>.Inner<U>`,
+    /// and `Box` for `Box<() -> Void>`, since the `>` of a `->` closes no
+    /// bracket (decided 2026-12-01).
     static func unspecialized(_ path: String) -> String {
         var depth = 0
         var result = ""
+        var previous: Character?
         for character in path {
             if character == "<" {
                 depth += 1
-            } else if character == ">" {
+            } else if character == ">", previous != "-" {
                 depth -= 1
             } else if depth == 0 {
                 result.append(character)
             }
+            previous = character
         }
         return result
     }

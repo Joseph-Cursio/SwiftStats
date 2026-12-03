@@ -9,10 +9,12 @@ import Testing
 /// unchanged production path carried, staying unlisted when the base held
 /// it so, and unresolved with a hashless row or when the base held it
 /// untested; a changed or new production path unresolved; a path that
-/// isn't production untested, carried only when the base didn't hold it as
-/// production; an entry the base lists deleted not in the base's tree;
-/// completeness; and, with a results file, a production path retested when
-/// chosen or holding a fresh result, and the selection unlisting nothing.
+/// isn't production untested, carried only when unchanged, with no
+/// hashless base row, and the base didn't hold it as production; an entry
+/// the base lists deleted not in the base's tree; completeness; and, with a
+/// results file, a production path retested when chosen, any path when it
+/// holds a fresh result (one that isn't production listed untested), and
+/// the selection unlisting nothing.
 @Suite("Mutation merge model")
 struct MergeModelTests {
     /// A path's state as an example draws it: the base lists it as
@@ -141,14 +143,17 @@ struct MergeModelTests {
     }
 
     @Test("""
-        a path that isn't production is untested, carried only when unchanged and the base didn't hold it as \
-        production, marked when the selection holds a test path; results are complete exactly when no path is \
-        unresolved
+        a path that isn't production is untested, carried only when unchanged, with no hashless base row, and the \
+        base didn't hold it as production, marked when the selection holds a test path; results are complete \
+        exactly when no path is unresolved
         """)
     func otherPaths() {
         let test = "Tests/CoreTests/SignTests.swift"
         #expect(MergeModel.outcome(of: Draft(path: test, listed: .untested).state) == .carried)
         #expect(MergeModel.entry(of: Draft(path: test, listed: .untested).state)?.disposition == .untested)
+        #expect(MergeModel.keepsRows(Draft(path: test, listed: .untested, rows: 1).state))
+        let hashless = Draft(path: test, listed: .untested, rows: 1, hashless: 1).state
+        #expect(MergeModel.outcome(of: hashless) == .untested && MergeModel.keepsRows(hashless) == false)
         #expect(MergeModel.outcome(of: Draft(path: test, listed: .tested).state) == .untested)
         let edited = Draft(path: test, listed: .untested, current: Self.otherHash).state
         #expect(MergeModel.outcome(of: edited) == .untested)
@@ -165,8 +170,9 @@ struct MergeModelTests {
 
     @Test("""
         with a results file a production path the run chose or has a mutant in is retested, even unchanged, with a \
-        hashless row or selected; a chosen or fresh path that isn't production isn't; a selected production path \
-        isn't unlisted; incomplete results make the merge incomplete; the new tree is the results'
+        hashless row or selected; a path that isn't production is retested only when the run has a mutant in it, \
+        listed untested and keeping none of its rows; a selected production path isn't unlisted; incomplete \
+        results make the merge incomplete; the new tree is the results'
         """)
     func retested() {
         let path = "Sources/Core/Bounds.swift"
@@ -180,8 +186,11 @@ struct MergeModelTests {
         #expect(MergeModel.outcome(of: Draft(path: path, selected: true, ranWithResults: true).state) == .carried)
         let edited = Draft(path: path, current: Self.otherHash, selected: true, ranWithResults: true).state
         #expect(MergeModel.outcome(of: edited) == .unresolved)
-        let chosenTest = Draft(path: test, listed: .untested, chosen: true, fresh: true, ranWithResults: true).state
-        #expect(MergeModel.outcome(of: chosenTest) == .carried)
+        let chosenTest = Draft(path: test, listed: .untested, rows: 1, chosen: true, ranWithResults: true).state
+        #expect(MergeModel.outcome(of: chosenTest) == .carried && MergeModel.keepsRows(chosenTest))
+        let freshTest = Draft(path: test, listed: .untested, rows: 1, fresh: true, ranWithResults: true).state
+        #expect(MergeModel.outcome(of: freshTest) == .retested && MergeModel.keepsRows(freshTest) == false)
+        #expect(MergeModel.entry(of: freshTest)?.disposition == .untested)
         let carried = Draft(path: path).state
         let complete = MergeModel.RunResults(chosen: [], fresh: [], complete: true, tree: [:])
         #expect(MergeModel.isComplete([carried], results: complete))

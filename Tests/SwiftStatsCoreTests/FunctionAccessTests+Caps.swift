@@ -4,7 +4,8 @@ import Testing
 /// What caps an extension's members, by the type it extends: each type's
 /// scope ends with its declaration, so a public type before an internal
 /// one lends it nothing; generic arguments are dropped, so `Plain<Int>`
-/// is `Plain` and `Box<Int>.Inner` is `Box.Inner`; and another file's
+/// is `Plain`, `Box<Int>.Inner` is `Box.Inner` and `Plain<() -> Void>`,
+/// whose `->` closes no bracket, is `Plain`; and another file's
 /// file-scoped type is invisible, so it caps nothing. A subscript's
 /// accessors take its level, and a local one's are local.
 extension FunctionAccessTests {
@@ -39,12 +40,17 @@ extension FunctionAccessTests {
             struct Plain<T> {}
             extension Plain<Int> { public func f() {} }
             extension Box<Int>.Inner { public func g() {} }
+            extension Plain<() -> Void> { public func h() {} }
+            extension Box<(Int) -> Int>.Inner { public func i() {} }
 
             """
         let access = Self.access(source)
 
         #expect(access["f"] == .internal)
         #expect(access["g"] == .internal)
+        #expect(access["h"] == .internal)
+        #expect(access["i"] == .internal)
+        #expect(TypeAccessIndex.unspecialized("Box<() -> Void>") == "Box")
     }
 
     @Test("another file's private type caps nothing, at file scope or nested")
