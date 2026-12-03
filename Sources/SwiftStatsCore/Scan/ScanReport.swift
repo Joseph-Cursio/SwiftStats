@@ -53,7 +53,12 @@ public struct ScanReport: Codable, Hashable, Sendable {
     public let sitrep: SitrepReport
     /// Each external collector's run, sorted by name (PRD §6.5).
     public let collectors: [CollectorStatus]
-    /// Every finding, sorted by first location, then tool and rule (PRD §7.16).
+    /// Every finding, in `PackageScanner.findingOrder`'s total order: by
+    /// first location, then tool, rule and message, then severity, kind,
+    /// category, symbol and every location, each string by its UTF-8 bytes
+    /// (PRD §7.16, decided 2026-12-03): `String`'s order for NFC text, but
+    /// two spellings of one text need not sort together, and two findings
+    /// tie only when they are the same, byte for byte.
     public internal(set) var findings: [Finding]
     /// The test inventory, sorted by file, then key (PRD §7.8).
     public let tests: [TestRecord]
