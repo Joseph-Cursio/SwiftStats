@@ -60,7 +60,7 @@ struct RecordLayout {
         spans.append(nil)
 
         let indent = 1 + depth * RecordGen.indentWidth
-        let bodyLines = RecordGen.bodyLines(of: draft.hash)
+        let bodyLines = RecordGen.bodyLines(of: draft.lines)
         let line = nextLine[file, default: 1]
         let span: SourceSpan
         if draft.children.isEmpty, bodyLines == 1 {

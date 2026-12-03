@@ -28,8 +28,8 @@ struct RecordEntry: Sendable {
     let access: FunctionAccess
 
     /// The record, with `range`, `parentKey` as its parent's key, the
-    /// lines the range spans as its stripped lines, and its body hash's
-    /// body lines.
+    /// lines the range spans as its stripped lines, and its draft's body
+    /// lines.
     func record(range: SourceSpan, parentKey: String?) -> FunctionRecord {
         FunctionRecord(
             key: key,
@@ -40,7 +40,7 @@ struct RecordEntry: Sendable {
             file: file,
             range: range,
             strippedLines: range.end.line - range.start.line + 1,
-            bodyLines: RecordGen.bodyLines(of: draft.hash),
+            bodyLines: RecordGen.bodyLines(of: draft.lines),
             parameterCount: declaration.parameterCount,
             isDocumented: false,
             isAsync: false,

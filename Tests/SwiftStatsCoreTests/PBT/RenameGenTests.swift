@@ -3,7 +3,7 @@ import PropertyBased
 import Testing
 
 /// What P4.12 draws (design §3, D14): each layout's body text, an empty
-/// one's too, and whether it is one stripped line; the two versions of a
+/// one's too, and whether it is one stripped line and keeps the hash; the two versions of a
 /// file, with and without a twin or a decoy; which pairs a twin leaves;
 /// and, from a fixed seed, how often the renamed function's body reaches
 /// each class. The counts hold under this engine's generator code and this standard
@@ -15,7 +15,10 @@ struct RenameGenTests {
     /// built from text alone.
     static let draws = 1_000
 
-    @Test("each layout lays the body out as named, and one stripped line is read from the text")
+    @Test("""
+        each layout lays the body out as named, the flat one taking out a statement's own line breaks, and one \
+        stripped line is read from the text
+        """)
     func layouts() {
         let inline = RenameCase(
             picks: [0, 1], layout: .inline, place: .file, bystanders: 0, twin: .absent, twinKind: .function
@@ -29,15 +32,38 @@ struct RenameGenTests {
         let spanning = RenameCase(
             picks: [2], layout: .threeLines, place: .file, bystanders: 0, twin: .absent, twinKind: .function
         )
+        let flattened = RenameCase(
+            picks: [2, 4],
+            layout: .flat,
+            newLayout: .inline,
+            place: .file,
+            bystanders: 0,
+            twin: .absent,
+            twinKind: .function
+        )
 
         #expect(inline.body == "{ print(1); _ = [2, 3].count }")
         #expect(three.body == "{\n    print(1); _ = [2, 3].count\n}")
         #expect(lines.body == "{\n    print(1)\n    _ = [2, 3].count\n}")
         #expect([inline, three, lines, spanning].map(\.isMultiLine) == [false, false, true, true])
-        let empty = [RenameCase.Layout.inline, .threeLines, .perLine].map { layout in
+        #expect(flattened.body == "{ _ = 4 + 5; print( 7) }")
+        #expect(flattened.newSource.contains("{ _ = 4 +\n        5; print(\n        7) }"))
+        #expect(flattened.isMultiLine(laidOut: .flat) == false && flattened.isMultiLine(laidOut: .inline))
+        #expect(flattened.sameHash && flattened.pairsRenamed == false)
+        let rejoined = RenameCase(
+            picks: [0, 1],
+            layout: .flat,
+            newLayout: .perLine,
+            place: .file,
+            bystanders: 0,
+            twin: .absent,
+            twinKind: .function
+        )
+        #expect(rejoined.sameHash == false)
+        let empty = [RenameCase.Layout.inline, .threeLines, .perLine, .flat].map { layout in
             RenameCase(picks: [], layout: layout, place: .file, bystanders: 0, twin: .absent, twinKind: .function)
         }
-        #expect(empty.map(\.body) == ["{  }", "{\n    \n}", "{\n\n}"])
+        #expect(empty.map(\.body) == ["{  }", "{\n    \n}", "{\n\n}", "{  }"])
         #expect(empty.allSatisfy { $0.isMultiLine == false && $0.pairsRenamed == false })
     }
 
@@ -87,6 +113,7 @@ struct RenameGenTests {
         let rename = RenameCase(
             picks: [0],
             layout: .inline,
+            newLayout: .inline,
             place: .file,
             bystanders: 0,
             twin: .removed,
@@ -117,30 +144,33 @@ struct RenameGenTests {
         }
 
         #expect(counts == [
-            "a body of no stripped line": 245,
-            "a body of one stripped line": 349,
-            "a body of several stripped lines": 406,
-            "a decoy pair": 485,
-            "a decoy pair beside an unpaired rename": 368,
-            "a pair a function twin blocks": 176,
-            "a pair beside an initialiser twin": 79,
-            "layout: inline": 318,
-            "layout: perLine": 343,
-            "layout: threeLines": 339,
-            "one stripped line over three lines": 216,
-            "place: file": 250,
-            "place: member": 238,
-            "place: privateFile": 262,
-            "place: staticMember": 250,
-            "twin: function added": 128,
-            "twin: function kept": 141,
-            "twin: function removed": 127,
-            "twin: function swapped": 149,
-            "twin: initializer added": 53,
-            "twin: initializer kept": 80,
-            "twin: initializer removed": 67,
-            "twin: initializer swapped": 65,
-            "twin: absent": 190
+            "a body of no stripped line": 257,
+            "a body of one stripped line": 539,
+            "a body of several stripped lines": 204,
+            "a decoy pair": 464,
+            "a decoy pair beside an unpaired rename": 403,
+            "a pair a function twin blocks": 71,
+            "a pair beside an initialiser twin": 51,
+            "layout: flat": 335,
+            "layout: inline": 248,
+            "layout: perLine": 205,
+            "layout: threeLines": 212,
+            "one stripped line before, several after": 45,
+            "one stripped line over three lines": 92,
+            "place: file": 223,
+            "place: member": 228,
+            "place: privateFile": 281,
+            "place: staticMember": 268,
+            "several stripped lines before, one after": 54,
+            "twin: function added": 122,
+            "twin: function kept": 133,
+            "twin: function removed": 140,
+            "twin: function swapped": 139,
+            "twin: initializer added": 71,
+            "twin: initializer kept": 66,
+            "twin: initializer removed": 63,
+            "twin: initializer swapped": 78,
+            "twin: absent": 188
         ])
     }
 }

@@ -132,7 +132,10 @@ struct RecordGenTests {
             == [1, 0, 1])
     }
 
-    @Test("every draw is structurally valid: nested ranges, distinct starts, its own file, one body lines per hash")
+    @Test("""
+        every draw is structurally valid: nested ranges, distinct starts, its own file; each hash comes with one \
+        body line and with several
+        """)
     func structure() throws {
         var random = Xoshiro(seed: (5, 6, 7, 8))
         var linesByHash: [String: Set<Int>] = [:]
@@ -146,7 +149,7 @@ struct RecordGenTests {
         }
 
         #expect(problems.isEmpty, "\(problems.prefix(3))")
-        #expect(linesByHash.values.allSatisfy { $0.count == 1 })
+        #expect(linesByHash.values.allSatisfy { $0.contains(1) && $0.contains { $0 > 1 } }, "\(linesByHash)")
         #expect(linesByHash.count == RecordGen.bodyHashes.count)
     }
 
@@ -170,15 +173,15 @@ struct RecordGenTests {
         #expect(misread.isEmpty, "\(misread.count) misread, first: \(misread.prefix(1))")
 
         #expect(counts == [
-            FunctionIdentityPBT.laterRound: 516,
-            RecordGen.acrossFiles: 180,
-            RecordGen.fileScopedShared: 759,
-            RecordGen.nestedUnderFile: 489,
-            RecordGen.oneLine: 370,
-            RecordGen.sharedKey: 890,
+            FunctionIdentityPBT.laterRound: 542,
+            RecordGen.acrossFiles: 185,
+            RecordGen.fileScopedShared: 747,
+            RecordGen.nestedUnderFile: 503,
+            RecordGen.oneLine: 357,
+            RecordGen.sharedKey: 886,
             RecordGen.twiceRenamedTwins: 164,
-            RecordGen.uniqueKeys: 110,
-            RecordGen.withChildren: 704
+            RecordGen.uniqueKeys: 114,
+            RecordGen.withChildren: 710
         ])
     }
 }

@@ -18,10 +18,13 @@
 //  column again: the file part and three location numbers (the four
 //  location groups of PR 4's triage and of P4.7's example), all of which
 //  the matching form must drop, and which the other roots alone gave in
-//  0 of 8,000 cases (that triage). Every decision
-//  shrinks toward no crowd, the first file, the first declaration, no
-//  scope, the first hash, a line of its own and no children, so a failure
-//  shrinks toward fewer, plainer records.
+//  0 of 8,000 cases (that triage). A record's body lines are drawn apart
+//  from its body hash, so one hash comes with one body line and with
+//  several (decision U7 settled whose body lines the matcher reads: both
+//  sides'). Every decision shrinks toward no crowd, the first file, the
+//  first declaration, no scope, the first hash, one body line, a line of
+//  its own and no children, so a failure shrinks toward fewer, plainer
+//  records.
 //
 
 import PropertyBased
@@ -61,9 +64,9 @@ enum RecordGen {
     /// alternating ones, 3 for one of each scope at both ends, 1 for two of
     /// a scope together).
     static let crowdScopes = ["oFoF", "FoFo", "oFFo", "FooF", "ooFF", "FFoo"].map { $0.map { $0 == "F" } }
-    /// The body hashes that come with one body line, so a record with one
-    /// and no children fits on one line (`bodyLines(of:)`).
-    static let oneLineHashes = 0...1
+    /// The index in `bodyLineCounts` of one body line, which every crowd
+    /// root draws, so it fits on one line whatever its body hash.
+    static let oneBodyLine = 0
     /// How many children a root draws (assumed: three, so two siblings can
     /// collide and a third tell them apart or not).
     static let childCount = 0...3
@@ -104,11 +107,15 @@ enum RecordGen {
         RecordDeclaration(text: "func deep()", name: "deep", kind: .function, parameterCount: 0, condition: nil),
         RecordDeclaration(text: "func deep(_: Int)", name: "deep", kind: .function, parameterCount: 1, condition: nil)
     ]
-    /// The body hashes; the one at index `i` comes with `max(1, i)` body
-    /// lines (`bodyLines(of:)`), one value per hash, so two records with
-    /// one hash agree on their body lines (until decision U7 says whose
-    /// body lines a matcher reads).
+    /// The body hashes.
     static let bodyHashes = ["0a0a0a0a0a0a0a0a", "1b1b1b1b1b1b1b1b", "2c2c2c2c2c2c2c2c", "3d3d3d3d3d3d3d3d"]
+    /// The most body lines a record draws (assumed).
+    static let mostBodyLines = 3
+    /// The body lines a record draws, by index, apart from its hash: one,
+    /// one again, then two up to `mostBodyLines` (assumed: one line half
+    /// the time, as the hashes gave before decision U7, so about half the
+    /// leaves fit on one line).
+    static let bodyLineCounts = [1] + Array(1...mostBodyLines)
 
     /// What the meta-test and P4.7's tally count when no key is shared.
     static let uniqueKeys = "keys unique"
@@ -139,21 +146,23 @@ enum RecordGen {
     static let grandchildren = zip(
         Gen<Int>.value(in: grandchildDeclarations.indices),
         Gen<Int>.value(in: bodyHashes.indices),
+        Gen<Int>.value(in: bodyLineCounts.indices),
         flag
     )
-    .map { declaration, hash, sharesLine in
-        RecordDraft(declaration: declaration, hash: hash, sharesLine: sharesLine, children: [])
+    .map { declaration, hash, lines, sharesLine in
+        RecordDraft(declaration: declaration, hash: hash, lines: lines, sharesLine: sharesLine, children: [])
     }
 
     /// A record of depth two, with its children.
     static let children = zip(
         index(below: childDeclarations.count, extra: childBias),
         Gen<Int>.value(in: bodyHashes.indices),
+        Gen<Int>.value(in: bodyLineCounts.indices),
         flag,
         grandchildren.array(of: grandchildCount)
     )
-    .map { declaration, hash, sharesLine, nested in
-        RecordDraft(declaration: declaration, hash: hash, sharesLine: sharesLine, children: nested)
+    .map { declaration, hash, lines, sharesLine, nested in
+        RecordDraft(declaration: declaration, hash: hash, lines: lines, sharesLine: sharesLine, children: nested)
     }
 
     /// A root, with its children.
@@ -162,15 +171,17 @@ enum RecordGen {
         index(below: rootDeclarations.count, extra: rootBias),
         flag,
         Gen<Int>.value(in: bodyHashes.indices),
+        Gen<Int>.value(in: bodyLineCounts.indices),
         flag,
         children.array(of: childCount)
     )
-    .map { file, declaration, isFileScoped, hash, sharesLine, nested in
+    .map { file, declaration, isFileScoped, hash, lines, sharesLine, nested in
         RecordDraft(
             file: file,
             declaration: declaration,
             isFileScoped: isFileScoped,
             hash: hash,
+            lines: lines,
             sharesLine: sharesLine,
             children: nested
         )
@@ -178,7 +189,7 @@ enum RecordGen {
 
     /// A crowd root's body hash and whether it goes on the line of the
     /// crowd root before it.
-    static let crowdRoots = zip(Gen<Int>.value(in: oneLineHashes), flag).map { hash, sharesLine in
+    static let crowdRoots = zip(Gen<Int>.value(in: bodyHashes.indices), flag).map { hash, sharesLine in
         (hash: hash, sharesLine: sharesLine)
     }
 
@@ -200,6 +211,7 @@ enum RecordGen {
                 declaration: declaration,
                 isFileScoped: crowdScopes[scopes][index],
                 hash: root.hash,
+                lines: oneBodyLine,
                 sharesLine: root.sharesLine,
                 children: []
             )
@@ -229,9 +241,9 @@ enum RecordGen {
         bodyHashes[index % bodyHashes.count]
     }
 
-    /// The body lines that come with the body hash `index` names.
+    /// The body lines `index` (taken modulo the count) names.
     static func bodyLines(of index: Int) -> Int {
-        max(1, index % bodyHashes.count)
+        bodyLineCounts[index % bodyLineCounts.count]
     }
 
     /// The keys more than one record of `records` holds, each with its

@@ -30,12 +30,13 @@ extension FunctionIdentityPBT {
     /// and resolves them twice, well under a millisecond (measured in the
     /// hardening PR, with `RecordGen`'s crowd: 200 runs take about 0.1 s
     /// with `--no-parallel`), and reads no file, so the corpus relations'
-    /// count (`corpusRuns`) doesn't apply. The rarest required classes fire in 110
-    /// and 164 of `RecordGenTests`'s 1,000
-    /// cases (keys unique; twins on one line renamed twice, which needs
-    /// `RecordGen`'s crowd); design D14: `(1 - 0.11)^200`, about
-    /// 8 * 10^-11, is the chance a run of 200 misses the rarer, where the
-    /// engine's 100 would leave about 9 * 10^-6.
+    /// count (`corpusRuns`) doesn't apply. The rarest required classes
+    /// fire in 114 and 164 of `RecordGenTests`'s 1,000 cases (keys unique;
+    /// twins on one line renamed twice, which needs `RecordGen`'s crowd;
+    /// redrawn when `RecordGen` began drawing body lines apart from body
+    /// hashes, after decision U7); design D14: `(1 - 0.114)^200`, about
+    /// 3 * 10^-11, is the chance a run of 200 misses the rarer, where the
+    /// engine's 100 would leave about 6 * 10^-6.
     static let collisionRuns = 200
     /// What P4.7's tally counts when a warning names a key no input record
     /// holds: a collision among keys an earlier round made (a renamed
@@ -232,8 +233,8 @@ extension FunctionIdentityPBT {
     /// identical suffixes every round, and keys that already look suffixed
     /// can need more than four rounds; both give up with keys still shared
     /// (pinned in `FunctionIdentityExampleTests+Rounds`). `RecordGen` draws
-    /// distinct starts and plain keys (assumed bound). B19 doesn't apply:
-    /// body lines are the hash's.
+    /// distinct starts and plain keys (assumed bound). Body lines and
+    /// hashes don't bear on keys, so B19 (settled by U7) doesn't apply.
     /// Oracle: postconditions, the matching form from the PRD's rule;
     /// planted defects: the column left out of a suffix, parent keys not
     /// followed, one round only, B11's old `KeyForm`, warnings naming a
