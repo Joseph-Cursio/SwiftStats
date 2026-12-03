@@ -35,8 +35,8 @@ struct MutationSession {
     struct Outcome: Sendable {
         /// How the run ended, as the collector's state.
         let exit: MutationExit
-        /// The results file's contents, when it has a readable header,
-        /// whether the run ran or failed.
+        /// The results file's contents, when it reads (a readable header,
+        /// and nothing that refuses it), whether the run ran or failed.
         let results: MutationResults?
         /// What `swift-mutator report` judged of them.
         let suspects: SuspectReport

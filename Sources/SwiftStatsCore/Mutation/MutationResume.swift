@@ -12,9 +12,10 @@
 //  tree than the run did, when the tree's git state differs from the run's,
 //  when the settings differ, when a file the run's scan parsed changed,
 //  was added or is gone, when the copy is gone, and when the results file
-//  is missing or has no readable header (a run that stopped before its
-//  first mutant). A run that ran and whose snapshot wasn't stored keeps no
-//  copy: its resume needs only the results kept in `runs/<id>/`, which
+//  is missing or doesn't read: it has no readable header (a run that
+//  stopped before its first mutant), or is refused (a newer format, an
+//  occurrence below 0). A run that ran and whose snapshot wasn't stored
+//  keeps no copy: its resume needs only the results kept in `runs/<id>/`, which
 //  must still read (design §6.4, as built). `scan` checks all of it
 //  before anything runs, reading the files the run's scan parsed from the
 //  package, and the mutation step again, under the package's mutation

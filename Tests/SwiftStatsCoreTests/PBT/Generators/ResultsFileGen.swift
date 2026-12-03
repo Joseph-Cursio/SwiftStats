@@ -21,7 +21,8 @@
 //  decomposed spelling (one key to the reader), and two drawn from
 //  `MutantKeyGen`. Lines break with LF or CRLF, the last one or not. In
 //  `file` every header is in a format the reading rules name (1 to 4);
-//  `anyFile`, P3.6's input, also draws newer formats. No header is in a
+//  `anyFile`, P3.6's input, also draws newer formats, and occurrences
+//  below 0 (`ResultsFileGen+Occurrences`). No header is in a
 //  format below 1, which the reader reads but the rules say to refuse,
 //  until that is decided (design D17). The labels the properties check
 //  come from `ResultsFileModel`.
@@ -234,10 +235,6 @@ enum ResultsFileGen {
     static let header = zip(headerSession, version, tree, listsNotCovered, notCovered, headerFlaw)
         .map(ResultsLineDraft.HeaderDraft.init)
         .eraseToAny()
-    /// A header in any format.
-    static let anyHeader = zip(headerSession, anyVersion, tree, listsNotCovered, notCovered, anyHeaderFlaw)
-        .map(ResultsLineDraft.HeaderDraft.init)
-        .eraseToAny()
     /// A whole header recording a whole tree or none, in a format the
     /// reader reads: the line most files start with.
     static let leadHeader = zip(
@@ -265,8 +262,9 @@ enum ResultsFileGen {
     /// Results files whose headers are all in a format the reader reads,
     /// P3.4's and P3.5's input.
     static let file = file(lines: line(header: header, mutant: mutant))
-    /// Results files whose headers may be in a newer format, P3.6's input.
-    static let anyFile = file(lines: line(header: anyHeader, mutant: lineMutant))
+    /// Results files whose headers may be in a newer format, and whose
+    /// drawn keys may have an occurrence below 0, P3.6's input.
+    static let anyFile = negating(file(lines: line(header: anyHeader, mutant: lineMutant)))
     /// Results files whose headers are all in a format the reader reads,
     /// their `mutant` lines flawed as any other line: what P3.7 changes.
     static let changedFile = file(lines: line(header: header, mutant: lineMutant))

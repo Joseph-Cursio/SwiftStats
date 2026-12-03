@@ -52,7 +52,8 @@ extension MutationResultsFile {
         let line: Int
         /// The column.
         let column: Int
-        /// The occurrence.
+        /// The occurrence; one below 0 refuses the file when its line
+        /// reads (`MutationResultsReader`).
         let occurrence: Int
         /// The operator.
         let mutationOperatorId: String

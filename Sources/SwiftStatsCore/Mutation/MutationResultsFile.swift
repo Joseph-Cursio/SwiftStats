@@ -10,9 +10,14 @@
 //  the file), a resumed one rebuilding its tree from an earlier session's
 //  through `projectDelta`; a line of a session no readable header started
 //  is skipped; the last `mutant` line of a key wins and a `retired` line
-//  drops the earlier ones. The last readable header's `mutantsNotCovered`
-//  entries that no line tested become not-covered mutants. A file without
-//  a readable header holds only a `stopped` line, or isn't a results file.
+//  drops the earlier ones. A key's `occurrence` is 0 or more, as
+//  SwiftMutator writes it: one below 0, in a `mutant` or `retired` line
+//  or a header's `mutantsNotCovered` entry, refuses the file as malformed
+//  when its line reads (decided 2026-12-01; a line that doesn't read is
+//  skipped whatever occurrence it holds). The last readable header's
+//  `mutantsNotCovered` entries that no line tested become not-covered
+//  mutants. A file without a readable header holds only a `stopped` line,
+//  or isn't a results file.
 //
 
 import Foundation
@@ -40,8 +45,9 @@ enum MutationResultsFile {
     static let noHeaderReason = "the results file has no header SwiftStats can read, so it holds no results"
 
     /// What `data`, a results file's bytes, holds; a `MutationFailure`
-    /// when a header is in a newer format, or the file has neither a
-    /// readable header nor a `stopped` line.
+    /// when a header is in a newer format, a line that reads holds a key
+    /// whose `occurrence` is below 0, or the file has neither a readable
+    /// header nor a `stopped` line.
     static func read(_ data: Data) throws(MutationFailure) -> Contents {
         var reader = MutationResultsReader()
         let lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
@@ -62,6 +68,20 @@ enum MutationResultsFile {
     /// Why a header in format `version` refuses the file.
     static func newerFormatReason(_ version: Int) -> String {
         "the results file has formatVersion \(version); this SwiftStats reads 1 to \(newestFormatVersion)"
+    }
+
+    /// Why a key whose `occurrence` is `occurrence`, below 0, refuses the
+    /// file: SwiftMutator writes 0 or more, so the file is malformed.
+    static func negativeOccurrenceReason(_ occurrence: Int) -> String {
+        "the results file has occurrence \(occurrence); SwiftMutator writes 0 or more"
+    }
+
+    /// Refuses the file when one of `keys`, from a line that reads, has an
+    /// `occurrence` below 0, naming the first (decided 2026-12-01).
+    static func refuseNegativeOccurrence(in keys: [MutantKey]) throws(MutationFailure) {
+        if let negative = keys.first(where: { $0.occurrence < 0 }) {
+            throw MutationFailure(description: negativeOccurrenceReason(negative.occurrence))
+        }
     }
 
     /// The tested mutant `line` records.

@@ -9,12 +9,14 @@
 //  does once it has stopped SwiftMutator, before the scan ends
 //  (`ScratchRegistry`): it finds the results file as a run's end does, the
 //  one file in the one run folder of SwiftMutator's log folder beside the
-//  copy, and rewrites the record naming it when it has a readable header,
-//  so a resume continues that file however many run folders the log folder
-//  holds by then; otherwise, when there is no file, more than one, or one
-//  with no header (a run stopped before its first mutant, which leaves at
-//  most a `stopped` line), it removes the record, since no resume could
-//  continue the run, and the next run recovers the copy.
+//  copy, and rewrites the record naming it when it reads (a readable
+//  header, and nothing that refuses it: a newer format, an occurrence
+//  below 0), so a resume continues that file however many run folders the
+//  log folder holds by then; otherwise, when there is no file, more than
+//  one, or one that doesn't read (one with no header, from a run stopped
+//  before its first mutant, which leaves at most a `stopped` line), it
+//  removes the record, since no resume could continue the run, and the
+//  next run recovers the copy.
 //
 
 import Foundation
@@ -22,8 +24,8 @@ import Foundation
 extension MutationSession {
     /// Rewrites `pending`, the record of a run stopped by an interruption
     /// in the project `project` inside `work`, in `folder`, naming the
-    /// results file the run left when it has a readable header; removes
-    /// the record otherwise.
+    /// results file the run left when it reads; removes the record
+    /// otherwise.
     static func recordInterrupted(
         _ pending: PendingMutationRun,
         project: URL,
@@ -41,8 +43,7 @@ extension MutationSession {
 
     /// The work an interruption does once it has stopped SwiftMutator's
     /// run, which `pending` records, in `copy`: naming the run's results
-    /// file in the record when it has a readable header, else removing the
-    /// record. Failures are ignored: the scan is ending.
+    /// file in the record when it reads, else removing the record. Failures are ignored: the scan is ending.
     func afterInterruption(of pending: PendingMutationRun, in copy: MutationWorkCopy) -> @Sendable () -> Void {
         let folder = directory
         let project = copy.project

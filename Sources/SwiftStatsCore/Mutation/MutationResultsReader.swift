@@ -5,7 +5,9 @@
 //  The state of reading a results file, line by line (M6, design §2):
 //  the readable sessions, each key's winning `mutant` line, the control
 //  runs, a `stopped` line and the lines skipped. `MutationResultsFile`
-//  feeds it and asks it for the results.
+//  feeds it and asks it for the results. A line that reads but holds a key
+//  whose `occurrence` is below 0 refuses the file, since SwiftMutator
+//  writes none (decided 2026-12-01).
 //
 
 import Foundation
@@ -42,7 +44,9 @@ struct MutationResultsReader {
 
     /// Adds `line`'s record, or returns false when it doesn't read or its
     /// session has no readable header. A header in a newer format refuses
-    /// the file.
+    /// the file, as does a line that reads holding a key whose
+    /// `occurrence` is below 0: a `mutant` line's, a `retired` line's or a
+    /// header's not-covered entry's.
     mutating func add(_ line: Data) throws(MutationFailure) -> Bool {
         guard let kind = try? decoder.decode(MutationResultsFile.KindLine.self, from: line).kind else {
             return false
@@ -52,10 +56,10 @@ struct MutationResultsReader {
             return try addHeader(line)
 
         case "mutant":
-            return addMutant(line)
+            return try addMutant(line)
 
         case "retired":
-            return addRetired(line)
+            return try addRetired(line)
 
         case "control":
             return addControl(line)
@@ -102,7 +106,9 @@ struct MutationResultsReader {
 
     /// Adds the header `line`, or returns false when it doesn't read, or
     /// its `projectDelta` doesn't rebuild from an earlier session's tree
-    /// into the tree it names.
+    /// into the tree it names. A newer format refuses the file even when
+    /// the rest doesn't read; a not-covered entry whose `occurrence` is
+    /// below 0 refuses it when the header reads.
     private mutating func addHeader(_ line: Data) throws(MutationFailure) -> Bool {
         if let version = try? decoder.decode(MutationResultsFile.VersionLine.self, from: line).formatVersion,
            version > MutationResultsFile.newestFormatVersion {
@@ -112,6 +118,7 @@ struct MutationResultsReader {
             return false
         }
         guard let delta = header.projectDelta else {
+            try MutationResultsFile.refuseNegativeOccurrence(in: header.notCovered.map(\.key))
             sessions.append(Session(
                 header: header,
                 tree: header.project?.files ?? [:],
@@ -126,14 +133,16 @@ struct MutationResultsReader {
         guard MutationTree.hash(of: tree) == delta.treeSHA256 else {
             return false
         }
+        try MutationResultsFile.refuseNegativeOccurrence(in: header.notCovered.map(\.key))
         sessions.append(Session(header: header, tree: tree, treeSHA256: delta.treeSHA256))
         return true
     }
 
     /// Adds the `mutant` line `line`, or returns false when it doesn't
     /// read, records an outcome or an ending no SwiftMutator writes, or
-    /// its session has no readable header.
-    private mutating func addMutant(_ line: Data) -> Bool {
+    /// its session has no readable header. A key whose `occurrence` is
+    /// below 0 refuses the file when the line reads.
+    private mutating func addMutant(_ line: Data) throws(MutationFailure) -> Bool {
         guard let record = try? decoder.decode(MutationResultsFile.MutantLine.self, from: line),
               MutationVerdict.outcomes.contains(record.outcome),
               MutationResultsFile.endings.contains(record.endedBy),
@@ -141,19 +150,22 @@ struct MutationResultsReader {
         else {
             return false
         }
+        try MutationResultsFile.refuseNegativeOccurrence(in: [record.key])
         latest[record.key] = record
         return true
     }
 
     /// Drops the earlier lines of the keys the `retired` line `line`
     /// names, or returns false when it doesn't read or its session has no
-    /// readable header.
-    private mutating func addRetired(_ line: Data) -> Bool {
+    /// readable header. A key whose `occurrence` is below 0 refuses the
+    /// file when the line reads.
+    private mutating func addRetired(_ line: Data) throws(MutationFailure) -> Bool {
         guard let retired = try? decoder.decode(MutationResultsFile.RetiredLine.self, from: line),
               sessionIndex(retired.session) != nil
         else {
             return false
         }
+        try MutationResultsFile.refuseNegativeOccurrence(in: retired.keys.map(\.key))
         for key in retired.keys {
             latest.removeValue(forKey: key.key)
         }
