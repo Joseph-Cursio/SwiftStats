@@ -23,7 +23,7 @@ enum DeclarationRenderer {
             head + generics(node.genericParameterClause) + "(" + parameters.joined(separator: ", ") + ")",
             node.signature.effectSpecifiers.map(CanonicalText.render),
             node.signature.returnClause.map(CanonicalText.render),
-            node.genericWhereClause.map(CanonicalText.render)
+            node.genericWhereClause.map(CanonicalText.render(whereClause:))
         )
     }
 
@@ -36,7 +36,7 @@ enum DeclarationRenderer {
         return join(
             head + generics(node.genericParameterClause) + "(" + parameters.joined(separator: ", ") + ")",
             node.signature.effectSpecifiers.map(CanonicalText.render),
-            node.genericWhereClause.map(CanonicalText.render)
+            node.genericWhereClause.map(CanonicalText.render(whereClause:))
         )
     }
 
@@ -51,7 +51,7 @@ enum DeclarationRenderer {
             typeLevelPrefix(node.modifiers) + "subscript" + generics(node.genericParameterClause)
                 + "(" + parameters.joined(separator: ", ") + ")",
             CanonicalText.render(node.returnClause),
-            node.genericWhereClause.map(CanonicalText.render)
+            node.genericWhereClause.map(CanonicalText.render(whereClause:))
         )
     }
 

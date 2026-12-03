@@ -101,7 +101,7 @@ final class FunctionCollector: SyntaxVisitor {
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
         let extended = CanonicalText.render(node.extendedType)
-        let whereClause = node.genericWhereClause.map { " " + CanonicalText.render($0) } ?? ""
+        let whereClause = node.genericWhereClause.map { " " + CanonicalText.render(whereClause: $0) } ?? ""
         let simpleName = extended.split(separator: ".").last.map(String.init) ?? extended
         let isFileScoped = Self.isFileScoped(node.modifiers)
             || FileScopedTypes.isFileScoped(extended, in: fileScopedTypes)
