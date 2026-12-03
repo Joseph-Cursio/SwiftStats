@@ -8,7 +8,8 @@ import Testing
 /// and test cases listed backwards, calling P6.2's order check, and its
 /// clone copies of twin pairs and of records ending together, in
 /// `PlacementExampleTests+Copies`, each calling or restating P6.2's
-/// containing check; and P6.3's end at column 1, pinned as current
+/// containing check, and a copy's wholes, calling its wholes check; and
+/// P6.3's end at column 1, pinned as current
 /// behaviour (design B21), outside P6.3's domain.
 @Suite("Placement: more examples")
 struct PlacementExampleTests {

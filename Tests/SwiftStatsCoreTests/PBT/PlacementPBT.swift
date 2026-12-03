@@ -14,7 +14,8 @@ import Testing
 /// postconditions, since the PRD's sentence is the code's algorithm,
 /// design D12). Listing the records and types in another order changes no
 /// placement of `PositionPlacement`, no attachment of `FindingMapper` and
-/// no copy of `CloneMapper` (P6.2, design B26). Given an end with a column
+/// no copy of `CloneMapper`, whose `wholes` are the records each covers,
+/// by start, then key (P6.2, design B26). Given an end with a column
 /// above 1, a span is unmapped exactly when the position before its end
 /// lies past its record's end (P6.3); an end at column 1 is pinned as
 /// current behaviour (design B21). `USRJoin.innermost(of:holding:)`, a
