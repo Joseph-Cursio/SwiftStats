@@ -14,7 +14,13 @@
 //  the merge is incomplete, no base run is copied and the run's own is
 //  numbered 0; and two production paths held as rows only, one of them
 //  retested by a mutant line (its base rows dropped for the run's) and the
-//  other keeping its rows.
+//  other keeping its rows. Two more pin the merge itself on the two rules
+//  `MutationMerge.swift`'s header settled on 2026-12-02, in states
+//  `MergeSlot`'s assumed bounds keep the generator from drawing: a test
+//  path held untested with a row, which the run has a mutant line in, is
+//  retested and listed untested, the run's row replacing the base's; and,
+//  with no results file, one whose base row has no file hash keeps none
+//  of its rows.
 //
 
 @testable import SwiftStatsCore
@@ -42,6 +48,20 @@ extension MutationMergePBT {
         selected: [],
         results: MergeCase.Results(complete: true, commands: [.unused: .retest])
     )
+    /// The case of an unchanged test path the base held untested with one
+    /// row of its hash, which the run has a mutant line in, with complete
+    /// results: a fresh result off a production path, beyond
+    /// `MergeSlot.resultCommands`' assumed bound.
+    static let freshTestPath = MergeCase.commands(
+        tree: [:],
+        held: [.scaleTests: .heldRows],
+        selected: [],
+        results: MergeCase.Results(complete: true, commands: [.scaleTests: .retest])
+    )
+    /// The case of an unchanged test path the base held untested with one
+    /// row of its hash, with no results file; `strippingHashes` strips the
+    /// row's hash.
+    static let heldTestRow = MergeCase.commands(tree: [:], held: [.scaleTests: .heldRows], selected: [])
     /// The paths the base holds as production.
     static let productionPaths: [MergeSlot] = [
         .bounds, .cafe, .dormant, .normalizeA, .normalizeB, .scale, .signs, .unused
@@ -57,6 +77,24 @@ extension MutationMergePBT {
             commands: Dictionary(uniqueKeysWithValues: productionPaths.map { ($0, MergeSlot.ResultCommand.retest) })
         )
     )
+
+    /// `input` applied to `base`, the base's rows of `slot` then stripped of
+    /// their file hash: what no `HeldCommand` gives a path that isn't
+    /// production (`MergeSlot.heldCommands`' assumed bound).
+    static func strippingHashes(of slot: MergeSlot, in input: MergeCase, base: MergeBase) throws -> MergeBase.Run {
+        let held = try base.applying(input)
+        let report = held.base.report
+        let rows = report.mutants.map { mutant in mutant.path == slot.path ? MergeBase.hashless(mutant) : mutant }
+        let stripped = MappingHarness.rebuilt(report, complete: true, files: report.files, mutants: rows)
+        return try base.assembled(
+            MergeBase.base(stripped, at: held.base.commit),
+            input: input,
+            tree: held.tree,
+            selection: held.changes.selection
+        ) { results, tree, localTree in
+            try base.written(results, of: input, tree: tree, localTree: localTree)
+        }
+    }
 
     @Test("""
         with a results file a production path is retested by a mutant line, a not-covered mutant or being chosen, \
@@ -132,5 +170,49 @@ extension MutationMergePBT {
         #expect(dormant.count == MergeBase.rowsPerFile && dormant.allSatisfy(\.carried))
         let paths = Set(merged.report.files.map(\.path))
         #expect(paths.contains(MergeSlot.unused.path) == false && paths.contains(MergeSlot.dormant.path) == false)
+    }
+
+    @Test("""
+        with a results file an unchanged test path the base held untested with a row, which the run has a mutant \
+        line in, is retested and listed untested: the base's row is dropped and the run's kept (MutationMerge's \
+        header as amended on 2026-12-02)
+        """)
+    func freshTestPathRetested() throws {
+        let base = try MergeBase.shared()
+        let run = try base.applying(Self.freshTestPath)
+        let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
+
+        #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
+        let path = MergeSlot.scaleTests.path
+        #expect(run.base.report.mutants.contains { $0.path == path && $0.fileSHA256 != nil })
+        #expect(Self.entries(of: merged.report.files)[path]?.disposition == .untested)
+        let rows = merged.report.mutants.filter { $0.path == path }
+        #expect(rows.count == 1 && rows.allSatisfy { $0.carried == false && $0.run == 1 })
+    }
+
+    @Test("""
+        an unchanged test path the base held untested whose row has no file hash is untested and keeps none of its \
+        rows, where one whose row has its hash keeps it (MutationMerge's header as amended on 2026-12-02)
+        """)
+    func hashlessTestRowDropped() throws {
+        let base = try MergeBase.shared()
+        let run = try Self.strippingHashes(of: .scaleTests, in: Self.heldTestRow, base: base)
+        let merged = MutationMerge(base: run.base, mapper: base.mapper, changes: run.changes)
+            .merged(results: run.results, run: run.record, suspects: run.suspects)
+        let reordered = Self.reordered(run, mapper: base.mapper)
+        let local = Self.local(run, mapper: base.mapper)
+        let hashful = try base.applying(Self.heldTestRow)
+        let carried = MutationMerge(base: hashful.base, mapper: base.mapper, changes: hashful.changes)
+            .merged(results: nil, run: nil, suspects: .unjudged)
+
+        #expect(Self.checkAll(run, merged: merged, reordered: reordered, local: local))
+        let path = MergeSlot.scaleTests.path
+        #expect(run.base.report.mutants.contains { $0.path == path && $0.fileSHA256 == nil })
+        #expect(Self.entries(of: merged.report.files)[path]?.disposition == .untested)
+        #expect(merged.report.mutants.contains { $0.path == path } == false)
+        #expect(carried.report.mutants.contains { $0.path == path && $0.carried })
     }
 }
