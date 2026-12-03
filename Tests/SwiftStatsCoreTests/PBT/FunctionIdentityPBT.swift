@@ -31,7 +31,8 @@ import Testing
 /// parents' new keys, keeps every key's matching form and is idempotent
 /// (P4.7); where it gives up is pinned. Models drafted apart from files
 /// check rules the invariance properties can't see, a rule broken alike
-/// on both sides: test case classes (`+TestClasses`).
+/// on both sides: families (`+Families`) and test case classes
+/// (`+TestClasses`).
 /// History reads a file's body lines as its own lines give them, whether
 /// they end in LF, CR LF or lone CRs, and a diff of it, with LF or CR LF
 /// changed lines, reads as its drafted hunks (P4.8, design B5, B6).

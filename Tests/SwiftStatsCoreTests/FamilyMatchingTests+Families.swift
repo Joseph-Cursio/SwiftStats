@@ -9,7 +9,7 @@ import Testing
 /// never when one side's is none; a
 /// getter's nested function and local property belong to its family, not
 /// as its root or its accessors; families come sorted; and a record whose
-/// parent row is missing heads a family under its own key.
+/// parent row is missing is its own family's root.
 extension FamilyMatchingTests {
     /// A function of two body lines.
     private static let twoLines = "func f() -> Int {\n    let a = 1\n    return a\n}\n"
@@ -143,11 +143,18 @@ extension FamilyMatchingTests {
         #expect(ids == ids.sorted())
     }
 
-    @Test("a nested record whose parent row is missing forms a family under its own key")
-    func orphanFamily() {
-        let rows = Self.rows(["Sources/Lib/A.swift": "func outer() {\n    func inner() {}\n}\n"])
+    @Test("a nested record whose parent row is missing is its own family's root, with its own nested records")
+    func orphanFamily() throws {
+        let source = "func outer() {\n    func inner() {\n        func deep() {}\n        deep()\n    }\n}\n"
+        let rows = Self.rows(["Sources/Lib/A.swift": source])
         let orphans = rows.filter { $0.parentKey != nil }
+        let inner = try #require(orphans.first { $0.key == "Lib::func outer() / func inner()" })
+        let families = FunctionFamily.families(orphans)
+        let family = try #require(families.first)
 
-        #expect(FunctionFamily.families(orphans).map(\.id) == ["Lib::func outer() / func inner()"])
+        #expect(families.map(\.id) == [inner.key])
+        #expect(family.root?.key == inner.key)
+        #expect(family.kind == .function && family.bodyHash == inner.bodyHash && family.accessors.isEmpty)
+        #expect(family.members.map(\.key) == [inner.key, inner.key + " / func deep()"])
     }
 }
