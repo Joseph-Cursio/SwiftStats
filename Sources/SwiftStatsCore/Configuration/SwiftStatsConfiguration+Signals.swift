@@ -28,12 +28,12 @@ extension SwiftStatsConfiguration {
     static func signalLimits(_ mapping: Node.Mapping, path: String) throws -> [String: [String: Double]] {
         var limits: [String: [String: Double]] = [:]
         for (signal, kinds) in SignalThresholds.limitKinds.sorted(by: { $0.key < $1.key }) {
-            guard let entry = mapping[signal], entry.null == nil else {
+            guard let entry = Self.value(signal, in: mapping) else {
                 continue
             }
             let settings = try Self.mapping(entry, key: "signals.\(signal)", allowed: Set(kinds.keys), path: path)
             for (name, kind) in kinds.sorted(by: { $0.key < $1.key }) {
-                guard let node = settings[name], node.null == nil else {
+                guard let node = Self.value(name, in: settings) else {
                     continue
                 }
                 let key = "signals.\(signal).\(name)"

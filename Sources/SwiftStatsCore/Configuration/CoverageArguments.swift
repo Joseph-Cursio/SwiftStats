@@ -24,7 +24,7 @@ enum CoverageArguments {
     /// naming the first token that isn't part of a `--skip <regex>` pair.
     /// An absent or null value is no arguments.
     static func parse(_ value: Node?, name: String, path: String) throws -> [String] {
-        guard let value, value.null == nil else {
+        guard let value else {
             return []
         }
         let key = "collectors.\(name).arguments"

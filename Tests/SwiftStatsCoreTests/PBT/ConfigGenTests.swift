@@ -6,7 +6,8 @@ import Testing
 /// a thousand texts reach each antecedent of P11.1 an exact number of
 /// times (a valid configuration, an empty one after a document start, and
 /// one with a collector's `arguments` or swiftmutator's `options` given no
-/// value or a one- or two-digit base-60 `workers`; a value spelled oddly, a
+/// value, a key given null, or a one- or two-digit base-60 `workers`; a
+/// value spelled oddly, a
 /// base-60 `workers` past `Int` among them; a value of another type;
 /// `arguments` that aren't `--skip` pairs; unknown or repeated keys; a key
 /// that isn't plain text; a section and its alias; text that isn't a
@@ -43,23 +44,24 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a base-60 workers past Int": 38,
-            "a key that isn't plain text": 71,
-            "a section and its alias": 42,
-            "a valid configuration": 267,
+            "a base-60 workers past Int": 39,
+            "a key that isn't plain text": 87,
+            "a section and its alias": 20,
+            "a valid configuration": 282,
+            "a valid configuration with a key given null": 184,
             "a valid configuration with a one-digit base-60 workers": 22,
-            "a valid configuration with a two-digit base-60 workers": 33,
-            "a valid configuration with arguments given no value": 71,
-            "a valid configuration with options given no value": 44,
-            "a value of another type": 75,
-            "a value spelled oddly": 218,
-            "an empty configuration after a document start": 91,
-            "an unknown or repeated key": 84,
-            "arguments that aren't --skip pairs": 55,
-            "flow style from the top": 27,
-            "lines ending in CRLF": 167,
-            "something before the first key": 285,
-            "text that isn't a configuration": 188
+            "a valid configuration with a two-digit base-60 workers": 14,
+            "a valid configuration with arguments given no value": 81,
+            "a valid configuration with options given no value": 55,
+            "a value of another type": 68,
+            "a value spelled oddly": 220,
+            "an empty configuration after a document start": 98,
+            "an unknown or repeated key": 80,
+            "arguments that aren't --skip pairs": 81,
+            "flow style from the top": 39,
+            "lines ending in CRLF": 207,
+            "something before the first key": 269,
+            "text that isn't a configuration": 162
         ])
     }
 

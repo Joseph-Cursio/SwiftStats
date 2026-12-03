@@ -57,7 +57,8 @@ struct MutationConfigurationTests {
             timeout: 42.5
         ))
         #expect(configuration.unusedKeys.isEmpty)
-        #expect(bare.collectors["swiftmutator"] == CollectorSettings(enabled: true, path: nil))
+        // Named with no value, swiftmutator reads as not named (PRD §10.1).
+        #expect(bare.collectors["swiftmutator"] == nil)
         #expect(wholeSeconds.collectors["swiftmutator"]?.timeout == 86_400)
         #expect(wholeSeconds.collectors["swiftmutator"]?.workers == nil)
         #expect(nullOptions.collectors["swiftmutator"] == CollectorSettings(enabled: true, path: nil))

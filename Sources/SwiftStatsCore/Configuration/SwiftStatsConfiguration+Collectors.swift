@@ -9,7 +9,8 @@
 //  group's `build` takes no `path` either, since it uses the coverage
 //  collector's `swift` (M7). `options` under any other collector, and
 //  collectors no milestone has built yet, are accepted with a warning; any
-//  other key is an error.
+//  other key is an error. A collector named with no value, and a key of
+//  its entry given null, read as missing: no settings and no warning.
 //
 
 import Yams
@@ -30,12 +31,13 @@ extension SwiftStatsConfiguration {
     private static let inProcessCollectors: Set<String> = ["index", "swifteffectinference"]
 
     /// The settings `value` gives each collector, and the keys it holds that
-    /// nothing reads yet, as `collectors.<name>[.options]`.
+    /// nothing reads yet, as `collectors.<name>[.options]`. A collector
+    /// whose entry is null is left out, as if it weren't named.
     static func collectorSettings(
         _ value: Node?,
         path: String
     ) throws -> (settings: [String: CollectorSettings], unused: Set<String>) {
-        guard let value, value.null == nil else {
+        guard let value else {
             return ([:], [])
         }
         guard let mapping = value.mapping else {
@@ -47,8 +49,12 @@ extension SwiftStatsConfiguration {
             guard let name = key.string else {
                 throw ScanError.configurationInvalid(path, "`collectors` must be a mapping of collector names")
             }
+            guard entry.null == nil else {
+                continue
+            }
             let entryMapping = try collectorMapping(entry, name: name, path: path)
-            if entryMapping["options"] != nil, optionCollectors.contains(name) == false {
+            let setting = { (key: String) in Self.value(key, in: entryMapping) }
+            if setting("options") != nil, optionCollectors.contains(name) == false {
                 unused.insert("collectors.\(name).options")
             }
             guard builtCollectors.contains(name) else {
@@ -56,12 +62,12 @@ extension SwiftStatsConfiguration {
                 continue
             }
             let options = optionCollectors.contains(name)
-                ? try MutationOptions.parse(entryMapping["options"], path: path)
+                ? try MutationOptions.parse(setting("options"), path: path)
                 : (workers: nil, timeout: nil)
             settings[name] = CollectorSettings(
-                enabled: try flag(entryMapping["enabled"], key: "collectors.\(name).enabled", path: path),
-                path: try text(entryMapping["path"], key: "collectors.\(name).path", path: path),
-                arguments: try CoverageArguments.parse(entryMapping["arguments"], name: name, path: path),
+                enabled: try flag(setting("enabled"), key: "collectors.\(name).enabled", path: path),
+                path: try text(setting("path"), key: "collectors.\(name).path", path: path),
+                arguments: try CoverageArguments.parse(setting("arguments"), name: name, path: path),
                 workers: options.workers,
                 timeout: options.timeout
             )
@@ -69,11 +75,9 @@ extension SwiftStatsConfiguration {
         return (settings, unused)
     }
 
-    /// The entry for collector `name` as a mapping holding only known keys.
+    /// The entry for collector `name`, not null, as a mapping holding only
+    /// known keys.
     private static func collectorMapping(_ entry: Node, name: String, path: String) throws -> Node.Mapping {
-        if entry.null != nil {
-            return Node.Mapping([])
-        }
         guard let mapping = entry.mapping else {
             throw ScanError.configurationInvalid(path, "`collectors.\(name)` must be a mapping")
         }
@@ -82,19 +86,19 @@ extension SwiftStatsConfiguration {
             let names = unknown.map { "collectors.\(name).\($0)" }.joined(separator: ", ")
             throw ScanError.configurationInvalid(path, "unknown key(s): \(names)")
         }
-        if argumentCollectors.contains(name) == false, mapping["arguments"] != nil {
+        if argumentCollectors.contains(name) == false, Self.value("arguments", in: mapping) != nil {
             throw ScanError.configurationInvalid(
                 path,
                 "`collectors.\(name).arguments`: only the coverage and swiftmutator collectors take arguments"
             )
         }
-        if inProcessCollectors.contains(name), mapping["path"] != nil {
+        if inProcessCollectors.contains(name), Self.value("path", in: mapping) != nil {
             throw ScanError.configurationInvalid(
                 path,
                 "`collectors.\(name).path`: a collector SwiftStats runs itself has no path"
             )
         }
-        if name == BuildAdapter.name, mapping["path"] != nil {
+        if name == BuildAdapter.name, Self.value("path", in: mapping) != nil {
             throw ScanError.configurationInvalid(path, "`collectors.\(name).path`: \(BuildAdapter.pathError)")
         }
         return mapping
@@ -102,7 +106,7 @@ extension SwiftStatsConfiguration {
 
     /// A boolean, true when absent, or an error naming `key`.
     private static func flag(_ value: Node?, key: String, path: String) throws -> Bool {
-        guard let value, value.null == nil else {
+        guard let value else {
             return true
         }
         guard let flag = value.bool else {
@@ -113,7 +117,7 @@ extension SwiftStatsConfiguration {
 
     /// A string, nil when absent, or an error naming `key`.
     private static func text(_ value: Node?, key: String, path: String) throws -> String? {
-        guard let value, value.null == nil else {
+        guard let value else {
             return nil
         }
         guard let string = value.scalar?.string else {

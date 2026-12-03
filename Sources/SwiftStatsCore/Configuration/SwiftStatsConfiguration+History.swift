@@ -28,31 +28,31 @@ extension SwiftStatsConfiguration {
 
     /// The `history:` options, or the defaults when absent.
     static func historyOptions(_ value: Node?, path: String) throws -> HistoryOptions {
-        guard let value, value.null == nil else {
+        guard let value else {
             return .standard
         }
         let mapping = try Self.mapping(value, key: "history", allowed: historyKeys, path: path)
         let standard = HistoryOptions.standard
-        let minSupport = try couplingMinSupport(mapping["coupling"], path: path)
-        let windowDays = try mapping["window"].map { node in
+        let minSupport = try couplingMinSupport(Self.value("coupling", in: mapping), path: path)
+        let windowDays = try Self.value("window", in: mapping).map { node in
             try days(node, key: "history.window", path: path)
         }
-        let fixPatterns = try mapping["fix_patterns"].map { node in
+        let fixPatterns = try Self.value("fix_patterns", in: mapping).map { node in
             try patterns(node, key: "history.fix_patterns", path: path)
         }
-        let fixExcludePatterns = try mapping["fix_exclude_patterns"].map { node in
+        let fixExcludePatterns = try Self.value("fix_exclude_patterns", in: mapping).map { node in
             try patterns(node, key: "history.fix_exclude_patterns", path: path)
         }
-        let repeatWindowDays = try mapping["repeat_window"].map { node in
+        let repeatWindowDays = try Self.value("repeat_window", in: mapping).map { node in
             try days(node, key: "history.repeat_window", path: path)
         }
-        let halfLifeDays = try mapping["half_life"].map { node in
+        let halfLifeDays = try Self.value("half_life", in: mapping).map { node in
             try days(node, key: "history.half_life", path: path)
         }
-        let bulkFiles = try mapping["bulk_files"].map { node in
+        let bulkFiles = try Self.value("bulk_files", in: mapping).map { node in
             try integer(node, key: "history.bulk_files", minimum: 1, path: path)
         }
-        let ignoreRevs = try mapping["ignore_revs"].map { node in
+        let ignoreRevs = try Self.value("ignore_revs", in: mapping).map { node in
             try revisions(node, path: path)
         }
         return HistoryOptions(
@@ -70,7 +70,7 @@ extension SwiftStatsConfiguration {
     /// `history.coupling.min_support`, or the default when absent.
     private static func couplingMinSupport(_ coupling: Node?, path: String) throws -> Int {
         let standard = HistoryOptions.standard.couplingMinSupport
-        guard let coupling, coupling.null == nil else {
+        guard let coupling else {
             return standard
         }
         let couplingMapping = try Self.mapping(
@@ -79,7 +79,7 @@ extension SwiftStatsConfiguration {
             allowed: ["min_support"],
             path: path
         )
-        let minSupport = try couplingMapping["min_support"].map { node in
+        let minSupport = try Self.value("min_support", in: couplingMapping).map { node in
             try integer(
                 node,
                 key: "history.coupling.min_support",
@@ -92,18 +92,18 @@ extension SwiftStatsConfiguration {
 
     /// The `signals:` thresholds, or the defaults when absent.
     static func signalThresholds(_ value: Node?, path: String) throws -> SignalThresholds {
-        guard let value, value.null == nil else {
+        guard let value else {
             return SignalThresholds()
         }
         let allowed = SignalThresholds.rankedSignals.union(SignalThresholds.limitKinds.keys)
         let mapping = try Self.mapping(value, key: "signals", allowed: allowed, path: path)
         var percents: [String: Double] = [:]
         for name in SignalThresholds.rankedSignals {
-            guard let entry = mapping[name], entry.null == nil else {
+            guard let entry = Self.value(name, in: mapping) else {
                 continue
             }
             let settings = try Self.mapping(entry, key: "signals.\(name)", allowed: ["threshold"], path: path)
-            guard let threshold = settings["threshold"] else {
+            guard let threshold = Self.value("threshold", in: settings) else {
                 continue
             }
             guard let number = threshold.scalar.flatMap({ Double($0.string) }), number > 0, number <= 100 else {

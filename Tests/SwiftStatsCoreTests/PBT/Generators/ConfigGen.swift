@@ -81,8 +81,9 @@ enum ConfigGen {
     /// listed twice so it comes half the time, and those with two. Listed
     /// once, a valid configuration with it came in 17 of the meta-test's
     /// 1,000 texts, which P11.1's runs (560 then) miss about 7 * 10^-5 of
-    /// the time; listed twice, it comes in 22 and the two-digit ones in 33
-    /// (`ConfigGenTests`), and `ConfigurationPBT.anyRuns` covers both.
+    /// the time; listed twice, it comes in 2.16% of texts and the two-digit
+    /// ones in 2.13% (200 seeds), and `ConfigurationPBT.anyRuns` covers
+    /// both.
     static let focusedBaseSixty = [narrowBaseSixty, narrowBaseSixty] + wideBaseSixty
     /// swiftmutator's `timeout`, in seconds.
     static let timeouts = ["30", "0.25", "86400", "1:30"]

@@ -5,7 +5,11 @@
 //  P11.1's inputs: "parsing any YAML text" (design §4.1.6), from all of
 //  the generator's branches. A valid configuration, laid out in block or
 //  flow style, after a document start, a comment or a version directive,
-//  with `\n` or `\r\n` line ends; an empty one after a document start,
+//  with `\n` or `\r\n` line ends, with one to four keys given null at
+//  any level, none inside another (four drawn, a repeat or one nesting
+//  with another dropped; PRD §10.1: each reads exactly as if it were
+//  missing, so the configuration stays valid); an empty one after a
+//  document start,
 //  which YAML reads as a null document (PRD §10.1 makes every section
 //  optional); the same with one flaw put in (`ConfigFlaw`); or text that
 //  isn't a configuration, a run of YAML's syntax, the configuration's
@@ -44,6 +48,29 @@ extension ConfigGen {
     static let prefixes = ["---\n", "# .swiftstats.yml\n", "%YAML 1.1\n---\n"]
     /// The share of texts whose lines end in `\r\n`.
     static let crlfRate: Float = 0.25
+    /// The keys a valid configuration may give null, at every level: each
+    /// section, history's options, signals and their thresholds and
+    /// limits, collectors built and not, their entries' keys (`arguments`
+    /// and `path` where the collector takes neither among them), and
+    /// swiftmutator's `options` and what they hold. A key the draft lacks
+    /// is added, with any mapping on the way.
+    static let nullPaths: [[String]] = [
+        ["excluded"], ["generated"], ["store"], ["history"], ["signals"], ["collectors"], ["history", "window"],
+        ["history", "repeat_window"], ["history", "half_life"], ["history", "bulk_files"],
+        ["history", "fix_patterns"], ["history", "fix_exclude_patterns"], ["history", "ignore_revs"],
+        ["history", "coupling"], ["history", "coupling", "min_support"], ["signals", "hotspot"],
+        ["signals", "bug-prone", "threshold"], ["signals", "clone-hotspot", "threshold"], ["signals", "weak-tests"],
+        ["signals", "genuinely-under-tested", "ratio"], ["signals", "uneven-clone-mutation", "high"],
+        ["signals", "hidden-coupling", "support"], ["collectors", "swiftlint"], ["collectors", "jazzy"],
+        ["collectors", "swiftlint", "enabled"], ["collectors", "coverage", "path"], ["collectors", "index", "path"],
+        ["collectors", "build", "path"], ["collectors", "swiftlint", "arguments"],
+        ["collectors", "coverage", "arguments"], ["collectors", "jazzy", "options"],
+        ["collectors", "swiftmutator", "options"], workersPath, ["collectors", "swiftmutator", "options", "timeout"]
+    ]
+    /// How many keys a valid configuration draws to give null: a repeat,
+    /// or one inside or holding another drawn earlier, is dropped, so it
+    /// gives one to four.
+    static let nullCandidates = 4
     /// The top-level keys.
     static let topKeys = ["excluded", "generated", "store", "history", "signals", "collectors"]
     /// swiftmutator's `workers`.
@@ -186,8 +213,22 @@ extension ConfigGen {
     /// The document start an empty configuration comes after.
     static let documentStart = "---\n"
 
-    /// Any configuration text: valid, empty, flawed (most), or not a
-    /// configuration.
+    /// The keys a valid configuration gives null: four paths drawn, a
+    /// repeat or one inside another drawn earlier (or holding one)
+    /// dropped, so one to four, and one when all four shrink to the first.
+    static let nullDraw = Pick.element(of: nullPaths).array(of: nullCandidates).map { paths in
+        paths.reduce(into: [[String]]()) { kept, path in
+            let nests = kept.contains { other in
+                other.starts(with: path) || path.starts(with: other)
+            }
+            if nests == false {
+                kept.append(path)
+            }
+        }
+    }
+
+    /// Any configuration text: valid (one to four keys given null), empty,
+    /// flawed (most), or not a configuration.
     static let anyCase = zip(
         valid,
         layout,
@@ -198,19 +239,30 @@ extension ConfigGen {
             (commonWeight, Gen.always(Branch.flawed)),
             (classWeight, Gen.always(Branch.soup)),
             (rareWeight, Gen.always(Branch.empty))
-        )
+        ),
+        nullDraw
     )
-    .map { members, layout, flaw, soup, branch in
+    .map { members, layout, flaw, soup, branch, nulls in
         guard branch != .empty else {
             let prefix = layout.prefix.hasSuffix(documentStart) ? layout.prefix : documentStart
             let blockLayout = ConfigLayout(flowDepth: blockDepth, prefix: prefix, endsInCRLF: layout.endsInCRLF)
-            return ConfigCase(members: [], flaw: nil, soup: nil, layout: blockLayout)
+            return ConfigCase(members: [], flaw: nil, soup: nil, layout: blockLayout, nulled: [])
+        }
+        guard branch == .valid else {
+            return ConfigCase(
+                members: members,
+                flaw: branch == .flawed ? flaw : nil,
+                soup: branch == .soup ? soup : nil,
+                layout: layout,
+                nulled: []
+            )
         }
         return ConfigCase(
-            members: members,
-            flaw: branch == .flawed ? flaw : nil,
-            soup: branch == .soup ? soup : nil,
-            layout: layout
+            members: nulls.reduce(members) { edited, path in YAMLDraft.setting(nil, at: path, in: edited) },
+            flaw: nil,
+            soup: nil,
+            layout: layout,
+            nulled: nulls
         )
     }
 }

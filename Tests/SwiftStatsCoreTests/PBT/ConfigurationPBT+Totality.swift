@@ -7,9 +7,10 @@
 //  base-60 `workers` texts that trapped in Yams (design B30), kept as
 //  regression entries; YAML's corners (tags, anchors, a merge key, two
 //  documents, a control character, deep nesting); and the meta-test
-//  feeding planted defects' readings to the check. A file starting with a
-//  byte order mark, which `load` drops before `parse` reads the text, is
-//  in `ConfigurationExampleTests`.
+//  feeding planted defects' readings to the check, among them one of two
+//  keys given null read as a value. A file starting with a byte order
+//  mark, which `load` drops before `parse` reads the text, is in
+//  `ConfigurationExampleTests`.
 //
 
 import Foundation
@@ -108,7 +109,7 @@ extension ConfigurationPBT {
     }
 
     @Test("a planted defect's reading of a text fails P11.1's law")
-    func totalityDefectsDetected() {
+    func totalityDefectsDetected() throws {
         let named = ScanError.configurationInvalid(Self.file, "unknown key(s): store")
 
         #expect(Self.checkTotal(isValid: false, read: .failure(named)))
@@ -120,6 +121,30 @@ extension ConfigurationPBT {
         }
         PlantedDefect.expectDetected("a valid configuration refused", sourceLocation: #_sourceLocation) {
             Self.checkTotal(isValid: true, read: .failure(named))
+        }
+        let stored = try SwiftStatsConfiguration.parse("store: \"~\"\n", path: Self.file)
+        let unset = try SwiftStatsConfiguration.parse("", path: Self.file)
+        #expect(Self.checkTotal(isValid: true, read: .success(unset), unset: .success(unset)))
+        PlantedDefect.expectDetected("a key given null read as a value", sourceLocation: #_sourceLocation) {
+            Self.checkTotal(isValid: true, read: .success(stored), unset: .success(unset))
+        }
+        let nullPaths = [["store"], ["history", "window"]]
+        var members = [YAMLDraft.member("excluded", .sequence([.text("a")]))]
+        for path in nullPaths {
+            members = YAMLDraft.setting(nil, at: path, in: members)
+        }
+        let twoNulls = ConfigCase(
+            members: members,
+            flaw: nil,
+            soup: nil,
+            layout: ConfigLayout(flowDepth: ConfigGen.blockDepth, prefix: "", endsInCRLF: false),
+            nulled: nullPaths
+        )
+        let withoutNulls = try SwiftStatsConfiguration.parse(try #require(twoNulls.unsetText), path: Self.file)
+        #expect(twoNulls.text == "excluded:\n  - a\nstore:\nhistory:\n  window:\n")
+        #expect(twoNulls.unsetText == "excluded:\n  - a\nhistory: {}\n")
+        PlantedDefect.expectDetected("one of two keys given null read as a value", sourceLocation: #_sourceLocation) {
+            Self.checkTotal(isValid: true, read: .success(stored), unset: .success(withoutNulls))
         }
     }
 }

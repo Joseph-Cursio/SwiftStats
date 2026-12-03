@@ -4,6 +4,9 @@
 //
 //  `.swiftstats.yml` (PRD §10.1). `excluded`, `generated`, `collectors`,
 //  `store`, `history` and `signals` are read; any other key is an error.
+//  A key given null reads as missing, at every level (looked up through
+//  `SwiftStatsConfiguration+Keys`), and an empty or null document as the
+//  default configuration.
 //
 
 import Foundation
@@ -133,15 +136,15 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
         guard unknown.isEmpty else {
             throw ScanError.configurationInvalid(path, "unknown key(s): \(unknown.joined(separator: ", "))")
         }
-        let (settings, unusedCollectorKeys) = try collectorSettings(mapping["collectors"], path: path)
+        let (settings, unusedCollectorKeys) = try collectorSettings(Self.value("collectors", in: mapping), path: path)
         return Self(
-            excluded: try globs(mapping["excluded"], key: "excluded", path: path),
-            generated: try mapping["generated"].map { try globs($0, key: "generated", path: path) }
+            excluded: try globs(Self.value("excluded", in: mapping), key: "excluded", path: path),
+            generated: try Self.value("generated", in: mapping).map { try globs($0, key: "generated", path: path) }
                 ?? GeneratedCode.defaultGlobs,
             collectors: settings,
-            store: try storePath(mapping["store"], path: path),
-            history: try historyOptions(mapping["history"], path: path),
-            signals: try signalThresholds(mapping["signals"], path: path),
+            store: try storePath(Self.value("store", in: mapping), path: path),
+            history: try historyOptions(Self.value("history", in: mapping), path: path),
+            signals: try signalThresholds(Self.value("signals", in: mapping), path: path),
             unusedKeys: (Set(keys).intersection(laterKeys).union(unusedCollectorKeys)).sorted(),
             source: source
         )
@@ -149,7 +152,7 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
 
     /// The `store` path, or nil when absent; an error unless it is a string.
     private static func storePath(_ value: Node?, path: String) throws -> String? {
-        guard let value, value.null == nil else {
+        guard let value else {
             return nil
         }
         guard let text = value.scalar?.string, text.isEmpty == false else {
@@ -161,7 +164,7 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
     /// A list of glob strings, or an error naming `key`. An absent or empty
     /// value is an empty list.
     private static func globs(_ value: Node?, key: String, path: String) throws -> [String] {
-        guard let value, value.null == nil else {
+        guard let value else {
             return []
         }
         guard let sequence = value.sequence else {

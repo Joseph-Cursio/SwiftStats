@@ -23,11 +23,11 @@ enum MutationOptions {
     /// The radix of YAML 1.1's base-60 integers (`1:30` is 90).
     private static let sexagesimalRadix = 60
 
-    /// The workers and timeout `value` gives, each nil when absent; an
-    /// absent or null `options` gives neither. `path` names the
+    /// The workers and timeout `value` gives, each nil when absent or null;
+    /// an absent or null `options` gives neither. `path` names the
     /// configuration file in errors.
     static func parse(_ value: Node?, path: String) throws -> (workers: Int?, timeout: Double?) {
-        guard let value, value.null == nil else {
+        guard let value else {
             return (nil, nil)
         }
         let key = "collectors.\(MutationAdapter.name).options"
@@ -41,14 +41,14 @@ enum MutationOptions {
             throw ScanError.configurationInvalid(path, "unknown key(s): \(listed)")
         }
         return (
-            try workers(mapping["workers"], key: "\(key).workers", path: path),
-            try timeout(mapping["timeout"], key: "\(key).timeout", path: path)
+            try workers(SwiftStatsConfiguration.value("workers", in: mapping), key: "\(key).workers", path: path),
+            try timeout(SwiftStatsConfiguration.value("timeout", in: mapping), key: "\(key).timeout", path: path)
         )
     }
 
     /// An integer of at least 1, nil when absent, or an error naming `key`.
     private static func workers(_ value: Node?, key: String, path: String) throws -> Int? {
-        guard let value, value.null == nil else {
+        guard let value else {
             return nil
         }
         guard let count = wholeNumber(value), count >= 1 else {
@@ -114,7 +114,7 @@ enum MutationOptions {
     /// A number of seconds above 0 and at most a day, nil when absent, or
     /// an error naming `key`.
     private static func timeout(_ value: Node?, key: String, path: String) throws -> Double? {
-        guard let value, value.null == nil else {
+        guard let value else {
             return nil
         }
         // NaN fails both comparisons; infinity fails the second.
