@@ -29,30 +29,31 @@ struct ConfigurationPBT {
     /// text costs about half a millisecond, and a valid one is read
     /// again without its keys given null, and again without its tag when
     /// it has one. The rarest antecedents, a valid configuration with a
-    /// two-digit or a one-digit base-60 `workers`, came in 3,327 and 3,344
-    /// of 200,000 texts drawn from 200 seeds (1.66% and 1.67%, fewer than
-    /// when one valid draft in two gave one key null, since a key given
-    /// null may now be `workers` or a mapping holding it; at least 1.57% at
-    /// 99.9% confidence; the meta-test's one seed gives the counts
-    /// `ConfigGenTests` pins). Design D14: `(1 - 0.0157)^900`, about
-    /// 6.6 * 10^-7, is the most a run misses one; 700 runs would miss it
-    /// about 1.6 * 10^-5 of the time, and 874 is the fewest under 10^-6.
-    /// An anchored section and its alias came in 3.6%, flow style from the
-    /// top in 3.7%, and a base-60 `workers` past `Int`, the input on which
-    /// Yams' reading trapped (B30), in 3.8%. Of the paths given null, the
-    /// rarest, `collectors`, came in 2,395 texts (1.20%: it is dropped when
-    /// drawn after a key inside it), so a run misses it about 1.9 * 10^-5
-    /// of the time; every other path came in 2,665 or more (`history`), and
-    /// each key whose collector doesn't take it
+    /// quoted `workers` or one with a leading zero, came in 3,314 and
+    /// 3,314 of 200,000 texts drawn from 200 seeds (1.66% each, fewer
+    /// than when one valid draft in two gave one key null, since a key
+    /// given null may now be `workers` or a mapping holding it; at least
+    /// 1.57% at 99.9% confidence; the meta-test's one seed gives the
+    /// counts `ConfigGenTests` pins). Design D14: `(1 - 0.0157)^900`,
+    /// about 6.6 * 10^-7, is the most a run misses one; 700 runs would
+    /// miss it about 1.6 * 10^-5 of the time, and 874 is the fewest under
+    /// 10^-6. An anchored section and its alias came in 3.6%, flow style
+    /// from the top in 3.6%, and a base-60 `workers` past `Int`, the input
+    /// on which Yams' reading trapped (B30), in 3.7%. Of the paths given
+    /// null, the rarest, `collectors`, came in 2,350 texts (1.18%: it is
+    /// dropped when drawn after a key inside it), so a run misses it
+    /// about 2.4 * 10^-5 of the time; every other path came in 2,741 or
+    /// more (`history`), and each key whose collector doesn't take it
     /// (`collectors.swiftlint.arguments`, `collectors.index.path`,
-    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,720 or
-    /// more (1.86%), missed about 5 * 10^-8.
+    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,735 or
+    /// more (1.87%), missed about 4 * 10^-8.
     static let anyRuns = 900
     /// What P11.1's tally counts for a valid configuration.
     static let validText = "a valid configuration"
     /// What it counts for a value spelled oddly.
     static let oddSpelling = "a value spelled oddly"
-    /// What it counts for a base-60 `workers` past `Int`.
+    /// What it counts for a base-60 `workers` past `Int`, which trapped
+    /// Yams' reading (B30) and is refused since U22.
     static let baseSixtyWorkers = "a base-60 workers past Int"
     /// What it counts for a value of another type.
     static let otherType = "a value of another type"
@@ -63,13 +64,12 @@ struct ConfigurationPBT {
     static let nullArguments = "a valid configuration with arguments given no value"
     /// What it counts for one with swiftmutator's `options` given no value.
     static let nullOptions = "a valid configuration with options given no value"
-    /// What it counts for one with a base-60 `workers` whose first place
-    /// has two digits.
-    static let wideWorkers = "a valid configuration with a two-digit base-60 workers"
-    /// What it counts for one with a base-60 `workers` whose first place
-    /// has one digit, the input on which a reader dropping that digit
-    /// refuses it.
-    static let narrowWorkers = "a valid configuration with a one-digit base-60 workers"
+    /// What it counts for one with swiftmutator's `workers` quoted, which
+    /// a reader taking YAML's integer refuses (B33).
+    static let quotedWorkers = "a valid configuration with a quoted workers"
+    /// What it counts for one with a `workers` with a leading zero, which
+    /// YAML 1.1 reads in octal or not at all.
+    static let zeroLedWorkers = "a valid configuration with a workers with a leading zero"
     /// What it counts for an empty configuration after a document start,
     /// which YAML reads as a null document.
     static let emptyDocument = "an empty configuration after a document start"
@@ -95,7 +95,7 @@ struct ConfigurationPBT {
     /// The antecedents P11.1 must reach at least once each.
     static let anyAntecedents = [
         validText, oddSpelling, baseSixtyWorkers, otherType, badArguments, faultyKey, exoticKey, aliasedSection,
-        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, wideWorkers, narrowWorkers,
+        soupText, flowFromTop, crlfLines, prefixed, nullArguments, nullOptions, quotedWorkers, zeroLedWorkers,
         emptyDocument, nullKey, taggedKey
     ]
 
@@ -160,9 +160,8 @@ struct ConfigurationPBT {
 
     /// The classes a valid configuration falls in: empty after a document
     /// start, a collector's `arguments` with no value, swiftmutator's
-    /// `options` with no value, a base-60 `workers` whose first place has
-    /// two digits, one whose first place has one, a key given null, and a
-    /// tagged key.
+    /// `options` with no value, a quoted `workers`, one with a leading
+    /// zero, a key given null, and a tagged key.
     static func validLabels(of draft: ConfigCase) -> [String] {
         let members = draft.members
         let entries = ConfigGen.argumentTaking.sorted().map { name in
@@ -178,8 +177,8 @@ struct ConfigurationPBT {
             (isEmptyDocument, emptyDocument),
             (entries.contains { $0.contains { $0.key.keyText == "arguments" && $0.value == nil } }, nullArguments),
             (options.map { $0.value == nil } == true, nullOptions),
-            (ConfigGen.wideBaseSixty.contains { workers == .text($0) }, wideWorkers),
-            (workers == .text(ConfigGen.narrowBaseSixty), narrowWorkers),
+            (workers.map(ConfigGen.quotedWorkers.contains) == true, quotedWorkers),
+            (workers.map(ConfigGen.zeroLedWorkers.contains) == true, zeroLedWorkers),
             (draft.nulled.isEmpty == false, nullKey),
             (draft.tagged.isEmpty == false, taggedKey)
         ]

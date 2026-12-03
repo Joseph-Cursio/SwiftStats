@@ -15,13 +15,17 @@ import Testing
 /// collector or swiftmutator's `options`; keys are now read by their text
 /// everywhere, and a repeat by text is refused at every level the reader
 /// reads, naming it.
-/// Still pinned as a known issue (design D17): B33, swiftmutator's
-/// `workers` and `timeout` take only YAML numbers, through Yams, so a
-/// quoted number is refused there, where every other numeric key reads
-/// its text, quoted or not; the expectation is U22's reading, a quoted
-/// number read as the plain one.
+/// B33, settled by U22: swiftmutator's `workers` and `timeout` took only
+/// YAML 1.1 numbers, through Yams, so a quoted number was refused there
+/// and `010` read as 8, where every other numeric key reads its text,
+/// quoted or not; they now read their text with Swift's grammar too.
 @Suite("Configuration keys and quoted numbers")
 struct ConfigurationKeyTests {
+    /// What the reader says of `workers: 3e1`.
+    static let workersReason = "`collectors.swiftmutator.options.workers` must be a whole number of at least 1"
+    /// What the reader says of `signals.weak-tests.mutants: 3e1`.
+    static let mutantsReason = "`signals.weak-tests.mutants` must be a whole number from 1 to 1000000"
+
     /// What reading `text` gives.
     static func parsed(_ text: String) -> Result<SwiftStatsConfiguration, any Error> {
         Result { try SwiftStatsConfiguration.parse(text, path: "c.yml") }
@@ -156,17 +160,39 @@ struct ConfigurationKeyTests {
         #expect(reason.contains("given more than once") == false)
     }
 
-    @Test("a quoted number reads as the plain one for workers and timeout, as for other numbers (B33, awaiting U22)")
-    func quotedNumbers() throws {
-        let options = Self.parsed("collectors:\n  swiftmutator:\n    options: {workers: \"4\", timeout: '30'}\n")
+    @Test(
+        """
+        workers and timeout read their text with Swift's grammar, quoted or plain, as other numbers do: a quoted \
+        number as the plain one, 010 as 10 (B33, U22)
+        """,
+        arguments: [
+            ("{workers: \"4\", timeout: '30'}", 4, 30.0), ("{workers: 010, timeout: 3e1}", 10, 30),
+            ("{workers: +5, timeout: 0x10}", 5, 16), ("{workers: '09', timeout: \"0.25\"}", 9, 0.25)
+        ]
+    )
+    func quotedNumbers(options: String, workers: Int, timeout: Double) throws {
+        let configuration = try Self.parsed("collectors:\n  swiftmutator:\n    options: \(options)\n").get()
+        let mutator = configuration.collectors["swiftmutator"]
         let others = try Self.parsed("history: {bulk_files: \"30\"}\nsignals: {hotspot: {threshold: '5'}}\n").get()
 
-        withKnownIssue("B33: awaiting U22") {
-            let mutator = try options.get().collectors["swiftmutator"]
-            #expect(mutator?.workers == 4)
-            #expect(mutator?.timeout == 30)
-        }
+        #expect(mutator?.workers == workers)
+        #expect(mutator?.timeout == timeout)
         #expect(others.history.bulkFiles == 30)
         #expect(others.signals.percent(for: "hotspot") == 5)
+    }
+
+    @Test(
+        "3e1 is 30 only where a fraction is allowed: a key taking a whole number refuses it (U22)",
+        arguments: [
+            ("history: {bulk_files: 3e1}\n", "`history.bulk_files` must be a whole number of at least 1"),
+            ("collectors: {swiftmutator: {options: {workers: 3e1}}}\n", Self.workersReason),
+            ("signals: {weak-tests: {mutants: 3e1}}\n", Self.mutantsReason)
+        ]
+    )
+    func exponentNoWholeNumber(text: String, reason: String) throws {
+        let fractions = try Self.parsed("signals: {hotspot: {threshold: 3e1}}\n").get()
+
+        #expect(fractions.signals.percent(for: "hotspot") == 30)
+        #expect(throws: ScanError.configurationInvalid("c.yml", reason)) { try Self.parsed(text).get() }
     }
 }

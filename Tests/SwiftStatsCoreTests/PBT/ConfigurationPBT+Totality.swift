@@ -5,7 +5,7 @@
 //  P11.1's examples, each calling its shared check: configurations
 //  holding every section PRD §10.1 names, in block and flow style; the
 //  base-60 `workers` texts that trapped in Yams (design B30), kept as
-//  regression entries; YAML's corners (tags, anchors, a merge key, two
+//  regression entries, refused since `workers` reads its text (U22); YAML's corners (tags, anchors, a merge key, two
 //  documents, a control character, deep nesting); and the meta-test
 //  feeding planted defects' readings to the check, among them one of two
 //  keys given null read as a value and a tagged key's value ignored. A
@@ -48,14 +48,15 @@ extension ConfigurationPBT {
             arguments: [--skip, Slow]
           swiftmutator:
             enabled: on
-            options: {workers: 0x10, timeout: 86400}
+            options: {workers: '016', timeout: 86400}
           index: ~
           jazzy: {options: [--strict]}
 
         """
 
     /// Base-60 `workers` texts whose places, a place's value or its sign
-    /// pass `Int`, which trapped in Yams before B30's fix.
+    /// pass `Int`, which trapped in Yams before B30's fix, and are refused
+    /// since `workers` reads its text with Swift's grammar (U22).
     static let baseSixtyEntries = ConfigGen.baseSixtyTraps.map { spelling in
         CorpusEntry(
             input: "collectors:\n  swiftmutator:\n    options:\n      workers: \(spelling)\n",
@@ -68,7 +69,7 @@ extension ConfigurationPBT {
         let flow = """
             {store: s.sqlite, history: {window: 1d, coupling: {min_support: 2}}, \
             signals: {hotspot: {threshold: 5e-324}}, \
-            collectors: {swiftmutator: {options: {workers: 1:30}}, swiftlint: {enabled: no}}}
+            collectors: {swiftmutator: {options: {workers: "09"}}, swiftlint: {enabled: no}}}
             """
 
         for text in [Self.everySection, flow, Self.everySection.replacingOccurrences(of: "\n", with: "\r\n")] {

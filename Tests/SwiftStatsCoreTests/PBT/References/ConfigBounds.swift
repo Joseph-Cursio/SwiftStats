@@ -156,7 +156,6 @@ enum ConfigBounds {
             far: farPastHundred,
             reason: "`signals.uneven-clone-mutation.high` must be a percent from 0 to 100",
             read: limitReader(clone, "high"),
-            isQuotable: true,
             others: [(lowPath, nil)]
         ),
         ConfigBound(
@@ -167,7 +166,6 @@ enum ConfigBounds {
             far: belowZero,
             reason: "`signals.uneven-clone-mutation.low` must be a percent from 0 to 100",
             read: limitReader(clone, "low"),
-            isQuotable: true,
             others: [(highPath, nil)]
         ),
         ConfigBound(
@@ -178,7 +176,6 @@ enum ConfigBounds {
             far: "10",
             reason: cloneReason,
             read: limitReader(clone, "high"),
-            isQuotable: true,
             others: [(lowPath, nil)]
         ),
         ConfigBound(
@@ -189,7 +186,6 @@ enum ConfigBounds {
             far: "90",
             reason: cloneReason,
             read: limitReader(clone, "low"),
-            isQuotable: true,
             others: [(highPath, nil)]
         ),
         ConfigBound(
@@ -200,7 +196,6 @@ enum ConfigBounds {
             far: "40",
             reason: cloneReason,
             read: limitReader(clone, "high"),
-            isQuotable: true,
             others: [(lowPath, "50")]
         )
     ]
@@ -238,7 +233,7 @@ enum ConfigBounds {
     ]
 
     /// swiftmutator's `workers` at least 1, and `timeout` above 0 and at
-    /// most a day, written as YAML numbers only.
+    /// most a day, quoted or not, like every other number (U22).
     static let mutator: [ConfigBound] = {
         let options = ["collectors", "swiftmutator", "options"]
         let workers = "`collectors.swiftmutator.options.workers` must be a whole number of at least 1"
@@ -248,15 +243,15 @@ enum ConfigBounds {
         }
         let readTimeout: @Sendable (SwiftStatsConfiguration) -> Double? = { $0.collectors["swiftmutator"]?.timeout }
         return [
-            numeric("workers at least 1", options + ["workers"], Sides("1", "0", belowZero), workers, readWorkers),
-            numeric(
+            quotable("workers at least 1", options + ["workers"], Sides("1", "0", belowZero), workers, readWorkers),
+            quotable(
                 "timeout above 0",
                 options + ["timeout"],
                 Sides(leastPositive, "0", belowZero),
                 timeout,
                 readTimeout
             ),
-            numeric(
+            quotable(
                 "timeout at most a day",
                 options + ["timeout"],
                 Sides("86400", "86400.00000000001", "172800"),
@@ -287,28 +282,6 @@ enum ConfigBounds {
             far: values.far,
             reason: reason,
             read: read,
-            isQuotable: true,
-            others: []
-        )
-    }
-
-    /// An edge written as a YAML number only, needing no other key.
-    static func numeric(
-        _ name: String,
-        _ path: [String],
-        _ values: Sides,
-        _ reason: String,
-        _ read: @escaping @Sendable (SwiftStatsConfiguration) -> Double?
-    ) -> ConfigBound {
-        ConfigBound(
-            name: name,
-            path: path,
-            edge: values.edge,
-            outside: values.outside,
-            far: values.far,
-            reason: reason,
-            read: read,
-            isQuotable: false,
             others: []
         )
     }

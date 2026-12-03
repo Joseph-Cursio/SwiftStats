@@ -18,7 +18,9 @@
 //  odd spelling goes at swiftmutator's `workers` half the time, and a
 //  third of spellings are base-60 numbers whose places, a place's value
 //  or its sign pass `Int`, since Yams' base-60 reading trapped on those
-//  (design B30): about one draw in twenty-five puts one at `workers`.
+//  (design B30), kept as regression inputs now that `workers` is read
+//  with Swift's grammar, which refuses them (U22): about one draw in
+//  twenty-five puts one at `workers`.
 //
 
 import PropertyBased
@@ -116,7 +118,8 @@ extension ConfigGen {
         "99999999999999999999", "\u{FF11}", "100.00000000000001", "-5e-324", "1000001", "106751991167301d", "\"4\"",
         "'30d'", "!!str 4", "!!int 4", "!!float 1", "!!binary aGk=", "&n 5", "~", "\"\"", "true", "[]", "{}"
     ]
-    /// Base-60 numbers past `Int`, each trapping Yams' reading: eleven
+    /// Base-60 numbers past `Int`, each trapping Yams' reading, which
+    /// `workers` no longer takes (U22): eleven
     /// places (the place value after the last passes it), twelve (the last
     /// place's value passes it), a place too large, and a sum that is
     /// `Int.min`, negated.

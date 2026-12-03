@@ -100,10 +100,9 @@ extension ConfigurationPBT {
     /// thresholds' (0, 100].
     /// Why it might not: one step is a day, one, or the next `Double`, as
     /// the key is read, and far is one value past it (`ConfigBounds`);
-    /// `workers` and `timeout` are written plain only
-    /// (assumed: a quoted number there is refused, design B33, awaiting
-    /// U22, pinned in `ConfigurationKeyTests`); the walk's cases are the
-    /// edges, the styles are sampled.
+    /// every edge may be quoted, `workers` and `timeout` too, since every
+    /// number is read from its text (U22); the walk's cases are the edges,
+    /// the styles are sampled.
     /// Oracle: the bounds' table written from PRD §10.1
     /// (`ConfigBounds`); planted defects: an edge refused (`<` for `<=`),
     /// a value outside accepted, an edge read as another value, and the

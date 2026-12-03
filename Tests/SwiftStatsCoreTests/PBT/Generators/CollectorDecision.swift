@@ -38,10 +38,10 @@ struct CollectorDecision: Hashable, Sendable {
     /// `ConfigGen.otherOptions` a collector other than swiftmutator gets,
     /// modulo their count; nil for none.
     let options: Int?
-    /// swiftmutator's `workers`, or nil for none.
-    let workers: String?
-    /// swiftmutator's `timeout`, or nil for none.
-    let timeout: String?
+    /// swiftmutator's `workers`, as written, or nil for none.
+    let workers: YAMLDraft?
+    /// swiftmutator's `timeout`, as written, or nil for none.
+    let timeout: YAMLDraft?
 
     /// Whether an entry's `arguments` has no value.
     var hasNullArguments: Bool {
@@ -84,7 +84,7 @@ struct CollectorDecision: Hashable, Sendable {
 
     /// These decisions as a mapping with `arguments` and `options`, their
     /// null spellings kept, and `workers` when given.
-    func focused(workers focusedWorkers: String?) -> Self {
+    func focused(workers focusedWorkers: YAMLDraft?) -> Self {
         Self(
             form: (form / ConfigGen.listForms + 1) * ConfigGen.listForms - 1,
             enabled: enabled,
@@ -108,7 +108,7 @@ struct CollectorDecision: Hashable, Sendable {
             return nil
         }
         let members = [("workers", workers), ("timeout", timeout)].compactMap { key, value in
-            value.map { YAMLDraft.member(key, .text($0)) }
+            value.map { YAMLDraft.member(key, $0) }
         }
         return .mapping(members)
     }
