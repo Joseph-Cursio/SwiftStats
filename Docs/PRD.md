@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.13 (2026-11-25). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b and M2 are built, M3 is built with its labels pending, and M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`.
+**Status:** Draft v0.2.14 (2026-12-03). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1045,6 +1045,11 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.14 (2026-12-03, M3 labels)
+
+- **M3's labels are in** (`Docs/m3-results.md`): the owner labelled both repositories' top 20 hotspots and fix-commit samples on 2026-12-03. Done-when 1 is met: 12 of SwiftInferProperties' top 20 are worth attention, exactly at the bar, and 14 of the rules package's.
+- **§13 fix detection measured:** the default `history.fix_patterns` counted 2 commits on SwiftInferProperties and 1 on the rules package, all fixes, so precision is 100% but on too few commits to mean much. A systematic sample of the unmatched commits puts recall at about 1% in both, so each repository needs its own `history.fix_patterns`.
 
 ### v0.2.13 (2026-11-25, M7)
 
