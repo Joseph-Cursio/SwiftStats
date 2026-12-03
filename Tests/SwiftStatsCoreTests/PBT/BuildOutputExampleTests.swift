@@ -4,12 +4,48 @@ import Testing
 
 /// Examples of the build output reader's properties past design D9's two or
 /// three per property, moved out of `BuildOutputPBT` so each keeps running
-/// outside the property suites: P1.5's diagnostics printed twice in one
-/// file, a case its random runs leave to an example, and P1.6's byte order
-/// mark kept first, the only test that shows the reader's guard. Each calls
-/// its property's shared check.
+/// outside the property suites: P1.1's entries as read under the root,
+/// outside it and on the package's file; P1.5's diagnostics printed twice
+/// in one file, a case its random runs leave to an example; and P1.6's
+/// byte order mark kept first, the only test that shows the reader's
+/// guard. Each calls its property's shared check.
 @Suite("Build output reader: more examples")
 struct BuildOutputExampleTests {
+    @Test("""
+        entries as read under the root in a file the package doesn't hold drop as unscanned and those outside it as \
+        outside the root, each with its time rounded half up; one on the package's file goes to its record
+        """)
+    func asReadEntriesDropWhereTheyLie() throws {
+        guard let library = try BuildOutputPBT.library() else {
+            return
+        }
+        defer { library.package.remove() }
+        let root = BuildOutputGen.recordedRoot
+        let outside = BuildPlace(path: "/p/a.swift", line: 3, column: 4)
+        let sample = BuildOutputPBT.output(
+            [
+                BuildOutputPBT.timing(
+                    "1.25",
+                    hundredths: 125,
+                    place: BuildPlace(path: root + "/Sources/Lib/Other.swift", line: 1, column: 2)
+                ),
+                BuildOutputPBT.timing("2.50", hundredths: 250, place: outside),
+                BuildOutputPBT.timing(
+                    "0.75",
+                    hundredths: 75,
+                    place: BuildPlace(path: root + "/" + BuildOutputPBT.libraryFile, line: 1, column: 13)
+                )
+            ],
+            log: []
+        )
+        let mapped = library.mapper.map(BuildOutputPBT.rooted(sample.entries, at: library.root))
+
+        #expect(BuildOutputPBT.check(sample, library: library))
+        #expect(mapped.dropped.unscanned == BuildEntryCount(entries: 1, milliseconds: 1))
+        #expect(mapped.dropped.outsideRoot == BuildEntryCount(entries: 1, milliseconds: 3))
+        #expect(mapped.records.map(\.key) == ["Lib::func first() -> Int"])
+    }
+
     /// The decided-rules generator draws a diagnostic twice within one file
     /// in only 1 of 1,000 outputs (its meta-test), so P1.5's random runs
     /// leave this case to this example: a reader keeping diagnostics once

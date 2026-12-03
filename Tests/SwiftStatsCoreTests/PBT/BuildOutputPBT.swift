@@ -10,7 +10,8 @@ import Testing
 /// reader follows since step 7's fixes, B10, B23 and B24): reading any
 /// output never traps, every valid timing line becomes its entry, and the
 /// entries map onto a measured package without trapping, every time
-/// accounted for (P1.1, which guards B1 and B18); a time field reads as
+/// accounted for and each entry as read dropped where its path lies (P1.1,
+/// which guards B1 and B18); a time field reads as
 /// its exact value when its whole part has at most twelve digits, and as
 /// none otherwise (P1.3, `BuildOutputPBT+Hundredths`, with the walk over
 /// edge numerals); every standard error line holding `ms<TAB>` is an entry
@@ -39,7 +40,7 @@ struct BuildOutputPBT {
     /// about 10^-13, is the most a run misses it).
     static let summedBodies = "two function bodies' times to sum"
     /// The antecedents P1.1 must reach at least once each.
-    static let readingAntecedents = placements + [emptyDeclaration, summedBodies]
+    static let readingAntecedents = placements + asReadPlaces + [emptyDeclaration, summedBodies]
 
     /// P1.1's regressions: B1's line, a time past what an `Int` holds,
     /// after a warning and before the largest time the bound allows.
@@ -66,13 +67,16 @@ struct BuildOutputPBT {
     /// mapped as P1.1 states: every valid timing line read as its entry,
     /// in order, and nothing else as one; and both mappings, the entries
     /// as read (`asRead`, the recordings' root token standing for the
-    /// package's root) and moved into the package's file (`onFixture`),
-    /// hold the mapping laws. Records an issue for each law that fails.
+    /// package's root, `root`) and moved into the package's file
+    /// (`onFixture`), hold the mapping laws, and each entry as read is
+    /// dropped where its path lies. Records an issue for each law that
+    /// fails.
     static func checkReading(
         _ sample: GeneratedBuildOutput,
         read: BuildOutput,
         asRead: MappedEntries,
-        onFixture: MappedEntries
+        onFixture: MappedEntries,
+        root: String
     ) -> Bool {
         [
             holds(
@@ -80,6 +84,7 @@ struct BuildOutputPBT {
                 subject: "reading \(read.entries.count) entries"
             ),
             checkMapping(asRead, subject: "the entries as read"),
+            checkAsRead(asRead, root: root, subject: "the entries as read"),
             checkMapping(onFixture, subject: "the entries moved into the package"),
             checkPlaced(onFixture, subject: "the entries moved into the package")
         ]
@@ -96,7 +101,8 @@ struct BuildOutputPBT {
             sample,
             read: read,
             asRead: MappedEntries(entries: rooted, mapped: library.mapper.map(rooted)),
-            onFixture: MappedEntries(entries: moved, mapped: library.mapper.map(moved))
+            onFixture: MappedEntries(entries: moved, mapped: library.mapper.map(moved)),
+            root: library.root
         )
     }
 
@@ -147,7 +153,10 @@ struct BuildOutputPBT {
     /// every valid timing line becomes its entry (in order, and nothing
     /// else does), and mapping the entries never traps and accounts for
     /// every time: each record, type and file holding function-body time
-    /// shows it in the mapping's records and attachments.
+    /// shows it in the mapping's records and attachments; and each entry
+    /// as read with a place is dropped where its path lies: under the
+    /// package's root in a file the package doesn't hold, as unscanned;
+    /// not under it, as outside the root; each class with its time.
     /// Why it holds: `BuildOutputReader`'s doc comments (the standard
     /// error's timing lines are its entries, in order; a timing line ends
     /// any message, so none is consumed by one) and `BuildLineGrammar`'s
@@ -156,7 +165,11 @@ struct BuildOutputPBT {
     /// once, half up; the totals add the function-body entries on records
     /// not nested in a body, on types and on files, and each record and
     /// attachment shows its own function-body sum, rounded the same way;
-    /// sums stop at `Int.max` rather than trapping, B18).
+    /// sums stop at `Int.max` rather than trapping, B18; an entry is
+    /// classed `outsideRoot`, then `unscanned`, "in the root, a file the
+    /// scan didn't parse"), and `SourcePaths.packagePath(of:in:)`'s (a path
+    /// no source resolves to is made relative to the root, "nil when it
+    /// lies outside the root").
     /// Why it might not: the generator draws the decided rules' shapes (U10,
     /// U13), B10's, B23's and B24's among them: a Prepend scalar just
     /// before a timing place's colon stays in the path since B23's fix
@@ -172,14 +185,30 @@ struct BuildOutputPBT {
     /// place, whose times the mapper sums; and the standard error must
     /// hold a timing line valid but for its empty declaration: each in
     /// some run (the tally). The generator draws the last two as blocks of
-    /// their own so that they do.
+    /// their own so that they do. So must an entry as read under the root
+    /// and one outside it. The as-read law reads a path's place from its
+    /// spelling alone (a macro buffer by its file name, as the mapper reads
+    /// it; the recorded buffer is the only one drawn), which holds since no
+    /// drawn path reaches the root through a link or another spelling of a
+    /// file in it, or lies in the build directory (the words hold no `.`,
+    /// and spell the package's file only letter by letter in another case,
+    /// below 10^-20 a path), and the temporary root lies under none of the
+    /// generator's absolute roots. Drawn paths outside the root are shorter
+    /// than its real path (under 70 characters against over 100), so a
+    /// path cut into a relative one by its length alone (SourcePaths
+    /// 148:43, `&&` to `||`) isn't drawn: examples show it.
     /// Oracle: the generator's labels (each line's reading, known by
-    /// construction), and sums worked out apart from the mapper; planted
+    /// construction), sums worked out apart from the mapper, and the
+    /// places of the entries as read, worked out from their paths apart
+    /// from `SourcePaths`; planted
     /// defects: B1's bound removed, an empty declaration accepted, a
     /// synthesized entry's time not counted, and a function's entries
     /// kept as their largest rather than summed, and a place split on
     /// Characters (B23's fix undone), each detected in 20 of 20
-    /// calibration runs.
+    /// calibration runs, and every path resolving to one key (SourcePaths
+    /// 120:9) and no path made relative to the root (148:76, 149:20),
+    /// each detected by the as-read law in 20 of 20 (decisions PR); an
+    /// entry under the root dropped as outside it (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "reading any build output never traps, every valid timing line becomes its entry, and the entries map",
@@ -199,6 +228,7 @@ struct BuildOutputPBT {
             let moved = Self.moved(read.entries, into: library.root)
             let onFixture = library.mapper.map(moved)
             Self.tally(onFixture, in: tally)
+            Self.tallyAsRead(rooted, root: library.root, in: tally)
             if sample.traits.contains(.emptyDeclaration) {
                 tally.fire(Self.emptyDeclaration)
             }
@@ -209,7 +239,8 @@ struct BuildOutputPBT {
                 sample,
                 read: read,
                 asRead: MappedEntries(entries: rooted, mapped: library.mapper.map(rooted)),
-                onFixture: MappedEntries(entries: moved, mapped: onFixture)
+                onFixture: MappedEntries(entries: moved, mapped: onFixture),
+                root: library.root
             )
             if passed == false {
                 PBTTrace.firstFailure(sample, latch: latch)
@@ -302,17 +333,42 @@ struct BuildOutputPBT {
         )
 
         PlantedDefect.expectDetected("B1's bound removed: an overlong time read", sourceLocation: #_sourceLocation) {
-            Self.checkReading(sample, read: unbounded, asRead: given, onFixture: given)
+            Self.checkReading(sample, read: unbounded, asRead: given, onFixture: given, root: library.root)
         }
         PlantedDefect.expectDetected("an empty declaration read as an entry", sourceLocation: #_sourceLocation) {
-            Self.checkReading(sample, read: declarationless, asRead: given, onFixture: given)
+            Self.checkReading(sample, read: declarationless, asRead: given, onFixture: given, root: library.root)
         }
         PlantedDefect.expectDetected("a synthesized entry's time not counted", sourceLocation: #_sourceLocation) {
             Self.checkReading(
                 sample,
                 read: read,
                 asRead: MappedEntries(entries: read.entries, mapped: untimed),
-                onFixture: given
+                onFixture: given,
+                root: library.root
+            )
+        }
+    }
+
+    @Test("a planted defect's mapping of the entries as read fails P1.1's laws: one under the root dropped outside it")
+    func asReadDefectDetected() throws {
+        guard let library = try Self.library() else {
+            return
+        }
+        defer { library.package.remove() }
+        let place = BuildPlace(path: BuildOutputGen.recordedRoot + "/Sources/Lib/Other.swift", line: 1, column: 2)
+        let sample = Self.output([Self.timing("1.25", hundredths: 125, place: place)], log: [])
+        let read = BuildOutputReader.read(stderr: sample.stderr, log: sample.log)
+        let rooted = Self.rooted(read.entries, at: library.root)
+        let moved = Self.moved(read.entries, into: library.root)
+        let outside = Self.unscannedAsOutside(library.mapper.map(rooted))
+
+        PlantedDefect.expectDetected("an entry under the root dropped outside it", sourceLocation: #_sourceLocation) {
+            Self.checkReading(
+                sample,
+                read: read,
+                asRead: MappedEntries(entries: rooted, mapped: outside),
+                onFixture: MappedEntries(entries: moved, mapped: library.mapper.map(moved)),
+                root: library.root
             )
         }
     }

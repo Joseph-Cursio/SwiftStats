@@ -9,7 +9,10 @@
 //  records, and every time is accounted for: each kind's entries counted,
 //  the synthesized ones with their time, none dropped, and the totals
 //  adding each placed function-body time once, rounded half up, and
-//  each record, type and file showing the time the totals count on it.
+//  each record, type and file showing the time the totals count on it;
+//  and each entry as read dropped where its path lies, worked out from the
+//  path alone: under the root in a file the package doesn't hold as
+//  unscanned, elsewhere as outside the root.
 //
 
 @testable import SwiftStatsCore
@@ -23,6 +26,18 @@ extension BuildOutputPBT {
         let entries: [TimingEntry]
         /// What mapping them gave.
         let mapped: TimingMapper.Mapped
+    }
+
+    /// Where the entries of `entries` with a place lie, as read with the
+    /// recordings' root token standing for the package's root.
+    struct AsReadPlaces {
+        /// Those in a macro expansion's buffer: their file name, after the
+        /// last slash, starts with `@__swiftmacro_`.
+        let macro: [TimingEntry]
+        /// The others under the root, in a file other than the package's.
+        let unscanned: [TimingEntry]
+        /// The others not under the root.
+        let outside: [TimingEntry]
     }
 
     /// Hundredths of a millisecond in one.
@@ -66,6 +81,17 @@ extension BuildOutputPBT {
     /// so `(1 - 0.213)^100`, about 4 * 10^-11, is the most a run of 100
     /// misses one.
     static let placements = [onRecord, onAttachment, onNothing]
+    /// What P1.1's tally counts when an entry as read lies under the root,
+    /// in a file the package doesn't hold.
+    static let asReadUnscanned = "an entry as read under the root, in a file the package doesn't hold"
+    /// What P1.1's tally counts when an entry as read lies outside the root.
+    static let asReadOutside = "an entry as read outside the root"
+    /// The places of the entries as read that the as-read law judges, each
+    /// of which P1.1 must reach at least once (design D14: the generator's
+    /// meta-test counts them in 233 (under the root) and 577 (outside it)
+    /// of 1,000 outputs, so `(1 - 0.233)^100`, about 3 * 10^-12, is the
+    /// most a run of 100 misses one).
+    static let asReadPlaces = [asReadUnscanned, asReadOutside]
 
     /// Whether mapping `given.entries` gave what it must for any entries:
     /// the totals count each kind's entries, and the synthesized entries
@@ -86,6 +112,85 @@ extension BuildOutputPBT {
                 (given.mapped.unmapped.synthesized == synthesizedCount, "counts the synthesized entries and their time")
             ],
             subject: subject
+        )
+    }
+
+    /// `entries`' entries with a place, as read with the recordings' root
+    /// token standing for `root`, by where their paths lie, worked out from
+    /// the paths alone, apart from `SourcePaths`, in `TimingMapper`'s order:
+    /// in a macro buffer; else under `root` in a file other than the
+    /// package's; else not under `root`. An entry on the package's file is
+    /// in none.
+    static func asReadPlaces(_ entries: [TimingEntry], root: String) -> AsReadPlaces {
+        let prefix = root + "/"
+        let paths = entries.compactMap { entry in entry.place.map { (path: $0.path, entry: entry) } }
+        let isMacro = { (path: String) in
+            (path.split(separator: "/").last.map(String.init) ?? path).hasPrefix(TimingMapper.macroBufferPrefix)
+        }
+        let file = paths.filter { isMacro($0.path) == false }
+        return AsReadPlaces(
+            macro: paths.filter { isMacro($0.path) }.map(\.entry),
+            unscanned: file.filter { $0.path.hasPrefix(prefix) && $0.path != prefix + libraryFile }.map(\.entry),
+            outside: file.filter { $0.path.hasPrefix(prefix) == false }.map(\.entry)
+        )
+    }
+
+    /// Whether mapping `given.entries`, as read with the recordings' root
+    /// token standing for `root`, dropped each entry with a place where its
+    /// path lies (`TimingMapper`'s header: `outsideRoot`, then `unscanned`,
+    /// "in the root, a file the scan didn't parse"; `SourcePaths`'
+    /// `packagePath(of:in:)`: "relative to the root ...; nil when it lies
+    /// outside the root"): one under the root in a file the package doesn't
+    /// hold as unscanned, any other not under it as outside the root, each
+    /// class counted with its entries' time, both kinds, summed and rounded
+    /// to whole milliseconds once, half up; those in a macro buffer left in
+    /// it, counted so (`TimingMapper` classes `macro` first); and none as
+    /// built or changed. Records an issue for each law that fails.
+    static func checkAsRead(_ given: MappedEntries, root: String, subject: String) -> Bool {
+        let places = asReadPlaces(given.entries, root: root)
+        let count = { (entries: [TimingEntry]) in
+            BuildEntryCount(entries: entries.count, milliseconds: halfUpMilliseconds(entries.map(\.hundredths)))
+        }
+        let none = BuildEntryCount(entries: 0, milliseconds: 0)
+        let dropped = given.mapped.dropped
+        return holds(
+            [
+                (
+                    dropped.unscanned == count(places.unscanned),
+                    "drops each entry under the root in a file the package doesn't hold as unscanned, with its time"
+                ),
+                (
+                    dropped.outsideRoot == count(places.outside),
+                    "drops each entry not under the root as outside it, with its time"
+                ),
+                (given.mapped.unmapped.macro == count(places.macro), "leaves each entry in a macro buffer there"),
+                ([dropped.build, dropped.fileChanged].allSatisfy { $0 == none }, "drops no entry as built or changed")
+            ],
+            subject: subject
+        )
+    }
+
+    /// `mapped` with its entries dropped as unscanned dropped as outside
+    /// the root instead: what a mapper that makes no path relative to the
+    /// root gives (SourcePaths 148:76, 149:20), a planted defect.
+    static func unscannedAsOutside(_ mapped: TimingMapper.Mapped) -> TimingMapper.Mapped {
+        let dropped = mapped.dropped
+        let outside = BuildEntryCount(
+            entries: dropped.outsideRoot.entries + dropped.unscanned.entries,
+            milliseconds: dropped.outsideRoot.milliseconds + dropped.unscanned.milliseconds
+        )
+        return TimingMapper.Mapped(
+            records: mapped.records,
+            attachments: mapped.attachments,
+            unmapped: mapped.unmapped,
+            dropped: BuildDropped(
+                build: dropped.build,
+                outsideRoot: outside,
+                fileChanged: dropped.fileChanged,
+                unscanned: BuildEntryCount(entries: 0, milliseconds: 0)
+            ),
+            totals: mapped.totals,
+            counted: mapped.counted
         )
     }
 
@@ -136,6 +241,20 @@ extension BuildOutputPBT {
             }
         }
         return onRecords + onAttachments
+    }
+
+    /// Counts in `tally` each place of `entries`, as read with the
+    /// recordings' root token standing for `root`, that the as-read law
+    /// judges: under the root in a file the package doesn't hold, and
+    /// outside the root.
+    static func tallyAsRead(_ entries: [TimingEntry], root: String, in tally: AntecedentTally) {
+        let places = asReadPlaces(entries, root: root)
+        if places.unscanned.isEmpty == false {
+            tally.fire(asReadUnscanned)
+        }
+        if places.outside.isEmpty == false {
+            tally.fire(asReadOutside)
+        }
     }
 
     /// Counts in `tally` each placement `mapped` reached: a record, a type
