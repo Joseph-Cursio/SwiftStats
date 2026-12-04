@@ -14,7 +14,7 @@ Scope: the property-based testing plan (design v2, decisions in its §11 and aft
 | 4 | Calibration, in scratch: 20 of 20 for conditional properties, 1 of 1 plus the meta-test otherwise | Met, with the exceptions named | Per PR, below. P3.7b's one law mutant reads 13 of 20; P4.10 rests on B37 and planted defects; P12.1's totality misses three planted defects outside its law, and m5 only through its antecedent. P12.7's mirror detected no mutant in the run; re-applied after PR 7's test fixes, four operator mutants each fail it. |
 | 5 | Time | Replaced; the A/B is reported | Decided on 2026-11-28 and 2026-12-01: per-test caps, and an A/B that is reported, not gated. No test is over its cap. PR 7's A/B reads +10.9 s, over the 10 s figure, reported and not gated. See "Time". |
 | 6 | Long run at scale 100 passes twice | Met | Both runs passed: 1,059.5 and 897.8 s real. Two more on the final tests passed: 1,004.3 and 917.6 s real. See "Soak". |
-| 7 | Every section-0 row fixed, decided or closed | Not met for three rows | Every row from B1 to B37 is closed but three. B7 and B13 wait on E7 and E5, which U3 left out. B29 waits on U17. B9 is pinned by an example (`separatorLineNotBlank`). PR 7 raises eleven questions, none numbered. See "Section 0" and "Open questions from PR 7". |
+| 7 | Every section-0 row fixed, decided or closed | Not met for two rows | Every row from B1 to B37 is closed but two. B7 and B13 wait on E7 and E5, which U3 left out. B29 was decided after PR 7 (U17). B9 is pinned by an example (`separatorLineNotBlank`). PR 7 raises eleven questions, none numbered. See "Section 0" and "Open questions from PR 7". |
 | 8 | Differential: 2,000 cases compared per mode, under 10% dropped, 0 disagreements outside the allow-list, no `__pycache__` | Met | 2,000 compared in each mode, 0 dropped, 0 disagreements outside the allow-list. See "Differential". |
 | 9 | Hygiene | Met | `swift build --build-tests` gives 0 warnings. Strict lint 0. The one `swiftlint:disable` is a fixture string in `GeneratedCodeTests`. No `.fixedSeed(` and no `unicodeScalar(in:` in any Swift file. |
 | 10 | Dogfood, observed | Observed | A scratch scan with swift-infer 1.160.0 on PATH and no `.swiftstats.yml`: 57 candidates `testedBy: handwritten`, P12.1's `deflate` and `inflate` among them. See "Dogfood". |
@@ -245,7 +245,7 @@ Every row of design v2's section 0, then the rows later PRs added. A commit subj
 | B26 | Fixed: "Break FindingMapper's range ties by key or name" | #22; P6.2 |
 | B27 | Decided (2026-11-27). Fixed: "Match globs directly instead of through a regex" | #18; the agreement property |
 | B28 | Fixed: "Skip a cat-file header with a negative size" | #17 |
-| B29 | Pinned as a known issue (`PeripheryOutputTests+Scalars`), awaiting U17 | #18; open |
+| B29 | Pinned, then decided (U17, 2026-12-04): the drop is documented, not changed, and the examples in `PeripheryOutputTests+Scalars` expect it | #18 |
 | B30 | Fixed: "Read base-60 workers without Yams' overflow traps", "Read one SwiftLint setting without building the file". U22 later removed the base-60 reader | #18, #25 |
 | B31 | Pinned, then decided (U21, 2026-12-01). Fixed: "Refuse a configuration key that isn't text" | #18, #25; P11.3 |
 | B32 | Pinned, then decided (U21). Fixed: "Read configuration keys by their text, tags aside" | #18, #25 |
@@ -322,7 +322,6 @@ An observation, not a gate. In a scratch copy of the tree measured here, with no
 
 ## Left open
 
-- B29: outskirts' JSON drops a string's leading U+FEFF (U17).
 - B7 and B13, if E7 or E5 is ever built (U14, U15).
 - The inverted coverage function region.
 - Negative execution counts in coverage exports.

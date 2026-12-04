@@ -93,7 +93,9 @@ struct SwiftToolchain: Sendable {
 
     /// The runtime resource path the resolved `swift` prints for
     /// `-print-target-info` in the package root, where swiftly's proxy
-    /// reads the package's `.swift-version`, standardized.
+    /// reads the package's `.swift-version`, standardized. Read with
+    /// `JSONSerialization`, which drops a string's leading U+FEFF (design
+    /// B29, decided U17); the path starts with `/`, so it never has one.
     private static func runtimeResources(swift: URL, command: CoverageCommand) throws -> URL {
         let output = try command.run(swift, ["-print-target-info"], display: "swift -print-target-info")
         let json = try? JSONSerialization.jsonObject(with: output.output) as? [String: Any]

@@ -7,8 +7,8 @@ import Testing
 /// scalars, so a combining mark or a Prepend scalar beside one stays in
 /// the text; and a string's leading byte order mark is lost as
 /// `JSONSerialization` reads the output, where JSON (RFC 8259) and the
-/// checker's `json.loads` keep it (B29, awaiting U17: pinned as a known
-/// issue).
+/// checker's `json.loads` keep it (B29, decided U17: the drop is
+/// documented, not undone).
 extension PeripheryOutputTests {
     /// An entry's JSON object at `location`, of `kind`, holding `hints`,
     /// its other fields sound.
@@ -47,7 +47,7 @@ extension PeripheryOutputTests {
 
     @Test("""
         a string value starting with a byte order mark loses it as JSONSerialization reads the output, where \
-        JSON and the checker keep it (B29, awaiting U17: a known issue), and one later in a string stays
+        JSON and the checker keep it (B29, decided U17: documented), and one later in a string stays
         """)
     func leadingByteOrderMark() throws {
         let entries = try PeripheryOutput.decode(
@@ -69,11 +69,29 @@ extension PeripheryOutputTests {
         let path = "/NoSuchPeripheryPackage/a\u{FEFF}.swift"
 
         #expect(entries.count == 2)
+        #expect(entries.first?.kind.unicodeScalars.elementsEqual("var.global".unicodeScalars) == true)
+        #expect(entries.first?.hint.unicodeScalars.isEmpty == true)
         #expect(entries.last?.path.unicodeScalars.elementsEqual(path.unicodeScalars) == true)
         #expect(entries.last?.kind == "function.free")
-        withKnownIssue("B29: awaiting U17 (JSONSerialization drops a string's leading U+FEFF)") {
-            #expect(entries.first?.kind.unicodeScalars.elementsEqual("\u{FEFF}var.global".unicodeScalars) == true)
-            #expect(entries.first?.hint.unicodeScalars.elementsEqual("\u{FEFF}".unicodeScalars) == true)
-        }
+    }
+
+    @Test("""
+        the drop is one leading byte order mark per string, written raw or as the escape \\uFEFF, in a key as \
+        in a value, so a key starting with one reads as the key (B29, decided U17)
+        """)
+    func leadingByteOrderMarkPerString() throws {
+        let data = Data(#"""
+            [{"accessibility": "internal", "attributes": [], "hints": ["\uFEFF\uFEFFunused"], \#
+            "ids": ["s:9IndexCore1fyyF"], "\uFEFFkind": "var.global", \#
+            "location": "/NoSuchPeripheryPackage/a.swift:1:1", "modifiers": [], "modules": ["IndexCore"], \#
+            "name": "\#u{FEFF}f()"}]
+            """#.utf8)
+        let entries = try PeripheryOutput.decode(data, run: .roots, context: try Self.plainContext())
+        let entry = try #require(entries.first)
+
+        #expect(entries.count == 1)
+        #expect(entry.kind.unicodeScalars.elementsEqual("var.global".unicodeScalars))
+        #expect(entry.hint.unicodeScalars.elementsEqual("\u{FEFF}unused".unicodeScalars))
+        #expect(entry.name.unicodeScalars.elementsEqual("f()".unicodeScalars))
     }
 }
