@@ -6,7 +6,8 @@
 //  the Coverage fixture holding its recorded SwiftMutator run mapped as a
 //  scan maps it, or a snapshot given other results, another SwiftMutator
 //  run or another git state, its roll-ups rebuilt as a scan builds them,
-//  so the store and diff can be checked without running the collector.
+//  so the store and diff can be checked without running the collector;
+//  and results as a merge that left a changed file unresolved gives them.
 //
 
 @testable import SwiftStatsCore
@@ -55,6 +56,33 @@ enum MutationSnapshots {
             git: SnapshotHarness.git(commit: commit),
             mutation: mutation,
             run: ran(identity: identity)
+        )
+    }
+
+    /// `report` as a merge's results whose changed file `path` is
+    /// unresolved: its rows dropped, the results incomplete.
+    static func unresolving(_ path: String, in report: MutationReport) -> MutationReport {
+        MutationReport(
+            collectedAt: report.collectedAt,
+            complete: false,
+            listsNotCovered: report.listsNotCovered,
+            mode: .since,
+            base: MutationSource(commit: "c0", collectedAt: report.collectedAt),
+            files: report.files.map { file in
+                guard file.path == path else {
+                    return file
+                }
+                return MutationFile(
+                    path: file.path,
+                    sha256: file.sha256,
+                    disposition: .unresolved,
+                    changedTest: false,
+                    run: nil
+                )
+            },
+            runs: report.runs,
+            suspectTests: report.suspectTests,
+            mutants: report.mutants.filter { $0.path != path }
         )
     }
 

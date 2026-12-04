@@ -7,7 +7,9 @@
 //  operator and occurrence; over triples of keys each a step from the one
 //  before (`MutantKeyGen+Order`), with its examples (keys one part apart,
 //  keys at the edges, SwiftMutator's recorded keys) and the meta-test
-//  feeding planted defects' orderings to its check.
+//  feeding planted defects' orderings to its check. Paths and operators
+//  are drawn so that none begins another, where Swift's `String <` isn't
+//  a strict weak order (`MutantKeyExampleTests` pins that case).
 //
 
 import PropertyBased
@@ -126,7 +128,11 @@ extension MutantKeyPBT {
     /// Why it holds: `<`'s doc comment, and its tuple comparison of the
     /// five parts in that order, each part's own `<` a strict total order
     /// consistent with its `==` (`String`'s by canonical equivalence), as
-    /// `MutantKey`'s synthesized `==` compares the same five parts.
+    /// `MutantKey`'s synthesized `==` compares the same five parts. For
+    /// `String` that holds only among texts none of which begins another,
+    /// so the generator ends each path and operator in a NUL (an assumed
+    /// bound, `MutantKeyGen.prefixFree(_:fallback:)`); the case outside it
+    /// is pinned in `MutantKeyExampleTests`.
     /// Why it might not: a part left out of the tuple, or two parts
     /// swapped, still orders most keys; only keys that tie on the parts
     /// before it tell, so each key of a triple is a step from the one

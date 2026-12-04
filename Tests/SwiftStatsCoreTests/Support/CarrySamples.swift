@@ -74,10 +74,19 @@ enum CarrySamples {
     /// The shapes package with `files` replacing some of its files, scanned
     /// at `git` on `date` as the test build, without history.
     static func scan(git: GitState, files: [String: String], date: Date) throws -> ScannedSnapshot {
-        let package = try TemporaryPackage(
-            CoverageSamples.shapesFiles.merging(files) { $1 },
-            targets: CoverageSamples.shapesTargets
-        )
+        try scan(git: git, files: files, targets: CoverageSamples.shapesTargets, date: date)
+    }
+
+    /// The shapes package with `files` replacing or adding some of its
+    /// files and `targets` as its targets, scanned at `git` on `date` as
+    /// the test build, without history.
+    static func scan(
+        git: GitState,
+        files: [String: String],
+        targets: [DescribedTarget],
+        date: Date
+    ) throws -> ScannedSnapshot {
+        let package = try TemporaryPackage(CoverageSamples.shapesFiles.merging(files) { $1 }, targets: targets)
         defer { package.remove() }
         return try SnapshotScanner(
             scanner: PackageScanner(describer: package.describer, tools: SnapshotHarness.noTools),

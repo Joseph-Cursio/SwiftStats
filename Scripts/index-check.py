@@ -2661,7 +2661,7 @@ def compare_parse(verdict, accounting, theirs_path):
 def write_json(path, value):
     temporary = path + ".partial"
     with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump(value, handle, indent=1, sort_keys=True, ensure_ascii=False)
+        json.dump(value, handle, indent=1, sort_keys=True, ensure_ascii=True)
         handle.write("\n")
     os.replace(temporary, path)
 
