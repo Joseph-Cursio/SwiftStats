@@ -68,8 +68,9 @@ struct BuildOutputExportTests {
         return form
     }
 
-    /// The reader's parse in the checker's shape.
-    private static func parse(_ output: BuildOutput) -> [String: Any] {
+    /// The reader's parse in the checker's shape (`--json`'s `counters`,
+    /// `entries` and `diagnostics`), which `DifferentialExportTests` writes too.
+    static func parse(_ output: BuildOutput) -> [String: Any] {
         [
             "counters": [
                 "escapedLines": output.escapedLines,
