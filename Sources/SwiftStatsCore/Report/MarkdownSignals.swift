@@ -45,7 +45,7 @@ public enum MarkdownSignals {
             if members.count > reportedMembers {
                 let limit = members.count > defaultTopLimit ? " --limit \(members.count)" : ""
                 let command = "swiftstats top \(signal.name.rawValue)\(limit)"
-                lines += ["", "\(members.count - reportedMembers) more: `\(command)`."]
+                lines += ["", "\(members.count - reportedMembers) more: " + MarkdownCode.span(command) + "."]
             }
         }
         return lines
@@ -248,6 +248,6 @@ public enum MarkdownSignals {
     /// A family as a report names it, with the line it starts on when known.
     static func display(_ family: String, file: String, line: Int?) -> String {
         let place = line.map { "\(file):\($0)" } ?? file
-        return "`\(HistoryMatcher.stripModule(KeyForm.withoutFile(family, file: file)))` (\(place))"
+        return MarkdownCode.span(HistoryMatcher.stripModule(KeyForm.withoutFile(family, file: file))) + " (\(place))"
     }
 }

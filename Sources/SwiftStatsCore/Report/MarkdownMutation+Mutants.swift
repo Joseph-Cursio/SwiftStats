@@ -176,7 +176,7 @@ extension MarkdownMutation {
         guard files.isEmpty == false else {
             return []
         }
-        let shown = files.prefix(listedEntries).map { "`\($0.path)`" }.joined(separator: ", ")
+        let shown = files.prefix(listedEntries).map { MarkdownCode.span($0.path) }.joined(separator: ", ")
         let more = files.count > listedEntries ? "; \(files.count - listedEntries) more in the JSON report" : ""
         return ["", "\(title): \(shown)\(more)."]
     }

@@ -32,8 +32,8 @@ extension MarkdownIndex {
         }
         var lines = ["\(warnings.count) compiler warnings, by diagnostic ID and group:", ""] + byIdentifier(warnings)
         if warnings.contains(where: { $0.rule == bridgedWarning }) {
-            let note = "`\(bridgedWarning)` is the ID the compiler gives warnings raised in macro expansions "
-                + "(Swift Testing's `#expect` and `#require` among them), whatever their kind."
+            let note = MarkdownCode.span(bridgedWarning) + " is the ID the compiler gives warnings raised in macro "
+                + "expansions (Swift Testing's `#expect` and `#require` among them), whatever their kind."
             lines += ["", note]
         }
         lines += ["", "First places:", ""]

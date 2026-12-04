@@ -153,6 +153,23 @@ struct RiskyUntestedTests {
         #expect(signal.items.map(\.score) == [2, 1, 1, 1, 1, 1, 1, 1, 1, 1])
     }
 
+    @Test("region coverage orders by the exact share, so shares that print alike still order, and no data is last")
+    func regionOrder() {
+        let order = { (covered: Int, total: Int) in
+            SignalSortKey(RiskyUntested.regionOrder(CoverageTally(covered: covered, total: total)))
+        }
+        let noData = SignalSortKey(RiskyUntested.regionOrder(nil))
+
+        // Both read 0.01%, and both 99.99%, yet they order exactly.
+        #expect(order(1, 200_001) < order(1, 10_001))
+        #expect(order(9_999, 10_000) < order(19_999, 20_000))
+        #expect(order(19_999, 20_000) < order(20_000, 20_000))
+        #expect(order(0, 3) < order(1, 200_001))
+        #expect(order(1, 2) == order(2, 4))
+        #expect(order(20_000, 20_000) < noData)
+        #expect(SignalSortKey(RiskyUntested.regionOrder(CoverageTally(covered: 0, total: 0))) == noData)
+    }
+
     @Test("an item carries its markers by rule and its subject's coverage, and the JSON round-trips")
     func payloads() throws {
         let snapshot = try RiskyFixture.stored()

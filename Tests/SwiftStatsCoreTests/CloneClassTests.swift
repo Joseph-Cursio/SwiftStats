@@ -274,4 +274,22 @@ struct CloneClassTests {
                 + "nested classes counted again): subtree 39, type1 18, sequence 22, near-miss 38."
         ])
     }
+
+    @Test("""
+        the Clones section's share of some but not all lines prints between 0.1% and 99.9% (decided U14), all \
+        prints 100.0% and none 0.0%, and ordinary shares round as before
+        """)
+    func clonedShareHeldOffTheEnds() {
+        let printed = { (cloned: Int, lines: Int) in
+            String(format: "%.1f", MarkdownClones.clonedShare(cloned, of: lines))
+        }
+
+        #expect(printed(1_999, 2_000) == "99.9")
+        #expect(printed(1, 2_001) == "0.1")
+        #expect(printed(2_000, 2_000) == "100.0")
+        #expect(printed(0, 2_000) == "0.0")
+        #expect(printed(133, 158) == "84.2")
+        #expect(printed(29, 100) == "29.0")
+        #expect(printed(1_996, 2_000) == "99.8")
+    }
 }

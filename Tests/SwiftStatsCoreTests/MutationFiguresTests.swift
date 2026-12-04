@@ -74,6 +74,34 @@ struct MutationFiguresTests {
     }
 
     @Test("""
+        a score of some but not all reads between 0.01 and 99.99, never 100 or 0 (decided U14), while \
+        SwiftMutator's truncated whole percent keeps its own formula
+        """)
+    func percentHeldOffTheEnds() {
+        let nearlyAll = MutationScore(killed: 19_999, scored: 20_000)
+        let barely = MutationScore(killed: 1, scored: 200_001)
+
+        #expect(nearlyAll.percent == 99.99 && nearlyAll.truncatedPercent == 99)
+        #expect(barely.percent == 0.01 && barely.truncatedPercent == 0)
+        #expect(MutationScore(killed: 20_000, scored: 20_000).percent == 100)
+        #expect(MutationScore(killed: 0, scored: 200_001).percent == 0)
+        #expect(MutationScore(killed: 29, scored: 100).percent == 29)
+        #expect(MutationScore.percent(killed: 199_999, scored: 200_000) == 99.99)
+    }
+
+    @Test("""
+        a stored score keeps the percentage it was written with: an older 100 for 19,999 of 20,000 reads back \
+        as 100, not recomputed
+        """)
+    func storedPercentKept() throws {
+        let older = Data(#"{"killed":19999,"percent":100,"scored":20000}"#.utf8)
+        let read = try JSONDecoder().decode(MutationScore.self, from: older)
+
+        #expect(read.percent == 100)
+        #expect(read != MutationScore(killed: 19_999, scored: 20_000))
+    }
+
+    @Test("""
         a score of nothing has no percentage rather than 0, a score without its percentage keeps its counts, and \
         the JSON leaves a missing percentage out
         """)

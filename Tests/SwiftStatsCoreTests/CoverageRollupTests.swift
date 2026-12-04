@@ -1,3 +1,4 @@
+import Foundation
 @testable import SwiftStatsCore
 import Testing
 
@@ -124,6 +125,22 @@ struct CoverageRollupTests {
         #expect(CoverageRollup.Share.percent(covered: 0, total: 5) == 0)
         #expect(CoverageRollup.Share.percent(covered: 7, total: 7) == 100)
         #expect(CoverageRollup.Share.percent(covered: 0, total: 0) == nil)
+    }
+
+    @Test("""
+        a share of some but not all reads between 0.01 and 99.99, never 100 or 0 (decided U14), and a stored \
+        share keeps the percentage it was written with
+        """)
+    func percentHeldOffTheEnds() throws {
+        let nearlyAll = CoverageRollup.Share(covered: 19_999, total: 20_000)
+        let older = Data(#"{"covered":19999,"percent":100,"total":20000}"#.utf8)
+
+        #expect(nearlyAll.percent == 99.99)
+        #expect(CoverageRollup.Share.percent(covered: 1, total: 200_001) == 0.01)
+        #expect(CoverageRollup.Share.percent(covered: 20_000, total: 20_000) == 100)
+        #expect(CoverageRollup.Share.percent(covered: 0, total: 200_001) == 0)
+        #expect(CoverageRollup.Share.percent(covered: 29, total: 100) == 29)
+        #expect(try JSONDecoder().decode(CoverageRollup.Share.self, from: older).percent == 100)
     }
 
     @Test("""

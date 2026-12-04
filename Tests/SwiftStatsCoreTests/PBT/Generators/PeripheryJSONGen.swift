@@ -21,9 +21,10 @@
 //  as its own flaw class, since each is the one flaw a single check of
 //  "positive number of ASCII digits" catches. No text starts with a byte
 //  order mark: `JSONSerialization`, which the collector reads outskirts'
-//  output with, drops one that starts a string (B29, awaiting U17, pinned
-//  in `PeripheryOutputTests+Scalars`), and outskirts' strings (absolute
-//  paths, Swift names, kinds, USRs, hints) never start with one (assumed).
+//  output with, drops one that starts a string (design B29, decided U17:
+//  documented, with examples in `PeripheryOutputTests+Scalars`). outskirts'
+//  absolute paths, kinds, USRs and hints never start with one; a Swift
+//  name could, but a name is only listed.
 //  Every list is ordered simplest first, so a failure shrinks toward its
 //  plainest form.
 //

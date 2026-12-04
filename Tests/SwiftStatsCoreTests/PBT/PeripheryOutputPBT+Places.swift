@@ -135,8 +135,8 @@ extension PeripheryOutputPBT {
     /// Why it might not: the path isn't empty and the line and column are
     /// 1 to `Int.max` (the doc comment's domain); text is any scalars, the
     /// surrogates excluded (a `String` can't hold one); no text starts with
-    /// U+FEFF (assumed: `JSONSerialization` drops it, B29 awaiting U17,
-    /// pinned in `PeripheryOutputTests+Scalars`).
+    /// U+FEFF (`JSONSerialization` drops it, design B29, decided U17:
+    /// documented, with examples in `PeripheryOutputTests+Scalars`).
     /// Oracle: round trip, and `HintPattern` for hints not written
     /// `name(text)`; planted defects: the path split at its first colon,
     /// the colons found among Characters, the hint split on Characters

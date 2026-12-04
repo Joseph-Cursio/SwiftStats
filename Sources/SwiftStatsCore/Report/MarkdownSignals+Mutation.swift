@@ -160,7 +160,7 @@ extension MarkdownSignals {
             return "—"
         }
         return target.partners
-            .map { "`\(HistoryMatcher.stripModule($0.key))`: \($0.unkilled.count) unkilled" }
+            .map { MarkdownCode.span(HistoryMatcher.stripModule($0.key)) + ": \($0.unkilled.count) unkilled" }
             .joined(separator: "; ")
     }
 

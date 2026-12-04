@@ -237,8 +237,9 @@ struct PeripheryOutputPBT {
     /// number with leading zeros still reads, as its digits spell it (the
     /// doc comment's "positive number of decimal digits"); duplicate keys
     /// aren't drawn (which one `JSONSerialization` keeps is its choice);
-    /// no text starts with U+FEFF (assumed: `JSONSerialization` drops it,
-    /// B29 awaiting U17, pinned in `PeripheryOutputTests+Scalars`).
+    /// no text starts with U+FEFF (`JSONSerialization` drops it, design
+    /// B29, decided U17: documented, with examples in
+    /// `PeripheryOutputTests+Scalars`).
     /// Oracle: the generating model (`PeripheryEntryDraft.expected`);
     /// planted defects: the last faulty key named, the hints counted
     /// before the keys, the location read before the hints, a list

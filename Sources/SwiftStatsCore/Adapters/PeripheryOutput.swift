@@ -12,25 +12,34 @@
 //  naming outskirts' version and hash; the first fault in an entry is
 //  named, in that order. A hint written `name(text)`, the name ASCII
 //  letters, is read as the name with the text kept, its parentheses found
-//  among Unicode scalars (design B23). A location is read from the right, its
-//  path made real (NFC) and looked up among the scanned files' real paths,
-//  then the describe's other sources' (`SourcePaths`): a scanned file's
-//  spelling, else a source's manifest spelling, else, under the package
-//  root, a path in the package. Modules, C99 names in the JSON, become
-//  target names wherever they are the package's (design choice 5). Each
-//  entry then gets its class (`PeripheryEntryClass`), the first that
-//  applies. An entry is test code when the target the scan reads its
-//  file in is a test target (Package.swift's test targets, never folders:
-//  a production target sharing a test target's directory stays
-//  production); only a file the scan didn't parse falls back to lying in
-//  a test target's directory, or every `modules` entry being a test
-//  target. A local
-//  variable is told by the index, when it ran (its USR's definition has
-//  the local property), or by its place: a variable kind, a parameter
-//  aside, lying in a record other than top-level code, where no global
-//  can be declared. Only variables are classed local: a local function is
-//  a record of its own, and a local type owns records, so both stay
-//  production code for the mapping.
+//  among Unicode scalars (design B23). The output is read with
+//  `JSONSerialization`, which drops a string's first scalar when it is
+//  U+FEFF, written raw or as `\uFEFF`, in a key as in a value, where JSON
+//  (RFC 8259) keeps it; every `JSONSerialization` read does this,
+//  `SwiftToolchain`'s too. The drop is kept and documented (design B29,
+//  decided U17). Real output doesn't meet it: a location starts with `/`,
+//  an id with `s:`, `c:`, `param-` or `import-`, and a module is a C99
+//  name; a kind, a hint, an accessibility, an attribute or a modifier is
+//  one of outskirts' or Swift's words. A name could start with one, as
+//  Swift lets an identifier begin with U+FEFF, but a name is only listed.
+//  A location is read from the right, its path made real (NFC) and looked
+//  up among the scanned files' real paths, then the describe's other
+//  sources' (`SourcePaths`): a scanned file's spelling, else a source's
+//  manifest spelling, else, under the package root, a path in the package.
+//  Modules, C99 names in the JSON, become target names wherever they are
+//  the package's (design choice 5). Each entry then gets its class
+//  (`PeripheryEntryClass`), the first that applies. An entry is test code
+//  when the target the scan reads its file in is a test target
+//  (Package.swift's test targets, never folders: a production target
+//  sharing a test target's directory stays production); only a file the
+//  scan didn't parse falls back to lying in a test target's directory, or
+//  every `modules` entry being a test target. A local variable is told by
+//  the index, when it ran (its USR's definition has the local property), or
+//  by its place: a variable kind, a parameter aside, lying in a record
+//  other than top-level code, where no global can be declared. Only
+//  variables are classed local: a local function is a record of its own,
+//  and a local type owns records, so both stay production code for the
+//  mapping.
 //
 
 import Foundation
@@ -117,7 +126,8 @@ struct PeripheryOutput: Sendable {
 
     /// The entries of `run`'s output `data`, classed with `context`; a
     /// `FormatFailure` when it isn't an array of entries as design §5.3
-    /// describes them.
+    /// describes them. A string starting with U+FEFF loses it, as
+    /// `JSONSerialization` reads it (design B29, decided U17).
     static func decode(_ data: Data, run: PeripheryCommand.Run, context: Context) throws -> [PeripheryEntry] {
         let object: Any
         do {
