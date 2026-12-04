@@ -72,6 +72,6 @@ extension MarkdownIndex {
     /// A type as the section names it: its target and path, with its file
     /// when it is file-scoped.
     private static func name(_ type: IndexTypeRow) -> String {
-        "`\(type.module)::\(type.typePath)`" + (type.typeFile.map { " (\($0))" } ?? "")
+        MarkdownCode.span("\(type.module)::\(type.typePath)") + (type.typeFile.map { " (\($0))" } ?? "")
     }
 }

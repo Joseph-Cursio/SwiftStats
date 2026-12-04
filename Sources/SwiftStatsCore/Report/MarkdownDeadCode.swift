@@ -93,7 +93,7 @@ enum MarkdownDeadCode {
             return [
                 entry.run.rawValue,
                 entry.kind,
-                "`\(entry.name)`",
+                MarkdownCode.span(entry.name),
                 entry.file.map { "\($0):\(entry.line)" } ?? "outside the package",
                 vias.isEmpty ? "—" : vias.joined(separator: ", "),
                 String(records.count)

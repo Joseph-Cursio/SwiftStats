@@ -52,7 +52,7 @@ enum MarkdownCoverage {
         if let carried {
             lines.append("Carried from the scan of \(carried): the tree and its functions' lines are unchanged since.")
         }
-        let bundles = coverage.bundles.map { "`\($0)`" }.joined(separator: ", ")
+        let bundles = coverage.bundles.map(MarkdownCode.span).joined(separator: ", ")
         lines.append("Test bundles: \(bundles.isEmpty ? "none" : bundles).")
         return lines
     }
@@ -145,7 +145,7 @@ enum MarkdownCoverage {
                 entry.file,
                 "\(entry.startLine)–\(entry.endLine)",
                 String(entry.count),
-                "`\(entry.demangled ?? entry.name)`",
+                MarkdownCode.span(entry.demangled ?? entry.name),
                 entry.reason
             ])
         }

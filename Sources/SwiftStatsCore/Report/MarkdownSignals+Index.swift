@@ -50,7 +50,7 @@ extension MarkdownSignals {
         [
             ("Killed / scored", mutation(killed)),
             ("Killing tests", mutation(killingTests)),
-            ("Covering declaration", dead { "`\($0.kind) \($0.name)` via \($0.via.rawValue)" }),
+            ("Covering declaration", dead { MarkdownCode.span("\($0.kind) \($0.name)") + " via \($0.via.rawValue)" }),
             ("Dead with tests as roots", dead { $0.deadWithTestsAsRoots ? "yes" : "no" })
         ]
     }

@@ -199,9 +199,9 @@ enum MarkdownIndex {
         }
     }
 
-    /// `text` as code, or a dash when there is none.
+    /// `text` as a code span (`MarkdownCode`), or a dash when there is none.
     private static func code(_ text: String?) -> String {
-        text.map { "`\($0)`" } ?? "—"
+        text.map(MarkdownCode.span) ?? "—"
     }
 
     /// Where a listed definition is: file, line and column.

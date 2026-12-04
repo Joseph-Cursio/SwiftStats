@@ -90,7 +90,7 @@ public enum MarkdownDiff {
             return []
         }
         var table = MarkdownTable(header: ["Record", "USR before", "USR after"])
-        table.rows = changes.map { [$0.key, "`\($0.before)`", "`\($0.after)`"] }
+        table.rows = changes.map { [$0.key, MarkdownCode.span($0.before), MarkdownCode.span($0.after)] }
         return ["", "Records whose key now names another declaration (the index's USR changed):", ""]
             + table.lines(empty: "")
     }
@@ -102,7 +102,7 @@ public enum MarkdownDiff {
             return []
         }
         let parts = [("added", change.added), ("removed", change.removed)].compactMap { verb, names in
-            names.isEmpty ? nil : "\(verb) " + names.map { "`\($0)`" }.joined(separator: ", ")
+            names.isEmpty ? nil : "\(verb) " + names.map(MarkdownCode.span).joined(separator: ", ")
         }
         return ["", "Test bundles " + parts.joined(separator: "; ") + "."]
     }

@@ -103,7 +103,7 @@ extension MarkdownIndex {
     /// scan has no such record.
     private static func function(_ key: String, in records: [String: FunctionRecord]) -> String {
         guard let record = records[key] else {
-            return "`\(key)`"
+            return MarkdownCode.span(key)
         }
         return display(key, file: record.file, line: record.range.start.line)
     }
