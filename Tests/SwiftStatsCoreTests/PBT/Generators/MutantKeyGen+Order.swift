@@ -12,8 +12,12 @@
 //  `==` and `<` read as the same), or one part taken from another drawn
 //  key. A pair of neighbours then differs in at most one part and the
 //  outer pair in at most two, so each part's place in the order, and two
-//  parts' places against each other, are reached. The engine has no
-//  `flatMap`, so the two other keys and both steps are drawn up front.
+//  parts' places against each other, are reached. Each path and operator
+//  ends in a NUL it holds nowhere else, so none begins another: Swift's
+//  `String <` (macOS 27.2.1) isn't a strict weak order when one string
+//  begins another spelled otherwise (pinned by `MutantKeyExampleTests`'
+//  `respelledPrefixUnordered`). The engine has no `flatMap`, so the two
+//  other keys and both steps are drawn up front.
 //
 
 import Foundation
@@ -67,10 +71,21 @@ extension MutantKeyGen {
         (domainPathWeight, path),
         (classWeight, Pick.element(of: accentedPaths))
     )
-    /// A key whose path may be accented.
+    /// What ends each path and operator a triple draws: the smallest
+    /// scalar, so the order of two texts neither of which begins the
+    /// other is kept.
+    static let terminator: Unicode.Scalar = "\u{0}"
+    /// A key whose path may be accented, its path and operator each ended
+    /// by `terminator` (`prefixFree(_:)`).
     static let orderKey = zip(orderPath, operatorID, number, number, occurrence)
         .map { path, operatorID, line, column, occurrence in
-            MutantKey(path: path, operatorID: operatorID, line: line, column: column, occurrence: occurrence)
+            MutantKey(
+                path: prefixFree(path, fallback: fallbackPath),
+                operatorID: prefixFree(operatorID, fallback: fallbackOperator),
+                line: line,
+                column: column,
+                occurrence: occurrence
+            )
         }
     /// A step, each equally likely.
     static let step = Pick.element(of: Step.allCases)
@@ -82,6 +97,23 @@ extension MutantKeyGen {
             let second = stepped(first, by: toSecond, from: other)
             return Triple(keys: [first, second, stepped(second, by: toThird, from: another)])
         }
+
+    /// `text` without its NULs, `fallback` when that leaves it empty, then
+    /// ended by one NUL. Assumed bound: no path or operator a triple draws
+    /// begins another, read as scalars or canonically, so none falls in
+    /// the quirk of `String <` that `respelledPrefixUnordered` pins, where
+    /// `"cafe\u{301}"` and `"caf\u{E9}s"` come neither before the other
+    /// nor equal, though `"caf\u{E9}" == "cafe\u{301}"` comes before the
+    /// second. Respelling keeps the NUL last, so two spellings of one path
+    /// still differ in scalars; real paths and operators hold no NUL.
+    static func prefixFree(_ text: String, fallback: String) -> String {
+        var scalars = String.UnicodeScalarView(text.unicodeScalars.filter { $0 != terminator })
+        if scalars.isEmpty {
+            scalars = fallback.unicodeScalars
+        }
+        scalars.append(terminator)
+        return String(scalars)
+    }
 
     /// `key` after `step`, the part it changes taken from `source`.
     static func stepped(_ key: MutantKey, by step: Step, from source: MutantKey) -> MutantKey {
