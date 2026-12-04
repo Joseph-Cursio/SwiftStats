@@ -232,7 +232,7 @@ Never pin a seed, retry, or raise a time limit to make a failure go away.
 ## Dropped and deferred
 
 - **The store's full tier (U4).** P12.2 (stored JSON models), P12.3 (hand-written `Codable` types), P12.5 (save twice replaces), P12.6 (the downgrade walk) and a snapshot generator were left out. No review in M2 to M7 found a defect a store round trip would catch, and the per-version downgrade tests already exist.
-- **Beyond the five groups (U3).** The owner chose E1 (effect convergence) and E2 (type nesting), to be built as PR 8, after this plan's PR 7. Neither is built yet. E3 to E7 were left out, so B7 (percent rounding, U14) and B13 (Markdown escaping, U15) were never reached.
+- **Beyond the five groups (U3).** The owner chose E1 (effect convergence) and E2 (type nesting), to be built as PR 8, after this plan's PR 7. Neither is built yet. E3 to E7 were left out, so no property reached B7 (percent rounding) or B13 (Markdown escaping). The owner decided both on 2026-12-04 (U14, U15), and examples test them.
 - **Optional properties not built:** P4.6 (moving a file within its module), P7.5 (`Distribution`'s nearest rank) and the failed-build reason builder. None has a past bug.
 - **Dropped in design v2:** P10.1's reference matcher, P9.3, P15 (C99 name shapes, which would pass M7's own wrong rule), and P5.2, P5.3 and P5.6 (P5.3 was false before U7). P9.1 folded into P15.1, and v1's P8 became E2.
 - **Differential modes not wired:** `anchors`, since `ByteAnchor` ports the same checker code, and `results`, which duplicates P3.5's model. The whole-package checker modes stay milestone checks.

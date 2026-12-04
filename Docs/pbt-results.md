@@ -14,7 +14,7 @@ Scope: the property-based testing plan (design v2, decisions in its §11 and aft
 | 4 | Calibration, in scratch: 20 of 20 for conditional properties, 1 of 1 plus the meta-test otherwise | Met, with the exceptions named | Per PR, below. P3.7b's one law mutant reads 13 of 20; P4.10 rests on B37 and planted defects; P12.1's totality misses three planted defects outside its law, and m5 only through its antecedent. P12.7's mirror detected no mutant in the run; re-applied after PR 7's test fixes, four operator mutants each fail it. |
 | 5 | Time | Replaced; the A/B is reported | Decided on 2026-11-28 and 2026-12-01: per-test caps, and an A/B that is reported, not gated. No test is over its cap. PR 7's A/B reads +10.9 s, over the 10 s figure, reported and not gated. See "Time". |
 | 6 | Long run at scale 100 passes twice | Met | Both runs passed: 1,059.5 and 897.8 s real. Two more on the final tests passed: 1,004.3 and 917.6 s real. See "Soak". |
-| 7 | Every section-0 row fixed, decided or closed | Not met for two rows | Every row from B1 to B37 is closed but two. B7 and B13 wait on E7 and E5, which U3 left out. B29 was decided after PR 7 (U17). B9 is pinned by an example (`separatorLineNotBlank`). PR 7 raises eleven questions, none numbered. See "Section 0" and "Open questions from PR 7". |
+| 7 | Every section-0 row fixed, decided or closed | Met | Every row from B1 to B37 is closed. B29 (U17), B7 (U14) and B13 (U15) were decided after PR 7, on 2026-12-04, and settled with examples. E5 and E7, which U3 left out, are still not built. B9 is pinned by an example (`separatorLineNotBlank`). PR 7's eleven questions, none numbered, are still open. See "Section 0" and "Open questions from PR 7". |
 | 8 | Differential: 2,000 cases compared per mode, under 10% dropped, 0 disagreements outside the allow-list, no `__pycache__` | Met | 2,000 compared in each mode, 0 dropped, 0 disagreements outside the allow-list. See "Differential". |
 | 9 | Hygiene | Met | `swift build --build-tests` gives 0 warnings. Strict lint 0. The one `swiftlint:disable` is a fixture string in `GeneratedCodeTests`. No `.fixedSeed(` and no `unicodeScalar(in:` in any Swift file. |
 | 10 | Dogfood, observed | Observed | A scratch scan with swift-infer 1.160.0 on PATH and no `.swiftstats.yml`: 57 candidates `testedBy: handwritten`, P12.1's `deflate` and `inflate` among them. See "Dogfood". |
@@ -224,13 +224,13 @@ Every row of design v2's section 0, then the rows later PRs added. A commit subj
 | B4 | Fixed: "Collapse runs of stars in path globs". The direct matcher (B27) replaced the code; the examples stand | #16 |
 | B5 | Decided (U9, 2026-11-27). Fixed: "Split git diffs on line feeds so CRLF hunks survive" | #18; P14.1, P4.8 |
 | B6 | Decided (U9). Fixed: "Split history source lines on line feeds", then "End a history line at a lone carriage return" | PR 4 (#19); P4.8 |
-| B7 | Not reached. It needs E7, which U3 left out, so U14 was never asked | open |
+| B7 | Decided (U14, 2026-12-04) without E7: a share of some but not all is held one step off 0 and 100 in the value, so the JSON, the store and Markdown agree; limits still compare counts. Fixed: "Hold a share of some but not all off 0% and 100%" | after PR 7; examples in `MutationFiguresTests`, `CoverageRollupTests`, `CloneClassTests`, `HistoryMeasuresTests`, `RiskyUntestedTests` |
 | B8 | Decided (U10, 2026-11-25): Swift's reading. Fixed in the checker: "Give an ID-less diagnostic its continuation in the checker" | PR 2 (#17); P1.5 |
 | B9 | Pinned as Swift's `isWhitespace`, no decision needed, by `BuildOutputExampleTests.separatorLineNotBlank`: a line of U+001C to U+001F isn't blank, so an ID-less message takes it. Seen to fail with the blank test widened to those scalars. The generators draw them (`UnicodeGen.controls`). Allow-listed in the differential, 0 cases | PR 2 onward; the example in PR 7 |
 | B10 | Fixed: "End a diagnostic's message at an overlong timing line" (PR 1), then, decided with U10, "End a diagnostic's message at any line holding ms<TAB>" | #16, #17; P1.2 |
 | B11 | Fixed: "Drop a nested collision location from key forms" | #19; P4.7 |
 | B12 | Closed as not reproduced: a tree's keys are `String`s, so the two spellings are one key. `MutationMergeTests`' "a case-only rename keeps no old spelling alive…" carries a path spelled in another form; M1's generator spells one path both ways | design v2; #24 |
-| B13 | Not reached. It needs E5, which U3 left out, so U15 was never asked | open |
+| B13 | Decided (U15, 2026-12-04) without E5: a code span's fence is one backtick longer than the text's longest run. The table escape, a backslash before each pipe and nothing else, was already right under GFM and is now stated. Fixed: "Fence Markdown code spans by their longest backtick run" | after PR 7; examples in `MarkdownEscapingTests`, `MarkdownCodeSpanSitesTests` |
 | B14 | Decided (U11, 2026-11-25). MutantKey: "Refuse signs and leading zeros in a mutant key's numbers". Globs: "State that every glob match covers the paths under it", "Read globs in Characters in the checker" | #17, #18 |
 | B15 | Pinned with an example (`ByteAnchorTests`: a CR LF's LF is outside the file) | PR 5 (#22) |
 | B16 | Fixed in the checker: `ensure_ascii=True` | PR 7, tree p7-b16 |
@@ -245,7 +245,7 @@ Every row of design v2's section 0, then the rows later PRs added. A commit subj
 | B26 | Fixed: "Break FindingMapper's range ties by key or name" | #22; P6.2 |
 | B27 | Decided (2026-11-27). Fixed: "Match globs directly instead of through a regex" | #18; the agreement property |
 | B28 | Fixed: "Skip a cat-file header with a negative size" | #17 |
-| B29 | Pinned, then decided (U17, 2026-12-04): the drop is documented, not changed, and the examples in `PeripheryOutputTests+Scalars` expect it | #18 |
+| B29 | Pinned, then decided (U17, 2026-12-04): the drop is documented, not changed, and the examples in `PeripheryOutputTests+Scalars` expect it. Documented: "Document JSONSerialization's dropped leading U+FEFF" | #18; after PR 7 |
 | B30 | Fixed: "Read base-60 workers without Yams' overflow traps", "Read one SwiftLint setting without building the file". U22 later removed the base-60 reader | #18, #25 |
 | B31 | Pinned, then decided (U21, 2026-12-01). Fixed: "Refuse a configuration key that isn't text" | #18, #25; P11.3 |
 | B32 | Pinned, then decided (U21). Fixed: "Read configuration keys by their text, tags aside" | #18, #25 |
@@ -322,7 +322,7 @@ An observation, not a gate. In a scratch copy of the tree measured here, with no
 
 ## Left open
 
-- B7 and B13, if E7 or E5 is ever built (U14, U15).
+- Code spans in stored text: carry reasons and the "calls `…`" reason in `inferredVia` still use one backtick, so an escaped identifier breaks the span in Markdown. U15 covered the report writers only.
 - The inverted coverage function region.
 - Negative execution counts in coverage exports.
 - The kind-first contract.

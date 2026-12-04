@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.15 (2026-12-04). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.16 (2026-12-04). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1056,6 +1056,13 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.16 (2026-12-04, three decisions from the property-based tests)
+
+- **U17 (B29), §7.6a:** Foundation's `JSONSerialization` drops one leading U+FEFF from a JSON string. SwiftStats keeps the drop and documents it, for outskirts' output and for `-print-target-info`'s. Real output doesn't meet it.
+- **U14 (B7), §7.8, §7.9, §7.12, §7.13, §8 and §9:** a percentage of some but not all is held one step inside 0 and 100 in the value itself: at most 99.99 and at least 0.01, or 99.9 and 0.1 at the Clones section's one decimal. So the JSON, the store and Markdown agree. History's fix rate is held between 0.0001 and 0.9999. Limits still compare the counts exactly, and risky + untested orders by exact shares. SwiftMutator's own truncated whole percent keeps its formula. A stored report keeps the percentages it was written with.
+- **U15 (B13), §9:** Markdown is GitHub-flavoured. A code span's fence is one backtick longer than the longest run of backticks in its text, with a space inside each fence where CommonMark needs one, so a key holding an escaped identifier stays one span. A table cell escapes each pipe and nothing else, and GFM reads it back as written.
+- Each decision is settled by examples, not properties: E5 and E7 (U3) are still not built. `Docs/pbt-results.md`'s Section 0 gives the commit subjects.
 
 ### v0.2.15 (2026-12-04, property-based tests)
 
