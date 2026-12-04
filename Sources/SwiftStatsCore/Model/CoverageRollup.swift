@@ -9,7 +9,9 @@
 //  (a heuristic). The project's part also counts the unmapped entries and
 //  the coverage attached to types and files. Absent when the coverage
 //  collector didn't run, and from test modules and the `tests` part; lines
-//  and regions null for a scope no test bundle links, never 0 of 0.
+//  and regions null for a scope no test bundle links, never 0 of 0. A
+//  percentage keeps two decimal places, and some but not all reads
+//  between 0.01 and 99.99, never 0 or 100 (`SharePercent`).
 //
 
 /// Coverage counted over one production scope.
@@ -25,8 +27,9 @@ public struct CoverageRollup: Codable, Hashable, Sendable {
         public let covered: Int
         /// How many there are.
         public let total: Int
-        /// `covered` as a percentage of `total`, to two decimal places;
-        /// nil when there are none.
+        /// `covered` as a percentage of `total`, to two decimal places,
+        /// between 0.01 and 99.99 when some but not all ran; nil when
+        /// there are none.
         public let percent: Double?
 
         /// The share of `covered` in `total`.
@@ -37,12 +40,15 @@ public struct CoverageRollup: Codable, Hashable, Sendable {
         }
 
         /// `covered` as a percentage of `total`, rounded to two decimal
-        /// places; nil when `total` is 0: a share of nothing is not 0%.
+        /// places and held between 0.01 and 99.99 when some but not all
+        /// ran (`SharePercent`, design B7, decided U14); nil when `total`
+        /// is 0: a share of nothing is not 0%.
         static func percent(covered: Int, total: Int) -> Double? {
             guard total > 0 else {
                 return nil
             }
-            return (Double(covered) * wholePercent * hundredths / Double(total)).rounded() / hundredths
+            let rounded = (Double(covered) * wholePercent * hundredths / Double(total)).rounded() / hundredths
+            return SharePercent.held(rounded, part: covered, whole: total, steps: hundredths)
         }
     }
 

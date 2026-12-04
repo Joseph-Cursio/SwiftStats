@@ -37,6 +37,18 @@ struct HistoryMeasures {
         (value * roundingScale).rounded() / roundingScale
     }
 
+    /// `fixes` per one of `changes`, rounded to four decimal places and,
+    /// when some but not all changes were fixes, held between 0.0001 and
+    /// 0.9999, as a percentage of a count is (`SharePercent`); null when
+    /// there were no changes.
+    static func fixRate(_ fixes: Int, of changes: Int) -> Double? {
+        guard changes > 0 else {
+            return nil
+        }
+        let rate = rounded(Double(fixes) / Double(changes))
+        return SharePercent.held(rate, part: fixes, whole: changes, steps: roundingScale, outOf: 1)
+    }
+
     /// Every scan family's history, by file, line and id.
     func families() -> [FamilyHistory] {
         let allFamilies = chain.families.map { family, lineage in
@@ -101,7 +113,7 @@ struct HistoryMeasures {
             fixes: recentFixes.count,
             allFixes: fixes.count,
             fixScore: Self.rounded(score),
-            fixRate: counted.isEmpty ? nil : Self.rounded(Double(recentFixes.count) / Double(counted.count)),
+            fixRate: Self.fixRate(recentFixes.count, of: counted.count),
             reverts: counted.filter(\.isRevert).count,
             repeatedFixes: repeated,
             testChanges: counted.filter { fact in fact.testNames.isDisjoint(with: matchingTests) == false }.count,

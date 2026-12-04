@@ -28,7 +28,9 @@ public struct FamilyHistory: Codable, Hashable, Sendable {
     public let allFixes: Int?
     /// Fix commits weighted by age: each counts 0.5^(age / half-life).
     public let fixScore: Double?
-    /// Fixes per change in the window; null when it had no changes.
+    /// Fixes per change in the window, to four decimal places, held
+    /// between 0.0001 and 0.9999 when some but not all were fixes; null
+    /// when it had no changes.
     public let fixRate: Double?
     /// Revert commits in the window that touched it.
     public let reverts: Int?

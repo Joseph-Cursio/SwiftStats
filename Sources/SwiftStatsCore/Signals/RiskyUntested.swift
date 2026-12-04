@@ -12,7 +12,8 @@
 //  is the production functions, types and files outside generated files
 //  with coverage data; a function, type or file holding an untested marker
 //  is listed, scored by its untested markers, then ordered by region
-//  coverage, lowest first. The signal isn't ranked.
+//  coverage, lowest first, compared as exact shares, with no region data
+//  last. The signal isn't ranked.
 //
 
 /// The risky + untested signal.
@@ -106,15 +107,23 @@ enum RiskyUntested {
             coverage: coverage
         )
         let score = Double(untested.count)
-        let regions = coverage.regions.flatMap { CoverageRollup.Share.percent(covered: $0.covered, total: $0.total) }
-        let order = SignalSortKey([
-            .number(-score),
-            .number(regions ?? .infinity),
+        let order = SignalSortKey([.number(-score)] + regionOrder(coverage.regions) + [
             .text(subject.name),
             .text(file),
             .number(Double(line))
         ])
         return SignalScore(draft, score: score, sortKey: order)
+    }
+
+    /// The sort fields of a subject's region coverage, lowest first: the
+    /// exact share, compared by cross-multiplying, so shares that round
+    /// alike (1 of 200,001 and 1 of 10,001 both read 0.01%) still order.
+    /// A subject with no region data comes last.
+    static func regionOrder(_ regions: CoverageTally?) -> [SignalSortKey.Field] {
+        guard let regions, regions.total > 0 else {
+            return [.number(1), .fraction(0, of: 1)]
+        }
+        return [.number(0), .fraction(regions.covered, of: regions.total)]
     }
 
     /// The rule's count of the findings left out, by rule.

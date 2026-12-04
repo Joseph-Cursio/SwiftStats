@@ -6,10 +6,13 @@
 //  "Verdicts", §4). SwiftMutator's formula multiplies before it divides
 //  (`mutationScoring.swift:18-21`), so a share that is a whole percent
 //  comes out whole: 29 of 100 is 29, where 29 ÷ 100 × 100 truncates to
-//  28. The percentage keeps two decimal places, as coverage's do; the
-//  whole percent SwiftMutator's reports print is the truncated quotient
-//  of the integers. Null when nothing was scored, or when the results are
-//  incomplete above the records, never 0.
+//  28. The percentage keeps two decimal places, as coverage's do, and a
+//  score of some but not all reads between 0.01 and 99.99, never 0 or 100
+//  (`SharePercent`, design B7, decided U14). The whole percent
+//  SwiftMutator's reports print is the truncated quotient of the
+//  integers, SwiftMutator's own formula, so it is not held: 19,999 of
+//  20,000 prints 99, and 1 of 200,001 prints 0. Null when nothing was
+//  scored, or when the results are incomplete above the records, never 0.
 //
 
 /// Killed of scored, with the percentage.
@@ -24,8 +27,9 @@ public struct MutationScore: Codable, Hashable, Sendable {
     /// Mutants scored: what the score is out of.
     public let scored: Int
     /// `killed` as a percentage of `scored`, multiplied first, to two
-    /// decimal places; nil when nothing was scored, or left out because
-    /// the results are incomplete.
+    /// decimal places, between 0.01 and 99.99 when some but not all were
+    /// killed; nil when nothing was scored, or left out because the
+    /// results are incomplete.
     public let percent: Double?
 
     /// The whole percent SwiftMutator's reports print: `killed × 100 ÷
@@ -49,14 +53,16 @@ public struct MutationScore: Codable, Hashable, Sendable {
     }
 
     /// `killed` as a percentage of `scored`, multiplied before dividing and
-    /// rounded to two decimal places; nil when `scored` is 0: a score of
+    /// rounded to two decimal places, held between 0.01 and 99.99 when
+    /// some but not all were killed; nil when `scored` is 0: a score of
     /// nothing is not 0%.
     static func percent(killed: Int, scored: Int) -> Double? {
         guard scored > 0 else {
             return nil
         }
         let hundredthsOfPercent = Double(killed * wholePercent * hundredths) / Double(scored)
-        return hundredthsOfPercent.rounded() / Double(hundredths)
+        let rounded = hundredthsOfPercent.rounded() / Double(hundredths)
+        return SharePercent.held(rounded, part: killed, whole: scored, steps: Double(hundredths))
     }
 
     /// The score with its counts and no percentage: how a roll-up gives a

@@ -96,6 +96,21 @@ struct HistoryMeasuresTests {
         #expect(CommitClassifier.ignoreRevs(in: "# sweeps\nABCDEF1234 # format\n\nnot-a-hash\n") == ["abcdef1234"])
     }
 
+    @Test("the fix rate keeps four places, and some but not all fixes never read 0 or 1")
+    func fixRateHeld() {
+        #expect(HistoryMeasures.fixRate(1, of: 20_001) == 0.0001)
+        #expect(HistoryMeasures.fixRate(20_000, of: 20_001) == 0.9999)
+        #expect(HistoryMeasures.fixRate(1, of: 200_001) == 0.0001)
+        #expect(HistoryMeasures.fixRate(199_999, of: 200_000) == 0.9999)
+        #expect(HistoryMeasures.fixRate(7, of: 7) == 1)
+        #expect(HistoryMeasures.fixRate(0, of: 7) == 0)
+        #expect(HistoryMeasures.fixRate(0, of: 0) == nil)
+        // Ordinary rates are unchanged.
+        #expect(HistoryMeasures.fixRate(1, of: 3) == 0.3333)
+        #expect(HistoryMeasures.fixRate(29, of: 100) == 0.29)
+        #expect(HistoryMeasures.fixRate(9_998, of: 10_000) == 0.9998)
+    }
+
     @Test("the Jaccard similarity of two sorted lists")
     func jaccard() {
         #expect(HistoryMatcher.jaccard([1, 2, 3], [2, 3, 4]) == 0.5)

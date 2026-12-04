@@ -5,8 +5,9 @@
 //  The report's Clones section (PRD §7.12): SwiftCloneDetector's merged
 //  classes in the production files, counted by kind, never one line per
 //  class, with the share of stripped lines a copy covers and the tool's
-//  own duplicated-line counts as a hint. When the tool didn't run, the
-//  section says why.
+//  own duplicated-line counts as a hint. The share keeps one decimal
+//  place, and some but not all reads between 0.1% and 99.9%
+//  (`SharePercent`). When the tool didn't run, the section says why.
 //
 
 import Foundation
@@ -15,6 +16,8 @@ import Foundation
 enum MarkdownClones {
     /// Percent in a whole.
     private static let percent = 100.0
+    /// The share keeps this many tenths: one decimal place.
+    private static let tenths = 10.0
 
     /// The section's lines after its heading.
     static func render(_ scan: ScanReport) -> [String] {
@@ -33,7 +36,7 @@ enum MarkdownClones {
         let read = scan.files.filter { modules.contains($0.module) && $0.generated == false }
         let lines = read.map(\.strippedLines).reduce(0, +)
         let share = lines > 0
-            ? String(format: "%.1f%%", Double(counts.clonedLines) * percent / Double(lines))
+            ? String(format: "%.1f%%", clonedShare(counts.clonedLines, of: lines))
             : "—"
         let copies = clones.classes.map(\.instances.count).reduce(0, +)
         let tool = clones.toolDuplicatedLines
@@ -56,6 +59,13 @@ enum MarkdownClones {
                 + "nested classes counted again): subtree \(tool.subtree), type1 \(tool.type1), "
                 + "sequence \(tool.sequence), near-miss \(tool.nearMiss)."
         ]
+    }
+
+    /// `cloned` as a percentage of `lines` (above 0), held between 0.1
+    /// and 99.9 when some but not all are cloned, so `%.1f` never prints
+    /// 0.0 or 100.0 for them; it rounds as before otherwise.
+    static func clonedShare(_ cloned: Int, of lines: Int) -> Double {
+        SharePercent.held(Double(cloned) * percent / Double(lines), part: cloned, whole: lines, steps: tenths)
     }
 
     /// `count` with the noun in the singular for one.
