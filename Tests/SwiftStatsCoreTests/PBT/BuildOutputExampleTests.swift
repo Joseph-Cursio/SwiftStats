@@ -6,9 +6,10 @@ import Testing
 /// three per property, moved out of `BuildOutputPBT` so each keeps running
 /// outside the property suites: P1.1's entries as read under the root,
 /// outside it and on the package's file; P1.5's diagnostics printed twice
-/// in one file, a case its random runs leave to an example; and P1.6's
-/// byte order mark kept first, the only test that shows the reader's
-/// guard. Each calls its property's shared check.
+/// in one file, a case its random runs leave to an example, and a line
+/// of the information separators, which isn't blank (design B9); and
+/// P1.6's byte order mark kept first, the only test that shows the
+/// reader's guard. Each calls its property's shared check.
 @Suite("Build output reader: more examples")
 struct BuildOutputExampleTests {
     @Test("""
@@ -65,6 +66,43 @@ struct BuildOutputExampleTests {
 
         #expect(BuildOutputPBT.checkDiagnostics(sample, read: read))
         #expect(read.diagnostics.map(\.identifier) == ["pound_warning", "no_throw_in_try", "bridged_warning"])
+    }
+
+    /// Design B9, pinned behaviour with no decision: a blank line's white
+    /// space is Swift's `isWhitespace`, which leaves U+001C to U+001F out,
+    /// though Python's `str.strip()` counts them. The checker follows
+    /// Swift, and the differential's B9 entry explains only a checker
+    /// that drifts back. So a message with no ID takes a line of the four
+    /// and the ID after it, while a line of U+00A0 and U+3000, white space
+    /// to Swift, ends a message, leaving the ID after it unread.
+    @Test("""
+        a line of U+001C to U+001F isn't blank, so a message with no ID takes it and the ID after it; a line of \
+        other white space ends one (B9)
+        """)
+    func separatorLineNotBlank() {
+        let separators = "\u{1C}\u{1D}\u{1E}\u{1F}"
+        let place = BuildOutputInterpreterTests.place
+        let identified = SuffixedText(body: "x", identifier: .valid("bridged_warning"), group: .absent)
+        let taken = [
+            BuildOutputInterpreterTests.header(SuffixedText("open"), location: .file(place), severity: .warning),
+            BuildOutputInterpreterTests.plain(SuffixedText(separators)),
+            BuildOutputInterpreterTests.plain(identified)
+        ]
+        let ended = [
+            BuildOutputInterpreterTests.header(SuffixedText("shut"), location: .file(place), severity: .error),
+            BuildLineDraft(.blank, text: "\u{A0}\u{3000}", traits: []),
+            BuildOutputInterpreterTests.plain(identified)
+        ]
+        let sample = GeneratedBuildOutput(
+            rules: .decided,
+            stderr: BuildOutputInterpreterTests.file([taken, ended]),
+            log: BuildOutputInterpreterTests.file([])
+        )
+        let read = BuildOutputReader.read(stderr: sample.stderr, log: sample.log)
+
+        #expect(BuildOutputPBT.checkDiagnostics(sample, read: read))
+        #expect(read.diagnostics.map(\.message) == ["open\n\(separators)\nx", "shut"])
+        #expect(read.diagnostics.map(\.identifier) == ["bridged_warning", nil])
     }
 
     /// The generator's byte order marks start only lines whose reading
