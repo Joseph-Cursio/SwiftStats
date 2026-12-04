@@ -22,33 +22,6 @@ struct MutationGapsTests {
             + "results of \(sides); scores still are"
     }
 
-    /// `report` as a merge's results whose changed file `path` is
-    /// unresolved: its rows dropped, the results incomplete.
-    private static func unresolving(_ path: String, in report: MutationReport) -> MutationReport {
-        MutationReport(
-            collectedAt: report.collectedAt,
-            complete: false,
-            listsNotCovered: report.listsNotCovered,
-            mode: .since,
-            base: MutationSource(commit: "c0", collectedAt: report.collectedAt),
-            files: report.files.map { file in
-                guard file.path == path else {
-                    return file
-                }
-                return MutationFile(
-                    path: file.path,
-                    sha256: file.sha256,
-                    disposition: .unresolved,
-                    changedTest: false,
-                    run: nil
-                )
-            },
-            runs: report.runs,
-            suspectTests: report.suspectTests,
-            mutants: report.mutants.filter { $0.path != path }
-        )
-    }
-
     @Test("""
         a merge leaving a changed file unlisted gives no better not-covered count, nor any other mutation count \
         above records, but a warning saying why; its score still compares; and the trend of a count has no value \
@@ -93,7 +66,7 @@ struct MutationGapsTests {
         let dropped = try #require(report.files.first { file in
             file.path != helperFile && report.mutants.contains { $0.path == file.path && $0.verdict == .survived }
         })
-        let incomplete = Self.unresolving(dropped.path, in: report)
+        let incomplete = MutationSnapshots.unresolving(dropped.path, in: report)
         let old = MutationSnapshots.replacing(
             full,
             git: SnapshotHarness.git(commit: "c1"),
