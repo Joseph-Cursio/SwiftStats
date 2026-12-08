@@ -5,13 +5,15 @@
 //  Turns SwiftPM's description of a package into the Swift files each target
 //  compiles, with paths relative to the package root. SwiftPM has already
 //  chosen the files; this only keeps the Swift ones, joins paths cleanly and
-//  orders everything deterministically.
+//  orders everything deterministically, by NFC bytes (`NFC`, decided
+//  2026-12-08), so a name that begins another comes first however each is
+//  spelled.
 //
 
 /// Maps described targets to scanned targets.
 public enum TargetResolver {
     /// One summary per target with Swift sources, sorted by name, each with
-    /// its files sorted.
+    /// its files and dependencies sorted, every text by its NFC bytes.
     public static func resolve(_ package: DescribedPackage) -> [TargetSummary] {
         package.targets
             .compactMap { target -> TargetSummary? in
@@ -19,7 +21,7 @@ public enum TargetResolver {
                 let files = target.sources
                     .filter { $0.hasSuffix(".swift") }
                     .map { normalised(directory.isEmpty ? $0 : directory + "/" + $0) }
-                    .sorted()
+                    .sorted(by: NFC.precedes)
                 guard files.isEmpty == false else {
                     return nil
                 }
@@ -29,10 +31,10 @@ public enum TargetResolver {
                     isTest: target.type == "test",
                     path: directory,
                     files: files,
-                    dependencies: target.targetDependencies.sorted()
+                    dependencies: target.targetDependencies.sorted(by: NFC.precedes)
                 )
             }
-            .sorted { $0.name < $1.name }
+            .sorted { NFC.precedes($0.name, $1.name) }
     }
 
     /// `path` with `.` and empty segments removed and `..` applied, so the
