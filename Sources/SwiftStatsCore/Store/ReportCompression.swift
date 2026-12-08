@@ -36,13 +36,14 @@ enum ReportCompression {
     /// `data` inflated, which must come to `length` bytes. Throws
     /// `StoreError.corruptReport` for any decode failure: bytes the
     /// decoder refuses as raw DEFLATE, or a length other than `length`.
-    /// Junk after the stream's final block is ignored.
+    /// Junk after the stream's final block is ignored. `data` may be a
+    /// slice of a larger `Data`: it's read from its `startIndex`.
     static func inflate(_ data: Data, length: Int) throws -> Data {
-        var offset = 0
+        var offset = data.startIndex
         var output = Data()
         do {
             let filter = try InputFilter(.decompress, using: .zlib) { (wanted: Int) -> Data? in
-                let end = min(offset + wanted, data.count)
+                let end = min(offset + wanted, data.endIndex)
                 defer { offset = end }
                 return data.subdata(in: offset..<end)
             }

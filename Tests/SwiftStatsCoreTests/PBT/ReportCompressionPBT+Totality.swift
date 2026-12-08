@@ -120,10 +120,8 @@ extension ReportCompressionPBT {
     /// a stream is ignored, so returning is no sign the bytes were a
     /// stored report; drawn bytes hold at most 64 and reports at most 512
     /// (assumed); the bytes are indexed from 0, as the store's rows give
-    /// them (assumed bound: `inflate` traps on a `Data` slice whose
-    /// `startIndex` isn't 0, since its input closure counts from 0, a
-    /// latent defect awaiting a decision that no caller meets today). A
-    /// trap or a hang fails the test whole.
+    /// them, and a slice whose `startIndex` isn't 0 is left to the round
+    /// trip's example. A trap or a hang fails the test whole.
     /// Oracle: postconditions; planted defects (in a scratch copy): the
     /// length compared with `>=` and with `<=`, the length check dropped,
     /// a negative length let through it, length 0 let through it ("length

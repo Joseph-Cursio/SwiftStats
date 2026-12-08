@@ -167,7 +167,9 @@ struct ReportCompressionPBT {
     /// uncompressed length recorded "to check against"); `inflate`'s doc
     /// comment ("which must come to `length` bytes") and its page loop.
     /// Why it might not: reports hold at most four pages (assumed), noise
-    /// or a short pattern repeated; the format is judged by Compression's
+    /// or a short pattern repeated; the deflated bytes are indexed from 0,
+    /// as the store's rows give them, and a slice whose `startIndex` isn't
+    /// 0 is left to an example; the format is judged by Compression's
     /// one-shot decoder, the same library, not an independent DEFLATE
     /// reader; the refusal's type is today's code, not a documented rule.
     /// Oracle: round trip, the one-shot decoder for the format, and the
@@ -270,6 +272,23 @@ struct ReportCompressionPBT {
 
         #expect(Self.checkRoundTrip(input, data: data, deflated: deflated, back: back, misread: misread))
         #expect([2 * CompressionGen.page, CompressionGen.page].contains(input.wrongLength))
+    }
+
+    @Test(
+        "noise past a page reads back from a slice of larger data, its startIndex not 0, and refuses a byte more"
+    )
+    func sliceReadsBack() throws {
+        let input = CompressionCase(size: CompressionGen.page + 1, content: .noise(seed: 5), shift: .more(1))
+        let data = input.data
+        let deflated = Coded { try ReportCompression.deflate(data) }
+        let whole = Data([0xFF, 0xFF]) + (try deflated.get()) + Data([0xFF])
+        let bytes = whole.dropFirst(2).dropLast()
+        let back = Coded { try ReportCompression.inflate(bytes, length: data.count) }
+        let misread = Coded { try ReportCompression.inflate(bytes, length: input.wrongLength) }
+
+        #expect(Self.checkRoundTrip(input, data: data, deflated: deflated, back: back, misread: misread))
+        #expect(bytes.startIndex == 2)
+        #expect(bytes.count > CompressionGen.page)
     }
 
     @Test("planted defects' outputs fail the round trip's laws")

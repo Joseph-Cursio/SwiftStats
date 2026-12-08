@@ -161,8 +161,8 @@ struct CompressionReadCase: Sendable, CustomTestStringConvertible {
 
     /// The bytes to inflate, given `deflated`, the report's deflated
     /// bytes: the drawn bytes, or `deflated` damaged. Either is a `Data`
-    /// indexed from 0, never a slice (see the totality property's assumed
-    /// bound).
+    /// indexed from 0, never a slice, as the store's rows give them; the
+    /// round trip's `sliceReadsBack` example covers a slice.
     func bytes(deflated: Data) -> Data {
         switch source {
         case .bytes(let bytes):
