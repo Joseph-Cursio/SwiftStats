@@ -862,7 +862,7 @@ def innermost(items, name):
     """Of items holding a position, the one starting last, then ending first, then first by name
     in NFC by its bytes (the scan's `NFC.precedes`)."""
     return min(items, key=lambda r: ((-r["range"]["start"]["line"], -r["range"]["start"]["column"]),
-                                     position(r["range"]["end"]), nfc(r[name]).encode("utf-8")))
+                                     position(r["range"]["end"]), nfc_bytes(r[name])))
 
 
 class Placement:

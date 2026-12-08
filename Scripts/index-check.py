@@ -3032,12 +3032,12 @@ class BuildPackage:
         def innermost_type(candidates):
             chosen = min(candidates,
                          key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
-                                        nfc_text(r["name"]).encode("utf-8")))
+                                        nfc_bytes(r["name"])))
             return "type", self.type_owner(chosen)
 
         if holding:
             record = min(holding, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
-                                                 nfc_text(r["key"]).encode("utf-8")))
+                                                 nfc_bytes(r["key"])))
             start, end = range_of(record)
             local = [t for t in types if t.get("isLocal") and start <= range_of(t)[0] and range_of(t)[1] <= end]
             if local:
