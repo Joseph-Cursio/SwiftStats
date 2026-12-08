@@ -12,7 +12,8 @@
 //  the unused production declarations themselves (at most 50; the JSON
 //  lists all) and outskirts' known limits. When outskirts didn't run, the
 //  section says why, and when that status was carried from an earlier scan
-//  of the same tree, from when.
+//  of the same tree, from when. Modules and other hints are listed by
+//  name, in NFC by its bytes.
 //
 
 /// Renders the Dead code section.
@@ -114,7 +115,7 @@ enum MarkdownDeadCode {
             guard counts.isEmpty == false else {
                 return nil
             }
-            let named = counts.keys.sorted().map { "\(counts[$0]?.count ?? 0) \($0)" }
+            let named = counts.keys.sorted(by: NFC.precedes).map { "\(counts[$0]?.count ?? 0) \($0)" }
             return "\(run.rawValue) run " + named.joined(separator: ", ")
         }
         return "Other hints: " + parts.joined(separator: "; ") + "."
@@ -124,7 +125,8 @@ enum MarkdownDeadCode {
     /// and each production module.
     private static func ratios(_ scan: ScanReport) -> [String] {
         let project = scan.rollups.filter { $0.scope == .project && $0.deadCode != nil }
-        let modules = scan.rollups.filter { $0.scope == .module && $0.deadCode != nil }.sorted { $0.name < $1.name }
+        let modules = scan.rollups.filter { $0.scope == .module && $0.deadCode != nil }
+            .sorted { NFC.precedes($0.name, $1.name) }
         var table = MarkdownTable(header: [
             "", "Dead with tests as roots", "Production-dead", "Dead lines", "Test / production",
             "Test / (production − dead)", "Unused declarations without a line count"

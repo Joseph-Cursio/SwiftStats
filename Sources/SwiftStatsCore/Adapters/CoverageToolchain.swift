@@ -109,7 +109,7 @@ struct CoverageToolchain: Sendable {
         let output = try command.run(xcrun, ["--find", name], display: display)
         let path = SwiftToolchain.firstLine(of: String(bytes: output.output, encoding: .utf8) ?? "")
         guard path.isEmpty == false else {
-            throw CoverageFailure(description: "`\(display)` printed no path")
+            throw CoverageFailure(description: MarkdownCode.span(display) + " printed no path")
         }
         return URL(fileURLWithPath: path)
     }

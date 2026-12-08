@@ -10,9 +10,14 @@
 //  spaces, since CommonMark strips one space from each side of such a
 //  span. Runs and ends are read by Unicode scalar, as CommonMark reads
 //  characters, so a backtick followed by a combining mark still counts.
-//  Empty text can't be a code span; it prints as two backticks. The text
-//  has no line endings: keys, names, paths and USRs hold none, and
-//  CommonMark reads a line ending in a span as a space.
+//  Empty text can't be a code span; it prints as two backticks. Stored
+//  text that reaches the reports is fenced here too: an inferred tier's
+//  "calls" reason fences the callee's signature, and a collector's failure
+//  or skip reason the command, display or executable it quotes. The text
+//  should have no line endings, since CommonMark reads one in a span as a
+//  space: keys, names, paths, USRs and signatures hold none, and a
+//  command holds one only if a path or argument in it does (a `--skip`
+//  regex can).
 //
 
 /// Writes code spans.

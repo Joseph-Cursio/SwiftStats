@@ -12,7 +12,9 @@
 //  and one on a generic parameter or associated type is unresolved); run
 //  by `@PropertyLawSuite` on a primary declaration, which reads its
 //  inheritance clause exactly as written; waived by a running
-//  floating-point check; otherwise not run.
+//  floating-point check; otherwise not run. Files, pairs (by type, then
+//  protocol) and ambiguous names are sorted in NFC by their bytes
+//  (decided 2026-12-08).
 //
 
 /// Detects law checks per production conformance.
@@ -34,7 +36,7 @@ enum LawCheckCollector {
     /// `kitDependency` is left false: the scan sets it from the package's
     /// dependencies.
     static func detect(_ unsorted: [LawFileFacts], generatedFiles: Set<String>) -> LawReport {
-        let files = unsorted.sorted { $0.file < $1.file }
+        let files = unsorted.sorted { NFC.precedes($0.file, $1.file) }
         let resolver = LawTypeResolver(files)
         let protocolNames = files.flatMap { file in
             file.declarations.filter { $0.kind == .protocolType }.map { declaration in
@@ -58,12 +60,20 @@ enum LawCheckCollector {
             }
         }
         return LawReport(
-            checks: checks.sorted { ($0.type, $0.protocolName) < ($1.type, $1.protocolName) },
+            checks: checks.sorted(by: pairOrder),
             unresolvedCalls: coverage.unresolvedCalls,
-            ambiguousNames: coverage.ambiguousNames.sorted(),
+            ambiguousNames: coverage.ambiguousNames.sorted(by: NFC.precedes),
             testOnlyConformances: testOnly,
             kitDependency: false
         )
+    }
+
+    /// Pairs by type, then protocol, each in NFC by its bytes.
+    private static func pairOrder(_ lhs: LawCheck, _ rhs: LawCheck) -> Bool {
+        if lhs.type != rhs.type {
+            return NFC.precedes(lhs.type, rhs.type)
+        }
+        return NFC.precedes(lhs.protocolName, rhs.protocolName)
     }
 
     /// The production subjects, with their primaries and production

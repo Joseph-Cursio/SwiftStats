@@ -53,7 +53,7 @@ struct StrictBodyInference {
     /// Reasons kept per function.
     static let viaLimit = 3
 
-    /// The files, in `String <` order of their paths.
+    /// The files, by path in NFC, by its bytes (`EffectCollector.universe`).
     let trees: [SourceFileSyntax]
     /// Each file's imports, parallel to `trees`.
     let imports: [Set<String>]
@@ -92,6 +92,13 @@ struct StrictBodyInference {
             current = node.parent
         }
         return nil
+    }
+
+    /// The first `viaLimit` of `reasons`, each named once, in NFC by their
+    /// bytes (`NFC.precedes`, decided 2026-12-08). `Set` reads NFC as
+    /// `String ==` does, so two spellings of one reason are one.
+    static func firstReasons(_ reasons: [String]) -> [String] {
+        Array(Set(reasons).sorted(by: NFC.precedes).prefix(viaLimit))
     }
 
     /// Whether `call` is made through a receiver other than `self`, `Self`
@@ -167,7 +174,10 @@ struct StrictBodyInference {
     }
 
     /// Up to `viaLimit` sorted, unique reasons among `calls` resolved at
-    /// `tier`'s rank.
+    /// `tier`'s rank (`firstReasons`). A callee's signature is one code
+    /// span (U15): an escaped name such as `` `default`() `` keeps its
+    /// backticks inside the fence, and any other signature keeps its
+    /// single backticks.
     func via(for tier: Effect, calls: [ResolvedCall]) -> [String] {
         let reasons = calls.filter { $0.inference.effect.rank == tier.rank }.map { resolved -> String in
             switch resolved.resolution {
@@ -176,10 +186,10 @@ struct StrictBodyInference {
                     ?? "a heuristic"
 
             case .callee(let signature):
-                return "calls `\(signature.description)`"
+                return "calls " + MarkdownCode.span(signature.description)
             }
         }
-        return Array(Set(reasons).sorted().prefix(Self.viaLimit))
+        return Self.firstReasons(reasons)
     }
 
     /// One pass: every inferable declaration's result, with calls resolved

@@ -52,13 +52,16 @@ struct HeldIndex {
             range = record.range
         }
 
-        /// Types by file, then name, then start and end, then module.
+        /// Types by file, then name, then start and end, then module, texts
+        /// in NFC by their bytes (`NFC.precedes`). `!=` on a `String` reads
+        /// its NFC, as the synthesized `==` does, so no two types are both
+        /// `==` and ordered.
         static func < (lhs: Self, rhs: Self) -> Bool {
             if lhs.file != rhs.file {
-                return lhs.file < rhs.file
+                return NFC.precedes(lhs.file, rhs.file)
             }
             if lhs.name != rhs.name {
-                return lhs.name < rhs.name
+                return NFC.precedes(lhs.name, rhs.name)
             }
             if lhs.range.start != rhs.range.start {
                 return lhs.range.start < rhs.range.start
@@ -66,7 +69,7 @@ struct HeldIndex {
             if lhs.range.end != rhs.range.end {
                 return lhs.range.end < rhs.range.end
             }
-            return lhs.module < rhs.module
+            return NFC.precedes(lhs.module, rhs.module)
         }
     }
 

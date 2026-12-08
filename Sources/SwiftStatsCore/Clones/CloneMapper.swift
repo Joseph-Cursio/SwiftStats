@@ -5,10 +5,13 @@
 //  Attaches SwiftCloneDetector's merged classes to the scan's function
 //  records (PRD §7.12). Each copy's exclusive end column becomes
 //  inclusive, so a whole-function copy has exactly its record's range.
-//  `containing` is the innermost record holding the copy; `wholes` are
-//  the records it covers whole. Copies are sorted by position; classes
-//  are numbered by their first copy, then pass, then mass, largest first,
-//  so the numbering doesn't depend on the order the tool reported them in.
+//  `containing` is the innermost record holding the copy (the latest
+//  start, then the earliest end, then the key, in NFC by its bytes, as
+//  `PositionPlacement` breaks the tie); `wholes` are the records it
+//  covers whole. Copies are sorted by position, paths compared in NFC by
+//  their bytes (decided 2026-12-08); classes are numbered by their first
+//  copy, then pass, then mass, largest first, so the numbering doesn't
+//  depend on the order the tool reported them in.
 //
 
 import SwiftSyntax
@@ -66,10 +69,10 @@ struct CloneMapper {
         (value * similarityScale).rounded() / similarityScale
     }
 
-    /// Copies by file, then start, then end.
+    /// Copies by file, in NFC by its bytes, then start, then end.
     private static func instanceOrder(_ lhs: CloneInstance, _ rhs: CloneInstance) -> Bool {
         if lhs.file != rhs.file {
-            return lhs.file < rhs.file
+            return NFC.precedes(lhs.file, rhs.file)
         }
         if lhs.range.start != rhs.range.start {
             return lhs.range.start < rhs.range.start
@@ -153,7 +156,7 @@ struct CloneMapper {
             if lhs.range.end != rhs.range.end {
                 return lhs.range.end < rhs.range.end
             }
-            return lhs.key < rhs.key
+            return NFC.precedes(lhs.key, rhs.key)
         }
         let wholes = records.filter { range.start <= $0.range.start && $0.range.end <= range.end }.map(\.key)
         return CloneInstance(

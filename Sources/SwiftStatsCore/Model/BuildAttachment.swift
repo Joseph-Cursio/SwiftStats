@@ -29,4 +29,14 @@ public struct BuildAttachment: Codable, Hashable, Sendable {
         self.milliseconds = milliseconds
         self.slowestExpression = slowestExpression
     }
+
+    /// Attachments by what they attach to, then owner in NFC by its bytes
+    /// (decided 2026-12-08): the order a build report lists them in, as
+    /// the timing mapper writes them and their rows read them back.
+    static func order(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.attachedTo != rhs.attachedTo {
+            return lhs.attachedTo.rawValue < rhs.attachedTo.rawValue
+        }
+        return NFC.precedes(lhs.owner, rhs.owner)
+    }
 }

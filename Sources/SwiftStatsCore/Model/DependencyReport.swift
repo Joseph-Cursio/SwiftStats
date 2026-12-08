@@ -8,7 +8,8 @@
 
 /// Direct dependencies, pins and the resolved graph.
 public struct DependencyReport: Codable, Hashable, Sendable {
-    /// What `Package.swift` declares, sorted by identity.
+    /// What `Package.swift` declares, sorted by identity in NFC by its
+    /// bytes (decided 2026-12-08).
     public let direct: [DescribedDependency]
     /// `Package.resolved`'s pins; nil when the package has none.
     public let lockfile: Lockfile?

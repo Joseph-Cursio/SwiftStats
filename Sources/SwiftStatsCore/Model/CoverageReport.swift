@@ -7,7 +7,9 @@
 //  attached to types and files, the entries no record takes, the files
 //  left out by design, the test bundles and how the tests went, saturated
 //  counts, and each kept file's line data. Absent when the collector
-//  didn't run.
+//  didn't run. Records, attachments, unmapped entries, saturated places
+//  and files are listed with keys, owners, paths and names compared in
+//  NFC by their bytes (decided 2026-12-08).
 //
 
 /// The coverage of one scan, mapped to records.

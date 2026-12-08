@@ -9,10 +9,10 @@
 
 /// Builds the roll-ups of a scan.
 enum RollupBuilder {
-    /// One roll-up per module, by name, then `production` and `tests` for
+    /// One roll-up per module, by name (NFC bytes), then `production` and `tests` for
     /// the project when the package has modules of that kind.
     static func rollups(targets: [TargetSummary], input: RollupInput) -> [Rollup] {
-        let scopes = targets.sorted { $0.name < $1.name }
+        let scopes = targets.sorted { NFC.precedes($0.name, $1.name) }
             .map { (RollupScope.module, $0.name, Set([$0.name]), $0.isTest) }
             + [("production", false), ("tests", true)].compactMap { name, isTest in
                 let modules = Set(targets.filter { $0.isTest == isTest }.map(\.name))

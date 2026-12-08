@@ -37,7 +37,8 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
     public let history: HistoryOptions
     /// The ranked signals' membership thresholds (PRD §8).
     public let signals: SignalThresholds
-    /// Keys present in the file that no collector reads yet, sorted.
+    /// Keys present in the file that no collector reads yet, sorted in
+    /// NFC by their bytes.
     public let unusedKeys: [String]
     /// The file the configuration came from, as warnings name it; nil for the default.
     public let source: String?
@@ -145,7 +146,7 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
             store: try storePath(Self.value("store", in: mapping), path: path),
             history: try historyOptions(Self.value("history", in: mapping), path: path),
             signals: try signalThresholds(Self.value("signals", in: mapping), path: path),
-            unusedKeys: (Set(keys).intersection(laterKeys).union(unusedCollectorKeys)).sorted(),
+            unusedKeys: (Set(keys).intersection(laterKeys).union(unusedCollectorKeys)).sorted(by: NFC.precedes),
             source: source
         )
     }

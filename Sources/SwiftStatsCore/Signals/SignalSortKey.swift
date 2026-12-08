@@ -5,6 +5,9 @@
 //  The order a signal lists its items in: fields compared in turn, the
 //  first that differs deciding. Most signals list by score, highest first,
 //  then by subject, file and line; a signal with its own order states it.
+//  Text compares in NFC by its bytes (`NFC.precedes`, decided 2026-12-08):
+//  where `String <` was consistent the order is the same, and a subject or
+//  file whose NFC begins another's comes first however each is spelled.
 //  A share (M6's function scores and line coverage) is compared by
 //  cross-multiplying its integers, so equal shares tie exactly and the
 //  order never rests on a rounded quotient.
@@ -19,7 +22,9 @@ struct SignalSortKey: Comparable, Hashable, Sendable {
         /// A share, `part` of `whole` with `whole` above 0, lowest first,
         /// kept in lowest terms so equal shares are equal fields.
         case share(part: Int, whole: Int)
-        /// Text, in `String`'s order.
+        /// Text, in NFC by its bytes (`NFC.precedes`). The synthesized
+        /// `==` reads a `String`'s NFC too, so no two fields are both `==`
+        /// and ordered.
         case text(String)
 
         /// The name of a field's case, ordering fields of different cases
@@ -47,8 +52,8 @@ struct SignalSortKey: Comparable, Hashable, Sendable {
             return .share(part: part / divisor, whole: whole / divisor)
         }
 
-        /// Whether `lhs` sorts before `rhs`: numbers and text as such,
-        /// shares by cross-multiplying, else by case.
+        /// Whether `lhs` sorts before `rhs`: numbers as such, text in NFC
+        /// by its bytes, shares by cross-multiplying, else by case.
         static func < (lhs: Self, rhs: Self) -> Bool {
             switch (lhs, rhs) {
             case let (.number(left), .number(right)):
@@ -58,7 +63,7 @@ struct SignalSortKey: Comparable, Hashable, Sendable {
                 leftPart * rightWhole < rightPart * leftWhole
 
             case let (.text(left), .text(right)):
-                left < right
+                NFC.precedes(left, right)
 
             default:
                 lhs.kind < rhs.kind

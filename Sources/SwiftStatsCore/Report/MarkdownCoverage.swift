@@ -9,7 +9,7 @@
 //  public functions by how their tests are linked (a heuristic), the
 //  saturated counts, the files left out by design, and the first unmapped
 //  entries (all are in the JSON). When the collector didn't run, the
-//  section says why.
+//  section says why. Modules are listed by name, in NFC by its bytes.
 //
 
 /// Renders the Coverage section.
@@ -62,7 +62,8 @@ enum MarkdownCoverage {
     private static func scopes(_ scan: ScanReport) -> [String] {
         var table = MarkdownTable(header: ["", "Lines", "Regions", "Functions with data", "Executed", "No data"])
         let project = scan.rollups.filter { $0.scope == .project && $0.coverage != nil }
-        let modules = scan.rollups.filter { $0.scope == .module && $0.coverage != nil }.sorted { $0.name < $1.name }
+        let modules = scan.rollups.filter { $0.scope == .module && $0.coverage != nil }
+            .sorted { NFC.precedes($0.name, $1.name) }
         for rollup in project + modules {
             guard let coverage = rollup.coverage else {
                 continue
@@ -97,7 +98,8 @@ enum MarkdownCoverage {
             "Linked tests (median / p90 / max)"
         ])
         let project = scan.rollups.filter { $0.scope == .project && $0.coverage != nil }
-        let modules = scan.rollups.filter { $0.scope == .module && $0.coverage != nil }.sorted { $0.name < $1.name }
+        let modules = scan.rollups.filter { $0.scope == .module && $0.coverage != nil }
+            .sorted { NFC.precedes($0.name, $1.name) }
         for rollup in project + modules {
             guard let functions = rollup.coverage?.publicFunctions else {
                 continue

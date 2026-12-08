@@ -46,7 +46,8 @@ struct BuildSession {
         /// Each target's C99 module name, mapped to the target's name.
         let modules: [String: String]
         /// The scanned files, relative to the package root, whose bytes
-        /// changed after they were parsed, sorted.
+        /// changed after they were parsed, by path in NFC by its bytes
+        /// (decided 2026-12-08), the order a warning names them in.
         let changedFiles: [String]
         /// Each scanned file's SHA-256 after the build, by path relative to
         /// the package root; a file that can no longer be read is absent.
@@ -153,10 +154,11 @@ struct BuildSession {
     }
 
     /// Each target of `package`, by C99 module name, mapped to its name; a
-    /// failure naming the first two targets, by name, that share one.
+    /// failure naming the first two targets, by name in NFC by its bytes
+    /// (decided 2026-12-08), that share one.
     static func moduleMap(of package: DescribedPackage) throws -> [String: String] {
         var modules: [String: String] = [:]
-        for target in package.targets.sorted(by: { $0.name < $1.name }) {
+        for target in package.targets.sorted(by: { NFC.precedes($0.name, $1.name) }) {
             if let other = modules[target.c99name] {
                 throw CoverageFailure(
                     description: "targets \(other) and \(target.name) share the module name \(target.c99name)"
@@ -251,7 +253,7 @@ struct BuildSession {
             scratch: command.build,
             package: described.package,
             modules: described.modules,
-            changedFiles: files.filter { hashes[$0.path] != $0.sha256 }.map(\.path).sorted(),
+            changedFiles: files.filter { hashes[$0.path] != $0.sha256 }.map(\.path).sorted(by: NFC.precedes),
             hashes: hashes,
             notes: described.notes,
             storeFailure: hasStore
@@ -290,7 +292,7 @@ struct BuildSession {
         } catch {
             let reason = SwiftInferTargetRun.reason(for: error, replacing: command.replacements)
             throw CoverageFailure(
-                description: "`\(display)` printed no package description SwiftStats reads: \(reason)"
+                description: MarkdownCode.span(display) + " printed no package description SwiftStats reads: \(reason)"
             )
         }
     }
@@ -353,7 +355,7 @@ struct BuildSession {
             }
             throw CoverageFailure(
                 description: "this toolchain's swift doesn't accept "
-                    + "`\(CoverageSession.buildSystemFlags.joined(separator: " "))`, "
+                    + MarkdownCode.span(CoverageSession.buildSystemFlags.joined(separator: " ")) + ", "
                     + "and the index build needs Swift Build (Swift 6.2 or later): \(failure)"
             )
 

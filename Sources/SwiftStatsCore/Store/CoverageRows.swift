@@ -64,21 +64,23 @@ struct CoverageRows {
         (try? Self(report, collectedAt: "", snapshotId: 0).report()) ?? report
     }
 
-    /// The report these rows hold, in the scan JSON's order: records by
-    /// key, attachments by what they attach to then owner, unmapped
-    /// entries as stored, files by path. It throws when a file's line data
-    /// is damaged.
+    /// The report these rows hold, in the scan JSON's order, the one the
+    /// mapping writes: records by key, attachments by what they attach to
+    /// then owner, unmapped entries as stored, files by path, texts in NFC
+    /// by their bytes (decided 2026-12-08). Rows stored before read back in
+    /// this order too, which differs from the one they were written in
+    /// only where a text begins another spelled otherwise, or for Hangul
+    /// jamo. It throws when a file's line data is damaged.
     func report() throws -> CoverageReport {
         CoverageReport(
-            records: records.map(\.record).sorted { $0.key < $1.key },
-            attachments: attachments.map(\.attachment)
-                .sorted { ($0.attachedTo.rawValue, $0.owner) < ($1.attachedTo.rawValue, $1.owner) },
+            records: records.map(\.record).sorted { NFC.precedes($0.key, $1.key) },
+            attachments: attachments.map(\.attachment).sorted(by: CoverageAttachment.order),
             unmapped: unmapped.sorted { $0.ordinal < $1.ordinal }.map(\.entry),
             dropped: run.dropped,
             bundles: run.bundleNames,
             tests: run.tests,
             saturated: run.saturated,
-            files: try lines.map { try $0.fileLines() }.sorted { $0.file < $1.file }
+            files: try lines.map { try $0.fileLines() }.sorted { NFC.precedes($0.file, $1.file) }
         )
     }
 

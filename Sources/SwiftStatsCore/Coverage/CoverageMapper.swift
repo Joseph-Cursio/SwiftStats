@@ -17,6 +17,10 @@
 //  targets that ran it, or a reason for having none, and a public function
 //  its link rule and linked tests (`CoverageTestLinks`); attachments get
 //  the lines no record spans; each kept file gets its line data.
+//  Records, attachments, unmapped entries, saturated places and files are
+//  listed with keys, owners, paths and names compared in NFC by their
+//  bytes (decided 2026-12-08), the order the report's rows read them back
+//  in (`CoverageRows`).
 //
 
 import Foundation
@@ -62,7 +66,7 @@ struct CoverageMapper {
     /// An entry's reason when it has no code region.
     static let noCode = "no code region"
 
-    /// The scan's production records, by key.
+    /// The scan's production records, by key in NFC by its bytes.
     private let records: [FunctionRecord]
     /// Keys of the subscripts whose accessors carry the coverage.
     private let containers: Set<String>
@@ -83,7 +87,7 @@ struct CoverageMapper {
         excluded: [GlobPattern],
         skipPatterns: [String]
     ) {
-        records = measured.records.filter { $0.role == .production }.sorted { $0.key < $1.key }
+        records = measured.records.filter { $0.role == .production }.sorted { NFC.precedes($0.key, $1.key) }
         let parents = Set(records.filter { $0.kind == .accessor }.compactMap(\.parentKey))
         containers = Set(records.filter { $0.kind == .subscriptDeclaration && parents.contains($0.key) }.map(\.key))
         classifier = CoverageFileClassifier(
@@ -105,11 +109,6 @@ struct CoverageMapper {
     /// Whether `function` is the top-level entry of `module`'s executable.
     private static func isTopLevelEntry(_ function: CoverageExportFunction, module: String) -> Bool {
         function.name == "\(CoverageBundles.moduleName(of: module))_main" || function.name == "main"
-    }
-
-    /// Unmapped entries by file, then position, then name.
-    private static func unmappedOrder(_ lhs: CoverageUnmapped, _ rhs: CoverageUnmapped) -> Bool {
-        (lhs.file, lhs.startLine, lhs.startColumn, lhs.name) < (rhs.file, rhs.startLine, rhs.startColumn, rhs.name)
     }
 
     /// How many of the files of `classes` were dropped, by why.
@@ -178,7 +177,7 @@ struct CoverageMapper {
                 gathered.saturated.formUnion(Self.saturation(counts, in: path))
             }
         }
-        let kept = fileLines.keys.sorted()
+        let kept = fileLines.keys.sorted(by: NFC.precedes)
         let fileClasses = export.files.compactMap { classes[$0.filename] }
         let linked = Self.linkedModules(Array(classes.values))
         let names = demangle(gathered.unmapped.map(\.name).sorted())
@@ -187,11 +186,11 @@ struct CoverageMapper {
                 coverage(of: record, entries: gathered.entries[record.key] ?? [], profiles: profiles, linked: linked)
             },
             attachments: gathered.attachments.attachments(fileLines: fileLines, kept: kept, placement: placement),
-            unmapped: gathered.unmapped.map { $0.with(demangled: names[$0.name]) }.sorted(by: Self.unmappedOrder),
+            unmapped: gathered.unmapped.map { $0.with(demangled: names[$0.name]) }.sorted(by: CoverageUnmapped.order),
             dropped: Self.dropped(fileClasses),
             bundles: profiles.bundles,
             tests: profiles.testStatus == 0 ? "passed" : "failing",
-            saturated: gathered.saturated.sorted { ($0.file, $0.line) < ($1.file, $1.line) },
+            saturated: gathered.saturated.sorted(by: CoverageSaturation.order),
             files: kept.map { path in
                 CoverageFileLines(
                     file: path,

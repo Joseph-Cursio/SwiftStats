@@ -28,8 +28,9 @@ struct USRJoinRuleTests {
     /// How many records `severalUSRs` gives two USRs each. The join walks
     /// them out of a dictionary, whose order Swift's per-process hash seed
     /// makes random from run to run, any order of the keys possible; a
-    /// sort of their listings by anything but key (USRJoin 293:58's `!=`
-    /// lists them in the reverse of that order) can only match key order
+    /// sort of their listings by anything but key (a mutant making the key
+    /// order's comparison `!=` listed them in the reverse of that order,
+    /// when the order was `String <`) can only match key order
     /// by chance, so no input catches it in every run. Twenty records make
     /// that chance 1/20!, about 4 * 10^-19 a run (six made it 1 in 720).
     static let severalRecords = 20

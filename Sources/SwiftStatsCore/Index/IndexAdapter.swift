@@ -207,7 +207,7 @@ enum IndexAdapter {
             types: coupling.types,
             familyReferences: coupling.familyReferences,
             familyTypeReferences: coupling.familyTypeReferences,
-            files: scan.files.map(\.path).sorted().map { IndexFileHash(path: $0, sha256: products.hashes[$0]) }
+            files: hashedFiles(scan.files.map(\.path), hashes: products.hashes)
         )
         return Read(
             report: report,
@@ -268,6 +268,13 @@ enum IndexAdapter {
                 coupling: coupling.records[record.key]
             )
         }
+    }
+
+    /// The scanned files at `paths` with their hashes after the build
+    /// (`hashes`, by path), by path in NFC by its bytes (decided
+    /// 2026-12-08), as the scan lists its files.
+    static func hashedFiles(_ paths: [String], hashes: [String: String]) -> [IndexFileHash] {
+        paths.sorted(by: NFC.precedes).map { IndexFileHash(path: $0, sha256: hashes[$0]) }
     }
 
     /// What `join` counted.

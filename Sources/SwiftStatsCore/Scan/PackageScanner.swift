@@ -48,34 +48,47 @@ public struct PackageScanner {
         self.init(describer: SwiftPMPackageDescriber(), tools: tools)
     }
 
-    /// Records by file, then start position, then key.
+    /// Records by file, then start position, then key, texts by NFC bytes.
     static func recordOrder(_ lhs: FunctionRecord, _ rhs: FunctionRecord) -> Bool {
         if lhs.file != rhs.file {
-            return lhs.file < rhs.file
+            return NFC.precedes(lhs.file, rhs.file)
         }
         if lhs.range.start != rhs.range.start {
             return lhs.range.start < rhs.range.start
         }
-        return lhs.key < rhs.key
+        return NFC.precedes(lhs.key, rhs.key)
     }
 
-    /// Types by file, then start position, then name.
+    /// Types by file, then start position, then name, texts by NFC bytes.
     static func typeOrder(_ lhs: TypeRecord, _ rhs: TypeRecord) -> Bool {
         if lhs.file != rhs.file {
-            return lhs.file < rhs.file
+            return NFC.precedes(lhs.file, rhs.file)
         }
         if lhs.range.start != rhs.range.start {
             return lhs.range.start < rhs.range.start
         }
-        return lhs.name < rhs.name
+        return NFC.precedes(lhs.name, rhs.name)
     }
 
-    /// Warnings by file, then message.
+    /// Warnings by file, then message, by NFC bytes (decided 2026-12-08).
+    /// A warning with no file reads as an empty file, in the equality check
+    /// as in the order, as `findingOrder` reads a missing file; otherwise
+    /// one with no file and one with an empty file would tie without their
+    /// messages being compared, and the order would not be a strict weak one.
     static func warningOrder(_ lhs: ScanWarning, _ rhs: ScanWarning) -> Bool {
-        if lhs.file != rhs.file {
-            return (lhs.file ?? "") < (rhs.file ?? "")
+        let (lhsFile, rhsFile) = (lhs.file ?? "", rhs.file ?? "")
+        if lhsFile != rhsFile {
+            return NFC.precedes(lhsFile, rhsFile)
         }
-        return lhs.message < rhs.message
+        return NFC.precedes(lhs.message, rhs.message)
+    }
+
+    /// Test records by file, then key, by NFC bytes.
+    static func testOrder(_ lhs: TestRecord, _ rhs: TestRecord) -> Bool {
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        return NFC.precedes(lhs.key, rhs.key)
     }
 
     /// Reads and parses each target's files (`SourceDecoding`), warning
@@ -178,7 +191,7 @@ public struct PackageScanner {
                 dependencies: target.dependencies
             )
         }
-        return (kept, excluded.sorted())
+        return (kept, excluded.sorted(by: NFC.precedes))
     }
 
     /// A warning for each key of `.swiftstats.yml` no collector reads yet.
@@ -195,7 +208,7 @@ public struct PackageScanner {
     /// type name declared with different first parents.
     private static func sitrep(_ parsedByTarget: [[ParsedFile]]) -> (SitrepReport, [ScanWarning]) {
         let sitrepFiles = parsedByTarget.flatMap(\.self)
-            .sorted { $0.path < $1.path }
+            .sorted { NFC.precedes($0.path, $1.path) }
             .map { SitrepFileVisitor.facts(for: $0.tree, source: $0.source, path: $0.path) }
         let warnings = SitrepCounter.namesWithConflictingParents(in: sitrepFiles).map { name in
             ScanWarning(

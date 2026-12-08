@@ -66,10 +66,11 @@ enum CoverageBundles {
     }
 
     /// Why `bundles` can't be tied to the package's tests, or nil when each
-    /// is one of `testTargets`, by module name.
+    /// is one of `testTargets`, by module name. The reason names the
+    /// unknown bundles in NFC by their bytes (decided 2026-12-08).
     static func unknownBundles(_ bundles: [String], testTargets: [String]) -> String? {
         let modules = Set(testTargets.map(moduleName))
-        let unknown = bundles.filter { modules.contains(moduleName(of: $0)) == false }.sorted()
+        let unknown = bundles.filter { modules.contains(moduleName(of: $0)) == false }.sorted(by: NFC.precedes)
         guard let last = unknown.last else {
             return nil
         }
@@ -110,7 +111,9 @@ enum CoverageBundles {
 
     /// Why the run's profiles can't be used, or nil when each of `bundles`
     /// has a group whose XCTest and Swift Testing processes each wrote a
-    /// non-empty profile and every group has a bundle.
+    /// non-empty profile and every group has a bundle. Bundles are checked
+    /// in NFC by their bytes (decided 2026-12-08), so the reason names the
+    /// first that fails in that order.
     static func problem(groups: [CoverageGroup], owners: [String: String], bundles: [String]) -> String? {
         let unclaimed = groups.filter { owners[$0.signature] == nil }.min { $0.signature < $1.signature }
         if let group = unclaimed {
@@ -121,7 +124,7 @@ enum CoverageBundles {
             return "the profiles with signature \(group.signature) could not be tied to a test bundle"
         }
         let byBundle = Dictionary(groups.compactMap { group in owners[group.signature].map { ($0, group) } }) { $1 }
-        for bundle in bundles.sorted() {
+        for bundle in bundles.sorted(by: NFC.precedes) {
             let group = byBundle[bundle]
             if let framework = CoverageProfile.frameworks.first(where: { group?.wrote($0) != true }) {
                 return "the \(framework) test process for \(bundle) wrote no profile (it crashed or was killed)"

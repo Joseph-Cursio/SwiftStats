@@ -114,17 +114,24 @@ struct TypeOwnership {
         owners = Self.owners(facts, types: placed)
     }
 
-    /// Whether `lhs` comes before `rhs`: by file, position, USR, then kind.
-    private static func definitionOrder(_ lhs: OccurrenceFacts.Located, _ rhs: OccurrenceFacts.Located) -> Bool {
+    /// Whether `lhs` comes before `rhs`: by file, position, USR, then kind,
+    /// file and USR in code point order. Files and USRs are told apart by
+    /// their scalars, as the order compares them: `String`'s `!=` reads a
+    /// Hangul syllable and final jamo (`"\u{AC00}\u{11A8}"`) as `"\u{AC01}"`,
+    /// which code point order puts apart, and the sort would then follow
+    /// its input. Not private, for tests: the facts file definitions by
+    /// file in a `String`-keyed dictionary, so two such spellings of one
+    /// file never reach the sort through them.
+    static func definitionOrder(_ lhs: OccurrenceFacts.Located, _ rhs: OccurrenceFacts.Located) -> Bool {
         let left = lhs.occurrence
         let right = rhs.occurrence
-        if lhs.file != rhs.file {
+        if lhs.file.unicodeScalars.elementsEqual(rhs.file.unicodeScalars) == false {
             return CodePointOrder.precedes(lhs.file, rhs.file)
         }
         if (left.line, left.column) != (right.line, right.column) {
             return (left.line, left.column) < (right.line, right.column)
         }
-        if left.usr != right.usr {
+        if left.usr.unicodeScalars.elementsEqual(right.usr.unicodeScalars) == false {
             return CodePointOrder.precedes(left.usr, right.usr)
         }
         return left.kind < right.kind

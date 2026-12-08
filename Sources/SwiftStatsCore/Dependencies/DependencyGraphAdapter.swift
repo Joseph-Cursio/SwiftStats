@@ -74,7 +74,10 @@ enum DependencyGraphAdapter {
         }
     }
 
-    /// Every package below `root`, once each, sorted by identity.
+    /// Every package below `root`, once each, sorted by identity, each
+    /// with its dependencies, identities in NFC by their bytes (`NFC`,
+    /// decided 2026-12-08): a path dependency's identity is its folder's
+    /// name, which needn't be ASCII.
     static func flatten(_ root: Node, direct: Set<String>) -> [ResolvedDependency] {
         var packages: [String: ResolvedDependency] = [:]
         var pending = root.dependencies
@@ -88,9 +91,9 @@ enum DependencyGraphAdapter {
                 location: node.url ?? node.path ?? node.identity,
                 version: node.version ?? "unspecified",
                 direct: direct.contains(node.identity),
-                dependencies: Set(node.dependencies.map(\.identity)).sorted()
+                dependencies: Set(node.dependencies.map(\.identity)).sorted(by: NFC.precedes)
             )
         }
-        return packages.values.sorted { $0.identity < $1.identity }
+        return packages.values.sorted { NFC.precedes($0.identity, $1.identity) }
     }
 }

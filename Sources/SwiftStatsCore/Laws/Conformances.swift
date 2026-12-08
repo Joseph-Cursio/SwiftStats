@@ -17,9 +17,10 @@ enum Conformances {
         clause?.inheritedTypes.flatMap { names(of: $0.type) } ?? []
     }
 
-    /// The clause's names, normalised, sorted and without repeats.
+    /// The clause's names, normalised, sorted in NFC by their bytes
+    /// (decided 2026-12-08) and without repeats.
     static func sorted(_ clause: InheritanceClauseSyntax?) -> [String] {
-        Array(Set(written(clause))).sorted()
+        Array(Set(written(clause))).sorted(by: NFC.precedes)
     }
 
     /// The names one inherited type contributes.

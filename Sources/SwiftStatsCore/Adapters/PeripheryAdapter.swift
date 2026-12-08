@@ -133,7 +133,7 @@ enum PeripheryAdapter {
         }
         let context = PeripheryOutput.Context(
             root: IndexStoreReader.realPath(job.scan.root.path),
-            scratch: products.scratch.path.precomposedStringWithCanonicalMapping,
+            scratch: NFC.normalized(products.scratch.path),
             package: products.package,
             modules: products.modules,
             files: Dictionary(job.scan.files.map { ($0.path, $0.module) }) { first, _ in first },

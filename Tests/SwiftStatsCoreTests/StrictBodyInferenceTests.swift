@@ -63,24 +63,9 @@ struct StrictBodyInferenceTests {
 
     @Test("the collector sorts its files, so which of two same-named types refutes first doesn't depend on input order")
     func collectorSorts() throws {
-        let first = """
-        struct Clock {
-            let now: Double
-            init() { now = Double.random(in: 0...1) }
+        let files = zip(EffectHarness.clockSources, ["A", "B"]).map { source, name in
+            EffectHarness.parsed(source, path: "Sources/Effects/\(name).swift")
         }
-        func reading() -> Double { Clock().now }
-        """
-        let second = """
-        import Foundation
-        struct Clock {
-            let now: Double
-            init() { now = Date().timeIntervalSince1970 }
-        }
-        """
-        let files = [
-            EffectHarness.parsed(first, path: "Sources/Effects/A.swift"),
-            EffectHarness.parsed(second, path: "Sources/Effects/B.swift")
-        ]
         let records = EffectHarness.records(of: files)
         let sorted = try EffectCollector.run(files: files, records: records)
         let reversed = try EffectCollector.run(files: files.reversed(), records: records)
@@ -258,6 +243,16 @@ struct StrictBodyInferenceTests {
             anchor: .declared,
             via: ["calls `persist()`"]
         ))
+    }
+
+    @Test("a callee with an escaped name is one code span in via, fenced past its backticks")
+    func escapedCallee() throws {
+        let run = try EffectHarness.run(source: EffectHarness.escapedCallee)
+        let caller = try EffectHarness.inferred("Effects::func caller()", in: run)
+
+        // A single-backtick fence would close at the name's first backtick.
+        #expect(caller.via == ["calls `` `default`() ``"])
+        #expect(caller.via == ["calls " + MarkdownCode.span("`default`()")])
     }
 
     @Test("#if twins are ambiguous, an annotated namesake shadows, an annotation is its own")

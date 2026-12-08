@@ -68,8 +68,9 @@ enum CoverageCarry {
     }
 
     /// Why `held`'s records aren't the production records among `records`,
-    /// each over the lines it spanned, naming the first key that differs;
-    /// nil when they are.
+    /// each over the lines it spanned, naming the first key that differs,
+    /// keys compared in NFC by their bytes (`NFC.precedes`), so the key
+    /// named never depends on a set's order; nil when they are.
     private static func recordsRefusal(of held: HeldCoverage, onto records: [FunctionRecord]) -> String? {
         let production = Dictionary(
             records.filter { $0.role == .production }.map { record in
@@ -78,7 +79,7 @@ enum CoverageCarry {
             }
         ) { first, _ in first }
         let stored = Set(held.coverage.report.records.map(\.key))
-        for key in stored.sorted() {
+        for key in stored.sorted(by: NFC.precedes) {
             guard let span = production[key] else {
                 return "`\(key)` names no record now"
             }
@@ -86,7 +87,7 @@ enum CoverageCarry {
                 return "`\(key)` spans other lines now"
             }
         }
-        if let added = production.keys.filter({ stored.contains($0) == false }).min() {
+        if let added = production.keys.filter({ stored.contains($0) == false }).min(by: NFC.precedes) {
             return "`\(added)` has no coverage"
         }
         return nil

@@ -69,7 +69,8 @@ enum CloneMerge {
     }
 
     /// The tool's merge order: mass descending, specificity ascending, then
-    /// the earliest copy by path, start and end.
+    /// the earliest copy by path, start and end, paths in NFC by their
+    /// bytes (`CloneDetectorOutput.Instance`'s order).
     private static func mergeOrder(_ lhs: PassClone, _ rhs: PassClone) -> Bool {
         if lhs.clone.mass != rhs.clone.mass {
             return lhs.clone.mass > rhs.clone.mass

@@ -11,6 +11,8 @@
 //  and the unmapped mutants by reason with the first of them (all are in
 //  the JSON). Results no run made, from a full run that found nothing to
 //  test, have no mutants, kills or base to describe: only their files.
+//  Operators are listed by name, in NFC by its bytes, as mutant keys
+//  order them.
 //
 
 extension MarkdownMutation {
@@ -38,7 +40,7 @@ extension MarkdownMutation {
             "Operator", "Scored", "Killed", "Survived", "Timed out", "No coverage", "Not covered", "Build errors"
         ])
         let byOperator = Dictionary(grouping: mapped, by: \.operatorID)
-        for name in byOperator.keys.sorted() {
+        for name in byOperator.keys.sorted(by: NFC.precedes) {
             let counts = MutationCounts(byOperator[name] ?? [])
             table.rows.append([
                 name,

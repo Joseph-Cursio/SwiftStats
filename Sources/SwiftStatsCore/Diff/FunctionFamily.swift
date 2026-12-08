@@ -5,7 +5,9 @@
 //  A function record with its nested functions and accessors, or a computed
 //  property's accessors (PRD §6.6): the unit `diff` reports changes on. A
 //  record whose parent key names no row is its own family's root, with its
-//  nested records (decided 2026-12-01), as one with no parent is.
+//  nested records (decided 2026-12-01), as one with no parent is. Keys
+//  and files are ordered in NFC by their bytes (`NFC.precedes`, decided
+//  2026-12-08).
 //
 
 /// A family of function records.
@@ -15,7 +17,8 @@ struct FunctionFamily {
     /// The record with no parent row (no parent key, or one naming no
     /// row); nil for a computed property's accessors.
     let root: FunctionRow?
-    /// Every record in the family, sorted by key, then line.
+    /// Every record in the family, sorted by key in NFC by its bytes,
+    /// then line.
     let members: [FunctionRow]
 
     /// The family's file.
@@ -64,7 +67,8 @@ struct FunctionFamily {
         root?.startLine ?? members[0].startLine
     }
 
-    /// The families `rows` form.
+    /// The families `rows` form, sorted by id, then file, each in NFC by
+    /// its bytes, then first line.
     static func families(_ rows: [FunctionRow]) -> [Self] {
         let byKey = Dictionary(grouping: rows.indices) { rows[$0].key }
         var groups: [String: [Int]] = [:]
@@ -72,11 +76,30 @@ struct FunctionFamily {
             groups[group(of: index, in: rows, byKey: byKey), default: []].append(index)
         }
         return groups.values.map { indices in
-            let familyMembers = indices.map { rows[$0] }.sorted { ($0.key, $0.startLine) < ($1.key, $1.startLine) }
+            let familyMembers = indices.map { rows[$0] }.sorted(by: memberOrder)
             let familyRoot = familyMembers.first { isRoot($0, byKey: byKey) }
             return Self(id: familyRoot?.key ?? ownerKey(of: familyMembers[0]), root: familyRoot, members: familyMembers)
         }
-        .sorted { ($0.id, $0.file, $0.startLine) < ($1.id, $1.file, $1.startLine) }
+        .sorted(by: familyOrder)
+    }
+
+    /// Whether record `lhs` comes before `rhs` in a family: by key in NFC
+    /// by its bytes, then line. `!=` on a `String` reads NFC too, so the
+    /// guard ties exactly where the order does.
+    private static func memberOrder(_ lhs: FunctionRow, _ rhs: FunctionRow) -> Bool {
+        lhs.key != rhs.key ? NFC.precedes(lhs.key, rhs.key) : lhs.startLine < rhs.startLine
+    }
+
+    /// Whether family `lhs` comes before `rhs`: by id, then file, each in
+    /// NFC by its bytes, then first line.
+    private static func familyOrder(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.id != rhs.id {
+            return NFC.precedes(lhs.id, rhs.id)
+        }
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        return lhs.startLine < rhs.startLine
     }
 
     /// Whether `row` is a computed property's accessor, which has no parent record.

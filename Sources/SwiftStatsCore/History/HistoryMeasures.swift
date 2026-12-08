@@ -6,6 +6,9 @@
 //  §7.13): churn in the window with sweeps set apart, fixes and their
 //  age-weighted score, reverts, repeated fixes, tests changed alongside,
 //  first and last change; and the pairs of families that change together.
+//  Family ids and paths compare in NFC by their bytes (decided
+//  2026-12-08): in the families' order, in picking a pair's first family,
+//  and in the pairs' order.
 //
 
 import Foundation
@@ -49,7 +52,29 @@ struct HistoryMeasures {
         return SharePercent.held(rate, part: fixes, whole: changes, steps: roundingScale, outOf: 1)
     }
 
-    /// Every scan family's history, by file, line and id.
+    /// Whether family `lhs` comes before `rhs`: by id, then file, each in
+    /// NFC by its bytes.
+    private static func familyOrder(_ lhs: (id: String, file: String), _ rhs: (id: String, file: String)) -> Bool {
+        if lhs.id != rhs.id {
+            return NFC.precedes(lhs.id, rhs.id)
+        }
+        return NFC.precedes(lhs.file, rhs.file)
+    }
+
+    /// Whether pair `lhs` comes before `rhs`: by support, most first, then
+    /// by the first family, then the second (`familyOrder`).
+    private static func pairOrder(_ lhs: CouplingPair, _ rhs: CouplingPair) -> Bool {
+        if lhs.support != rhs.support {
+            return lhs.support > rhs.support
+        }
+        if lhs.familyA != rhs.familyA || lhs.fileA != rhs.fileA {
+            return familyOrder((lhs.familyA, lhs.fileA), (rhs.familyA, rhs.fileA))
+        }
+        return familyOrder((lhs.familyB, lhs.fileB), (rhs.familyB, rhs.fileB))
+    }
+
+    /// Every scan family's history, by file, line and id, the file and id
+    /// in NFC by their bytes.
     func families() -> [FamilyHistory] {
         let allFamilies = chain.families.map { family, lineage in
             let line = family.startLine
@@ -81,7 +106,13 @@ struct HistoryMeasures {
             return history(of: family, lineage: chain.lineages[lineage], matchingTests: matchingTests)
         }
         return allFamilies.sorted { lhs, rhs in
-            (lhs.file, lhs.line, lhs.family) < (rhs.file, rhs.line, rhs.family)
+            if lhs.file != rhs.file {
+                return NFC.precedes(lhs.file, rhs.file)
+            }
+            if lhs.line != rhs.line {
+                return lhs.line < rhs.line
+            }
+            return NFC.precedes(lhs.family, rhs.family)
         }
     }
 
@@ -126,7 +157,9 @@ struct HistoryMeasures {
     }
 
     /// Pairs of families changed together by at least `minimumSupport`
-    /// non-sweep commits in the window.
+    /// non-sweep commits in the window. A pair's first family is the first
+    /// by id, then file; pairs go by support, most first, then by their
+    /// families. Ids and paths compare in NFC by their bytes.
     func coupling(minimumSupport: Int) -> [CouplingPair] {
         var byCommit: [Int: [Int]] = [:]
         var changeCounts: [Int: Int] = [:]
@@ -154,7 +187,7 @@ struct HistoryMeasures {
             for (second, count) in partners where count >= minimumSupport {
                 var (left, right) = (chain.families[first].family, chain.families[second].family)
                 var (leftCount, rightCount) = (changeCounts[first] ?? 0, changeCounts[second] ?? 0)
-                if (right.id, right.file) < (left.id, left.file) {
+                if Self.familyOrder((right.id, right.file), (left.id, left.file)) {
                     swap(&left, &right)
                     swap(&leftCount, &rightCount)
                 }
@@ -169,9 +202,6 @@ struct HistoryMeasures {
                 ))
             }
         }
-        return pairs.sorted { lhs, rhs in
-            (rhs.support, lhs.familyA, lhs.fileA, lhs.familyB, lhs.fileB)
-                < (lhs.support, rhs.familyA, rhs.fileA, rhs.familyB, rhs.fileB)
-        }
+        return pairs.sorted(by: Self.pairOrder)
     }
 }

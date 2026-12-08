@@ -5,7 +5,9 @@
 //  Runs a coverage run's commands in the package root (M5), and turns a
 //  failed one into a reason: the command as `swift build …`, its exit
 //  status and its standard error cleaned (`CoverageStderr`), with the
-//  package, the build directory and the toolchain redacted.
+//  package, the build directory and the toolchain redacted. The command is
+//  one Markdown code span (`MarkdownCode.span`, U15), so an argument
+//  holding a backtick stays inside it.
 //
 
 import Foundation
@@ -97,7 +99,7 @@ struct CoverageCommand {
             message = SwiftInferTargetRun.reason(for: error, replacing: [])
         }
         let reason = SwiftInferTargetRun.redacted(message, replacing: [(tool, tool.lastPathComponent)] + replacements)
-        return CoverageFailure(description: "`\(display)` could not be run: \(reason)")
+        return CoverageFailure(description: MarkdownCode.span(display) + " could not be run: \(reason)")
     }
 
     /// The failure of the command shown as `display`, which left `output`:
@@ -111,7 +113,8 @@ struct CoverageCommand {
             reason = CoverageStderr.cleaned(standardOutput, replacing: replacements)
         }
         return CoverageFailure(
-            description: "`\(display)` exited with status \(output.status)" + (reason.isEmpty ? "" : ": \(reason)")
+            description: MarkdownCode.span(display) + " exited with status \(output.status)"
+                + (reason.isEmpty ? "" : ": \(reason)")
         )
     }
 }

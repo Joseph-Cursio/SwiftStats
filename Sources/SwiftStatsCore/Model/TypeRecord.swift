@@ -33,10 +33,10 @@ public struct TypeRecord: Codable, Hashable, Sendable {
     public let isLocal: Bool
     /// The `#if` condition the declaration sits under, if any.
     public let ifConfig: String?
-    /// The inheritance clause's entries, sorted (PRD §7.11): attributes
-    /// such as `@unchecked` unwrapped, a `Swift.` or `PropertyLawKit.`
-    /// qualifier stripped, compositions split at `&`, `~Copyable` dropped;
-    /// empty when there is no clause.
+    /// The inheritance clause's entries, sorted in NFC by their bytes
+    /// (PRD §7.11): attributes such as `@unchecked` unwrapped, a `Swift.`
+    /// or `PropertyLawKit.` qualifier stripped, compositions split at `&`,
+    /// `~Copyable` dropped; empty when there is no clause.
     public let conformances: [String]
 
     /// Creates a record. Fields are documented on their properties.

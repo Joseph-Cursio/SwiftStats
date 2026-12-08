@@ -85,7 +85,7 @@ struct PeripheryOutput: Sendable {
         /// The test targets' directories, as paths in the package.
         var testDirectories: [String] {
             package.targets.filter { $0.type == PeripheryOutput.testType }.map { target in
-                TargetResolver.normalised(target.path).precomposedStringWithCanonicalMapping
+                NFC.normalized(TargetResolver.normalised(target.path))
             }
         }
     }

@@ -21,7 +21,9 @@
 //  real path (as given, then resolved), or lies outside the root. One real
 //  path reached under several spellings (a file two targets reach through
 //  links) maps to the spelling in the target asked for, else the first in
-//  code point order.
+//  code point order (`CodePointOrder`, as the index area orders what
+//  decides a result; decided 2026-12-08), then by target, so a spelling
+//  that differs only in its normalisation can't tie with another.
 //
 
 import Foundation
@@ -53,7 +55,7 @@ struct SourcePaths: Sendable {
     /// `root`, then `fallback`, which count only at a real path no source
     /// of `sources` resolves to.
     init(root: String, sources: [Source], fallback: [Source]) {
-        self.root = root.precomposedStringWithCanonicalMapping
+        self.root = NFC.normalized(root)
         let base = self.root.hasSuffix("/") ? self.root : self.root + "/"
         var resolved = Self.grouped(Set(sources), base: base)
         let spelled = Set(sources.map(\.path))
@@ -63,7 +65,7 @@ struct SourcePaths: Sendable {
             resolved[real] = group
         }
         byRealPath = resolved.mapValues { group in
-            group.sorted { ($0.path, $0.target) < ($1.path, $1.target) }
+            group.sorted { CodePointOrder.precedes([$0.path, $0.target], [$1.path, $1.target]) }
         }
     }
 
@@ -98,7 +100,7 @@ struct SourcePaths: Sendable {
             let directory = TargetResolver.normalised(target.path)
             for source in target.sources {
                 let path = TargetResolver.normalised(directory.isEmpty ? source : directory + "/" + source)
-                sources.append(Source(path: path.precomposedStringWithCanonicalMapping, target: target.name))
+                sources.append(Source(path: NFC.normalized(path), target: target.name))
             }
         }
         return sources
@@ -144,7 +146,7 @@ struct SourcePaths: Sendable {
             return source
         }
         let prefix = root.hasSuffix("/") ? root : root + "/"
-        for candidate in [path.precomposedStringWithCanonicalMapping, Self.resolve(path)]
+        for candidate in [NFC.normalized(path), Self.resolve(path)]
         where candidate.hasPrefix(prefix) && candidate.count > prefix.count {
             return String(candidate.dropFirst(prefix.count))
         }

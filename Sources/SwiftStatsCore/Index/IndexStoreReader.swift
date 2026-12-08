@@ -102,7 +102,7 @@ final class IndexStoreReader: IndexStoreSource {
     /// or one with no existing ancestor, only normalized.
     static func realPath(_ path: String) -> String {
         guard path.hasPrefix("/") else {
-            return path.precomposedStringWithCanonicalMapping
+            return NFC.normalized(path)
         }
         var head = path
         while head.count > 1, head.hasSuffix("/") {
@@ -115,10 +115,10 @@ final class IndexStoreReader: IndexStoreSource {
                 let real = String(cString: resolved)
                 let joined = missing.isEmpty ? real : ([real == "/" ? "" : Substring(real)] + missing)
                     .joined(separator: "/")
-                return joined.precomposedStringWithCanonicalMapping
+                return NFC.normalized(joined)
             }
             guard head != "/", let slash = head.lastIndex(of: "/") else {
-                return path.precomposedStringWithCanonicalMapping
+                return NFC.normalized(path)
             }
             missing.insert(head[head.index(after: slash)...], at: 0)
             head = slash == head.startIndex ? "/" : String(head[..<slash])

@@ -20,7 +20,9 @@
 //  describe's other sources' (`SourcePaths`), so a file reached through a
 //  symbolic link or spelled in another case is the scanned file, or the
 //  source as the manifest spells it. The existing `FindingMapper` then
-//  attaches the places, a file the scan didn't parse `unscanned`.
+//  attaches the places, a file the scan didn't parse `unscanned`. The
+//  findings are listed by place, rule and message, strings by their UTF-8
+//  bytes, as the scan orders findings (decided 2026-12-03).
 //
 
 import Foundation
@@ -29,7 +31,8 @@ import Foundation
 struct WarningReader {
     /// What the warnings gave.
     struct Read: Hashable {
-        /// The findings, by file, line, column, rule and message.
+        /// The findings, by file, line, column, rule and message, strings
+        /// by their UTF-8 bytes.
         let findings: [RawFinding]
         /// Distinct warnings dropped: under the build directory or outside
         /// the root.
@@ -123,12 +126,29 @@ struct WarningReader {
         }
     }
 
-    /// Findings by file, line, column, rule, then message.
+    /// Findings by file, line, column, rule, then message, each string by
+    /// its UTF-8 bytes, as `PackageScanner.findingOrder` compares them
+    /// (decided 2026-12-03); a missing place reads as an empty file, line
+    /// 0 and column 0 there too. Every finding here is of tool `swiftc`,
+    /// so this is that order on them as far as the message.
     private static func findingOrder(_ lhs: RawFinding, _ rhs: RawFinding) -> Bool {
         let left = lhs.places.first
         let right = rhs.places.first
-        return (left?.file ?? "", left?.line ?? 0, left?.column ?? 0, lhs.rule, lhs.message)
-            < (right?.file ?? "", right?.line ?? 0, right?.column ?? 0, rhs.rule, rhs.message)
+        let leftFile = left?.file ?? ""
+        let rightFile = right?.file ?? ""
+        if leftFile.utf8.elementsEqual(rightFile.utf8) == false {
+            return PackageScanner.bytesBefore(leftFile, rightFile)
+        }
+        let leftPlace = (left?.line ?? 0, left?.column ?? 0)
+        let rightPlace = (right?.line ?? 0, right?.column ?? 0)
+        if leftPlace != rightPlace {
+            return leftPlace < rightPlace
+        }
+        for (one, other) in [(lhs.rule, rhs.rule), (lhs.message, rhs.message)]
+        where one.utf8.elementsEqual(other.utf8) == false {
+            return PackageScanner.bytesBefore(one, other)
+        }
+        return false
     }
 
     /// The findings and counts of `diagnostics`.

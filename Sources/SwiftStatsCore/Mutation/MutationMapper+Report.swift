@@ -7,7 +7,8 @@
 //  of its last header with each production path `tested` by the run and
 //  every other one `untested`. A `--since` merge (`MutationMerge`) builds
 //  its report from the same pieces: the run's mutants placed, its suspect
-//  tests, and which paths are production or test files.
+//  tests, and which paths are production or test files. Paths are listed
+//  in NFC by their bytes, as the report lists them (decided 2026-12-08).
 //
 
 extension MutationMapper {
@@ -55,7 +56,7 @@ extension MutationMapper {
             listsNotCovered: false,
             mode: .full,
             base: nil,
-            files: tree.keys.filter { $0.hasSuffix(Self.swiftExtension) }.sorted().map { path in
+            files: tree.keys.filter { $0.hasSuffix(Self.swiftExtension) }.sorted(by: NFC.precedes).map { path in
                 MutationFile(
                     path: path,
                     sha256: tree[path],
@@ -82,7 +83,7 @@ extension MutationMapper {
     /// The Swift paths of `tree`, a run's last tree, each production path
     /// tested by run `ordinal` and every other one untested.
     func files(of tree: [String: String], run ordinal: Int) -> [MutationFile] {
-        tree.keys.filter { $0.hasSuffix(Self.swiftExtension) }.sorted().map { path in
+        tree.keys.filter { $0.hasSuffix(Self.swiftExtension) }.sorted(by: NFC.precedes).map { path in
             let isProduction = isProduction(path)
             return MutationFile(
                 path: path,

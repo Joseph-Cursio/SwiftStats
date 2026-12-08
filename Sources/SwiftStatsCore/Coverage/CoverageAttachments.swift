@@ -37,7 +37,7 @@ struct CoverageAttachments {
 
     /// The attachments, with the lines of the `kept` files (`fileLines`)
     /// that no record of `placement` spans; by what they attach to, then
-    /// owner.
+    /// owner (`CoverageAttachment.order`).
     func attachments(
         fileLines: [String: [CoverageLineIterator.Line]],
         kept: [String],
@@ -55,7 +55,6 @@ struct CoverageAttachments {
             }
         }
         return Set(regions.keys).union(lines.keys)
-            .sorted { ($0.attachedTo.rawValue, $0.owner) < ($1.attachedTo.rawValue, $1.owner) }
             .map { key in
                 let deduplicated = (regions[key] ?? [:]).values.flatMap(CoverageRecordLines.deduplicated)
                 return CoverageAttachment(
@@ -65,5 +64,6 @@ struct CoverageAttachments {
                     regions: CoverageRecordLines.tally(of: deduplicated)
                 )
             }
+            .sorted(by: CoverageAttachment.order)
     }
 }

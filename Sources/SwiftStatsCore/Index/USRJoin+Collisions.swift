@@ -6,7 +6,9 @@
 //  declarations share a key, `KeyCollisions` appends a location suffix to
 //  each (` @ file`, then `:line`, then `:column`) and warns once per key.
 //  Those records whose primary USRs differ are listed, each with its USR;
-//  informative, never a disagreement.
+//  informative, never a disagreement. They are listed by collided key,
+//  then key, in NFC by their bytes (decided 2026-12-08), the order the
+//  rest of the scan lists keys in.
 //
 
 extension USRJoin {
@@ -20,15 +22,17 @@ extension USRJoin {
     }
 
     /// The records of the collisions `warnings` name among `records` whose
-    /// primary USRs differ, each with its USR, by key.
+    /// primary USRs differ, each with its USR, by collided key, then key,
+    /// in NFC by their bytes. Keys are unique under `==`, which is NFC
+    /// equality, so no two tie.
     func collisions(records: [FunctionRecord], warnings: [ScanWarning]) -> [USRListing] {
         let collided = Set(
             warnings.filter { $0.file == nil && $0.message.hasPrefix(KeyCollisions.warningLead) }
                 .map { String($0.message.dropFirst(KeyCollisions.warningLead.count)) }
         )
-        return collided.sorted().flatMap { original -> [USRListing] in
+        return collided.sorted(by: NFC.precedes).flatMap { original -> [USRListing] in
             let members = records.filter { Self.suffixed(original, for: $0).contains($0.key) }
-                .sorted { $0.key < $1.key }
+                .sorted { NFC.precedes($0.key, $1.key) }
             guard Set(members.compactMap { primary[$0.key] }).count > 1 else {
                 return []
             }

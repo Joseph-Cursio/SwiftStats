@@ -44,7 +44,7 @@ extension PackageScanner {
             executable = found
         }
         let report = DependencyReport(
-            direct: package.dependencies.sorted { $0.identity < $1.identity },
+            direct: package.dependencies.sorted { NFC.precedes($0.identity, $1.identity) },
             lockfile: lockfile,
             resolved: graph
         )

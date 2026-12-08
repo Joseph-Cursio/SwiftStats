@@ -21,7 +21,8 @@ public struct MutationRecord: Codable, Hashable, Sendable {
     public let key: String
     /// Its mutants by verdict.
     public let counts: MutationCounts
-    /// The distinct tests named failing for its kills, sorted.
+    /// The distinct tests named failing for its kills, sorted in NFC by
+    /// their bytes.
     public let killingTests: [String]
 
     /// Creates a record's mutation figures. Fields are documented on their

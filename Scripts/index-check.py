@@ -158,12 +158,12 @@ with `--store`, with the rows of design section 9.1):
     the build directory), `outsideRoot`, `fileChanged` (a scanned file
     whose bytes no longer have the scan's hash), `unscanned` (in the root,
     not a scanned file), else mapped: placed on the innermost record of any
-    role holding (line, UTF-8 column) (latest start, earliest end, key; a
-    top-level code record only on its statement lines), except that a
-    position that record's innermost local type holds goes to that type
-    (a local type's own positions outside its members' records); else the
-    innermost type (named `<module>::<type path>`, plus ` @ <file>` when
-    file-scoped), else the file;
+    role holding (line, UTF-8 column) (latest start, earliest end, key in
+    NFC by its bytes; a top-level code record only on its statement
+    lines), except that a position that record's innermost local type
+    holds goes to that type (a local type's own positions outside its
+    members' records); else the innermost type (named `<module>::<type
+    path>`, plus ` @ <file>` when file-scoped), else the file;
   - per record, the sum of its function-body entries and its largest
     expression entry, each in hundredths and rounded to whole ms half up
     once (a sum past Int.max hundredths counting as Int.max, as the Swift
@@ -283,12 +283,13 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       records' files then read as the describe spells the source);
       `duplicate`
       (an older unit of the same module, main file and triple: full-precision
-      date, then the larger unit name, kept); `variant` (every unit of a
-      module and main file read with more than one triple); else `kept`. The
-      scan's unit list (name, target, main file, triple, class) must equal
-      these for every unit it lists, list every kept and variant unit, and
-      list every unit of a class it lists any of (design 2.3 lists kept and
-      variant units, 9.1 also duplicate, stale and otherModule ones); the
+      date, then the larger unit name in code point order, kept); `variant`
+      (every unit of a module and main file read with more than one
+      triple); else `kept`. The scan's unit list (name, target, main file,
+      triple, class) must equal these for every unit it lists, list every
+      kept and variant unit, and list every unit of a class it lists any of
+      (design 2.3 lists kept and variant units, 9.1 also duplicate, stale
+      and otherModule ones); the
       counts per class and quarantined must equal; no stale or otherModule
       unit may remain in `out/v5/units`, and the quarantine must hold
       exactly this script's stale and otherModule units and the scan's;
@@ -299,11 +300,12 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       constructor, a destructor, a property kind of subkind subscript) in a
       scanned file whose bytes still have the scan's hash goes to the
       innermost record holding its (line, UTF-8 column) (latest start,
-      earliest end, key) when design 3.2's kind table allows it (an accessor
-      record takes a function or method kind of its accessor's subkind,
-      1016 for `init`; the function kind is allowed for global and local
-      computed variables' accessors); a getter whose innermost record is a
-      subscript record with no accessor records of its own (children of kind
+      earliest end, key in NFC by its bytes) when design 3.2's kind table
+      allows it (an accessor record takes a function or method kind of its
+      accessor's subkind, 1016 for `init`; the function kind is allowed for
+      global and local computed variables' accessors); a getter whose
+      innermost record is a subscript record with no accessor records of
+      its own (children of kind
       accessor named `subscript`; a local computed property's getter in its
       body doesn't count), whose accessorOf relation
       names that record's primary USR, becomes its secondary USR; a record
@@ -931,7 +933,7 @@ hidden-coupling part:
      items: the L pairs, ordered by support descending, confidence
      (support / min(changesA, changesB), exact) descending, then subject
      (familyA), file (fileA), line, partner (familyB) and partner file
-     (fileB); each with rank (from 1), member true, score = support, line
+     (fileB), texts in NFC by their bytes; each with rank (from 1), member true, score = support, line
      = the root's start line (for a computed property's family, its first
      accessor by key then line; the lowest member line or `familyHistory`'s
      line are accepted and printed), and the payload `coupling` exactly:
@@ -967,8 +969,8 @@ hidden-coupling part:
      around the funnel is printed. `candidates` is N (the Pool) or C (the
      funnel's candidates): the design names both, and which is printed.
      items: the L candidates, ordered by `referrersTests` descending, then
-     subject (the record key), file and line (code point order, which is
-     Swift's for ASCII keys); each with rank (from 1), member true, score
+     subject (the record key), file and line (texts in NFC by their bytes,
+     as the signal's sort key compares them); each with rank (from 1), member true, score
      `referrersTests`, and payloads: `references` {tests, testReferrers
      (the stored JSON array), module}; `coverage` exactly when the snapshot
      holds coverage rows (`coverageRun`): {lines, regions} from
@@ -1044,7 +1046,7 @@ hidden-coupling part:
      items: the L records, ordered by score (the mutants that ran)
      descending, then their killing tests' count (distinct names in the
      `killedBy` of their killed mutants) descending, then subject, file and
-     line; each with rank (from 1), member true, that score, and payloads:
+     line, texts in NFC by their bytes; each with rank (from 1), member true, that score, and payloads:
      `dead` {kind, name, file, line, accessibility of the covering
      production entry, via (its `deadRecord` row's, `usr` for a record
      matched only by USR), deadWithTestsAsRoots}, nulls left out;
@@ -3012,10 +3014,11 @@ class BuildPackage:
     def place(self, path, line, column):
         """(attachment kind, name): `record` and its key, `type` and its
         owner, or `file` and the path. The innermost record of any role
-        holding (line, column): latest start, earliest end, key; a top-level
-        code record only on its statement lines. When a local type inside
-        that record holds the position (outside its members' records, or
-        one of them would be innermost), the innermost such type."""
+        holding (line, column): latest start, earliest end, key in NFC by
+        its bytes; a top-level code record only on its statement lines.
+        When a local type inside that record holds the position (outside
+        its members' records, or one of them would be innermost), the
+        innermost such type (its name's tie the same way)."""
         point = (line, column)
         holding = []
         for record in self.records_by_file.get(path, []):
@@ -3028,11 +3031,13 @@ class BuildPackage:
 
         def innermost_type(candidates):
             chosen = min(candidates,
-                         key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["name"]))
+                         key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                        nfc_bytes(r["name"])))
             return "type", self.type_owner(chosen)
 
         if holding:
-            record = min(holding, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["key"]))
+            record = min(holding, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                                 nfc_bytes(r["key"])))
             start, end = range_of(record)
             local = [t for t in types if t.get("isLocal") and start <= range_of(t)[0] and range_of(t)[1] <= end]
             if local:
@@ -3526,18 +3531,24 @@ def report_timings(verdict, timings, warnings):
 
 
 def own_figures(package, accounting, timings, warnings):
+    """This script's build figures, for `--dump`: records by key, attachments by kind, then owner, as the
+    scan's `build` block lists them, and changed files by path, as the build's warning names them; keys,
+    owners and paths in NFC by their UTF-8 bytes (`nfc_bytes`)."""
     return {
         "lines": accounting.render(),
-        "changedFiles": sorted(package.changed),
+        "changedFiles": sorted(package.changed, key=nfc_bytes),
         "timings": {
             "classes": timings.classes,
             "records": [{"key": key, "milliseconds": ms, "slowestExpression": slowest,
                          "functionEntries": timings.entries_on[("record", key)][0],
                          "expressionEntries": timings.entries_on[("record", key)][1],
                          "nestedInBody": package.nested_in_body(package.by_key[key])}
-                        for key, (ms, slowest) in sorted(timings.records().items())],
+                        for key, (ms, slowest) in sorted(timings.records().items(),
+                                                         key=lambda item: nfc_bytes(item[0]))],
             "attachments": [{"owner": name, "attachedTo": kind, "milliseconds": ms, "slowestExpression": slowest}
-                            for (kind, name), (ms, slowest) in sorted(timings.attachments().items())],
+                            for (kind, name), (ms, slowest) in sorted(
+                                timings.attachments().items(),
+                                key=lambda item: (item[0][0], nfc_bytes(item[0][1])))],
             "totalMilliseconds": timings.total(),
             "moduleTotals": {str(k): v for k, v in sorted(timings.module_totals().items(), key=str)},
             "maxima": timings.maxima(),
@@ -3581,7 +3592,7 @@ def build_mode(arguments):
           f"root as the output spells it: {package.root_spelling}")
     if package.changed:
         print(f"files changed since the scan hashed them: {len(package.changed)} "
-              f"({', '.join(sorted(package.changed)[:5])})")
+              f"({', '.join(sorted(package.changed, key=nfc_bytes)[:5])})")
     report_accounting(verdict, accounting)
     timings = Timings(package, accounting.entries)
     warnings = Warnings(package, accounting.diagnostics)
@@ -4353,7 +4364,10 @@ def holds(record, line, column):
 
 
 def innermost(records):
-    return min(records, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["key"]))
+    # The key tie in NFC by its UTF-8 bytes, as the scan's join and its
+    # placement break it.
+    return min(records, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                       nfc_bytes(r["key"])))
 
 
 class UsrJoin:
@@ -4364,7 +4378,9 @@ class UsrJoin:
         self.described = described
         self.reader = reader
         self.classes = classify_units(reader.units, package, described)
-        self.units = sorted(reader.units, key=lambda u: u["name"])
+        # By name in NFC by its UTF-8 bytes, as the scan lists its units and
+        # reads their records.
+        self.units = sorted(reader.units, key=lambda u: nfc_bytes(u["name"]))
         self.read_units = [u for u in self.units if self.classes[u["name"]] in READ_CLASSES]
         self.log_text = log_text
         self.read_records()
@@ -4458,11 +4474,14 @@ class UsrJoin:
                 holders[usr].add(key)
         self.primary = {}
         self.in_disagreement = set()
-        for key in sorted(primaries):
+        # Several USRs on a record: by key, then USR, in NFC by their UTF-8
+        # bytes, as the scan lists them. (One USR on several records is
+        # listed by USR here, by key in the scan; the lists compare as sets.)
+        for key in sorted(primaries, key=nfc_bytes):
             usrs = primaries[key]
             if len(usrs) > 1:
                 self.in_disagreement.add(key)
-                for usr in sorted(usrs):
+                for usr in sorted(usrs, key=nfc_bytes):
                     definition = usrs[usr]
                     self.disagreements.append({"kind": "severalUSRs", "key": key, "usr": usr,
                                                "file": definition["file"], "line": definition["line"],
@@ -4506,7 +4525,9 @@ class UsrJoin:
         self.joined_definitions = [(key, d, "primary") for key, usrs in sorted(primaries.items())
                                    for d in usrs.values()]
         self.joined_definitions += [(key, d, "secondary") for key, d in sorted(self.secondary_definitions.items())]
-        self.no_record.sort(key=lambda d: (d["file"], d["line"], d["column"], d["usr"]))
+        # By file, position, then USR, file and USR in NFC by their UTF-8
+        # bytes, as the scan lists them.
+        self.no_record.sort(key=lambda d: (nfc_bytes(d["file"]), d["line"], d["column"], nfc_bytes(d["usr"])))
 
     def reasons(self):
         """Design section 3.4: the first reason that applies."""
@@ -4552,11 +4573,12 @@ class UsrJoin:
 
     def collisions(self):
         """Records whose keys a collision suffix tells apart (the scan's
-        warnings name the collided keys) and whose USRs differ."""
+        warnings name the collided keys) and whose USRs differ, by collided key,
+        then key, in NFC by their UTF-8 bytes, as the scan lists them."""
         collided = [w["message"][len(COLLISION_WARNING):] for w in self.package.scan.get("warnings", [])
                     if str(w.get("message", "")).startswith(COLLISION_WARNING)]
         self.collision_groups = []
-        for original in sorted(set(collided)):
+        for original in sorted(set(collided), key=nfc_bytes):
             members = []
             for record in self.package.records:
                 key = record["key"]
@@ -4570,7 +4592,7 @@ class UsrJoin:
             if len(usrs) > 1:
                 self.collision_groups.append({"key": original,
                                               "records": [{"key": r["key"], "usr": self.primary.get(r["key"])}
-                                                          for r in sorted(members, key=lambda r: r["key"])]})
+                                                          for r in sorted(members, key=lambda r: nfc_bytes(r["key"]))]})
 
     # Figures.
     def unit_rows(self):
@@ -5089,7 +5111,8 @@ def families_of(records):
     through parent keys), or a computed property's accessors (an accessor
     record with no parent, grouped by its key without the accessor part and
     its file); the id is the root's key, or that property key (PRD 6.6's
-    families, as the existing FamilyIndex names them)."""
+    families, as the existing FamilyIndex names them). Members go by key in
+    NFC by its bytes, then line, as `FunctionFamily` sorts them."""
     first = {}
     for index, record in enumerate(records):
         first.setdefault(record["key"], index)
@@ -5113,7 +5136,7 @@ def families_of(records):
         groups[group].append(index)
     family = {}
     for indices in groups.values():
-        members = sorted(indices, key=lambda i: (records[i]["key"], range_of(records[i])[0][0]))
+        members = sorted(indices, key=lambda i: (nfc_bytes(records[i]["key"]), range_of(records[i])[0][0]))
         root = next((i for i in members if not records[i].get("parentKey") and not property_accessor(records[i])), None)
         identifier = records[root]["key"] if root is not None else accessor_owner_key(records[members[0]])
         for index in indices:
@@ -6673,7 +6696,7 @@ def usr_mode(arguments):
           + f"\nbuild log for 'target not built': {log_path if log_text is not None else 'none (no compile named)'}")
     if package.changed:
         print(f"files changed since the scan hashed them: {len(package.changed)} "
-              f"({', '.join(sorted(package.changed)[:5])})")
+              f"({', '.join(sorted(package.changed, key=nfc_bytes)[:5])})")
     problems_u3 = []
     for key, definition, how in join.joined_definitions:
         problem = name_token_problem(join, key, definition, how)
@@ -8365,6 +8388,14 @@ def nfc_text(text):
     return unicodedata.normalize("NFC", text) if isinstance(text, str) else text
 
 
+def nfc_bytes(text):
+    """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
+    files in, the index's units and USR lists (keys, owners, names, paths and USRs in NFC by their bytes),
+    the key tie of the join's innermost record, the signals' subjects and files (`SignalSortKey`), and a
+    family's members (`FunctionFamily`, mirrored by `families_of` and `CouplingFamily`)."""
+    return nfc_text(text).encode("utf-8")
+
+
 def store_uri(path):
     import urllib.parse
     return "file:" + urllib.parse.quote(os.path.abspath(path)) + "?mode=ro"
@@ -8703,7 +8734,8 @@ class TestOnlyProduction:
             else:
                 self.counts["Z"] += 1
                 self.members["Z"].append(row["key"])
-        self.items.sort(key=lambda row: (-row["referrersTests"], row["key"], row["file"], row["startLine"]))
+        self.items.sort(key=lambda row: (-row["referrersTests"], nfc_bytes(row["key"]), nfc_bytes(row["file"]),
+                                         row["startLine"]))
 
     def exclusion(self, row, library):
         """The first exclusion of design 8.3 that applies after W: P, V, J, M, D; nil for a candidate."""
@@ -9127,7 +9159,7 @@ class DeadButTested:
         if others:
             self.notes.append(f"{others} production-dead records are covered only by entries of design 8.2's O term")
         self.items.sort(key=lambda row: (-self.facts[row["key"]]["ran"], -len(self.facts[row["key"]]["killing"]),
-                                         row["key"], row["file"], row["startLine"]))
+                                         nfc_bytes(row["key"]), nfc_bytes(row["file"]), row["startLine"]))
 
     def mutation_facts(self, row, keys):
         """The mutants (place record) of the records `keys` (the record and those nested in it, review C23), its
@@ -9520,10 +9552,11 @@ def property_owner_key(row):
 
 class CouplingFamily:
     """One function family of the snapshot (PRD 6.6): a root record with its nested functions and accessors,
-    or a computed property's accessors."""
+    or a computed property's accessors. Members go by key in NFC by its bytes, then line, as `FunctionFamily`
+    sorts them."""
 
     def __init__(self, members):
-        self.members = sorted(members, key=lambda row: (row["key"], row["startLine"]))
+        self.members = sorted(members, key=lambda row: (nfc_bytes(row["key"]), row["startLine"]))
         roots = [row for row in self.members if row["parentKey"] is None and not self.is_property_accessor(row)]
         self.root = roots[0] if roots else None
         first = self.root or self.members[0]
@@ -9616,9 +9649,10 @@ class HiddenCoupling:
                 smaller = min(pair["changesA"], pair["changesB"])
                 self.items.append({"pair": pair, "first": first, "second": second, "smaller": smaller,
                                    "confidence": Fraction(pair["support"], smaller) if smaller else Fraction(0)})
-        self.items.sort(key=lambda item: (-item["pair"]["support"], -item["confidence"], item["pair"]["familyA"],
-                                          item["pair"]["fileA"], item["first"].line, item["pair"]["familyB"],
-                                          item["pair"]["fileB"]))
+        self.items.sort(key=lambda item: (-item["pair"]["support"], -item["confidence"],
+                                          nfc_bytes(item["pair"]["familyA"]), nfc_bytes(item["pair"]["fileA"]),
+                                          item["first"].line, nfc_bytes(item["pair"]["familyB"]),
+                                          nfc_bytes(item["pair"]["fileB"])))
         for note, count in sorted(self.owner_notes.items()):
             self.notes.append(f"{note} ({count})")
 

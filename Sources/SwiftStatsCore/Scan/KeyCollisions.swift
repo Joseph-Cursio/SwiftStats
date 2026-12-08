@@ -29,8 +29,10 @@ enum KeyCollisions {
             }
             // A parent's key is a prefix of its children's, so sorted order
             // renames parents first; a child whose prefix has already changed
-            // is no longer in its group.
-            for (key, group) in groups.sorted(by: { $0.key < $1.key }) {
+            // is no longer in its group. Keys sort by NFC bytes, the scan's
+            // rule for texts. A parent's key comes before its children's,
+            // which go on with ` / `, under either order.
+            for (key, group) in groups.sorted(by: { NFC.precedes($0.key, $1.key) }) {
                 let members = group.filter { state.keys[$0] == key }
                 guard members.count > 1 else {
                     continue
@@ -44,7 +46,7 @@ enum KeyCollisions {
         let resolved = records.indices.map { index in
             records[index].replacingKeys(key: state.keys[index], parentKey: state.parentKeys[index])
         }
-        let warnings = collided.sorted().map { key in
+        let warnings = collided.sorted(by: NFC.precedes).map { key in
             ScanWarning(file: nil, message: warningLead + key)
         }
         return (resolved, warnings)

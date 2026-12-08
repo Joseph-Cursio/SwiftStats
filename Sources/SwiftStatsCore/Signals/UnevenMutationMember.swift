@@ -32,8 +32,9 @@ struct UnevenMutationMember {
     }
 
     /// Its least killed copy: the lowest function score (cross-multiplied),
-    /// then the most unkilled mutants, then file, then first line. A member
-    /// has a poorly tested copy, so there is one.
+    /// then the most unkilled mutants, then file, in NFC by its bytes
+    /// (`NFC.precedes`), then first line. A member has a poorly tested
+    /// copy, so there is one.
     var leastKilled: MutationCopy {
         let sorted = poor.sorted { lhs, rhs in
             let (left, right) = (lhs.score, rhs.score)
@@ -41,7 +42,13 @@ struct UnevenMutationMember {
             if leftShare != rightShare {
                 return leftShare < rightShare
             }
-            return (-lhs.figures.unkilled, lhs.file, lhs.start) < (-rhs.figures.unkilled, rhs.file, rhs.start)
+            if lhs.figures.unkilled != rhs.figures.unkilled {
+                return lhs.figures.unkilled > rhs.figures.unkilled
+            }
+            if lhs.file != rhs.file {
+                return NFC.precedes(lhs.file, rhs.file)
+            }
+            return lhs.start < rhs.start
         }
         return sorted[0]
     }

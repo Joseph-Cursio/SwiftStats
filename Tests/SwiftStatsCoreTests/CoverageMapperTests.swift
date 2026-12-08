@@ -8,7 +8,7 @@ import Testing
 @Suite("Coverage mapper")
 struct CoverageMapperTests {
     /// A small package's measurements, its targets and its real root path.
-    private struct Measured {
+    struct Measured {
         /// The package.
         let package: TemporaryPackage
         /// Its measurements.
@@ -52,7 +52,7 @@ struct CoverageMapperTests {
     }
 
     /// The library holding `text`, measured.
-    private static func measured(_ text: String = source) throws -> Measured {
+    static func measured(_ text: String) throws -> Measured {
         let package = try TemporaryPackage(["Sources/Lib/Lib.swift": text, "Tests/LibTests/LibTests.swift": ""])
         let targets = TargetResolver.resolve(try package.describer.describePackage(at: package.root))
         return Measured(
@@ -64,14 +64,14 @@ struct CoverageMapperTests {
     }
 
     /// An export of `files` and `functions`, with `@ROOT@` the real root.
-    private static func export(files: String, functions: String, root: String) throws -> CoverageExport {
+    static func export(files: String, functions: String, root: String) throws -> CoverageExport {
         let text = #"{"data":[{"files":[\#(files)],"functions":[\#(functions)]}],"#
             + #""type":"llvm.coverage.json.export","version":"3.0.1"}"#
         return try CoverageExport.decode(Data(text.replacingOccurrences(of: "@ROOT@", with: root).utf8))
     }
 
     /// The profiles of a passing run of `LibTests` whose processes ran `counts`.
-    private static func profiles(_ counts: [String: Int64]) -> CoverageProfiles {
+    static func profiles(_ counts: [String: Int64]) -> CoverageProfiles {
         CoverageProfiles(
             export: URL(fileURLWithPath: "/dev/null"),
             bundles: ["LibTests"],
@@ -256,7 +256,7 @@ struct CoverageMapperTests {
 
     @Test("when the toolchain can't demangle, the unmapped entries keep only their names and the scan warns")
     func demangleFailure() throws {
-        let small = try Self.measured()
+        let small = try Self.measured(Self.source)
         defer { small.package.remove() }
         let export = try Self.export(
             files: "",

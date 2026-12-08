@@ -10,13 +10,14 @@
 
 /// Law checks per production conformance.
 public struct LawReport: Codable, Hashable, Sendable {
-    /// The pairs, sorted by type, then protocol.
+    /// The pairs, sorted by type, then protocol, in NFC by their bytes.
     public let checks: [LawCheck]
     /// Protocol checks in test targets whose subject can't be named: no
     /// `for: X.self`, `X.gen()` or `X.gen` argument, or a generic parameter.
     public let unresolvedCalls: Int
     /// Type names written in checks or suppression markers that more than
-    /// one package type could be, sorted; such checks attach to none.
+    /// one package type could be, sorted in NFC by their bytes; such
+    /// checks attach to none.
     public let ambiguousNames: [String]
     /// Distinct (type, protocol) pairs that only test-target extensions of
     /// production types declare, such as SwiftInferProperties' refactor

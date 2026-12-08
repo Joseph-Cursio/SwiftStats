@@ -8,8 +8,9 @@
 //  declaration's name, the dead-code mapping an outskirts entry by its
 //  name, for listing. The position, compared by (line, column), goes to
 //  the innermost record holding it (the latest start, then the earliest
-//  end, then the key; a file's top-level-code record only on its statement
-//  lines), else to the innermost type holding it, else to its file. Which
+//  end, then the key, in NFC by its bytes; a file's top-level-code record
+//  only on its statement lines), else to the innermost type holding it (a
+//  name's tie the same way), else to its file. Which
 //  records count is the placement's roles: production records only, the
 //  default, as coverage and mutation place; or every record, tests and
 //  helpers included, as the build's timings place (M7, design §6.2). The
@@ -89,7 +90,9 @@ struct PositionPlacement {
     }
 
     /// Of `elements` whose ranges hold the position, the one starting last,
-    /// then ending first, then first by `name`.
+    /// then ending first, then first by `name`, in NFC by its bytes
+    /// (`NFC.precedes`), so the pick never depends on the order the
+    /// elements are listed in, even for a name whose NFC begins another's.
     private static func innermost<Element>(
         _ elements: [Element],
         range: KeyPath<Element, SourceSpan>,
@@ -104,7 +107,7 @@ struct PositionPlacement {
             if left.end != right.end {
                 return left.end < right.end
             }
-            return lhs[keyPath: name] < rhs[keyPath: name]
+            return NFC.precedes(lhs[keyPath: name], rhs[keyPath: name])
         }
     }
 

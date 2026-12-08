@@ -19,10 +19,10 @@ public struct BuildReport: Codable, Hashable, Sendable {
     /// found no root intermediates to remove before building, so files it
     /// didn't recompile have no timings.
     public let complete: Bool
-    /// The records holding a timing entry, by key.
+    /// The records holding a timing entry, by key in NFC by its bytes.
     public let records: [BuildRecordTiming]
     /// The types and files holding a timing entry, by what they attach to,
-    /// then owner.
+    /// then owner in NFC by its bytes.
     public let attachments: [BuildAttachment]
     /// The timing entries no position in the package holds.
     public let unmapped: BuildUnmapped

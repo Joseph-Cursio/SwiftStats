@@ -15,7 +15,8 @@
 //  is no target's C99 name in the T1 describe), `stale` (its main file is
 //  gone, or isn't a source of the target its module maps to), `duplicate`
 //  (another unit of the same module, main file and triple is newer: the
-//  later modification date, then the larger unit name), `variant` (kept
+//  later modification date, then the larger unit name in code point order,
+//  `CodePointOrder`, since it decides which is kept), `variant` (kept
 //  and read, but another kept unit has the same module and main file with
 //  another triple: every unit of such a group is a variant), and `kept`.
 //  Paths are compared as real paths in NFC, as the reader gives them: the
@@ -24,7 +25,9 @@
 //  (`SourcePaths`), so a source reached through a symbolic link, or spelled
 //  in another case than the disk on a case-insensitive volume, matches its
 //  unit's main file; a source's main file and records then read as the
-//  describe spells it, the scan's spelling too.
+//  describe spells it, the scan's spelling too. The classed units are
+//  listed by name in NFC by its bytes (decided 2026-12-08), the order the
+//  scan lists in.
 //
 //  The quarantine then moves the `stale` and `otherModule` units under the
 //  root out of `<scratch>/out/v5/units` into
@@ -77,21 +80,23 @@ struct UnitFilter: Sendable {
     /// The targets' sources, by real path.
     private let sources: SourcePaths
     /// The real paths of the describe's local path dependencies, in NFC:
-    /// their files are another package's even when under the root.
-    private let dependencyRoots: [String]
+    /// their files are another package's even when under the root. Not
+    /// private, for tests: they are only compared as `String`s, which read
+    /// any spelling alike, so no class shows their bytes.
+    let dependencyRoots: [String]
 
     /// A filter for the package at `root` (its real path), built into
     /// `scratch` (the scratch folder's real path), as the T1 describe
     /// `package` describes it; fails when two targets share a C99 name.
     init(root: String, scratch: String, package: DescribedPackage) throws {
-        self.root = root.precomposedStringWithCanonicalMapping
-        self.scratch = scratch.precomposedStringWithCanonicalMapping
+        self.root = NFC.normalized(root)
+        self.scratch = NFC.normalized(scratch)
         modules = try BuildSession.moduleMap(of: package)
         sources = SourcePaths(root: self.root, package: package)
         let base = self.root
         dependencyRoots = package.dependencies
             .filter { $0.type == "fileSystem" }
-            .map { Self.realPath(of: $0.location, from: base).precomposedStringWithCanonicalMapping }
+            .map { NFC.normalized(Self.realPath(of: $0.location, from: base)) }
             .sorted()
     }
 
@@ -104,6 +109,15 @@ struct UnitFilter: Sendable {
         }
         defer { free(resolved) }
         return String(cString: resolved)
+    }
+
+    /// Whether `lhs` is newer than `rhs`: modified later, then, on a tie,
+    /// the larger unit name in code point order.
+    private static func newer(_ lhs: IndexUnitFact, _ rhs: IndexUnitFact) -> Bool {
+        if lhs.modified != rhs.modified {
+            return lhs.modified > rhs.modified
+        }
+        return CodePointOrder.precedes(rhs.name, lhs.name)
     }
 
     /// Whether `path` (absolute, in NFC) is a local path dependency's root
@@ -126,7 +140,8 @@ struct UnitFilter: Sendable {
         sources.packagePath(of: path, in: module.flatMap(target(of:)))
     }
 
-    /// Every unit of `units` with its class, sorted by unit name.
+    /// Every unit of `units` with its class, sorted by unit name in NFC by
+    /// its bytes.
     func classify(_ units: [IndexUnitFact]) -> [ClassedUnit] {
         var classes: [String: UnitClass] = [:]
         var candidates: [IndexUnitFact] = []
@@ -140,7 +155,7 @@ struct UnitFilter: Sendable {
         let byTriple = Dictionary(grouping: candidates) { [$0.module, $0.mainFile, $0.target] }
         var newest: [IndexUnitFact] = []
         for group in byTriple.values {
-            let sorted = group.sorted { ($0.modified, $0.name) > ($1.modified, $1.name) }
+            let sorted = group.sorted(by: Self.newer)
             newest.append(sorted[0])
             for older in sorted.dropFirst() {
                 classes[older.name] = .duplicate
@@ -153,7 +168,7 @@ struct UnitFilter: Sendable {
             }
         }
         return units
-            .sorted { $0.name < $1.name }
+            .sorted { NFC.precedes($0.name, $1.name) }
             .compactMap { unit in classes[unit.name].map { ClassedUnit(unit: unit, unitClass: $0) } }
     }
 
@@ -219,7 +234,7 @@ struct UnitFilter: Sendable {
         if unit.isSystem {
             return .system
         }
-        let mainFile = unit.mainFile.precomposedStringWithCanonicalMapping
+        let mainFile = NFC.normalized(unit.mainFile)
         guard
             mainFile.isEmpty == false,
             let path = packagePath(of: mainFile, module: unit.module),

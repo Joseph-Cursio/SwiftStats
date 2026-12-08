@@ -25,12 +25,17 @@ struct UnevenMember {
     }
 
     /// Its least covered copy: the lowest share, then the most uncovered
-    /// lines, then file, then first line. A member has a poorly covered
-    /// copy, so there is one.
+    /// lines, then file, in NFC by its bytes (`NFC.precedes`), then first
+    /// line. A member has a poorly covered copy, so there is one.
     var leastCovered: MeasuredCopy {
         let sorted = poor.sorted { lhs, rhs in
-            (lhs.share, -lhs.uncovered.count, lhs.file, lhs.start)
-                < (rhs.share, -rhs.uncovered.count, rhs.file, rhs.start)
+            if (lhs.share, -lhs.uncovered.count) != (rhs.share, -rhs.uncovered.count) {
+                return (lhs.share, -lhs.uncovered.count) < (rhs.share, -rhs.uncovered.count)
+            }
+            if lhs.file != rhs.file {
+                return NFC.precedes(lhs.file, rhs.file)
+            }
+            return lhs.start < rhs.start
         }
         return sorted[0]
     }

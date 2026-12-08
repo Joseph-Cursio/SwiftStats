@@ -159,11 +159,15 @@ struct IndexRows: Equatable {
     }
 
     /// The report these rows hold, in the scan JSON's orders: units by
-    /// name and files by path (as the unit filter and the collector sort
-    /// them), the listings by ordinal, and the edges, types and family
-    /// references by their parts in code point order (as `ModuleEdges`
-    /// and `IndexCoupling` sort them). It throws when a column doesn't
-    /// read.
+    /// name and files by path, in NFC by their bytes (as the unit filter
+    /// and the collector sort them, decided 2026-12-08), the listings by
+    /// ordinal, and the edges, types and family references by their parts
+    /// in code point order (as `ModuleEdges` and `IndexCoupling` sort
+    /// them). Rows written before units and files were listed in NFC read
+    /// back in this order too, which differs from theirs only for a name or
+    /// path whose NFC begins another's spelled otherwise, or for Hangul
+    /// jamo against a syllable; nothing is migrated. It throws when a
+    /// column doesn't read.
     func report() throws -> IndexReport {
         let listed = try listings.sorted { $0.ordinal < $1.ordinal }.map { try $0.listing }
         return IndexReport(
@@ -172,7 +176,7 @@ struct IndexRows: Equatable {
                 counts: scan.counts,
                 records: scan.records,
                 occurrences: scan.occurrences,
-                units: try units.map { try $0.unit }.sorted { $0.name < $1.name }
+                units: try units.map { try $0.unit }.sorted { NFC.precedes($0.name, $1.name) }
             ),
             libraryModules: try RowJSON.decoded([String].self, from: scan.libraryModules),
             records: records,
@@ -201,7 +205,7 @@ struct IndexRows: Equatable {
                     [rhs.family, rhs.module, rhs.typePath, rhs.typeFile ?? ""]
                 )
             },
-            files: files.map(\.file).sorted { $0.path < $1.path }
+            files: files.map(\.file).sorted { NFC.precedes($0.path, $1.path) }
         )
     }
 

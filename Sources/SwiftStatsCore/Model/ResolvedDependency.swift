@@ -16,7 +16,7 @@ public struct ResolvedDependency: Codable, Hashable, Sendable {
     public let version: String
     /// Whether the root package depends on it directly.
     public let direct: Bool
-    /// The identities it depends on, sorted.
+    /// The identities it depends on, sorted in NFC by their bytes.
     public let dependencies: [String]
 
     /// Creates a package. Fields are documented on their properties.

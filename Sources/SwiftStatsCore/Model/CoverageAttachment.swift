@@ -28,4 +28,14 @@ public struct CoverageAttachment: Codable, Hashable, Sendable {
         self.lines = lines
         self.regions = regions
     }
+
+    /// Attachments by what they attach to, then owner in NFC by its bytes
+    /// (decided 2026-12-08): the order a coverage report lists them in, as
+    /// the mapping writes them and their rows read them back.
+    static func order(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.attachedTo != rhs.attachedTo {
+            return lhs.attachedTo.rawValue < rhs.attachedTo.rawValue
+        }
+        return NFC.precedes(lhs.owner, rhs.owner)
+    }
 }

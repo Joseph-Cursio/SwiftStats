@@ -23,11 +23,13 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     /// The given path is not a directory containing `Package.swift`.
     case notAPackage(String)
 
-    /// A one-line explanation for the command line.
+    /// A one-line explanation for the command line. A failed command is one
+    /// Markdown code span (`MarkdownCode.span`, U15), since a collector's
+    /// failure reason holds this text and the reports show it.
     public var description: String {
         switch self {
         case let .commandFailed(command, status, message):
-            return "`\(command)` exited with status \(status): \(message)"
+            return MarkdownCode.span(command) + " exited with status \(status): \(message)"
         case let .configurationInvalid(path, reason):
             return "\(path): \(reason)"
 

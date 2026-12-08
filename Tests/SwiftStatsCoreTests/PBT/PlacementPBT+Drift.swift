@@ -10,7 +10,8 @@
 //  two implementations of one rule (design D12), not an oracle: a fault
 //  both share passes. Its check, the property, its examples, and a
 //  meta-test that feeds a planted defect's join (the key tie-break
-//  reversed) to the check.
+//  reversed) to the check. The drawn keys are ASCII, so an example ties
+//  non-ASCII keys, which both break in NFC by their bytes.
 //
 
 import PropertyBased
@@ -80,14 +81,15 @@ extension PlacementPBT {
     /// innermost record holding a position is the record placing on every
     /// role gives, and where the join has none the place is no record.
     /// Why it holds: both state the rule "the latest start, then the
-    /// earliest end, then the key" (`USRJoin`'s header and its
-    /// `innermost(of:holding:)` doc comment, `PositionPlacement`'s header;
-    /// PRD §6.1, the join and the placement).
+    /// earliest end, then the key, in NFC by its bytes" (`USRJoin`'s
+    /// header and its `innermost(of:holding:)` doc comment,
+    /// `PositionPlacement`'s header; PRD §6.1, the join and the placement).
     /// Why it might not: top-level code is left out (the join gives it no
     /// definition); the join takes the file's records, in a drawn order
     /// (P6.2's input), since its contract is order-free though its callers
     /// pass them outer before inner; a defect both copies share passes (a
-    /// drift guard, design D12).
+    /// drift guard, design D12); the drawn keys are ASCII, so a non-ASCII
+    /// tie is left to `joinAgreesOnNonASCIIKeys`.
     /// Oracle: differential between two implementations; planted defects:
     /// the join's key tie-break reversed and its end tie-break dropped,
     /// each detected in 20 of 20 runs (step 22), and its start tie-break
@@ -144,6 +146,34 @@ extension PlacementPBT {
 
         #expect(Self.checkDrift(input, joined: joined, placed: placed))
         #expect(Set(joined.compactMap(\.self)) == ["Lib::!1 func run() [0]", "Lib::~2 func run() [0]"])
+    }
+
+    @Test("the join and placement break a key tie alike on non-ASCII keys, whichever record is listed first")
+    func joinAgreesOnNonASCIIKeys() {
+        let span = USRJoinRuleTests.span((2, 1), (4, 2))
+        let position = SourcePosition(line: 3, column: 1)
+        for listing in IndexOrderTests.listings {
+            for listed in listing.listed {
+                let records = listed.map { USRJoinRuleTests.function("Lib::" + $0, span) }
+                let placement = PositionPlacement(
+                    records: records,
+                    types: [],
+                    topLevelLines: [:],
+                    fileScopedTypes: [:],
+                    roles: .every
+                )
+
+                let joined = USRJoin.innermost(of: records, holding: position)?.key ?? ""
+                let place = placement.place(at: position, end: nil, in: USRJoinRuleTests.file)
+
+                guard case let .record(placed) = place else {
+                    Issue.record("places \(listed) as \(place)")
+                    continue
+                }
+                #expect(Array(joined.utf8) == Array(placed.utf8))
+                #expect(Array(joined.utf8) == Array(("Lib::" + listing.first).utf8))
+            }
+        }
     }
 
     @Test("the join and placement agree on nested test records, top-level code left out")

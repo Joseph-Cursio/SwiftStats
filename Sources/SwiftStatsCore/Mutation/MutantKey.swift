@@ -13,7 +13,9 @@
 //  (`NFCPath`, decided 2026-12-04): `String <` isn't a strict weak order
 //  where one text begins another spelled otherwise, so a sort by key left
 //  such keys in no fixed order. `==` and hashing stay `String`'s, which
-//  read canonically equivalent texts as equal, as NFC does.
+//  read canonically equivalent texts as equal, as NFC does: the standard
+//  library's NFC (`NFC`, decided 2026-12-08), so no two keys are both `==`
+//  and `<`, a Hangul syllable before a final jamo among them.
 //
 
 /// A mutant's key.
