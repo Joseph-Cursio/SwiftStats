@@ -11,7 +11,11 @@
 /// One run's JSON report.
 struct CloneDetectorOutput: Decodable, Sendable {
     /// One copy as the tool writes it; ordered by path, then start and
-    /// end line and column, as the tool orders copies when it merges.
+    /// end line and column, as the tool orders copies when it merges. Paths
+    /// compare in NFC by their bytes (decided 2026-12-08), where the tool
+    /// uses `String <`: the two agree except on a path whose NFC begins
+    /// another's spelled otherwise, which `String <` can leave unordered
+    /// or put second.
     struct Instance: Decodable, Hashable, Comparable, Sendable {
         /// The path as given to the tool.
         let path: String
@@ -36,10 +40,10 @@ struct CloneDetectorOutput: Decodable, Sendable {
             return nil
         }
 
-        /// Path order, then position order.
+        /// Path order, in NFC by its bytes, then position order.
         static func < (lhs: Self, rhs: Self) -> Bool {
             if lhs.path != rhs.path {
-                return lhs.path < rhs.path
+                return NFC.precedes(lhs.path, rhs.path)
             }
             return [lhs.startLine, lhs.startColumn, lhs.endLine, lhs.endColumn]
                 .lexicographicallyPrecedes([rhs.startLine, rhs.startColumn, rhs.endLine, rhs.endColumn])

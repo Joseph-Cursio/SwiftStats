@@ -78,7 +78,8 @@ struct CandidateMapper {
     }
 
     /// The candidates of `merged`, each passed with its row through
-    /// `finish`, sorted by file, line, identity, then population; two
+    /// `finish`, sorted by file, line, identity, then population, the file
+    /// and identity in NFC by their bytes (decided 2026-12-08); two
     /// locations with no file keep the merge's order.
     func candidates(
         of merged: MergedCandidates,
@@ -89,14 +90,23 @@ struct CandidateMapper {
             .sorted { lhs, rhs in
                 let left = lhs.candidate
                 let right = rhs.candidate
-                let leftPlace = (left.location?.file ?? "", left.location?.line ?? 0)
-                let rightPlace = (right.location?.file ?? "", right.location?.line ?? 0)
-                if leftPlace != rightPlace {
-                    return leftPlace < rightPlace
+                let leftFile = left.location?.file ?? ""
+                let rightFile = right.location?.file ?? ""
+                if leftFile != rightFile {
+                    return NFC.precedes(leftFile, rightFile)
                 }
-                let leftName = (left.identity, left.population.rawValue)
-                let rightName = (right.identity, right.population.rawValue)
-                return leftName != rightName ? leftName < rightName : lhs.order < rhs.order
+                let leftLine = left.location?.line ?? 0
+                let rightLine = right.location?.line ?? 0
+                if leftLine != rightLine {
+                    return leftLine < rightLine
+                }
+                if left.identity != right.identity {
+                    return NFC.precedes(left.identity, right.identity)
+                }
+                if left.population != right.population {
+                    return left.population.rawValue < right.population.rawValue
+                }
+                return lhs.order < rhs.order
             }
             .map(\.candidate)
     }

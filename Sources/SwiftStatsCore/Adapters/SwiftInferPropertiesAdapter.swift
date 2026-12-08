@@ -25,16 +25,21 @@ enum SwiftInferPropertiesAdapter {
     /// The placeholder for the package root in a failure's text.
     private static let packagePlaceholder = "<package>"
 
-    /// The production targets the tool indexes, sorted by name.
+    /// The production targets the tool indexes, sorted by name in NFC by
+    /// its bytes (`NFC.precedes`): the order they run in, which decides the
+    /// failure a run reports, and the order the options list them in.
     static func indexed(_ targets: [TargetSummary]) -> [TargetSummary] {
-        targets.filter { $0.isTest == false && indexedTypes.contains($0.type) }.sorted { $0.name < $1.name }
+        targets.filter { $0.isTest == false && indexedTypes.contains($0.type) }
+            .sorted { NFC.precedes($0.name, $1.name) }
     }
 
     /// How a run over `targets` of the package at `root` is recorded: what
     /// changes the tool's output, then the targets indexed, for information.
+    /// Skipped and indexed targets are each sorted by name in NFC by its
+    /// bytes, as `indexed` sorts.
     static func options(root: URL, targets: [TargetSummary]) -> [String] {
         let skipped = targets.filter { $0.isTest == false && indexedTypes.contains($0.type) == false }
-            .sorted { $0.name < $1.name }
+            .sorted { NFC.precedes($0.name, $1.name) }
             .map { "\($0.name) (\($0.type))" }
         let indexed = indexed(targets).map(\.name)
         return [

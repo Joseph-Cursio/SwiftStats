@@ -33,9 +33,12 @@ struct LawSubject {
             self.declaration = declaration
         }
 
-        /// Path order, then line.
+        /// Path order, in NFC by its bytes (decided 2026-12-08), then line.
         static func precedes(_ lhs: Self, _ rhs: Self) -> Bool {
-            (lhs.file, lhs.declaration.line) < (rhs.file, rhs.declaration.line)
+            if lhs.file != rhs.file {
+                return NFC.precedes(lhs.file, rhs.file)
+            }
+            return lhs.declaration.line < rhs.declaration.line
         }
     }
 

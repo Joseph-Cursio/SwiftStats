@@ -8,9 +8,10 @@
 //  `containing` is the innermost record holding the copy (the latest
 //  start, then the earliest end, then the key, in NFC by its bytes, as
 //  `PositionPlacement` breaks the tie); `wholes` are the records it
-//  covers whole. Copies are sorted by position; classes
-//  are numbered by their first copy, then pass, then mass, largest first,
-//  so the numbering doesn't depend on the order the tool reported them in.
+//  covers whole. Copies are sorted by position, paths compared in NFC by
+//  their bytes (decided 2026-12-08); classes are numbered by their first
+//  copy, then pass, then mass, largest first, so the numbering doesn't
+//  depend on the order the tool reported them in.
 //
 
 import SwiftSyntax
@@ -68,10 +69,10 @@ struct CloneMapper {
         (value * similarityScale).rounded() / similarityScale
     }
 
-    /// Copies by file, then start, then end.
+    /// Copies by file, in NFC by its bytes, then start, then end.
     private static func instanceOrder(_ lhs: CloneInstance, _ rhs: CloneInstance) -> Bool {
         if lhs.file != rhs.file {
-            return lhs.file < rhs.file
+            return NFC.precedes(lhs.file, rhs.file)
         }
         if lhs.range.start != rhs.range.start {
             return lhs.range.start < rhs.range.start

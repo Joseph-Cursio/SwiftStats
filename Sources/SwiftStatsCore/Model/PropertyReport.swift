@@ -30,8 +30,9 @@ public struct PropertyReport: Codable, Hashable, Sendable {
         }
     }
 
-    /// The candidates, sorted by file, line, identity, then population; a
-    /// candidate with no location sorts first.
+    /// The candidates, sorted by file, line, identity, then population,
+    /// the file and identity in NFC by their bytes; a candidate with no
+    /// location sorts first.
     public let candidates: [PropertyCandidate]
     /// Decision records, in both decisions files, naming no candidate of
     /// their population; nil when neither file was read.

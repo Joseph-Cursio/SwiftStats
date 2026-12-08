@@ -9,8 +9,9 @@
 //  one location, rows equal but for timestamps are duplicates, and rows
 //  that differ keep the one with a structural blocker, then a type shape,
 //  then the lower score, then the first target's name; an identity found
-//  at several locations keeps one candidate per location, flagged. The
-//  result doesn't depend on the order the rows arrive in.
+//  at several locations keeps one candidate per location, flagged. Keys,
+//  locations and target names are ordered in NFC by their bytes (decided
+//  2026-12-08). The result doesn't depend on the order the rows arrive in.
 //
 
 /// Merges per-target suggestions.
@@ -22,15 +23,15 @@ enum CandidateMerge {
         var duplicates = 0
         var conflicts = 0
         var collisions = 0
-        for (_, sameIdentity) in byKey.sorted(by: { $0.key < $1.key }) {
+        for (_, sameIdentity) in byKey.sorted(by: { NFC.precedes($0.key, $1.key) }) {
             let byLocation = Dictionary(grouping: sameIdentity, by: \.location)
             let collides = byLocation.count > 1
             if collides {
                 collisions += 1
             }
-            for (_, group) in byLocation.sorted(by: { $0.key < $1.key }) {
+            for (_, group) in byLocation.sorted(by: { NFC.precedes($0.key, $1.key) }) {
                 var distinct: [SwiftInferRow] = []
-                for row in group.sorted(by: { $0.target < $1.target }) {
+                for row in group.sorted(by: { NFC.precedes($0.target, $1.target) }) {
                     if distinct.contains(where: { $0.fields == row.fields }) {
                         duplicates += 1
                     } else {
@@ -59,6 +60,6 @@ enum CandidateMerge {
         if lhs.score != rhs.score {
             return lhs.score < rhs.score
         }
-        return lhs.target < rhs.target
+        return NFC.precedes(lhs.target, rhs.target)
     }
 }
