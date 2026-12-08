@@ -12,18 +12,18 @@ import Testing
 /// families whose key one family holds on each side, matching the same
 /// families and mirroring every function and roll-up delta and the test
 /// bundles (the symmetry, unblocked by U7), each added or removed family
-/// named by its own side's file. Two bounds are modelled, not assumed
-/// away: one the PRD draws, a key several families hold left unmatched
-/// with a warning (§6.6, rule 1), so a self-diff shows it removed and
-/// added; and one only the code draws, a collector that ran with no known
-/// build identity not comparable (`Comparability`), even with itself, as
-/// the Samples' T1 runs record none. PRD §6.6 says a self-diff is empty,
-/// so the second is an assumed bound awaiting a decision (a section-0 row
-/// candidate), pinned by a known issue in `unknownIdentitySelfDiff`. One
-/// is assumed away: rule 4 matches a shared key's families by their body
-/// hash when their bodies are longer than one stripped line, which rule
-/// 1's "left unmatched" doesn't allow (an open product question), so the
-/// shared-key Sample's bodies are one line each. It calls
+/// named by its own side's file. One bound is modelled, not assumed
+/// away: a key several families hold left unmatched with a warning (PRD
+/// §6.6, rule 1), so a self-diff shows it removed and added. Each
+/// self-diff is one stored snapshot's (`sameSnapshot`, as
+/// `SnapshotWorkspace.diff` sets it from equal ids), so a collector that
+/// ran compares even with no known build identity, as the Samples' T1
+/// runs record none (§6.6); `unknownIdentityDistinctSnapshots` shows two
+/// snapshots with none still don't compare. One is assumed away: rule 4
+/// matches a shared key's families by their body hash when their bodies
+/// are longer than one stripped line, which rule 1's "left unmatched"
+/// doesn't allow (an open product question), so the shared-key Sample's
+/// bodies are one line each. It calls
 /// `SnapshotDiff.diff` on snapshots read back from a store, so it doesn't
 /// guard M2's `diff X X --rescan` bug, which was in the command layer
 /// (design V20). The example suites (`SnapshotDiffTests`,
@@ -97,24 +97,21 @@ struct SnapshotDiffPBT {
         return Set(counts.filter { $0.value > 1 }.keys)
     }
 
-    /// The outcome collector `name` should have in `info` diffed with
-    /// itself: not collected when it didn't run; not comparable when its
-    /// build identity, `swiftstats`' (for a collector SwiftStats' code
-    /// reads) or `build`'s (for the index and the dead code) is unknown;
-    /// compared otherwise. Assumed bound: an unknown identity not
-    /// comparable even with itself is `Comparability`'s rule, which PRD
-    /// §6.6's empty self-diff contradicts; awaiting a decision, it is
-    /// modelled as built and pinned by `unknownIdentitySelfDiff`.
+    /// The outcome collector `name` should have in `info`, one stored
+    /// snapshot, diffed with itself: not collected when it didn't run; not
+    /// comparable when `swiftstats` (for a collector SwiftStats' code
+    /// reads) or `build` (for the index and the dead code) didn't run;
+    /// compared otherwise, its build identity known or not, since a run is
+    /// the same build as itself (PRD §6.6).
     static func selfOutcome(of name: String, in info: SnapshotInfo) -> ComparisonOutcome {
         let runs = Dictionary(info.collectors.map { ($0.name, $0) }) { first, _ in first }
         let ran = { (collector: String) in runs[collector]?.state == .ran }
-        let identified = { (collector: String) in ran(collector) && runs[collector]?.identity != nil }
         guard ran(name) else {
             return .notCollected
         }
-        let own = identified(SwiftStatsCollector.name)
-        let builds = identified(BuildAdapter.name) && own
-        let compares = identified(name) && (needingOwnBuild.contains(name) == false || own)
+        let own = ran(SwiftStatsCollector.name)
+        let builds = ran(BuildAdapter.name) && own
+        let compares = (needingOwnBuild.contains(name) == false || own)
             && (needingBuild.contains(name) == false || builds)
         return compares ? .compared : .notComparable
     }
@@ -170,11 +167,12 @@ struct SnapshotDiffPBT {
     /// Invariant: a snapshot diffed with itself has no families, no
     /// deltas, no warnings and no roll-up delta, each collector compared
     /// or not collected, whatever the stored rows' order, but where a key
-    /// several families hold, or an unknown build identity, says otherwise.
+    /// several families hold says otherwise.
     /// Why it holds: PRD §6.6 ("a snapshot diffed with itself is empty
     /// even when a tool was missing"; rule 1, "a key held by several
-    /// records ... is left unmatched, with a warning"; comparability, "the
-    /// same build identity and options"); `SnapshotDiffReport.isEmpty`'s
+    /// records ... is left unmatched, with a warning"; comparability,
+    /// within one stored snapshot a collector that ran is compared even
+    /// when its build identity is unknown); `SnapshotDiffReport.isEmpty`'s
     /// doc.
     /// Why it might not: fourteen Samples snapshots, no generator; two
     /// row orders (reversed, rotated); one Sample has a key two families
@@ -182,10 +180,9 @@ struct SnapshotDiffPBT {
     /// (`fixtureUnresolved`); the shared key's bodies are one stripped
     /// line each, since the body hash matches longer ones (PRD §6.6 rule
     /// 4, though rule 1 says such a key is left unmatched: an open product
-    /// question, so assumed away); a run with no build identity is
-    /// modelled not comparable, as built, an assumed bound awaiting a
-    /// decision (PRD §6.6 says the self-diff is empty; the known issue in
-    /// `unknownIdentitySelfDiff`).
+    /// question, so assumed away); each diff passes `sameSnapshot` itself,
+    /// so `SnapshotWorkspace.diff` setting it from equal ids is left to
+    /// `WorkspaceTests.unknownIdentitySelfDiff`.
     /// Oracle: postconditions, and a model of comparability on one
     /// snapshot; planted defects (in a scratch copy) listed in the step
     /// notes, each detected 1 of 1 over the arguments.
@@ -200,11 +197,11 @@ struct SnapshotDiffPBT {
         defer { made.remove() }
         let stored = try made.store.load(id: try made.store.save(try sample.snapshot()))
 
-        let diff = SnapshotDiff.diff(stored, stored)
+        let diff = SnapshotDiff.diff(stored, stored, sameSnapshot: true)
         let reordered = RowOrder.allCases.flatMap { order in
             [
-                SnapshotDiff.diff(stored, Self.reordered(stored, order)),
-                SnapshotDiff.diff(Self.reordered(stored, order), stored)
+                SnapshotDiff.diff(stored, Self.reordered(stored, order), sameSnapshot: true),
+                SnapshotDiff.diff(Self.reordered(stored, order), stored, sameSnapshot: true)
             ]
         }
 

@@ -221,7 +221,7 @@ extension SnapshotDiffPBT {
         let made = try TemporaryStore(Self.storePrefix)
         defer { made.remove() }
         let stored = try made.store.load(id: try made.store.save(try DiffSample.shapesCoverage.snapshot()))
-        let diff = SnapshotDiff.diff(stored, stored)
+        let diff = SnapshotDiff.diff(stored, stored, sameSnapshot: true)
         let family = try #require(FunctionFamily.families(stored.functions).first)
         let changed = Self.rebuilt(diff, families: [SnapshotDiff.unmatched(family, status: .added)])
         let zero = Self.functionsDelta(from: Self.plantedBefore, to: Self.plantedBefore)

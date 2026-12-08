@@ -4,8 +4,9 @@
 //
 //  How `report` and `diff` pick snapshots (PRD §6.2, §10): a dirty snapshot
 //  stands for the working tree only while its changes are the tree's, the
-//  same commit is never rescanned twice in one diff, and a store kept in the
-//  package doesn't make the tree dirty.
+//  same commit is never rescanned twice in one diff, a diff of one stored
+//  snapshot with itself compares a run with no build identity (§6.6), and
+//  a store kept in the package doesn't make the tree dirty.
 //
 
 import Foundation
@@ -80,10 +81,26 @@ struct WorkspaceTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let ids = try workspace.diffSnapshotIDs(older: "HEAD", newer: nil, includeDirty: false, rescan: true)
-        let diff = SnapshotDiff.diff(try workspace.store.load(id: ids.older), try workspace.store.load(id: ids.newer))
+        let diff = try workspace.diff(older: ids.older, newer: ids.newer)
 
         #expect(ids.older == ids.newer)
         #expect(diff.isEmpty)
+    }
+
+    @Test("a diff of one stored snapshot with itself compares the T1 runs recording no build identity")
+    func unknownIdentitySelfDiff() throws {
+        let (root, workspace) = try Self.repository(extra: [:])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identifier = try workspace.store.save(try DiffSample.indexCarry.snapshot())
+        let stored = try workspace.store.load(id: identifier)
+
+        let diff = try workspace.diff(older: identifier, newer: identifier)
+        let unflagged = SnapshotDiff.diff(stored, stored)
+
+        #expect(stored.info.collectors.contains { $0.name == IndexAdapter.name && $0.identity == nil })
+        #expect(diff.isEmpty)
+        #expect(diff.collectors.first { $0.name == IndexAdapter.name }?.outcome == .compared)
+        #expect(unflagged.collectors.first { $0.name == IndexAdapter.name }?.outcome == .notComparable)
     }
 
     @Test("a store kept in the package by store: doesn't make a clean tree dirty")

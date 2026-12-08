@@ -22,9 +22,9 @@
 //  `IndexCarrySamples`' package with its T1 results, and with `open()`, a
 //  body of two stripped lines, renamed `opened()` and `two()`, a body of
 //  none, renamed `three()`. The Samples record no build identity for their
-//  T1 runs, so their index, build and dead code don't compare even with
-//  themselves; the identified variants give every run that ran one, so
-//  the index compares and matches by USR.
+//  T1 runs, so their index, build and dead code compare only within one
+//  stored snapshot (PRD §6.6); the identified variants give every run that
+//  ran one, so the index compares between two and matches by USR.
 //
 
 import Foundation

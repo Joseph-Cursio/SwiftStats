@@ -5,9 +5,8 @@
 //  P12.7's examples, each calling the self-diff's or the symmetry's
 //  shared check: a key two families hold, removed and added in a
 //  self-diff with a warning naming it; the Samples' T1 runs, which record
-//  no build identity, not comparable even with themselves, so their
-//  self-diff isn't empty (a known issue awaiting a decision: PRD §6.6 says
-//  a self-diff is empty), and compared once identified; a two-line body
+//  no build identity, compared in a self-diff of one stored snapshot, so
+//  it is empty, as once identified (PRD §6.6); a two-line body
 //  renamed, matched by its body hash both ways, beside a one-line body
 //  renamed, added and removed both ways (U7); a one-line body renamed and
 //  laid out over four lines, matched neither way (B19, as built before
@@ -15,11 +14,13 @@
 //  first rename matched by USR both ways once the index compares; and two
 //  functions grown and the test bundles swapped, each delta and bundle
 //  mirrored the other way, the deltas sorted by key. Beside them, an
-//  example calling `FamilyMatcher` both ways: a key two families hold only
-//  in the newer snapshot, warned of only when that snapshot is diffed as
-//  the older (a known issue awaiting a decision: PRD §6.6 rule 1 warns of
-//  any key several records hold, so the symmetry can't compare the key
-//  warning yet).
+//  example of two stored snapshots of one such scan, its T1 runs not
+//  compared until identified, nor when a diff calls two different runs
+//  one snapshot; and an example calling `FamilyMatcher` both ways: a key
+//  two families hold only in the newer snapshot, warned of only when
+//  that snapshot is diffed as the older (a known issue awaiting a
+//  decision: PRD §6.6 rule 1 warns of any key several records hold, so
+//  the symmetry can't compare the key warning yet).
 //
 
 @testable import SwiftStatsCore
@@ -67,30 +68,57 @@ extension SnapshotDiffPBT {
         let stored = Self.doubled(try made.store.load(id: id))
         let key = try #require(stored.functions.first?.key)
 
-        let diff = SnapshotDiff.diff(stored, stored)
-        let reordered = [SnapshotDiff.diff(stored, Self.reordered(stored, .reversed))]
+        let diff = SnapshotDiff.diff(stored, stored, sameSnapshot: true)
+        let reordered = [SnapshotDiff.diff(stored, Self.reordered(stored, .reversed), sameSnapshot: true)]
 
         #expect(Self.checkSelfDiff("a doubled row", stored: stored, diff: diff, reordered: reordered))
         #expect(diff.families.map(\.statuses) == [[.added], [.added], [.removed], [.removed]])
         #expect(Set(diff.families.map(\.key)) == [key] && diff.warnings.count == 1)
     }
 
-    @Test("a self-diff of the Samples' T1 runs, recording no build identity, is empty, as once identified")
+    @Test("a self-diff of the Samples' T1 runs, recording no build identity, compares them and is empty")
     func unknownIdentitySelfDiff() throws {
         let made = try TemporaryStore(Self.storePrefix)
         defer { made.remove() }
         let plain = try made.store.load(id: try made.store.save(try DiffSample.indexCarry.snapshot()))
         let identified = try made.store.load(id: try made.store.save(try DiffSample.indexCarryIdentified.snapshot()))
 
-        let plainDiff = SnapshotDiff.diff(plain, plain)
-        let identifiedDiff = SnapshotDiff.diff(identified, identified)
+        let plainDiff = SnapshotDiff.diff(plain, plain, sameSnapshot: true)
+        let identifiedDiff = SnapshotDiff.diff(identified, identified, sameSnapshot: true)
 
         #expect(Self.checkSelfDiff("unidentified", stored: plain, diff: plainDiff, reordered: []))
         #expect(Self.checkSelfDiff("identified", stored: identified, diff: identifiedDiff, reordered: []))
-        #expect(Self.outcomes(of: identifiedDiff)[IndexAdapter.name] == .compared && identifiedDiff.isEmpty)
-        withKnownIssue("Awaiting a decision: no build identity, not comparable even with itself (PRD §6.6)") {
-            #expect(plainDiff.isEmpty)
+        #expect(plain.info.collectors.contains { $0.name == BuildAdapter.name && $0.identity == nil })
+        for (diff, subject) in [(plainDiff, "unidentified"), (identifiedDiff, "identified")] {
+            let outcomes = Self.outcomes(of: diff)
+            let tier = [BuildAdapter.name, IndexAdapter.name, PeripheryAdapter.name].map { outcomes[$0] }
+            #expect(tier == [.compared, .compared, .compared] && diff.isEmpty, "\(subject)")
         }
+    }
+
+    @Test("two stored snapshots of one scan, recording no build identity, don't compare its T1 runs until identified")
+    func unknownIdentityDistinctSnapshots() throws {
+        let made = try TemporaryStore(Self.storePrefix)
+        defer { made.remove() }
+        let plain = try DiffSample.indexCarry.snapshot()
+        let first = try made.store.load(id: try made.store.save(plain))
+        let second = try made.store.load(id: try made.store.save(plain))
+        let identified = try DiffSample.indexCarryIdentified.snapshot()
+        let older = try made.store.load(id: try made.store.save(identified))
+        let newer = try made.store.load(id: try made.store.save(identified))
+
+        let plainDiff = SnapshotDiff.diff(first, second)
+        let identifiedDiff = SnapshotDiff.diff(older, newer)
+
+        #expect(first.id != second.id && first.info == second.info)
+        let build = plainDiff.collectors.first { $0.name == BuildAdapter.name }
+        #expect(build?.outcome == .notComparable && build?.reason == "a build identity is unknown")
+        let index = plainDiff.collectors.first { $0.name == IndexAdapter.name }
+        #expect(index?.outcome == .notComparable && plainDiff.isEmpty == false)
+        #expect(Self.outcomes(of: identifiedDiff)[IndexAdapter.name] == .compared && identifiedDiff.isEmpty)
+        // A same-snapshot flag on two different runs is ignored.
+        let misflagged = SnapshotDiff.diff(first, older, sameSnapshot: true)
+        #expect(Self.outcomes(of: misflagged)[IndexAdapter.name] == .notComparable)
     }
 
     @Test("a two-line body renamed matches by its body hash both ways, and a one-line body renamed doesn't (U7)")

@@ -5,6 +5,11 @@
 //  Which collectors' results two snapshots can compare (PRD §6.6): those
 //  SwiftStats' own code reads or maps also need SwiftStats' build to
 //  match, and the index and the dead code (M7) need the T1 build's too.
+//  Two different snapshots compare a collector only when both its build
+//  identities are known and equal (§6.2). Within one stored snapshot, a
+//  run is the same build as itself, so it compares even when its identity
+//  is unknown; the caller says when both sides are one snapshot, from
+//  their ids in one store.
 //
 
 /// Decides each collector's comparability.
@@ -28,15 +33,29 @@ enum Comparability {
     /// doesn't.
     private static let buildDiffers = "the build differs: the index and the dead code come from it"
 
-    /// Each collector in either snapshot, sorted by name.
+    /// Each collector in either of two different snapshots, sorted by
+    /// name.
     static func compare(_ old: SnapshotInfo, _ new: SnapshotInfo) -> [CollectorComparison] {
+        compare(old, new, sameSnapshot: false)
+    }
+
+    /// Each collector in either snapshot, sorted by name. `sameSnapshot`
+    /// says both sides are one stored snapshot, so a run with no build
+    /// identity compares with itself; it is ignored when `old` and `new`
+    /// differ, so it can't make two builds look the same.
+    static func compare(
+        _ old: SnapshotInfo,
+        _ new: SnapshotInfo,
+        sameSnapshot: Bool
+    ) -> [CollectorComparison] {
         let oldRuns = Dictionary(old.collectors.map { ($0.name, $0) }) { first, _ in first }
         let newRuns = Dictionary(new.collectors.map { ($0.name, $0) }) { first, _ in first }
         let names = Set(oldRuns.keys).union(newRuns.keys).sorted()
-        let ownOutcome = outcome(oldRuns[SwiftStatsCollector.name], newRuns[SwiftStatsCollector.name])
+        let oneRun = sameSnapshot && old == new
+        let ownOutcome = outcome(oldRuns[SwiftStatsCollector.name], newRuns[SwiftStatsCollector.name], oneRun: oneRun)
         // One collector's outcome, given SwiftStats' own.
         func compared(_ name: String) -> (outcome: ComparisonOutcome, reason: String?) {
-            let result = outcome(oldRuns[name], newRuns[name])
+            let result = outcome(oldRuns[name], newRuns[name], oneRun: oneRun)
             if let reason = needingOwnBuild[name], result.outcome == .compared, ownOutcome.outcome != .compared {
                 return (.notComparable, reason)
             }
@@ -52,14 +71,20 @@ enum Comparability {
         }
     }
 
-    /// Whether two runs of one collector compare, and why not.
+    /// Whether two runs of one collector compare, and why not; `oneRun`
+    /// when they are one snapshot's run, which is its own build whether
+    /// or not its identity is known.
     private static func outcome(
         _ old: CollectorRunInfo?,
-        _ new: CollectorRunInfo?
+        _ new: CollectorRunInfo?,
+        oneRun: Bool
     ) -> (outcome: ComparisonOutcome, reason: String?) {
         guard let old, let new, old.state == .ran, new.state == .ran else {
             let reasons = [describe(old, side: "older"), describe(new, side: "newer")].compactMap(\.self)
             return (.notCollected, reasons.joined(separator: "; "))
+        }
+        guard oneRun == false else {
+            return (.compared, nil)
         }
         guard let oldIdentity = old.identity, let newIdentity = new.identity else {
             return (.notComparable, "a build identity is unknown")
