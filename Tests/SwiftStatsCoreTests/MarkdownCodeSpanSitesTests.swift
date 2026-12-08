@@ -9,9 +9,13 @@
 //  such text. Escaped identifiers put backticks in keys and names; USRs and
 //  bundles hold none today, so theirs are made up. The effect collector's
 //  `via` reasons reach the Tool disagreement table as written, so a callee
-//  with an escaped name is shown there too. And no source under Report/,
-//  Diff/ or Effects/ opens a code span by hand before an interpolation, so
-//  a span added later can't skip the helper.
+//  with an escaped name is shown there too, and a collector's failure
+//  reason reaches the collectors table as written, so a command holding a
+//  backtick is shown there (the reasons themselves are checked in
+//  CollectorReasonSpanTests). And no source under Report/, Diff/,
+//  Effects/, Adapters/ or Mutation/ opens a code span by hand before an
+//  interpolation, so a span added later can't skip the helper. Scan/ is
+//  left out: a warning there quotes a configuration key by hand.
 //
 
 import Foundation
@@ -99,9 +103,9 @@ struct MarkdownCodeSpanSitesTests {
         )
     }
 
-    @Test("no Markdown writer or via reason opens a span by hand before an interpolation, or writes a lone backtick")
+    @Test("no Markdown writer or stored reason opens a span by hand before an interpolation, or writes a lone backtick")
     func noHandWrittenSpans() throws {
-        let lines = try Self.codeLines(in: "Report") + Self.codeLines(in: "Diff") + Self.codeLines(in: "Effects")
+        let lines = try ["Report", "Diff", "Effects", "Adapters", "Mutation"].flatMap(Self.codeLines(in:))
         let pattern = try NSRegularExpression(pattern: Self.handWritten)
 
         #expect(lines.count > 1_000)
@@ -220,6 +224,34 @@ struct MarkdownCodeSpanSitesTests {
         let row = try Self.row(.toolDisagreement, draft)
 
         #expect(row.contains(" | Possible / 30 | calls `` `default`() `` | heuristic | 2 | bodyInferred | refuted |"))
+    }
+
+    @Test("the collectors table shows a failure reason quoting a command that holds a backtick as one span")
+    func collectorReason() throws {
+        let scanned = try CoverageFixture.snapshot(commit: "c1")
+        let failure = ScanError.commandFailed("/tmp/a`b/swiftlint lint", 1, "x")
+        let status = AdapterResult.failed("swiftlint", error: failure, options: []).status
+        let run = CollectorRunInfo(
+            name: status.name,
+            state: status.state,
+            reason: status.reason,
+            version: nil,
+            identity: nil,
+            identityLabel: nil,
+            options: status.options,
+            durationMilliseconds: 0
+        )
+        let report = SnapshotReport(
+            snapshot: scanned.info.with(run: run),
+            signals: [],
+            thresholds: SignalThresholds(),
+            scan: scanned.report
+        )
+
+        let markdown = MarkdownReport.render(report).components(separatedBy: "\n")
+
+        let row = try #require(markdown.first { $0.hasPrefix("| swiftlint |") })
+        #expect(row.hasSuffix(" | ``/tmp/a`b/swiftlint lint`` exited with status 1: x |"))
     }
 
     @Test("a diff spans the USRs before and after, and each test bundle added or removed")

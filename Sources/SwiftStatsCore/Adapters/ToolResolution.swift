@@ -47,7 +47,7 @@ enum ToolResolution {
             return .found(url)
         }
         guard let url = locator.locate(executable) else {
-            return .skip("`\(executable)` not found on PATH; set collectors.\(name).path")
+            return .skip(MarkdownCode.span(executable) + " not found on PATH; set collectors.\(name).path")
         }
         return .found(url)
     }

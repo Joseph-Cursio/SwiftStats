@@ -84,7 +84,7 @@ enum SwiftInferTargetRun {
                 .appendingPathComponent("index.json")
             guard let data = try? Data(contentsOf: index) else {
                 let written = "\(SwiftInferCopy.settingsDirectory)/index.json"
-                let reason = "`swift-infer index --target \(target)` wrote no \(written)"
+                let reason = MarkdownCode.span("swift-infer index --target \(target)") + " wrote no \(written)"
                 throw AdapterError.unreadableOutput(SwiftInferPropertiesAdapter.name, reason)
             }
             return .success(try SwiftInferIndex.decode(data).rows(target: target, root: clone))

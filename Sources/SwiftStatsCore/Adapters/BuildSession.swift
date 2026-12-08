@@ -290,7 +290,7 @@ struct BuildSession {
         } catch {
             let reason = SwiftInferTargetRun.reason(for: error, replacing: command.replacements)
             throw CoverageFailure(
-                description: "`\(display)` printed no package description SwiftStats reads: \(reason)"
+                description: MarkdownCode.span(display) + " printed no package description SwiftStats reads: \(reason)"
             )
         }
     }
@@ -353,7 +353,7 @@ struct BuildSession {
             }
             throw CoverageFailure(
                 description: "this toolchain's swift doesn't accept "
-                    + "`\(CoverageSession.buildSystemFlags.joined(separator: " "))`, "
+                    + MarkdownCode.span(CoverageSession.buildSystemFlags.joined(separator: " ")) + ", "
                     + "and the index build needs Swift Build (Swift 6.2 or later): \(failure)"
             )
 

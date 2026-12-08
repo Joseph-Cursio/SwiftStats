@@ -164,7 +164,8 @@ struct CoverageSession {
                 throw failure
             }
             throw CoverageFailure(
-                description: "this toolchain's swift doesn't accept `\(Self.buildSystemFlags.joined(separator: " "))`, "
+                description: "this toolchain's swift doesn't accept "
+                    + MarkdownCode.span(Self.buildSystemFlags.joined(separator: " ")) + ", "
                     + "and coverage needs Swift Build's test bundles, one per test target (Swift 6.2 or later): "
                     + failure.description
             )
@@ -174,7 +175,7 @@ struct CoverageSession {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .last { $0.isEmpty == false }
         guard let line else {
-            throw CoverageFailure(description: "`\(display)` printed no path")
+            throw CoverageFailure(description: MarkdownCode.span(display) + " printed no path")
         }
         return URL(fileURLWithPath: line)
     }
@@ -193,7 +194,7 @@ struct CoverageSession {
         } catch {
             let reason = SwiftInferTargetRun.reason(for: error, replacing: command.replacements)
             throw CoverageFailure(
-                description: "`\(display)` printed no package description SwiftStats reads: \(reason)"
+                description: MarkdownCode.span(display) + " printed no package description SwiftStats reads: \(reason)"
             )
         }
     }

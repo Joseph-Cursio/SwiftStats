@@ -208,8 +208,9 @@ struct MutationCommand {
         guard finished.termination == .exited(0) else {
             let lines = lastLines(of: finished.output)
             let ending = Self.ended(finished.termination)
+            let build = MarkdownCode.span(display)
             throw MutationFailure(
-                description: "the warm build (`\(display)`) \(ending)" + (lines.isEmpty ? "" : ": \(lines)")
+                description: "the warm build (\(build)) \(ending)" + (lines.isEmpty ? "" : ": \(lines)")
             )
         }
         return finished.milliseconds
@@ -352,7 +353,7 @@ struct MutationCommand {
             if case let ScanError.commandFailed(_, _, text) = error {
                 message = redacted(text)
             }
-            throw MutationFailure(description: "`\(display)` could not be run: \(message)")
+            throw MutationFailure(description: MarkdownCode.span(display) + " could not be run: \(message)")
         }
     }
 }

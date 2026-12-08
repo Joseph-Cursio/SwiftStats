@@ -131,7 +131,8 @@ enum SwiftCloneDetectorAdapter {
         } catch let ScanError.commandFailed(_, status, message) {
             let command = ([executableName] + pass.flags).joined(separator: " ")
             let count = files.count == 1 ? "1 file" : "\(files.count) files"
-            throw Failure(description: "`\(command)` over \(count) exited with status \(status): \(message)")
+            let span = MarkdownCode.span(command)
+            throw Failure(description: "\(span) over \(count) exited with status \(status): \(message)")
         }
         return try read(data, pass: pass)
     }
