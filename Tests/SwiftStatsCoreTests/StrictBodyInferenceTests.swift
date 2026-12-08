@@ -260,6 +260,16 @@ struct StrictBodyInferenceTests {
         ))
     }
 
+    @Test("a callee with an escaped name is one code span in via, fenced past its backticks")
+    func escapedCallee() throws {
+        let run = try EffectHarness.run(source: EffectHarness.escapedCallee)
+        let caller = try EffectHarness.inferred("Effects::func caller()", in: run)
+
+        // A single-backtick fence would close at the name's first backtick.
+        #expect(caller.via == ["calls `` `default`() ``"])
+        #expect(caller.via == ["calls " + MarkdownCode.span("`default`()")])
+    }
+
     @Test("#if twins are ambiguous, an annotated namesake shadows, an annotation is its own")
     func inferenceStates() throws {
         let run = try EffectHarness.runFixture()

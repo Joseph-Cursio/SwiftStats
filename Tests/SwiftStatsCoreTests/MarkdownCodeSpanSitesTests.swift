@@ -7,8 +7,10 @@
 //  writes it with `MarkdownCode.span`, so text holding a backtick stays one
 //  span: shown per renderer, on fixture reports and hand-made items given
 //  such text. Escaped identifiers put backticks in keys and names; USRs and
-//  bundles hold none today, so theirs are made up. And no source under
-//  Report/ or Diff/ opens a code span by hand before an interpolation, so
+//  bundles hold none today, so theirs are made up. The effect collector's
+//  `via` reasons reach the Tool disagreement table as written, so a callee
+//  with an escaped name is shown there too. And no source under Report/,
+//  Diff/ or Effects/ opens a code span by hand before an interpolation, so
 //  a span added later can't skip the helper.
 //
 
@@ -97,9 +99,9 @@ struct MarkdownCodeSpanSitesTests {
         )
     }
 
-    @Test("no Markdown writer opens a code span by hand before an interpolation, or writes a lone backtick")
+    @Test("no Markdown writer or via reason opens a span by hand before an interpolation, or writes a lone backtick")
     func noHandWrittenSpans() throws {
-        let lines = try Self.codeLines(in: "Report") + Self.codeLines(in: "Diff")
+        let lines = try Self.codeLines(in: "Report") + Self.codeLines(in: "Diff") + Self.codeLines(in: "Effects")
         let pattern = try NSRegularExpression(pattern: Self.handWritten)
 
         #expect(lines.count > 1_000)
@@ -195,6 +197,29 @@ struct MarkdownCodeSpanSitesTests {
 
         #expect(deadRow.contains(" | ``function.free `default`()`` via location | "))
         #expect(targetRow.contains(" | ``func `default`() -> Int``: 0 unkilled |"))
+    }
+
+    @Test("tool disagreement shows a via reason naming a callee with an escaped name as one span")
+    func toolDisagreement() throws {
+        let run = try EffectHarness.run(source: EffectHarness.escapedCallee)
+        let inferred = try EffectHarness.inferred("Effects::func caller()", in: run)
+        var draft = SignalItem.Draft(subject: "Effects::func caller()", file: "Sources/Effects/File.swift", line: 2)
+        draft.property = SignalItem.Property(
+            identity: "h1",
+            template: "idempotence",
+            tier: "Possible",
+            score: 30,
+            verified: false,
+            blocked: false,
+            decision: nil,
+            partner: nil,
+            testedBy: nil
+        )
+        draft.effect = SignalItem.Effect(inferred: inferred, purity: .refuted, source: .bodyInferred, shape: nil)
+
+        let row = try Self.row(.toolDisagreement, draft)
+
+        #expect(row.contains(" | Possible / 30 | calls `` `default`() `` | heuristic | 2 | bodyInferred | refuted |"))
     }
 
     @Test("a diff spans the USRs before and after, and each test bundle added or removed")

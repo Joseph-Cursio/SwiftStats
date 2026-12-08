@@ -117,7 +117,10 @@ public struct EffectFacts: Codable, Hashable, Sendable {
         /// Whether the chain rests on annotations alone or on a heuristic.
         public let anchor: Anchor
         /// Up to three reasons for the tier, sorted: a heuristic's own reason,
-        /// or ``calls `<signature>` `` for a callee whose tier it took.
+        /// or ``calls `<signature>` `` for a callee whose tier it took, with
+        /// the signature written as one Markdown code span (U15), so an
+        /// escaped name stays inside it. A stored report keeps the reasons
+        /// it was written with.
         public let via: [String]
 
         /// Creates an inferred tier. Fields are documented on their properties.

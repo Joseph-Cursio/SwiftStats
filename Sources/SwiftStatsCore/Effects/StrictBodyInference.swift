@@ -167,7 +167,9 @@ struct StrictBodyInference {
     }
 
     /// Up to `viaLimit` sorted, unique reasons among `calls` resolved at
-    /// `tier`'s rank.
+    /// `tier`'s rank. A callee's signature is one code span (U15): an
+    /// escaped name such as `` `default`() `` keeps its backticks inside
+    /// the fence, and any other signature keeps its single backticks.
     func via(for tier: Effect, calls: [ResolvedCall]) -> [String] {
         let reasons = calls.filter { $0.inference.effect.rank == tier.rank }.map { resolved -> String in
             switch resolved.resolution {
@@ -176,7 +178,7 @@ struct StrictBodyInference {
                     ?? "a heuristic"
 
             case .callee(let signature):
-                return "calls `\(signature.description)`"
+                return "calls " + MarkdownCode.span(signature.description)
             }
         }
         return Array(Set(reasons).sorted().prefix(Self.viaLimit))

@@ -21,6 +21,13 @@ enum EffectHarness {
         .deletingLastPathComponent()
         .appendingPathComponent("Fixtures/Effects")
 
+    /// A function whose only tier comes from a callee with an escaped
+    /// name, so its `via` names a signature holding backticks.
+    static let escapedCallee = """
+        func `default`() { logger.info("default") }
+        func caller() { `default`() }
+        """
+
     /// The fixture's source files, parsed, in path order.
     static func fixtureFiles() throws -> [ParsedFile] {
         let directory = fixture.appendingPathComponent("Sources/Effects")
