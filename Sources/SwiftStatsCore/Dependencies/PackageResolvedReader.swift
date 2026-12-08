@@ -58,7 +58,8 @@ enum PackageResolvedReader {
         }
     }
 
-    /// The pins in a `Package.resolved` file's `data`, sorted by identity.
+    /// The pins in a `Package.resolved` file's `data`, sorted by identity
+    /// in NFC by its bytes (`NFC`, decided 2026-12-08).
     static func pins(in data: Data) throws -> [DependencyPin] {
         let decoder = JSONDecoder()
         if let legacy = try? decoder.decode(LegacyFile.self, from: data) {
@@ -71,7 +72,7 @@ enum PackageResolvedReader {
                     revision: pin.state.revision
                 )
             }
-            .sorted { $0.identity < $1.identity }
+            .sorted { NFC.precedes($0.identity, $1.identity) }
         }
         let current = try decoder.decode(CurrentFile.self, from: data)
         return current.pins.map { pin in
@@ -83,7 +84,7 @@ enum PackageResolvedReader {
                 revision: pin.state.revision
             )
         }
-        .sorted { $0.identity < $1.identity }
+        .sorted { NFC.precedes($0.identity, $1.identity) }
     }
 
     /// SwiftPM's identity for a URL: its last component, lowercased, without `.git`.
