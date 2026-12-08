@@ -9,13 +9,13 @@
 //  (implicit definitions are compiler-made: Swift Testing's peers,
 //  synthesized members, stored properties' accessors); otherwise it goes
 //  to the innermost record whose stored range holds its line and UTF-8
-//  column (the latest start, then the earliest end, then the key), when
-//  that record's kind and accessor kind are compatible. A shorthand
-//  subscript's getter, defined at the `{`, becomes its subscript record's
-//  secondary accessor USR when the subscript has no accessor records of
-//  its own (explicit `get`/`set`, not a local computed property's getter
-//  nested in its body) and the getter is an accessor of the subscript's
-//  USR. A record with several
+//  column (the latest start, then the earliest end, then the key, in NFC
+//  by its bytes, as placement breaks the tie), when that record's kind and
+//  accessor kind are compatible. A shorthand subscript's getter, defined
+//  at the `{`, becomes its subscript record's secondary accessor USR when
+//  the subscript has no accessor records of its own (explicit `get`/`set`,
+//  not a local computed property's getter nested in its body) and the
+//  getter is an accessor of the subscript's USR. A record with several
 //  distinct primary USRs keeps none, nor does any record sharing a USR
 //  with another; both are listed as disagreements. A definition no record
 //  takes is listed apart: a protocol requirement without a body (its
@@ -29,6 +29,15 @@
 //  under that unit's main file (two files with one name and the same bytes
 //  share a record), and a definition met twice through variant units
 //  counts once.
+//
+//  Orders that decide a result (a record's earliest definition, a
+//  subscript's first getter) compare texts in code point order
+//  (`CodePointOrder`, M7 design §4). The innermost record's key tie is
+//  the exception: it compares in NFC by its bytes, as `PositionPlacement`
+//  does, since both state one rule (P6.4 guards that they agree). The
+//  lists, which only list, compare keys, paths and USRs in NFC by their
+//  bytes (`NFC`, decided 2026-12-08), the order the rest of the scan lists
+//  in. Each comparator tells texts apart the way it orders them.
 //
 
 /// The scan's records joined to the index's definitions.
@@ -103,9 +112,11 @@ struct USRJoin {
     let secondary: [String: String]
     /// The records in a disagreement, by key.
     let inDisagreement: Set<String>
-    /// The disagreements, by kind, then key, then USR.
+    /// The disagreements, by kind, then key, then USR, keys and USRs in
+    /// NFC by their bytes.
     let disagreements: [USRListing]
-    /// The definitions with no record, by file, then position, then USR.
+    /// The definitions with no record, by file, then position, then USR,
+    /// files and USRs in NFC by their bytes.
     let withoutRecord: [USRListing]
     /// Every definition of any kind read, implicit ones included, each
     /// once, by file.
@@ -133,9 +144,7 @@ struct USRJoin {
             primary: settled.primary,
             hasAccessors: Self.subscriptsWithAccessors(records)
         )
-        withoutRecord = assignments.withoutRecord.sorted { lhs, rhs in
-            (lhs.file, lhs.line, lhs.column, lhs.usr ?? "") < (rhs.file, rhs.line, rhs.column, rhs.usr ?? "")
-        }
+        withoutRecord = assignments.withoutRecord.sorted(by: Self.placeOrder)
         definitionPositions = assignments.positions
         joinedCount = assignments.joined.count
         implicitCount = assignments.implicit.count
@@ -265,7 +274,9 @@ struct USRJoin {
     }
 
     /// The innermost of `records` whose range holds `position`: the one
-    /// starting last, then ending first, then first by key.
+    /// starting last, then ending first, then first by key in NFC by its
+    /// bytes (`NFC.precedes`), the tie-break `PositionPlacement` uses, so
+    /// the pick never depends on the order the records are listed in.
     static func innermost(of records: [FunctionRecord], holding position: SourcePosition) -> FunctionRecord? {
         records.filter { $0.range.contains(position) }.min { lhs, rhs in
             if lhs.range.start != rhs.range.start {
@@ -274,14 +285,16 @@ struct USRJoin {
             if lhs.range.end != rhs.range.end {
                 return lhs.range.end < rhs.range.end
             }
-            return lhs.key < rhs.key
+            return NFC.precedes(lhs.key, rhs.key)
         }
     }
 
     /// The primary USRs once disagreements take theirs away, the
     /// definitions behind them, the records in a disagreement and its
     /// listings: a record with several USRs (a row per USR), then a USR on
-    /// several records (a row per record), each kind by key, then USR.
+    /// several records (a row per record), each kind by key, then USR, in
+    /// NFC by their bytes. Keys and USRs are dictionary keys, `==` exactly
+    /// when their NFC bytes are the same, so no two tie.
     private static func settled(_ primaries: [String: [String: Definition]]) -> Settled {
         var holders: [String: Set<String>] = [:]
         for (key, usrs) in primaries {
@@ -290,9 +303,9 @@ struct USRJoin {
             }
         }
         var settled = Settled()
-        for (key, usrs) in primaries.sorted(by: { $0.key < $1.key }) where usrs.count > 1 {
+        for (key, usrs) in primaries.sorted(by: { NFC.precedes($0.key, $1.key) }) where usrs.count > 1 {
             settled.inDisagreement.insert(key)
-            settled.listings += usrs.sorted { $0.key < $1.key }
+            settled.listings += usrs.sorted { NFC.precedes($0.key, $1.key) }
                 .map { $0.value.listing(.severalUSRs, key: key, subreason: nil) }
         }
         var shared: [USRListing] = []
@@ -303,7 +316,9 @@ struct USRJoin {
             }
         }
         settled.listings += shared.sorted { lhs, rhs in
-            (lhs.key ?? "", lhs.usr ?? "") < (rhs.key ?? "", rhs.usr ?? "")
+            let left = lhs.key ?? ""
+            let right = rhs.key ?? ""
+            return left == right ? NFC.precedes(lhs.usr ?? "", rhs.usr ?? "") : NFC.precedes(left, right)
         }
         for (key, usrs) in primaries where settled.inDisagreement.contains(key) == false {
             if let (usr, definition) = usrs.first {
@@ -314,10 +329,31 @@ struct USRJoin {
         return settled
     }
 
-    /// Whether `lhs` comes before `rhs` in source order, then by USR.
+    /// Whether `lhs` comes before `rhs` in source order, then by USR, file
+    /// and USR in code point order: the order decides a record's primary
+    /// definition and a subscript's secondary USR.
     private static func precedes(_ lhs: Definition, _ rhs: Definition) -> Bool {
-        (lhs.file, lhs.position.line, lhs.position.column, lhs.occurrence.usr)
-            < (rhs.file, rhs.position.line, rhs.position.column, rhs.occurrence.usr)
+        if lhs.file.unicodeScalars.elementsEqual(rhs.file.unicodeScalars) == false {
+            return CodePointOrder.precedes(lhs.file, rhs.file)
+        }
+        if lhs.position != rhs.position {
+            return lhs.position < rhs.position
+        }
+        return CodePointOrder.precedes(lhs.occurrence.usr, rhs.occurrence.usr)
+    }
+
+    /// Whether the definition with no record `lhs` is listed before `rhs`:
+    /// by file, then line and column, then USR, a missing USR read as "",
+    /// file and USR in NFC by their bytes. `String`'s `==` is NFC equality,
+    /// so the guard tells files apart as the order does.
+    private static func placeOrder(_ lhs: USRListing, _ rhs: USRListing) -> Bool {
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        if (lhs.line, lhs.column) != (rhs.line, rhs.column) {
+            return (lhs.line, lhs.column) < (rhs.line, rhs.column)
+        }
+        return NFC.precedes(lhs.usr ?? "", rhs.usr ?? "")
     }
 
     /// `definition`'s line, column and USR, as strings, identifying it in

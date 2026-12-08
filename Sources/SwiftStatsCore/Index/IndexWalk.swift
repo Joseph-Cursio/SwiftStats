@@ -8,7 +8,9 @@
 //  name it, in name order, each path as the filter gives it in the package
 //  (a source's describe spelling, links and case resolved, `SourcePaths`).
 //  Reading dependency units' records would cost seconds and isn't needed. Nothing is partial: a unit or record that
-//  doesn't read fails the walk, naming it.
+//  doesn't read fails the walk, naming it. Names are in code point order
+//  (`CodePointOrder`, M7 design §4), since the order decides which record
+//  a failed read names and the order the coupling walks the records in.
 //
 
 /// Walks an index store's units and records.
@@ -28,7 +30,7 @@ enum IndexWalk {
                 naming[record] = entry.unit
             }
         }
-        let records = try naming.keys.sorted().map { name in
+        let records = try naming.keys.sorted(by: CodePointOrder.precedes).map { name in
             let unit = naming[name]
             let fact = try reading("record \(name) of unit \(unit?.name ?? "")") { try source.record(named: name) }
             return IndexSnapshot.Record(

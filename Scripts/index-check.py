@@ -283,12 +283,13 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       records' files then read as the describe spells the source);
       `duplicate`
       (an older unit of the same module, main file and triple: full-precision
-      date, then the larger unit name, kept); `variant` (every unit of a
-      module and main file read with more than one triple); else `kept`. The
-      scan's unit list (name, target, main file, triple, class) must equal
-      these for every unit it lists, list every kept and variant unit, and
-      list every unit of a class it lists any of (design 2.3 lists kept and
-      variant units, 9.1 also duplicate, stale and otherModule ones); the
+      date, then the larger unit name in code point order, kept); `variant`
+      (every unit of a module and main file read with more than one
+      triple); else `kept`. The scan's unit list (name, target, main file,
+      triple, class) must equal these for every unit it lists, list every
+      kept and variant unit, and list every unit of a class it lists any of
+      (design 2.3 lists kept and variant units, 9.1 also duplicate, stale
+      and otherModule ones); the
       counts per class and quarantined must equal; no stale or otherModule
       unit may remain in `out/v5/units`, and the quarantine must hold
       exactly this script's stale and otherModule units and the scan's;
@@ -299,11 +300,12 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       constructor, a destructor, a property kind of subkind subscript) in a
       scanned file whose bytes still have the scan's hash goes to the
       innermost record holding its (line, UTF-8 column) (latest start,
-      earliest end, key) when design 3.2's kind table allows it (an accessor
-      record takes a function or method kind of its accessor's subkind,
-      1016 for `init`; the function kind is allowed for global and local
-      computed variables' accessors); a getter whose innermost record is a
-      subscript record with no accessor records of its own (children of kind
+      earliest end, key in NFC by its bytes) when design 3.2's kind table
+      allows it (an accessor record takes a function or method kind of its
+      accessor's subkind, 1016 for `init`; the function kind is allowed for
+      global and local computed variables' accessors); a getter whose
+      innermost record is a subscript record with no accessor records of
+      its own (children of kind
       accessor named `subscript`; a local computed property's getter in its
       body doesn't count), whose accessorOf relation
       names that record's primary USR, becomes its secondary USR; a record
@@ -4362,7 +4364,10 @@ def holds(record, line, column):
 
 
 def innermost(records):
-    return min(records, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["key"]))
+    # The key tie in NFC by its UTF-8 bytes, as the scan's join and its
+    # placement break it.
+    return min(records, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                       nfc_bytes(r["key"])))
 
 
 class UsrJoin:
@@ -4373,7 +4378,9 @@ class UsrJoin:
         self.described = described
         self.reader = reader
         self.classes = classify_units(reader.units, package, described)
-        self.units = sorted(reader.units, key=lambda u: u["name"])
+        # By name in NFC by its UTF-8 bytes, as the scan lists its units and
+        # reads their records.
+        self.units = sorted(reader.units, key=lambda u: nfc_bytes(u["name"]))
         self.read_units = [u for u in self.units if self.classes[u["name"]] in READ_CLASSES]
         self.log_text = log_text
         self.read_records()
@@ -4467,11 +4474,14 @@ class UsrJoin:
                 holders[usr].add(key)
         self.primary = {}
         self.in_disagreement = set()
-        for key in sorted(primaries):
+        # Several USRs on a record: by key, then USR, in NFC by their UTF-8
+        # bytes, as the scan lists them. (One USR on several records is
+        # listed by USR here, by key in the scan; the lists compare as sets.)
+        for key in sorted(primaries, key=nfc_bytes):
             usrs = primaries[key]
             if len(usrs) > 1:
                 self.in_disagreement.add(key)
-                for usr in sorted(usrs):
+                for usr in sorted(usrs, key=nfc_bytes):
                     definition = usrs[usr]
                     self.disagreements.append({"kind": "severalUSRs", "key": key, "usr": usr,
                                                "file": definition["file"], "line": definition["line"],
@@ -4515,7 +4525,9 @@ class UsrJoin:
         self.joined_definitions = [(key, d, "primary") for key, usrs in sorted(primaries.items())
                                    for d in usrs.values()]
         self.joined_definitions += [(key, d, "secondary") for key, d in sorted(self.secondary_definitions.items())]
-        self.no_record.sort(key=lambda d: (d["file"], d["line"], d["column"], d["usr"]))
+        # By file, position, then USR, file and USR in NFC by their UTF-8
+        # bytes, as the scan lists them.
+        self.no_record.sort(key=lambda d: (nfc_bytes(d["file"]), d["line"], d["column"], nfc_bytes(d["usr"])))
 
     def reasons(self):
         """Design section 3.4: the first reason that applies."""
@@ -4561,11 +4573,12 @@ class UsrJoin:
 
     def collisions(self):
         """Records whose keys a collision suffix tells apart (the scan's
-        warnings name the collided keys) and whose USRs differ."""
+        warnings name the collided keys) and whose USRs differ, by collided key,
+        then key, in NFC by their UTF-8 bytes, as the scan lists them."""
         collided = [w["message"][len(COLLISION_WARNING):] for w in self.package.scan.get("warnings", [])
                     if str(w.get("message", "")).startswith(COLLISION_WARNING)]
         self.collision_groups = []
-        for original in sorted(set(collided)):
+        for original in sorted(set(collided), key=nfc_bytes):
             members = []
             for record in self.package.records:
                 key = record["key"]
@@ -4579,7 +4592,7 @@ class UsrJoin:
             if len(usrs) > 1:
                 self.collision_groups.append({"key": original,
                                               "records": [{"key": r["key"], "usr": self.primary.get(r["key"])}
-                                                          for r in sorted(members, key=lambda r: r["key"])]})
+                                                          for r in sorted(members, key=lambda r: nfc_bytes(r["key"]))]})
 
     # Figures.
     def unit_rows(self):
@@ -8376,7 +8389,8 @@ def nfc_text(text):
 
 def nfc_bytes(text):
     """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
-    files in (keys, owners and paths in NFC by their bytes)."""
+    files in, the index's units and USR lists (keys, owners, names, paths and USRs in NFC by their bytes),
+    and the key tie of the join's innermost record."""
     return nfc_text(text).encode("utf-8")
 
 
