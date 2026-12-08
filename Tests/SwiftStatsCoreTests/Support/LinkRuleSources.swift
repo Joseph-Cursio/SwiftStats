@@ -205,4 +205,34 @@ enum LinkRuleSources {
 
             """
     ]
+
+    /// Swift Testing tests with raw identifiers for names, a type's, a
+    /// `@Suite` type's and a label, and with escaped keywords, all calling
+    /// one function, for `--skip` regexes holding backticks.
+    static let rawSkips = [
+        "Sources/Lib/Compute.swift": """
+            public func compute() -> Int { 1 }
+
+            """,
+        "Tests/LibTests/RawSkipTests.swift": """
+            import Testing
+
+            @Test func `two words`() { #expect(compute() == 1) }
+            @Test func `default`() { #expect(compute() == 1) }
+
+            struct `Odd Suite` {
+                @Test func inner() { #expect(compute() == 1) }
+                @Test func `init`() { #expect(compute() == 1) }
+            }
+
+            @Suite struct `Raw Suite` {
+                @Test(arguments: [1]) func labelled(`my label` value: Int) { #expect(compute() == value) }
+            }
+
+            struct `class` {
+                @Test func keyword() { #expect(compute() == 1) }
+            }
+
+            """
+    ]
 }

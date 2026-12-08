@@ -26,11 +26,37 @@ struct LinkRuleTests {
         // `@Suite` type's; a type without `@Suite` is never matched alone.
         (["^LibTests\\.TaggedSuite$"], 4),
         (["^LibTests\\.MeasuredSuite$"], 6),
-        (["tag:slow"], 4),
+        // A leading `tag:` or `id:` and backticks are part of a plain ID
+        // regex, as Xcode 27.2's Testing library reads them, so none of
+        // these match: `TaggedSuite`'s tag, the suite's ID after `id:`
+        // and `fastCompute` inside backticks are all left in.
+        (["tag:slow"], 6),
         (["tag:fast"], 6),
-        (["id:^LibTests\\.TaggedSuite$"], 4),
-        (["`fastCompute`"], 5),
+        (["id:^LibTests\\.TaggedSuite$"], 6),
+        (["id:fastCompute"], 6),
+        (["`fastCompute`"], 6),
+        (["`^LibTests\\.TaggedSuite$`"], 6),
+        (["tag:slow", "fastCompute"], 5),
         (["("], 6)
+    ]
+
+    /// `--skip` regexes holding backticks and the count of `compute()`
+    /// they leave in `LinkRuleSources.rawSkips`: Swift Testing writes a raw
+    /// identifier in backticks, and an escaped keyword bare, except a
+    /// function named `init`.
+    private static let rawSkipCases: [([String], Int)] = [
+        ([String](), 6),
+        (["`two words`"], 5),
+        (["two words"], 5),
+        (["`default`"], 6),
+        (["^LibTests\\.default\\(\\)/"], 5),
+        (["^LibTests\\.`Odd Suite`/"], 4),
+        (["^LibTests\\.Odd Suite/"], 6),
+        (["`Odd Suite`/`init`\\(\\)/"], 5),
+        (["^LibTests\\.`Raw Suite`$"], 5),
+        (["labelled\\(`my label`:\\)"], 5),
+        (["^LibTests\\.class/keyword\\(\\)/"], 5),
+        (["`class`"], 6)
     ]
 
     @Test("""
@@ -131,12 +157,19 @@ struct LinkRuleTests {
     // an XCTest test by `<module>.<class>/<method>`, a Swift Testing one by
     // `<module>.<suite>/<function>(<labels>)/<file>:<line>:<column>`, where
     // the location is the `@Test` attribute's name, or by the ID of an
-    // enclosing `@Suite` type, a regex found anywhere; `tag:` matches Swift
-    // Testing tags, `id:` and backticks are dropped; a regex that doesn't
-    // compile skips nothing.
+    // enclosing `@Suite` type, a regex found anywhere; a leading `tag:` or
+    // `id:` and backticks have no meaning of their own, and tags are never
+    // matched; a regex that doesn't compile skips nothing.
     @Test("skipped tests count for nothing", arguments: skipCases)
     func skipped(patterns: [String], expected: Int) throws {
         let counts = try LinkRuleHarness.counts(LinkRuleSources.skips, skipPatterns: patterns)
+
+        #expect(counts == ["Lib::func compute() -> Int": expected])
+    }
+
+    @Test("skip regexes match a raw identifier in backticks and an escaped keyword bare", arguments: rawSkipCases)
+    func skippedRawNames(patterns: [String], expected: Int) throws {
+        let counts = try LinkRuleHarness.counts(LinkRuleSources.rawSkips, skipPatterns: patterns)
 
         #expect(counts == ["Lib::func compute() -> Int": expected])
     }

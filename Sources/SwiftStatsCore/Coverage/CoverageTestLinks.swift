@@ -96,7 +96,7 @@ struct CoverageTestLinks {
             let written = measured.testReferences[test.key] ?? .empty
             let signature = measured.signatures[record.file]?[record.range.start]
             let identity = measured.testIdentities[test.key]
-            let suites = measured.testSuites[test.module] ?? [:]
+            let suites = measured.testSuites[test.module] ?? []
             if skip.skips(test, record: record, signature: signature, identity: identity, suites: suites) {
                 return nil
             }

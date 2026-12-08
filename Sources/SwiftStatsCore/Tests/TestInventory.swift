@@ -32,9 +32,9 @@ enum TestInventory {
         let helperReferences: [String: TestReferences]
         /// Each Swift Testing test's identity, by test key.
         let identities: [String: SwiftTestingIdentity]
-        /// The tags of each type declared `@Suite`, by its path's
-        /// components, by test target.
-        let suites: [String: [[String]: Set<String>]]
+        /// The path's components of each type declared `@Suite`, by test
+        /// target.
+        let suites: [String: Set<[String]>]
         /// The simple names of the types each typealias of a test target
         /// names, by alias, by target.
         let aliases: [String: [String: Set<String>]]
@@ -52,8 +52,8 @@ enum TestInventory {
         /// The simple names of the types each typealias names, by alias,
         /// by target.
         var aliases: [String: [String: Set<String>]] = [:]
-        /// The tags of each `@Suite` type, by its path, by target.
-        var suites: [String: [[String]: Set<String>]] = [:]
+        /// The path of each `@Suite` type, by target.
+        var suites: [String: Set<[String]>] = [:]
 
         /// Adds what `file`, of the test target `module`, declares.
         mutating func add(_ file: ParsedFile, module: String) {
@@ -78,9 +78,7 @@ enum TestInventory {
             for initializer in functions.initializers {
                 declarations[place(Syntax(initializer))] = Syntax(initializer)
             }
-            for suite in functions.suites {
-                suites[module, default: [:]][suite.path, default: []].formUnion(suite.tags)
-            }
+            suites[module, default: []].formUnion(functions.suites)
             for alias in functions.aliases {
                 if let named = CallReferenceBuilder.path(of: alias.initializer.value).last {
                     aliases[module, default: [:]][CallSignature.name(of: alias.name), default: []].insert(named)
