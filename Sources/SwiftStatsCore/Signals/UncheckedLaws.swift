@@ -7,7 +7,10 @@
 //  is listed when at least one such pair is not run and its witnesses are
 //  written by hand, scored by how many; the signal isn't ranked. Pairs
 //  whose witnesses the compiler synthesises are left out and counted: they
-//  are lawful by construction, though not guaranteed to be.
+//  are lawful by construction, though not guaranteed to be. An item is
+//  placed at its type's first pair by file, in NFC by its bytes
+//  (`NFC.precedes`), then line. Its protocols are the kit's, ASCII names,
+//  so `String <` sorts them.
 //
 
 /// The unchecked-laws signal.
@@ -36,7 +39,7 @@ enum UncheckedLaws {
                         && provenances.contains(check.provenance)
                 }
                 guard unchecked.isEmpty == false,
-                      let first = checks.min(by: { ($0.file, $0.line) < ($1.file, $1.line) }) else {
+                      let first = checks.min(by: firstPair) else {
                     return nil
                 }
                 let draft = SignalItem.Draft(
@@ -51,5 +54,14 @@ enum UncheckedLaws {
                 return SignalScore(draft, score: Double(unchecked.count))
             }
         )
+    }
+
+    /// Whether `lhs` comes before `rhs` in a type's pairs: by file, in NFC
+    /// by its bytes, then by line.
+    private static func firstPair(_ lhs: LawCheck, _ rhs: LawCheck) -> Bool {
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        return lhs.line < rhs.line
     }
 }

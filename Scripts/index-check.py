@@ -933,7 +933,7 @@ hidden-coupling part:
      items: the L pairs, ordered by support descending, confidence
      (support / min(changesA, changesB), exact) descending, then subject
      (familyA), file (fileA), line, partner (familyB) and partner file
-     (fileB); each with rank (from 1), member true, score = support, line
+     (fileB), texts in NFC by their bytes; each with rank (from 1), member true, score = support, line
      = the root's start line (for a computed property's family, its first
      accessor by key then line; the lowest member line or `familyHistory`'s
      line are accepted and printed), and the payload `coupling` exactly:
@@ -969,8 +969,8 @@ hidden-coupling part:
      around the funnel is printed. `candidates` is N (the Pool) or C (the
      funnel's candidates): the design names both, and which is printed.
      items: the L candidates, ordered by `referrersTests` descending, then
-     subject (the record key), file and line (code point order, which is
-     Swift's for ASCII keys); each with rank (from 1), member true, score
+     subject (the record key), file and line (texts in NFC by their bytes,
+     as the signal's sort key compares them); each with rank (from 1), member true, score
      `referrersTests`, and payloads: `references` {tests, testReferrers
      (the stored JSON array), module}; `coverage` exactly when the snapshot
      holds coverage rows (`coverageRun`): {lines, regions} from
@@ -1046,7 +1046,7 @@ hidden-coupling part:
      items: the L records, ordered by score (the mutants that ran)
      descending, then their killing tests' count (distinct names in the
      `killedBy` of their killed mutants) descending, then subject, file and
-     line; each with rank (from 1), member true, that score, and payloads:
+     line, texts in NFC by their bytes; each with rank (from 1), member true, that score, and payloads:
      `dead` {kind, name, file, line, accessibility of the covering
      production entry, via (its `deadRecord` row's, `usr` for a record
      matched only by USR), deadWithTestsAsRoots}, nulls left out;
@@ -8390,7 +8390,7 @@ def nfc_text(text):
 def nfc_bytes(text):
     """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
     files in, the index's units and USR lists (keys, owners, names, paths and USRs in NFC by their bytes),
-    and the key tie of the join's innermost record."""
+    the key tie of the join's innermost record, and the signals' subjects and files (`SignalSortKey`)."""
     return nfc_text(text).encode("utf-8")
 
 
@@ -8732,7 +8732,8 @@ class TestOnlyProduction:
             else:
                 self.counts["Z"] += 1
                 self.members["Z"].append(row["key"])
-        self.items.sort(key=lambda row: (-row["referrersTests"], row["key"], row["file"], row["startLine"]))
+        self.items.sort(key=lambda row: (-row["referrersTests"], nfc_bytes(row["key"]), nfc_bytes(row["file"]),
+                                         row["startLine"]))
 
     def exclusion(self, row, library):
         """The first exclusion of design 8.3 that applies after W: P, V, J, M, D; nil for a candidate."""
@@ -9156,7 +9157,7 @@ class DeadButTested:
         if others:
             self.notes.append(f"{others} production-dead records are covered only by entries of design 8.2's O term")
         self.items.sort(key=lambda row: (-self.facts[row["key"]]["ran"], -len(self.facts[row["key"]]["killing"]),
-                                         row["key"], row["file"], row["startLine"]))
+                                         nfc_bytes(row["key"]), nfc_bytes(row["file"]), row["startLine"]))
 
     def mutation_facts(self, row, keys):
         """The mutants (place record) of the records `keys` (the record and those nested in it, review C23), its
@@ -9645,9 +9646,10 @@ class HiddenCoupling:
                 smaller = min(pair["changesA"], pair["changesB"])
                 self.items.append({"pair": pair, "first": first, "second": second, "smaller": smaller,
                                    "confidence": Fraction(pair["support"], smaller) if smaller else Fraction(0)})
-        self.items.sort(key=lambda item: (-item["pair"]["support"], -item["confidence"], item["pair"]["familyA"],
-                                          item["pair"]["fileA"], item["first"].line, item["pair"]["familyB"],
-                                          item["pair"]["fileB"]))
+        self.items.sort(key=lambda item: (-item["pair"]["support"], -item["confidence"],
+                                          nfc_bytes(item["pair"]["familyA"]), nfc_bytes(item["pair"]["fileA"]),
+                                          item["first"].line, nfc_bytes(item["pair"]["familyB"]),
+                                          nfc_bytes(item["pair"]["fileB"])))
         for note, count in sorted(self.owner_notes.items()):
             self.notes.append(f"{note} ({count})")
 

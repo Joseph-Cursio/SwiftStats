@@ -156,8 +156,8 @@ the report names, by package, path, commit and dirtiness):
      listed items (at least `coverage`% of lines covered, and the function
      score below `score`% with a survived or timed-out mutant, or a
      suspect-only kill), their scores (survived + timed out + suspect-only),
-     order (score, function score cross-multiplied, subject, file, line),
-     payloads (counts, both scores, killing tests, survivors, suspects,
+     order (score, function score cross-multiplied, subject, file, line;
+     texts in NFC by their bytes, as everywhere below), payloads (counts, both scores, killing tests, survivors, suspects,
      coverage, ratio) and every number of the rule and its funnel, in order.
   g  genuinely under-tested likewise: at most `coverage`% covered, function
      score below `score`%, the module's test code low; scored by unkilled
@@ -173,10 +173,11 @@ the report names, by package, path, commit and dirtiness):
      mutants plus each resolved partner's, a partner once per item), order
      (score, best suggestion's score with Verified's 50, subject, file,
      line), payloads (the function's mutation counts as weak tests', its
-     suggestions best first with their flags, its unkilled mutants, its
-     partners with their counts and unkilled mutants; no coverage, ratio or
-     single suggestion), and every number of its funnel in order, the
-     partners added and the mutants more than one item counts included.
+     suggestions best first, ties by identity, with their flags, its unkilled
+     mutants, its partners by key with their counts and unkilled mutants; no
+     coverage, ratio or single suggestion), and every number of its funnel in
+     order, the partners added and the mutants more than one item counts
+     included.
   u  uneven clone testing (mutation): each clone copy's mutants (every
      mutant placed on a record, a type or the file, in the copy's file by NFC
      path, whose stored anchor lies in the copy's inclusive range), the
@@ -333,7 +334,8 @@ def nfc(path):
 
 
 def nfc_bytes(text):
-    """`text`'s NFC as UTF-8 bytes: the scan's order for paths, keys, owners and test names (`NFC.precedes`)."""
+    """`text`'s NFC as UTF-8 bytes: the scan's order for paths, keys, owners and test names (`NFC.precedes`),
+    and the signals' for subjects, files, identities and partner keys (`SignalSortKey`)."""
     return nfc(text).encode("utf-8")
 
 
@@ -2504,7 +2506,7 @@ class SignalModel:
             if score_arm or suspect_arm:
                 function = candidate["function"]
                 items.append((-(unchecked + tally["suspectOnly"]), share_key(tally["killed"], candidate["scored"]),
-                              function["key"], function["file"], function["startLine"], unchecked
+                              nfc_bytes(function["key"]), nfc_bytes(function["file"]), function["startLine"], unchecked
                               + tally["suspectOnly"], candidate))
         listed = by_score + by_suspects
         numbers = [limits["coverage"], limits["score"], minimum]
@@ -2529,8 +2531,8 @@ class SignalModel:
                 not_below += 1
             elif self.standing(function["module"]) != "notLow":
                 unkilled = candidate["scored"] - tally["killed"]
-                items.append((-unkilled, share_key(*candidate["lines"]), function["key"], function["file"],
-                              function["startLine"], unkilled, candidate))
+                items.append((-unkilled, share_key(*candidate["lines"]), nfc_bytes(function["key"]),
+                              nfc_bytes(function["file"]), function["startLine"], unkilled, candidate))
             else:
                 not_low += 1
         standings = [self.standing(module) for module in self.modules]
@@ -2592,10 +2594,11 @@ class SignalModel:
                 counts["allKilled"] += 1
                 continue
             weight = self.weight
-            ranked = sorted(held_suggestions, key=lambda entry: (-weight(entry[1]), entry[1]["identity"], entry[0]))
+            ranked = sorted(held_suggestions,
+                            key=lambda entry: (-weight(entry[1]), nfc_bytes(entry[1]["identity"]), entry[0]))
             partner_keys = sorted({row["partnerKey"] for _, row in held_suggestions
                                    if row["partnerKey"] is not None and row["partnerKey"] != function["key"]
-                                   and row["partnerKey"] in keys})
+                                   and row["partnerKey"] in keys}, key=nfc_bytes)
             partners = []
             for key in partner_keys:
                 rows = self.held.get(key)
@@ -2610,7 +2613,8 @@ class SignalModel:
                        "propertyTarget": {"suggestions": [self.suggestion(row) for _, row in ranked],
                                           "unkilled": own, "partners": partners},
                        "coverage": None, "ratio": None, "property": None}
-            items.append(((-score, -weight(ranked[0][1]), function["key"], function["file"], function["startLine"]),
+            items.append(((-score, -weight(ranked[0][1]), nfc_bytes(function["key"]), nfc_bytes(function["file"]),
+                           function["startLine"]),
                           {"function": function, "score": score, "payload": payload}))
         items.sort(key=lambda item: item[0])
         shared = sum(len(self.unkilled(key)) for key, number in counting.items() if number > 1)
@@ -2782,8 +2786,8 @@ class SignalModel:
                 counting[key] += 1
             unchecked = any(copy["unchecked"] > 0 for copy in member["poor"])
             subject = sorted(member["poor"], key=lambda copy: (share_key(copy["killed"], copy["scored"]),
-                                                               -(copy["scored"] - copy["killed"]), copy["file"],
-                                                               copy["startLine"]))[0]
+                                                               -(copy["scored"] - copy["killed"]),
+                                                               nfc_bytes(copy["file"]), copy["startLine"]))[0]
             clone = member["class"]
             kind = KIND_ORDER.index("near-miss" if clone["pass"] == "near-miss" else "sequence"
                                     if clone["pass"] == "sequence" else "exact" if clone["exact"] else "renamed")
@@ -2796,8 +2800,8 @@ class SignalModel:
                                       "runButUnchecked": copy["unchecked"], "unrun": copy["unrun"]}
                                      for copy in member["copies"]]}},
                        "mutation": None, "coverage": None, "ratio": None, "property": None, "propertyTarget": None}
-            items.append(((0 if unchecked else 1, -len(unkilled), -clone["mass"], kind, subject["family"],
-                           subject["file"], subject["startLine"], clone["ordinal"]),
+            items.append(((0 if unchecked else 1, -len(unkilled), -clone["mass"], kind, nfc_bytes(subject["family"]),
+                           nfc_bytes(subject["file"]), subject["startLine"], clone["ordinal"]),
                           {"function": {"key": subject["family"], "file": subject["file"],
                                         "startLine": subject["startLine"]},
                            "score": len(unkilled), "payload": payload, "unchecked": unchecked}))

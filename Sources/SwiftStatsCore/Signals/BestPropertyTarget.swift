@@ -18,7 +18,9 @@
 //  counted once per item; a partner with its own item is counted there
 //  too, and the funnel counts the mutants more than one item counts.
 //  Items sort by score, highest first, then their best suggestion's score
-//  with Verified's bonus, highest first, subject, file and line. The
+//  with Verified's bonus, highest first, subject, file and line. An item's
+//  suggestions run best first, ties by identity, and its partners by key;
+//  identities and keys compare in NFC by their bytes (`NFC.precedes`). The
 //  signal isn't ranked.
 //
 
@@ -160,7 +162,7 @@ enum BestPropertyTarget {
     ) -> Listed {
         let partnerKeys = Set(suggestions.compactMap(\.partnerKey))
             .filter { $0 != row.key && judge.functions.row(key: $0) != nil }
-            .sorted()
+            .sorted(by: NFC.precedes)
         let partners = partnerKeys.map { key in
             SignalItem.Partner(key: key, counts: judge.counts(key: key), unkilled: judge.unkilled(key: key))
         }
@@ -169,7 +171,10 @@ enum BestPropertyTarget {
             if leftWeight != rightWeight {
                 return leftWeight > rightWeight
             }
-            return (left.element.identity, left.offset) < (right.element.identity, right.offset)
+            if left.element.identity != right.element.identity {
+                return NFC.precedes(left.element.identity, right.element.identity)
+            }
+            return left.offset < right.offset
         }
         let best = ranked.map(\.element)
         let draft = SignalItem.Draft(

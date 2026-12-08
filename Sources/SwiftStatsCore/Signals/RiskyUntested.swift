@@ -13,7 +13,9 @@
 //  with coverage data; a function, type or file holding an untested marker
 //  is listed, scored by its untested markers, then ordered by region
 //  coverage, lowest first, compared as exact shares, with no region data
-//  last. The signal isn't ranked.
+//  last. The signal isn't ranked. A subject with no function row is
+//  placed at its first marker by file, in NFC by its bytes
+//  (`NFC.precedes`), then line, a missing line read as 0.
 //
 
 /// The risky + untested signal.
@@ -94,7 +96,7 @@ enum RiskyUntested {
             byRule[entry.marker.rule] = [counts[0] + (entry.verdict == .untested ? 1 : 0), counts[1] + 1]
         }
         let partlyRun = judged.filter { $0.verdict == .tested(partlyRun: true) }.count
-        let first = judged.map(\.marker).min { ($0.file, $0.line ?? 0) < ($1.file, $1.line ?? 0) }
+        let first = firstMarker(judged.map(\.marker))
         let row = subject.target == .function ? functions.row(key: subject.name) : nil
         let file = row?.file ?? first?.file ?? subject.name
         let line = row?.startLine ?? first?.line ?? 0
@@ -113,6 +115,16 @@ enum RiskyUntested {
             .number(Double(line))
         ])
         return SignalScore(draft, score: score, sortKey: order)
+    }
+
+    /// The first of `markers` by file, in NFC by its bytes
+    /// (`NFC.precedes`), then line, a missing line read as 0; of markers
+    /// tied on both, the first listed. A subject with no function row is
+    /// placed there.
+    static func firstMarker(_ markers: [RiskMarker]) -> RiskMarker? {
+        markers.min { lhs, rhs in
+            lhs.file != rhs.file ? NFC.precedes(lhs.file, rhs.file) : (lhs.line ?? 0) < (rhs.line ?? 0)
+        }
     }
 
     /// The sort fields of a subject's region coverage, lowest first: the
