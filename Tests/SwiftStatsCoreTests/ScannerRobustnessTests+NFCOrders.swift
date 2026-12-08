@@ -21,10 +21,7 @@ import Testing
 /// The scan's orders on texts.
 extension ScannerRobustnessTests {
     /// Pairs of texts in NFC-byte order, each one `String <` gets wrong.
-    private static let nfcPairs = [
-        ("cafe\u{301}", "caf\u{E9}s"),
-        ("\u{1100}\u{1161}", "\u{AC00}zf")
-    ]
+    private static let nfcPairs = NFCPairs.pairs
 
     /// The pairs, flattened, in the order a sort by NFC bytes gives.
     private static var pairTexts: [String] {

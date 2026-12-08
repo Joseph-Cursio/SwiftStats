@@ -159,7 +159,9 @@ struct CandidateMapper {
     }
 
     /// The key of the getter of the property `place` names: the getter of
-    /// that name, outside any subscript, starting first on or after its line.
+    /// that name, outside any subscript, starting first on or after its
+    /// line; of getters starting together, the first by key, in NFC by its
+    /// bytes, as `PositionPlacement` breaks a tie.
     private func getter(of place: Place) -> String? {
         let call = "()"
         let function = place.row.function
@@ -169,7 +171,9 @@ struct CandidateMapper {
                 record.kind == .accessor && record.accessorKind == "get" && record.parentKey == nil
                     && record.name == name && record.range.start.line >= place.line
             }
-            .min { ($0.range.start, $0.key) < ($1.range.start, $1.key) }?
+            .min { lhs, rhs in
+                lhs.range.start != rhs.range.start ? lhs.range.start < rhs.range.start : NFC.precedes(lhs.key, rhs.key)
+            }?
             .key
     }
 

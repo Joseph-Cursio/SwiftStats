@@ -76,7 +76,8 @@ enum MutationCarry {
     /// Why a record `held`'s mutants name isn't a production record among
     /// `records` over the lines it spanned, or a production record among
     /// `records` wasn't one of the held snapshot's, so the results never
-    /// mapped onto it, naming the first such key; nil when neither.
+    /// mapped onto it, naming the first such key, keys compared in NFC by
+    /// their bytes (`NFC.precedes`), as paths are; nil when neither.
     private static func recordsRefusal(of held: HeldMutation, onto records: [FunctionRecord]) -> String? {
         let production = Dictionary(
             records.filter { $0.role == .production }.map { record in
@@ -85,7 +86,7 @@ enum MutationCarry {
             }
         ) { first, _ in first }
         let named = Set(held.results.report.mutants.filter { $0.place == .record }.compactMap(\.owner))
-        for key in named.sorted() {
+        for key in named.sorted(by: NFC.precedes) {
             guard let span = production[key] else {
                 return "`\(key)` names no record now"
             }
@@ -96,7 +97,7 @@ enum MutationCarry {
         // A record the held scan didn't have (a file no longer excluded,
         // a build extracting more records) would read as holding no
         // mutant, though a fresh mapping could place some on it.
-        if let added = production.keys.filter({ held.spans[$0] == nil }).min() {
+        if let added = production.keys.filter({ held.spans[$0] == nil }).min(by: NFC.precedes) {
             return "`\(added)` has no mutation results"
         }
         return nil

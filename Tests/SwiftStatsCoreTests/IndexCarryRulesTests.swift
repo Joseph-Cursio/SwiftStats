@@ -48,7 +48,7 @@ struct IndexCarryRulesTests {
 
     /// `index` with its family references and family-type references
     /// replaced by `references` and `typeReferences`.
-    private static func replacing(
+    static func replacing(
         references: [IndexFamilyReference],
         typeReferences: [IndexFamilyTypeReference],
         in index: IndexReport

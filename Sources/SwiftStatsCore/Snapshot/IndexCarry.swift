@@ -29,7 +29,10 @@
 //  builds them, the type-check totals read back from their roll-up
 //  rows. A rescan whose build was asked for and failed or was
 //  skipped says so in a warning. Otherwise the rescan is refused, saying
-//  why, and why the build asked for didn't run.
+//  why, and why the build asked for didn't run. A refusal names the first
+//  key, family, type or path that differs, each compared in NFC by its
+//  bytes (`NFC.precedes`, types by `HeldIndex.TypeSpan`'s order), so the
+//  one named never depends on a set's order.
 //
 
 /// Decides whether stored T1 results carry onto a rescan, and carries
@@ -125,7 +128,7 @@ enum IndexCarry {
     /// `records` as this build groups them. Nil when they are the same.
     private static func recordsRefusal(of held: HeldIndex, onto records: [FunctionRecord]) -> String? {
         let scanned = HeldIndex.places(of: records)
-        for key in held.records.keys.sorted() {
+        for key in held.records.keys.sorted(by: NFC.precedes) {
             guard let place = scanned[key], let was = held.records[key] else {
                 return "`\(key)` names no record now"
             }
@@ -142,11 +145,11 @@ enum IndexCarry {
                 return "`\(key)` belongs to another type now"
             }
         }
-        if let added = scanned.keys.filter({ held.records[$0] == nil }).min() {
+        if let added = scanned.keys.filter({ held.records[$0] == nil }).min(by: NFC.precedes) {
             return "`\(added)` has no index results"
         }
         let families = Set(scanned.values.map(\.family))
-        if let gone = heldFamilies(of: held).filter({ families.contains($0) == false }).min() {
+        if let gone = heldFamilies(of: held).filter({ families.contains($0) == false }).min(by: NFC.precedes) {
             return "family `\(gone)` is gone now"
         }
         return nil
@@ -201,7 +204,7 @@ enum IndexCarry {
     /// bytes, or a file `held` hashed isn't among them, naming the first
     /// path in order; nil when the files are the same.
     private static func filesRefusal(of held: HeldIndex, onto files: [FileRecord]) -> String? {
-        for file in files.sorted(by: { $0.path < $1.path }) {
+        for file in files.sorted(by: { NFC.precedes($0.path, $1.path) }) {
             guard let hash = held.files[file.path] else {
                 return "`\(file.path)` is scanned now, but wasn't when the index was built"
             }
@@ -210,7 +213,7 @@ enum IndexCarry {
             }
         }
         let scanned = Set(files.map(\.path))
-        if let gone = held.files.keys.filter({ scanned.contains($0) == false }).min() {
+        if let gone = held.files.keys.filter({ scanned.contains($0) == false }).min(by: NFC.precedes) {
             return "`\(gone)` isn't scanned now"
         }
         return nil

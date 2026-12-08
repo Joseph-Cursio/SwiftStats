@@ -158,12 +158,12 @@ with `--store`, with the rows of design section 9.1):
     the build directory), `outsideRoot`, `fileChanged` (a scanned file
     whose bytes no longer have the scan's hash), `unscanned` (in the root,
     not a scanned file), else mapped: placed on the innermost record of any
-    role holding (line, UTF-8 column) (latest start, earliest end, key; a
-    top-level code record only on its statement lines), except that a
-    position that record's innermost local type holds goes to that type
-    (a local type's own positions outside its members' records); else the
-    innermost type (named `<module>::<type path>`, plus ` @ <file>` when
-    file-scoped), else the file;
+    role holding (line, UTF-8 column) (latest start, earliest end, key in
+    NFC by its bytes; a top-level code record only on its statement
+    lines), except that a position that record's innermost local type
+    holds goes to that type (a local type's own positions outside its
+    members' records); else the innermost type (named `<module>::<type
+    path>`, plus ` @ <file>` when file-scoped), else the file;
   - per record, the sum of its function-body entries and its largest
     expression entry, each in hundredths and rounded to whole ms half up
     once (a sum past Int.max hundredths counting as Int.max, as the Swift
@@ -3012,10 +3012,11 @@ class BuildPackage:
     def place(self, path, line, column):
         """(attachment kind, name): `record` and its key, `type` and its
         owner, or `file` and the path. The innermost record of any role
-        holding (line, column): latest start, earliest end, key; a top-level
-        code record only on its statement lines. When a local type inside
-        that record holds the position (outside its members' records, or
-        one of them would be innermost), the innermost such type."""
+        holding (line, column): latest start, earliest end, key in NFC by
+        its bytes; a top-level code record only on its statement lines.
+        When a local type inside that record holds the position (outside
+        its members' records, or one of them would be innermost), the
+        innermost such type (its name's tie the same way)."""
         point = (line, column)
         holding = []
         for record in self.records_by_file.get(path, []):
@@ -3028,11 +3029,13 @@ class BuildPackage:
 
         def innermost_type(candidates):
             chosen = min(candidates,
-                         key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["name"]))
+                         key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                        nfc_text(r["name"]).encode("utf-8")))
             return "type", self.type_owner(chosen)
 
         if holding:
-            record = min(holding, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1], r["key"]))
+            record = min(holding, key=lambda r: ((-range_of(r)[0][0], -range_of(r)[0][1]), range_of(r)[1],
+                                                 nfc_text(r["key"]).encode("utf-8")))
             start, end = range_of(record)
             local = [t for t in types if t.get("isLocal") and start <= range_of(t)[0] and range_of(t)[1] <= end]
             if local:

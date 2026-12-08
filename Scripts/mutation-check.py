@@ -38,8 +38,9 @@ SwiftMutator's own JSON report, which this script makes itself with
      comment the next non-trivia character for the relational, logical and
      boundary swaps and the last one before it for every other operator),
      the innermost production record holding the anchor by the scan's
-     record ranges (latest start, earliest end, key), top-level code only on
-     its statement lines, else the innermost type, else the file. And a
+     record ranges (latest start, earliest end, key in NFC by its bytes),
+     top-level code only on its statement lines, else the innermost type
+     (its name's tie the same way), else the file. And a
      column-exact text check independent of both: for a start-anchored
      mutant the source token at the point (past whitespace and comments for
      the swaps) is the first token of `snapshot.before`; for an end-anchored
@@ -848,9 +849,10 @@ def position(point):
 
 
 def innermost(items, name):
-    """Of items holding a position, the one starting last, then ending first, then first by name."""
+    """Of items holding a position, the one starting last, then ending first, then first by name
+    in NFC by its bytes (the scan's `NFC.precedes`)."""
     return min(items, key=lambda r: ((-r["range"]["start"]["line"], -r["range"]["start"]["column"]),
-                                     position(r["range"]["end"]), r[name]))
+                                     position(r["range"]["end"]), nfc(r[name]).encode("utf-8")))
 
 
 class Placement:

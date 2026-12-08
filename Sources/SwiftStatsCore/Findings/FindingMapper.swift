@@ -98,7 +98,8 @@ struct FindingMapper {
 
     /// The element whose lines hold `line` and that starts last; among
     /// those starting together, the one that ends first; among those of
-    /// one range, the first by `name`.
+    /// one range, the first by `name`, in NFC by its bytes, as
+    /// `PositionPlacement` breaks the tie.
     private func innermost<Element>(
         _ elements: [Element],
         holding line: Int,
@@ -116,7 +117,7 @@ struct FindingMapper {
                 if left.end != right.end {
                     return left.end < right.end
                 }
-                return lhs[keyPath: name] < rhs[keyPath: name]
+                return NFC.precedes(lhs[keyPath: name], rhs[keyPath: name])
             }
     }
 }

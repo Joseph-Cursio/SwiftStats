@@ -5,8 +5,10 @@
 //  Attaches SwiftCloneDetector's merged classes to the scan's function
 //  records (PRD §7.12). Each copy's exclusive end column becomes
 //  inclusive, so a whole-function copy has exactly its record's range.
-//  `containing` is the innermost record holding the copy; `wholes` are
-//  the records it covers whole. Copies are sorted by position; classes
+//  `containing` is the innermost record holding the copy (the latest
+//  start, then the earliest end, then the key, in NFC by its bytes, as
+//  `PositionPlacement` breaks the tie); `wholes` are the records it
+//  covers whole. Copies are sorted by position; classes
 //  are numbered by their first copy, then pass, then mass, largest first,
 //  so the numbering doesn't depend on the order the tool reported them in.
 //
@@ -153,7 +155,7 @@ struct CloneMapper {
             if lhs.range.end != rhs.range.end {
                 return lhs.range.end < rhs.range.end
             }
-            return lhs.key < rhs.key
+            return NFC.precedes(lhs.key, rhs.key)
         }
         let wholes = records.filter { range.start <= $0.range.start && $0.range.end <= range.end }.map(\.key)
         return CloneInstance(

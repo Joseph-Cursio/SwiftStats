@@ -873,7 +873,7 @@ class Mapping:
             if start <= anchor <= end and (record["kind"] != "topLevel" or anchor[0] in statements):
                 holding.append(record)
         if holding:
-            record = min(holding, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], r["key"]))
+            record = min(holding, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], nfc_bytes(r["key"])))
             last = (code[0].end[0], code[0].end[1] - 1)
             if last > record_range(record)[1]:
                 self.unmapped.append(self.unmapped_entry(function, path, PAST_RECORD))
@@ -887,7 +887,7 @@ class Mapping:
             if start <= anchor <= end:
                 holding_types.append(record)
         if holding_types:
-            record = min(holding_types, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], r["name"]))
+            record = min(holding_types, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], nfc_bytes(r["name"])))
             key = ("type", self.package.type_owner(record))
         else:
             key = ("file", path)
@@ -1006,12 +1006,17 @@ class Mapping:
         ]
         if not holding:
             return ("file", path)
-        record = min(holding, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], r["name"]))
+        record = min(holding, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], nfc_bytes(r["name"])))
         return ("type", self.package.type_owner(record))
 
 
 def _negated(point):
     return (-point[0], -point[1])
+
+
+def nfc_bytes(text):
+    """`text` in NFC by its UTF-8 bytes: the scan's placement tie order (`NFC.precedes`)."""
+    return unicodedata.normalize("NFC", text).encode("utf-8")
 
 
 # --------------------------------------------------------------------------
