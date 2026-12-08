@@ -2,12 +2,13 @@
 //  ReportCompressionPBT+Totality.swift
 //  SwiftStatsCoreTests
 //
-//  P12.1's totality half: any bytes inflate or throw, at any length, and
-//  what inflates has exactly the length asked for. Its examples, each
-//  calling the shared check: a stored report with junk after it, which
-//  reads back since the decoder stops at the final block; bytes that
-//  aren't DEFLATE and a stream cut short, which throw; and the meta-test
-//  feeding planted defects' output to the check.
+//  P12.1's totality half: any bytes inflate or throw a corrupt report, at
+//  any length, and what inflates has exactly the length asked for. Its
+//  examples, each calling the shared check: a stored report with junk
+//  after it, which reads back since the decoder stops at the final block;
+//  bytes that aren't DEFLATE and a stream cut short, which throw a corrupt
+//  report; and the meta-test feeding planted defects' output to the
+//  check.
 //
 
 import Foundation
@@ -90,15 +91,16 @@ extension ReportCompressionPBT {
 
     /// Whether `deflated` and `read`, what `ReportCompression` gives for
     /// `input`'s report and bytes, hold the totality law: deflating
-    /// doesn't throw, and inflating, if it returns, returns exactly the
-    /// length asked for. A throw from inflating holds it. Records an issue
-    /// for each law that fails.
+    /// doesn't throw, and inflating returns exactly the length asked for
+    /// or throws `StoreError.corruptReport`. Records an issue for each law
+    /// that fails.
     static func checkRead(_ input: CompressionReadCase, deflated: Coded, read: Coded) -> Bool {
         let count = (try? read.get())?.count
         return holds(
             [
                 ((try? deflated.get()) != nil, "throws deflating its report"),
-                (count == nil || count == input.lengthRead, "returns \(count ?? 0) bytes")
+                (count == nil || count == input.lengthRead, "returns \(count ?? 0) bytes"),
+                (count != nil || isCorruptReport(read), "throws other than a corrupt report")
             ],
             subject: input.testDescription
         )
@@ -106,29 +108,30 @@ extension ReportCompressionPBT {
 
     // MARK: P12.1, totality
 
-    /// Invariant: any bytes inflate or throw at any length, and what
-    /// inflates has exactly the length asked for.
-    /// Why it holds: `inflate`'s doc comment ("which must come to
-    /// `length` bytes") and its single exit, after the length check; the
-    /// store's readers (`SnapshotStore.report(id:in:)` and the index,
-    /// target and coverage reads) inflate whatever bytes a row holds.
+    /// Invariant: any bytes inflate or throw `StoreError.corruptReport` at
+    /// any length, and what inflates has exactly the length asked for.
+    /// Why it holds: `inflate`'s doc comment ("which must come to `length`
+    /// bytes", and a corrupt report thrown for any decode failure), its
+    /// decode wrapped in that refusal, and its single exit, after the
+    /// length check; the store's readers (`SnapshotStore.report(id:in:)`
+    /// and the index, target and coverage reads) inflate whatever bytes a
+    /// row holds.
     /// Why it might not: random bytes are sometimes DEFLATE and junk after
     /// a stream is ignored, so returning is no sign the bytes were a
     /// stored report; drawn bytes hold at most 64 and reports at most 512
     /// (assumed); the bytes are indexed from 0, as the store's rows give
-    /// them (assumed bound: `inflate` traps on a `Data` slice whose
-    /// `startIndex` isn't 0, since its input closure counts from 0, a
-    /// latent defect awaiting a decision that no caller meets today). A
-    /// trap or a hang fails the test whole.
+    /// them, and a slice whose `startIndex` isn't 0 is left to the round
+    /// trip's example. A trap or a hang fails the test whole.
     /// Oracle: postconditions; planted defects (in a scratch copy): the
     /// length compared with `>=` and with `<=`, the length check dropped,
     /// a negative length let through it, length 0 let through it ("length
-    /// unknown"), and the input closure reading past the bytes (a trap),
-    /// each detected in 20 of 20 runs; one page read is beyond its
-    /// reports and left to the round trip.
+    /// unknown"), the input closure reading past the bytes (a trap), and
+    /// the decoder's own error passed on unwrapped, each detected in 20 of
+    /// 20 runs; one page read is beyond its reports and left to the round
+    /// trip.
     /// Tier: Strict (stop-ship).
     @Test(
-        "any bytes inflate or throw at any length, and what inflates has the length asked for",
+        "any bytes inflate or throw a corrupt report at any length, and what inflates has the length asked for",
         .timeLimit(PBTBudget.timeLimit)
     )
     func inflateIsTotal() async {
@@ -165,7 +168,7 @@ extension ReportCompressionPBT {
     }
 
     @Test(
-        "bytes that aren't DEFLATE, and a stream cut short, throw at their own length",
+        "bytes that aren't DEFLATE, and a stream cut short, throw a corrupt report at their own length",
         arguments: [
             CompressionReadCase(source: .bytes([0xFF, 0xFF]), length: .exact),
             CompressionReadCase(source: .bytes([0x07]), length: .value(1)),
@@ -181,7 +184,7 @@ extension ReportCompressionPBT {
         let read = Coded { try ReportCompression.inflate(bytes, length: input.lengthRead) }
 
         #expect(Self.checkRead(input, deflated: deflated, read: read))
-        #expect((try? read.get()) == nil)
+        #expect(Self.isCorruptReport(read))
     }
 
     @Test("planted defects' outputs fail the totality law")
@@ -196,6 +199,9 @@ extension ReportCompressionPBT {
         #expect(Self.checkRead(input, deflated: .success(deflated), read: .success(Data(count: 9))))
         PlantedDefect.expectDetected("the length check dropped", sourceLocation: #_sourceLocation) {
             Self.checkRead(input, deflated: .success(deflated), read: .success(input.report))
+        }
+        PlantedDefect.expectDetected("the decoder's own error passed on", sourceLocation: #_sourceLocation) {
+            Self.checkRead(input, deflated: .success(deflated), read: .failure(CocoaError(.fileReadCorruptFile)))
         }
         PlantedDefect.expectDetected("deflate throwing", sourceLocation: #_sourceLocation) {
             let failed = Coded.failure(CocoaError(.fileReadUnknown))

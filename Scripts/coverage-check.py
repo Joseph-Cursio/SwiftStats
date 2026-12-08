@@ -324,7 +324,13 @@ def misordered(raw_segments):
 
 
 def line_stats(segments):
-    """llvm-cov's line rule: {line: (count, partly_run)} for mapped lines."""
+    """llvm-cov's line rule: {line: (count, partly_run)} for mapped lines.
+
+    A line is partly run (SwiftStats' flag, PRD §7.8) when it ran and a
+    region starting on it, a counted entry that isn't a gap, has count 0.
+    A gap's segment starts no region, as in llvm's `isStartOfRegion`, so it
+    never makes a line partly run: an empty region inside an unrun gap
+    region enters with the gap's count and flag, and doesn't count."""
     result = {}
     if not segments:
         return result
@@ -347,7 +353,7 @@ def line_stats(segments):
             count = wrapped[2] if wrapped is not None else 0
             for segment in starts:
                 count = max(count, segment[2])
-            partly = count > 0 and any(s[4] and s[3] and s[2] == 0 for s in current)
+            partly = count > 0 and any(segment[2] == 0 for segment in starts)
             result[line] = (count, partly)
         line += 1
     return result

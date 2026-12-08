@@ -9,7 +9,9 @@
 //  families matched by USR and which records kept their key but not their
 //  USR (M7, design §10.3). A side whose mutation results
 //  leave files out (`MutationGaps`) has its mutation counts above records
-//  left out of the roll-up deltas, with a warning saying so.
+//  left out of the roll-up deltas, with a warning saying so. The caller
+//  says when both sides are one stored snapshot (`SnapshotWorkspace.diff`),
+//  so a run with no build identity compares with itself (`Comparability`).
 //
 
 /// Diffs two snapshots.
@@ -19,9 +21,15 @@ public enum SnapshotDiff {
     /// mutation provenance lists (M6).
     private static let provenanceMetrics: Set = ["mutation.carried"]
 
-    /// What changed from `old` to `new`.
-    public static func diff(_ old: StoredSnapshot, _ new: StoredSnapshot) -> SnapshotDiffReport {
-        let collectors = Comparability.compare(old.info, new.info)
+    /// What changed from `old` to `new`; `sameSnapshot` when both are one
+    /// stored snapshot, as their ids in one store say, never guessed from
+    /// their contents: two scans can match and still be different builds.
+    public static func diff(
+        _ old: StoredSnapshot,
+        _ new: StoredSnapshot,
+        sameSnapshot: Bool = false
+    ) -> SnapshotDiffReport {
+        let collectors = Comparability.compare(old.info, new.info, sameSnapshot: sameSnapshot)
         let compared = Set(collectors.filter { $0.outcome == .compared }.map(\.name))
         var families: [FamilyChange] = []
         var functions: [FunctionDelta] = []
@@ -55,12 +63,24 @@ public enum SnapshotDiff {
             older: DiffSide(old.info, mutation: old.mutation),
             newer: DiffSide(new.info, mutation: new.mutation),
             collectors: collectors,
-            families: families.sorted { ($0.key, $0.oldKey ?? "") < ($1.key, $1.oldKey ?? "") },
+            families: families.sorted { lhs, rhs in
+                (lhs.key, lhs.oldKey ?? "", file(of: lhs)) < (rhs.key, rhs.oldKey ?? "", file(of: rhs))
+            },
             functions: functions.sorted { $0.key < $1.key },
             rollups: rollupDeltas(old.rollups, new.rollups, compared: compared, leavingOutMutationCounts: gaps != nil),
             bundles: CoverageBundleChange(old: old.coverage, new: new.coverage),
             warnings: (warnings + [gaps].compactMap(\.self)).sorted()
         )
+    }
+
+    /// The file `change`'s family is in: the newer snapshot's, or the
+    /// older one's when removed. `diff` sorts its families by key, then
+    /// old key, then this file (decided 2026-12-04). Two that still tie
+    /// keep the order they were found in, which doesn't change from run
+    /// to run: removed, added, then matched (`FamilyMatcher.Result`). The
+    /// sort is stable.
+    static func file(of change: FamilyChange) -> String {
+        change.newFile ?? change.oldFile ?? ""
     }
 
     /// The change for a family only in one snapshot.

@@ -21,7 +21,9 @@ extension SnapshotStore {
     }
 
     /// Snapshot `id`'s report's warnings, read in `database`, in the
-    /// report's order: a carry keeps those its mapping gave.
+    /// report's order: a carry keeps those its mapping gave. A report that
+    /// doesn't inflate, or isn't a report's JSON, throws
+    /// `StoreError.corruptReport`, so a carry reads it as damaged.
     static func storedWarnings(id: Int64, in database: Database) throws -> [ScanWarning] {
         guard let row = try ReportRow.filter(Column("snapshotId") == id).fetchOne(database) else {
             throw StoreError.noSnapshot("id \(id)")
@@ -30,7 +32,11 @@ extension SnapshotStore {
             throw StoreError.corruptReport("unknown encoding \(row.encoding)")
         }
         let json = try ReportCompression.inflate(row.data, length: row.uncompressedLength)
-        return try JSONDecoder().decode(StoredWarnings.self, from: json).warnings
+        do {
+            return try JSONDecoder().decode(StoredWarnings.self, from: json).warnings
+        } catch {
+            throw StoreError.corruptReport("the report of snapshot \(id)")
+        }
     }
 
     /// The span of each of snapshot `id`'s production records, by key,

@@ -236,6 +236,30 @@ struct MutationCarryReplacementTests {
             == dropped.id)
     }
 
+    @Test(
+        "a held report that doesn't inflate, or doesn't decode, stops a rescan as damaged mutation results",
+        arguments: ReportDamage.allCases
+    )
+    func damagedHeldReport(damage: ReportDamage) throws {
+        let (package, workspace) = try CarrySamples.store()
+        defer { package.remove() }
+        let first = try MutationCarrySamples.held(try MutationCarrySamples.scan(git: MutationCarrySamples.clean))
+        let held = try workspace.save(first, drop: [])
+        try damage.apply(id: held.id, in: workspace.store.url)
+        let rescan = try MutationCarrySamples.scan(
+            git: MutationCarrySamples.clean,
+            date: MutationCarrySamples.later(1)
+        )
+
+        #expect(throws: StoreError.damagedMutation(snapshot: "Probe at c1", reason: damage.reason(id: held.id))) {
+            try workspace.save(rescan, drop: [])
+        }
+        let dropped = try workspace.save(rescan, drop: .mutation)
+
+        #expect(dropped.snapshot == rescan)
+        #expect(try workspace.store.load(id: dropped.id).mutation == nil)
+    }
+
     @Test("a scan whose SwiftMutator run ran replaces held results without carrying them, as the refusal says")
     func ranReplaces() throws {
         let (package, workspace) = try CarrySamples.store()

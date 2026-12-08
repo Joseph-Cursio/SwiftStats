@@ -18,8 +18,8 @@ final class FunctionFinder: SyntaxVisitor {
     var initializers: [InitializerDeclSyntax] = []
     /// The typealias declarations found, in source order.
     var aliases: [TypeAliasDeclSyntax] = []
-    /// The path and tags of each `@Suite` type found, in source order.
-    var suites: [(path: [String], tags: Set<String>)] = []
+    /// The path of each `@Suite` type found, in source order.
+    var suites: [[String]] = []
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         found.append(node)
@@ -55,8 +55,9 @@ final class FunctionFinder: SyntaxVisitor {
     /// Adds the type `node` declares when it is a `@Suite`, and goes on
     /// into its members.
     private func addSuite(_ node: Syntax) -> SyntaxVisitorContinueKind {
-        if let suite = SwiftTestingIdentity.suite(node) {
-            suites.append(suite)
+        let path = SwiftTestingIdentity.suitePath(node)
+        if path.isEmpty == false {
+            suites.append(path)
         }
         return .visitChildren
     }

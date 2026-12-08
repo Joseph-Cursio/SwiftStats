@@ -5,10 +5,35 @@ import Testing
 /// property, moved out of `CoveragePBT` so each keeps running outside the
 /// property suites: two pins of llvm's segment builder, an empty region no
 /// region holds (outside P2.2's domain, so it doesn't call P2.2's check)
-/// and an empty region that comes last (P2.3); and a pin of a rule awaiting
-/// a decision, a gap's region-entry segment on a line that ran.
+/// and an empty region that comes last (P2.3); and the rule decided
+/// 2026-12-04 that a gap's region-entry segment never makes a line partly
+/// run.
 @Suite("Coverage export and line rule: more examples")
 struct CoverageExampleTests {
+    /// Code run 5 times from 1:1 to 4:1, holding an unrun region of `kind`
+    /// from 1:3 to 2:1 with an empty code region at 1:3 run 5 times, and
+    /// code run 5 times on line 3.
+    private static func emptyRegionAfter(kind: Int) -> [CoverageRegion] {
+        [
+            CoveragePBT.region((1, 1), (4, 1), 5, kind: CoverageRegion.codeKind),
+            CoveragePBT.region((1, 3), (2, 1), 0, kind: kind),
+            CoveragePBT.region((1, 3), (1, 3), 5, kind: CoverageRegion.codeKind),
+            CoveragePBT.region((3, 1), (3, 4), 5, kind: CoverageRegion.codeKind)
+        ]
+    }
+
+    /// A counted region-entry segment of count 0 at 1:3.
+    private static func unrunEntry(isGapRegion: Bool) -> CoverageSegment {
+        CoverageSegment(
+            line: 1,
+            column: 3,
+            executionCount: 0,
+            hasCount: true,
+            isRegionEntry: true,
+            isGapRegion: isGapRegion
+        )
+    }
+
     @Test("""
         an empty region no region holds gives its own count until the next region starts, as llvm's builder does, \
         so the lines between map though no region holds them; last, it gives none
@@ -55,39 +80,33 @@ struct CoverageExampleTests {
 
     @Test("""
         a line that ran, holding the region-entry segment of count 0 an empty region in an unrun gap region gets, \
-        is partly run by PRD §7.8's words; the line rule leaves gap segments out (a decision awaited)
+        isn't partly run, since a gap segment starts no region (PRD §7.8); with a code region in place of the gap \
+        the same line is
         """)
     func gapEntryOnRunLine() {
         // Code run 5 times from 1:1, an unrun gap region from 1:3 holding
         // an empty code region there, and code after it, so the empty
         // region isn't last. llvm's builder, which both segment builders
         // follow, gives the empty region's entry the gap's count and the
-        // gap flag; `coverage-check.py`'s `line_stats` counts that entry as
-        // a region that didn't run, `CoverageLineIterator` leaves every gap
-        // segment out of a line's starts (llvm's `isStartOfRegion`). Found
-        // by the step-27 differential's export: every disagreement left on
-        // 2,000 segment cases was this one.
-        let regions = [
-            CoveragePBT.region((1, 1), (4, 1), 5, kind: CoverageRegion.codeKind),
-            CoveragePBT.region((1, 3), (2, 1), 0, kind: CoverageRegion.gapKind),
-            CoveragePBT.region((1, 3), (1, 3), 5, kind: CoverageRegion.codeKind),
-            CoveragePBT.region((3, 1), (3, 4), 5, kind: CoverageRegion.codeKind)
-        ]
+        // gap flag. `CoverageLineIterator` leaves every gap segment out of
+        // a line's starts (llvm's `isStartOfRegion`), and so, since the
+        // decision of 2026-12-04, does `coverage-check.py`'s `line_stats`.
+        // Found by the step-27 differential's export: every disagreement
+        // left on 2,000 segment cases was this one.
+        let regions = Self.emptyRegionAfter(kind: CoverageRegion.gapKind)
+        let unrunCode = Self.emptyRegionAfter(kind: CoverageRegion.codeKind)
 
         let segments = CoverageSegmentBuilder.segments(of: regions)
         let lines = CoverageLineIterator.lines(of: segments)
+        let codeSegments = CoverageSegmentBuilder.segments(of: unrunCode)
+        let codeLines = CoverageLineIterator.lines(of: codeSegments)
 
-        #expect(segments.contains(CoverageSegment(
-            line: 1,
-            column: 3,
-            executionCount: 0,
-            hasCount: true,
-            isRegionEntry: true,
-            isGapRegion: true
-        )))
+        #expect(segments.contains(Self.unrunEntry(isGapRegion: true)))
         #expect(lines.map(CoveragePBT.shown) == ["1:5", "2:0", "3:5", "4:5"])
-        withKnownIssue("Awaiting a decision: does a gap's region-entry segment of count 0 make a line partly run?") {
-            #expect(lines.first?.partlyRun == true)
-        }
+        #expect(lines.first?.partlyRun == false)
+        #expect(lines.contains(where: \.partlyRun) == false)
+        #expect(codeSegments.contains(Self.unrunEntry(isGapRegion: false)))
+        #expect(codeLines.map(CoveragePBT.shown) == ["1:5*", "2:0", "3:5", "4:5"])
+        #expect(codeLines.filter(\.partlyRun).map(\.line) == [1])
     }
 }

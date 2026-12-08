@@ -24,7 +24,8 @@ public struct SnapshotDiffReport: Codable, Hashable, Sendable {
     public let newer: DiffSide
     /// Each collector's comparability, sorted by name.
     public let collectors: [CollectorComparison]
-    /// Function families that changed, sorted by key.
+    /// Function families that changed, sorted by key, then old key, then
+    /// file (the newer snapshot's, or the older one's when removed).
     public let families: [FamilyChange]
     /// Matched function records whose metrics changed, sorted by key.
     public let functions: [FunctionDelta]

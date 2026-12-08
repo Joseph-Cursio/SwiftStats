@@ -9,16 +9,16 @@ import Testing
 /// `ReportCompression.swift`'s header names the format raw DEFLATE, RFC
 /// 1951): a report deflates to raw DEFLATE, and inflating its deflated
 /// bytes at its length gives it back, past the 64 KiB page `inflate`
-/// reads at a time too, while any other length throws (P12.1,
-/// the round trip); and bytes of any kind, at any length, inflate or
-/// throw, and what inflates has exactly the length asked for (P12.1,
-/// totality). Random bytes are sometimes DEFLATE and junk after a stream
-/// is ignored, so "bytes that aren't DEFLATE throw" is no law: only the
-/// length check refuses for sure. No example suite covers
-/// `ReportCompression` directly (the store's suites read reports back
-/// through it); each property here has its own examples, calling its
-/// shared check, and meta-tests that feed a planted defect's output to
-/// that check. It parses nothing.
+/// reads at a time too, while any other length throws (P12.1, the round
+/// trip); and bytes of any kind, at any length, inflate or throw
+/// `StoreError.corruptReport`, and what inflates has exactly the length
+/// asked for (P12.1, totality). Random bytes are sometimes DEFLATE and
+/// junk after a stream is ignored, so "bytes that aren't DEFLATE throw"
+/// is no law: only the length check refuses for sure. No example suite
+/// covers `ReportCompression` directly (the store's suites read reports
+/// back through it); each property here has its own examples, calling
+/// its shared check, and meta-tests that feed a planted defect's output
+/// to that check. It parses nothing.
 @Suite("Report compression: properties", .tags(.pbt))
 struct ReportCompressionPBT {
     /// What deflating or inflating gives.
@@ -116,13 +116,14 @@ struct ReportCompressionPBT {
         return written == 0 && expected != 0 ? nil : Data(output.prefix(written))
     }
 
-    /// Whether a wrong length's read is the refusal `inflate` throws today
-    /// (`ReportCompression.swift`'s length guard, not its doc comment,
-    /// which names no error): a thrown `StoreError.corruptReport`.
-    /// `SnapshotStore.report(id:in:)` and `storedWarnings(id:in:)` pass it
-    /// on unwrapped, so there a wrong length reads as a corrupt report
-    /// only because `inflate` throws it.
-    static func isLengthRefusal(_ read: Coded) -> Bool {
+    /// Whether `read` is the refusal `inflate`'s doc comment names for any
+    /// decode failure, a wrong length among them: a thrown
+    /// `StoreError.corruptReport`. `SnapshotStore.report(id:in:)` and
+    /// `storedWarnings(id:in:)` pass it on unwrapped, so both read damaged
+    /// bytes as a corrupt report only because `inflate` throws it; through
+    /// `storedWarnings`, a rescan then refuses them as damaged held
+    /// coverage or mutation results (PRD §7.8).
+    static func isCorruptReport(_ read: Coded) -> Bool {
         guard case .failure(let error) = read, case StoreError.corruptReport = error else {
             return false
         }
@@ -151,7 +152,7 @@ struct ReportCompressionPBT {
                 (bytes != nil, "throws deflating"),
                 (bytes == nil || decoded == data, "deflates to bytes that aren't raw DEFLATE of the report"),
                 ((try? back.get()) == data, "reads back as \(backCount), not the report"),
-                (isLengthRefusal(misread), "doesn't refuse \(input.wrongLength) bytes as a corrupt report")
+                (isCorruptReport(misread), "doesn't refuse \(input.wrongLength) bytes as a corrupt report")
             ],
             subject: input.testDescription
         )
@@ -166,7 +167,9 @@ struct ReportCompressionPBT {
     /// uncompressed length recorded "to check against"); `inflate`'s doc
     /// comment ("which must come to `length` bytes") and its page loop.
     /// Why it might not: reports hold at most four pages (assumed), noise
-    /// or a short pattern repeated; the format is judged by Compression's
+    /// or a short pattern repeated; the deflated bytes are indexed from 0,
+    /// as the store's rows give them, and a slice whose `startIndex` isn't
+    /// 0 is left to an example; the format is judged by Compression's
     /// one-shot decoder, the same library, not an independent DEFLATE
     /// reader; the refusal's type is today's code, not a documented rule.
     /// Oracle: round trip, the one-shot decoder for the format, and the
@@ -269,6 +272,23 @@ struct ReportCompressionPBT {
 
         #expect(Self.checkRoundTrip(input, data: data, deflated: deflated, back: back, misread: misread))
         #expect([2 * CompressionGen.page, CompressionGen.page].contains(input.wrongLength))
+    }
+
+    @Test(
+        "noise past a page reads back from a slice of larger data, its startIndex not 0, and refuses a byte more"
+    )
+    func sliceReadsBack() throws {
+        let input = CompressionCase(size: CompressionGen.page + 1, content: .noise(seed: 5), shift: .more(1))
+        let data = input.data
+        let deflated = Coded { try ReportCompression.deflate(data) }
+        let whole = Data([0xFF, 0xFF]) + (try deflated.get()) + Data([0xFF])
+        let bytes = whole.dropFirst(2).dropLast()
+        let back = Coded { try ReportCompression.inflate(bytes, length: data.count) }
+        let misread = Coded { try ReportCompression.inflate(bytes, length: input.wrongLength) }
+
+        #expect(Self.checkRoundTrip(input, data: data, deflated: deflated, back: back, misread: misread))
+        #expect(bytes.startIndex == 2)
+        #expect(bytes.count > CompressionGen.page)
     }
 
     @Test("planted defects' outputs fail the round trip's laws")

@@ -15,7 +15,8 @@ public struct CollectorRunInfo: Codable, Hashable, Sendable {
     public let reason: String?
     /// The tool's own version string, when it ran.
     public let version: String?
-    /// The build identity `diff` compares; nil when the tool didn't run.
+    /// The build identity `diff` compares; nil when the tool didn't run,
+    /// or ran with no identity known.
     public let identity: String?
     /// The commit the build came from, as a label; nil when unknown.
     public let identityLabel: String?

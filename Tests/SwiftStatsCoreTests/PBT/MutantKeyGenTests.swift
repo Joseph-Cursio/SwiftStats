@@ -13,7 +13,9 @@ import Testing
 /// each flawed part; a sign or leading zero alone; a repeat of 1 alone; an
 /// empty path or operator alone; a number past `Int` alone, and from any
 /// source), and a thousand triples reach each antecedent of P3.2 (equal
-/// keys, equal keys whose paths differ in scalars, keys differing only in
+/// keys, equal keys whose paths differ in scalars, keys whose paths
+/// differ, one respelled beginning the other, keys differing only in
+/// operators, one respelled beginning the other, keys differing only in
 /// each part, keys differing in two parts, three different keys).
 /// The counts hold under this engine's generator code and this standard
 /// library; a change to either, or to a weight or list in `MutantKeyGen`,
@@ -172,15 +174,17 @@ struct MutantKeyGenTests {
         }
 
         #expect(counts == [
-            "a pair differing in two parts": 361,
-            "a pair differing only in the column": 249,
-            "a pair differing only in the line": 282,
-            "a pair differing only in the occurrence": 215,
-            "a pair differing only in the operatorID": 255,
-            "a pair differing only in the path": 249,
-            "a pair equal": 553,
-            "a pair equal, its paths differing in scalars": 108,
-            "three different keys": 447
+            "a pair differing in two parts": 414,
+            "a pair differing only in the column": 211,
+            "a pair differing only in the line": 207,
+            "a pair differing only in the occurrence": 148,
+            "a pair differing only in the operator, one beginning the other respelled": 67,
+            "a pair differing only in the operatorID": 378,
+            "a pair differing only in the path": 387,
+            "a pair equal": 481,
+            "a pair equal, its paths differing in scalars": 95,
+            "a pair whose paths differ, one beginning the other respelled": 71,
+            "three different keys": 519
         ])
     }
 

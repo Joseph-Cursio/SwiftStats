@@ -9,7 +9,8 @@
 //  A stored dirty snapshot stands for the working tree only while its hash
 //  of the changes matches the tree's. Before `scan --mutation --since`, or
 //  the resume of such a run, it chooses the stored snapshot the run merges
-//  with (M6, `MutationBase`).
+//  with (M6, `MutationBase`). It diffs two of its stored snapshots, telling
+//  `SnapshotDiff` when they are one.
 //
 
 import Foundation
@@ -239,6 +240,14 @@ public struct SnapshotWorkspace {
             olderID,
             try cleanSnapshotID(newerCommit, name: name, git: git, rescan: rescan, drop: drop)
         )
+    }
+
+    /// What changed from stored snapshot `older` to `newer`, ids in this
+    /// workspace's store, as `diffSnapshotIDs` gives them. Equal ids are
+    /// one snapshot, so a run with no build identity compares with itself
+    /// (PRD §6.6).
+    public func diff(older: Int64, newer: Int64) throws -> SnapshotDiffReport {
+        SnapshotDiff.diff(try store.load(id: older), try store.load(id: newer), sameSnapshot: older == newer)
     }
 
     /// `commit`'s clean snapshot, scanned first when missing or when

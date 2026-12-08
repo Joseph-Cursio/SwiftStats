@@ -8,7 +8,12 @@
 //  it and a counted segment wraps into it or a counted region starts on
 //  it, or when a counted segment enters a region on it, whatever starts
 //  it; its count is the wrapping segment's, raised by the counts of the
-//  regions starting on it. Over a file's segments this gives llvm-cov's
+//  regions starting on it. It is partly run (PRD §7.8, SwiftStats' flag)
+//  when it ran and a region starting on it didn't. A gap's segment starts
+//  no region (llvm's `isStartOfRegion`), so it never makes a line partly
+//  run, though an empty region inside an unrun gap region enters with the
+//  gap's count and flag (decided 2026-12-04; `coverage-check.py`'s
+//  `line_stats` follows it). Over a file's segments this gives llvm-cov's
 //  file view (the lines `-format=lcov` lists); over a record's own, its
 //  per-function figures. Segments come sorted by line, then column: the
 //  export's decoder rejects a file whose segments aren't (design B3,

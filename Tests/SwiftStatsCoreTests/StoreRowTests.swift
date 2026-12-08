@@ -77,6 +77,14 @@ struct StoreRowTests {
         #expect(stored.candidates == report.properties?.candidates)
         #expect(stored.lawChecks == report.laws.checks)
         #expect(stored.cloneClasses == report.clones?.classes)
+        // Copies number from 1 within their class, as the classes do.
+        let copies = "SELECT classOrdinal, ordinal, file FROM cloneInstance ORDER BY classOrdinal, ordinal"
+        #expect(try Self.query(url, copies) == """
+            1|1|Sources/Lib/A.swift
+            1|2|Sources/Lib/B.swift
+            2|1|Sources/Lib/A.swift
+
+            """)
         #expect(stored.scanFacts?.kitDependency == true)
         #expect(stored.scanFacts?.sipSeiRevision == "ba3624d")
         #expect(stored.historyCommits.isEmpty)

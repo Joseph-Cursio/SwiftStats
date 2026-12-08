@@ -9,9 +9,11 @@
 //  same families with the same statuses, method and files, mirrors each
 //  function and roll-up delta and the test bundles, and gives each
 //  collector the same outcome; and each way, a family added or removed
-//  names its file on its own side only. Over resolved unique keys: a
-//  family whose key several families of its side hold is left out of the
-//  comparison. Its check, property and the reorderings it shares with the
+//  names its file on its own side only; and both ways warn of the same
+//  keys several families hold (decided 2026-12-04, PRD §6.6 rule 1: once,
+//  whichever side holds the key). Over resolved unique keys: a family
+//  whose key several families of its side hold is left out of the
+//  pairings. Its check, property and the reorderings it shares with the
 //  self-diff.
 //
 
@@ -146,8 +148,9 @@ extension SnapshotDiffPBT {
     /// statuses, method and files; each way, every family added or removed
     /// names its key and file on its own side only; each function delta
     /// and roll-up delta is the other's mirrored; the test bundles added
-    /// are the others removed; each collector has the same outcome; and
-    /// every reordered diff is `forward`.
+    /// are the others removed; each collector has the same outcome; the
+    /// keys several families hold are warned of alike; and every
+    /// reordered diff is `forward`.
     static func symmetryBreaches(
         _ sides: Sides,
         forward: SnapshotDiffReport,
@@ -163,6 +166,9 @@ extension SnapshotDiffPBT {
         let rollupsMirrored = rollupLines(of: forward, swapped: false) == rollupLines(of: backward, swapped: true)
         let outcomes = { (diff: SnapshotDiffReport) in diff.collectors.map { "\($0.name): \($0.outcome)" } }
         let misnamed = misnamedUnmatched(in: forward) + misnamedUnmatched(in: backward)
+        let keyWarnings = { (diff: SnapshotDiffReport) in
+            diff.warnings.filter { $0.hasPrefix(FamilyMatcher.sharedKeyWarning("")) }
+        }
         return [
             (ahead == behind, "pairs \(ahead.subtracting(behind).count) families one way only"),
             (misnamed.isEmpty, "names \(misnamed.count) added or removed families on the wrong side"),
@@ -171,6 +177,7 @@ extension SnapshotDiffPBT {
             (forward.bundles?.added == backward.bundles?.removed, "adds test bundles the other way doesn't remove"),
             (forward.bundles?.removed == backward.bundles?.added, "removes test bundles the other way doesn't add"),
             (outcomes(forward) == outcomes(backward), "compares collectors differently each way"),
+            (keyWarnings(forward) == keyWarnings(backward), "warns of shared keys differently each way"),
             (reordered.allSatisfy { $0 == forward }, "changes with the stored rows' order")
         ]
         .filter { $0.0 == false }
@@ -198,10 +205,13 @@ extension SnapshotDiffPBT {
     /// the same families alike, files included, over keys one family holds
     /// on each side, mirroring every function and roll-up delta and the
     /// test bundles, whatever the stored rows' order; a family added or
-    /// removed names its file on its own side only.
+    /// removed names its file on its own side only; and both ways warn of
+    /// the same keys several families hold.
     /// Why it holds: PRD §6.6's matching rules each ask the same of both
     /// sides ("held by exactly one ... on each side"; rule 4, "more than
-    /// one stripped line on both sides", decided with U7 on 2026-12-01);
+    /// one stripped line on both sides", decided with U7 on 2026-12-01;
+    /// rule 1 warns once of a key several records hold on either side,
+    /// decided 2026-12-04);
     /// the statuses compare the two sides alike; a delta is before and
     /// after; `FamilyChange`'s doc ("its file in the older snapshot; nil
     /// when added").
@@ -211,12 +221,12 @@ extension SnapshotDiffPBT {
     /// report's order is not compared, so an example pins the function
     /// deltas' (`grownMirrors`); a function delta of a renamed
     /// record is mirrored by its metrics, not its key; a key several
-    /// families hold is left out (rule 1 leaves it unmatched on both sides
-    /// anyway); warnings aren't compared: the mutation-gap warning names
-    /// a side, and rule 1's key warning, which names none, comes today
-    /// only for a key the older snapshot holds (a defect awaiting a
-    /// decision, pinned by `newerOnlySharedKeyWarned`; no pair here has a
-    /// key shared on one side only).
+    /// families hold is left out of the pairings (rule 1 leaves it to the
+    /// later rules on both sides alike, decided 2026-12-04, and the body
+    /// hash asks the same of each side); of the warnings, only rule 1's key
+    /// warnings are compared, since the mutation-gap warning names a side;
+    /// no pair here has a key shared on one side only, so an example
+    /// shows one (`newerOnlySharedKeyMirrors`).
     /// Oracle: metamorphic (the diff the other way); planted defects (in a
     /// scratch copy) listed in the step notes, each detected 1 of 1 over
     /// the arguments.

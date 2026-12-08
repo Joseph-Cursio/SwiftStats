@@ -61,9 +61,11 @@ disagreements by entry. A disagreement is allow-listed only when the
 entry's one rule, changed in the checker to the other side's, makes the
 case agree; the entries are `ALLOW_LIST` below, each naming its decision
 or defect and the side believed. Not listed: B8 (decided U10, the checker
-adopted SwiftStats' reading) and B14 (settled in PR 2 and step 13); B15
-belongs to the `anchors` mode, which design v2 §6 leaves unwired, so no
-case here can meet it; and design §6's two by-design differences: a
+adopted SwiftStats' reading), B14 (settled in PR 2 and step 13) and a gap's
+region-entry segment on a run line (decided 2026-12-04: `line_stats`
+adopted `CoverageLineIterator`'s rule, so a gap never makes a line partly
+run); B15 belongs to the `anchors` mode, which design v2 §6 leaves unwired,
+so no case here can meet it; and design §6's two by-design differences: a
 function body's timing declaration that doesn't end with `@` and the
 line's place is a line the checker leaves unaccounted, so such a case is
 dropped, never compared (and the exporter draws none), and an interface
@@ -274,26 +276,6 @@ def segments_files(_case, _folder):
 # only so; a case its rule doesn't settle stays a disagreement.
 
 
-def without_gap_entries(segments):
-    """`line_stats` with one rule changed: a gap region's entry segment of
-    count 0 doesn't make a line partly run (SwiftStats' rule); every other
-    rule is the checker's own."""
-    stats = COVERAGE_CHECK.line_stats(segments)
-    by_line = {}
-    for segment in segments:
-        by_line.setdefault(segment[0], []).append(segment)
-    changed = {}
-    for line, (count, partly) in stats.items():
-        here = by_line.get(line, [])
-        partly = count > 0 and any(s[4] and s[3] and s[2] == 0 and not s[5] for s in here)
-        changed[line] = (count, partly)
-    return changed
-
-
-def gap_entry_rule(case, _folder):
-    return not segments_differences(case, without_gap_entries)
-
-
 SEPARATORS = "\x1c\x1d\x1e\x1f"
 
 
@@ -336,16 +318,6 @@ ALLOW_LIST = (
           "SwiftStats",
           "the checker counts U+001C to U+001F as white space, SwiftStats doesn't",
           separators_left_out),
-    Entry("segments", "gap entry on a run line",
-          "section-0 candidate, not yet numbered (PR 7, step 27a), awaiting a decision: PRD §7.8 "
-          "marks a run line holding a region-entry segment that didn't run as partly run; "
-          "CoverageLineIterator leaves gap segments out, as llvm's isStartOfRegion does, pinned by "
-          "CoverageExampleTests.gapEntryOnRunLine (withKnownIssue)",
-          "SwiftStats, as step 27a recommends (option a: the PRD sentence and line_stats change), "
-          "until decided",
-          "a gap region's entry segment of count 0 makes a run line partly run to line_stats, "
-          "not to CoverageLineIterator",
-          gap_entry_rule),
 )
 
 

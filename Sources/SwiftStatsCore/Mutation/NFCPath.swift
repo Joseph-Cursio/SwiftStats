@@ -15,6 +15,8 @@ import Foundation
 
 /// A path in NFC, compared by its UTF-8 bytes.
 struct NFCPath: Hashable, Comparable, Sendable, CustomStringConvertible {
+    /// The smallest byte that isn't ASCII.
+    private static let firstNonASCII: UInt8 = 0x80
     /// The path in NFC.
     let spelling: String
     /// Its UTF-8 bytes, which equality, hashing and order compare.
@@ -25,9 +27,10 @@ struct NFCPath: Hashable, Comparable, Sendable, CustomStringConvertible {
         spelling
     }
 
-    /// `path` in NFC.
+    /// `path` in NFC. ASCII is its own NFC, so an ASCII path is kept as
+    /// it is, saving Foundation's normalisation where keys are sorted.
     init(_ path: String) {
-        spelling = path.precomposedStringWithCanonicalMapping
+        spelling = path.utf8.allSatisfy { $0 < Self.firstNonASCII } ? path : path.precomposedStringWithCanonicalMapping
         bytes = Array(spelling.utf8)
     }
 

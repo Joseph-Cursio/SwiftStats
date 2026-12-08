@@ -149,6 +149,51 @@ struct SnapshotStoreTests {
         #expect(try store.load(id: id).functions.isEmpty == false)
     }
 
+    @Test("""
+        a report row naming an encoding this build doesn't write is a damaged store from load, report(id:) and \
+        heldIndex(id:), even over bytes that still inflate
+        """)
+    func otherEncoding() throws {
+        let made = try TemporaryStore("StoreEncoding")
+        defer { made.remove() }
+        // A snapshot holding T1 results, so load reads its report's targets.
+        let id = try made.store.save(try IndexStoreSamples.snapshot(commit: "c1"))
+        #expect(try made.store.heldIndex(id: id) != nil)
+
+        try SnapshotHarness.sqlite(made.url, "UPDATE report SET encoding = 'zstd'")
+
+        let refusal = StoreError.corruptReport("unknown encoding zstd")
+        #expect(throws: refusal) {
+            try made.store.load(id: id)
+        }
+        #expect(throws: refusal) {
+            try made.store.report(id: id)
+        }
+        #expect(throws: refusal) {
+            try made.store.heldIndex(id: id)
+        }
+    }
+
+    @Test(
+        "a report whose bytes don't inflate, or don't decode, is a damaged store from report(id:) and heldIndex(id:)",
+        arguments: ReportDamage.allCases
+    )
+    func damagedBytes(damage: ReportDamage) throws {
+        let made = try TemporaryStore("StoreDamage")
+        defer { made.remove() }
+        let id = try made.store.save(try IndexStoreSamples.snapshot(commit: "c1"))
+        #expect(try made.store.heldIndex(id: id) != nil)
+
+        try damage.apply(id: id, in: made.url)
+
+        #expect(throws: StoreError.corruptReport(damage.reason(id: id))) {
+            try made.store.report(id: id)
+        }
+        #expect(throws: StoreError.corruptReport("the report of snapshot \(id)")) {
+            try made.store.heldIndex(id: id)
+        }
+    }
+
     @Test("the default store ignores itself in git; store: and --store move it")
     func location() throws {
         let root = try SnapshotHarness.temporaryDirectory("Location")

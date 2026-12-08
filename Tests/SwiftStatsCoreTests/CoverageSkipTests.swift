@@ -17,6 +17,19 @@ struct CoverageSkipTests {
 
         """
 
+    /// Two tests calling `compute()`, the first tagged `fast`.
+    private static let tests = """
+        import Testing
+
+        extension Tag {
+            @Tag static var fast: Self
+        }
+
+        @Test(.tags(.fast)) func fast() { #expect(compute() == 1) }
+        @Test func slowCompute() { #expect(compute() == 1) }
+
+        """
+
     /// The real path of `url`.
     private static func realPath(_ url: URL) -> String {
         guard let resolved = realpath(url.path, nil) else {
@@ -32,13 +45,7 @@ struct CoverageSkipTests {
     private static func linkedTests(arguments: [String]) throws -> Int? {
         let package = try TemporaryPackage([
             "Sources/Lib/Lib.swift": library,
-            "Tests/LibTests/LibTests.swift": """
-                import Testing
-
-                @Test func fast() { #expect(compute() == 1) }
-                @Test func slowCompute() { #expect(compute() == 1) }
-
-                """
+            "Tests/LibTests/LibTests.swift": tests
         ])
         defer { package.remove() }
         let targets = TargetResolver.resolve(try package.describer.describePackage(at: package.root))
@@ -95,8 +102,40 @@ struct CoverageSkipTests {
     }
 
     @Test("""
-        a Swift Testing test's location is its `@Test` attribute's name and its tags its own; a `@Suite` type is \
-        found by its path, extensions included, with its tags, named as Swift Testing names them
+        a scan reads a `--skip` regex with a leading `tag:` or `id:`, or in backticks, as one plain ID regex, as \
+        Xcode 27.2's `swift test` does, so none of them leaves a test out, `tag:fast` not even the test tagged `fast`
+        """)
+    func scanPlainRegexes() throws {
+        #expect(try Self.linkedTests(arguments: ["--skip", "id:slow"]) == 2)
+        #expect(try Self.linkedTests(arguments: ["--skip", "`slow`"]) == 2)
+        #expect(try Self.linkedTests(arguments: ["--skip", "tag:fast"]) == 2)
+        #expect(try Self.linkedTests(arguments: ["--skip", "id:fast", "--skip", "slow"]) == 1)
+    }
+
+    @Test("""
+        a type's name or a label is written in a Swift Testing ID in backticks unless it is one identifier or \
+        keyword; a function's name unless it may follow a `.` bare, so `init` keeps them
+        """)
+    func writtenNames() {
+        #expect(TestSkipFilter.written("Plain") == "Plain")
+        #expect(TestSkipFilter.written("café") == "café")
+        #expect(TestSkipFilter.written("class") == "class")
+        #expect(TestSkipFilter.written("init") == "init")
+        #expect(TestSkipFilter.written("Odd Suite") == "`Odd Suite`")
+        #expect(TestSkipFilter.written("9lives") == "`9lives`")
+        #expect(TestSkipFilter.written("a+b") == "`a+b`")
+        #expect(TestSkipFilter.writtenFunction("needless") == "needless")
+        #expect(TestSkipFilter.writtenFunction("default") == "default")
+        #expect(TestSkipFilter.writtenFunction("Type") == "Type")
+        #expect(TestSkipFilter.writtenFunction("init") == "`init`")
+        #expect(TestSkipFilter.writtenFunction("Self") == "`Self`")
+        #expect(TestSkipFilter.writtenFunction("two words") == "`two words`")
+        #expect(TestSkipFilter.writtenFunction("1st") == "`1st`")
+    }
+
+    @Test("""
+        a Swift Testing test's location is its `@Test` attribute's name; a `@Suite` type is found by its path, \
+        extensions included, whatever its traits
         """)
     func identity() throws {
         let source = """
@@ -123,8 +162,6 @@ struct CoverageSkipTests {
 
         #expect(identity.line == 7)
         #expect(identity.column == 10)
-        #expect(identity.tags == ["Speed.quick"])
-        #expect(finder.suites.map(\.path) == [["Outer"], ["Outer", "Middle", "Inner"]])
-        #expect(finder.suites.map(\.tags) == [["slow"], ["fast"]])
+        #expect(finder.suites == [["Outer"], ["Outer", "Middle", "Inner"]])
     }
 }
