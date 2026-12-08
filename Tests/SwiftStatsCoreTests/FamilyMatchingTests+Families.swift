@@ -3,8 +3,10 @@ import Testing
 
 /// How records form families and when families match (PRD §6.6), where
 /// the rules meet duplicates and properties: a key held twice on a side,
-/// or on both, matches nothing and is warned of once, whichever side
-/// holds it; a computed property renamed is
+/// or on both, is warned of once, whichever side holds it, and left to
+/// the later rules (decided 2026-12-04), so identical copies match
+/// nothing and distinct bodies of two lines match by their body hashes;
+/// a computed property renamed is
 /// paired by its getter's body; a body hash pairs only when its body is
 /// more than one stripped line on both sides, whichever side is older,
 /// never when one side's is none; a
@@ -38,8 +40,8 @@ extension FamilyMatchingTests {
     }
 
     @Test("""
-        a key held by two records on one side or both matches by nothing, leaves every family removed or added, \
-        and is warned of once, whichever side holds it, even when the other side lacks the key
+        a key held by two records of one body on one side or both matches by nothing, leaves every family removed \
+        or added, and is warned of once, whichever side holds it, even when the other side lacks the key
         """)
     func duplicateKeys() {
         let original = Self.rows(["Sources/Lib/A.swift": Self.twoLines])
@@ -54,6 +56,33 @@ extension FamilyMatchingTests {
             #expect(result.matches.isEmpty)
             #expect(result.removed.count == old.count && result.added.count == new.count)
             #expect(result.warnings == [warning])
+        }
+    }
+
+    @Test("""
+        a key held by two records of distinct bodies of two lines is left to the body hash, which matches each \
+        body held once on each side, and is warned of once
+        """)
+    func sharedKeyMatchedByBody() {
+        let other = "func f() -> Int {\n    let b = 2\n    return b * 3\n}\n"
+        let original = Self.rows(["Sources/Lib/A.swift": Self.twoLines])
+        let distinct = Self.rows(["Sources/Lib/A.swift": Self.twoLines, "Sources/Lib/B.swift": "\n\n" + other])
+        let warning = FamilyMatcher.sharedKeyWarning("Lib::func f() -> Int")
+        let families = FunctionFamily.families(distinct)
+
+        let itself = FamilyMatcher.match(old: families, new: families)
+
+        #expect(families.map(\.bodyLines) == [2, 2] && Set(families.map(\.bodyHash)).count == 2)
+        #expect(itself.matches.map(\.method) == [.bodyHash, .bodyHash])
+        #expect(itself.matches.allSatisfy { $0.old.file == $0.new.file })
+        #expect(itself.removed.isEmpty && itself.added.isEmpty && itself.warnings == [warning])
+        for (old, new) in [(original, distinct), (distinct, original)] {
+            let result = FamilyMatcher.match(old: FunctionFamily.families(old), new: FunctionFamily.families(new))
+
+            #expect(result.matches.map(\.method) == [.bodyHash])
+            #expect(result.matches.map(\.old.file) == ["Sources/Lib/A.swift"])
+            #expect(result.matches.map(\.new.file) == ["Sources/Lib/A.swift"])
+            #expect(result.removed.count + result.added.count == 1 && result.warnings == [warning])
         }
     }
 

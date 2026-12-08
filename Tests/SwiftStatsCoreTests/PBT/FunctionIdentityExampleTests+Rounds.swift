@@ -8,10 +8,10 @@
 //  of today's behaviour at it: keys that already look suffixed need a fifth
 //  round, and members at one file, line and column get identical suffixes
 //  every round; either way resolving gives up with a key still shared,
-//  warning of each round's key, and `diff` leaves such a key unmatched
-//  with a warning (PRD §6.6 rule 1). Moved out of `FunctionIdentityPBT`,
-//  past design D9's examples of P4.7, so they keep running outside the
-//  property suites.
+//  warning of each round's key, and `diff` leaves such a key to its later
+//  rules with a warning (PRD §6.6 rule 1), where identical bodies match
+//  nothing. Moved out of `FunctionIdentityPBT`, past design D9's examples
+//  of P4.7, so they keep running outside the property suites.
 //
 
 @testable import SwiftStatsCore

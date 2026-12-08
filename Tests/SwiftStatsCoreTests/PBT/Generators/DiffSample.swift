@@ -14,11 +14,12 @@
 //  body hash ignores layout, so only U7's "both sides" keeps it unmatched
 //  both ways), with `kit()` and `total()` grown a branch and its coverage
 //  from a `KitTests` bundle in place of `LibTests` (two matched functions'
-//  metrics and the test bundles changed), and with one computed
-//  property's accessors split over two files, so two families hold its
-//  key; the Coverage fixture with its recorded SwiftMutator run
-//  (`MutationCarrySamples`), without `neverCalled()`, and with a changed
-//  file's results unresolved, so they leave files out; and
+//  metrics and the test bundles changed), and with two computed properties'
+//  accessors split over two files, so two families hold each key, one
+//  property's bodies one stripped line each and the other's two (the body
+//  hash matches only the second's); the Coverage fixture with its recorded
+//  SwiftMutator run (`MutationCarrySamples`), without `neverCalled()`, and
+//  with a changed file's results unresolved, so they leave files out; and
 //  `IndexCarrySamples`' package with its T1 results, and with `open()`, a
 //  body of two stripped lines, renamed `opened()` and `two()`, a body of
 //  none, renamed `three()`. The Samples record no build identity for their
@@ -63,8 +64,8 @@ enum DiffSample: String, CaseIterable, Sendable, CustomTestStringConvertible {
     case shapesReflowed
     /// The shapes package without its helper, with its coverage.
     case shapesWithoutHelper
-    /// The shapes package with `Bag.split`'s accessors split over two
-    /// files (`splitAccessors`), without coverage.
+    /// The shapes package with `Bag.split`'s and `Bag.spread`'s accessors
+    /// split over two files (`splitAccessors`), without coverage.
     case sharedAccessorKey
 
     /// The identity the identified variants give each run that ran.
@@ -97,17 +98,22 @@ enum DiffSample: String, CaseIterable, Sendable, CustomTestStringConvertible {
     /// `grownTotal`.
     static let grownLibrary = (CoverageSamples.shapesFiles[shapesLibPath] ?? "")
         .replacingOccurrences(of: total, with: grownTotal)
-    /// Two more `Lib` files, one with `Bag.split`'s getter and one with
-    /// its setter: code the compiler rejects, which the scanner accepts.
-    /// The records' keys differ by accessor, so `KeyCollisions` leaves them,
-    /// and the two families, one per file, hold one key. Each body is one
-    /// stripped line, so the body hash can't match them (PRD §6.6 rule 4):
-    /// longer bodies are matched by it, an open product question.
+    /// Two more `Lib` files, one with the getters of `Bag.split` and
+    /// `Bag.spread` and one with their setters: code the compiler rejects,
+    /// which the scanner accepts. The records' keys differ by accessor, so
+    /// `KeyCollisions` leaves them, and each property's two families, one
+    /// per file, hold one key, which rule 1 leaves to the later rules (PRD
+    /// §6.6). `split`'s bodies are one stripped line each, so the body hash
+    /// can't match them (rule 4); `spread`'s are two each and differ, so
+    /// each of its families has a body hash no other family holds, and the
+    /// body hash matches it (decided 2026-12-04).
     static let splitAccessors = [
         "Sources/Lib/SplitA.swift": "extension Bag {\n    var split: Int {\n        get {\n            1\n"
-            + "        }\n    }\n}\n",
+            + "        }\n    }\n    var spread: Int {\n        get {\n            let base = items.count\n"
+            + "            return base * 2\n        }\n    }\n}\n",
         "Sources/Lib/SplitB.swift": "extension Bag {\n    var split: Int {\n        set {\n"
-            + "            print(newValue)\n        }\n    }\n}\n"
+            + "            print(newValue)\n        }\n    }\n    var spread: Int {\n        set {\n"
+            + "            let half = newValue / 2\n            print(half)\n        }\n    }\n}\n"
     ]
     /// The shapes package's targets, `Lib` listing `splitAccessors` too.
     static let splitTargets = CoverageSamples.shapesTargets.map { target in

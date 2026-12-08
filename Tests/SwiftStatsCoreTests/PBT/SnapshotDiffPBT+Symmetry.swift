@@ -221,8 +221,9 @@ extension SnapshotDiffPBT {
     /// report's order is not compared, so an example pins the function
     /// deltas' (`grownMirrors`); a function delta of a renamed
     /// record is mirrored by its metrics, not its key; a key several
-    /// families hold is left out of the pairings (rule 1 leaves it
-    /// unmatched on both sides anyway); of the warnings, only rule 1's key
+    /// families hold is left out of the pairings (rule 1 leaves it to the
+    /// later rules on both sides alike, decided 2026-12-04, and the body
+    /// hash asks the same of each side); of the warnings, only rule 1's key
     /// warnings are compared, since the mutation-gap warning names a side;
     /// no pair here has a key shared on one side only, so an example
     /// shows one (`newerOnlySharedKeyMirrors`).

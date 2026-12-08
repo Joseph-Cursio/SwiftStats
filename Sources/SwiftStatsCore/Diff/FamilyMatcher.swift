@@ -9,8 +9,9 @@
 //  (decided 2026-12-01), so the match doesn't depend on which snapshot is
 //  older. Everything else is added or removed. A key several families
 //  hold, on either side or both, is warned of once and left to the later
-//  rules (decided 2026-12-04): the body hash may match its families (not
-//  the USR, which such roots share), and the rest are added or removed.
+//  rules (decided 2026-12-04): they may still match its families, though
+//  the body hash matches no identical copies, and the rest are added or
+//  removed.
 //
 
 /// Matches families between an older and a newer snapshot.
