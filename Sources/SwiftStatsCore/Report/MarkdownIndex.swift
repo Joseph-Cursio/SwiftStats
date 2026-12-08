@@ -14,7 +14,9 @@
 //  `MarkdownIndex+Warnings.swift`. Lists print at most 50 rows, saying
 //  how many there are; the JSON lists all. When the build didn't run, the
 //  section says why, and when that status was carried from an earlier
-//  scan of the same tree, from when.
+//  scan of the same tree, from when. Here and in those files, modules,
+//  types, keys and diagnostic IDs and groups are listed in NFC by their
+//  bytes where the order rests on them.
 //
 
 /// Renders the Build and index section.
@@ -91,7 +93,8 @@ enum MarkdownIndex {
         let modules = Dictionary(scan.records.map { ($0.key, $0.module) }) { first, _ in first }
         let facts = Dictionary(grouping: index.records) { modules[$0.key] ?? "" }
         let project = scan.rollups.filter { $0.scope == .project && $0.index != nil }
-        let perModule = scan.rollups.filter { $0.scope == .module && $0.index != nil }.sorted { $0.name < $1.name }
+        let perModule = scan.rollups.filter { $0.scope == .module && $0.index != nil }
+            .sorted { NFC.precedes($0.name, $1.name) }
         var table = MarkdownTable(header: ["", "Records with a USR", "Secondary accessor USRs", "`c:` USRs"])
         for rollup in project + perModule {
             guard let counts = rollup.index else {

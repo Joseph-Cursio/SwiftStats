@@ -14,7 +14,8 @@
 //  survivors by operator to the unmapped mutants, is in
 //  `MarkdownMutation+Mutants.swift`. When the collector didn't run, the
 //  section says why; results of a run that found nothing to test say so,
-//  with no runs, settings or scores.
+//  with no runs, settings or scores. Modules are listed by name, in NFC
+//  by its bytes.
 //
 
 /// Renders the Mutation section.
@@ -201,7 +202,8 @@ enum MarkdownMutation {
     /// The production part, then each production module, by name.
     private static func productionScopes(_ scan: ScanReport) -> [Rollup] {
         let project = scan.rollups.filter { $0.scope == .project && $0.mutation != nil }
-        let modules = scan.rollups.filter { $0.scope == .module && $0.mutation != nil }.sorted { $0.name < $1.name }
+        let modules = scan.rollups.filter { $0.scope == .module && $0.mutation != nil }
+            .sorted { NFC.precedes($0.name, $1.name) }
         return project + modules
     }
 

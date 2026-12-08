@@ -37,7 +37,8 @@ extension MarkdownIndex {
     }
 
     /// The production types with references from other production
-    /// modules, most first, then by test referrers.
+    /// modules, most first, then by test referrers, then by module, type
+    /// path and file in NFC by their bytes.
     private static func fanIn(_ types: [IndexTypeRow]) -> [String] {
         let referenced = types.filter { $0.referrersOtherModules > 0 }.sorted { lhs, rhs in
             if lhs.referrersOtherModules != rhs.referrersOtherModules {
@@ -46,7 +47,10 @@ extension MarkdownIndex {
             if lhs.referrersTests != rhs.referrersTests {
                 return lhs.referrersTests > rhs.referrersTests
             }
-            return (lhs.module, lhs.typePath, lhs.typeFile ?? "") < (rhs.module, rhs.typePath, rhs.typeFile ?? "")
+            for (left, right) in [(lhs.module, rhs.module), (lhs.typePath, rhs.typePath)] where left != right {
+                return NFC.precedes(left, right)
+            }
+            return NFC.precedes(lhs.typeFile ?? "", rhs.typeFile ?? "")
         }
         let header = ["Type", "Other modules", "Same module", "Tests"]
         let empty = "No type is referenced from another production module."

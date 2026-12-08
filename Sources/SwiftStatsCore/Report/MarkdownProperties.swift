@@ -6,7 +6,8 @@
 //  suggestions counted by tier in the production and test parts, what the
 //  cross-target merge dropped, and every candidate that attaches to no
 //  function, listed so none goes missing. When the tool didn't run, the
-//  section says why.
+//  section says why. A tier other than the four it documents follows
+//  them, by name in NFC by its bytes.
 //
 
 /// Renders the Property candidates section.
@@ -54,7 +55,7 @@ enum MarkdownProperties {
         }
         let production = part("production")
         let tests = part("tests")
-        let others = Set(candidates.map(\.tier)).subtracting(tiers).sorted()
+        let others = Set(candidates.map(\.tier)).subtracting(tiers).sorted(by: NFC.precedes)
         let table = MarkdownTable(
             header: ["Tier", "Production", "Tests"],
             rows: (tiers + others).map { tier in

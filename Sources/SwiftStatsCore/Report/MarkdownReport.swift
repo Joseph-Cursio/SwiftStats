@@ -8,6 +8,9 @@
 //  stripped lines (D6), the side-effect, property-candidate, law-check and
 //  clone counts, the history's notes with its change-coupling pairs (read
 //  from the store's `couplingPair` table from M7), and per-module detail.
+//  Modules are listed by name, and findings of one count by tool, then
+//  rule or kind, each in NFC by its bytes (decided 2026-12-08), as every
+//  section lists the names, IDs and keys it orders by.
 //
 
 /// Renders a snapshot report as Markdown.
@@ -39,7 +42,7 @@ public enum MarkdownReport {
         if let history = report.scan.history {
             lines += ["", "## History", ""] + MarkdownSignals.history(history)
         }
-        let modules = report.scan.rollups.filter { $0.scope == .module }.sorted { $0.name < $1.name }
+        let modules = report.scan.rollups.filter { $0.scope == .module }.sorted { NFC.precedes($0.name, $1.name) }
         lines += ["", "## Modules", ""] + summary(modules)
         return lines.joined(separator: "\n") + "\n"
     }
@@ -96,7 +99,8 @@ public enum MarkdownReport {
     }
 
     /// Findings by tool and `field`'s inner key, per project part, with
-    /// counts per 1k stripped lines of that part.
+    /// counts per 1k stripped lines of that part: most first, then by tool
+    /// and key in NFC by their bytes.
     private static func findings(
         _ parts: [Rollup],
         field: KeyPath<Rollup, [String: [String: Int]]>,
@@ -108,7 +112,13 @@ public enum MarkdownReport {
                 byName.map { (tool: tool, name: $0.key, count: $0.value) }
             }
             let ordered = counts.sorted { lhs, rhs in
-                (rhs.count, lhs.tool, lhs.name) < (lhs.count, rhs.tool, rhs.name)
+                if lhs.count != rhs.count {
+                    return lhs.count > rhs.count
+                }
+                if lhs.tool != rhs.tool {
+                    return NFC.precedes(lhs.tool, rhs.tool)
+                }
+                return NFC.precedes(lhs.name, rhs.name)
             }
             for entry in ordered {
                 table.rows.append([

@@ -31,9 +31,7 @@ extension MarkdownIndex {
                 + "from the whole by rounding; the slowest function and expression take every record."
         ]
         lines += [""] + scopes(scan)
-        let timed = build.records.filter { $0.milliseconds != nil }.sorted { lhs, rhs in
-            ((lhs.milliseconds ?? 0), rhs.key) > ((rhs.milliseconds ?? 0), lhs.key)
-        }
+        let timed = build.records.filter { $0.milliseconds != nil }.sorted { slower($0, $1, by: \.milliseconds) }
         lines += ["", "Slowest functions:", ""]
         let header = ["Function", "Time (ms, including local functions)", "Slowest expression (ms)"]
         let none = "No function was timed."
@@ -44,9 +42,8 @@ extension MarkdownIndex {
                 MarkdownNumber.optional(timing.slowestExpression)
             ]
         }
-        let expressions = build.records.filter { $0.slowestExpression != nil }.sorted { lhs, rhs in
-            ((lhs.slowestExpression ?? 0), rhs.key) > ((rhs.slowestExpression ?? 0), lhs.key)
-        }
+        let expressions = build.records.filter { $0.slowestExpression != nil }
+            .sorted { slower($0, $1, by: \.slowestExpression) }
         lines += ["", "Slowest expressions, by record:", ""]
         let empty = "No expression was timed."
         let columns = ["Function", "Slowest expression (ms)"]
@@ -56,6 +53,21 @@ extension MarkdownIndex {
         let noise = "Two builds' figures differ by a fifth to a third per function; the slowest functions are what "
             + "stays stable."
         return lines + ["", leftOut(build), "", noise]
+    }
+
+    /// Whether `lhs` took longer than `rhs` by `time`, none reading as 0,
+    /// or as long with a key that comes first, in NFC by its bytes.
+    private static func slower(
+        _ lhs: BuildRecordTiming,
+        _ rhs: BuildRecordTiming,
+        by time: KeyPath<BuildRecordTiming, Int?>
+    ) -> Bool {
+        let left = lhs[keyPath: time] ?? 0
+        let right = rhs[keyPath: time] ?? 0
+        guard left == right else {
+            return left > right
+        }
+        return NFC.precedes(lhs.key, rhs.key)
     }
 
     /// The type-check roll-ups (design §6.4) of each project part and
@@ -70,7 +82,7 @@ extension MarkdownIndex {
         let parts = ["production", "tests"].compactMap { part in
             scan.rollups.first { $0.scope == .project && $0.name == part }
         }
-        let modules = scan.rollups.filter { $0.scope == .module }.sorted { $0.name < $1.name }
+        let modules = scan.rollups.filter { $0.scope == .module }.sorted { NFC.precedes($0.name, $1.name) }
         for rollup in parts + modules {
             let figures = rollup.typecheck
             table.rows.append([

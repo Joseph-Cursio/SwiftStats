@@ -45,14 +45,18 @@ extension MarkdownIndex {
     }
 
     /// One row per diagnostic ID and group: the count and the first
-    /// message, most frequent first.
+    /// message, most frequent first, then by ID and group in NFC by their
+    /// bytes.
     private static func byIdentifier(_ warnings: [Finding]) -> [String] {
         let groups = Dictionary(grouping: warnings) { "\($0.rule)\u{0}\($0.category ?? "")" }
         let ordered = groups.values.sorted { lhs, rhs in
             guard lhs.count == rhs.count, let left = lhs.first, let right = rhs.first else {
                 return lhs.count > rhs.count
             }
-            return (left.rule, left.category ?? "") < (right.rule, right.category ?? "")
+            if left.rule != right.rule {
+                return NFC.precedes(left.rule, right.rule)
+            }
+            return NFC.precedes(left.category ?? "", right.category ?? "")
         }
         var table = MarkdownTable(header: ["ID", "Group", "Count", "First message"])
         for group in ordered {
