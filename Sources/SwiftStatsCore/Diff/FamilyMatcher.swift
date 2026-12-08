@@ -7,7 +7,10 @@
 //  the roots' primary USR (M7, design §10.3), then by a unique non-trivial
 //  body hash: one whose body is more than one stripped line on both sides
 //  (decided 2026-12-01), so the match doesn't depend on which snapshot is
-//  older. Everything else is added or removed.
+//  older. Everything else is added or removed. A key several families
+//  hold, on either side or both, is warned of once and left to the later
+//  rules (decided 2026-12-04): the body hash may match its families (not
+//  the USR, which such roots share), and the rest are added or removed.
 //
 
 /// Matches families between an older and a newer snapshot.
@@ -40,24 +43,28 @@ enum FamilyMatcher {
         match(old: old, new: new, usrs: .empty)
     }
 
+    /// The warning for `key`, held by several families on either side.
+    static func sharedKeyWarning(_ key: String) -> String {
+        "key held by several records, left to the later rules: \(key)"
+    }
+
     /// The matches between `old` and `new`, and what is left on each side,
     /// with each side's primary USRs by record key from `usrs` (none
     /// unless the index compares).
     static func match(old: [FunctionFamily], new: [FunctionFamily], usrs: IndexFacts) -> Result {
-        // 1. The same key, held by one family on each side.
+        // 1. The same key, held by one family on each side. A key several
+        // families hold on either side is warned of once, whichever side.
         let oldByID = Dictionary(grouping: old, by: \.id)
         let newByID = Dictionary(grouping: new, by: \.id)
+        let shared = [oldByID, newByID].flatMap { byID in byID.filter { $0.value.count > 1 }.keys }
+        let warnings = Set(shared).sorted().map(sharedKeyWarning)
         var matches: [Match] = []
-        var warnings: [String] = []
         var leftOld: [FunctionFamily] = []
         for (id, families) in oldByID.sorted(by: { $0.key < $1.key }) {
             if families.count == 1, let others = newByID[id], others.count == 1 {
                 matches.append(Match(old: families[0], new: others[0], method: .key))
             } else {
                 leftOld += families
-                if families.count > 1 || (newByID[id]?.count ?? 0) > 1 {
-                    warnings.append("key held by several records, matched by location instead: \(id)")
-                }
             }
         }
         let matchedNew = Set(matches.map(\.new.id))

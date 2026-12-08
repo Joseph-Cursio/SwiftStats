@@ -10,8 +10,9 @@
 //  nothing the other way removed, named an unmatched family by the other
 //  side's file (one way) or by both sides' files (both ways), reported a
 //  function's delta, a roll-up delta or test bundles one way only,
-//  compared the index one way only, or depended on the rows' order would
-//  give, fed to the symmetry's. Each check must detect each.
+//  compared the index one way only, warned of a shared key one way only,
+//  or depended on the rows' order would give, fed to the symmetry's. Each
+//  check must detect each.
 //
 
 import Foundation
@@ -193,8 +194,8 @@ extension SnapshotDiffPBT {
         }
     }
 
-    /// What a diff that reported a function's delta or test bundles one
-    /// way only would give for `backward`.
+    /// What a diff that reported a function's delta, test bundles or a
+    /// shared key's warning one way only would give for `backward`.
     static func plantedOneWay(_ backward: SnapshotDiffReport) throws -> [PlantedDiff] {
         let delta = Self.functionsDelta(from: Self.plantedBefore, to: Self.plantedAfter)
         let grown = FunctionDelta(key: "Lib::func two()", metrics: [delta.delta])
@@ -211,6 +212,11 @@ extension SnapshotDiffPBT {
             PlantedDiff(
                 defect: "test bundles added one way",
                 diff: Self.rebuilt(backward, functions: backward.functions, bundles: bundles),
+                reordered: []
+            ),
+            PlantedDiff(
+                defect: "a shared key warned of one way",
+                diff: Self.rebuilt(backward, warnings: [FamilyMatcher.sharedKeyWarning("Lib::func planted()")]),
                 reordered: []
             )
         ]

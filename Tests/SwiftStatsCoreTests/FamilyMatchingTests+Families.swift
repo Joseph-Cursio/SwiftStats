@@ -2,8 +2,9 @@
 import Testing
 
 /// How records form families and when families match (PRD §6.6), where
-/// the rules meet duplicates and properties: a key held twice on a side
-/// matches nothing and is warned of once; a computed property renamed is
+/// the rules meet duplicates and properties: a key held twice on a side,
+/// or on both, matches nothing and is warned of once, whichever side
+/// holds it; a computed property renamed is
 /// paired by its getter's body; a body hash pairs only when its body is
 /// more than one stripped line on both sides, whichever side is older,
 /// never when one side's is none; a
@@ -37,15 +38,17 @@ extension FamilyMatchingTests {
     }
 
     @Test("""
-        a key held by two records on one side matches by nothing, leaves every family removed or added, and is \
-        warned of once, on either side
+        a key held by two records on one side or both matches by nothing, leaves every family removed or added, \
+        and is warned of once, whichever side holds it, even when the other side lacks the key
         """)
     func duplicateKeys() {
         let original = Self.rows(["Sources/Lib/A.swift": Self.twoLines])
         let copied = Self.rows(["Sources/Lib/A.swift": Self.twoLines, "Sources/Lib/B.swift": "\n\n" + Self.twoLines])
-        let warning = "key held by several records, matched by location instead: Lib::func f() -> Int"
+        let none = Self.rows(["Sources/Lib/A.swift": "\n"])
+        let warning = "key held by several records, left to the later rules: Lib::func f() -> Int"
 
-        for (old, new) in [(copied, original), (original, copied)] {
+        #expect(none.isEmpty)
+        for (old, new) in [(copied, original), (original, copied), (copied, copied), (copied, none), (none, copied)] {
             let result = FamilyMatcher.match(old: FunctionFamily.families(old), new: FunctionFamily.families(new))
 
             #expect(result.matches.isEmpty)

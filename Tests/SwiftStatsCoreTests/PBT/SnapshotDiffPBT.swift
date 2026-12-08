@@ -170,10 +170,10 @@ struct SnapshotDiffPBT {
     /// several families hold says otherwise.
     /// Why it holds: PRD §6.6 ("a snapshot diffed with itself is empty
     /// even when a tool was missing"; rule 1, "a key held by several
-    /// records ... is left unmatched, with a warning"; comparability,
-    /// within one stored snapshot a collector that ran is compared even
-    /// when its build identity is unknown); `SnapshotDiffReport.isEmpty`'s
-    /// doc.
+    /// records ... is left unmatched, with one warning for the key";
+    /// comparability, within one stored snapshot a collector that ran is
+    /// compared even when its build identity is unknown);
+    /// `SnapshotDiffReport.isEmpty`'s doc.
     /// Why it might not: fourteen Samples snapshots, no generator; two
     /// row orders (reversed, rotated); one Sample has a key two families
     /// hold (`sharedAccessorKey`) and one has mutation results with a gap

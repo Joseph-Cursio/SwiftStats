@@ -11,16 +11,17 @@
 //  renamed, added and removed both ways (U7); a one-line body renamed and
 //  laid out over four lines, matched neither way (B19, as built before
 //  U7, matched it the one way), each side named by its own file only; the
-//  first rename matched by USR both ways once the index compares; and two
+//  first rename matched by USR both ways once the index compares; a key
+//  two families hold only in the newer snapshot, its families added one
+//  way and removed the other, and warned of both ways; and two
 //  functions grown and the test bundles swapped, each delta and bundle
 //  mirrored the other way, the deltas sorted by key. Beside them, an
 //  example of two stored snapshots of one such scan, its T1 runs not
 //  compared until identified, nor when a diff calls two different runs
 //  one snapshot; and an example calling `FamilyMatcher` both ways: a key
-//  two families hold only in the newer snapshot, warned of only when
-//  that snapshot is diffed as the older (a known issue awaiting a
-//  decision: PRD §6.6 rule 1 warns of any key several records hold, so
-//  the symmetry can't compare the key warning yet).
+//  two families hold only in the newer snapshot, warned of in the same
+//  words both ways (decided 2026-12-04: PRD §6.6 rule 1 warns once of a
+//  key several records hold on either side).
 //
 
 @testable import SwiftStatsCore
@@ -177,10 +178,26 @@ extension SnapshotDiffPBT {
         #expect(backward.families.contains { $0.key == "Lib::Box::func open() -> Int" && $0.matchedBy == .usr })
     }
 
-    @Test("""
-        a key two families hold only in the newer snapshot matches nothing either way, and is warned of either \
-        way, as PRD §6.6 rule 1 says
-        """)
+    @Test("a key two families hold only in the newer snapshot mirrors its families and its warning both ways")
+    func newerOnlySharedKeyMirrors() throws {
+        let made = try TemporaryStore(Self.storePrefix)
+        defer { made.remove() }
+        let older = try made.store.load(id: try made.store.save(try DiffSample.shapesCoverage.snapshot()))
+        let newer = try made.store.load(id: try made.store.save(try DiffSample.sharedAccessorKey.snapshot()))
+
+        let forward = SnapshotDiff.diff(older, newer)
+        let backward = SnapshotDiff.diff(newer, older)
+
+        let sides = Sides(older: older, newer: newer)
+        #expect(Self.checkSymmetry("shared key", sides: sides, forward: forward, backward: backward, reordered: []))
+        let key = try #require(Self.sharedKeys(of: newer).first)
+        #expect(Self.sharedKeys(of: newer).count == 1 && Self.sharedKeys(of: older).isEmpty)
+        #expect(forward.warnings == [FamilyMatcher.sharedKeyWarning(key)] && backward.warnings == forward.warnings)
+        #expect(forward.families.filter { $0.key == key }.map(\.statuses) == [[.added], [.added]])
+        #expect(backward.families.filter { $0.key == key }.map(\.statuses) == [[.removed], [.removed]])
+    }
+
+    @Test("a key two families hold only in the newer snapshot matches nothing either way, and is warned of both ways")
     func newerOnlySharedKeyWarned() {
         let other = "func g() -> Int {\n    let b = 2\n    return b + 1\n}\n"
         let twoLines = "func f() -> Int {\n    let a = 1\n    return a\n}\n"
@@ -189,7 +206,7 @@ extension SnapshotDiffPBT {
             "Sources/Lib/A.swift": other + twoLines,
             "Sources/Lib/B.swift": "\n\n" + twoLines
         ]))
-        let warning = "key held by several records, matched by location instead: Lib::func f() -> Int"
+        let warning = "key held by several records, left to the later rules: Lib::func f() -> Int"
 
         let forward = FamilyMatcher.match(old: older, new: newer)
         let backward = FamilyMatcher.match(old: newer, new: older)
@@ -198,9 +215,7 @@ extension SnapshotDiffPBT {
         #expect(backward.matches.map(\.old.id) == forward.matches.map(\.new.id))
         #expect(forward.added.map(\.id).sorted() == backward.removed.map(\.id).sorted())
         #expect(forward.added.count == 2 && backward.warnings == [warning])
-        withKnownIssue("Awaiting a decision: rule 1 warns only of a key the older snapshot holds (PRD §6.6)") {
-            #expect(forward.warnings == backward.warnings)
-        }
+        #expect(forward.warnings == [warning])
     }
 
     @Test("two functions grown and the test bundles swapped mirror each delta and bundle the other way, in key order")
