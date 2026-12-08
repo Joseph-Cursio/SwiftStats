@@ -28,7 +28,10 @@ enum FamilyMatcher {
 
     /// The outcome of matching.
     struct Result {
-        /// The matched families.
+        /// The matched families, rule by rule, each rule's in an order
+        /// that doesn't change from run to run: rule 1's by key, rule 3's
+        /// by USR, and rules 2 and 4 in the older snapshot's order
+        /// (decided 2026-12-04).
         let matches: [Match]
         /// Families only in the older snapshot.
         let removed: [FunctionFamily]
@@ -130,7 +133,8 @@ enum FamilyMatcher {
     }
 
     /// Pairs the families whose `form` is held by exactly one family on
-    /// each side; a form shared by several is no evidence of which is which.
+    /// each side, in `old`'s order; a form shared by several is no
+    /// evidence of which is which.
     private static func pairUnique(
         _ old: [FunctionFamily],
         _ new: [FunctionFamily],
@@ -140,9 +144,10 @@ enum FamilyMatcher {
         let newGroups = Dictionary(grouping: new, by: form)
         var pairs: [(FunctionFamily, FunctionFamily)] = []
         var paired: Set<String> = []
-        for (key, group) in oldGroups {
-            if group.count == 1, let others = newGroups[key], others.count == 1 {
-                pairs.append((group[0], others[0]))
+        for family in old {
+            let key = form(family)
+            if oldGroups[key]?.count == 1, let others = newGroups[key], others.count == 1 {
+                pairs.append((family, others[0]))
                 paired.insert(key)
             }
         }
@@ -157,17 +162,20 @@ enum FamilyMatcher {
     /// side and whose bodies, braces aside, each have more than one stripped
     /// line: the body hash ignores layout, so one side's body can be one
     /// line and the other's several, and a one-line body on either side is
-    /// no evidence, whichever side is older (decided 2026-12-01).
+    /// no evidence, whichever side is older (decided 2026-12-01). The
+    /// matches come in `old`'s order, not a dictionary's, which changes
+    /// from run to run.
     private static func matchByHash(_ old: [FunctionFamily], _ new: [FunctionFamily]) -> [Match] {
         let signature: (FunctionFamily) -> String = { "\($0.bodyHash)\u{0}\($0.kind.rawValue)\u{0}\($0.module)" }
         let oldBySignature = Dictionary(grouping: old, by: signature)
         let newBySignature = Dictionary(grouping: new, by: signature)
-        return oldBySignature.compactMap { value, families in
-            guard families.count == 1, families[0].bodyLines > 1,
+        return old.compactMap { family in
+            let value = signature(family)
+            guard oldBySignature[value]?.count == 1, family.bodyLines > 1,
                   let others = newBySignature[value], others.count == 1, others[0].bodyLines > 1 else {
                 return nil
             }
-            return Match(old: families[0], new: others[0], method: .bodyHash)
+            return Match(old: family, new: others[0], method: .bodyHash)
         }
     }
 }
