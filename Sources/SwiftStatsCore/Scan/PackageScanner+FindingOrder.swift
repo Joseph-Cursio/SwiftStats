@@ -71,8 +71,10 @@ extension PackageScanner {
         return missingFirst(lhs.owner, rhs.owner)
     }
 
-    /// Whether `lhs`'s UTF-8 bytes come before `rhs`'s, lexicographically.
-    private static func bytesBefore(_ lhs: String, _ rhs: String) -> Bool {
+    /// Whether `lhs`'s UTF-8 bytes come before `rhs`'s, lexicographically:
+    /// how findings compare their strings, here and in the warning
+    /// reader's order (`WarningReader`).
+    static func bytesBefore(_ lhs: String, _ rhs: String) -> Bool {
         lhs.utf8.lexicographicallyPrecedes(rhs.utf8)
     }
 

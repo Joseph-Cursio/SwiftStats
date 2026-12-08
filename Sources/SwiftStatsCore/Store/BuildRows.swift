@@ -81,13 +81,16 @@ struct BuildRows: Equatable {
     }
 
     /// The report these rows hold, in the scan JSON's order: records by
-    /// key, attachments by what they attach to, then owner, as
-    /// `TimingMapper` sorts them.
+    /// key, attachments by what they attach to, then owner, keys and
+    /// owners in NFC by their bytes (decided 2026-12-08), as
+    /// `TimingMapper` sorts them. Rows stored before read back in this
+    /// order too, which differs from the one they were written in only
+    /// where a key or owner begins another spelled otherwise, or for
+    /// Hangul jamo.
     func report() -> BuildReport {
         scan.report(
-            records: records.sorted { $0.key < $1.key },
-            attachments: attachments.map(\.attachment)
-                .sorted { ($0.attachedTo.rawValue, $0.owner) < ($1.attachedTo.rawValue, $1.owner) }
+            records: records.sorted { NFC.precedes($0.key, $1.key) },
+            attachments: attachments.map(\.attachment).sorted(by: BuildAttachment.order)
         )
     }
 

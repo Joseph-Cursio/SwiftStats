@@ -69,14 +69,26 @@ enum BuildHarness {
         }
     }
 
-    /// Runs the collector with a fake toolchain acting out `scenario` on
-    /// the package, given through a symbolic link to its folder when
-    /// `linked`, after `prepare` has run on its real root, and passes what
-    /// it left to `check`.
+    /// Runs the collector as `run(_:linked:prepare:adding:check:)` does,
+    /// with no file records added.
     static func run(
         _ scenario: FakeToolchain.BuildScenario,
         linked: Bool,
         prepare: (URL) throws -> Void,
+        check: (Outcome) throws -> Void
+    ) throws {
+        try run(scenario, linked: linked, prepare: prepare, adding: [], check: check)
+    }
+
+    /// Runs the collector with a fake toolchain acting out `scenario` on
+    /// the package, given through a symbolic link to its folder when
+    /// `linked`, after `prepare` has run on its real root, the scan's file
+    /// records followed by `added`, and passes what it left to `check`.
+    static func run(
+        _ scenario: FakeToolchain.BuildScenario,
+        linked: Bool,
+        prepare: (URL) throws -> Void,
+        adding added: [FileRecord],
         check: (Outcome) throws -> Void
     ) throws {
         let toolchain = try FakeToolchain.make(build: scenario)
@@ -91,7 +103,7 @@ enum BuildHarness {
         }
         defer { try? FileManager.default.removeItem(at: link) }
         let root = linked ? link : package.root
-        let run = BuildAdapter.run(swift: toolchain.proxy, root: root, files: records(of: realRoot)) { $0 }
+        let run = BuildAdapter.run(swift: toolchain.proxy, root: root, files: records(of: realRoot) + added) { $0 }
         try check(Outcome(run: run, toolchain: toolchain, root: root, realRoot: realRoot))
     }
 

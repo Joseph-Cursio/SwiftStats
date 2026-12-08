@@ -29,7 +29,9 @@
 //  function's entry includes its local functions' but not its local types'
 //  members', which the compiler checks after it (the Index fixture's
 //  recorded build), so the total adds only the function-body entries on
-//  records not nested in a body, on types and on files.
+//  records not nested in a body, on types and on files. Records are listed
+//  by key, types and files by what they attach to, then owner, keys and
+//  owners compared in NFC by their bytes (decided 2026-12-08).
 //
 
 import Foundation
@@ -62,10 +64,10 @@ struct TimingMapper {
 
     /// What mapping the entries gave.
     struct Mapped: Hashable {
-        /// The records holding an entry, by key.
+        /// The records holding an entry, by key in NFC by its bytes.
         let records: [BuildRecordTiming]
         /// The types and files holding an entry, by what they attach to,
-        /// then owner.
+        /// then owner in NFC by its bytes.
         let attachments: [BuildAttachment]
         /// The entries no position in the package holds.
         let unmapped: BuildUnmapped
@@ -236,7 +238,7 @@ struct TimingMapper {
         }
     }
 
-    /// The records among `figures`, by key.
+    /// The records among `figures`, by key in NFC by its bytes.
     private static func records(_ figures: [Placement: Figures]) -> [BuildRecordTiming] {
         figures.compactMap { placement, held -> BuildRecordTiming? in
             guard case .record(let key) = placement else {
@@ -248,11 +250,11 @@ struct TimingMapper {
                 slowestExpression: held.slowest.map(milliseconds)
             )
         }
-        .sorted { $0.key < $1.key }
+        .sorted { NFC.precedes($0.key, $1.key) }
     }
 
     /// The types and files among `figures`, by what they attach to, then
-    /// owner.
+    /// owner in NFC by its bytes (`BuildAttachment.order`).
     private static func attachments(_ figures: [Placement: Figures]) -> [BuildAttachment] {
         figures.compactMap { placement, held -> BuildAttachment? in
             let owner: (String, FindingTarget)
@@ -273,7 +275,7 @@ struct TimingMapper {
                 slowestExpression: held.slowest.map(milliseconds)
             )
         }
-        .sorted { ($0.attachedTo.rawValue, $0.owner) < ($1.attachedTo.rawValue, $1.owner) }
+        .sorted(by: BuildAttachment.order)
     }
 
     /// Where `path`, as the compiler printed it, lies: under the build

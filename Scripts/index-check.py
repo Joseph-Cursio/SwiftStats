@@ -3529,18 +3529,24 @@ def report_timings(verdict, timings, warnings):
 
 
 def own_figures(package, accounting, timings, warnings):
+    """This script's build figures, for `--dump`: records by key, attachments by kind, then owner, as the
+    scan's `build` block lists them, and changed files by path, as the build's warning names them; keys,
+    owners and paths in NFC by their UTF-8 bytes (`nfc_bytes`)."""
     return {
         "lines": accounting.render(),
-        "changedFiles": sorted(package.changed),
+        "changedFiles": sorted(package.changed, key=nfc_bytes),
         "timings": {
             "classes": timings.classes,
             "records": [{"key": key, "milliseconds": ms, "slowestExpression": slowest,
                          "functionEntries": timings.entries_on[("record", key)][0],
                          "expressionEntries": timings.entries_on[("record", key)][1],
                          "nestedInBody": package.nested_in_body(package.by_key[key])}
-                        for key, (ms, slowest) in sorted(timings.records().items())],
+                        for key, (ms, slowest) in sorted(timings.records().items(),
+                                                         key=lambda item: nfc_bytes(item[0]))],
             "attachments": [{"owner": name, "attachedTo": kind, "milliseconds": ms, "slowestExpression": slowest}
-                            for (kind, name), (ms, slowest) in sorted(timings.attachments().items())],
+                            for (kind, name), (ms, slowest) in sorted(
+                                timings.attachments().items(),
+                                key=lambda item: (item[0][0], nfc_bytes(item[0][1])))],
             "totalMilliseconds": timings.total(),
             "moduleTotals": {str(k): v for k, v in sorted(timings.module_totals().items(), key=str)},
             "maxima": timings.maxima(),
@@ -3584,7 +3590,7 @@ def build_mode(arguments):
           f"root as the output spells it: {package.root_spelling}")
     if package.changed:
         print(f"files changed since the scan hashed them: {len(package.changed)} "
-              f"({', '.join(sorted(package.changed)[:5])})")
+              f"({', '.join(sorted(package.changed, key=nfc_bytes)[:5])})")
     report_accounting(verdict, accounting)
     timings = Timings(package, accounting.entries)
     warnings = Warnings(package, accounting.diagnostics)
@@ -6676,7 +6682,7 @@ def usr_mode(arguments):
           + f"\nbuild log for 'target not built': {log_path if log_text is not None else 'none (no compile named)'}")
     if package.changed:
         print(f"files changed since the scan hashed them: {len(package.changed)} "
-              f"({', '.join(sorted(package.changed)[:5])})")
+              f"({', '.join(sorted(package.changed, key=nfc_bytes)[:5])})")
     problems_u3 = []
     for key, definition, how in join.joined_definitions:
         problem = name_token_problem(join, key, definition, how)
@@ -8366,6 +8372,12 @@ def load_mutation_check():
 def nfc_text(text):
     """`text` in Unicode NFC (stored paths are NFC; a path compared with another is normalised first)."""
     return unicodedata.normalize("NFC", text) if isinstance(text, str) else text
+
+
+def nfc_bytes(text):
+    """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
+    files in (keys, owners and paths in NFC by their bytes)."""
+    return nfc_text(text).encode("utf-8")
 
 
 def store_uri(path):
