@@ -5,8 +5,9 @@ import Testing
 /// property, moved out of `CoveragePBT` so each keeps running outside the
 /// property suites: two pins of llvm's segment builder, an empty region no
 /// region holds (outside P2.2's domain, so it doesn't call P2.2's check)
-/// and an empty region that comes last (P2.3); and the rule decided after
-/// PR 7 that a gap's region-entry segment never makes a line partly run.
+/// and an empty region that comes last (P2.3); and the rule decided
+/// 2026-12-04 that a gap's region-entry segment never makes a line partly
+/// run.
 @Suite("Coverage export and line rule: more examples")
 struct CoverageExampleTests {
     /// Code run 5 times from 1:1 to 4:1, holding an unrun region of `kind`
@@ -89,7 +90,7 @@ struct CoverageExampleTests {
         // follow, gives the empty region's entry the gap's count and the
         // gap flag. `CoverageLineIterator` leaves every gap segment out of
         // a line's starts (llvm's `isStartOfRegion`), and so, since the
-        // decision after PR 7, does `coverage-check.py`'s `line_stats`.
+        // decision of 2026-12-04, does `coverage-check.py`'s `line_stats`.
         // Found by the step-27 differential's export: every disagreement
         // left on 2,000 segment cases was this one.
         let regions = Self.emptyRegionAfter(kind: CoverageRegion.gapKind)

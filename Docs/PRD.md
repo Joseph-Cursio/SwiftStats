@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.16 (2026-12-04). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.17 (2026-12-04). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1056,6 +1056,19 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.17 (2026-12-04, PR 7's eleven decisions)
+
+The owner decided the eleven questions PR 7 of the property-based tests left open, none numbered. Each is settled by examples, and the known-issue pins it settles are plain expectations now.
+
+- **§7.8, coverage lines:** a gap region's segment starts no region, as in llvm, so the entry segment of an empty region inside an unrun gap doesn't make its line partly run. `CoverageLineIterator` already did this; `Scripts/coverage-check.py` now does too, and the differential's allow-list loses its gap-entry entry. Stored lines keep their meaning.
+- **§6.6, comparability:** within one stored snapshot (`diff` with both revisions naming one commit), a collector that ran is compared even when its build identity is unknown. Two different snapshots still need both identities known and equal (§6.2).
+- **§6.6, rule 1:** a key several records hold, on either side or both, gets one warning, whichever side holds it, and is left to the later rules. Rule 4 may still match its families by distinct bodies of several lines, though it matches no identical copies. The warning no longer says the key was matched by location.
+- **§7.8 and §11.1, skipped tests:** every `--skip` regex is a plain Swift Testing ID regex, as Xcode 27.2's Testing library (version 2403) reads it. A leading `tag:` or `id:` and backticks mean nothing of their own, tags are never matched, and a raw identifier keeps its backticks in an ID. This corrects an M5 review fix (`Docs/m5-results.md`), which followed upstream swift-testing's entry point instead of the library Xcode ships. Stored link counts from runs with such a skip keep their counts and still carry.
+- **§7.9:** two spellings of one path or operator are one key, and mutants are listed with paths and operators compared in NFC, by their bytes. Where the old order was consistent it was this one already, so stored ordinals and written reports keep their order.
+- **§9:** `cloneInstance` gives each copy's position in its class from 1, as every store already numbers it.
+- **No PRD text changed:** `diff`'s families are sorted by key, then old key, then file, and ties after that keep one order from run to run. A stored report that won't decode, whatever the damage, is a corrupt report, so a damaged held report stops a rescan as §7.8 and §7.9 say. `inflate` reads a `Data` slice from its `startIndex`. All four report-encoding refusals are pinned.
+- `Docs/pbt-results.md`'s "Open questions from PR 7" gives each decision and its commit subject.
 
 ### v0.2.16 (2026-12-04, three decisions from the property-based tests)
 

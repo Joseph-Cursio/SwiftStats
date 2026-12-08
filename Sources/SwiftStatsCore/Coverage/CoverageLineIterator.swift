@@ -12,7 +12,7 @@
 //  when it ran and a region starting on it didn't. A gap's segment starts
 //  no region (llvm's `isStartOfRegion`), so it never makes a line partly
 //  run, though an empty region inside an unrun gap region enters with the
-//  gap's count and flag (decided after PR 7; `coverage-check.py`'s
+//  gap's count and flag (decided 2026-12-04; `coverage-check.py`'s
 //  `line_stats` follows it). Over a file's segments this gives llvm-cov's
 //  file view (the lines `-format=lcov` lists); over a record's own, its
 //  per-function figures. Segments come sorted by line, then column: the

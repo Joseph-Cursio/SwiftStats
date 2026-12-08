@@ -62,7 +62,7 @@ entry's one rule, changed in the checker to the other side's, makes the
 case agree; the entries are `ALLOW_LIST` below, each naming its decision
 or defect and the side believed. Not listed: B8 (decided U10, the checker
 adopted SwiftStats' reading), B14 (settled in PR 2 and step 13) and a gap's
-region-entry segment on a run line (decided after PR 7: `line_stats`
+region-entry segment on a run line (decided 2026-12-04: `line_stats`
 adopted `CoverageLineIterator`'s rule, so a gap never makes a line partly
 run); B15 belongs to the `anchors` mode, which design v2 §6 leaves unwired,
 so no case here can meet it; and design §6's two by-design differences: a
