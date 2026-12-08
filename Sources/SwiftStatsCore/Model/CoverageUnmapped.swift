@@ -53,6 +53,19 @@ public struct CoverageUnmapped: Codable, Hashable, Sendable {
         self.reason = reason
     }
 
+    /// Unmapped entries by file, then position, then name, texts in NFC by
+    /// their bytes (decided 2026-12-08): the order the mapping lists them
+    /// in, which their rows keep by ordinal.
+    static func order(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        if (lhs.startLine, lhs.startColumn) != (rhs.startLine, rhs.startColumn) {
+            return (lhs.startLine, lhs.startColumn) < (rhs.startLine, rhs.startColumn)
+        }
+        return NFC.precedes(lhs.name, rhs.name)
+    }
+
     /// The entry with `demangled` as its demangled name.
     func with(demangled: String?) -> Self {
         Self(

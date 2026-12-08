@@ -19,4 +19,14 @@ public struct CoverageSaturation: Codable, Hashable, Sendable {
         self.file = file
         self.line = line
     }
+
+    /// Places by file, in NFC by its bytes (decided 2026-12-08), then
+    /// line: the order the mapping lists them in, which the run's row
+    /// keeps.
+    static func order(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.file != rhs.file {
+            return NFC.precedes(lhs.file, rhs.file)
+        }
+        return lhs.line < rhs.line
+    }
 }

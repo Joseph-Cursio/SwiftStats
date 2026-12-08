@@ -928,7 +928,7 @@ class Mapping:
         containers = package.containers
         records = []
         self.lines_by_record = {}
-        for record in sorted(package.records, key=lambda r: r["key"]):
+        for record in sorted(package.records, key=lambda r: nfc_bytes(r["key"])):
             entries = self.entries.get(record["key"], [])
             if not entries:
                 reason = None if record["key"] in containers else (NO_DATA if record["module"] in linked else NOT_LINKED)
@@ -961,7 +961,7 @@ class Mapping:
                 attachment_lines[key].append(count)
                 self.attachment_lines[key].add((path, line))
         attachments = []
-        for key in sorted(set(self.attached_regions) | set(attachment_lines)):
+        for key in sorted(set(self.attached_regions) | set(attachment_lines), key=lambda k: (k[0], nfc_bytes(k[1]))):
             regions = [r for per_file in self.attached_regions.get(key, {}).values() for r in deduplicated(per_file)]
             attachments.append({
                 "attachedTo": key[0], "lines": tally(attachment_lines.get(key, [])), "owner": key[1],
@@ -970,7 +970,8 @@ class Mapping:
 
         names = self.demangle(sorted({u["name"] for u in self.unmapped}))
         unmapped = []
-        for item in sorted(self.unmapped, key=lambda u: (u["file"], u["startLine"], u["startColumn"], u["name"])):
+        for item in sorted(self.unmapped, key=lambda u: (nfc_bytes(u["file"]), u["startLine"], u["startColumn"],
+                                                 nfc_bytes(u["name"]))):
             item = dict(item)
             if names.get(item["name"]) is not None:
                 item["demangled"] = names[item["name"]]
@@ -992,10 +993,10 @@ class Mapping:
                     "lines": runs(self.file_lines[path]),
                     "skipped": [{"end": end, "start": start} for start, end in sorted(self.skipped.get(path, ()))],
                 }
-                for path in sorted(self.file_lines)
+                for path in sorted(self.file_lines, key=nfc_bytes)
             ],
             "records": records,
-            "saturated": [{"file": f, "line": l} for f, l in sorted(self.saturated)],
+            "saturated": [{"file": f, "line": l} for f, l in sorted(self.saturated, key=lambda s: (nfc_bytes(s[0]), s[1]))],
             "unmapped": unmapped,
         }
 
@@ -1015,7 +1016,7 @@ def _negated(point):
 
 
 def nfc_bytes(text):
-    """`text` in NFC by its UTF-8 bytes: the scan's placement tie order (`NFC.precedes`)."""
+    """`text` in NFC by its UTF-8 bytes: the scan's order for keys, owners, paths and names (`NFC.precedes`)."""
     return unicodedata.normalize("NFC", text).encode("utf-8")
 
 
