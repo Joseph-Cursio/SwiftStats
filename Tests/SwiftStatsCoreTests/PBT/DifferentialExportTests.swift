@@ -72,11 +72,7 @@
 //  decodes each input from the text written.
 //
 //  The domain each mode draws, and what it leaves out, is in the headers
-//  of `CheckerBuildGen` and `CheckerSegmentGen`. One disagreement is
-//  known and awaits a decision: on a line that ran, a gap's region-entry
-//  segment of count 0 (an empty region in an unrun gap region) makes the
-//  line partly run to `line_stats`, not to `CoverageLineIterator`
-//  (`CoverageExampleTests.gapEntryOnRunLine` pins it).
+//  of `CheckerBuildGen` and `CheckerSegmentGen`.
 //
 
 import Foundation
