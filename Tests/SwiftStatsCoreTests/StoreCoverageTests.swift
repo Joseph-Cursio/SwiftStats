@@ -183,6 +183,24 @@ struct StoreCoverageTests {
         }
     }
 
+    @Test("""
+        held coverage whose report row names an encoding this build doesn't write is a damaged store, even over \
+        bytes that still inflate
+        """)
+    func otherEncoding() throws {
+        let made = try TemporaryStore("StoreCoverageEncoding")
+        defer { made.remove() }
+        let id = try made.store.save(try Self.snapshot(commit: "c1", coverage: try CoverageSamples.stored()))
+        #expect(try made.store.heldCoverage(id: id) != nil)
+
+        try SnapshotHarness.sqlite(made.url, "UPDATE report SET encoding = 'zstd'")
+
+        // heldMutation reads the report's warnings through the same guard.
+        #expect(throws: StoreError.corruptReport("unknown encoding zstd")) {
+            try made.store.heldCoverage(id: id)
+        }
+    }
+
     @Test("a v3 store migrates to v6: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")
