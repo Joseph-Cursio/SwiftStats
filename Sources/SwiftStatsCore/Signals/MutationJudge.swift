@@ -7,12 +7,14 @@
 //  its state (from those counts and its file's disposition, paths compared
 //  in NFC as the mapping compares them), its figures, the mutants its
 //  tests ran and didn't check, the suspect tests behind its suspect-only
-//  kills, its unkilled mutants, and its line coverage. A function has
-//  coverage data when its line tally maps at least one line; a snapshot
-//  read without coverage (best property-test target needs none) gives
-//  none. For clone copies (uneven clone testing, mutation part) it also
-//  indexes each file's mapped mutants (placed on a record, a type or the
-//  file) by anchor, so a copy's mutants are those anchored in its range.
+//  kills, its unkilled mutants, and its line coverage; test names are
+//  compared in NFC by their bytes (`NFC.precedes`, decided 2026-12-08). A
+//  function has coverage data when its line tally maps at least one line;
+//  a snapshot read without coverage (best property-test target needs
+//  none) gives none. For clone copies (uneven clone testing, mutation
+//  part) it also indexes each file's mapped mutants (placed on a record,
+//  a type or the file) by anchor, so a copy's mutants are those anchored
+//  in its range.
 //
 
 import Foundation
@@ -154,13 +156,14 @@ struct MutationJudge {
     /// The mutation payload of the records keyed `keys` taken together (a
     /// production-dead function with the records nested in it, for dead
     /// but tested): their mutants counted, in the report's order, and the
-    /// distinct tests their kills name, sorted; nil when none has mutants.
+    /// distinct tests their kills name, sorted in NFC by their bytes; nil
+    /// when none has mutants.
     func payload(ofRecords keys: Set<String>) -> SignalItem.Mutation? {
         let held = placed.filter { keys.contains($0.owner ?? "") }
         guard held.isEmpty == false else {
             return nil
         }
-        let tests = Set(held.filter { $0.verdict == .killed }.flatMap(\.killedBy)).sorted()
+        let tests = Set(held.filter { $0.verdict == .killed }.flatMap(\.killedBy)).sorted(by: NFC.precedes)
         return payload(held: held, counts: MutationCounts(held), tests: tests)
     }
 
@@ -183,7 +186,8 @@ struct MutationJudge {
     /// The suspect tests the suspect-only kills among `held` name, each
     /// judged by the run that made the kill, with why and, for reach, in
     /// how many of the files with kills it failed, each distinct entry
-    /// once; by name, then why, then those figures (none first).
+    /// once; by name in NFC by its bytes, then why, then those figures
+    /// (none first).
     private func suspects(behind held: [Mutant]) -> [SignalItem.Suspect] {
         var found: Set<SignalItem.Suspect> = []
         for mutant in held where mutant.suspectOnly?.value == true {
@@ -199,8 +203,11 @@ struct MutationJudge {
             }
         }
         return found.sorted { left, right in
-            (left.name, left.why, left.files ?? -1, left.filesWithKills ?? -1)
-                < (right.name, right.why, right.files ?? -1, right.filesWithKills ?? -1)
+            if left.name != right.name {
+                return NFC.precedes(left.name, right.name)
+            }
+            return (left.why, left.files ?? -1, left.filesWithKills ?? -1)
+                < (right.why, right.files ?? -1, right.filesWithKills ?? -1)
         }
     }
 }

@@ -99,7 +99,9 @@ struct MutationRows: Equatable {
     /// The report these rows hold, in the scan JSON's order: runs by
     /// ordinal, files by path, suspect tests by run, name and file, mutants by
     /// ordinal, and the records, attachments and counts worked out from
-    /// the mutants. It throws when a JSON column doesn't read.
+    /// the mutants; paths and names in NFC by their bytes, so rows stored
+    /// before read back in that order too. It throws when a JSON column
+    /// doesn't read.
     func report() throws -> MutationReport {
         MutationReport(
             collectedAt: scan.collectedAt,

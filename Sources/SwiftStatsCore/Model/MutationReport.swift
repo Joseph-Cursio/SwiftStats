@@ -9,7 +9,10 @@
 //  mutant, dropped by class and unmapped by reason. The counts follow from
 //  the mutants, so a report is built from its mutants (as the store's rows
 //  rebuild it) and a fresh, carried or merged one can't disagree with
-//  them. Absent when the collector didn't run.
+//  them. Absent when the collector didn't run. Paths, test names, keys
+//  and owners are compared in NFC by their bytes (`NFC.precedes`, decided
+//  2026-12-08), as mutant keys are: `String <` isn't a strict weak order
+//  where one text begins another spelled otherwise.
 //
 
 /// A snapshot's mutation results, mapped to records.
@@ -27,18 +30,20 @@ public struct MutationReport: Codable, Hashable, Sendable {
     /// The base snapshot of a `--since` merge; nil for a full run.
     public let base: MutationSource?
     /// Every Swift path of the tree the results describe, and each path
-    /// deleted since the base, by path.
+    /// deleted since the base, by path in NFC by its bytes.
     public let files: [MutationFile]
     /// The runs the mutants refer to, by ordinal.
     public let runs: [MutationRunRecord]
-    /// The tests SwiftMutator judged suspect, by run, then name, then file.
+    /// The tests SwiftMutator judged suspect, by run, then name, then file
+    /// (`MutationSuspectTest.reportOrder`).
     public let suspectTests: [MutationSuspectTest]
     /// Every mutant, by path, line, column, operator and occurrence.
     public let mutants: [Mutant]
-    /// Each production record holding a mutant, by key.
+    /// Each production record holding a mutant, by key in NFC by its
+    /// bytes.
     public let records: [MutationRecord]
     /// Mutants attached to types and files, by what they attach to, then
-    /// owner.
+    /// owner in NFC by its bytes.
     public let attachments: [MutationAttachment]
     /// Every mutant, counted.
     public let everyMutant: MutationTotals
@@ -109,7 +114,7 @@ public struct MutationReport: Codable, Hashable, Sendable {
             listsNotCovered: listsNotCovered,
             mode: mode,
             base: base,
-            files: files.sorted { $0.path < $1.path },
+            files: files.sorted { NFC.precedes($0.path, $1.path) },
             runs: runs.sorted { $0.ordinal < $1.ordinal },
             suspectTests: suspectTests.sorted(by: MutationSuspectTest.reportOrder),
             mutants: sorted,
@@ -126,18 +131,23 @@ public struct MutationReport: Codable, Hashable, Sendable {
     }
 
     /// The records `mutants` were placed on, by key, each with its counts
-    /// and the distinct tests named failing for its kills.
+    /// and the distinct tests named failing for its kills, sorted; keys and
+    /// names in NFC by their bytes.
     private static func records(of mutants: [Mutant]) -> [MutationRecord] {
         let byKey = Dictionary(grouping: mutants.filter { $0.place == .record }) { $0.owner ?? "" }
-        return byKey.keys.sorted().map { key in
+        return byKey.keys.sorted(by: NFC.precedes).map { key in
             let held = byKey[key] ?? []
             let killing = Set(held.filter { $0.verdict == .killed }.flatMap(\.killedBy))
-            return MutationRecord(key: key, counts: MutationCounts(held), killingTests: killing.sorted())
+            return MutationRecord(
+                key: key,
+                counts: MutationCounts(held),
+                killingTests: killing.sorted(by: NFC.precedes)
+            )
         }
     }
 
     /// The types and files `mutants` were attached to, by what they attach
-    /// to, then owner, each with its counts.
+    /// to, then owner in NFC by its bytes, each with its counts.
     private static func attachments(of mutants: [Mutant]) -> [MutationAttachment] {
         var held: [FindingTarget: [String: [Mutant]]] = [:]
         for mutant in mutants {
@@ -154,7 +164,7 @@ public struct MutationReport: Codable, Hashable, Sendable {
         }
         return held.keys.sorted { $0.rawValue < $1.rawValue }.flatMap { target in
             let owners = held[target] ?? [:]
-            return owners.keys.sorted().map { owner in
+            return owners.keys.sorted(by: NFC.precedes).map { owner in
                 MutationAttachment(owner: owner, attachedTo: target, counts: MutationCounts(owners[owner] ?? []))
             }
         }

@@ -14,7 +14,9 @@
 //  were checked, and unjudged (nil) when it says they weren't or there is
 //  no summary, since the reach rule then didn't run. Only a kill by a
 //  failed test can be suspect-only. The suspect tests come from the
-//  summary's `tests`, each with why it is suspect.
+//  summary's `tests`, each with why it is suspect, sorted by name, then
+//  file, both in NFC by their bytes (decided 2026-12-08), a test with no
+//  file read as one whose file is empty.
 //
 
 import Foundation
@@ -117,7 +119,7 @@ struct SuspectReport: Equatable, Sendable {
     /// Whether suspects were checked; false when the report has no
     /// summary.
     let suspectsChecked: Bool
-    /// The suspect tests, sorted by name, then file.
+    /// The suspect tests, sorted by name, then file (`order(_:_:)`).
     let suspectTests: [SuspectTest]
     /// How many entries had a key that didn't read.
     let unreadableKeys: Int
@@ -164,10 +166,19 @@ struct SuspectReport: Equatable, Sendable {
             flagged: flaggedKeys,
             reported: reportedKeys,
             suspectsChecked: summary?.suspectsChecked == true,
-            suspectTests: suspects.sorted { ($0.name, $0.file ?? "") < ($1.name, $1.file ?? "") },
+            suspectTests: suspects.sorted(by: order),
             unreadableKeys: unreadable,
             read: true
         )
+    }
+
+    /// Whether `lhs` comes before `rhs`: by name, then file, both in NFC by
+    /// their bytes, a missing file read as an empty one.
+    private static func order(_ lhs: SuspectTest, _ rhs: SuspectTest) -> Bool {
+        if lhs.name != rhs.name {
+            return NFC.precedes(lhs.name, rhs.name)
+        }
+        return NFC.precedes(lhs.file ?? "", rhs.file ?? "")
     }
 
     /// Why `test`, a suspect one, is suspect: a failed control run first,

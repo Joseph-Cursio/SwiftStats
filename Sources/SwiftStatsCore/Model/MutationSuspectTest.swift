@@ -64,14 +64,20 @@ public struct MutationSuspectTest: Codable, Hashable, Sendable {
     }
 
     /// Whether `lhs` comes before `rhs` in a report: by run, then name,
-    /// then file, a test with none first, as SwiftMutator orders them.
+    /// then file, a test with none first, as SwiftMutator orders them, but
+    /// names and files compared in NFC by their bytes (`NFC.precedes`,
+    /// decided 2026-12-08), where SwiftMutator uses `String <`. Where that
+    /// was consistent the order is the same.
     static func reportOrder(_ lhs: Self, _ rhs: Self) -> Bool {
-        if (lhs.run, lhs.name) != (rhs.run, rhs.name) {
-            return (lhs.run, lhs.name) < (rhs.run, rhs.name)
+        if lhs.run != rhs.run {
+            return lhs.run < rhs.run
+        }
+        if lhs.name != rhs.name {
+            return NFC.precedes(lhs.name, rhs.name)
         }
         switch (lhs.file, rhs.file) {
         case let (left?, right?):
-            return left < right
+            return NFC.precedes(left, right)
 
         case (nil, .some):
             return true

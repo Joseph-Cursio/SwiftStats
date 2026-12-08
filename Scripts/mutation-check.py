@@ -14,7 +14,8 @@ SwiftMutator's own JSON report, which this script makes itself with
      header, `projectDelta` trees with their tree hashes, unparseable lines
      skipped, the last `mutant` line of a key winning, `retired`, not covered
      from the last header, completeness) gives exactly the scan's mutant
-     set, keys, verdicts and recorded fields, and the run's facts and tree.
+     set, keys, verdicts and recorded fields, and the run's facts and tree
+     (its paths in NFC by their bytes, as the scan lists them).
   b  those verdicts equal SwiftMutator's report entry by entry, its keys
      parsed from the right into all five parts and joined one to one,
      keyless placeholder entries skipped; `mutantsByOutcome` equals the
@@ -54,11 +55,12 @@ SwiftMutator's own JSON report, which this script makes itself with
      anchors them on that token.
   e  per record and attachment, the counts recomputed from the report's
      outcomes and kill lists over this script's placement (and the header's
-     not-covered entries) equal the scan's `records` and `attachments`; the
-     scan's `everyMutant`, `dropped` and `unmapped` too; per production module
-     and project, the counts, the score (killed, scored, percent multiplied
-     first and rounded to hundredths, null when incomplete) and the function
-     states equal the roll-ups.
+     not-covered entries) equal the scan's `records` and `attachments`, the
+     records by key and each one's killing tests sorted, in NFC by their
+     bytes; the scan's `everyMutant`, `dropped` and `unmapped` too; per
+     production module and project, the counts, the score (killed, scored,
+     percent multiplied first and rounded to hundredths, null when
+     incomplete) and the function states equal the roll-ups.
   f  the not-covered rows are the last header's `mutantsNotCovered` less the
      tested keys, each placed as in d.
 
@@ -328,6 +330,11 @@ def sha256(data):
 
 def nfc(path):
     return unicodedata.normalize("NFC", path)
+
+
+def nfc_bytes(text):
+    """`text`'s NFC as UTF-8 bytes: the scan's order for paths, keys, owners and test names (`NFC.precedes`)."""
+    return nfc(text).encode("utf-8")
 
 
 def tree_hash(files):
@@ -1228,7 +1235,7 @@ class Checker:
 
         tree = []
         expected_files = []
-        for path in sorted(p for p in results.last_tree if p.endswith(".swift")):
+        for path in sorted((p for p in results.last_tree if p.endswith(".swift")), key=nfc_bytes):
             kind = package.classify(path)[0]
             production = kind in ("kept", "unmapped")
             item = {"changedTest": False, "disposition": "tested" if production else "untested", "path": path,
@@ -1425,12 +1432,14 @@ class Checker:
             for field in COUNT_FIELDS:
                 if scan.get(field) != mine["counts"][field]:
                     differences.append(f"{key}: {field} {mine['counts'][field]} / scan {scan.get(field)}")
-            if scan.get("killingTests") != sorted(mine["tests"]):
-                differences.append(f"{key}: killingTests {sorted(mine['tests'])} / scan {scan.get('killingTests')}")
+            tests = sorted(mine["tests"], key=nfc_bytes)
+            if scan.get("killingTests") != tests:
+                differences.append(f"{key}: killingTests {tests} / scan {scan.get('killingTests')}")
         order = [r["key"] for r in mutation.get("records", [])]
-        self.result("records", not differences and order == sorted(order),
+        in_order = order == sorted(order, key=nfc_bytes)
+        self.result("records", not differences and in_order,
                     f"{len(figures.records)} records with mutants, {len(differences)} differences"
-                    + ("" if order == sorted(order) else ", not sorted by key"))
+                    + ("" if in_order else ", not sorted by key"))
         self.listing(differences)
 
         differences = []
@@ -2439,7 +2448,8 @@ class SignalModel:
         function = candidate["function"]
         held = self.held[function["key"]]
         tally = candidate["counts"]
-        killing = sorted({name for row in held if row["verdict"] == "killed" for name in json.loads(row["killedBy"])})
+        killing = sorted({name for row in held if row["verdict"] == "killed" for name in json.loads(row["killedBy"])},
+                         key=nfc_bytes)
         suspects = set()
         for row in held:
             if row["suspectOnly"] == 1:
@@ -2460,9 +2470,9 @@ class SignalModel:
                               for row in held if row["verdict"] in ("survived", "timedOut")],
                 "suspects": [{"name": name, "why": why, "files": files, "filesWithKills": with_kills}
                              for name, why, files, with_kills in
-                             sorted(suspects, key=lambda entry: (entry[0], entry[1], -1 if entry[2] is None
-                                                                 else entry[2], -1 if entry[3] is None
-                                                                 else entry[3]))],
+                             sorted(suspects, key=lambda entry: (nfc_bytes(entry[0]), entry[1],
+                                                                 -1 if entry[2] is None else entry[2],
+                                                                 -1 if entry[3] is None else entry[3]))],
             },
             "coverage": {"lines": nonnegative_lines(coverage.get("lineCovered"), coverage.get("lineTotal")),
                          "regions": nonnegative_lines(coverage.get("regionCovered"), coverage.get("regionTotal"))},
