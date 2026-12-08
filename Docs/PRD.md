@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.17 (2026-12-04). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.18 (2026-12-08). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1058,6 +1058,18 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.18 (2026-12-08, code spans in stored text and the `String <` sweep)
+
+- **Code spans, §6.5 and §7.10 (U15, U14):** the "calls" reason in `via`, and every collector failure or skip reason that puts a command, tool or executable in a code span, fence it as U15 says, so a signature, path or argument holding a backtick stays one span. Text with no backtick keeps its bytes. A stored report keeps the reasons it was written with (U14): no migration and no schema bump. Carry refusal reasons are only printed, never written to Markdown, so they keep one backtick. SwiftEffectInference's own heuristic reasons are stored as given, and a tool's stderr in a reason reaches Markdown unescaped; both are left open.
+- **The normaliser, §7.9:** every NFC SwiftStats computes is the Swift standard library's, the one `String ==` uses, through one helper. Foundation's leaves a Hangul syllable followed by a final jamo, and some letters Unicode 16 added, uncomposed (macOS 27.2.1). Stored path spellings change only for those.
+- **Sorts, §6.1, §6.2, §6.6, §7.7, §7.8, §7.9, §7.10, §7.11, §7.12, §8, §9 and §10.1:** a sort whose order reaches the JSON, Markdown, the store's ordinals or the terminal, or decides a result, no longer uses `String <`. That order leaves a text whose NFC begins another's, spelled otherwise, unordered, and puts some Hangul texts the wrong way round. Three byte rules replace it:
+  - Paths, keys, names, identities (dependencies' included), globs, configuration keys, scan warnings and listings compare by the UTF-8 bytes of their NFC. A scan warning sorts by file, a missing one read as "", then message.
+  - Findings-like text keeps `findingOrder`'s UTF-8 bytes (decided 2026-12-03).
+  - In the index, an order that decides a result uses code point order, as M7 design §4 says: a record's earliest definition and first getter, the newest unit's name tie, the record walk, and the first spelling of a real path reached under several, which the build's mapping shares. These used `String <`. The join's innermost key tie follows placement's NFC bytes.
+- **Left as they are:** sorts of SwiftStats' own constants and enum raw values, sorts that follow a filesystem walk or copy order, and sorts that only order work whose result doesn't depend on the order.
+- **What changes:** store read-backs and the checkers follow their writers. Where `String <` was consistent it ordered by NFC scalars, so stored ordinals and report orders change only for a respelled prefix and the Hangul case. Old stores keep what they hold (U14). The effects collector's options now say its universe is sorted by path in NFC, by its bytes, so a diff across the change says "different options" for it.
+- `Docs/pbt-results.md` gives the rule, the normaliser and what is left open.
 
 ### v0.2.17 (2026-12-04, PR 7's eleven decisions)
 
