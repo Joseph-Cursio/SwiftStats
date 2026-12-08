@@ -5111,7 +5111,8 @@ def families_of(records):
     through parent keys), or a computed property's accessors (an accessor
     record with no parent, grouped by its key without the accessor part and
     its file); the id is the root's key, or that property key (PRD 6.6's
-    families, as the existing FamilyIndex names them)."""
+    families, as the existing FamilyIndex names them). Members go by key in
+    NFC by its bytes, then line, as `FunctionFamily` sorts them."""
     first = {}
     for index, record in enumerate(records):
         first.setdefault(record["key"], index)
@@ -5135,7 +5136,7 @@ def families_of(records):
         groups[group].append(index)
     family = {}
     for indices in groups.values():
-        members = sorted(indices, key=lambda i: (records[i]["key"], range_of(records[i])[0][0]))
+        members = sorted(indices, key=lambda i: (nfc_bytes(records[i]["key"]), range_of(records[i])[0][0]))
         root = next((i for i in members if not records[i].get("parentKey") and not property_accessor(records[i])), None)
         identifier = records[root]["key"] if root is not None else accessor_owner_key(records[members[0]])
         for index in indices:
@@ -8390,7 +8391,8 @@ def nfc_text(text):
 def nfc_bytes(text):
     """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
     files in, the index's units and USR lists (keys, owners, names, paths and USRs in NFC by their bytes),
-    the key tie of the join's innermost record, and the signals' subjects and files (`SignalSortKey`)."""
+    the key tie of the join's innermost record, the signals' subjects and files (`SignalSortKey`), and a
+    family's members (`FunctionFamily`, mirrored by `families_of` and `CouplingFamily`)."""
     return nfc_text(text).encode("utf-8")
 
 
@@ -9550,10 +9552,11 @@ def property_owner_key(row):
 
 class CouplingFamily:
     """One function family of the snapshot (PRD 6.6): a root record with its nested functions and accessors,
-    or a computed property's accessors."""
+    or a computed property's accessors. Members go by key in NFC by its bytes, then line, as `FunctionFamily`
+    sorts them."""
 
     def __init__(self, members):
-        self.members = sorted(members, key=lambda row: (row["key"], row["startLine"]))
+        self.members = sorted(members, key=lambda row: (nfc_bytes(row["key"]), row["startLine"]))
         roots = [row for row in self.members if row["parentKey"] is None and not self.is_property_accessor(row)]
         self.root = roots[0] if roots else None
         first = self.root or self.members[0]

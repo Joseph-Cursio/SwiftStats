@@ -6,9 +6,10 @@
 //  exclusion, plugin targets left out (PRD §7.10), in process, on the
 //  calling thread: construction facts, declared tiers, strict body
 //  inference, then each site's facts, joined to records by file, start and
-//  kind as complexity scores are. The universe is sorted by path and uses
-//  the scan's own tree instances, since SwiftEffectInference resolves some
-//  answers by node identity.
+//  kind as complexity scores are. The universe is sorted by path, in NFC
+//  by its bytes (`NFC.precedes`, decided 2026-12-08), and uses the scan's
+//  own tree instances, since SwiftEffectInference resolves some answers
+//  by node identity.
 //
 
 import SwiftEffectInference
@@ -24,7 +25,7 @@ enum EffectCollector {
         "maxPasses: \(StrictBodyInference.defaultMaxPasses)",
         "heuristic: import-aware, all frameworks",
         "recognition: default",
-        "universe: production files after exclusion, plugin targets excluded, sorted by String <"
+        "universe: production files after exclusion, plugin targets excluded, sorted by path in NFC, by its bytes"
     ]
 
     /// The facts of `records` found in `files`, the production files left
@@ -41,12 +42,18 @@ enum EffectCollector {
         records: [FunctionRecord],
         maxPasses: Int
     ) throws(EffectInferenceError) -> EffectRun {
-        try run(universe: files.sorted { $0.path < $1.path }, records: records, maxPasses: maxPasses)
+        try run(universe: universe(files), records: records, maxPasses: maxPasses)
+    }
+
+    /// `files` in the universe's order: by path, in NFC by its bytes.
+    static func universe(_ files: [ParsedFile]) -> [ParsedFile] {
+        files.sorted { NFC.precedes($0.path, $1.path) }
     }
 
     /// The facts of `records` found in `universe`, taken in the order
-    /// given. `run(files:records:maxPasses:)` sorts it first; this entry
-    /// lets tests show what the order can and can't change.
+    /// given. `run(files:records:maxPasses:)` sorts it first
+    /// (`universe`); this entry lets tests show what the order can and
+    /// can't change.
     static func run(
         universe: [ParsedFile],
         records: [FunctionRecord],

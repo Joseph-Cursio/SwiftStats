@@ -63,24 +63,9 @@ struct StrictBodyInferenceTests {
 
     @Test("the collector sorts its files, so which of two same-named types refutes first doesn't depend on input order")
     func collectorSorts() throws {
-        let first = """
-        struct Clock {
-            let now: Double
-            init() { now = Double.random(in: 0...1) }
+        let files = zip(EffectHarness.clockSources, ["A", "B"]).map { source, name in
+            EffectHarness.parsed(source, path: "Sources/Effects/\(name).swift")
         }
-        func reading() -> Double { Clock().now }
-        """
-        let second = """
-        import Foundation
-        struct Clock {
-            let now: Double
-            init() { now = Date().timeIntervalSince1970 }
-        }
-        """
-        let files = [
-            EffectHarness.parsed(first, path: "Sources/Effects/A.swift"),
-            EffectHarness.parsed(second, path: "Sources/Effects/B.swift")
-        ]
         let records = EffectHarness.records(of: files)
         let sorted = try EffectCollector.run(files: files, records: records)
         let reversed = try EffectCollector.run(files: files.reversed(), records: records)

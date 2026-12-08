@@ -7,7 +7,10 @@
 //  Sitrep's result depends on dictionary or file-system order, ties are
 //  broken deterministically instead: longest file by path order, longest
 //  type and import order by name, and a type name declared with different
-//  first parents by its first declaration in path order.
+//  first parents by its first declaration in path order. Names are
+//  ordered in NFC by their bytes (`NFC.precedes`, decided 2026-12-08):
+//  these ties are SwiftStats' own, since Sitrep's order there is a
+//  dictionary's.
 //
 
 /// Builds Sitrep-compatible counts.
@@ -79,18 +82,19 @@ enum SitrepCounter {
     }
 
     /// The type name with the most non-empty lines over all its declarations
-    /// and extensions; ties go to the alphabetically first name.
+    /// and extensions; ties go to the first name in NFC by its bytes.
     private static func longestType(in types: [SitrepTypeFact]) -> SitrepStat? {
         var lengths: [String: Int] = [:]
         for type in types {
             lengths[type.name, default: 0] += type.lineCount
         }
         return lengths
-            .min { lhs, rhs in lhs.value != rhs.value ? lhs.value > rhs.value : lhs.key < rhs.key }
+            .min { lhs, rhs in lhs.value != rhs.value ? lhs.value > rhs.value : NFC.precedes(lhs.key, rhs.key) }
             .map { SitrepStat(name: $0.key, value: $0.value) }
     }
 
-    /// Import counts per module path, most imported first, then by name.
+    /// Import counts per module path, most imported first, then by name in
+    /// NFC by its bytes.
     private static func importCounts(in files: [SitrepFileFacts]) -> [SitrepStat] {
         var counts: [String: Int] = [:]
         for name in files.flatMap(\.imports) {
@@ -98,7 +102,7 @@ enum SitrepCounter {
         }
         return counts
             .map { SitrepStat(name: $0.key, value: $0.value) }
-            .sorted { lhs, rhs in lhs.value != rhs.value ? lhs.value > rhs.value : lhs.name < rhs.name }
+            .sorted { lhs, rhs in lhs.value != rhs.value ? lhs.value > rhs.value : NFC.precedes(lhs.name, rhs.name) }
     }
 
     /// Sitrep's `uiKitLinesOfCode`.
@@ -128,6 +132,7 @@ enum SitrepCounter {
     /// one parent leads to a UIKit class (or SwiftUI protocol) and another
     /// doesn't. Sitrep keeps whichever declaration it reads last, in
     /// file-system order, so for these names its counts can't be reproduced.
+    /// Sorted in NFC by their bytes.
     static func namesWithConflictingParents(in files: [SitrepFileFacts]) -> [String] {
         let types = files.flatMap(\.types)
         var conflicting = Set<String>()
@@ -143,7 +148,7 @@ enum SitrepCounter {
                 }
             }
         }
-        return conflicting.sorted()
+        return conflicting.sorted(by: NFC.precedes)
     }
 
     /// Each name's first parent, the first declaration in path order winning.

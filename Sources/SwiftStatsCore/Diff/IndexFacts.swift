@@ -53,7 +53,8 @@ struct IndexFacts {
     /// The records of `pairs` (older, newer) whose key is the same on both
     /// sides and whose primary USR, held on both, differs: the key now
     /// names another declaration (a retargeted typealias, a type moved to
-    /// another module). Sorted by key; never a delta.
+    /// another module). Sorted by key, then the older USR, each in NFC
+    /// by its bytes (`NFC.precedes`); never a delta.
     func changes(_ pairs: [(FunctionRow, FunctionRow)]) -> [USRChange] {
         pairs.compactMap { older, newer -> USRChange? in
             guard older.key == newer.key, let before = old[older.key], let after = new[newer.key],
@@ -62,6 +63,8 @@ struct IndexFacts {
             }
             return USRChange(key: newer.key, before: before, after: after)
         }
-        .sorted { ($0.key, $0.before) < ($1.key, $1.before) }
+        .sorted { lhs, rhs in
+            lhs.key != rhs.key ? NFC.precedes(lhs.key, rhs.key) : NFC.precedes(lhs.before, rhs.before)
+        }
     }
 }

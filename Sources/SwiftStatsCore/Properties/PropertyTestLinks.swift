@@ -13,7 +13,9 @@
 //  resolved partner paired with the function. Handwritten, a heuristic: a
 //  property test outside generated files, in a test target depending on the
 //  function's module directly or through other targets, calls the function
-//  or its partner by base name, or uses it as an operator.
+//  or its partner by base name, or uses it as an operator. A suggestion's
+//  tests are listed by key in NFC by its bytes (`NFC.precedes`, decided
+//  2026-12-08).
 //
 
 import SwiftSyntax
@@ -41,7 +43,8 @@ struct PropertyTestLinks {
     /// The ASCII characters an operator is made of.
     private static let operatorCharacters = Set("/=-+!*%<>&|^~?.")
 
-    /// The tests in each identity's generated files, sorted.
+    /// The tests in each identity's generated files, sorted by key in NFC
+    /// by its bytes.
     private let stubTests: [String: [String]]
     /// The laws the `@CheckProperty` tests on each function record check,
     /// by record key.
@@ -58,7 +61,7 @@ struct PropertyTestLinks {
     init(measured: ScanMeasurements, findings: [Finding], targets: [TargetSummary]) {
         let testsByFile = Dictionary(grouping: measured.tests, by: \.file)
         stubTests = measured.stubs.mapValues { files in
-            files.flatMap { testsByFile[$0] ?? [] }.map(\.key).sorted()
+            files.flatMap { testsByFile[$0] ?? [] }.map(\.key).sorted(by: NFC.precedes)
         }
         let message = MarkerCollector.propertyTestMessage(CheckPropertyKind.attribute)
         var checks: [String: Set<CheckPropertyKind>] = [:]
@@ -177,7 +180,7 @@ struct PropertyTestLinks {
                 reach[test.module]?.contains(primary.module) == true && test.callees.isDisjoint(with: names) == false
             }
             .map(\.key)
-            .sorted()
+            .sorted(by: NFC.precedes)
         if tests.isEmpty == false {
             linked.testedBy = .handwritten
             linked.testKeys = tests

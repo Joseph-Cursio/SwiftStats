@@ -12,6 +12,9 @@
 //  left out of the roll-up deltas, with a warning saying so. The caller
 //  says when both sides are one stored snapshot (`SnapshotWorkspace.diff`),
 //  so a run with no build identity compares with itself (`Comparability`).
+//  Keys, files, warnings and roll-up names are listed in NFC by their
+//  bytes (`NFC.precedes`, decided 2026-12-08), so a text whose NFC begins
+//  another's comes first however each is spelled.
 //
 
 /// Diffs two snapshots.
@@ -63,22 +66,35 @@ public enum SnapshotDiff {
             older: DiffSide(old.info, mutation: old.mutation),
             newer: DiffSide(new.info, mutation: new.mutation),
             collectors: collectors,
-            families: families.sorted { lhs, rhs in
-                (lhs.key, lhs.oldKey ?? "", file(of: lhs)) < (rhs.key, rhs.oldKey ?? "", file(of: rhs))
-            },
-            functions: functions.sorted { $0.key < $1.key },
+            families: families.sorted(by: familyOrder),
+            functions: functions.sorted { NFC.precedes($0.key, $1.key) },
             rollups: rollupDeltas(old.rollups, new.rollups, compared: compared, leavingOutMutationCounts: gaps != nil),
             bundles: CoverageBundleChange(old: old.coverage, new: new.coverage),
-            warnings: (warnings + [gaps].compactMap(\.self)).sorted()
+            warnings: (warnings + [gaps].compactMap(\.self)).sorted(by: NFC.precedes)
         )
+    }
+
+    /// Whether change `lhs` comes before `rhs`: by key, then old key (a
+    /// missing one read as ""), then `file(of:)`, each in NFC by its
+    /// bytes. `!=` on a `String` reads NFC too, so the guards tie exactly
+    /// where the order does.
+    static func familyOrder(_ lhs: FamilyChange, _ rhs: FamilyChange) -> Bool {
+        if lhs.key != rhs.key {
+            return NFC.precedes(lhs.key, rhs.key)
+        }
+        let (leftOld, rightOld) = (lhs.oldKey ?? "", rhs.oldKey ?? "")
+        if leftOld != rightOld {
+            return NFC.precedes(leftOld, rightOld)
+        }
+        return NFC.precedes(file(of: lhs), file(of: rhs))
     }
 
     /// The file `change`'s family is in: the newer snapshot's, or the
     /// older one's when removed. `diff` sorts its families by key, then
-    /// old key, then this file (decided 2026-12-04). Two that still tie
-    /// keep the order they were found in, which doesn't change from run
-    /// to run: removed, added, then matched (`FamilyMatcher.Result`). The
-    /// sort is stable.
+    /// old key, then this file (decided 2026-12-04), in NFC by their bytes
+    /// (`familyOrder`). Two that still tie keep the order they were found
+    /// in, which doesn't change from run to run: removed, added, then
+    /// matched (`FamilyMatcher.Result`). The sort is stable.
     static func file(of change: FamilyChange) -> String {
         change.newFile ?? change.oldFile ?? ""
     }
@@ -143,7 +159,7 @@ public enum SnapshotDiff {
             newFile: new.file,
             matchedBy: match.method,
             records: new.members.map(\.key),
-            changedRecords: changedRecords.sorted(),
+            changedRecords: changedRecords.sorted(by: NFC.precedes),
             usrChanges: usrChanges
         )
     }
@@ -188,7 +204,7 @@ public enum SnapshotDiff {
         let identify: (RollupMetricRow) -> String = { "\($0.scope.rawValue)\u{0}\($0.name)\u{0}\($0.metric)" }
         let oldRows = Dictionary(old.map { (identify($0), $0) }) { first, _ in first }
         let newRows = Dictionary(new.map { (identify($0), $0) }) { first, _ in first }
-        return Set(oldRows.keys).union(newRows.keys).sorted().compactMap { identity in
+        return Set(oldRows.keys).union(newRows.keys).sorted(by: NFC.precedes).compactMap { identity in
             guard let row = newRows[identity] ?? oldRows[identity], compared.contains(row.collector),
                   provenanceMetrics.contains(row.metric) == false,
                   leavingOutMutationCounts == false || MutationGaps.affects(row.metric) == false

@@ -21,6 +21,8 @@
 //  YAML reads the two as different keys. A repeat YAML reads as one key
 //  twice, the same text with the same tag, never gets here: Yams refuses
 //  it as the file is composed, and `parse` reports it as invalid YAML.
+//  Keys are named in NFC by their bytes (`NFC.precedes`, decided
+//  2026-12-08), the order of the `String ==` that finds a repeat.
 //
 
 import Yams
@@ -42,7 +44,7 @@ extension SwiftStatsConfiguration {
     /// tags or quotes, sorted and each named once.
     static func repeatedKeys(in mapping: Node.Mapping) -> [String] {
         let keys = keyTexts(of: mapping)
-        return Set(keys.filter { key in keys.filter { $0 == key }.count > 1 }).sorted()
+        return Set(keys.filter { key in keys.filter { $0 == key }.count > 1 }).sorted(by: NFC.precedes)
     }
 
     /// The keys of `mapping` not in `allowed`, sorted and each named once:
@@ -50,13 +52,13 @@ extension SwiftStatsConfiguration {
     /// `keyName(_:)`.
     static func unknownKeys(in mapping: Node.Mapping, allowed: Set<String>) -> [String] {
         let texts = keyTexts(of: mapping).filter { allowed.contains($0) == false }
-        return Set(texts + nonTextKeys(in: mapping)).sorted()
+        return Set(texts + nonTextKeys(in: mapping)).sorted(by: NFC.precedes)
     }
 
     /// The keys of `mapping` that aren't text (lists and mappings), named
     /// by `keyName(_:)`, sorted and each named once.
     static func nonTextKeys(in mapping: Node.Mapping) -> [String] {
-        Set(mapping.keys.filter { $0.scalar == nil }.map(keyName)).sorted()
+        Set(mapping.keys.filter { $0.scalar == nil }.map(keyName)).sorted(by: NFC.precedes)
     }
 
     /// Throws, naming each key by `prefix`, a dot and its text (the

@@ -28,6 +28,26 @@ enum EffectHarness {
         func caller() { `default`() }
         """
 
+    /// Two files declaring `Clock`, each refuting its construction with
+    /// another witness, so which file comes first decides the summary's
+    /// refuted types.
+    static let clockSources = [
+        """
+        struct Clock {
+            let now: Double
+            init() { now = Double.random(in: 0...1) }
+        }
+        func reading() -> Double { Clock().now }
+        """,
+        """
+        import Foundation
+        struct Clock {
+            let now: Double
+            init() { now = Date().timeIntervalSince1970 }
+        }
+        """
+    ]
+
     /// The fixture's source files, parsed, in path order.
     static func fixtureFiles() throws -> [ParsedFile] {
         let directory = fixture.appendingPathComponent("Sources/Effects")

@@ -7,7 +7,8 @@
 //  kind. Nested records then pair by key, once the old anchor's key at the
 //  front of each is replaced with its new counterpart's, then by key without
 //  sibling numbers and file parts, so a renumbered ` #2` still pairs with
-//  its own body.
+//  its own body. Records left to pair in source order go by line, then
+//  key in NFC by its bytes (`NFC.precedes`, decided 2026-12-08).
 //
 
 /// Pairs records within a matched family.
@@ -46,8 +47,11 @@ enum MemberPairing {
         return result
     }
 
-    /// Orders records by line, then key.
+    /// Orders records by line, then key in NFC by its bytes. A group's
+    /// keys are one key's spellings and sibling numbers, so two on one
+    /// line can begin one another respelled. `!=` on a `String` reads NFC
+    /// too, so the guard ties exactly where the order does.
     private static func byLine(_ lhs: FunctionRow, _ rhs: FunctionRow) -> Bool {
-        (lhs.startLine, lhs.key) < (rhs.startLine, rhs.key)
+        lhs.startLine != rhs.startLine ? lhs.startLine < rhs.startLine : NFC.precedes(lhs.key, rhs.key)
     }
 }

@@ -335,7 +335,8 @@ def nfc(path):
 
 def nfc_bytes(text):
     """`text`'s NFC as UTF-8 bytes: the scan's order for paths, keys, owners and test names (`NFC.precedes`),
-    and the signals' for subjects, files, identities and partner keys (`SignalSortKey`)."""
+    the signals' for subjects, files, identities and partner keys (`SignalSortKey`), and the families' for keys,
+    ids and files (`FunctionFamily`)."""
     return nfc(text).encode("utf-8")
 
 
@@ -2628,7 +2629,8 @@ class SignalModel:
     def families(self):
         """Each function key's family id, and each family's root key or accessor keys, by the copy-to-family rule
         (design section 7.4; PRD 8): a record's family is its topmost ancestor's; a computed property's accessors
-        form one family named by the property's key."""
+        form one family named by the property's key. Members go by key, families by id, then file, each in NFC by
+        its bytes, as `FunctionFamily` sorts them."""
         rows = self.store.all_functions
         first_index = {}
         for index, row in enumerate(rows):
@@ -2656,14 +2658,14 @@ class SignalModel:
             groups[group].append(row)
         families = []
         for members in groups.values():
-            members = sorted(members, key=lambda row: (row["key"], row["startLine"]))
+            members = sorted(members, key=lambda row: (nfc_bytes(row["key"]), row["startLine"]))
             root = next((row for row in members if row["parentKey"] is None and not is_accessor(row)), None)
             family_id = root["key"] if root else owner_key(members[0])
             start = root["startLine"] if root else members[0]["startLine"]
             accessors = [] if root else [row for row in members if is_accessor(row)]
             families.append({"id": family_id, "file": (root or members[0])["file"], "start": start, "root": root,
                              "accessors": accessors, "members": members})
-        families.sort(key=lambda family: (family["id"], family["file"], family["start"]))
+        families.sort(key=lambda family: (nfc_bytes(family["id"]), nfc_bytes(family["file"]), family["start"]))
         by_key = {}
         for position, family in enumerate(families):
             for member in family["members"]:

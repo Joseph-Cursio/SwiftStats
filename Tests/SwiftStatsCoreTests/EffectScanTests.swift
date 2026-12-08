@@ -214,7 +214,7 @@ struct EffectScanTests {
         #expect(effects["Tool::func load(_: String) -> String"]?.function?.inference == .ambiguous)
         let status = report.collectors.first { $0.name == EffectCollector.name }
         #expect(status?.options.contains(
-            "universe: production files after exclusion, plugin targets excluded, sorted by String <"
+            "universe: production files after exclusion, plugin targets excluded, sorted by path in NFC, by its bytes"
         ) == true)
     }
 

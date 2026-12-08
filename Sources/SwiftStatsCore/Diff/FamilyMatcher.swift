@@ -11,7 +11,9 @@
 //  hold, on either side or both, is warned of once and left to the later
 //  rules (decided 2026-12-04): they may still match its families, though
 //  the body hash matches no identical copies, and the rest are added or
-//  removed.
+//  removed. Keys and USRs are ordered in NFC by their bytes
+//  (`NFC.precedes`, decided 2026-12-08): the order only lists the
+//  warnings and the matches, and never decides which families match.
 //
 
 /// Matches families between an older and a newer snapshot.
@@ -61,10 +63,10 @@ enum FamilyMatcher {
         let oldByID = Dictionary(grouping: old, by: \.id)
         let newByID = Dictionary(grouping: new, by: \.id)
         let shared = [oldByID, newByID].flatMap { byID in byID.filter { $0.value.count > 1 }.keys }
-        let warnings = Set(shared).sorted().map(sharedKeyWarning)
+        let warnings = Set(shared).sorted(by: NFC.precedes).map(sharedKeyWarning)
         var matches: [Match] = []
         var leftOld: [FunctionFamily] = []
-        for (id, families) in oldByID.sorted(by: { $0.key < $1.key }) {
+        for (id, families) in oldByID.sorted(by: { NFC.precedes($0.key, $1.key) }) {
             if families.count == 1, let others = newByID[id], others.count == 1 {
                 matches.append(Match(old: families[0], new: others[0], method: .key))
             } else {
@@ -110,7 +112,7 @@ enum FamilyMatcher {
     private static func matchByUSR(_ old: [FunctionFamily], _ new: [FunctionFamily], usrs: IndexFacts) -> [Match] {
         let oldByUSR = byRootUSR(old, usrs: usrs.old)
         let newByUSR = byRootUSR(new, usrs: usrs.new)
-        return oldByUSR.keys.sorted().compactMap { usr in
+        return oldByUSR.keys.sorted(by: NFC.precedes).compactMap { usr in
             guard let families = oldByUSR[usr], families.count == 1,
                   let others = newByUSR[usr], others.count == 1,
                   families[0].kind == others[0].kind else {
