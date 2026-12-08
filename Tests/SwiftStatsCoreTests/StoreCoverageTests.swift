@@ -201,6 +201,23 @@ struct StoreCoverageTests {
         }
     }
 
+    @Test(
+        "held coverage whose report doesn't inflate, or doesn't decode, is a damaged store",
+        arguments: ReportDamage.allCases
+    )
+    func damagedReport(damage: ReportDamage) throws {
+        let made = try TemporaryStore("StoreCoverageDamage")
+        defer { made.remove() }
+        let id = try made.store.save(try Self.snapshot(commit: "c1", coverage: try CoverageSamples.stored()))
+        #expect(try made.store.heldCoverage(id: id) != nil)
+
+        try damage.apply(id: id, in: made.url)
+
+        #expect(throws: StoreError.corruptReport(damage.reason(id: id))) {
+            try made.store.heldCoverage(id: id)
+        }
+    }
+
     @Test("a v3 store migrates to v6: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")

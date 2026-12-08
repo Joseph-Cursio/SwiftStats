@@ -11,7 +11,11 @@
 
 /// A snapshot store failure.
 public enum StoreError: Error, CustomStringConvertible, Equatable {
-    /// A stored report didn't decompress to its recorded length.
+    /// A stored report, or rows beside it, can't be read: the report is
+    /// in an encoding the store doesn't know, isn't raw DEFLATE, doesn't
+    /// decompress to its recorded length or isn't the JSON expected, or
+    /// rows are missing, inconsistent or don't decode. A save throws it
+    /// too when the snapshot row it inserts gets no id.
     case corruptReport(String)
     /// The snapshot a scan would replace holds coverage, collected at
     /// `collectedAt`, that the scan didn't collect and can't carry, for

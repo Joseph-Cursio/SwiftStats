@@ -174,6 +174,26 @@ struct SnapshotStoreTests {
         }
     }
 
+    @Test(
+        "a report whose bytes don't inflate, or don't decode, is a damaged store from report(id:) and heldIndex(id:)",
+        arguments: ReportDamage.allCases
+    )
+    func damagedBytes(damage: ReportDamage) throws {
+        let made = try TemporaryStore("StoreDamage")
+        defer { made.remove() }
+        let id = try made.store.save(try IndexStoreSamples.snapshot(commit: "c1"))
+        #expect(try made.store.heldIndex(id: id) != nil)
+
+        try damage.apply(id: id, in: made.url)
+
+        #expect(throws: StoreError.corruptReport(damage.reason(id: id))) {
+            try made.store.report(id: id)
+        }
+        #expect(throws: StoreError.corruptReport("the report of snapshot \(id)")) {
+            try made.store.heldIndex(id: id)
+        }
+    }
+
     @Test("the default store ignores itself in git; store: and --store move it")
     func location() throws {
         let root = try SnapshotHarness.temporaryDirectory("Location")
