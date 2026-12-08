@@ -1180,7 +1180,7 @@ class Checker:
                     f"{dict(sorted(verdicts.items()))}, {len(differences)} differences")
         self.listing(differences)
         order = [mutant_key(m) for m in mutation["mutants"]]
-        self.result("mutant order", order == sorted(order, key=lambda k: (k[0], k[2], k[3], k[1], k[4])))
+        self.result("mutant order", order == sorted(order, key=listed_order))
 
         facts = []
         runs = mutation.get("runs", [])
@@ -1641,6 +1641,13 @@ class Checker:
 
 def mutant_key(mutant):
     return (mutant["path"], mutant["operator"], mutant["line"], mutant["column"], mutant["occurrence"])
+
+
+def listed_order(key):
+    """The order mutants are listed in: path, line, column, operator, occurrence, the path and
+    operator compared in NFC, by their UTF-8 bytes (`MutantKey.<`, decided 2026-12-04)."""
+    path, operator, line, column, occurrence = key
+    return (nfc(path).encode("utf-8"), line, column, nfc(operator).encode("utf-8"), occurrence)
 
 
 def package_path_of(root):

@@ -9,7 +9,11 @@
 //  path may hold spaces and colons, so a spelled key is read from the
 //  right, on Unicode scalars (design B23). A number counts only as
 //  SwiftMutator prints one: ASCII digits, no sign, no leading zero
-//  (decided U11).
+//  (decided U11). Keys compare paths and operators in NFC, by their bytes
+//  (`NFCPath`, decided 2026-12-04): `String <` isn't a strict weak order
+//  where one text begins another spelled otherwise, so a sort by key left
+//  such keys in no fixed order. `==` and hashing stay `String`'s, which
+//  read canonically equivalent texts as equal, as NFC does.
 //
 
 /// A mutant's key.
@@ -116,9 +120,11 @@ struct MutantKey: Hashable, Sendable, Comparable, CustomStringConvertible {
     }
 
     /// By path, line, column, operator and occurrence, the order mutants
-    /// are listed in.
+    /// are listed in; paths and operators in NFC, by their bytes
+    /// (`NFCPath`), so two spellings of one text are equal, as `==` reads
+    /// them, and one that begins another, however spelled, comes first.
     static func < (lhs: Self, rhs: Self) -> Bool {
-        (lhs.path, lhs.line, lhs.column, lhs.operatorID, lhs.occurrence)
-            < (rhs.path, rhs.line, rhs.column, rhs.operatorID, rhs.occurrence)
+        (NFCPath(lhs.path), lhs.line, lhs.column, NFCPath(lhs.operatorID), lhs.occurrence)
+            < (NFCPath(rhs.path), rhs.line, rhs.column, NFCPath(rhs.operatorID), rhs.occurrence)
     }
 }

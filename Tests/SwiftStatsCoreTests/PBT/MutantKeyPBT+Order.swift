@@ -8,10 +8,12 @@
 //  before (`MutantKeyGen+Order`), with its examples (keys one part apart,
 //  keys at the edges, SwiftMutator's recorded keys) and the meta-test
 //  feeding planted defects' orderings to its check. Paths and operators
-//  are drawn so that none begins another, where Swift's `String <` isn't
-//  a strict weak order (`MutantKeyExampleTests` pins that case).
+//  compare in NFC, by their bytes (decided 2026-12-04), and either may
+//  begin another respelled, where Swift's `String <` isn't a strict weak
+//  order.
 //
 
+import Foundation
 import PropertyBased
 @testable import SwiftStatsCore
 import Testing
@@ -21,27 +23,32 @@ extension MutantKeyPBT {
     /// P3.2's base runs, over the engine's 100: a triple costs
     /// microseconds, and a swap of two parts in the tuple fails the law
     /// only on a pair differing in both, the other way round. Measured over
-    /// 200,000 draws, operator and occurrence swapped fails in 1.47
-    /// percent, the rarest (line and column, column and operator, path and
-    /// line in 1.9 to 2.0; the occurrence left out in 20; paths compared
-    /// by scalars in 10.8), so `(1 - 0.0147)^1000`, about 4 * 10^-7, is the
-    /// most a single run misses one (design D14's 10^-6). The rarest
-    /// antecedent, equal keys whose paths differ in scalars, comes in 108
-    /// of `MutantKeyGenTests`' 1,000 triples.
-    static let orderRuns = 1_000
+    /// 200,000 draws, line and column swapped fails in 1.22 percent, the
+    /// rarest (operator and occurrence in 1.8; column and operator, path
+    /// and line in 2.5; paths compared as `String`s in 4.1, operators in
+    /// 4.5; paths compared by scalars in 11.5; the occurrence left out in
+    /// 15.9), so `(1 - 0.0122)^1500`, about 10^-8, is the most a single run
+    /// misses one (design D14's 10^-6). It was 1,000 runs until
+    /// `Step.extended` (decided 2026-12-04) thinned the other steps. The
+    /// rarest antecedent, keys differing only in operators, one respelled
+    /// beginning the other, comes in 67 of `MutantKeyGenTests`' 1,000
+    /// triples.
+    static let orderRuns = 1_500
     /// The antecedents P3.2 must reach at least once each.
     static let orderAntecedents = [
-        MutantKeyGen.equalPair, MutantKeyGen.respelledPair, MutantKeyGen.threeDifferent, MutantKeyGen.twoParts
+        MutantKeyGen.equalPair, MutantKeyGen.respelledPair, MutantKeyGen.respelledPrefix,
+        MutantKeyGen.respelledOperatorPrefix, MutantKeyGen.threeDifferent, MutantKeyGen.twoParts
     ] + [MutantKeyGen.Step.path, .line, .column, .operatorID, .occurrence].map(MutantKeyGen.onlyIn)
 
     /// Whether `lhs` comes before `rhs` in the order `<`'s doc comment
     /// lists: the first part in which they differ, by path, line, column,
-    /// operator and occurrence, is smaller in `lhs`; paths compare as
-    /// `String`s do, by canonical equivalence. Written part by part, not
-    /// as the code's tuple.
+    /// operator and occurrence, is smaller in `lhs`; paths and operators
+    /// differ as `String`s do, by canonical equivalence, and compare by
+    /// the UTF-8 bytes of their NFC. Written part by part, not as the
+    /// code's tuple, and normalised here, not with `NFCPath`.
     static func listedBefore(_ lhs: MutantKey, _ rhs: MutantKey) -> Bool {
         if lhs.path != rhs.path {
-            return lhs.path < rhs.path
+            return nfcPrecedes(lhs.path, rhs.path)
         }
         if lhs.line != rhs.line {
             return lhs.line < rhs.line
@@ -50,9 +57,15 @@ extension MutantKeyPBT {
             return lhs.column < rhs.column
         }
         if lhs.operatorID != rhs.operatorID {
-            return lhs.operatorID < rhs.operatorID
+            return nfcPrecedes(lhs.operatorID, rhs.operatorID)
         }
         return lhs.occurrence < rhs.occurrence
+    }
+
+    /// Whether `lhs`'s NFC comes before `rhs`'s, by UTF-8 bytes.
+    static func nfcPrecedes(_ lhs: String, _ rhs: String) -> Bool {
+        Array(lhs.precomposedStringWithCanonicalMapping.utf8)
+            .lexicographicallyPrecedes(Array(rhs.precomposedStringWithCanonicalMapping.utf8))
     }
 
     /// Whether `before`, where `before[i][j]` is what `<` said of
@@ -126,28 +139,37 @@ extension MutantKeyPBT {
     /// column, operator and occurrence, the first part that differs
     /// deciding.
     /// Why it holds: `<`'s doc comment, and its tuple comparison of the
-    /// five parts in that order, each part's own `<` a strict total order
-    /// consistent with its `==` (`String`'s by canonical equivalence), as
-    /// `MutantKey`'s synthesized `==` compares the same five parts. For
-    /// `String` that holds only among texts none of which begins another,
-    /// so the generator ends each path and operator in a NUL (an assumed
-    /// bound, `MutantKeyGen.prefixFree(_:fallback:)`); the case outside it
-    /// is pinned in `MutantKeyExampleTests`.
+    /// five parts in that order, paths and operators as `NFCPath`s (NFC,
+    /// then bytes, decided 2026-12-04), each part's own `<` a strict total
+    /// order consistent with `==`, as `MutantKey`'s synthesized `==`
+    /// compares the same five parts and `String`'s `==` is canonical
+    /// equivalence, which NFC preserves. `String <` itself isn't a strict
+    /// weak order where one text begins another spelled otherwise, so the
+    /// generator draws such paths and operators (`MutantKeyGen.Step`'s
+    /// `extended` and `extendedOperator`).
     /// Why it might not: a part left out of the tuple, or two parts
     /// swapped, still orders most keys; only keys that tie on the parts
     /// before it tell, so each key of a triple is a step from the one
-    /// before. A path compared by its scalars or bytes would order two
-    /// spellings of one path, which `==` reads as equal. Every antecedent
-    /// must fire (the tally): equal keys, equal keys whose paths differ in
-    /// scalars, keys differing only in each part, keys differing in two
-    /// parts, and three different keys.
+    /// before. A path compared by its scalars or raw bytes would order two
+    /// spellings of one path, which `==` reads as equal; a path or operator
+    /// compared as a `String` would leave a respelled one beginning another
+    /// unordered. Every antecedent must fire (the tally): equal keys, equal
+    /// keys whose paths differ in scalars, keys whose paths differ, one
+    /// respelled beginning the other, keys differing only in operators, one
+    /// respelled beginning the other, keys differing only in each part,
+    /// keys differing in two parts, and three different keys.
     /// Oracle: the laws of a strict total order, plus the listed order
     /// written part by part (`listedBefore(_:_:)`); planted defects: `<`
     /// as `<=`, as `!=`, replaced with false, reversed, the occurrence left
-    /// out, line and column swapped, and paths compared by scalars. Planted
+    /// out, line and column swapped, paths compared by scalars, and paths
+    /// or operators compared as `String`s (the order before 2026-12-04).
+    /// Planted
     /// in `<` itself, `<=` was detected in 1 of 1 runs (every input), and
     /// `!=`, false, the occurrence left out, and operator and occurrence,
-    /// line and column, or path and line swapped each in 20 of 20.
+    /// line and column, or path and line swapped each in 20 of 20. After
+    /// the 2026-12-04 decision, the `String` tuple put back, operators
+    /// alone compared as `String`s, and operator and occurrence swapped
+    /// were each detected in 20 of 20 at 1,500 runs.
     /// Tier: Strict (stop-ship).
     @Test(
         "mutant keys' order is a strict total order consistent with ==, by path, line, column, operator and occurrence",
@@ -249,6 +271,36 @@ extension MutantKeyPBT {
         PlantedDefect.expectDetected("paths compared by scalars", sourceLocation: #_sourceLocation) {
             Self.checkOrder(spellings, before: Self.ordering(spellings) { lhs, rhs in
                 lhs.path.unicodeScalars.lexicographicallyPrecedes(rhs.path.unicodeScalars)
+            })
+        }
+    }
+
+    @Test("a planted order comparing paths or operators as Strings, the order before 2026-12-04, fails P3.2's laws")
+    func stringOrderDefectsDetected() {
+        // A path ending right after a decomposed é, the same composed, and
+        // the composed one lengthened.
+        let short = MutantKey(path: "Sources/Cafe\u{301}", operatorID: "Op", line: 1, column: 1, occurrence: 0)
+        let source = MutantKey(path: "p", operatorID: "NegateConditional", line: 4, column: 30, occurrence: 1)
+        let prefixed = [short] + [MutantKeyGen.Step.respelled, .extended].map { step in
+            Self.stepped(short, from: source, step)
+        }
+        // The same with an operator ending right after a decomposed é.
+        let swap = MutantKey(path: "a.swift", operatorID: "Swape\u{301}", line: 1, column: 1, occurrence: 0)
+        let swapped = MutantKey(path: "b", operatorID: "Swap\u{E9}", line: 2, column: 2, occurrence: 1)
+        let operators = [swap] + [MutantKeyGen.Step.operatorID, .extendedOperator].map { step in
+            Self.stepped(swap, from: swapped, step)
+        }
+
+        PlantedDefect.expectDetected("paths compared as Strings", sourceLocation: #_sourceLocation) {
+            Self.checkOrder(prefixed, before: Self.ordering(prefixed) { lhs, rhs in
+                (lhs.path, lhs.line, lhs.column, lhs.operatorID, lhs.occurrence)
+                    < (rhs.path, rhs.line, rhs.column, rhs.operatorID, rhs.occurrence)
+            })
+        }
+        PlantedDefect.expectDetected("operators compared as Strings", sourceLocation: #_sourceLocation) {
+            Self.checkOrder(operators, before: Self.ordering(operators) { lhs, rhs in
+                (NFCPath(lhs.path), lhs.line, lhs.column, lhs.operatorID, lhs.occurrence)
+                    < (NFCPath(rhs.path), rhs.line, rhs.column, rhs.operatorID, rhs.occurrence)
             })
         }
     }

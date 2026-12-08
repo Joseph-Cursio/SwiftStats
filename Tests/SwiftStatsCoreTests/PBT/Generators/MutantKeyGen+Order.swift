@@ -6,18 +6,22 @@
 //  path, line, column, operator and occurrence, so the first part that
 //  differs decides; independent keys almost always differ in their path,
 //  which leaves the later parts unchecked. So the first key is drawn from
-//  P3.1's parts, its path sometimes an accented one, and each later key is
-//  the one before it with one step: the same key, the same with its path
-//  respelled (decomposed or composed, a different string of scalars that
-//  `==` and `<` read as the same), or one part taken from another drawn
-//  key. A pair of neighbours then differs in at most one part and the
-//  outer pair in at most two, so each part's place in the order, and two
-//  parts' places against each other, are reached. Each path and operator
-//  ends in a NUL it holds nowhere else, so none begins another: Swift's
-//  `String <` (macOS 27.2.1) isn't a strict weak order when one string
-//  begins another spelled otherwise (pinned by `MutantKeyExampleTests`'
-//  `respelledPrefixUnordered`). The engine has no `flatMap`, so the two
-//  other keys and both steps are drawn up front.
+//  P3.1's parts, its path and operator sometimes accented ones, and each
+//  later key is the one before it with one step: the same key, the same
+//  with its path respelled (decomposed or composed, a different string of
+//  scalars that `==` and `<` read as the same), the same with its path or
+//  its operator respelled and lengthened by one letter, or one part taken
+//  from another drawn key. A pair of neighbours then differs in at most
+//  one part and the outer pair in at most two, so each part's place in
+//  the order, and two parts' places against each other, are reached.
+//  Paths and operators may begin one another, respelled too: a lengthened
+//  respelling makes a text written decomposed begin one written composed,
+//  or the other way round, and some accented paths and operators end
+//  right after the accented letter. There Swift's `String <`
+//  (macOS 27.2.1) isn't a strict weak order, so keys compare paths and
+//  operators in NFC, by their bytes (decided 2026-12-04,
+//  `MutantKeyExampleTests`' `respelledPrefixOrdered`). The engine has no
+//  `flatMap`, so the two other keys and both steps are drawn up front.
 //
 
 import Foundation
@@ -32,6 +36,14 @@ extension MutantKeyGen {
         case same
         /// The same key, its path respelled in the other normal form.
         case respelled
+        /// The same key, its path respelled and followed by
+        /// `extensionSuffix`, so the path before, spelled otherwise when
+        /// accented, begins it.
+        case extended
+        /// The same key, its operator respelled and followed by
+        /// `extensionSuffix`, so the operator before, spelled otherwise
+        /// when accented, begins it.
+        case extendedOperator
         /// The path of another key.
         case path
         /// The line of another key.
@@ -57,36 +69,48 @@ extension MutantKeyGen {
     }
 
     /// Paths holding a scalar that composes with a combining mark, written
-    /// composed and decomposed, so a respelled path differs in scalars.
+    /// composed and decomposed, so a respelled path differs in scalars;
+    /// and three short paths ending right after an accented letter, two
+    /// of them decomposed, so `Step.extended` makes one begin another
+    /// spelled otherwise.
     static let accentedPaths = [
         "Sources/Caf\u{E9}.swift",
         "Sources/Cafe\u{301}.swift",
         "Sources/\u{C5}ngstr\u{F6}m.swift",
-        "Sources/A\u{30A}ngstro\u{308}m.swift"
+        "Sources/A\u{30A}ngstro\u{308}m.swift",
+        "Sources/Cafe\u{301}",
+        "Sources/Nai\u{308}",
+        "Sources/Caf\u{E9}"
     ]
+    /// Operators holding a scalar that composes with a combining mark,
+    /// each ending right after it, written composed and decomposed, so
+    /// `Step.extendedOperator` makes one begin another spelled otherwise.
+    static let accentedOperators = ["Swap\u{E9}", "Swape\u{301}", "Nai\u{308}"]
     /// Weight of P3.1's paths in a triple's first key.
     static let domainPathWeight = 3.0
+    /// Weight of P3.1's operators in a triple's first key.
+    static let domainOperatorWeight = 3.0
     /// A path for a triple: one of P3.1's, or an accented one.
     static let orderPath = Gen.frequency(
         (domainPathWeight, path),
         (classWeight, Pick.element(of: accentedPaths))
     )
-    /// What ends each path and operator a triple draws: the smallest
-    /// scalar, so the order of two texts neither of which begins the
-    /// other is kept.
-    static let terminator: Unicode.Scalar = "\u{0}"
-    /// A key whose path may be accented, its path and operator each ended
-    /// by `terminator` (`prefixFree(_:)`).
-    static let orderKey = zip(orderPath, operatorID, number, number, occurrence)
+    /// An operator for a triple: one of P3.1's, or an accented one.
+    static let orderOperator = Gen.frequency(
+        (domainOperatorWeight, operatorID),
+        (classWeight, Pick.element(of: accentedOperators))
+    )
+    /// A key whose path and operator may be accented.
+    static let orderKey = zip(orderPath, orderOperator, number, number, occurrence)
         .map { path, operatorID, line, column, occurrence in
-            MutantKey(
-                path: prefixFree(path, fallback: fallbackPath),
-                operatorID: prefixFree(operatorID, fallback: fallbackOperator),
-                line: line,
-                column: column,
-                occurrence: occurrence
-            )
+            MutantKey(path: path, operatorID: operatorID, line: line, column: column, occurrence: occurrence)
         }
+    /// What `Step.extended` and `Step.extendedOperator` append: one ASCII
+    /// letter. A text holding one decomposed letter is then as many UTF-8
+    /// bytes as its lengthened composed respelling, and there `String <` orders neither before
+    /// the other (measured on Swift 6.4.2: a suffix of another length, or
+    /// another key's path, almost never shows it).
+    static let extensionSuffix = "s"
     /// A step, each equally likely.
     static let step = Pick.element(of: Step.allCases)
 
@@ -98,42 +122,56 @@ extension MutantKeyGen {
             return Triple(keys: [first, second, stepped(second, by: toThird, from: another)])
         }
 
-    /// `text` without its NULs, `fallback` when that leaves it empty, then
-    /// ended by one NUL. Assumed bound: no path or operator a triple draws
-    /// begins another, read as scalars or canonically, so none falls in
-    /// the quirk of `String <` that `respelledPrefixUnordered` pins, where
-    /// `"cafe\u{301}"` and `"caf\u{E9}s"` come neither before the other
-    /// nor equal, though `"caf\u{E9}" == "cafe\u{301}"` comes before the
-    /// second. Respelling keeps the NUL last, so two spellings of one path
-    /// still differ in scalars; real paths and operators hold no NUL.
-    static func prefixFree(_ text: String, fallback: String) -> String {
-        var scalars = String.UnicodeScalarView(text.unicodeScalars.filter { $0 != terminator })
-        if scalars.isEmpty {
-            scalars = fallback.unicodeScalars
-        }
-        scalars.append(terminator)
-        return String(scalars)
-    }
-
     /// `key` after `step`, the part it changes taken from `source`.
     static func stepped(_ key: MutantKey, by step: Step, from source: MutantKey) -> MutantKey {
         MutantKey(
-            path: step == .path ? source.path : step == .respelled ? respelled(key.path) : key.path,
-            operatorID: step == .operatorID ? source.operatorID : key.operatorID,
+            path: steppedPath(key.path, by: step, from: source.path),
+            operatorID: steppedOperator(key.operatorID, by: step, from: source.operatorID),
             line: step == .line ? source.line : key.line,
             column: step == .column ? source.column : key.column,
             occurrence: step == .occurrence ? source.occurrence : key.occurrence
         )
     }
 
-    /// `path` decomposed, or composed when decomposing changes no scalar;
-    /// `path` itself when neither does.
-    static func respelled(_ path: String) -> String {
-        let decomposed = path.decomposedStringWithCanonicalMapping
-        guard decomposed.unicodeScalars.elementsEqual(path.unicodeScalars) else {
+    /// `path` after `step`, another key's path being `source`.
+    static func steppedPath(_ path: String, by step: Step, from source: String) -> String {
+        switch step {
+        case .path:
+            source
+
+        case .respelled:
+            respelled(path)
+
+        case .extended:
+            respelled(path) + extensionSuffix
+
+        case .same, .extendedOperator, .line, .column, .operatorID, .occurrence:
+            path
+        }
+    }
+
+    /// `operatorID` after `step`, another key's operator being `source`.
+    static func steppedOperator(_ operatorID: String, by step: Step, from source: String) -> String {
+        switch step {
+        case .operatorID:
+            source
+
+        case .extendedOperator:
+            respelled(operatorID) + extensionSuffix
+
+        case .same, .respelled, .extended, .path, .line, .column, .occurrence:
+            operatorID
+        }
+    }
+
+    /// `text` decomposed, or composed when decomposing changes no scalar;
+    /// `text` itself when neither does.
+    static func respelled(_ text: String) -> String {
+        let decomposed = text.decomposedStringWithCanonicalMapping
+        guard decomposed.unicodeScalars.elementsEqual(text.unicodeScalars) else {
             return decomposed
         }
-        return path.precomposedStringWithCanonicalMapping
+        return text.precomposedStringWithCanonicalMapping
     }
 }
 
@@ -142,6 +180,12 @@ extension MutantKeyGen {
     static let equalPair = "a pair equal"
     /// What it counts when two equal keys' paths differ in scalars.
     static let respelledPair = "a pair equal, its paths differing in scalars"
+    /// What it counts when one of two different paths begins the other in
+    /// NFC but not as written, where `String <` isn't a strict weak order.
+    static let respelledPrefix = "a pair whose paths differ, one beginning the other respelled"
+    /// What it counts when two keys differ only in their operators, one
+    /// beginning the other in NFC but not as written.
+    static let respelledOperatorPrefix = "a pair differing only in the operator, one beginning the other respelled"
     /// What it counts when all three keys differ, so they form a chain.
     static let threeDifferent = "three different keys"
     /// What it counts when two keys differ in exactly two parts.
@@ -168,8 +212,20 @@ extension MutantKeyGen {
         .map(\.1)
     }
 
+    /// Whether `lhs` and `rhs` differ and one begins the other in NFC, by
+    /// bytes, though neither begins the other as written.
+    static func beginsRespelled(_ lhs: String, _ rhs: String) -> Bool {
+        let left = Array(lhs.precomposedStringWithCanonicalMapping.utf8)
+        let right = Array(rhs.precomposedStringWithCanonicalMapping.utf8)
+        let written = lhs.unicodeScalars.starts(with: rhs.unicodeScalars)
+            || rhs.unicodeScalars.starts(with: lhs.unicodeScalars)
+        return lhs != rhs && (left.starts(with: right) || right.starts(with: left)) && written == false
+    }
+
     /// The classes P3.2's antecedents fall in for `keys`: each pair's
-    /// differing parts, equal pairs (with paths differing in scalars), and
+    /// differing parts, equal pairs (with paths differing in scalars),
+    /// pairs whose paths differ, one respelled beginning the other, pairs
+    /// differing only in operators, one respelled beginning the other, and
     /// three different keys.
     static func orderLabels(of keys: [MutantKey]) -> [String] {
         var labels: Set<String> = []
@@ -177,6 +233,12 @@ extension MutantKeyGen {
             for second in keys.indices where first < second {
                 let parts = differingParts(keys[first], keys[second])
                 let samePath = keys[first].path.unicodeScalars.elementsEqual(keys[second].path.unicodeScalars)
+                if beginsRespelled(keys[first].path, keys[second].path) {
+                    labels.insert(respelledPrefix)
+                }
+                if parts == [.operatorID], beginsRespelled(keys[first].operatorID, keys[second].operatorID) {
+                    labels.insert(respelledOperatorPrefix)
+                }
                 switch parts.count {
                 case 0:
                     labels.insert(equalPair)
