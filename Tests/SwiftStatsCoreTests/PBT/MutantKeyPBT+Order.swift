@@ -62,10 +62,10 @@ extension MutantKeyPBT {
         return lhs.occurrence < rhs.occurrence
     }
 
-    /// Whether `lhs`'s NFC comes before `rhs`'s, by UTF-8 bytes.
+    /// Whether `lhs`'s NFC comes before `rhs`'s, by UTF-8 bytes: the
+    /// standard library's NFC (decided 2026-12-08).
     static func nfcPrecedes(_ lhs: String, _ rhs: String) -> Bool {
-        Array(lhs.precomposedStringWithCanonicalMapping.utf8)
-            .lexicographicallyPrecedes(Array(rhs.precomposedStringWithCanonicalMapping.utf8))
+        lhs._nfcCodeUnits.lexicographicallyPrecedes(rhs._nfcCodeUnits)
     }
 
     /// Whether `before`, where `before[i][j]` is what `<` said of

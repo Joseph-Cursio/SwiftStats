@@ -53,7 +53,7 @@ struct SourcePaths: Sendable {
     /// `root`, then `fallback`, which count only at a real path no source
     /// of `sources` resolves to.
     init(root: String, sources: [Source], fallback: [Source]) {
-        self.root = root.precomposedStringWithCanonicalMapping
+        self.root = NFC.normalized(root)
         let base = self.root.hasSuffix("/") ? self.root : self.root + "/"
         var resolved = Self.grouped(Set(sources), base: base)
         let spelled = Set(sources.map(\.path))
@@ -98,7 +98,7 @@ struct SourcePaths: Sendable {
             let directory = TargetResolver.normalised(target.path)
             for source in target.sources {
                 let path = TargetResolver.normalised(directory.isEmpty ? source : directory + "/" + source)
-                sources.append(Source(path: path.precomposedStringWithCanonicalMapping, target: target.name))
+                sources.append(Source(path: NFC.normalized(path), target: target.name))
             }
         }
         return sources
@@ -144,7 +144,7 @@ struct SourcePaths: Sendable {
             return source
         }
         let prefix = root.hasSuffix("/") ? root : root + "/"
-        for candidate in [path.precomposedStringWithCanonicalMapping, Self.resolve(path)]
+        for candidate in [NFC.normalized(path), Self.resolve(path)]
         where candidate.hasPrefix(prefix) && candidate.count > prefix.count {
             return String(candidate.dropFirst(prefix.count))
         }

@@ -280,9 +280,13 @@ enum MergeModel {
         (results?.complete ?? true) && states.allSatisfy { outcome(of: $0) != .unresolved }
     }
 
-    /// `path` in NFC, as the merge compares paths.
+    /// `path` in NFC, as the merge compares paths: the standard library's
+    /// (`NFC`, decided 2026-12-08), which composes a Hangul syllable
+    /// before a final jamo, as Foundation's doesn't. The model shares the
+    /// normaliser, which `NFCTests` pins with fixed bytes, and keeps its
+    /// own order (`precedes`).
     static func normal(_ path: String) -> String {
-        path.precomposedStringWithCanonicalMapping
+        NFC.normalized(path)
     }
 
     /// Whether `lhs` sorts before `rhs` in NFC: by the UTF-8 bytes of

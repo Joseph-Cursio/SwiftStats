@@ -77,21 +77,23 @@ struct UnitFilter: Sendable {
     /// The targets' sources, by real path.
     private let sources: SourcePaths
     /// The real paths of the describe's local path dependencies, in NFC:
-    /// their files are another package's even when under the root.
-    private let dependencyRoots: [String]
+    /// their files are another package's even when under the root. Not
+    /// private, for tests: they are only compared as `String`s, which read
+    /// any spelling alike, so no class shows their bytes.
+    let dependencyRoots: [String]
 
     /// A filter for the package at `root` (its real path), built into
     /// `scratch` (the scratch folder's real path), as the T1 describe
     /// `package` describes it; fails when two targets share a C99 name.
     init(root: String, scratch: String, package: DescribedPackage) throws {
-        self.root = root.precomposedStringWithCanonicalMapping
-        self.scratch = scratch.precomposedStringWithCanonicalMapping
+        self.root = NFC.normalized(root)
+        self.scratch = NFC.normalized(scratch)
         modules = try BuildSession.moduleMap(of: package)
         sources = SourcePaths(root: self.root, package: package)
         let base = self.root
         dependencyRoots = package.dependencies
             .filter { $0.type == "fileSystem" }
-            .map { Self.realPath(of: $0.location, from: base).precomposedStringWithCanonicalMapping }
+            .map { NFC.normalized(Self.realPath(of: $0.location, from: base)) }
             .sorted()
     }
 
@@ -219,7 +221,7 @@ struct UnitFilter: Sendable {
         if unit.isSystem {
             return .system
         }
-        let mainFile = unit.mainFile.precomposedStringWithCanonicalMapping
+        let mainFile = NFC.normalized(unit.mainFile)
         guard
             mainFile.isEmpty == false,
             let path = packagePath(of: mainFile, module: unit.module),

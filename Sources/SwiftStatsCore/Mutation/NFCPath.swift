@@ -9,14 +9,16 @@
 //  would hide whether the normalisation happens at all, and would fold two
 //  files whose names differ only in their bytes without saying so; this
 //  key does the normalisation itself and compares exactly what it made.
+//  The NFC is the standard library's (`NFC`, decided 2026-12-08), the one
+//  `String`'s `==` reads texts by, so two paths are equal here exactly
+//  when they are `==`. SwiftMutator writes paths as it found them, not
+//  normalised, and uses Foundation's NFC only for its own lookups; both
+//  sides of every lookup are normalised here, so its spelling doesn't
+//  matter.
 //
-
-import Foundation
 
 /// A path in NFC, compared by its UTF-8 bytes.
 struct NFCPath: Hashable, Comparable, Sendable, CustomStringConvertible {
-    /// The smallest byte that isn't ASCII.
-    private static let firstNonASCII: UInt8 = 0x80
     /// The path in NFC.
     let spelling: String
     /// Its UTF-8 bytes, which equality, hashing and order compare.
@@ -27,10 +29,9 @@ struct NFCPath: Hashable, Comparable, Sendable, CustomStringConvertible {
         spelling
     }
 
-    /// `path` in NFC. ASCII is its own NFC, so an ASCII path is kept as
-    /// it is, saving Foundation's normalisation where keys are sorted.
+    /// `path` in NFC (`NFC.normalized(_:)`).
     init(_ path: String) {
-        spelling = path.utf8.allSatisfy { $0 < Self.firstNonASCII } ? path : path.precomposedStringWithCanonicalMapping
+        spelling = NFC.normalized(path)
         bytes = Array(spelling.utf8)
     }
 
@@ -39,8 +40,8 @@ struct NFCPath: Hashable, Comparable, Sendable, CustomStringConvertible {
         lhs.bytes == rhs.bytes
     }
 
-    /// Whether `lhs`'s bytes sort before `rhs`'s: Unicode scalar order,
-    /// as `String` orders paths in NFC.
+    /// Whether `lhs`'s bytes sort before `rhs`'s: Unicode scalar order on
+    /// NFC, the order `NFC.precedes(_:_:)` gives.
     static func < (lhs: Self, rhs: Self) -> Bool {
         lhs.bytes.lexicographicallyPrecedes(rhs.bytes)
     }

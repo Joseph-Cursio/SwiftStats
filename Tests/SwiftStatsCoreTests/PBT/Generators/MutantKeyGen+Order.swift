@@ -215,8 +215,8 @@ extension MutantKeyGen {
     /// Whether `lhs` and `rhs` differ and one begins the other in NFC, by
     /// bytes, though neither begins the other as written.
     static func beginsRespelled(_ lhs: String, _ rhs: String) -> Bool {
-        let left = Array(lhs.precomposedStringWithCanonicalMapping.utf8)
-        let right = Array(rhs.precomposedStringWithCanonicalMapping.utf8)
+        let left = lhs._nfcCodeUnits
+        let right = rhs._nfcCodeUnits
         let written = lhs.unicodeScalars.starts(with: rhs.unicodeScalars)
             || rhs.unicodeScalars.starts(with: lhs.unicodeScalars)
         return lhs != rhs && (left.starts(with: right) || right.starts(with: left)) && written == false
