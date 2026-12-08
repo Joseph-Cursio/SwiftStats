@@ -98,6 +98,25 @@ struct SourcePathsTests {
         }
     }
 
+    @Test("""
+        the first spelling is first by code point, not in `String` order, whatever order the sources come in
+        """)
+    func firstSpellingByCodePoint() throws {
+        // `String <` reads "e\u{301}z" as "\u{E9}z", after "\u{E9}"; code
+        // point order puts it first, since U+0065 comes before U+00E9.
+        let links = ["\u{E9}", "e\u{301}z"]
+        let linked = try LinkedRoot(files: ["X.swift"], links: links)
+        defer { linked.package.remove() }
+
+        for listed in [links, links.reversed()] {
+            let sources = listed.map { SourcePaths.Source(path: $0 + "/X.swift", target: "T" + $0) }
+            let paths = SourcePaths(root: linked.root, sources: sources)
+
+            let first = paths.source(at: linked.root + "/Real/X.swift", in: nil)
+            #expect(first.map { Array($0.utf8) } == Array("e\u{301}z/X.swift".utf8))
+        }
+    }
+
     @Test("the root itself is no path in the package; a file below it is")
     func rootIsNoPath() throws {
         let linked = try LinkedRoot(files: ["X.swift"], links: [])
