@@ -69,7 +69,8 @@ struct HistoryRecordPBT {
         await propertyCheck(count: PBTBudget.runs(Self.runs), input: Self.patterns) { items in
             PBTTrace.note(items)
             let options = HistoryOptionsRecordTests.options(fix: items)
-            if Self.checkRoundTrip(items, line: options.recorded[1]) == false {
+            let line = HistoryOptionsRecordTests.line("fix_patterns", of: options) ?? ""
+            if Self.checkRoundTrip(items, line: line) == false {
                 PBTTrace.firstFailure(items, latch: latch)
             }
         }

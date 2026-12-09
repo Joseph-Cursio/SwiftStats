@@ -26,8 +26,8 @@ import PropertyBased
 extension ConfigGen {
     /// The keys PRD §10.1 gives `history`.
     static let historyKeys = [
-        "window", "fix_patterns", "fix_exclude_patterns", "repeat_window", "half_life", "bulk_files", "ignore_revs",
-        "coupling"
+        "window", "fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns",
+        "repeat_window", "half_life", "bulk_files", "ignore_revs", "coupling"
     ]
     /// The signals PRD §8 and §10.1 configure.
     static let signalNames = [

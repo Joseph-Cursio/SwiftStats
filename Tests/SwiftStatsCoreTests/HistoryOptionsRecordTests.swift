@@ -22,13 +22,30 @@ struct HistoryOptionsRecordTests {
     }
 
     /// The standard options with `fix`, `exclude` and `ignore` as the fix
-    /// patterns, the exclusion patterns and the commits to ignore.
+    /// patterns, the exclusion patterns and the commits to ignore, and no
+    /// body patterns.
     static func options(fix: [String], exclude: [String], ignore: [String]) -> HistoryOptions {
+        options(fix: fix, exclude: exclude, ignore: ignore, body: [], bodyExclude: [])
+    }
+
+    /// The standard options with `fix`, `exclude` and `ignore` as the fix
+    /// patterns, the exclusion patterns and the commits to ignore, and
+    /// `body` and `bodyExclude` as the body patterns and body exclusion
+    /// patterns.
+    static func options(
+        fix: [String],
+        exclude: [String],
+        ignore: [String],
+        body: [String],
+        bodyExclude: [String]
+    ) -> HistoryOptions {
         let standard = HistoryOptions.standard
         return HistoryOptions(
             windowDays: standard.windowDays,
             fixPatterns: fix,
             fixExcludePatterns: exclude,
+            fixBodyPatterns: body,
+            fixBodyExcludePatterns: bodyExclude,
             repeatWindowDays: standard.repeatWindowDays,
             halfLifeDays: standard.halfLifeDays,
             bulkFiles: standard.bulkFiles,
@@ -48,6 +65,19 @@ struct HistoryOptionsRecordTests {
         return "history:\n" + lines.map { "  \($0)\n" }.joined()
     }
 
+    /// The line `options` records for `key`, or nil when it records none.
+    /// Lines are found by key, not position, so a change in their shape
+    /// fails an expectation instead of trapping the whole test run.
+    static func line(_ key: String, of options: HistoryOptions) -> String? {
+        options.recorded.first { $0.hasPrefix("\(key): ") }
+    }
+
+    /// The lines `options` records for its four fix pattern lists, in the
+    /// order it records them.
+    static func fixLines(of options: HistoryOptions) -> [String] {
+        options.recorded.filter { $0.hasPrefix("fix_") }
+    }
+
     /// `texts` as their Unicode scalars, to compare them scalar for scalar
     /// where `String`'s `==` would take canonical equivalents as equal.
     static func scalars(_ texts: [String]) -> [[Unicode.Scalar]] {
@@ -61,16 +91,46 @@ struct HistoryOptionsRecordTests {
 
     @Test("one pattern holding ' | ' and two patterns record different lines, as do one hash and two")
     func listsStayApart() {
-        let joined = Self.options(fix: ["a | b"], exclude: ["c | d"], ignore: []).recorded
-        let split = Self.options(fix: ["a", "b"], exclude: ["c", "d"], ignore: []).recorded
+        let joined = Self.options(
+            fix: ["a | b"], exclude: ["c | d"], ignore: [], body: ["e | f"], bodyExclude: ["g | h"]
+        )
+        let split = Self.options(
+            fix: ["a", "b"], exclude: ["c", "d"], ignore: [], body: ["e", "f"], bodyExclude: ["g", "h"]
+        )
 
-        #expect(joined[1] == "fix_patterns: ['a | b']")
-        #expect(split[1] == "fix_patterns: ['a', 'b']")
-        #expect(joined[2] == "fix_exclude_patterns: ['c | d']")
-        #expect(split[2] == "fix_exclude_patterns: ['c', 'd']")
-        #expect(joined != split)
-        #expect(Self.options(ignore: ["abcdef0 1234567"]).recorded[6] == "ignore_revs: ['abcdef0 1234567']")
-        #expect(Self.options(ignore: ["abcdef0", "1234567"]).recorded[6] == "ignore_revs: ['abcdef0', '1234567']")
+        #expect(Self.fixLines(of: joined) == [
+            "fix_patterns: ['a | b']", "fix_exclude_patterns: ['c | d']", "fix_body_patterns: ['e | f']",
+            "fix_body_exclude_patterns: ['g | h']"
+        ])
+        #expect(Self.fixLines(of: split) == [
+            "fix_patterns: ['a', 'b']", "fix_exclude_patterns: ['c', 'd']", "fix_body_patterns: ['e', 'f']",
+            "fix_body_exclude_patterns: ['g', 'h']"
+        ])
+        let oneHash = Self.options(ignore: ["abcdef0 1234567"])
+        let twoHashes = Self.options(ignore: ["abcdef0", "1234567"])
+        #expect(Self.line("ignore_revs", of: oneHash) == "ignore_revs: ['abcdef0 1234567']")
+        #expect(Self.line("ignore_revs", of: twoHashes) == "ignore_revs: ['abcdef0', '1234567']")
+    }
+
+    /// The body lists are recorded even when empty, as `ignore_revs` is,
+    /// and each list has its own line, so moving a pattern between the
+    /// subject's and the body's lists changes what is recorded.
+    @Test("the body pattern lists are recorded empty, and a pattern moved between subject and body lists shows")
+    func bodyListsRecorded() throws {
+        let standard = HistoryOptions.standard
+        #expect(Self.line("fix_body_patterns", of: standard) == "fix_body_patterns: []")
+        #expect(Self.line("fix_body_exclude_patterns", of: standard) == "fix_body_exclude_patterns: []")
+        let subject = Self.options(fix: ["a"], exclude: ["b"], ignore: [])
+        let body = Self.options(fix: [], exclude: [], ignore: [], body: ["a"], bodyExclude: ["b"])
+        #expect(subject.recorded != body.recorded)
+        #expect(Self.fixLines(of: body) == [
+            "fix_patterns: []", "fix_exclude_patterns: []", "fix_body_patterns: ['a']",
+            "fix_body_exclude_patterns: ['b']"
+        ])
+        let read = try Self.readBack(body.recorded)
+        #expect(read == body)
+        #expect(read.fixBodyPatterns == ["a"])
+        #expect(read.fixBodyExcludePatterns == ["b"])
     }
 
     @Test(
@@ -90,7 +150,7 @@ struct HistoryOptionsRecordTests {
     )
     func quoting(items: [String], line: String) {
         #expect(YAMLFlowList.text(items) == line)
-        #expect(Self.options(fix: items).recorded[1] == "fix_patterns: \(line)")
+        #expect(Self.line("fix_patterns", of: Self.options(fix: items)) == "fix_patterns: \(line)")
     }
 
     @Test("the default options' recorded text, pasted into .swiftstats.yml, reads back as the defaults")
@@ -102,6 +162,8 @@ struct HistoryOptionsRecordTests {
           window: 90d
           fix_patterns: ['^(fix|fixes|fixed)\b', '\bbug\b', '\bregression\b', '^hotfix\b']
           fix_exclude_patterns: ['\b(swiftlint|lint|violations?|warnings?)\b', '^(style|chore)(\(.*\))?:']
+          fix_body_patterns: []
+          fix_body_exclude_patterns: []
           repeat_window: 14d
           half_life: 90d
           bulk_files: 30
@@ -120,7 +182,9 @@ struct HistoryOptionsRecordTests {
                 "nul\u{0}", "del\u{7F}", "nel\u{85}"
             ],
             exclude: [],
-            ignore: ["abcdef0", "1234567", "0000000e1"]
+            ignore: ["abcdef0", "1234567", "0000000e1"],
+            body: ["^fixes: ", "it's\n"],
+            bodyExclude: ["co-authored-by", "a | b"]
         )
 
         let read = try Self.readBack(options.recorded)
@@ -136,8 +200,10 @@ struct HistoryOptionsRecordTests {
         let composed = Self.options(fix: ["caf\u{E9}"])
         let decomposed = Self.options(fix: ["cafe\u{301}"])
 
-        #expect(Array(composed.recorded[1].utf8) == Array("fix_patterns: ['caf\u{E9}']".utf8))
-        #expect(Array(decomposed.recorded[1].utf8) == Array("fix_patterns: ['cafe\u{301}']".utf8))
+        let composedLine = Self.line("fix_patterns", of: composed).map { Array($0.utf8) }
+        let decomposedLine = Self.line("fix_patterns", of: decomposed).map { Array($0.utf8) }
+        #expect(composedLine == Array("fix_patterns: ['caf\u{E9}']".utf8))
+        #expect(decomposedLine == Array("fix_patterns: ['cafe\u{301}']".utf8))
         let composedRead = try Self.readBack(composed.recorded).fixPatterns
         let decomposedRead = try Self.readBack(decomposed.recorded).fixPatterns
         #expect(Self.scalars(composedRead) == Self.scalars(composed.fixPatterns))
@@ -152,7 +218,7 @@ struct HistoryOptionsRecordTests {
     func leadingByteOrderMark() throws {
         let options = Self.options(fix: ["\u{FEFF}bom"])
 
-        #expect(options.recorded[1] == #"fix_patterns: ["\uFEFFbom"]"#)
+        #expect(Self.line("fix_patterns", of: options) == #"fix_patterns: ["\uFEFFbom"]"#)
         #expect(options.recorded != Self.options(fix: ["bom"]).recorded)
         #expect(try Self.readBack(options.recorded).fixPatterns == ["bom"])
     }

@@ -15,8 +15,8 @@ import Yams
 extension SwiftStatsConfiguration {
     /// The keys `history:` may hold.
     private static let historyKeys: Set<String> = [
-        "window", "fix_patterns", "fix_exclude_patterns", "repeat_window", "half_life", "bulk_files", "ignore_revs",
-        "coupling"
+        "window", "fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns",
+        "repeat_window", "half_life", "bulk_files", "ignore_revs", "coupling"
     ]
 
     /// The smallest `history.coupling.min_support` the file may set.
@@ -44,6 +44,12 @@ extension SwiftStatsConfiguration {
         let fixExcludePatterns = try Self.value("fix_exclude_patterns", in: mapping).map { node in
             try patterns(node, key: "history.fix_exclude_patterns", path: path)
         }
+        let fixBodyPatterns = try Self.value("fix_body_patterns", in: mapping).map { node in
+            try patterns(node, key: "history.fix_body_patterns", path: path)
+        }
+        let fixBodyExcludePatterns = try Self.value("fix_body_exclude_patterns", in: mapping).map { node in
+            try patterns(node, key: "history.fix_body_exclude_patterns", path: path)
+        }
         let repeatWindowDays = try Self.value("repeat_window", in: mapping).map { node in
             try days(node, key: "history.repeat_window", path: path)
         }
@@ -60,6 +66,8 @@ extension SwiftStatsConfiguration {
             windowDays: windowDays ?? standard.windowDays,
             fixPatterns: fixPatterns ?? standard.fixPatterns,
             fixExcludePatterns: fixExcludePatterns ?? standard.fixExcludePatterns,
+            fixBodyPatterns: fixBodyPatterns ?? standard.fixBodyPatterns,
+            fixBodyExcludePatterns: fixBodyExcludePatterns ?? standard.fixBodyExcludePatterns,
             repeatWindowDays: repeatWindowDays ?? standard.repeatWindowDays,
             halfLifeDays: halfLifeDays ?? standard.halfLifeDays,
             bulkFiles: bulkFiles ?? standard.bulkFiles,
