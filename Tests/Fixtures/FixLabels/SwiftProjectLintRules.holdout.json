@@ -1,0 +1,1203 @@
+{
+  "commit": "6477efac57a74b02c1af0a305458602318621e2b",
+  "commits": [
+    {
+      "commit": "dfd439922b43f460562bf7b22806587d685af175",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Make Protocol Naming Suffix opt-in"
+    },
+    {
+      "commit": "1e0c3d54fdaa0a9975f8abc68ffd54df71f7079c",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Implement the sentence this rule has been stating: a view nobody inspects needs no hook"
+    },
+    {
+      "commit": "aabbe50a0df224e527cd51f7e89cb6a0603612fe",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Read every-position loops through skipFound, parentheses and body filters"
+    },
+    {
+      "commit": "c346e321e7ffbf733a114c530ef40ef3b825ab24",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Unsafe URL: read interpolation and concatenation off the syntax tree"
+    },
+    {
+      "commit": "062ebee3764ec55d7abc80b6b7a8882d9e1fb57d",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Narrow Test Missing Require to the tests that can trap"
+    },
+    {
+      "commit": "9a433ccb14385028ba5ee55d00422d6ece24348e",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Read only integer arithmetic as certainly an Int for a finder helper"
+    },
+    {
+      "commit": "e861ae19b7c68bab16b1c9549f68b1088f5e6346",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Count a project's own mutating methods as a gate update"
+    },
+    {
+      "commit": "c8ba30847af748a9b3415197d062c06662733e48",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Stop claiming a tiling where the rule declines to claim a partition"
+    },
+    {
+      "commit": "9453e46b87300f971609787d2637e0d7f05dbc5f",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Report ViewHosting ordering only where the view can actually trap"
+    },
+    {
+      "commit": "cf772018663858deab2c6a4cc27180d29b600dcd",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "A key path or another value's member is not a reference"
+    },
+    {
+      "commit": "c561b6c194487b7ddf9b62afc860e6aff5662605",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Shorten long type names, un-nest types, and document public API"
+    },
+    {
+      "commit": "ad9de6b7449063dfc23d8020627c66c139d4ba9b",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Discarded Try Result: read through if and switch expression branches"
+    },
+    {
+      "commit": "7d56eb377b8918b882c3c2d3cb9ed6fa0114f5ea",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Report a computed nondeterministic property as a fresh read per access"
+    },
+    {
+      "commit": "65f4d4976dcb0ea87e7cbb613ed6ba7c4557bb17",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Extract the protocol type-position classifier from Unused Protocol Abstraction"
+    },
+    {
+      "commit": "492e11b5277efa30f4caf0f50cc01b982fc9edb7",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Split Extractable Total Kernel's advice on whether a path is involved"
+    },
+    {
+      "commit": "117773f702702090beddc8398f8b79f18f814f58",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Share the test-double vocabulary between the two seam rules"
+    },
+    {
+      "commit": "47cfe66c99029c89c790ee1bfb60c1415755a193",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Condition 4: the effect has to have somewhere to be observed from"
+    },
+    {
+      "commit": "64ed68a76ae7cc294ff642725afa196c08a42623",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Read a node's manifest fields through the node"
+    },
+    {
+      "commit": "6f9d904583136b1edb74e96359c8e03992248939",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Unsafe URL: read only the parts of the argument that become the URL"
+    },
+    {
+      "commit": "39753c9ca5e1529394f516abeaeb97432c58e3ec",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Report a view property only when the extracted child can actually be skipped"
+    },
+    {
+      "commit": "ec809c535bcb5e76776687b7161bdb78712839db",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Trim the inspection-hook doc to what a reader of the rule needs"
+    },
+    {
+      "commit": "f0d8077e3023995b9dc8e2ec21bc7ae26c20c7bc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop counting the oracle's refuters in prose that goes stale"
+    },
+    {
+      "commit": "aa13ef95c35066b73b0954c77c097c0b095c087e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt a scratch path that a defer removes, not only one under /tmp"
+    },
+    {
+      "commit": "b9f7ddb826b3d74c8c2c909eef94b7db30ed0363",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Parallel List Drift: read member runs, so a forgotten field in a hand-kept enumeration is reported"
+    },
+    {
+      "commit": "9cf4d308cb6b61fb7e2a57486d7624de59ccb984",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "A rate is not a progress fraction"
+    },
+    {
+      "commit": "f8e04885d95071aa7f2a790339a43d7c9a915f09",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Order each file's top-level types as supporting, main, extensions"
+    },
+    {
+      "commit": "766010f403c94da5e3153effb13b5d557097cc92",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: Optional.map hands its closure the view itself"
+    },
+    {
+      "commit": "aac8e9e0ca6b1ca6133d48cdc24f41d4967919bf",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Resolve view names like Swift; keep @StateObject out of Unused State"
+    },
+    {
+      "commit": "3f2d19207e973e31ac106235980bb9d6a533899f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report blocking calls in default-MainActor targets"
+    },
+    {
+      "commit": "11adcc31cc5dd995d7eb51396ff126530fd01381",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "One roster for the SwiftUI views that carry their own action"
+    },
+    {
+      "commit": "30296ea7cdd90778a0b5757bd60f2423f3c92e15",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Connect the run's manifests into a package graph"
+    },
+    {
+      "commit": "dc7bc9494b98a6a9569e6e13e614180bf958cd7c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: an extension on View<T> walks T's owner's layout"
+    },
+    {
+      "commit": "730ec9cf56c166c4904957371b4889fca16045cc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Derive comparator names from the keys they compare"
+    },
+    {
+      "commit": "ef93afc2921581b9f5e92a8651bdd72dd44a9a06",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt `.count`, because `.isEmpty` already was"
+    },
+    {
+      "commit": "f67b52599335af57e23511101430c5c8ad99b801",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Discarded Try Result: exempt a try? nested inside a defer"
+    },
+    {
+      "commit": "4cbcc592859972f29293062bd93ad4497f6f347b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Treat a closure parameter default as the seam it is"
+    },
+    {
+      "commit": "29c97e5103d51609e20222f47de4e374743fdeb2",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "A throwing function returning a tuple is not a candidate"
+    },
+    {
+      "commit": "0475002fd8804073ff26b7f1d4a3747d0393ac9b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Check the modifier's name before the base's text in Deprecated Animation"
+    },
+    {
+      "commit": "35cf886554d2a69800130f0dca9c7dba0d81b898",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Resolve overlapping layers by the most specific path, not by hash order"
+    },
+    {
+      "commit": "cda504c50cfec265619480b1cf154e49201a8132",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "A tagged union over types is not a list of names"
+    },
+    {
+      "commit": "e839e5a05c0e43252b4823beb09adc7f5027382e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reading an implicit return as a discarded result"
+    },
+    {
+      "commit": "afe243a4b982963b3e5f9403f48ff2eb8f913878",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Count Law of Demeter reach-throughs, not occurrences"
+    },
+    {
+      "commit": "6af227430b28cce06766f3cdb1082cfe70b2459d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Gate two measured declines, and say why bare `.now` stays unflagged"
+    },
+    {
+      "commit": "a8a7436b64dc0f0308482cfee660a16d58fca285",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Member Import Visibility Not Enabled"
+    },
+    {
+      "commit": "111edf8dd798cb32b24e1270161065e1ebe0c561",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Discarded Try Result: exempt defer cleanup and implicit return values"
+    },
+    {
+      "commit": "cf67ebfe42f07df84c5ae311e00a0db2697a133b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Drop NSString path bridging and rename shadowing locals"
+    },
+    {
+      "commit": "c49aa2aef5e802f6a03646ea7d6b9ff5949a2bde",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Widen private helpers whose laws now have a receiver generator"
+    },
+    {
+      "commit": "d2d6942dae87e145e73c31c8e9e510d5482b9af4",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add the Blocking I/O On Main Actor rule"
+    },
+    {
+      "commit": "0c743e603754ba84c31477600ab1bd80c0ac419c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Implicit Codable Raw Value: flag Codable enums named by their cases"
+    },
+    {
+      "commit": "582f39770e5c4cfb3f77aa309964d6ab8cf92524",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Offer a pin test where SwiftLint forbids explicit raw values"
+    },
+    {
+      "commit": "37f9b1944cf3d1781e8512841e80b0caede1f16e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report a target importing a sibling it never declared"
+    },
+    {
+      "commit": "91107710ce8cb1ba717711c6644aa3ce1342d171",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Build a base's text for the force-cast check only in a file that has one"
+    },
+    {
+      "commit": "4de8877757c3ebd11d75a0eddb84b28b64e45b9f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Detect the two members of the trap family that had no rule"
+    },
+    {
+      "commit": "479fd575470e3775a8e494f5561a9988107383d3",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting a defaulted parameter as a missing injection"
+    },
+    {
+      "commit": "e4716499b844b9b18ee8b30c9b4896b987ce9da8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Build with Swift 6.2 again: don't name a constant for the function its closure calls"
+    },
+    {
+      "commit": "1b5f1cf9c307e2b3388f6bfe5244b9fc62fd2499",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: a tuple bound by if let shadows an outer name"
+    },
+    {
+      "commit": "6c145b3478e2a12c013e44bed5b94a88ab452173",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Seed pure mutators: one inout argument, or a mutating method's self"
+    },
+    {
+      "commit": "6e652e0c2e02b66b9c2aad93f5b8404c11403343",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Rename 'pure kernel' to 'total kernel' across the rule, docs, tests, and mutants"
+    },
+    {
+      "commit": "cbaa7e1ad7b30c622ec2cf2eb0d9c32490398483",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Positional View Lookup: a ViewInspector test that walks to a view instead of searching for it"
+    },
+    {
+      "commit": "2b72224407bb2e27f779336e8c7caadca3427c35",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report force unwrap at the same severity as the rest of the trap family"
+    },
+    {
+      "commit": "d770d0c8e2cd460c69ce808bcae9ea12e713d5f2",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Treat a composition-typed dependency as consuming each protocol in it"
+    },
+    {
+      "commit": "20e4c40d533e7de6b524036dd1a14db190e11f09",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Skip default-MainActor classes in the missing-@MainActor rules"
+    },
+    {
+      "commit": "d82ec345e786572212af000e628f47e54d03d196",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Name the difference between the two logging vocabularies"
+    },
+    {
+      "commit": "9f9646c7c5cc46889bf10ec7b450ff77bb9751c9",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read conformances through a typealias in the access-narrowing rules"
+    },
+    {
+      "commit": "7bf1d65c1382d8f7e957fda11afb72a8b3e07cd3",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Skip #Preview fixtures"
+    },
+    {
+      "commit": "cc80debd57df80809021553fe933409482db4782",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting every wire in a composition root as its own warning"
+    },
+    {
+      "commit": "7bc42c111853e05fb18b63e3fc07759185a46bdc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read conformances through a typealias in Blocking I/O On Main Actor"
+    },
+    {
+      "commit": "020ecc61e94070498f9b707737166572add74f4d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Lift the closure call-site vocabulary out of the census rule"
+    },
+    {
+      "commit": "1ed0d67b5346cc6f41d8b6baa7b94f7233dc79a0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: count Shape and Representable conformances as views"
+    },
+    {
+      "commit": "4160d3f08ef0ea64f31f38565c7cb5fad96a7a58",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop asking for a protocol around a generic type"
+    },
+    {
+      "commit": "8f5e49288f7f84cdc697cc683f5f2a15da06124d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Gate a property that forwards a closure the view was handed"
+    },
+    {
+      "commit": "98ece2de49c65acf929c8e13ef5b3a16538d33af",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report a view property only when extracting it would narrow its inputs"
+    },
+    {
+      "commit": "6a4ae159b41fdd0f1ad779cb33ad90e9e955f20c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Prose about a directive is not a directive"
+    },
+    {
+      "commit": "e55b27d79e9b3db4950229cb437ef36ce95b8512",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop judging a protocol this run cannot see the consumers of"
+    },
+    {
+      "commit": "f1cde1bd23e36a3d5fb6019d271ad32f937fb0dd",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Wide Reach-Through: the Law of Demeter measured by width"
+    },
+    {
+      "commit": "659d54db4db797dcb4554da474c9dbeb961101ed",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Name the members that re-present, and refuse the rest"
+    },
+    {
+      "commit": "ae3325a45e633344739e31e71534bfaf81995df8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Layer Dependency: let a layer name the layers it may use"
+    },
+    {
+      "commit": "811ebcbceb85cacbc33dbb79f5e01c3b6e7e8635",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Keep each package-purity surface in a Withholdable"
+    },
+    {
+      "commit": "1d87491ccf2924818575a8c15ad6c3d8fb96c16e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Make the duplicate-state rules report; drop Unrelated Duplicate"
+    },
+    {
+      "commit": "05b19debc6f73773d9e6394ae93dc14b272d060f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reach through a member that only re-presents the value"
+    },
+    {
+      "commit": "399e2628316090d6c255ddd108ab1427f88eca60",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Separate variable declarations from other statements with a blank line"
+    },
+    {
+      "commit": "761bedc197887895602e493d4c499e3d054ed24d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: an index into a variadic parameter picks an argument"
+    },
+    {
+      "commit": "18d19d08b42fba6dcc0b824568f2af61b5c851b5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Require a forwarding key to name something specific"
+    },
+    {
+      "commit": "72e9b284de36dd428317558c9ea83e8ac9ae38b3",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Let a graph node answer for its own manifest"
+    },
+    {
+      "commit": "ddebfe349f695b282dec59fb3cca5ca9411e00d6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read the roster out of a run of sibling actions"
+    },
+    {
+      "commit": "c54fd8b3f2f48c99f2ff645f5fe11bfc78cbd0ea",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report a `??` fallback onto a nondeterministic source as a fabrication"
+    },
+    {
+      "commit": "bd7f06b2fec88ee5568e579d4b5c50b91f598f88",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt four shapes whose advice has no reachable end state"
+    },
+    {
+      "commit": "c2180ab0b27235fc4262b9c3b44b22528cc23a20",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt the program entry point and helpers handed their own owner"
+    },
+    {
+      "commit": "535834b7bdea8b0b1440606450ef0242e8889c83",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Treat a typealias standing for protocols as an abstraction in Concrete Type Usage"
+    },
+    {
+      "commit": "f8b54d9eee49d47cc701e57d24d28768dfd82f3c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop asking for a conformance the compiler already synthesised"
+    },
+    {
+      "commit": "4c886dcea5280b0f9afb20c07844f5418f8bab8f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Widen private helpers whose laws now have a generator"
+    },
+    {
+      "commit": "33d6589d2467b0a1c5129c3a857a9e7a741e0ab9",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add the Unused Protocol Requirement rule (opt-in)"
+    },
+    {
+      "commit": "3af09d26e8f4b0a34adec273566dd3ddded85115",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report unlabelled images as Missing Accessibility Label"
+    },
+    {
+      "commit": "690a65395955bf9147fa7af398cc59b6d8b64b9e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Declare what the nine purity-reading visitors read"
+    },
+    {
+      "commit": "6f4544477f3cb9c8a94cc17dc4fc7c3c31a7bca4",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Count what the catch pattern binds, and see through (self)"
+    },
+    {
+      "commit": "dbe77cbec949dc91e7905fcb68fc546621deb137",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: report toolbar().item(0) and itemGroup(0)"
+    },
+    {
+      "commit": "1bab5e7c526d962af9bc45921e758e41a6ab1bc1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Count conformances through a typealias in Single Implementation Protocol"
+    },
+    {
+      "commit": "da5f1c9bd4e0f66a75e339d8191c5d4fb9a6b7ef",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read the base of a callee chain instead of discarding it"
+    },
+    {
+      "commit": "0a788392ca8799fd02698984e4bf291773fc8e9c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Require a hardcoded secret to have a value that could be one"
+    },
+    {
+      "commit": "5ce242fc603dd7f442821d23716770199c3a3a7a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Foundation's URL API is a value pipeline, not an object graph"
+    },
+    {
+      "commit": "752c8fcc77ccd49e5bb59fb7122d4ae5bea891d4",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Agree on path names and exempt replaceable closure seams"
+    },
+    {
+      "commit": "fc0bdfb74850f70fc8609a057a2da5e2569cf6c0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Subsumed Condition: an || or && operand another operand implies can never change the result"
+    },
+    {
+      "commit": "1d30f25c256fa0ecae4cb32d71b0493cf196296e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt any type named inside its own declaration from Concrete Type Usage"
+    },
+    {
+      "commit": "cca18d749e21e0f4707f2a8f6fdbcf4376ebf6fe",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Delete the second copy of the secret keyword list"
+    },
+    {
+      "commit": "c4d05258b859a66773aeb18affdc2c95d8c0c8f5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: read more SwiftUI and Charts content as SwiftUI's"
+    },
+    {
+      "commit": "170946a0b106504401d7280164a6128746f2a5ec",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Rewrap the Discarded Try Result visitor's doc comment"
+    },
+    {
+      "commit": "02c816e59123fe2928e01223ade2127c5e240a22",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting a view property that supplies a dialog's buttons"
+    },
+    {
+      "commit": "0c593604dd0259fe68c5a2009c42ce46be02eac2",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: an index of 0 on a custom view picks a view"
+    },
+    {
+      "commit": "5df751cb1867a3104c581269eca99e824426f538",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting an SPI the author declared as one"
+    },
+    {
+      "commit": "17beb4d65dcb079c3387e8abc98bcd311e414ccc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Lift the file-local type walk out of DirectInstantiation"
+    },
+    {
+      "commit": "9b2a9dd9029f00d145959f65310ea4f71816a45c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Extract the Demeter chain filter so a second rule can share it"
+    },
+    {
+      "commit": "aa0798b71eacc538efee2c9af131784d297bf153",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add trailing commas to multi-line collection literals"
+    },
+    {
+      "commit": "acde34e3fccf1c93e9d4780c242a0e0e1f31d328",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop calling a value written back a fabrication"
+    },
+    {
+      "commit": "9895f8be9d907509574a0e8be6035cefb5281270",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Widen the decomposition gate to toolbar containers"
+    },
+    {
+      "commit": "ce4803dc7b67e07b717941bb18b27206a6fd8331",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Recognise a discarded try as the assertion it is"
+    },
+    {
+      "commit": "60f0f93af0d4297078f5028b59ee54681216b80b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read a manifest's products and path dependencies, not only its targets"
+    },
+    {
+      "commit": "2b0615d8e8468cf736ac695ca0eba4ecbc466203",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Remove dead code the analyzer found and fixable inline disables"
+    },
+    {
+      "commit": "ae74738829d8b98e03abb0aeadd5bdb5b62b0246",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "ForEach Without ID: know Identifiable members declared in other files"
+    },
+    {
+      "commit": "8ea65819b201892f72134b4cba28d5868bfd11b7",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt types the runtime constructs \u2014 ParsableCommand and friends"
+    },
+    {
+      "commit": "2408b4e5d9b81b8245d2d29f64cf3c3d028bc4c6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Replace wide tuples with named structs and shorten parameter lists"
+    },
+    {
+      "commit": "06cb1fdfdfd7cdcf9e8c81a616f98b524570dd7d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Discarded Try Result: read Swift.Void and (Void) as Void"
+    },
+    {
+      "commit": "3012d6b1c357e0023c19abd8919f280d376b39e1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Record why the two Demeter rules disagree about callee chains"
+    },
+    {
+      "commit": "589ca9d194ce85462b1fc8906dbbeb40c4ccf794",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Give every cross-file aggregation walk a stated order"
+    },
+    {
+      "commit": "2d212d137221521a69cac75f94cc194539f00acb",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Recognise the C spelling of the temporary directory in the scratch gate"
+    },
+    {
+      "commit": "16120d309dfc26346fedcc70ece267a6b0d39555",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "A tuple of Equatable values is something a test can assert on"
+    },
+    {
+      "commit": "98de2b8919c8b07b49ae9f952ee0c91f4246fa6e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "An @Observable model a view owns is view state, not a dependency"
+    },
+    {
+      "commit": "3775835438cff556573193c90d5cc00c9eb80ef6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report only a type's members in Concrete Type Usage"
+    },
+    {
+      "commit": "1c3ffc6980f15e48fb00a31c2ac3a02e4bb1554f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop asking for a protocol around a closure"
+    },
+    {
+      "commit": "7a6a66904a81ab2db9af41f10980fb92c2666584",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Name every wrapper spelling, instead of whichever the hash offered"
+    },
+    {
+      "commit": "3d583ac7f5f96a15bb09e65b91173bbd5606f2f0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Name the comparator in the pure-closure suggestion"
+    },
+    {
+      "commit": "320e77fde89b6777451bd90cc105f0079955161a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting a module's own underscored members, and see more generated headers"
+    },
+    {
+      "commit": "a422a0064c5680e6dd550a85345789c49c790a85",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reporting an Identifiable type's id, and say when injection is worth it"
+    },
+    {
+      "commit": "3dfe7815901ff9e69052d311d37636ccbddad5e1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Skip a generic parameter in scope in Concrete Type Usage"
+    },
+    {
+      "commit": "ff477b58154017f7a52991d9d4d9179b9415a195",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report a declared sibling-target dependency nothing imports"
+    },
+    {
+      "commit": "3aebf663a70f5929ae34515c29a3874b7318e37f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Walk up for an enclosing await only for a call Global Actor Mismatch would report"
+    },
+    {
+      "commit": "9c10ff7f4e5101bec401a479f949074c0bb9f67f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add Impure Closure Inventory \u2014 the complement the tool kept discarding"
+    },
+    {
+      "commit": "b5bf20a34c28e43241dae6fbc98ffe96ad4b4c12",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Follow a computed `id` to the stored UUID it returns"
+    },
+    {
+      "commit": "99dbeb4f61b685b8f96aa4a2f74632b7fa7f90d8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Unsafe URL: read a + chain through a cast"
+    },
+    {
+      "commit": "020fb9b3483fc4bbcb7d71ba981271dceaa74588",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Drop the unused Foundation import from every pattern registrar"
+    },
+    {
+      "commit": "c1ea42fc18cf2e9f3d91bebe78d3fdaad1609762",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Resolve StateVariableVisitor lines through the tree's own line table"
+    },
+    {
+      "commit": "42d9f6318ff8a935d7ebdd5b54efca8609b6b0a5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report undeclared imports of modules from local path packages"
+    },
+    {
+      "commit": "620e95d2326856986fa0ddec15ffba9b56d7ad5d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Move to swift-syntax 603"
+    },
+    {
+      "commit": "b5b341c45df053b8c88d5169b6d08dc4b83b7e11",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: count navigationBarItems() on a container as a level"
+    },
+    {
+      "commit": "f50af8fa07066a42145c5ae44aac544960f76e87",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report unused products of local path packages"
+    },
+    {
+      "commit": "5a44ae5ba5b8ef00753fea1465af9cd2e85a3eb8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Rename the catalog's contains(_:), which was silencing 49 closure candidates"
+    },
+    {
+      "commit": "702ea46507a8ae31e77eef6d62c57598ce4bb0ec",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Shorten long functions by naming their tables and helpers"
+    },
+    {
+      "commit": "9c1ec8c5728a9ae2543f09f12f28eaa038120369",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Credit conformances and uses through a typealias in Unused Protocol Abstraction"
+    },
+    {
+      "commit": "848e553559744e89c173c5decf855b77ad7b53e0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Split oversized rule and visitor files along their seams"
+    },
+    {
+      "commit": "ac15318ff8f3dc14e51184588c5ca08c412c36f8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Decline a view property whose type is split across files"
+    },
+    {
+      "commit": "bc15648ac38ce0915e6acd4cadd8fb1bb34ac6dc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: Self(\u2026) in a declared view's body is not an app view"
+    },
+    {
+      "commit": "c5088b0a4a7dac4a93e3ed770e9a9c903ab05b4e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Let a nearer nested type shadow a generic parameter in Concrete Type Usage"
+    },
+    {
+      "commit": "d8f3a53e55d971a02d445fe9553fdad9994d96fa",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Widen private helpers to internal so tests can reach them"
+    },
+    {
+      "commit": "f62ec65dce64c7654387d1371eedc1e9918b2923",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop telling composition roots they block a property test"
+    },
+    {
+      "commit": "f2d97e83339744a394e4d9297c6247e077aa12ee",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Build the package purity once per run and bind it around every phase"
+    },
+    {
+      "commit": "140df9b01a4398b031fde0b2629fe5d149208a07",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Suppress the fifth accessibility checker, with the reason beside it"
+    },
+    {
+      "commit": "436913aaf0fac4d1be149ad53c8a452293b51dc9",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Exempt an app's stored properties and body from Direct Instantiation"
+    },
+    {
+      "commit": "1b76052945dbfe87a3b2e6f581f9f6564cd51e12",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Report each dependency cycle at one end, chosen by the code"
+    },
+    {
+      "commit": "d56a380809ff8eb9767c711ec0f0bfd020eb815b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Declare the severity each rule actually reports"
+    },
+    {
+      "commit": "1475b5d56a55d1f6de99b421683e727165c63c2c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Remove unused imports"
+    },
+    {
+      "commit": "b0b31265af9782a596993b0269d3b51e4b0382ff",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: an index into a sheet's content picks a view"
+    },
+    {
+      "commit": "244ba90a4886ef54024d5516707147d38e979d43",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read conformances through a typealias in the protocol-shape rules"
+    },
+    {
+      "commit": "a401160e522c57e82e4e6cd8acf81dafc990828a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Shorten the Observable Environment hook rule's case name"
+    },
+    {
+      "commit": "86f60197aaefb747916aebe2bed713ad53f8ca6e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "ForEach Without ID: ask the property catalog after a static-member guess"
+    },
+    {
+      "commit": "937d4052fbda6b97d322e95274d660d104a202ad",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Positional View Lookup: inspect() in a declared view's extension is test-owned"
+    },
+    {
+      "commit": "1e37696d99194fd718d58268406914811f02513e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Require the callee to name a type before calling it an instantiation"
+    },
+    {
+      "commit": "a42c117c9007ec538bcc0de810d5dfdfa2e668c1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Record why registerAll is allowed to disagree with PatternCategory"
+    },
+    {
+      "commit": "a0a7699166577bf13b467785ab8ad768670c973c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Refuse combining callees and step through conversions in the CR arm"
+    }
+  ],
+  "config": "SwiftProjectLintRules.swiftstats.yml",
+  "configSHA256": "beebf507220a7575a45eb736a58384e9b3bf6aaa19efeacb01db986bae929f48",
+  "fixDefinition": "A fix corrects wrong behaviour, output, build or findings. BOTH of these count as fixes: (a) a commit correcting tool output text that was false (\"Stop claiming the kit verifies\u2026\"); (b) a commit mixing a refactor with a fix. Excluded: new rules/features, refactors, performance work, measurement, docs-only text, lint cleanups.",
+  "instructions": "Label every commit \"fix\" or \"not-fix\" under fixDefinition, from its whole message and diff (git show <commit> in the repository), and use note for anything doubtful. The order is shuffled and nothing here says whether the patterns count a commit; don't run them before labelling. The commits with secondLabeller true are listed again in SwiftProjectLintRules.holdout-second.json for a second person, who labels them there; don't read that sheet's labels while labelling this one. The patterns were frozen when this sheet was drawn: configSHA256 is the config file's, and the tests fail if the file changes, since a changed pattern needs a fresh holdout.",
+  "labelledBefore": 30,
+  "packagePath": "Packages/SwiftProjectLintRules",
+  "repo": "SwiftProjectLintRules",
+  "secondSheet": "SwiftProjectLintRules.holdout-second.json",
+  "seed": "SwiftProjectLintRules fix holdout 2026-12-08",
+  "strata": [
+    {
+      "listed": 83,
+      "name": "counted",
+      "offset": 0,
+      "rule": "every window commit not in SwiftProjectLintRules.json that the config counts as a fix",
+      "size": 83,
+      "step": 1
+    },
+    {
+      "listed": 84,
+      "name": "uncounted",
+      "offset": 0,
+      "rule": "every window commit not in SwiftProjectLintRules.json that the config doesn't count, in window order: the step-th of them from the one at index offset",
+      "size": 84,
+      "step": 1
+    }
+  ],
+  "windowCommits": 197,
+  "windowStart": "2026-08-20T16:36:38Z"
+}

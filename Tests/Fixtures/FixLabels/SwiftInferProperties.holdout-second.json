@@ -1,0 +1,133 @@
+{
+  "commit": "79908525089012c1492cbcc392c88994f14f198a",
+  "commits": [
+    {
+      "commit": "5fde657bd51c985adf7229bf4f86b4e6f13e7bf3",
+      "label": null,
+      "note": "",
+      "subject": "Census the throwing-codec shape, and find the corpus cannot answer it"
+    },
+    {
+      "commit": "70eb013e02799083f0b889a613b04be7fe24eaed",
+      "label": null,
+      "note": "",
+      "subject": "Stop reading a word inside quotes as a free name in guard-domain"
+    },
+    {
+      "commit": "cf546720258b4df12284a76466763e46030bf61e",
+      "label": null,
+      "note": "",
+      "subject": "Use swift-syntax's own assertMacroExpansion again"
+    },
+    {
+      "commit": "f26e6aa468717ec5b8dd31ad10eb37f94306a5ef",
+      "label": null,
+      "note": "",
+      "subject": "Clear the SwiftLint --strict backlog, 25 violations in a week of commits (#427)"
+    },
+    {
+      "commit": "00815f23b35102a893baa90f0558233e00775d2f",
+      "label": null,
+      "note": "",
+      "subject": "Try sorted, and record why it declines: the comparator, not the schema"
+    },
+    {
+      "commit": "0a00de9f579c03986c7cecea22573127e28ba3c2",
+      "label": null,
+      "note": "",
+      "subject": "Re-pin five tests that were pinning an uncompilable expression"
+    },
+    {
+      "commit": "0dcb1be7821604d3cf3815a7dccbf8750dbe4f41",
+      "label": null,
+      "note": "",
+      "subject": "Emit a strict-weak-ordering test that delegates to the kit"
+    },
+    {
+      "commit": "85d519e5dfd994d51f6b3a9a1a6bf4f7974756c0",
+      "label": null,
+      "note": "",
+      "subject": "Measure the laws lost to a carrier read from a missing parameter"
+    },
+    {
+      "commit": "6b5013b481e8df5a3b8f44f9d8f2b39d73793fe1",
+      "label": null,
+      "note": "",
+      "subject": "Measure the refuting direction: does the toolchain need to run in a loop?"
+    },
+    {
+      "commit": "1eb89a7e5dbf53b7e616672b71200726f13fa5b4",
+      "label": null,
+      "note": "",
+      "subject": "Isolate a stub's call when the target's default isolation says to"
+    },
+    {
+      "commit": "ae733d908feef43f2b7ecda5532ce550b3ef5acd",
+      "label": null,
+      "note": "",
+      "subject": "Count an underscored identifier as a free name in guard-domain"
+    },
+    {
+      "commit": "07c7069640e74689b62bb9af18fe47e7034563c2",
+      "label": null,
+      "note": "",
+      "subject": "Do not hold a receiver whose generator was not derived"
+    },
+    {
+      "commit": "c199185f98675a6ccf773a8851d286f17e80508e",
+      "label": null,
+      "note": "",
+      "subject": "Measure item 34, and close 31-34 with it"
+    },
+    {
+      "commit": "56c92b3653da647c86ddd97a981263c4d8e34be0",
+      "label": null,
+      "note": "",
+      "subject": "Do not propose a law on a declaration that cannot be called"
+    },
+    {
+      "commit": "8476fe45fa5a65efd0c24436a64490038dd2ceb5",
+      "label": null,
+      "note": "",
+      "subject": "Name every blocking keyword in a restricted stub's edit line"
+    },
+    {
+      "commit": "62f10aa8d2e385af9936cce6ca686f1cda7043d3",
+      "label": null,
+      "note": "",
+      "subject": "Rebase #684's arms onto main and record why (amendment A4)"
+    },
+    {
+      "commit": "1ba189b9ea700775eb24d58473a75190cb2f7be2",
+      "label": null,
+      "note": "",
+      "subject": "Write a scaffold for state-machine suggestions"
+    },
+    {
+      "commit": "be8a05e81abf2bf5f30457789804c64d8437897f",
+      "label": null,
+      "note": "",
+      "subject": "Build the role-postcondition template, with both measured exclusions as gates"
+    },
+    {
+      "commit": "ec48caa9917eeb88db2daa4683a2a2668b28b93e",
+      "label": null,
+      "note": "",
+      "subject": "Bump SEI to 9d0bf6d, jointly with SwiftProjectLint"
+    },
+    {
+      "commit": "08ab607e08c52e4b3b511ab74af5a68f0632d23d",
+      "label": null,
+      "note": "",
+      "subject": "Carry the full signature in every suggestion identity"
+    }
+  ],
+  "config": "SwiftInferProperties.swiftstats.yml",
+  "configSHA256": "f541c003b269804f6516ad048cc9b0c374ec57117bbe835b73f1b34bed4f1463",
+  "firstSheet": "SwiftInferProperties.holdout.json",
+  "fixDefinition": "A fix corrects wrong behaviour, output, build or findings. BOTH of these count as fixes: (a) a commit correcting tool output text that was false (\"Stop claiming the kit verifies\u2026\"); (b) a commit mixing a refactor with a fix. Excluded: new rules/features, refactors, performance work, measurement, docs-only text, lint cleanups.",
+  "instructions": "Label every commit \"fix\" or \"not-fix\" under fixDefinition, from its whole message and diff (git show <commit> in the repository), and use note for anything doubtful. The order is shuffled and nothing here says whether the patterns count a commit; don't run them before labelling. These commits are also in SwiftInferProperties.holdout.json, which the owner labels: label them here without reading that sheet's labels, so the two measure how far labellers agree. The patterns were frozen when this sheet was drawn: configSHA256 is the config file's, and the tests fail if the file changes, since a changed pattern needs a fresh holdout.",
+  "packagePath": "",
+  "repo": "SwiftInferProperties",
+  "seed": "SwiftInferProperties fix holdout 2026-12-08"
+}

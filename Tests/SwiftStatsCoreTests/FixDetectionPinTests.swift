@@ -13,8 +13,10 @@
 //  spent design set: a pin says what the patterns do on it, not how well
 //  they find fixes elsewhere. A pin moves when the regex engine, the
 //  classifier, a config file or a fixture changes. No minimum recall or
-//  precision is asserted until a holdout nobody looked at is labelled
-//  (PRD §7.13, §13).
+//  precision is asserted until the owner labels the holdout drawn under the
+//  patterns (`<name>.holdout.json`; PRD §7.13, §13). Its commits aren't
+//  unseen: the patterns' authors read many of their messages, so only
+//  commits after the window would be out of sample.
 //
 
 import Foundation
@@ -135,7 +137,7 @@ struct FixDetectionPinTests {
     /// the classifier places every one in a module, so a commit with more
     /// than `bulk_files` is a sweep: the fixture's count stands in for the
     /// scan's count of files a target compiles.
-    private static func facts(
+    static func facts(
         of window: LabelFixtureTests.LabelWindow,
         options: HistoryOptions,
         windowStart: Int

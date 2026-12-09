@@ -4,8 +4,17 @@
 #
 # PROVISIONAL. Every number behind these patterns is in-sample: the 30 labels
 # were read while the patterns were written, so they are spent as a design
-# set, and a holdout nobody has looked at is still to be labelled. Until it
-# is, treat the estimates below as the design sample's, not a measurement.
+# set. Until the holdout drawn under this file,
+# SwiftInferProperties.holdout.json, is labelled, treat the estimates below
+# as the design sample's, not a measurement. That holdout is unlabelled
+# by the owner, not unseen: the patterns' authors read many of its commits'
+# messages while writing them, so its labels check their reading. Only
+# commits after the window are out of sample.
+#
+# The holdout records this file's SHA-256, so any edit, a comment included,
+# fails the tests until a fresh holdout is drawn; once the holdout is
+# labelled, Scripts/fix-holdout.py redraws only after its sheets are moved
+# aside.
 #
 # Use: from a scratch clone of the repository,
 #   swiftstats scan --config <SwiftStats>/Tests/Fixtures/FixLabels/SwiftInferProperties.swiftstats.yml \

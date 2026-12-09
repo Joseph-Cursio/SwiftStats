@@ -1,0 +1,133 @@
+{
+  "commit": "6477efac57a74b02c1af0a305458602318621e2b",
+  "commits": [
+    {
+      "commit": "dfd439922b43f460562bf7b22806587d685af175",
+      "label": null,
+      "note": "",
+      "subject": "Make Protocol Naming Suffix opt-in"
+    },
+    {
+      "commit": "1e0c3d54fdaa0a9975f8abc68ffd54df71f7079c",
+      "label": null,
+      "note": "",
+      "subject": "Implement the sentence this rule has been stating: a view nobody inspects needs no hook"
+    },
+    {
+      "commit": "aabbe50a0df224e527cd51f7e89cb6a0603612fe",
+      "label": null,
+      "note": "",
+      "subject": "Read every-position loops through skipFound, parentheses and body filters"
+    },
+    {
+      "commit": "c346e321e7ffbf733a114c530ef40ef3b825ab24",
+      "label": null,
+      "note": "",
+      "subject": "Unsafe URL: read interpolation and concatenation off the syntax tree"
+    },
+    {
+      "commit": "062ebee3764ec55d7abc80b6b7a8882d9e1fb57d",
+      "label": null,
+      "note": "",
+      "subject": "Narrow Test Missing Require to the tests that can trap"
+    },
+    {
+      "commit": "9a433ccb14385028ba5ee55d00422d6ece24348e",
+      "label": null,
+      "note": "",
+      "subject": "Read only integer arithmetic as certainly an Int for a finder helper"
+    },
+    {
+      "commit": "e861ae19b7c68bab16b1c9549f68b1088f5e6346",
+      "label": null,
+      "note": "",
+      "subject": "Count a project's own mutating methods as a gate update"
+    },
+    {
+      "commit": "c8ba30847af748a9b3415197d062c06662733e48",
+      "label": null,
+      "note": "",
+      "subject": "Stop claiming a tiling where the rule declines to claim a partition"
+    },
+    {
+      "commit": "9453e46b87300f971609787d2637e0d7f05dbc5f",
+      "label": null,
+      "note": "",
+      "subject": "Report ViewHosting ordering only where the view can actually trap"
+    },
+    {
+      "commit": "cf772018663858deab2c6a4cc27180d29b600dcd",
+      "label": null,
+      "note": "",
+      "subject": "A key path or another value's member is not a reference"
+    },
+    {
+      "commit": "c561b6c194487b7ddf9b62afc860e6aff5662605",
+      "label": null,
+      "note": "",
+      "subject": "Shorten long type names, un-nest types, and document public API"
+    },
+    {
+      "commit": "ad9de6b7449063dfc23d8020627c66c139d4ba9b",
+      "label": null,
+      "note": "",
+      "subject": "Discarded Try Result: read through if and switch expression branches"
+    },
+    {
+      "commit": "7d56eb377b8918b882c3c2d3cb9ed6fa0114f5ea",
+      "label": null,
+      "note": "",
+      "subject": "Report a computed nondeterministic property as a fresh read per access"
+    },
+    {
+      "commit": "65f4d4976dcb0ea87e7cbb613ed6ba7c4557bb17",
+      "label": null,
+      "note": "",
+      "subject": "Extract the protocol type-position classifier from Unused Protocol Abstraction"
+    },
+    {
+      "commit": "492e11b5277efa30f4caf0f50cc01b982fc9edb7",
+      "label": null,
+      "note": "",
+      "subject": "Split Extractable Total Kernel's advice on whether a path is involved"
+    },
+    {
+      "commit": "117773f702702090beddc8398f8b79f18f814f58",
+      "label": null,
+      "note": "",
+      "subject": "Share the test-double vocabulary between the two seam rules"
+    },
+    {
+      "commit": "47cfe66c99029c89c790ee1bfb60c1415755a193",
+      "label": null,
+      "note": "",
+      "subject": "Condition 4: the effect has to have somewhere to be observed from"
+    },
+    {
+      "commit": "64ed68a76ae7cc294ff642725afa196c08a42623",
+      "label": null,
+      "note": "",
+      "subject": "Read a node's manifest fields through the node"
+    },
+    {
+      "commit": "6f9d904583136b1edb74e96359c8e03992248939",
+      "label": null,
+      "note": "",
+      "subject": "Unsafe URL: read only the parts of the argument that become the URL"
+    },
+    {
+      "commit": "39753c9ca5e1529394f516abeaeb97432c58e3ec",
+      "label": null,
+      "note": "",
+      "subject": "Report a view property only when the extracted child can actually be skipped"
+    }
+  ],
+  "config": "SwiftProjectLintRules.swiftstats.yml",
+  "configSHA256": "beebf507220a7575a45eb736a58384e9b3bf6aaa19efeacb01db986bae929f48",
+  "firstSheet": "SwiftProjectLintRules.holdout.json",
+  "fixDefinition": "A fix corrects wrong behaviour, output, build or findings. BOTH of these count as fixes: (a) a commit correcting tool output text that was false (\"Stop claiming the kit verifies\u2026\"); (b) a commit mixing a refactor with a fix. Excluded: new rules/features, refactors, performance work, measurement, docs-only text, lint cleanups.",
+  "instructions": "Label every commit \"fix\" or \"not-fix\" under fixDefinition, from its whole message and diff (git show <commit> in the repository), and use note for anything doubtful. The order is shuffled and nothing here says whether the patterns count a commit; don't run them before labelling. These commits are also in SwiftProjectLintRules.holdout.json, which the owner labels: label them here without reading that sheet's labels, so the two measure how far labellers agree. The patterns were frozen when this sheet was drawn: configSHA256 is the config file's, and the tests fail if the file changes, since a changed pattern needs a fresh holdout.",
+  "packagePath": "Packages/SwiftProjectLintRules",
+  "repo": "SwiftProjectLintRules",
+  "seed": "SwiftProjectLintRules fix holdout 2026-12-08"
+}
