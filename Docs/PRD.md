@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.19 (2026-12-08). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.20 (2026-12-08). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6 and M7 are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md` and `Docs/m7-results.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1058,6 +1058,12 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.20 (2026-12-08, the signals under each repository's fix patterns, and option comparison by bytes)
+
+- **Comparability, §6.6:** a collector's build identity, version and options compare by their UTF-8 bytes, and so does the check that both sides are one snapshot. `String ==` is canonical equivalence, so two pattern lists spelled in different normal forms, which match different text, compared as the same options. Stored snapshots are unchanged; only `diff` and `trend` decide differently, and only for such spellings.
+- **SwiftMutator's settings, §7.9:** `--since` compares the base's recorded options, and `--resume` the pending run's `arguments`, by their UTF-8 bytes too, so a `--skip` pattern respelled in another normal form, which skips other tests, refuses the merge or the resume.
+- **The signals, observed (§8, `Docs/m3-results.md`):** both labelled repositories were rescanned with and without their `<name>.swiftstats.yml`. hotspot's list is identical. bug-prone grows from 69 to 249 members on the rules package and from 116 to 356 on SwiftInferProperties, safe to leave shrinks, and unstable fixes appear (61 and 17). bug-prone doesn't repeat hotspot: 42% and 26% of its members are hotspot members, with rank correlations of 0.23 and 0.04. This closes the bug-prone/hotspot check v0.2.19 left open.
 
 ### v0.2.19 (2026-12-08, each labelled repository's fix patterns, and fixes found by commit body)
 
