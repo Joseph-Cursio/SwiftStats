@@ -37,7 +37,7 @@ The table shows 9 of the 29 weekly points. `trend` prints all 29.
 - **`swiftstats trend <metric>`**: a roll-up number over the clean snapshots of HEAD's first-parent line, with breaks where the numbers stop being comparable.
 - **`swiftstats backfill`**: past first-parent commits, either every Nth or one per ISO week, exported like `diff`'s and scanned without history. Tools are left out unless `--with-tools` is given.
 - **Store migration v2**: the `historyRun` and `familyHistory` tables.
-- **`Scripts/label-sample.py`** writes the label fixtures, and keeps any labels already filled in when it is run again.
+- **`Scripts/label-sample.py`** writes the label fixtures, and keeps any labels already filled in when it is run again. Since v0.2.19 it refuses, before writing anything (hotspot labels included), when `FixLabels/<name>.json` holds labels and its recorded history options differ from the scan's. Files written before v0.2.19 always differ, since they join each pattern list with ` | `; move such a file aside to resample.
 
 ## History on the labelled repositories
 
