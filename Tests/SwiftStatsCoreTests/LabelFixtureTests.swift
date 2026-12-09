@@ -5,7 +5,8 @@ import Testing
 /// M3's hand labels (PRD §11 M3 done-when 1, §13): the top 20 hotspots of
 /// two repositories, judged worth attention or not, and a sample of each
 /// repository's commits, judged fixes or not. `Scripts/label-sample.py`
-/// writes the files with empty labels.
+/// writes the files with empty labels, and `Scripts/fix-window.py` lists
+/// each fix sample's whole window (`LabelFixtureTests+Window.swift`).
 @Suite("Label fixtures")
 struct LabelFixtureTests {
     /// One labelled hotspot.
@@ -96,9 +97,7 @@ struct LabelFixtureTests {
     )
     func recompute(_ name: String) throws {
         let labels: HotspotLabels = try Self.load("HotspotLabels", name)
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let folder = labels.repo == "SwiftProjectLintRules" ? "SwiftProjectLint" : labels.repo
-        let repository = home.appendingPathComponent("xcode_projects").appendingPathComponent(folder)
+        let repository = Self.repository(of: labels.repo)
         guard GitReader.output(["cat-file", "-e", labels.commit], in: repository) != nil else {
             return
         }
