@@ -5,6 +5,21 @@
 //  Classifies commits for history (PRD §7.13): sweeps, ignored commits, fixes,
 //  reverts and the tests each commit changed.
 //
+//  A commit is a fix when its subject matches `history.fix_patterns` or its
+//  body matches `history.fix_body_patterns`, unless its subject matches
+//  `history.fix_exclude_patterns` or its body matches
+//  `history.fix_body_exclude_patterns`, and it isn't a sweep. Each list is
+//  matched against its own text only: the subject patterns never read the
+//  body. The body is the message after the subject as git gives it (`%b`):
+//  trailers such as `Co-Authored-By:` included, usually ending in a line
+//  break, and empty when the message is only a subject. An empty body is
+//  matched like any text, so a body pattern that matches empty text (`\A`,
+//  `.*`) matches every commit, and a body fix pattern like that makes
+//  every commit that isn't excluded or a sweep a fix. Body patterns
+//  compile with `.anchorsMatchLines`, so `^` and `$` match at the start and
+//  end of each of its lines (`\A` and `\z` still anchor the whole body).
+//  All patterns are case-insensitive.
+//
 
 import Foundation
 
@@ -13,10 +28,19 @@ struct CommitClassifier {
     /// The shortest abbreviated commit hash `.git-blame-ignore-revs` may list.
     private static let minimumHashLength = 7
 
-    /// Compiled fix patterns.
+    /// How subject patterns compile.
+    private static let subjectOptions: NSRegularExpression.Options = [.caseInsensitive]
+    /// How body patterns compile: `^` and `$` match at each line.
+    private static let bodyOptions: NSRegularExpression.Options = [.caseInsensitive, .anchorsMatchLines]
+
+    /// Compiled subject fix patterns.
     private let fixPatterns: [NSRegularExpression]
-    /// Compiled fix-exclusion patterns.
+    /// Compiled subject fix-exclusion patterns.
     private let excludePatterns: [NSRegularExpression]
+    /// Compiled body fix patterns.
+    private let bodyPatterns: [NSRegularExpression]
+    /// Compiled body fix-exclusion patterns.
+    private let bodyExcludePatterns: [NSRegularExpression]
     /// Ignored commits, lowercased, full or abbreviated.
     private let ignored: [String]
     /// The sweep threshold.
@@ -29,8 +53,10 @@ struct CommitClassifier {
     /// A classifier for `options`, with `ignored` commits from
     /// `.git-blame-ignore-revs` added to the configured ones.
     init(options: HistoryOptions, ignored: [String], windowStart: Int, modules: ModuleMap) {
-        fixPatterns = Self.compile(options.fixPatterns)
-        excludePatterns = Self.compile(options.fixExcludePatterns)
+        fixPatterns = Self.compile(options.fixPatterns, Self.subjectOptions)
+        excludePatterns = Self.compile(options.fixExcludePatterns, Self.subjectOptions)
+        bodyPatterns = Self.compile(options.fixBodyPatterns, Self.bodyOptions)
+        bodyExcludePatterns = Self.compile(options.fixBodyExcludePatterns, Self.bodyOptions)
         self.ignored = (options.ignoreRevs + ignored).map { hash in hash.lowercased() }
         bulkFiles = options.bulkFiles
         self.windowStart = windowStart
@@ -46,11 +72,14 @@ struct CommitClassifier {
         }
     }
 
-    /// The case-insensitive regular expressions among `patterns`; one that
-    /// doesn't compile is left out.
-    private static func compile(_ patterns: [String]) -> [NSRegularExpression] {
+    /// The regular expressions among `patterns`, compiled with `options`;
+    /// one that doesn't compile is left out.
+    private static func compile(
+        _ patterns: [String],
+        _ options: NSRegularExpression.Options
+    ) -> [NSRegularExpression] {
         patterns.compactMap { pattern in
-            try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+            try? NSRegularExpression(pattern: pattern, options: options)
         }
     }
 
@@ -87,8 +116,10 @@ struct CommitClassifier {
             inWindow: commit.time >= windowStart,
             files: files,
             sweepReason: sweepReason,
-            matchesFix: Self.matches(fixPatterns, commit.subject),
+            subjectMatchesFix: Self.matches(fixPatterns, commit.subject),
+            bodyMatchesFix: Self.matches(bodyPatterns, commit.body),
             excludedSubject: Self.matches(excludePatterns, commit.subject),
+            excludedBody: Self.matches(bodyExcludePatterns, commit.body),
             isRevertCommit: commit.subject.hasPrefix("Revert ") || commit.subject.hasPrefix("Revert\"")
                 || commit.body.contains("This reverts commit"),
             testNames: testNames

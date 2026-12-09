@@ -138,6 +138,8 @@ struct HistoryTests {
         let excluded = history.fixCommits.filter { $0.excluded != nil }.map { "\($0.subject): \($0.excluded ?? "")" }
         #expect(excluded.sorted() == ["Fix everything at once: sweep", "Fix the SwiftLint warnings: excluded-subject"])
         #expect(history.revertCommits.count == 1)
+        // The revert's subject matches a fix exclusion, but it still counts as a revert.
+        #expect(history.revertCommits.map(\.excluded) == [nil])
         // Two fixes, 6 and 4 days before the analysed commit, with a 90-day half-life.
         let expected = pow(0.5, 6.0 / 90) + pow(0.5, 4.0 / 90)
         #expect(abs((area.fixScore ?? 0) - expected) < 0.0001)

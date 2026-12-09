@@ -53,11 +53,12 @@ public struct HistoryOptions: Hashable, Sendable {
     public let fixExcludePatterns: [String]
     /// Case-insensitive regular expressions matched against a commit's
     /// body: a commit whose body matches one is a fix too, unless it is
-    /// excluded. None by default.
+    /// excluded. `^` and `$` match at each of the body's lines. None by
+    /// default.
     public let fixBodyPatterns: [String]
     /// Case-insensitive regular expressions matched against a commit's
-    /// body: a commit whose body matches one is never a fix. None by
-    /// default.
+    /// body: a commit whose body matches one is never a fix. `^` and `$`
+    /// match at each of the body's lines. None by default.
     public let fixBodyExcludePatterns: [String]
     /// A fix within this many days after another fix to the same function
     /// is a repeated fix.

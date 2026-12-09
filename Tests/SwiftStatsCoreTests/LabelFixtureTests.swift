@@ -50,7 +50,7 @@ struct LabelFixtureTests {
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures")
 
     /// The decoded fixture `name` in `folder`.
-    private static func load<Value: Decodable>(_ folder: String, _ name: String) throws -> Value {
+    static func load<Value: Decodable>(_ folder: String, _ name: String) throws -> Value {
         let url = fixtures.appendingPathComponent(folder).appendingPathComponent("\(name).json")
         return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
     }
