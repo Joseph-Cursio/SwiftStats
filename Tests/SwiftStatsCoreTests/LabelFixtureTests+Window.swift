@@ -2,7 +2,7 @@
 //  LabelFixtureTests+Window.swift
 //  SwiftStatsCoreTests
 //
-//  The fix labels' windows (decision D8, 2026-12-08): every commit in each
+//  The fix labels' windows (PRD §7.13, 2026-12-08): every commit in each
 //  labelled repository's label window, with its time, subject, body and
 //  Swift file count, as `Scripts/fix-window.py` lists it, so fix patterns
 //  can be measured on the whole window without git.
