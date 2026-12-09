@@ -225,4 +225,50 @@ struct SnapshotDiffTests {
         #expect(outcomes.map(\.outcome) == [.notComparable, .compared, .notCollected, .notComparable])
         #expect(outcomes[2].reason == "skipped in the older snapshot: not found")
     }
+
+    @Test("a collector whose options, version or identity differ only in normal form doesn't compare")
+    func normalFormDiffers() {
+        let composed = "^caf\u{E9}\\b"
+        let decomposed = "^cafe\u{301}\\b"
+        let named = { (name: String, version: String?, identity: String, options: [String]) in
+            CollectorRunInfo(
+                name: name,
+                state: .ran,
+                reason: nil,
+                version: version,
+                identity: identity,
+                identityLabel: nil,
+                options: options,
+                durationMilliseconds: 0
+            )
+        }
+        let run = { (version: String?, identity: String, options: [String]) in
+            named("history", version, identity, options)
+        }
+        let info = { (history: CollectorRunInfo) in
+            SnapshotInfo(
+                package: "P",
+                git: .outsideGit,
+                date: "d",
+                toolchain: SnapshotHarness.toolchain,
+                collectors: [named("swiftstats", "1", "inputs:a", []), history]
+            )
+        }
+        let history = { (older: CollectorRunInfo, newer: CollectorRunInfo, sameSnapshot: Bool) in
+            Comparability.compare(info(older), info(newer), sameSnapshot: sameSnapshot).first { $0.name == "history" }
+        }
+        let reason = { (older: CollectorRunInfo, newer: CollectorRunInfo) in
+            history(older, newer, false)?.reason
+        }
+
+        #expect(composed == decomposed)
+        #expect(history(run("1", "git:x", [composed]), run("1", "git:x", [composed]), false)?.outcome == .compared)
+        #expect(reason(run("1", "git:x", [composed]), run("1", "git:x", [decomposed])) == "different options")
+        #expect(reason(run(composed, "git:x", []), run(decomposed, "git:x", [])) == "different versions")
+        #expect(reason(run(nil, "git:x", []), run("1", "git:x", [])) == "different versions")
+        #expect(reason(run("1", composed, []), run("1", decomposed, [])) == "different builds")
+        // Told both sides are one snapshot, infos that differ only in
+        // normal form are still two builds.
+        #expect(history(run("1", composed, []), run("1", decomposed, []), true)?.reason == "different builds")
+    }
 }

@@ -9,8 +9,13 @@
 //  identities are known and equal (§6.2). Within one stored snapshot, a
 //  run is the same build as itself, so it compares even when its identity
 //  is unknown; the caller says when both sides are one snapshot, from
-//  their ids in one store.
+//  their ids in one store. Identities, versions and options compare by
+//  their UTF-8 bytes, since Swift's `==` on strings is canonical
+//  equivalence: two pattern lists spelled with different normal forms
+//  match different text, so they are different options.
 //
+
+import Foundation
 
 /// Decides each collector's comparability.
 enum Comparability {
@@ -51,7 +56,7 @@ enum Comparability {
         let oldRuns = Dictionary(old.collectors.map { ($0.name, $0) }) { first, _ in first }
         let newRuns = Dictionary(new.collectors.map { ($0.name, $0) }) { first, _ in first }
         let names = Set(oldRuns.keys).union(newRuns.keys).sorted()
-        let oneRun = sameSnapshot && old == new
+        let oneRun = sameSnapshot && sameEncoding(old, new)
         let ownOutcome = outcome(oldRuns[SwiftStatsCollector.name], newRuns[SwiftStatsCollector.name], oneRun: oneRun)
         // One collector's outcome, given SwiftStats' own.
         func compared(_ name: String) -> (outcome: ComparisonOutcome, reason: String?) {
@@ -89,16 +94,41 @@ enum Comparability {
         guard let oldIdentity = old.identity, let newIdentity = new.identity else {
             return (.notComparable, "a build identity is unknown")
         }
-        if oldIdentity != newIdentity {
+        if sameBytes(oldIdentity, newIdentity) == false {
             return (.notComparable, "different builds")
         }
-        if old.version != new.version {
+        if sameBytes(old.version, new.version) == false {
             return (.notComparable, "different versions")
         }
-        if old.options != new.options {
+        if old.options.elementsEqual(new.options, by: sameBytes) == false {
             return (.notComparable, "different options")
         }
         return (.compared, nil)
+    }
+
+    /// Whether two snapshots' infos encode to the same bytes, since `==`
+    /// on their strings is canonical equivalence; false when either
+    /// can't be encoded.
+    private static func sameEncoding(_ old: SnapshotInfo, _ new: SnapshotInfo) -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let oldBytes = try? encoder.encode(old), let newBytes = try? encoder.encode(new) else {
+            return false
+        }
+        return oldBytes == newBytes
+    }
+
+    /// Whether two texts are spelled with the same UTF-8 bytes; nil
+    /// equals only nil.
+    private static func sameBytes(_ lhs: String?, _ rhs: String?) -> Bool {
+        switch (lhs, rhs) {
+        case let (left?, right?):
+            left.utf8.elementsEqual(right.utf8)
+        case (nil, nil):
+            true
+        default:
+            false
+        }
     }
 
     /// Why `run` gave nothing on `side`, or nil when it ran.
