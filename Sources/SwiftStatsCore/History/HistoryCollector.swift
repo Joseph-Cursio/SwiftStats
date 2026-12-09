@@ -87,9 +87,9 @@ enum HistoryCollector {
             commits: log.entries.count,
             windowCommits: facts.filter { $0.files > 0 && $0.inWindow }.count,
             commitLog: log.entries,
-            fixCommits: notes(commits, facts, events) { $0.matchesFix },
-            revertCommits: notes(commits, facts, events) { $0.isRevertCommit },
-            sweepCommits: notes(commits, facts, events) { $0.isSweep },
+            fixCommits: notes(commits, facts, events, reason: \.exclusion) { $0.matchesFix },
+            revertCommits: notes(commits, facts, events, reason: \.sweepReason) { $0.isRevertCommit },
+            sweepCommits: notes(commits, facts, events, reason: \.sweepReason) { $0.isSweep },
             families: measures.families(),
             coupling: measures.coupling(minimumSupport: input.options.couplingMinSupport),
             warnings: (shallowWarnings(top: top) + chain.warnings).sorted()
@@ -236,11 +236,15 @@ enum HistoryCollector {
     }
 
     /// Notes on the window's commits that `include` picks, among those that
-    /// changed the package's Swift files.
+    /// changed the package's Swift files, each with `reason` as why it
+    /// doesn't count: fix notes give the fix exclusions too, while revert
+    /// and sweep notes give only the sweep reason, since fix exclusions
+    /// never stop a revert counting.
     private static func notes(
         _ commits: [HistoryCommit],
         _ facts: [CommitFacts],
         _ events: [[HistoryEvent]],
+        reason: KeyPath<CommitFacts, String?>,
         include: (CommitFacts) -> Bool
     ) -> [HistoryCommitNote] {
         commits.indices.filter { facts[$0].files > 0 && facts[$0].inWindow && include(facts[$0]) }.map { index in
@@ -250,7 +254,7 @@ enum HistoryCollector {
                 subject: commits[index].subject,
                 files: facts[index].files,
                 families: events[index].filter { $0.changed && $0.new != nil }.count,
-                excluded: facts[index].exclusion
+                excluded: facts[index][keyPath: reason]
             )
         }
     }

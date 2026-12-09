@@ -16,7 +16,14 @@ The package must already be scanned with history into STORE, for example:
     swiftstats scan <package> --store STORE -o scan.json
     Scripts/label-sample.py <name> <repo> <package-path> STORE scan.json
 
-Existing labels in the output files are kept for items still listed.
+Existing labels in the output files are kept for items still listed. The
+script refuses, before writing anything, when FixLabels/<name>.json holds
+labels and its historyOptions differ from the scan's: re-sampling would
+rewrite which commits matched and draw another unmatched sample, so the
+labels would no longer measure the design they were drawn under. A file
+written before v0.2.19 records each pattern list joined with ` | `, which a
+newer scan never does, so it is always refused. Move a labelled file aside
+(it is the record of that sample) to draw a new one.
 """
 
 import json
@@ -41,6 +48,22 @@ def existing_labels(path, key):
         document = json.load(handle)
     items = document.get("items") or document.get("commits") or []
     return {key(item): (item.get("label"), item.get("note", "")) for item in items}
+
+
+def refuse_relabelling(path, options):
+    """Exit when the fix labels at `path` hold labels recorded under other
+    history options than `options`."""
+    if not os.path.exists(path):
+        return
+    with open(path) as handle:
+        document = json.load(handle)
+    labelled = any(item.get("label") is not None for item in document.get("commits") or [])
+    if labelled and document.get("historyOptions") != options:
+        recorded = "\n  ".join(document.get("historyOptions") or [])
+        scanned = "\n  ".join(options)
+        sys.exit(f"{os.path.relpath(path, ROOT)} is labelled under other history options than the scan's, "
+                 f"so re-sampling would redraw the sample its labels judge; move it aside first.\n"
+                 f"Its options:\n  {recorded}\nThe scan's:\n  {scanned}")
 
 
 def write(path, document):
@@ -112,6 +135,8 @@ def main():
         scan = json.load(handle)
     if not scan.get("history"):
         sys.exit("the scan has no history; scan without --no-history")
+    options = next(c["options"] for c in scan["collectors"] if c["name"] == "history")
+    refuse_relabelling(os.path.join(ROOT, "Tests", "Fixtures", "FixLabels", f"{name}.json"), options)
     hotspots(name, repo, package_path, store, scan)
     fixes(name, repo, package_path, scan)
 

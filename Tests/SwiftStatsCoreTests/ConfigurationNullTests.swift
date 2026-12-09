@@ -31,6 +31,8 @@ struct ConfigurationNullTests {
                 "history: {fix_patterns: ~, fix_exclude_patterns: ~, ignore_revs: ~, coupling: {min_support: ~}}\n",
                 ""
             ),
+            ("history:\n  fix_body_patterns: ~\n  fix_body_exclude_patterns: !!seq\n", ""),
+            ("history: {fix_body_patterns: null, fix_patterns: [a]}\n", "history: {fix_patterns: [a]}\n"),
             ("history: {coupling: ~}\nsignals: ~\ncollectors: ~\n", ""),
             ("signals:\n  hotspot: {threshold: ~}\n  bug-prone: ~\n  weak-tests: {coverage: ~, mutants: null}\n", ""),
             (

@@ -1,0 +1,741 @@
+{
+  "commit": "79908525089012c1492cbcc392c88994f14f198a",
+  "commits": [
+    {
+      "commit": "5fde657bd51c985adf7229bf4f86b4e6f13e7bf3",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Census the throwing-codec shape, and find the corpus cannot answer it"
+    },
+    {
+      "commit": "70eb013e02799083f0b889a613b04be7fe24eaed",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Stop reading a word inside quotes as a free name in guard-domain"
+    },
+    {
+      "commit": "cf546720258b4df12284a76466763e46030bf61e",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Use swift-syntax's own assertMacroExpansion again"
+    },
+    {
+      "commit": "f26e6aa468717ec5b8dd31ad10eb37f94306a5ef",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Clear the SwiftLint --strict backlog, 25 violations in a week of commits (#427)"
+    },
+    {
+      "commit": "00815f23b35102a893baa90f0558233e00775d2f",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Try sorted, and record why it declines: the comparator, not the schema"
+    },
+    {
+      "commit": "0a00de9f579c03986c7cecea22573127e28ba3c2",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Re-pin five tests that were pinning an uncompilable expression"
+    },
+    {
+      "commit": "0dcb1be7821604d3cf3815a7dccbf8750dbe4f41",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Emit a strict-weak-ordering test that delegates to the kit"
+    },
+    {
+      "commit": "85d519e5dfd994d51f6b3a9a1a6bf4f7974756c0",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Measure the laws lost to a carrier read from a missing parameter"
+    },
+    {
+      "commit": "6b5013b481e8df5a3b8f44f9d8f2b39d73793fe1",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Measure the refuting direction: does the toolchain need to run in a loop?"
+    },
+    {
+      "commit": "1eb89a7e5dbf53b7e616672b71200726f13fa5b4",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Isolate a stub's call when the target's default isolation says to"
+    },
+    {
+      "commit": "ae733d908feef43f2b7ecda5532ce550b3ef5acd",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Count an underscored identifier as a free name in guard-domain"
+    },
+    {
+      "commit": "07c7069640e74689b62bb9af18fe47e7034563c2",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Do not hold a receiver whose generator was not derived"
+    },
+    {
+      "commit": "c199185f98675a6ccf773a8851d286f17e80508e",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Measure item 34, and close 31-34 with it"
+    },
+    {
+      "commit": "56c92b3653da647c86ddd97a981263c4d8e34be0",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Do not propose a law on a declaration that cannot be called"
+    },
+    {
+      "commit": "8476fe45fa5a65efd0c24436a64490038dd2ceb5",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Name every blocking keyword in a restricted stub's edit line"
+    },
+    {
+      "commit": "62f10aa8d2e385af9936cce6ca686f1cda7043d3",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Rebase #684's arms onto main and record why (amendment A4)"
+    },
+    {
+      "commit": "1ba189b9ea700775eb24d58473a75190cb2f7be2",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Write a scaffold for state-machine suggestions"
+    },
+    {
+      "commit": "be8a05e81abf2bf5f30457789804c64d8437897f",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Build the role-postcondition template, with both measured exclusions as gates"
+    },
+    {
+      "commit": "ec48caa9917eeb88db2daa4683a2a2668b28b93e",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Bump SEI to 9d0bf6d, jointly with SwiftProjectLint"
+    },
+    {
+      "commit": "08ab607e08c52e4b3b511ab74af5a68f0632d23d",
+      "label": null,
+      "note": "",
+      "secondLabeller": true,
+      "subject": "Carry the full signature in every suggestion identity"
+    },
+    {
+      "commit": "4b1a505cd7e163b0e448853cafb7d96d5e683ff5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Keep counting a test-target member in a mined initial state"
+    },
+    {
+      "commit": "fabc57a94c5272b76a85dbbdfffac1e8cd7f08a7",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Bump to 1.153.0"
+    },
+    {
+      "commit": "761a22cfb4dcfd87815d8e7b037f5798e6e7fb76",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read a determinism result's tuple shape and throws as the compiler does"
+    },
+    {
+      "commit": "ba0f41e2d7e61f39343a4f3631b8d940aa93b990",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reject `_modify` and every other mutating accessor, open item 50"
+    },
+    {
+      "commit": "9e04f4137fa8d28fe76dd1da7fdaf3789a7061f0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Import a shimmed type's module by its Swift module name"
+    },
+    {
+      "commit": "90ca38198708bca29ff2793dba4400b1836d01d0",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Say what nameSegment does not sanitise"
+    },
+    {
+      "commit": "20e134c1eb2fd32772b44b17632ef2f25da1cbf7",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Freeze the refutation taxonomy before taking the census"
+    },
+    {
+      "commit": "60a881bbec1723c4e45540b25fc9001fabba0d15",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop calling the structural-round-trip scaffold a conjecture"
+    },
+    {
+      "commit": "10fa640989b28cefcb1f45a85dca8b66eee1e217",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Derive the corpus count where it is printed; date it where it was measured"
+    },
+    {
+      "commit": "3cf7f2a116609a6a158946257cad4d49e9da9249",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Run the analyzer rules and fix what they found"
+    },
+    {
+      "commit": "0a0e811f3ce4fde57ceeed23d13e5597de773be7",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Say in input-totality's caveats that a hang is a violation too"
+    },
+    {
+      "commit": "5b59ecd909761a70b6c8cf196b0c09e052b6c3bc",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Veto dual-style suggestions the kit now checks"
+    },
+    {
+      "commit": "a047c2b078c5a34962715fd6c0369c21ca04094f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Spell the docstring reference oracle the way accept spells the call, and decline what cannot compile"
+    },
+    {
+      "commit": "0716b84aaec36bf2eb07ed270efe12efd9364ae6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Carry a delegating initializer's inherited precondition through the index"
+    },
+    {
+      "commit": "47b51a7fbc81e1d5efc1aba8b63615bddcb407f8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Never harvest a construction of a type the test file declares itself"
+    },
+    {
+      "commit": "36da3bd0582b6546884e19149f488f5e7ef1437e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Build a class receiver the way the package's own tests build it"
+    },
+    {
+      "commit": "3e587259e75ab9789685b9669515dc10aa1e88a1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Lift the suggestion ordering the two merges and the engine shared"
+    },
+    {
+      "commit": "137147732c6f7f820041759c9b49aaac933b5cde",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reach every nested package from a root target at the root itself"
+    },
+    {
+      "commit": "8c9fbc3a867b7a9c2d825eba02dc5993f7323de5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Write totality stubs for instance methods and multi-argument functions"
+    },
+    {
+      "commit": "89860f93a0610f262e949e34b0291537ea0c54e5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop claiming the kit verifies the paired-mutation laws"
+    },
+    {
+      "commit": "ae0468c6982763f44912d31c6a925c367569d019",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Measure whether refactoring toward purity would put more code in reach"
+    },
+    {
+      "commit": "70b1df2cb8419f28e4add77e48296602816117c8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Write involution, role-postcondition and equivalence-relation stubs"
+    },
+    {
+      "commit": "b51344107efadc299f3abc4886d724fe7894971e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Ask GeneratorResolver why it declined, instead of guessing"
+    },
+    {
+      "commit": "709bf09486bd2bb6b1cafd0fb30d6681786b3815",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Owed is not the same as informative: let a parser's docstring through"
+    },
+    {
+      "commit": "c5c93ef0a8492ba73653bfc1ad978970fab4845d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Six identical comparators collapse to one, now that they agree"
+    },
+    {
+      "commit": "59347fe8dea50cbc457941514be1b9ffab14ba05",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Pin the getter path, the tree reuse, and the A/B's dropped roots"
+    },
+    {
+      "commit": "17bdc01c58613861a2fed8b2c51f3f11edb89108",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Qualify a parameter spelled as its declaring type's bare name"
+    },
+    {
+      "commit": "ad4ca5d077aa0ca68d660cb1108cb29ec4662691",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Drop idempotence where involution names the same declaration"
+    },
+    {
+      "commit": "7297ed82a0097277dd191b5aa128be5833b0659a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Label the determinism tautology TAUTOLOGY in the stub header"
+    },
+    {
+      "commit": "d2fe17c5c6f028676505328730e1a72523e37e3f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Carry each parameter's internal name, and split Evidence out of Suggestion"
+    },
+    {
+      "commit": "d013cae5903e3e362e0bffabb9fda0d893e44030",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Rank a construction the test wrote above one a substitution recovered"
+    },
+    {
+      "commit": "45b88af2290a2c0de0e5ea2ca282ff8b56c19768",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop the result gate withdrawing determinism stubs that compile"
+    },
+    {
+      "commit": "3659dde0f5addba0753d733042de98b7787c8b1e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Run SwiftProjectLint's nested-package closure, line for line"
+    },
+    {
+      "commit": "0228e19fe71750334b6c3f1b5489dced50f4a5fd",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Carry the access caveat into the file that cannot compile without it"
+    },
+    {
+      "commit": "5f1b3c035c63fdd7565475d5105794abdff3bccb",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Bump SEI to 97bb56a, jointly with SwiftProjectLint"
+    },
+    {
+      "commit": "fed813dca1ec354842364080441ce0c52ab599e8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Bump to 1.156.0"
+    },
+    {
+      "commit": "a280b7b70c1e7ed8863f67db6ab1b571c0f7c573",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Document the public declarations that had no doc comment"
+    },
+    {
+      "commit": "73c2b97dd4e3d748b35532f4806c5cbcd58bca87",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Carry what a template matched onto the Suggestion"
+    },
+    {
+      "commit": "304a78303da231b090ac075df123b043cda41585",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Never write a stub over another suggestion's file"
+    },
+    {
+      "commit": "69ff00372eab822af6453422367e6532e6b3316c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Ask what an unrecognised callee costs, and get two answers"
+    },
+    {
+      "commit": "b9c7fbee15bc5fc253c7d822793b6c72284c5f29",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Size the S3 candidate shapes before building one"
+    },
+    {
+      "commit": "c27dc70c8644bdad986e7d857ab070e914c5d17e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Measure the lift caveat's reach before building it"
+    },
+    {
+      "commit": "18f8eb2e4d11a9430dd807eac2636cb9caaa5b5b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Propose two range laws: an empty range selects nothing; a result stays in its documented range"
+    },
+    {
+      "commit": "cfae55309a5cc3c856b253adc2a22c7f73bb03de",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "File #668's six XML well-formedness defects upstream, tracked in #700"
+    },
+    {
+      "commit": "3d008a278352d8f9ac170446883b7617bd4d081c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Add the regex-acceptor precision harness and its controls (#666)"
+    },
+    {
+      "commit": "a790851d2620321f6b938902ed7ad55b3846efab",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop refuting purity on TCA's type names where TCA is absent"
+    },
+    {
+      "commit": "d81b3ef117dbfb5d51aaf8adf1a3e35ae2579b9f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Wrap the one resolver arm that never carried argument labels"
+    },
+    {
+      "commit": "a729f7e43f07d704247a0e28e7b6cc6f5a36061b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Use the hostile generator for totality, and only for totality"
+    },
+    {
+      "commit": "8da2278995e70d2d982d5cef6729880d9cd3a0f5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Match contract cues as words, and add the family the list was missing"
+    },
+    {
+      "commit": "8b2fe47aaa92d670b58c750f87d9078d02f5c030",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Move stub file naming into its own file"
+    },
+    {
+      "commit": "1a64684a6ac95556457d390eda13bdb0857e073d",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Write comparator stubs on accept"
+    },
+    {
+      "commit": "3ea0246a8b17ff7828c9d42d00abb5060c346dee",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Count a Package.swift as a manifest only by its tools-version line"
+    },
+    {
+      "commit": "a45ea19c458a1de79d1ab573f2dbd32c3e4cd851",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Qualify the reference oracle's nested names, name its tests as identifiers, and decline five more shapes that cannot compile"
+    },
+    {
+      "commit": "648f4bd7e6e7e718ba7086045a2533ad87399982",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Build the #673 census harness and freeze its universe"
+    },
+    {
+      "commit": "3c2e0efdb1feb167a0f39d606611c693c2f0f144",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Pin SwiftPropertyLaws 4.9.3"
+    },
+    {
+      "commit": "b6b7d86a8c7e8e07b8528144bdd11fdb4a06726f",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Re-take #665's reach check on #684's generators: DECISION W"
+    },
+    {
+      "commit": "b2edb999aec03d3ecb562a3753815c45b19b17a6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Emit determinism through CalleeReference, drawing the receiver first"
+    },
+    {
+      "commit": "a24c34d051517afdeec83d1f3e1cf0b1c4fe6032",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Run #671 step 1: C1 and C2 kill all three dedupe mutants; idempotence none"
+    },
+    {
+      "commit": "cda6a3c40d341c2f087fc41660639a6bd92467b6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop reading key-path and member names as test-locals"
+    },
+    {
+      "commit": "23221b51f7ed0630ceea90417ba2563be1f7b8eb",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Harvest a subject's own string literals"
+    },
+    {
+      "commit": "71dc998f062c75c0b5e198bafb1991ba321bcf41",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Write determinism stubs as qualified calls with a drawn receiver"
+    },
+    {
+      "commit": "76aa5167376db99ea93af5763b38a3a7bf285b79",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Take the shared cases file's 29th isManifest case"
+    },
+    {
+      "commit": "e344cb4b332c1771c30dd3bfc2830e00156dec1c",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reach a package through a version-specific manifest or a target path"
+    },
+    {
+      "commit": "4ef1b93e569f03278cd5b896e8f2c51a9a1bf40b",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reach an actor's instance method with await"
+    },
+    {
+      "commit": "812e080b371e8a724447158d870d8a1262c3490a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Measure the uniquifier template over the census universe and on real code (#692)"
+    },
+    {
+      "commit": "b3e13f95ab7624559214e46200a4f0d93e835b2e",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Give SourceLocation a description instead of building `file:line` at 42 call sites"
+    },
+    {
+      "commit": "0a0a4e29b8498bb4f8af068501f6cd2a8074bfce",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop the collapse note calling different laws corroboration"
+    },
+    {
+      "commit": "3776222a959523ef42dc2d07018248adb97fcdc8",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Read PBTSeed and PBTSeedManifest from their own files"
+    },
+    {
+      "commit": "f04071cfc3f9894a4d0c611e6028d14bc2341b71",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Measure what widening access would buy: 897 rows, 87% of them noise"
+    },
+    {
+      "commit": "48617ed9c8ed571533f286869fd830146cbb174a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Move plans/ back under docs/, keeping the Codex index and the guard it needed"
+    },
+    {
+      "commit": "1911108e9574ef65b4ad7893ff55f8f38d312a52",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Reproduce #691's upstream uniquifier defects as tests with patches"
+    },
+    {
+      "commit": "54602b50fe3d6428ea9ae5ff6caafd42facf23a4",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Say so when the sibling carries no nested-package closure to compare"
+    },
+    {
+      "commit": "42dc52743dd2e8474fd363e5f2d86d709d833d52",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Chase the cross-type round-trip population, and report that it dissolved"
+    },
+    {
+      "commit": "5dd4e88fcee7ce6be2f92e793781364885bef22a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Apply the precondition helper hop where the scan assembles TypeDecls"
+    },
+    {
+      "commit": "18b8a055908e524371748494192dac37403aa76a",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Measure what the construction table moves, on the same trees"
+    },
+    {
+      "commit": "ab5c9c14727c55971e322d22886b50bb33ad0ba6",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Stop discovering protocol requirements as reducers"
+    },
+    {
+      "commit": "b5c5717ffeb63280d6e0edba4ca28159bfbc9695",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Bump to 1.150.0"
+    },
+    {
+      "commit": "f046eb8cafc528515a71a6eaf5225fc4013d3506",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Hand the resolver to the templates that never got it"
+    },
+    {
+      "commit": "2f155b4602b2acb113f1ead47b5404365e153fc1",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Compose collection generators from a project type's derived one"
+    },
+    {
+      "commit": "b528fb07948d088c3dcb90fd1fc16f9d1d7d78e5",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Take kit 4.6.2, closing the typealias half of the generator gap"
+    },
+    {
+      "commit": "ad1b3e6264feb5217a179ea72a920492de014203",
+      "label": null,
+      "note": "",
+      "secondLabeller": false,
+      "subject": "Plan the determinism call in one place, and decline the stubs that never compiled"
+    }
+  ],
+  "config": "SwiftInferProperties.swiftstats.yml",
+  "configSHA256": "f541c003b269804f6516ad048cc9b0c374ec57117bbe835b73f1b34bed4f1463",
+  "fixDefinition": "A fix corrects wrong behaviour, output, build or findings. BOTH of these count as fixes: (a) a commit correcting tool output text that was false (\"Stop claiming the kit verifies\u2026\"); (b) a commit mixing a refactor with a fix. Excluded: new rules/features, refactors, performance work, measurement, docs-only text, lint cleanups.",
+  "instructions": "Label every commit \"fix\" or \"not-fix\" under fixDefinition, from its whole message and diff (git show <commit> in the repository), and use note for anything doubtful. The order is shuffled and nothing here says whether the patterns count a commit; don't run them before labelling. The commits with secondLabeller true are listed again in SwiftInferProperties.holdout-second.json for a second person, who labels them there; don't read that sheet's labels while labelling this one. The patterns were frozen when this sheet was drawn: configSHA256 is the config file's, and the tests fail if the file changes, since a changed pattern needs a fresh holdout.",
+  "labelledBefore": 30,
+  "packagePath": "",
+  "repo": "SwiftInferProperties",
+  "secondSheet": "SwiftInferProperties.holdout-second.json",
+  "seed": "SwiftInferProperties fix holdout 2026-12-08",
+  "strata": [
+    {
+      "listed": 25,
+      "name": "counted",
+      "offset": 0,
+      "rule": "every window commit not in SwiftInferProperties.json that the config counts as a fix",
+      "size": 25,
+      "step": 1
+    },
+    {
+      "listed": 76,
+      "name": "uncounted",
+      "offset": 3,
+      "rule": "every window commit not in SwiftInferProperties.json that the config doesn't count, in window order: the step-th of them from the one at index offset",
+      "size": 381,
+      "step": 5
+    }
+  ],
+  "windowCommits": 436,
+  "windowStart": "2026-08-16T07:36:29Z"
+}

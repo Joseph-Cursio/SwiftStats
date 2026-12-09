@@ -33,12 +33,22 @@ struct SignalTests {
         return repository
     }
 
+    /// `history`'s four pattern lists, by their `.swiftstats.yml` keys.
+    private static func patternLists(of history: HistoryOptions) -> [String: [String]] {
+        [
+            "fix_patterns": history.fixPatterns, "fix_exclude_patterns": history.fixExcludePatterns,
+            "fix_body_patterns": history.fixBodyPatterns, "fix_body_exclude_patterns": history.fixBodyExcludePatterns
+        ]
+    }
+
     @Test("history and signals keys are parsed and checked")
     func configuration() throws {
         let text = """
             history:
               window: 30d
               fix_patterns: ["^stop\\\\b"]
+              fix_body_patterns: ["^fixes: ", "\\\\bcrash"]
+              fix_body_exclude_patterns: ["^co-authored-by:"]
               repeat_window: 7d
               bulk_files: 12
               ignore_revs: [abcdef1234]
@@ -53,6 +63,8 @@ struct SignalTests {
         #expect(configuration.history.windowDays == 30)
         #expect(configuration.history.fixPatterns == ["^stop\\b"])
         #expect(configuration.history.fixExcludePatterns == HistoryOptions.defaultFixExcludePatterns)
+        #expect(configuration.history.fixBodyPatterns == ["^fixes: ", "\\bcrash"])
+        #expect(configuration.history.fixBodyExcludePatterns == ["^co-authored-by:"])
         #expect(configuration.history.repeatWindowDays == 7)
         #expect(configuration.history.bulkFiles == 12)
         #expect(configuration.history.ignoreRevs == ["abcdef1234"])
@@ -63,11 +75,51 @@ struct SignalTests {
             "history:\n  window: 90\n", "history:\n  windw: 90d\n", "history:\n  fix_patterns: [\"(\"]\n",
             "history:\n  coupling:\n    min_support: 1\n", "history:\n  ignore_revs: [zz]\n", "history: 3\n",
             "signals:\n  safe-to-leave:\n    threshold: 5\n", "signals:\n  hotspot:\n    threshold: 0\n",
-            "signals:\n  hotspot:\n    cut: 5\n", "history:\n  ignore_revs: [abc123]\n"
+            "signals:\n  hotspot:\n    cut: 5\n", "history:\n  ignore_revs: [abc123]\n",
+            "history:\n  fix_body_patterns: [\"(\"]\n", "history:\n  fix_body_exclude_patterns: [\"[a\"]\n",
+            "history:\n  fix_body_patterns: fixes\n", "history:\n  fix_body_exclude_patterns: {a: b}\n"
         ] {
             #expect(throws: ScanError.self, "\(invalid)") {
                 try SwiftStatsConfiguration.parse(invalid, path: "c.yml")
             }
+        }
+    }
+
+    /// The body pattern keys are read as the subject ones are (PRD
+    /// §10.1): a list of case-insensitive regular expressions, kept as
+    /// written; a configured list replaces the default, and the body
+    /// lists' default is empty.
+    @Test(
+        "each pattern list reads as written, and an invalid regex or a non-list is refused naming its key",
+        arguments: ["fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns"]
+    )
+    func patternLists(key: String) throws {
+        let text = "history:\n  \(key): ['(?-i)A', 'b|c', 'caf\u{E9}']\n"
+        let lists = try Self.patternLists(of: SwiftStatsConfiguration.parse(text, path: "c.yml").history)
+        #expect(lists[key] == ["(?-i)A", "b|c", "caf\u{E9}"])
+        let standard = HistoryOptions.standard
+        let defaults = [
+            "fix_patterns": standard.fixPatterns, "fix_exclude_patterns": standard.fixExcludePatterns,
+            "fix_body_patterns": [], "fix_body_exclude_patterns": []
+        ]
+        for (other, list) in lists where other != key {
+            #expect(list == defaults[other], "\(other)")
+        }
+        // An explicit `[]` replaces the default list. The body keys' default
+        // is already `[]`, so for them this shows only that `[]` is accepted:
+        // there an empty list and a missing key read the same.
+        let empty = try SwiftStatsConfiguration.parse("history:\n  \(key): []\n", path: "c.yml").history
+        #expect(Self.patternLists(of: empty)[key]?.isEmpty == true)
+        #expect(empty.recorded.contains("\(key): []"))
+        let invalid = ScanError.configurationInvalid("c.yml", "`history.\(key)` holds an invalid regular expression")
+        for value in ["['a', '(?<x']", "['']", "[[a]]"] {
+            #expect(throws: invalid, "\(value)") {
+                try SwiftStatsConfiguration.parse("history:\n  \(key): \(value)\n", path: "c.yml")
+            }
+        }
+        let notList = ScanError.configurationInvalid("c.yml", "`history.\(key)` must be a list of regular expressions")
+        #expect(throws: notList) {
+            try SwiftStatsConfiguration.parse("history:\n  \(key): fix\n", path: "c.yml")
         }
     }
 

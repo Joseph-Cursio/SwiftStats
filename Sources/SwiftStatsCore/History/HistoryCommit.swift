@@ -11,9 +11,12 @@ struct HistoryCommit: Hashable, Sendable {
     let hash: String
     /// Its committer time, in seconds since 1970.
     let time: Int
-    /// The first line of its message.
+    /// The first paragraph of its message, its lines joined by spaces
+    /// (git's `%s`).
     let subject: String
-    /// The rest of its message.
+    /// The rest of its message, as git gives it (`%b`): trailers included,
+    /// usually ending in a line break, and empty when the message is only
+    /// a subject.
     let body: String
     /// The files it changed in the package.
     let changes: [FileChange]

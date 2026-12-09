@@ -137,8 +137,8 @@ enum ConfigGen {
     static let listForms = 3
     /// The durations `history` takes.
     static let durationKeys = ["window", "repeat_window", "half_life"]
-    /// The pattern lists `history` takes.
-    static let patternKeys = ["fix_patterns", "fix_exclude_patterns"]
+    /// The pattern lists `history` takes: the subject's, then the body's.
+    static let patternKeys = ["fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns"]
 
     /// `store`.
     static let storeMember = Pick.element(of: storePaths).map { YAMLDraft.member("store", .text($0)) }

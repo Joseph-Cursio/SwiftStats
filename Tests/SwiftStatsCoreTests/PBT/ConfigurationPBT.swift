@@ -39,14 +39,20 @@ struct ConfigurationPBT {
     /// miss it about 1.6 * 10^-5 of the time, and 874 is the fewest under
     /// 10^-6. An anchored section and its alias came in 3.6%, flow style
     /// from the top in 3.6%, and a base-60 `workers` past `Int`, the input
-    /// on which Yams' reading trapped (B30), in 3.7%. Of the paths given
-    /// null, the rarest, `collectors`, came in 2,350 texts (1.18%: it is
-    /// dropped when drawn after a key inside it), so a run misses it
-    /// about 2.4 * 10^-5 of the time; every other path came in 2,741 or
-    /// more (`history`), and each key whose collector doesn't take it
+    /// on which Yams' reading trapped (B30), in 3.7%. The paths given null
+    /// were measured again when v0.2.19 added `history.fix_body_patterns`
+    /// and `history.fix_body_exclude_patterns` (36 paths, not 34), over
+    /// 200,000 texts from 200 other seeds, where the two rarest
+    /// antecedents above came in 3,338 and 3,478 (at least 1.58% at 99.9%
+    /// confidence, so the bound above holds). The rarest, `collectors`,
+    /// came in 2,351 texts (1.18%: it is dropped when drawn after a key
+    /// inside it), so a run misses it about 2.4 * 10^-5 of the time;
+    /// `history`, which now holds eleven such keys, in 2,383 (1.19%),
+    /// missed about 2.1 * 10^-5; every other path came in 2,905 or more
+    /// (`signals`), and each key whose collector doesn't take it
     /// (`collectors.swiftlint.arguments`, `collectors.index.path`,
-    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,735 or
-    /// more (1.87%), missed about 4 * 10^-8.
+    /// `collectors.build.path`, `collectors.jazzy.options`) in 3,593 or
+    /// more (1.80%), missed about 8 * 10^-8.
     static let anyRuns = 900
     /// What P11.1's tally counts for a valid configuration.
     static let validText = "a valid configuration"

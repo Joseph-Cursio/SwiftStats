@@ -45,25 +45,25 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a base-60 workers past Int": 50,
-            "a key that isn't plain text": 86,
-            "a section and its alias": 38,
-            "a valid configuration": 257,
-            "a valid configuration with a key given null": 180,
-            "a valid configuration with a quoted workers": 13,
-            "a valid configuration with a tagged key": 82,
-            "a valid configuration with a workers with a leading zero": 16,
-            "a valid configuration with arguments given no value": 66,
-            "a valid configuration with options given no value": 45,
-            "a value of another type": 76,
-            "a value spelled oddly": 202,
-            "an empty configuration after a document start": 77,
-            "an unknown or repeated key": 72,
-            "arguments that aren't --skip pairs": 78,
-            "flow style from the top": 43,
-            "lines ending in CRLF": 184,
-            "something before the first key": 263,
-            "text that isn't a configuration": 191
+            "a base-60 workers past Int": 41,
+            "a key that isn't plain text": 74,
+            "a section and its alias": 32,
+            "a valid configuration": 304,
+            "a valid configuration with a key given null": 205,
+            "a valid configuration with a quoted workers": 18,
+            "a valid configuration with a tagged key": 95,
+            "a valid configuration with a workers with a leading zero": 17,
+            "a valid configuration with arguments given no value": 97,
+            "a valid configuration with options given no value": 56,
+            "a value of another type": 79,
+            "a value spelled oddly": 217,
+            "an empty configuration after a document start": 99,
+            "an unknown or repeated key": 67,
+            "arguments that aren't --skip pairs": 70,
+            "flow style from the top": 25,
+            "lines ending in CRLF": 185,
+            "something before the first key": 274,
+            "text that isn't a configuration": 157
         ])
     }
 
@@ -81,10 +81,10 @@ struct ConfigGenTests {
         #expect(counts == [
             "a collector named twice": 37,
             "a key read as two types at the top": 18,
-            "a key read as two types, nested": 93,
+            "a key read as two types, nested": 89,
             "a key repeated after !!str, one key to YAML": 63,
             "a key repeated as written": 121,
-            "a key repeated in other quotes, read alike": 144,
+            "a key repeated in other quotes, read alike": 148,
             "a key repeated with a tag, read by its text": 71,
             "an unknown key among the collector names": 40,
             "an unknown key at the top": 112,
@@ -111,11 +111,11 @@ struct ConfigGenTests {
         }
 
         #expect(counts == [
-            "a quoted value": 675,
-            "a value in flow style": 162,
-            "far outside": 323,
-            "one step outside": 346,
-            "the edge": 331
+            "a quoted value": 670,
+            "a value in flow style": 159,
+            "far outside": 326,
+            "one step outside": 323,
+            "the edge": 351
         ])
     }
 

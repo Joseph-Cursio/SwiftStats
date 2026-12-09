@@ -29,6 +29,8 @@ extension ConfigurationPBT {
         history:
           window: 30d
           fix_patterns: ['\\bfix\\b']
+          fix_body_patterns: ['^fixes:']
+          fix_body_exclude_patterns: []
           repeat_window: 1d
           half_life: 106751991167300d
           bulk_files: 1
@@ -79,6 +81,8 @@ extension ConfigurationPBT {
         }
         let configuration = try SwiftStatsConfiguration.parse(Self.everySection, path: Self.file)
         #expect(configuration.collectors["swiftmutator"]?.workers == 16)
+        #expect(configuration.history.fixBodyPatterns == ["^fixes:"])
+        #expect(configuration.history.fixBodyExcludePatterns.isEmpty)
         #expect(configuration.unusedKeys == ["collectors.jazzy", "collectors.jazzy.options"])
     }
 

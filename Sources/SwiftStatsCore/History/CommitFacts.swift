@@ -4,7 +4,8 @@
 //
 //  What history needs to know about each commit besides its events: when
 //  it was made, whether it is in the window, whether it is a sweep, a fix
-//  or a revert, and which tests it changed.
+//  (its subject and body matched apart, against their own patterns) or a
+//  revert, and which tests it changed.
 //
 
 /// One commit's classification.
@@ -17,10 +18,14 @@ struct CommitFacts: Sendable {
     let files: Int
     /// Why it is a sweep (`sweep` or `ignored`); nil when it isn't.
     let sweepReason: String?
-    /// Whether its subject matches a fix pattern.
-    let matchesFix: Bool
-    /// Whether its subject matches a fix-exclusion pattern.
+    /// Whether its subject matches one of `history.fix_patterns`.
+    let subjectMatchesFix: Bool
+    /// Whether its body matches one of `history.fix_body_patterns`.
+    let bodyMatchesFix: Bool
+    /// Whether its subject matches one of `history.fix_exclude_patterns`.
     let excludedSubject: Bool
+    /// Whether its body matches one of `history.fix_body_exclude_patterns`.
+    let excludedBody: Bool
     /// Whether it is a revert.
     let isRevertCommit: Bool
     /// The test names of the test files it changed.
@@ -31,10 +36,24 @@ struct CommitFacts: Sendable {
         sweepReason != nil
     }
 
-    /// Whether it counts as a fix: a matching subject that isn't excluded,
-    /// and not a sweep.
+    /// Whether a fix pattern matches it: its subject one of the subject
+    /// patterns, or its body one of the body patterns. The report lists
+    /// such commits in the window, with why each doesn't count when it
+    /// doesn't.
+    var matchesFix: Bool {
+        subjectMatchesFix || bodyMatchesFix
+    }
+
+    /// Whether an exclusion pattern matches it: its subject one of the
+    /// subject exclusions, or its body one of the body exclusions.
+    var isExcluded: Bool {
+        excludedSubject || excludedBody
+    }
+
+    /// Whether it counts as a fix: a fix pattern matches it, no exclusion
+    /// pattern does, and it isn't a sweep.
     var isFix: Bool {
-        matchesFix && excludedSubject == false && isSweep == false
+        matchesFix && isExcluded == false && isSweep == false
     }
 
     /// Whether it counts as a revert.
@@ -42,8 +61,17 @@ struct CommitFacts: Sendable {
         isRevertCommit && isSweep == false
     }
 
-    /// Why a matching commit doesn't count, for the report.
+    /// Why a commit a fix pattern matches doesn't count as a fix, for the
+    /// report's fix list: its sweep reason first, then `excluded-subject`,
+    /// then `excluded-body`. Revert and sweep notes give `sweepReason`
+    /// instead, since fix exclusions never stop a revert counting.
     var exclusion: String? {
-        sweepReason ?? (excludedSubject ? "excluded-subject" : nil)
+        if let sweepReason {
+            return sweepReason
+        }
+        if excludedSubject {
+            return "excluded-subject"
+        }
+        return excludedBody ? "excluded-body" : nil
     }
 }

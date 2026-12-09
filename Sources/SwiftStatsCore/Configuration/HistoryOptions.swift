@@ -3,8 +3,9 @@
 //  SwiftStatsCore
 //
 //  `history:` in `.swiftstats.yml` (PRD §7.13, §10.1): the churn window,
-//  how fix and revert commits are recognised, which commits are sweeps, and
-//  the change-coupling floor. Every value is recorded in the history
+//  how fix commits (by subject, and by body when body patterns are set)
+//  and revert commits are recognised, which commits are sweeps, and the
+//  change-coupling floor. Every value is recorded in the history
 //  collector's options, so two runs with different settings never compare.
 //
 
@@ -34,6 +35,8 @@ public struct HistoryOptions: Hashable, Sendable {
         windowDays: defaultWindowDays,
         fixPatterns: defaultFixPatterns,
         fixExcludePatterns: defaultFixExcludePatterns,
+        fixBodyPatterns: [],
+        fixBodyExcludePatterns: [],
         repeatWindowDays: defaultRepeatWindowDays,
         halfLifeDays: defaultHalfLifeDays,
         bulkFiles: defaultBulkFiles,
@@ -48,6 +51,15 @@ public struct HistoryOptions: Hashable, Sendable {
     public let fixPatterns: [String]
     /// Case-insensitive regular expressions; a matching subject is never a fix.
     public let fixExcludePatterns: [String]
+    /// Case-insensitive regular expressions matched against a commit's
+    /// body: a commit whose body matches one is a fix too, unless it is
+    /// excluded. `^` and `$` match at each of the body's lines. None by
+    /// default.
+    public let fixBodyPatterns: [String]
+    /// Case-insensitive regular expressions matched against a commit's
+    /// body: a commit whose body matches one is never a fix. `^` and `$`
+    /// match at each of the body's lines. None by default.
+    public let fixBodyExcludePatterns: [String]
     /// A fix within this many days after another fix to the same function
     /// is a repeated fix.
     public let repeatWindowDays: Int
@@ -63,16 +75,25 @@ public struct HistoryOptions: Hashable, Sendable {
     /// not reported as coupled.
     public let couplingMinSupport: Int
 
-    /// The options as the history collector's run records them, in a fixed order.
+    /// The options as the history collector's run records them, in a fixed
+    /// order, one line per setting. A list is written as a YAML flow
+    /// sequence of quoted texts (`YAMLFlowList`), so two different lists
+    /// never record the same line; snapshots stored before kept their lists
+    /// joined by ` | ` (patterns) or a space (`ignore_revs`). The body
+    /// pattern lines are recorded even when empty, as `ignore_revs` is, so
+    /// every setting has its line; the default options' text gains
+    /// `fix_body_patterns: []` and `fix_body_exclude_patterns: []`.
     var recorded: [String] {
         [
             "window: \(windowDays)d",
-            "fix_patterns: \(fixPatterns.joined(separator: " | "))",
-            "fix_exclude_patterns: \(fixExcludePatterns.joined(separator: " | "))",
+            "fix_patterns: \(YAMLFlowList.text(fixPatterns))",
+            "fix_exclude_patterns: \(YAMLFlowList.text(fixExcludePatterns))",
+            "fix_body_patterns: \(YAMLFlowList.text(fixBodyPatterns))",
+            "fix_body_exclude_patterns: \(YAMLFlowList.text(fixBodyExcludePatterns))",
             "repeat_window: \(repeatWindowDays)d",
             "half_life: \(halfLifeDays)d",
             "bulk_files: \(bulkFiles)",
-            "ignore_revs: \(ignoreRevs.joined(separator: " "))",
+            "ignore_revs: \(YAMLFlowList.text(ignoreRevs))",
             "coupling.min_support: \(couplingMinSupport)"
         ]
     }
@@ -82,6 +103,8 @@ public struct HistoryOptions: Hashable, Sendable {
         windowDays: Int,
         fixPatterns: [String],
         fixExcludePatterns: [String],
+        fixBodyPatterns: [String],
+        fixBodyExcludePatterns: [String],
         repeatWindowDays: Int,
         halfLifeDays: Int,
         bulkFiles: Int,
@@ -91,6 +114,8 @@ public struct HistoryOptions: Hashable, Sendable {
         self.windowDays = windowDays
         self.fixPatterns = fixPatterns
         self.fixExcludePatterns = fixExcludePatterns
+        self.fixBodyPatterns = fixBodyPatterns
+        self.fixBodyExcludePatterns = fixBodyExcludePatterns
         self.repeatWindowDays = repeatWindowDays
         self.halfLifeDays = halfLifeDays
         self.bulkFiles = bulkFiles

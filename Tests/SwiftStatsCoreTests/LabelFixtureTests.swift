@@ -5,7 +5,10 @@ import Testing
 /// M3's hand labels (PRD §11 M3 done-when 1, §13): the top 20 hotspots of
 /// two repositories, judged worth attention or not, and a sample of each
 /// repository's commits, judged fixes or not. `Scripts/label-sample.py`
-/// writes the files with empty labels.
+/// writes the files with empty labels, `Scripts/fix-window.py` lists
+/// each fix sample's whole window (`LabelFixtureTests+Window.swift`), and
+/// `Scripts/fix-holdout.py` draws a blind holdout from it for the
+/// per-repository fix patterns (`LabelFixtureTests+Holdout.swift`).
 @Suite("Label fixtures")
 struct LabelFixtureTests {
     /// One labelled hotspot.
@@ -46,11 +49,11 @@ struct LabelFixtureTests {
     private static let worthNeeded = 12
 
     /// The fixtures directory.
-    private static let fixtures = URL(fileURLWithPath: #filePath)
+    static let fixtures = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures")
 
     /// The decoded fixture `name` in `folder`.
-    private static func load<Value: Decodable>(_ folder: String, _ name: String) throws -> Value {
+    static func load<Value: Decodable>(_ folder: String, _ name: String) throws -> Value {
         let url = fixtures.appendingPathComponent(folder).appendingPathComponent("\(name).json")
         return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
     }
@@ -96,9 +99,7 @@ struct LabelFixtureTests {
     )
     func recompute(_ name: String) throws {
         let labels: HotspotLabels = try Self.load("HotspotLabels", name)
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let folder = labels.repo == "SwiftProjectLintRules" ? "SwiftProjectLint" : labels.repo
-        let repository = home.appendingPathComponent("xcode_projects").appendingPathComponent(folder)
+        let repository = Self.repository(of: labels.repo)
         guard GitReader.output(["cat-file", "-e", labels.commit], in: repository) != nil else {
             return
         }

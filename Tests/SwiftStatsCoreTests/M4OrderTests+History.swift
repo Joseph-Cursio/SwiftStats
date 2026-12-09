@@ -100,8 +100,10 @@ extension M4OrderTests {
             inWindow: true,
             files: 1,
             sweepReason: nil,
-            matchesFix: false,
+            subjectMatchesFix: false,
+            bodyMatchesFix: false,
             excludedSubject: false,
+            excludedBody: false,
             isRevertCommit: false,
             testNames: []
         )
