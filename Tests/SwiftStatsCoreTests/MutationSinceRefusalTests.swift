@@ -231,6 +231,25 @@ struct MutationSinceRefusalTests {
         }
     }
 
+    @Test("a base whose --skip pattern differs only in normal form is refused as other settings")
+    func argumentsNormalForm() throws {
+        let harness = try SinceHarness()
+        defer { harness.remove() }
+        let composed = try harness.workspace(adding: "    arguments: [\"--skip\", \"caf\u{E9}\"]\n")
+        let decomposed = try harness.workspace(adding: "    arguments: [\"--skip\", \"cafe\u{301}\"]\n")
+        _ = try harness.scan("main", acting: SinceHarness.scenario("full"), request: .full, in: composed)
+
+        #expect(try Self.refuses(
+            harness,
+            branch: "since",
+            revision: "main",
+            in: decomposed,
+            with: Self.refused(
+                "the results of main were made with other settings (arguments); run a full scan --mutation"
+            )
+        ))
+    }
+
     @Test(
         """
         a run whose header compared the tree with another merge base, or asked for other operators, fails the \

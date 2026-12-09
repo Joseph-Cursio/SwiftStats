@@ -218,9 +218,11 @@ struct MutationBase: Hashable, Sendable {
             "sdk environment: " + MutationAdapter.sdkEnvironment(environment)
         ]
         let recorded = Dictionary(options.map { (Self.name(of: $0), $0) }) { first, _ in first }
+        // By UTF-8 bytes, as `Comparability` compares options: a `--skip`
+        // pattern respelled in another normal form skips other tests.
         for option in current where Self.comparedOptions.contains(Self.name(of: option)) {
             let name = Self.name(of: option)
-            if recorded[name] != option {
+            if recorded[name].map({ $0.utf8.elementsEqual(option.utf8) }) != true {
                 return "the results of \(revision) were made with other settings (\(name)); run a full scan --mutation"
             }
         }

@@ -110,7 +110,10 @@ struct PendingMutationRun: Codable, Equatable, Sendable {
             if swift != recorded.swift {
                 return "the swift found for its tests"
             }
-            if arguments != recorded.arguments {
+            // By UTF-8 bytes, as `Comparability` compares options: a
+            // `--skip` pattern respelled in another normal form skips
+            // other tests.
+            if arguments.elementsEqual(recorded.arguments, by: { $0.utf8.elementsEqual($1.utf8) }) == false {
                 return "collectors.swiftmutator.arguments"
             }
             if workers != recorded.workers {
