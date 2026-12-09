@@ -297,4 +297,16 @@ struct PendingMutationRefusalTests {
         #expect(edited == PendingMutationRun.treeChangedReason)
         #expect(gone == PendingMutationRun.treeChangedReason)
     }
+
+    /// A `--skip` pattern respelled in another normal form, which
+    /// `String ==` calls equal, is another setting.
+    @Test("arguments that differ only in normal form are other arguments")
+    func argumentsNormalForm() {
+        let composed = Self.makeSettings(arguments: ["--skip", "caf\u{E9}"], workers: 2, timeout: 30)
+        let decomposed = Self.makeSettings(arguments: ["--skip", "cafe\u{301}"], workers: 2, timeout: 30)
+
+        #expect(composed.arguments == decomposed.arguments)
+        #expect(composed.difference(from: composed) == nil)
+        #expect(decomposed.difference(from: composed) == "collectors.swiftmutator.arguments")
+    }
 }
