@@ -176,6 +176,7 @@ The named properties are design v2's done-when 2 list; the rest are optional. `D
 | 1 | `PeripheryOutputPBT` | P9.2, P9.4 |
 | 1 | `GlobPatternPBT` | P10.2; the direct matcher against the regex (optional, B27) |
 | 1 | `ConfigurationPBT` | P11.1 to P11.3 |
+| 1 | `HistoryRecordPBT` | recorded history lists read back (optional, v0.2.19) |
 | 1 | `GitOutputPBT` | P14.1, P14.2 |
 | 1 | `IntegerEdgesPBT` | P15.1, one test per decoder-to-mapper path |
 | 2 | `FunctionIdentityPBT` | P4.1 and its soak, P4.3 (a walk), P4.5, P4.7 to P4.12; P4.2, P4.4, families, key forms, key model and test case classes (optional) |

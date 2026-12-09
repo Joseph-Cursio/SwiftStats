@@ -38,6 +38,7 @@ The table shows 9 of the 29 weekly points. `trend` prints all 29.
 - **`swiftstats backfill`**: past first-parent commits, either every Nth or one per ISO week, exported like `diff`'s and scanned without history. Tools are left out unless `--with-tools` is given.
 - **Store migration v2**: the `historyRun` and `familyHistory` tables.
 - **`Scripts/label-sample.py`** writes the label fixtures, and keeps any labels already filled in when it is run again. Since v0.2.19 it refuses, before writing anything (hotspot labels included), when `FixLabels/<name>.json` holds labels and its recorded history options differ from the scan's. Files written before v0.2.19 always differ, since they join each pattern list with ` | `; move such a file aside to resample.
+- **`Scripts/fix-window.py`** (v0.2.19) writes each fix-label window as `FixLabels/<name>.window.json`, with read-only `git log`: every commit's hash, time, subject, body and Swift file count, so tests classify the window without git. **`Scripts/fix-holdout.py`** (v0.2.19) draws the blind holdout sheets `FixLabels/<name>.holdout.json` and `<name>.holdout-second.json` from those windows, with no git at all. See "Per-repository fix patterns" below.
 
 ## History on the labelled repositories
 
@@ -79,7 +80,103 @@ The exclusions were right. All three excluded commits are SwiftLint cleanups, la
 
 Recall is an estimate from the systematic sample. In each repository 14 of the 27 unmatched commits sampled are fixes, about 52%. Scaled to all unmatched commits, the patterns miss about 225 of 433 on SwiftInferProperties and about 101 of 194 on the rules package. Recall is then about 2 / (2 + 225) ≈ 1% and 1 / (1 + 101) ≈ 1%.
 
-So the default patterns barely find fixes in these repositories. Their subjects rarely use fix-style words; a fix is often written as the behaviour it corrects, such as "Stop reporting a clock read as an extractable pure kernel". Both repositories need their own `history.fix_patterns`. Until then, the bug-prone and unstable-fixes signals see almost none of these repositories' fixes. `LabelFixtureTests.fixes` checks that every commit is labelled and computes precision.
+So the default patterns barely find fixes in these repositories. Their subjects rarely use fix-style words; a fix is often written as the behaviour it corrects, such as "Stop reporting a clock read as an extractable pure kernel". With the defaults, the bug-prone and unstable-fixes signals see almost none of these repositories' fixes, so since v0.2.19 each has its own lists (next section). `LabelFixtureTests.fixes` checks that every commit is labelled and computes precision from the fixture's stored flags. `FixDetectionPinTests` classifies each whole window under the defaults and reproduces this table: the commits matched, excluded and counted, the tally against the labels, and the recall of about 1%.
+
+### Per-repository fix patterns (v0.2.19, provisional)
+
+Each labelled repository now has its own lists in `Tests/Fixtures/FixLabels/<name>.swiftstats.yml`. The product's defaults are unchanged. **Every number in this section is in-sample.** The 30 labels per repository were read while the lists were written, so they are spent as a design set. Treat the figures as the design sample's estimates, not a measurement, until the holdout below is labelled.
+
+**How to use them.** Scan a scratch clone of the repository rather than the working copy, since a scan writes `.swiftstats/` and SwiftPM's `.build` into the package. The package is `.` for SwiftInferProperties and `Packages/SwiftProjectLintRules` in a clone of SwiftProjectLint:
+
+```sh
+swiftstats scan <package> \
+  --config <SwiftStats>/Tests/Fixtures/FixLabels/<name>.swiftstats.yml \
+  --store <a store outside the clone>
+```
+
+Pass the same `--config` and `--store` to `report`, `diff`, `top` and `trend`. `--config` is read instead of the package's own `.swiftstats.yml`; neither repository has one at its labelled commit. Keep a separate store. A rescan of the same commit and tree replaces the stored snapshot, and the two pattern sets record different history options, so their history never compares. The other way is to copy the `history:` lists into the repository's own `.swiftstats.yml`. A configured list replaces the default list, so each file repeats the four default subject patterns. Leaving a key out keeps its default.
+
+**What the files hold.**
+
+| Package | Subject patterns | Subject exclusions | Body patterns | Body exclusions |
+|---|---|---|---|---|
+| SwiftInferProperties | the 4 defaults, plus 3 corrective forms: `^(stop\|never\|do not\|don't)`, `stops`/`stopped`/`again`/`wrong`/`broke`/`broken`/`crash…`/`uncompilable`, and "cannot compile" or "never compiled/got/carried" | the defaults | a `Fixes #N` line | none |
+| SwiftProjectLintRules | the 4 defaults, plus 11 of this author's corrective forms: "Stop reporting/claiming/…", "is not a", "only when", "at all", exempt and skip, "report only", "actually"/"already", ", not a", a `Rule Name: ` prefix other than "Add", "through a typealias", "Read … through/as" | the defaults, with `warnings?` narrowed to `warnings` | 6: a `Fixes #N` or `Closes #N` line, hash-seed or hash order, "was reported as" or "flagged because", "was a false positive", "reported the wrong" or "wrong finding", and "stayed silent" or "never reported" | a line starting "No behaviour change" |
+
+The `warnings` narrowing keeps "Stop reporting every wire in a composition root as its own warning", a correction to the findings, while both labelled SwiftLint cleanups stay excluded.
+
+**The body keys.** `history.fix_body_patterns` and `history.fix_body_exclude_patterns` are new in v0.2.19 (PRD §7.13, §10.1). A commit is a fix when its subject matches a fix pattern or its body matches a body pattern, unless its subject matches an exclusion or its body matches a body exclusion, and it isn't a sweep. Each list reads only its own text. The subject patterns never read the body, since "fix" is common in prose there: a word starting "fix" is in 155 of SwiftInferProperties' 436 window bodies and 62 of the rules package's 197. The body is git's `%b`, with trailers such as `Co-Authored-By:` kept. It usually ends in a line break; two GitHub squash merges on SwiftInferProperties don't. In body patterns `^` and `$` match at each line. Both keys default to `[]`, so default classification is unchanged. Neither file's body lists match a trailer, and a test checks that. The report lists a commit a fix pattern matched but a body exclusion vetoed as `excluded-body`, a new value of the existing `excluded` field. There is no new report field and no scan `schemaVersion` bump.
+
+**The measurement (provisional, in-sample).** The labels' commits, and every unlabelled commit the lists count, were read against the fix definition below.
+
+| Package | Lists | Counted in the window | Labels TP/FP/FN/TN | Precision, estimated | Recall, estimated |
+|---|---|---|---|---|---|
+| SwiftInferProperties (436 commits) | defaults | 2 | 2/0/14/14 | 2 of 2 | about 1% |
+| | the file's subject lists only | 27 | 7/0/9/14 | about 85% | about 10% |
+| | **the file** | **33** | **8/0/8/14** | **about 85%** | **about 12%** |
+| SwiftProjectLintRules (197 commits) | defaults | 1 | 1/0/14/15 | 1 of 1 | about 1% |
+| | the file's subject lists only | 82 | 12/1/3/14 | about 94% | about 76% (59% of 130) |
+| | **the file** | **98** | **14/1/1/14** | **about 96%** | **about 92% (72% of 130)** |
+
+- **Precision** combines the labels with agent eye-reads of every unlabelled commit counted. On SwiftInferProperties, 7 labelled fixes plus about 16 of the 20 unlabelled subject matches gives about 23 of 27. Readers disagreed by 10 to 15 points, so read each figure as ±10–15.
+- **Recall** is post-stratified: the commits counted, times precision, over the window's estimated fixes. The estimate comes from the labels: 2 + 14 × 433 / 27 ≈ 226.5 on SwiftInferProperties and 1 + 14 × 194 / 27 ≈ 101.6 on the rules package. The table above uses the same formula, which is where "about 1%" comes from.
+  - On the rules package, a second reading of 31 unmatched commits put the window's fixes nearer 130 (111 to 148), hence the bracketed figures.
+  - So the rules package's recall rests mostly on that total: about 92% of the labels' 102, which suggests 102 is low, about 72% of 130, and about 64% of 148. Its precision is less in doubt: the table's figure is about 96%, and the research's reading of its subject lists, allowing for reader error, put it at 85 to 98%.
+- **The body patterns' share.**
+  - SwiftInferProperties' `Fixes #N` line adds 6 commits: 1 labelled fix, and 4 of 5 unlabelled read as fixes (90% Wilson interval 44 to 95%). Two of those four are judgement calls: `1a64684a6a` writes comparator stubs where accept printed "no stub writeout available", the same shape as a labelled fix; `8c9fbc3a86` removes wrong arity declines. Read the other way, it is 2 of 5. `73c2b97dd4`, a feature closing an issue, is the known false positive.
+  - The rules package's body patterns add 17 commits: 2 labelled fixes, and all 15 unlabelled read as fixes (85 to 100%). Its body exclusion drops one subject match, the refactor `64ed68a76a` ("No behaviour change").
+- **Before the window**, among the commits that touch Swift files, the counts rise from the defaults' 39 to the file's 52 of 1,141 on SwiftInferProperties and from 18 to 50 of 272 on the rules package. The body patterns add none there on SwiftInferProperties. On the rules package they add 5, of which 4 read as fixes. That is in-sample too: one pattern was narrowed after reading them.
+- **The ceiling on SwiftInferProperties.** Its author writes a fix as the behaviour it corrects ("Follow a precondition one hop through a helper call"), and identical subjects carry both labels ("Pin SwiftPropertyLaws 4.10.0" is a fix; 4.9.1 and 4.8.0 are not). At 80% precision or more, a message regex tops out around 10 to 15% recall there.
+- **The pins.** `FixPatternConfigTests` loads each file as `--config` does. It pins the exact lists, a window commit that only a body pattern counts for each body pattern (one for SwiftInferProperties, six for the rules package), and the check that no trailer matches. `FixDetectionPinTests` classifies each window under each file with the real classifier, sweeps included, and pins the count, the tally and a recall computed with the labels' own precision: 0.146 on SwiftInferProperties, where 8 of 8 counted labels are fixes, and 0.900 on the rules package. These are regression pins, not bars, and not estimates to quote; the eye-read figures above are the estimates.
+
+**What was rejected, and why.**
+
+- **Changing the product's defaults.** The proposed default exclusions would misfire in ordinary repositories: `\bforce unwraps?\b` excludes "Fix crash from a force unwrap…", and a `^(file|document|…)` opener excludes "Document picker crashes on…". The defaults stay as they were.
+- **Adding configured lists to the defaults.** A configured list still replaces the default list, and `[]` still means none.
+- **On SwiftInferProperties:**
+  - ", not" in the subject reads 38 to 48% fixes before the window, at or below the 52% base rate ("… it is ours, not Apple's").
+  - Inverted openers come out at about 50 to 55%.
+  - The research's body terms come out at about 65% and count 135 window commits.
+  - `Closes #N` here also closes proposals and bookkeeping: on top of `Fixes #N` it adds 7 unlabelled commits, of which 4 read as fixes (the two lines together add 12 unlabelled commits, 8 of them fixes, 67%).
+  - The other body words tried turn up in measurements and features as often as in fixes: wrong, broken, bug, defect, regression, crash, silently, false positive, stale, "did not compile".
+  - The repository-specific exclusions of the first candidate change nothing in the window, and before it they drop two arguable fixes.
+- **On the rules package:**
+  - Three pieces of the first candidate were each fitted to a single commit, and were removed: a lookahead that dropped one labelled not-fix, `^suppress`, and ", not … only".
+  - The research's body set (about 85% precision, 127 counted) also flags "Add …" features that quote corpus counts or say "wrong".
+  - A broad `(was|were) (reported|flagged)` misfired before the window on new rules and cleanups ("flagged by Periphery").
+  - `\d+ false positives? on` reads a quoted corpus count, not a fix.
+- **A structural rule**, a commit that changes both a production and a test Swift file and isn't a sweep. On SwiftInferProperties' labels it scores 14/1/2/13, and by eye-read about 60 to 70% for both precision and recall. It needs a new key, and in a test-first repository it is close to "every code commit", so the fix score would partly duplicate churn. Not built.
+- **A report field naming what matched**, subject or body. It would bump the scan schema and stop older stored reports decoding. Not built.
+
+**The fix definition.** The owner wrote it on 2026-12-08, and both holdout sheets quote it:
+
+> A fix corrects wrong behaviour, output, build or findings. BOTH of these count as fixes: (a) a commit correcting tool output text that was false ("Stop claiming the kit verifies…"); (b) a commit mixing a refactor with a fix. Excluded: new rules/features, refactors, performance work, measurement, docs-only text, lint cleanups.
+
+The 2026-12-03 labels came first. The definition states the rule they already imply: a rule reporting something it should have caught is a fix, and docs-only text is not. It also settles the two cases on which readers' precision swung by about 15 points: false output text, and refactors mixed with fixes.
+
+**Expected effects on the signals.** These follow from the rules in PRD §8 and haven't been observed yet. Each needs a rescan with the file.
+
+- **bug-prone gains members** in both repositories. It needs at least one fix in all history, and ranks by the age-weighted fix score over all history.
+- **safe to leave shrinks.** It needs no fix in all history, and both files count more commits before the window.
+- **unstable fixes can rise**, through repeated fixes: a fix to a family within 14 days of another.
+- **hotspot, the clone signals and hidden coupling don't read fixes**, so they don't change.
+- **On the rules package about half the window's commits (98 of 197) count as fixes.** The fix score may then track churn closely, and bug-prone may largely repeat hotspot. The check: after the first rescan, compare the members of `top hotspot` and `top bug-prone` (each with `--package Packages/SwiftProjectLintRules --format json`, which marks members, and the same `--config` and `--store`). Give each a `--limit` at least the `members` count a first run reports: the JSON keeps only the first `--limit` items, 20 by default, and each signal keeps the top 10% of its candidates, the production families with known history among the package's 2,472, so either list's members can run well past 20. If most of bug-prone's members are hotspot members, bug-prone adds little on this repository with these lists.
+- **Stored data.** Snapshots scanned with a file differ from default-pattern ones in their history option lines, `historyCommit.fix`, the `familyHistory` fix columns, and the report's fix commit notes. `diff` between the two reports history as not comparable, with different options. Every snapshot from a v0.2.19 build records its history options in the new form, even with the defaults: each list as a quoted YAML flow sequence, plus the two body lines, empty. Its stored report can differ even with the defaults too: a revert note whose subject matches a fix exclusion is now stored as counted (`excluded` null). Older snapshots keep the lines they recorded, and the change to SwiftStats' sources gives the new build a different `swiftstats` identity anyway.
+
+**The holdout, and how to label it.** `Scripts/fix-holdout.py <name>` drew a blind sheet per repository, `<name>.holdout.json`, from the label window's commits outside the 30 labelled. It reads the window from `<name>.window.json`, which `Scripts/fix-window.py` wrote. It classifies them under the file as the classifier does, and a test rederives the strata with the real classifier.
+
+| Package | Counted by the file | Not counted | Listed |
+|---|---|---|---|
+| SwiftInferProperties | 25 of 25 | 76 of 381 (every 5th, from index 3) | 101 |
+| SwiftProjectLintRules | 83 of 83 | 84 of 84 | 167 |
+
+- **What a sheet shows.** The commits are shuffled by the SHA-256 of a fixed seed and the hash. A sheet shows each commit's hash and subject, and nothing says which stratum it is from. The first 20 in each sheet are flagged `secondLabeller`, and are listed again in `<name>.holdout-second.json` for a second person. Neither sheet shows the other's labels.
+- **How to label.** For every commit, set `label` to `"fix"` or `"not-fix"` under the fix definition, judged from the whole message and diff (`git show <commit>` in the repository). Use `note` for anything doubtful. Don't run the patterns first. The second labeller fills in the second sheet without reading the first's labels, so the two measure how far labellers agree. Labels are filled in place, in SwiftStats.
+- **The patterns are frozen.** Each sheet records its config file's SHA-256. Any edit to the file, even a comment, fails the tests until a fresh holdout is drawn.
+- **Re-running the script.** It keeps the labels while the file and the seed are unchanged and every labelled commit is still drawn. Otherwise it refuses to overwrite a sheet holding labels; move such a sheet aside first.
+- **Unlabelled by the owner, not unseen.** The lists' authors read many of these commits' messages while writing them: every uncounted body in the rules package's window, and every match and body addition on SwiftInferProperties. The owner's labels check that reading. Only commits after the window are truly out of sample.
+
+Measuring the holdout is later work: post-stratified precision and recall with intervals, pinned, with bars chosen then.
 
 ## Decisions
 
@@ -121,5 +218,6 @@ The design was critiqued before any code was written, and the decisions above ca
 
 ## Not done
 
-- **Repository-specific `history.fix_patterns`** for SwiftInferProperties and SwiftProjectLint, since the defaults find about 1% of their fixes (see Fix detection).
-- **Hidden coupling** (pairs with no static dependency), along with a table and a `top` view of the pairs, waits for M7, as the PRD says.
+- **Measuring the per-repository fix patterns.** The two `<name>.swiftstats.yml` files are provisional, and their figures in-sample, until the owner labels `<name>.holdout.json` and a second labeller the 20 commits in `<name>.holdout-second.json`. Later work then measures post-stratified precision and recall on the holdout, with intervals, pins them, and only then sets bars. Only commits after the label windows would be fully out of sample.
+- **The bug-prone/hotspot overlap check on SwiftProjectLintRules**, after the first rescan with its file (see "Expected effects on the signals").
+- **SwiftInferProperties' fix recall stays low**, about 12% by estimate. Its fixes are written as the behaviour corrected, so a message regex that keeps 80% precision tops out around 10 to 15%. The structural rule and a report field naming what matched were considered and not built.

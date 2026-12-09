@@ -2,7 +2,8 @@
 //  FixPatternConfigTests.swift
 //  SwiftStatsCoreTests
 //
-//  The per-repository fix patterns (decisions D1 and D2, 2026-12-08):
+//  The per-repository fix patterns (the owner's decisions of 2026-12-08,
+//  PRD §7.13 and v0.2.19):
 //  `Tests/Fixtures/FixLabels/<name>.swiftstats.yml`, passed to a scan with
 //  `--config`. Each file is loaded as a scan loads it, and its lists are
 //  compared with the exact patterns, so a YAML quoting slip that still

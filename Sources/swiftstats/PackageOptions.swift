@@ -2,8 +2,8 @@
 //  PackageOptions.swift
 //  swiftstats
 //
-//  The options `scan`, `report` and `diff` share: which configuration file
-//  and which store.
+//  The options `scan`, `report`, `diff`, `top`, `trend` and `backfill`
+//  share: which configuration file and which store.
 //
 
 import ArgumentParser
