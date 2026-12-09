@@ -1,0 +1,42 @@
+# Fix patterns for SwiftInferProperties (package root), written against the
+# fix labels in SwiftInferProperties.json: commit 79908525089012c1492cbcc392c88994f14f198a,
+# window from 2026-08-16. Written 2026-12-08.
+#
+# PROVISIONAL. Every number behind these patterns is in-sample: the 30 labels
+# were read while the patterns were written, so they are spent as a design
+# set, and a holdout nobody has looked at is still to be labelled. Until it
+# is, treat the estimates below as the design sample's, not a measurement.
+#
+# Use: from a scratch clone of the repository,
+#   swiftstats scan --config <SwiftStats>/Tests/Fixtures/FixLabels/SwiftInferProperties.swiftstats.yml \
+#     --store <a store outside the clone>
+# Pass the same --config and --store to report, diff, top and trend. A
+# separate --store keeps these snapshots apart from default-pattern ones: a
+# rescan of the same commit and tree replaces the stored snapshot, and the
+# history collector's options differ, so the two never compare.
+#
+# Lists replace the defaults. Subject patterns: the four defaults plus three
+# corrective forms (candidate A' in the research). Exclusions: the defaults
+# (the key is omitted).
+#
+# Body patterns: one, a `Fixes #N` line. In the 436-commit label window it
+# adds 6 commits to the 27 the subjects count: 1 labelled fix, and 4 of the
+# 5 unlabelled read as fixes. A `Closes #N` line was measured and dropped:
+# here it also closes proposals and bookkeeping (4 of its 7 additions read
+# as fixes). Nothing else found in these bodies came near 80% precision: a
+# word starting "fix" is in 155 of the 436 bodies, and words such as wrong,
+# broken, bug, defect, regression and silently turn up as often in
+# measurements and features as in fixes. With so few additions, 4 of 5 is
+# a weak estimate (90% interval 44-95%). Estimated recall moves from about
+# 10% to about 12%; estimated precision stays about 85%.
+history:
+  fix_patterns:
+    - '^(fix|fixes|fixed)\b'
+    - '\bbug\b'
+    - '\bregression\b'
+    - '^hotfix\b'
+    - '^(stop|never|do not|don''t)\b'
+    - '\b(stops|stopped|again|wrong|broke|broken|crash\w*|uncompilable)\b'
+    - '\b(cannot|can''t|could not|couldn''t) compile\b|\bnever (compiled|got|carried)\b'
+  fix_body_patterns:
+    - '^fixes #\d+'

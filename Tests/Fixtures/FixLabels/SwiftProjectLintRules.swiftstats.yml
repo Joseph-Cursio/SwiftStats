@@ -1,0 +1,66 @@
+# Fix patterns for SwiftProjectLintRules (package Packages/SwiftProjectLintRules
+# of SwiftProjectLint), written against the fix labels in
+# SwiftProjectLintRules.json: commit 6477efac57a74b02c1af0a305458602318621e2b,
+# window from 2026-08-20. Written 2026-12-08.
+#
+# PROVISIONAL. Every number behind these patterns is in-sample: the 30 labels
+# were read while the patterns were written, so they are spent as a design
+# set, and a holdout nobody has looked at is still to be labelled. Until it
+# is, treat the estimates below as the design sample's, not a measurement.
+#
+# Use: from a scratch clone of SwiftProjectLint,
+#   swiftstats scan Packages/SwiftProjectLintRules \
+#     --config <SwiftStats>/Tests/Fixtures/FixLabels/SwiftProjectLintRules.swiftstats.yml \
+#     --store <a store outside the clone>
+# Pass the same --config and --store to report, diff, top and trend. A
+# separate --store keeps these snapshots apart from default-pattern ones: a
+# rescan of the same commit and tree replaces the stored snapshot, and the
+# history collector's options differ, so the two never compare.
+#
+# Lists replace the defaults. Subject patterns: the four defaults plus this
+# author's corrective forms (candidate S3' in the research). Subject
+# exclusions: the defaults, with `warnings?` narrowed to plural `warnings`,
+# so "Stop reporting ... as its own warning" counts while the SwiftLint
+# warning cleanups stay out.
+#
+# Body patterns name the wrong finding a fix removes: a `Fixes #N` or
+# `Closes #N` line, hash-seed order, something "reported as" or "flagged
+# because", something that was a false positive, a wrong line or finding,
+# a rule that stayed silent. None reads trailers, quoted corpus counts
+# (such as "13 false positives on" a corpus) or "fix" in prose. In the
+# 197-commit label window they add 17 commits to the subjects' 82: 2
+# labelled fixes, and all 15 unlabelled read as fixes. Before the window
+# they add 5, of which 4 read as fixes (the third pattern was narrowed to
+# "as|because" after reading these, so this too is in-sample). The body
+# exclusion drops one subject match, a refactor whose body says "No
+# behaviour change".
+history:
+  fix_patterns:
+    - '^(fix|fixes|fixed)\b'
+    - '\bbug\b'
+    - '\bregression\b'
+    - '^hotfix\b'
+    - '^stop (reporting|asking|claiming|calling|judging|telling|reading|flagging|treating|seeding|withholding)\b'
+    - '\b(is|are) not (an?|the)\b'
+    - '\bonly (when|where|if)\b'
+    - '\b(at all|either spelling)\b'
+    - '^(exempt|skip|decline)\b|: (exempt|skip|stop)\b|\bexempt\b'
+    - '^(report|check|read|count) only\b|: (report|check|read|count) only\b'
+    - '\b(actually|already)\b'
+    - ', not (an?|the)\b'
+    - '(?-i:^(?!Add\b)[A-Z][\w''-]*(?: [A-Z#@][\w''-]*)*(?: \d+)?: )'
+    - '\bthrough a typealias\b'
+    - '^read\b.*\b(through|as)\b'
+  fix_exclude_patterns:
+    - '\b(swiftlint|lint|violations?)\b'
+    - '\bwarnings\b'
+    - '^(style|chore)(\(.*\))?:'
+  fix_body_patterns:
+    - '^(fixes|closes) #\d+'
+    - '\bhash[- ]seed\b|\bhash order\b'
+    - '\b(was|were) (reported|flagged) (as|because)\b'
+    - '\b(was|were) (a |all )?false positives?\b'
+    - '\breported the wrong\b|\bwrong findings?\b'
+    - '\bstayed silent\b|\bnever reported\b|\bwent unreported\b|\breported by nothing\b'
+  fix_body_exclude_patterns:
+    - '^no behaviou?r changes?\b'
