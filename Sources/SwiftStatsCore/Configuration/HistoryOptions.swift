@@ -63,16 +63,20 @@ public struct HistoryOptions: Hashable, Sendable {
     /// not reported as coupled.
     public let couplingMinSupport: Int
 
-    /// The options as the history collector's run records them, in a fixed order.
+    /// The options as the history collector's run records them, in a fixed
+    /// order. A list is written as a YAML flow sequence of quoted texts
+    /// (`YAMLFlowList`), so two different lists never record the same line;
+    /// snapshots stored before kept their lists joined by ` | ` (patterns)
+    /// or a space (`ignore_revs`).
     var recorded: [String] {
         [
             "window: \(windowDays)d",
-            "fix_patterns: \(fixPatterns.joined(separator: " | "))",
-            "fix_exclude_patterns: \(fixExcludePatterns.joined(separator: " | "))",
+            "fix_patterns: \(YAMLFlowList.text(fixPatterns))",
+            "fix_exclude_patterns: \(YAMLFlowList.text(fixExcludePatterns))",
             "repeat_window: \(repeatWindowDays)d",
             "half_life: \(halfLifeDays)d",
             "bulk_files: \(bulkFiles)",
-            "ignore_revs: \(ignoreRevs.joined(separator: " "))",
+            "ignore_revs: \(YAMLFlowList.text(ignoreRevs))",
             "coupling.min_support: \(couplingMinSupport)"
         ]
     }
