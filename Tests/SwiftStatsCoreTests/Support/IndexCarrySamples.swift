@@ -213,6 +213,7 @@ enum IndexCarrySamples {
             access: record.access
         )
         changed.complexity = record.complexity
+        changed.coupling = record.coupling
         changed.typePath = typePath ?? record.typePath
         changed.typeFile = record.typeFile
         changed.effect = record.effect

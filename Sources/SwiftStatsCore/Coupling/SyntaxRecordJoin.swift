@@ -9,7 +9,8 @@
 //  line 1's columns and SwiftCodeMetrics doesn't, so its line-1 columns
 //  are shifted by the mark's length. The join fills each record's
 //  complexity from the module pass's record, which equals the file pass's
-//  plus coupling, and keeps which record joined, for the coupling values.
+//  plus coupling, and its coupling values from the same record
+//  (`FunctionCouplingMapper`), and keeps which record joined.
 //  SwiftCodeMetrics also scores functions declared in a macro's arguments,
 //  which SwiftStats keeps no record for. Those scores, and any other that
 //  joins no record, are reported as warnings rather than dropped (PRD
@@ -31,11 +32,13 @@ enum SyntaxRecordJoin {
         let record: Int
     }
 
-    /// The records with their complexity, the SwiftCodeMetrics record each
-    /// one joined, and the join's warnings.
+    /// The records with their complexity and coupling, the
+    /// SwiftCodeMetrics record each one joined, and the join's warnings.
     struct Joined: Sendable {
         /// The records, in their given order, each with its complexity
-        /// when a SwiftCodeMetrics record joined it.
+        /// and coupling when a SwiftCodeMetrics record joined it (and a
+        /// subscript with explicit accessors with the coupling its
+        /// accessors place on it).
         let records: [FunctionRecord]
         /// The SwiftCodeMetrics record joined to the record at the same
         /// place in `records`, or nil.
@@ -43,12 +46,13 @@ enum SyntaxRecordJoin {
         /// A warning for each record no SwiftCodeMetrics record joined
         /// (subscripts scored through their accessors aside), in record
         /// order, then one for each SwiftCodeMetrics record that joined no
-        /// record, by join key.
+        /// record, by join key, then the coupling values' warnings, by
+        /// file, line and message.
         let warnings: [ScanWarning]
     }
 
     /// `records` joined to `syntax`'s records, the byte order marks read
-    /// from `files`.
+    /// from `files`, and given their coupling values.
     static func join(
         _ records: [FunctionRecord],
         syntax: PackageSyntax,
@@ -101,7 +105,8 @@ enum SyntaxRecordJoin {
                 warnings.append(warning)
             }
         }
-        return Joined(records: scored, matches: matches, warnings: warnings)
+        let scoredOnly = Joined(records: scored, matches: matches, warnings: warnings)
+        return FunctionCouplingMapper.attach(to: scoredOnly, syntax: syntax)
     }
 
     /// Where a record starts, and what kind it is.

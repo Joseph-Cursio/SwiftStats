@@ -44,13 +44,20 @@ struct SyntaxRecordJoinTests {
         let unscored = measured.records.map { record in
             var copy = record
             copy.complexity = nil
+            copy.coupling = nil
             return copy
         }
         let legacy = LegacyComplexityJoin.score(unscored, files: measured.parsed, ignoresCaseStatements: false)
+        // The legacy join gives no coupling (step 3's values; FunctionCouplingTests).
+        let uncoupled = measured.records.map { record in
+            var copy = record
+            copy.coupling = nil
+            return copy
+        }
 
         #expect(measured.records.isEmpty == false)
         #expect(measured.records.allSatisfy { $0.complexity != nil || $0.kind == .subscriptDeclaration })
-        #expect(measured.records == legacy.records)
+        #expect(uncoupled == legacy.records)
         #expect(measured.warnings.filter(Self.isJoinWarning) == legacy.warnings)
     }
 
@@ -62,6 +69,7 @@ struct SyntaxRecordJoinTests {
         let unscored = measured.records.map { record in
             var copy = record
             copy.complexity = nil
+            copy.coupling = nil
             return copy
         }
         let joined = SyntaxRecordJoin.join(unscored, syntax: syntax, files: measured.parsed)

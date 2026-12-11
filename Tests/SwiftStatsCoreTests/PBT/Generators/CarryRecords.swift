@@ -59,6 +59,7 @@ enum CarryRecords {
                 access: original.access
             )
             rebuilt.complexity = original.complexity
+            rebuilt.coupling = original.coupling
             rebuilt.typePath = original.typePath
             rebuilt.typeFile = original.typeFile
             rebuilt.effect = original.effect

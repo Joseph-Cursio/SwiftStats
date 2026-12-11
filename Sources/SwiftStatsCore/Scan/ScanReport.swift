@@ -28,7 +28,8 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// references), rolled up for every scope, and outskirts' dead code
     /// mapped to records, with each line ratio's dead lines (M7); 10 adds
     /// the SwiftCodeMetrics coupling definition, platform table and
-    /// swift-syntax release to `metrics` (M7b).
+    /// swift-syntax release to `metrics`, and each record's
+    /// SwiftCodeMetrics coupling values (M7b).
     public static let currentSchemaVersion = 10
 
     /// The output format version (`currentSchemaVersion` when written).

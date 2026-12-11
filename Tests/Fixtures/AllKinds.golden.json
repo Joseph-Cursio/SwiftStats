@@ -206,6 +206,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Resources.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -240,6 +284,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Resources.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -272,6 +353,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -321,6 +446,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -368,6 +537,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -420,6 +633,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -466,6 +723,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -514,6 +815,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -559,6 +904,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 1,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -607,6 +996,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 1
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -653,6 +1086,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -686,6 +1163,50 @@
         "maxNesting" : 1,
         "swiftLintCompatible" : 1,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
@@ -721,6 +1242,43 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -764,6 +1322,43 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -812,6 +1407,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -845,6 +1477,43 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
       },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
@@ -880,6 +1549,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -912,6 +1618,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -961,6 +1711,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 1,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -1009,6 +1803,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "purity" : "pure",
         "source" : "purity",
@@ -1040,6 +1878,16 @@
       "access" : "public",
       "bodyHash" : "9288593763a41083",
       "bodyLines" : 2,
+      "coupling" : {
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "throughAccessors"
+      },
       "effect" : {
         "purity" : "refuted",
         "refutation" : {
@@ -1084,6 +1932,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1119,6 +2004,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/AllKinds/Shapes.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1152,6 +2074,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -1201,6 +2167,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "effect" : {
         "declaration" : {
           "clockDeterministic" : false,
@@ -1248,6 +2258,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -1297,6 +2351,43 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : false
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+            "square"
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 1,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Sources/Tool/main.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1328,6 +2419,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "effect" : {
         "declaration" : {
@@ -1379,6 +2514,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 1
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Tests/AllKindsTests/SwiftTestingTests.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1411,6 +2590,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 1
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "file" : "Tests/AllKindsTests/SwiftTestingTests.swift",
       "isAsync" : false,
@@ -1446,6 +2669,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Tests/AllKindsTests/SwiftTestingTests.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1479,6 +2746,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 1,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 1,
+          "headline" : 1,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "file" : "Tests/AllKindsTests/XCTestTests.swift",
       "isAsync" : false,
@@ -1514,6 +2825,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 1,
+            "free" : 1,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 1,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 1,
+          "distinctBaseNames" : 2,
+          "headline" : 2,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Tests/AllKindsTests/XCTestTests.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1548,6 +2903,50 @@
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
       },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 0,
+            "free" : 0,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 0,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 0,
+          "distinctBaseNames" : 0,
+          "headline" : 0,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
+      },
       "file" : "Tests/AllKindsTests/XCTestTests.swift",
       "isAsync" : false,
       "isDocumented" : false,
@@ -1581,6 +2980,50 @@
         "maxNesting" : 0,
         "swiftLintCompatible" : 0,
         "swiftLintScored" : true
+      },
+      "coupling" : {
+        "common" : {
+          "globals" : [
+
+          ],
+          "mutableGlobals" : [
+
+          ],
+          "mutableStatics" : [
+
+          ],
+          "singletons" : [
+
+          ],
+          "statics" : [
+
+          ]
+        },
+        "fanOut" : {
+          "byReceiver" : {
+            "chain" : 1,
+            "free" : 1,
+            "implicit" : 0,
+            "implicitMember" : 0,
+            "self" : 1,
+            "super" : 0,
+            "type" : 0,
+            "unknown" : 0
+          },
+          "chained" : 1,
+          "distinctBaseNames" : 2,
+          "headline" : 2,
+          "implicitMember" : 0,
+          "macroExpansions" : 0
+        },
+        "parameters" : {
+          "closure" : 0,
+          "defaulted" : 0,
+          "escapingClosure" : 0,
+          "inout" : 0,
+          "variadic" : 0
+        },
+        "status" : "computed"
       },
       "file" : "Tests/AllKindsTests/XCTestTests.swift",
       "isAsync" : false,

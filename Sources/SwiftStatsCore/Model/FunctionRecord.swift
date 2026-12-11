@@ -43,6 +43,11 @@ public struct FunctionRecord: Codable, Hashable, Sendable {
     /// `subscript` with explicit accessors, which carry the scores, and when
     /// the library gave no score for the record, which the scan warns about.
     public internal(set) var complexity: FunctionComplexity?
+    /// Coupling values from SwiftCodeMetrics' module pass (M7b): set when
+    /// a SwiftCodeMetrics record joined the record, and on a `subscript`
+    /// with explicit accessors whose accessor carries its parameters; nil
+    /// otherwise, which is never 0 (design §2.1–§2.2).
+    public internal(set) var coupling: FunctionCoupling?
     /// Hash of the body's tokens with comments and whitespace removed, so
     /// reformatting leaves it unchanged.
     public let bodyHash: String
