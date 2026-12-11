@@ -4,9 +4,10 @@
 //
 //  The `function` table (PRD §9): one row per function record, with the
 //  columns `diff` and trends read, from store v3 whether its file is
-//  generated and its side-effect facts, and from store v4 its access level
-//  and owning type. Its columns are written out in
-//  `FunctionRow+Columns.swift`.
+//  generated and its side-effect facts, from store v4 its access level
+//  and owning type, and from store v7 its SwiftCodeMetrics coupling. Its
+//  columns are written out in `FunctionRow+Columns.swift`, the coupling
+//  columns in `FunctionRow+Coupling.swift`.
 //
 
 import GRDB
@@ -70,6 +71,9 @@ public struct FunctionRow: Codable, Hashable, Sendable, FetchableRecord, Persist
     public var typePath: String?
     /// The file when an enclosing type is private or fileprivate (store v4).
     public var typeFile: String?
+    /// The record's SwiftCodeMetrics coupling (store v7); nil when no
+    /// SwiftCodeMetrics record joined it, and on a row written before v7.
+    public var coupling: FunctionCoupling?
 
     /// The stored row for `record` in snapshot `snapshotId`, whose file is
     /// `generated` or not.
@@ -106,5 +110,6 @@ public struct FunctionRow: Codable, Hashable, Sendable, FetchableRecord, Persist
         access = record.access
         typePath = record.typePath
         typeFile = record.typeFile
+        coupling = record.coupling
     }
 }

@@ -6,8 +6,9 @@
 //  array in one column (a mutant's `killedBy`, whose names are user
 //  strings that may hold any character, so no separator could be safe,
 //  and a run's format versions and operators), and values held by name (a
-//  mutant's verdict, a suspect test's reason). Reading one back throws
-//  when the column doesn't read.
+//  mutant's verdict, a suspect test's reason); the coupling rows (M7b)
+//  hold their name lists and raw values the same way. Reading one back
+//  throws when the column doesn't read.
 //
 
 import Foundation
@@ -34,6 +35,16 @@ enum RowJSON {
     /// as one.
     static func decoded<Value: Decodable>(_ type: Value.Type, from text: String) throws -> Value {
         try JSONDecoder().decode(type, from: Data(text.utf8))
+    }
+
+    /// The names `text` holds as a JSON array; it throws `Unreadable`
+    /// when it doesn't read as one.
+    static func names(_ text: String) throws -> [String] {
+        do {
+            return try decoded([String].self, from: text)
+        } catch {
+            throw Unreadable(text: text)
+        }
     }
 
     /// The `Value` named `text`; it throws when no value is.

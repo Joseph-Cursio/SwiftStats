@@ -40,10 +40,29 @@ Modes (each is written in its plan step, before that step's real run):
       syntax tables and the `coupling.module.*` roll-up metrics of the
       snapshot must hold the same values. --write-expected writes the
       re-derived values as JSON, for reading beside the scan's.
-  rows, edges, crosscheck, diff
-      Written in steps 5, 6b, 7 and 8a.
+  rows <scan.json> --store <store> [--snapshot <id>] [--all]
+      Step 5 (design 7.1-7.5, 4, 8.3, and 5.4's two index tables from step
+      6b): the v7 rows of the snapshot the scan saved equal the scan JSON.
+      Checks the v7 schema (user_version 7, migration v7, the six tables'
+      columns, NULLs, keys, indexes and cascade, the 25 `function`
+      columns); presence (`syntaxCoupling` exactly when
+      `metrics.couplingDefinition` is set, no syntax rows otherwise, the
+      `coupling platform table:` option); that the stored report blob holds
+      the scan JSON's coupling parts; every record's 25 columns against its
+      `coupling` block; `syntaxType`, `syntaxTypeEdge`, the cycles rebuilt
+      from `syntaxType.cycle`, `syntaxModuleEdge` and
+      `syntaxUnresolvedExtension` against `syntaxCoupling`; the
+      `coupling.*` roll-up metrics against `rollups[].coupling`; and
+      `typeEdge` and `indexSystemModule` against `index.typeEdges` and
+      `.systemModules` (absent, with no rows, while the index run's
+      options hold no `edges:` rule). Also each stored row's own
+      well-formedness (enum values, sorted JSON lists, a mask without
+      reserved bits). It trusts only the scan JSON and the store, and runs
+      no tool.
+  edges, crosscheck, diff
+      Written in steps 6b, 7 and 8a.
 
-Inputs this mode trusts (T7): from the scan JSON, each function record's
+Inputs the syntax mode trusts (T7): from the scan JSON, each function record's
 file, range, kind, key, parentKey and module; each type record's name,
 kind, module, file, range and isLocal; the targets' names and file lists
 (checked against the probe's own describe); `configuration`'s exclusions
@@ -57,7 +76,8 @@ from SwiftStats is used (records' `typeFile` is never read).
 
 Readings of the design this mode makes where its words leave a choice are
 listed in the step notes (`m7b-notes/m7b-03-checker.md` for the function
-part, `m7b-notes/m7b-04-checker.md` for the rest) and marked "Reading"
+part, `m7b-notes/m7b-04-checker.md` for the rest,
+`m7b-notes/m7b-05-checker.md` for the rows mode) and marked "Reading"
 below.
 
 Exit status: 0 when every check passes, 1 when one fails, 2 on bad input
@@ -1771,6 +1791,818 @@ def check_syntax_coupling(verdict, scan, model):
 
 
 # --------------------------------------------------------------------------
+# Step 5: the rows mode (design 7.1-7.5, 4, 8.3; 5.4's two index tables)
+#
+# Inputs this mode trusts: the scan JSON that saved the snapshot, and the
+# store. It runs no tool and needs no probe: every v7 row of the snapshot
+# must say what the scan JSON says (design 7.2: a fresh scan builds its
+# report from the rows it writes, and every field of `syntaxCoupling` comes
+# from a stored column, choice 11), and the stored report blob must hold
+# the same coupling JSON (design 6.8, 7.2). The values themselves are the
+# `syntax` mode's business; this mode checks that storing them loses,
+# adds and bends nothing.
+
+# Design 7.1 / 5.4: each v7 table's columns, the ones the design marks
+# NULL, its primary key, its UNIQUE constraints and the indexes it names.
+V7_TABLES = {
+    "syntaxType": {
+        "columns": ["snapshotId", "ordinal"] + IDENTITY_FIELDS + TYPE_COLUMNS,
+        "nullable": {"caseCount", "lcom4", "lcom4NullReason", "cycle"},
+        "primaryKey": ["snapshotId", "ordinal"],
+        "unique": [["snapshotId"] + IDENTITY_FIELDS],
+        "indexes": [],
+    },
+    "syntaxTypeEdge": {
+        "columns": ["snapshotId", "fromOrdinal", "toOrdinal"] + EDGE_COLUMNS,
+        "nullable": {"file", "line"},
+        "primaryKey": ["snapshotId", "fromOrdinal", "toOrdinal"],
+        "unique": [],
+        "indexes": [["snapshotId", "toOrdinal"]],
+    },
+    "syntaxModuleEdge": {
+        "columns": ["snapshotId", "fromModule", "toModule"] + MODULE_EDGE_COLUMNS,
+        "nullable": set(),
+        "primaryKey": ["snapshotId", "fromModule", "toModule"],
+        "unique": [],
+        "indexes": [],
+    },
+    "syntaxUnresolvedExtension": {
+        "columns": ["snapshotId"] + UNRESOLVED_COLUMNS,
+        "nullable": set(),
+        "primaryKey": ["snapshotId", "module", "file", "line", "extendedType"],
+        "unique": [],
+        "indexes": [],
+    },
+    "typeEdge": {
+        "columns": ["snapshotId", "ordinal", "toUsr", "toModule", "toTypePath", "toTypeFile",
+                    "fromUsr", "fromModule", "fromTypePath", "fromTypeFile", "fromContainer",
+                    "mask", "file", "line", "column"],
+        "nullable": {"fromUsr", "fromModule", "fromTypePath", "fromTypeFile", "fromContainer", "file", "line", "column"},
+        "primaryKey": ["snapshotId", "ordinal"],
+        "unique": [["snapshotId", "toUsr", "fromUsr", "fromContainer"]],
+        "indexes": [["snapshotId", "toModule", "toTypePath", "toTypeFile"]],
+    },
+    "indexSystemModule": {
+        "columns": ["snapshotId", "module", "systemModule"],
+        "nullable": set(),
+        "primaryKey": ["snapshotId", "module", "systemModule"],
+        "unique": [],
+        "indexes": [],
+    },
+}
+SYNTAX_TABLES = ["syntaxType", "syntaxTypeEdge", "syntaxModuleEdge", "syntaxUnresolvedExtension"]
+INDEX_EDGE_TABLES = ["typeEdge", "indexSystemModule"]
+# Design 7.1: the stored couplingStatus values, and the two TEXT columns
+# among the 25 (the rest are INTEGER).
+STORED_STATUSES = {"computed", "throughAccessors", "notApplicable"}
+TEXT_FUNCTION_COLUMNS = {"couplingStatus", "commonCouplingNames"}
+# The 25 columns by JSON group (design 2.1): a group is null or whole.
+FUNCTION_GROUPS = {
+    group: [name for name, path in STORE_COLUMNS if path.split(".")[0].rstrip("#") == group]
+    for group in ("fanOut", "parameters", "common")
+}
+KIND_CLASSES = {"nominal", "extensionGroup"}
+# Design 5.2: the mask's named bits, in bit order; every other bit is
+# reserved, and a stored mask with one is damaged.
+MASK_BITS = [(0, "edge"), (1, "sameTarget"), (2, "otherTarget"), (3, "ownerTarget"), (4, "foreignTarget"),
+             (5, "nested"), (8, "implicit"), (9, "typeMention"), (10, "siteQualifier"), (11, "siteSignature"),
+             (12, "siteExtensionHead"), (13, "sitePlain"), (14, "memberCase"), (15, "member")]
+NAMED_MASK = sum(1 << bit for bit, _ in MASK_BITS)
+SITE_BITS = (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13)
+# Design 5.1: a container referrer's description starts with one of these.
+CONTAINER_PREFIXES = ("record:", "symbol:", "type:", "file:")
+TYPE_EDGE_FROM = ["fromUsr", "fromModule", "fromTypePath", "fromTypeFile"]
+
+
+def mask_names(mask):
+    return [name for bit, name in MASK_BITS if mask & (1 << bit)]
+
+
+def table_shape(database, table):
+    """A table's columns (type, NOT NULL, primary-key position), its
+    indexes (columns, unique) and its foreign keys, as SQLite reports them."""
+    columns = {row[1]: {"type": (row[2] or "").upper(), "notnull": bool(row[3]), "pk": row[5]}
+               for row in database.execute(f'PRAGMA table_info("{table}")')}
+    indexes = []
+    for row in database.execute(f'PRAGMA index_list("{table}")'):
+        names = [info[2] for info in database.execute(f'PRAGMA index_info("{row[1]}")')]
+        indexes.append((names, bool(row[2])))
+    keys = [{"from": row[3], "table": row[2], "to": row[4], "onDelete": (row[6] or "").upper()}
+            for row in database.execute(f'PRAGMA foreign_key_list("{table}")')]
+    return columns, indexes, keys
+
+
+def check_rows_schema(verdict, database):
+    """Design 7.1 and 7.3's shape: user_version 7, migration v7, the six
+    tables with their columns, NULLs, keys, indexes and cascade, and the 25
+    function columns. Returns the tables that exist."""
+    verdict.section("the v7 schema (design 7.1, 5.4)")
+    version = database.execute("PRAGMA user_version").fetchone()[0]
+    verdict.result("PRAGMA user_version is 7", version == 7, str(version))
+    try:
+        migrations = [row[0] for row in database.execute("SELECT identifier FROM grdb_migrations")]
+    except sqlite3.Error:
+        migrations = []
+    verdict.result("migration v7 is registered (grdb_migrations)", "v7" in migrations, ", ".join(migrations))
+    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    present = set()
+    for table, shape in V7_TABLES.items():
+        if table not in tables:
+            verdict.result(f"{table} exists", False, "absent")
+            continue
+        present.add(table)
+        columns, indexes, keys = table_shape(database, table)
+        problems = [f"no column {name}" for name in shape["columns"] if name not in columns]
+        problems += [f"{name} is NOT NULL, the design stores nulls in it" for name in sorted(shape["nullable"])
+                     if name in columns and columns[name]["notnull"]]
+        primary = [name for name, info in sorted(columns.items(), key=lambda item: item[1]["pk"]) if info["pk"]]
+        if primary != shape["primaryKey"]:
+            problems.append(f"primary key {primary}, design {shape['primaryKey']}")
+        for unique in shape["unique"]:
+            if not any(is_unique and set(names) == set(unique) for names, is_unique in indexes):
+                problems.append(f"no UNIQUE({', '.join(unique)})")
+        for index in shape["indexes"]:
+            if not any(names == index for names, _ in indexes):
+                problems.append(f"no INDEX({', '.join(index)})")
+        if not any(key["from"] == "snapshotId" and key["table"] == "snapshot" and key["onDelete"] == "CASCADE"
+                   for key in keys):
+            problems.append("snapshotId isn't REFERENCES snapshot ON DELETE CASCADE")
+        verdict.result(f"{table} has design 7.1's columns, NULLs, keys and indexes", not problems, "; ".join(problems))
+        extra = sorted(set(columns) - set(shape["columns"]))
+        loose = sorted(name for name in shape["columns"] if name in columns and name not in shape["nullable"]
+                       and name != "snapshotId" and not columns[name]["notnull"] and not columns[name]["pk"])
+        if extra:
+            verdict.info(f"note: {table} has columns the design doesn't list: {', '.join(extra)}")
+        if loose:
+            verdict.info(f"note (reading 40): {table} allows NULL in columns the design doesn't mark NULL: "
+                         f"{', '.join(loose)}")
+    columns = table_shape(database, "function")[0] if "function" in tables else {}
+    problems = []
+    for name, _ in STORE_COLUMNS:
+        if name not in columns:
+            problems.append(f"no column {name}")
+            continue
+        wanted = "TEXT" if name in TEXT_FUNCTION_COLUMNS else "INTEGER"
+        if columns[name]["type"] != wanted or columns[name]["notnull"]:
+            problems.append(f"{name} is {columns[name]['type']}{' NOT NULL' if columns[name]['notnull'] else ''}, "
+                            f"design {wanted} NULL")
+    verdict.result("function has the 25 v7 columns, each NULL, with design 7.1's types", not problems,
+                   "; ".join(problems))
+    if not problems:
+        present.add("function")
+    return present
+
+
+def pick_snapshot(verdict, database, scan, wanted):
+    """The snapshot to compare: --snapshot, else the scan's package's newest
+    (reading 9). None, with a FAIL, when there is none."""
+    verdict.section("the snapshot")
+    snapshot = wanted
+    if snapshot is None:
+        snapshot = database.execute("SELECT max(id) FROM snapshot WHERE package = ?", (scan.get("package"),)).fetchone()[0]
+    row = None if snapshot is None else database.execute(
+        "SELECT package, commitHash, date, reportSchemaVersion FROM snapshot WHERE id = ?", (snapshot,)).fetchone()
+    if row is None:
+        verdict.result("the snapshot is stored", False, f"package {scan.get('package')!r}, id {snapshot!r}")
+        return None
+    package, commit, date, schema = row
+    verdict.info(f"snapshot {snapshot}: {package} at {(commit or 'no commit')[:10]}, {date}")
+    verdict.result("the snapshot is the scan JSON's package", package == scan.get("package"), package)
+    verdict.result("snapshot.reportSchemaVersion is the scan JSON's schemaVersion", schema == scan.get("schemaVersion"),
+                   f"store {schema}, scan JSON {scan.get('schemaVersion')}")
+    return snapshot
+
+
+def stored_report(database, snapshot):
+    """The snapshot's stored report blob, inflated and parsed, or a reason."""
+    import zlib
+
+    row = database.execute("SELECT schemaVersion, encoding, uncompressedLength, data FROM report WHERE snapshotId = ?",
+                           (snapshot,)).fetchone()
+    if row is None:
+        return None, "no report row"
+    schema, encoding, length, data = row
+    if encoding != "deflate":
+        return None, f"encoding {encoding!r}"
+    try:
+        text = zlib.decompress(data, -15)
+    except zlib.error as error:
+        return None, f"doesn't inflate as raw DEFLATE: {error}"
+    if len(text) != length:
+        return None, f"inflates to {len(text)} bytes, the row says {length}"
+    try:
+        return json.loads(text), f"schema {schema}, {length} bytes, {len(data)} compressed"
+    except ValueError as error:
+        return None, f"isn't JSON: {error}"
+
+
+def json_differences(theirs, mine, path, out):
+    """Every path where two JSON values differ (`theirs` the stored one)."""
+    if isinstance(theirs, dict) and isinstance(mine, dict):
+        for key in sorted(set(theirs) | set(mine)):
+            if key not in theirs or key not in mine:
+                out.append(f"{path}.{key}: only in the {'stored report' if key in theirs else 'scan JSON'}")
+            else:
+                json_differences(theirs[key], mine[key], f"{path}.{key}", out)
+    elif isinstance(theirs, list) and isinstance(mine, list):
+        if len(theirs) != len(mine):
+            out.append(f"{path}: {len(theirs)} items stored, {len(mine)} in the scan JSON")
+        for number, (one, other) in enumerate(zip(theirs, mine)):
+            json_differences(one, other, f"{path}[{number}]", out)
+    elif type(theirs) is not type(mine) or theirs != mine:
+        out.append(f"{path}: stored {theirs!r}, scan JSON {mine!r}")
+
+
+def coupling_parts(report):
+    """The parts of a scan report M7b adds (design 7.4), keyed for
+    comparison: records and roll-ups by key, so their order is the scan's."""
+    index = report.get("index") or {}
+    return {
+        "schemaVersion": report.get("schemaVersion"),
+        "metrics": {name: (report.get("metrics") or {}).get(name)
+                    for name in ("couplingDefinition", "platformTable", "swiftSyntax")},
+        "syntaxCoupling": report.get("syntaxCoupling"),
+        "records[].coupling": {record.get("key"): record.get("coupling") for record in report.get("records", [])},
+        "rollups[].coupling": {f"{rollup.get('scope')} {rollup.get('name')}": rollup.get("coupling")
+                               for rollup in report.get("rollups", [])},
+        "index.typeEdges": index.get("typeEdges"),
+        "index.systemModules": index.get("systemModules"),
+    }
+
+
+def check_rows_report(verdict, database, scan, snapshot):
+    verdict.section("the stored report holds the scan JSON's coupling (design 6.8, 7.2)")
+    report, detail = stored_report(database, snapshot)
+    verdict.result("the stored report inflates and reads", report is not None, detail)
+    if report is None:
+        return
+    differences = []
+    json_differences(coupling_parts(report), coupling_parts(scan), "report", differences)
+    verdict.result("its schemaVersion, metrics fields, syntaxCoupling, records' and roll-ups' coupling and index "
+                   "typeEdges/systemModules equal the scan JSON's", not differences,
+                   "" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    whole = []
+    json_differences(report, scan, "report", whole)
+    verdict.info("the whole stored report equals the scan JSON" if not whole else
+                 f"note: the whole stored report differs from the scan JSON in {len(whole)} places outside "
+                 "M7b's parts (information; M7b doesn't own them)")
+
+
+def check_rows_presence(verdict, database, scan, snapshot, present):
+    """Design 4 and 7.2: `syntaxCoupling` exactly when couplingDefinition
+    is set; a snapshot without it holds no v7 coupling rows. Design 4: the
+    swiftstats options record the platform table."""
+    verdict.section("presence (design 4, 7.2)")
+    metrics = scan.get("metrics") or {}
+    defined = metrics.get("couplingDefinition") is not None
+    block = scan.get("syntaxCoupling")
+    verdict.result("syntaxCoupling is present exactly when metrics.couplingDefinition is set",
+                   (block is not None) == defined, "present" if block is not None else "absent")
+    if not defined:
+        counts = {table: database.execute(f'SELECT count(*) FROM "{table}" WHERE snapshotId = ?',
+                                          (snapshot,)).fetchone()[0] for table in SYNTAX_TABLES if table in present}
+        verdict.result("a snapshot from before M7b holds no syntax rows", not any(counts.values()),
+                       ", ".join(f"{table} {count}" for table, count in counts.items() if count))
+    row = database.execute("SELECT options FROM collectorRun WHERE snapshotId = ? AND name = 'swiftstats'",
+                           (snapshot,)).fetchone()
+    try:
+        options = json.loads(row[0]) if row else None
+    except ValueError:
+        options = None
+    if not defined:
+        return
+    wanted = f"coupling platform table: {metrics.get('platformTable')}"
+    lead = [number for number, option in enumerate(options or [])
+            if isinstance(option, str) and option.startswith("swiftlint ignores case statements: ")]
+    placed = bool(options) and wanted in options and bool(lead) and options.index(wanted) == lead[0] + 1
+    verdict.result(f"the swiftstats collector's stored options hold {wanted!r} right after the swiftlint "
+                   "setting", placed, "" if placed else repr(options))
+
+
+def check_rows_functions(verdict, scan, database, snapshot):
+    verdict.section("the 25 v7 function columns against records[].coupling (design 7.1, 7.5)")
+    names = [name for name, _ in STORE_COLUMNS]
+    rows = {}
+    duplicates = []
+    for values in database.execute(f"SELECT key, {', '.join(chr(34) + name + chr(34) for name in names)} "
+                                   "FROM function WHERE snapshotId = ?", (snapshot,)):
+        if values[0] in rows:
+            duplicates.append(values[0])
+        rows[values[0]] = dict(zip(names, values[1:]))
+    differences = [f"{key}: two function rows" for key in duplicates]
+    malformed = []
+    counted = Counter()
+    listed = set()
+    for record in scan.get("records", []):
+        key = record.get("key")
+        listed.add(key)
+        block = record.get("coupling")
+        counted["with a block" if block is not None else "without"] += 1
+        if block is not None:
+            differences += [f"{key}: {path} in the scan's block, not a stored column (choice 11)"
+                            for path in extra_paths(block)]
+        if key not in rows:
+            differences.append(f"{key}: no function row")
+            continue
+        stored = dict(rows[key])
+        names_text = stored["commonCouplingNames"]
+        if names_text is not None:
+            try:
+                stored["commonCouplingNames"] = json.loads(names_text)
+            except ValueError:
+                malformed.append(f"{key}: commonCouplingNames isn't JSON: {names_text!r}")
+        for name, path in STORE_COLUMNS:
+            mine = store_value(block, path)
+            if stored[name] != mine or type(stored[name]) is not type(mine):
+                differences.append(f"{key}: {name} stored {stored[name]!r}, scan JSON {mine!r}")
+        malformed += function_row_problems(key, stored)
+    differences += [f"{key}: a function row the scan JSON doesn't list" for key in sorted(set(rows) - listed)]
+    verdict.result(f"every record's 25 columns hold its coupling block ({counted['with a block']} with a block, "
+                   f"{counted['without']} without)", not differences,
+                   f"{len(rows)} rows" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    verdict.result("the stored columns are well formed (status values, groups null or whole, names JSON sorted "
+                   "and counted)", not malformed, "" if not malformed else f"{len(malformed)} rows")
+    verdict.listing(malformed)
+
+
+def function_row_problems(key, stored):
+    """Design 7.1 / 7.5's rules for one row's 25 columns, on their own."""
+    problems = []
+    status = stored["couplingStatus"]
+    if status is None:
+        filled = [name for name in stored if name != "couplingStatus" and stored[name] is not None]
+        if filled:
+            problems.append(f"{key}: couplingStatus is null but {', '.join(filled)} hold values (design 7.5)")
+        return problems
+    if status not in STORED_STATUSES:
+        problems.append(f"{key}: couplingStatus {status!r} isn't one of {sorted(STORED_STATUSES)}")
+    for group, columns in FUNCTION_GROUPS.items():
+        nulls = [stored[name] is None for name in columns]
+        if any(nulls) and not all(nulls):
+            problems.append(f"{key}: the {group} columns are partly null")
+    names = stored["commonCouplingNames"]
+    if isinstance(names, dict):
+        if sorted(names) != sorted(COMMON):
+            problems.append(f"{key}: commonCouplingNames' keys {sorted(names)}")
+        for name, column in zip(COMMON, ["globalRefs", "mutableGlobalRefs", "staticRefs", "mutableStaticRefs",
+                                         "singletonRefs"]):
+            values = names.get(name)
+            if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+                problems.append(f"{key}: commonCouplingNames.{name} isn't a list of names")
+                continue
+            if values != sorted(values, key=nfc_order):
+                problems.append(f"{key}: commonCouplingNames.{name} isn't sorted by NFC.precedes")
+            if stored[column] != len(values):
+                problems.append(f"{key}: {column} {stored[column]!r}, commonCouplingNames.{name} lists {len(values)}")
+    elif names is not None:
+        problems.append(f"{key}: commonCouplingNames isn't a JSON object")
+    return problems
+
+
+def sorted_names(values, key=nfc_order):
+    return isinstance(values, list) and all(isinstance(value, str) for value in values) \
+        and values == sorted(values, key=key)
+
+
+def check_rows_types(verdict, scan, database, snapshot):
+    """syntaxType against `types`, syntaxTypeEdge against `typeEdges`, and
+    `typeCycles` against the cycles rebuilt from syntaxType.cycle (design
+    7.1). Returns the stored ordinals' identities."""
+    block = scan.get("syntaxCoupling") or {}
+    verdict.section("syntaxType against syntaxCoupling.types (design 2.3, 3.6, 7.1)")
+    rows = sorted(store_rows(database, "syntaxType", snapshot), key=lambda row: row["ordinal"])
+    identity_of = {}
+    problems = []
+    for row in rows:
+        identity = tuple(row[name] for name in IDENTITY_FIELDS)
+        if any(part is None for part in identity):
+            problems.append(f"ordinal {row['ordinal']}: an identity part is NULL ('' is the empty part, design 3.6)")
+        identity_of[row["ordinal"]] = tuple("" if part is None else part for part in identity)
+        name = identity_text(identity_of[row["ordinal"]])
+        if row["kind"] not in TYPE_KINDS:
+            problems.append(f"{name}: kind {row['kind']!r}")
+        if row["kindClass"] not in KIND_CLASSES or (row["kindClass"] == "extensionGroup") != (
+                row["kind"] == "extension_group"):
+            problems.append(f"{name}: kindClass {row['kindClass']!r} with kind {row['kind']!r}")
+        if row["lcom4NullReason"] not in NULL_REASONS + [None]:
+            problems.append(f"{name}: lcom4NullReason {row['lcom4NullReason']!r}")
+        if (row["lcom4"] is None) == (row["lcom4NullReason"] is None):
+            problems.append(f"{name}: lcom4 {row['lcom4']!r} with lcom4NullReason {row['lcom4NullReason']!r}")
+        for column in ("unresolvedTypeRefs", "ambiguousTypeRefs"):
+            if not sorted_names(row[column]):
+                problems.append(f"{name}: {column} isn't a JSON array of names sorted by NFC.precedes")
+    ordinals = [row["ordinal"] for row in rows]
+    listed = [identity_of[ordinal] for ordinal in ordinals]
+    if listed != sorted(listed):
+        problems.append("the ordinals don't follow the identity order (design 7.1: code point order)")
+    base = ordinals[0] if ordinals else 0
+    if ordinals != list(range(base, base + len(ordinals))) or base not in (0, 1):
+        problems.append(f"the ordinals aren't consecutive from 0 or 1: {ordinals[:5]}…")
+    verdict.result("the stored rows are well formed (identities, enums, lcom4 or its reason, sorted names, "
+                   "ordinals in identity order)", not problems, f"{len(rows)} rows, ordinals from {base}"
+                   if not problems else f"{len(problems)} problems")
+    verdict.listing(problems)
+    stored = {identity_of[row["ordinal"]]: row for row in rows}
+    theirs = block.get("types") or []
+    allowed = set(TYPE_COLUMNS) | set(IDENTITY_FIELDS) | {"identity", "ordinal"}
+    differences = []
+    by_identity = {}
+    for number, item in enumerate(theirs):
+        identity = scan_identity(item)
+        if identity in by_identity:
+            differences.append(f"{identity_text(identity)}: listed twice in the scan JSON")
+        by_identity[identity] = item
+        differences += [f"{identity_text(identity)}: key {key!r} isn't a syntaxType column (choice 11)"
+                        for key in sorted(item) if key not in allowed]
+        if "ordinal" in item and identity in stored and item["ordinal"] != stored[identity]["ordinal"]:
+            differences.append(f"{identity_text(identity)}: ordinal {item['ordinal']!r}, stored "
+                               f"{stored[identity]['ordinal']!r}")
+    for identity in sorted(set(stored) | set(by_identity)):
+        if identity not in stored or identity not in by_identity:
+            differences.append(f"{identity_text(identity)}: {'stored' if identity in stored else 'scan JSON'} only")
+            continue
+        differences += [f"{identity_text(identity)}: {column} stored {stored[identity][column]!r}, scan JSON "
+                        f"{by_identity[identity].get(column)!r}" for column in TYPE_COLUMNS
+                        if stored[identity][column] != normalized(column, by_identity[identity].get(column))]
+    in_order = [scan_identity(item) for item in theirs] == listed
+    verdict.result("every syntax type and every column equal the scan JSON's", not differences,
+                   f"{len(stored)} types" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    verdict.result("the scan JSON lists the types in ordinal order", in_order, "")
+    check_rows_edges(verdict, block, database, snapshot, identity_of)
+    check_rows_cycles(verdict, block, rows, identity_of)
+    return identity_of
+
+
+def check_rows_edges(verdict, block, database, snapshot, identity_of):
+    verdict.section("syntaxTypeEdge against syntaxCoupling.typeEdges (design 2.4, 7.1)")
+    ordinal_of = {identity: ordinal for ordinal, identity in identity_of.items()}
+    stored = {}
+    problems = []
+    for row in store_rows(database, "syntaxTypeEdge", snapshot):
+        pair = (identity_of.get(row["fromOrdinal"]), identity_of.get(row["toOrdinal"]))
+        if None in pair:
+            problems.append(f"({row['fromOrdinal']}, {row['toOrdinal']}): an ordinal no syntaxType row holds")
+            continue
+        stored[pair] = row
+        name = f"{identity_text(pair[0])} -> {identity_text(pair[1])}"
+        if not (isinstance(row["kinds"], list) and row["kinds"] and set(row["kinds"]) <= EDGE_KINDS
+                and row["kinds"] == sorted(row["kinds"]) and len(set(row["kinds"])) == len(row["kinds"])):
+            problems.append(f"{name}: kinds {row['kinds']!r} isn't a sorted JSON array of edge kinds")
+        if row["targetClass"] not in TARGET_CLASSES | {None}:
+            problems.append(f"{name}: targetClass {row['targetClass']!r}")
+        if row["aliasOnly"] and not row["references"]:
+            problems.append(f"{name}: aliasOnly with {row['references']!r} references (design 2.4)")
+        if (row["file"] is None) != (row["line"] is None):
+            problems.append(f"{name}: file {row['file']!r} with line {row['line']!r}")
+    verdict.result("the stored rows are well formed (ordinals of this snapshot, kinds, targetClass, aliasOnly "
+                   "only with references, file and line together)", not problems,
+                   f"{len(stored)} rows" if not problems else f"{len(problems)} problems")
+    verdict.listing(problems)
+    theirs = block.get("typeEdges") or []
+    allowed = set(EDGE_COLUMNS) | {"from", "to", "fromOrdinal", "toOrdinal"}
+    differences = []
+    by_pair = {}
+    listed = []
+    for item in theirs:
+        if isinstance(item.get("from"), dict) and isinstance(item.get("to"), dict):
+            pair = (scan_identity(item["from"]), scan_identity(item["to"]))
+        else:
+            pair = (identity_of.get(item.get("fromOrdinal")), identity_of.get(item.get("toOrdinal")))
+        listed.append(pair)
+        if pair in by_pair:
+            differences.append(f"{pair}: listed twice in the scan JSON")
+        by_pair[pair] = item
+        differences += [f"{pair}: key {key!r} isn't a syntaxTypeEdge column (choice 11)" for key in sorted(item)
+                        if key not in allowed]
+    for pair in sorted(set(stored) | set(by_pair), key=lambda pair: tuple(str(part) for part in pair)):
+        name = " -> ".join(identity_text(part) if part else str(part) for part in pair)
+        if pair not in stored or pair not in by_pair:
+            differences.append(f"{name}: {'stored' if pair in stored else 'scan JSON'} only")
+            continue
+        differences += [f"{name}: {column} stored {stored[pair][column]!r}, scan JSON {by_pair[pair].get(column)!r}"
+                        for column in EDGE_COLUMNS if stored[pair][column] != normalized(column, by_pair[pair].get(column))]
+    verdict.result("every edge and every column equal the scan JSON's", not differences,
+                   f"{len(stored)} edges" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    known = all(part in ordinal_of for pair in listed for part in pair)
+    verdict.result("the scan JSON lists the edges by (from ordinal, to ordinal) (reading 16)", known and listed == sorted(
+        listed, key=lambda pair: (ordinal_of[pair[0]], ordinal_of[pair[1]])), "" if known else "unknown endpoints")
+
+
+def check_rows_cycles(verdict, block, rows, identity_of):
+    verdict.section("syntaxCoupling.typeCycles rebuilt from syntaxType.cycle (design 2.4, 7.1)")
+    members = defaultdict(list)
+    for row in rows:
+        if row["cycle"] is not None:
+            members[row["cycle"]].append(identity_of[row["ordinal"]])
+    numbers = sorted(members)
+    problems = []
+    if numbers != list(range(1, len(numbers) + 1)):
+        problems.append(f"the stored cycle numbers aren't 1…n: {numbers}")
+    problems += [f"cycle {number} has {len(members[number])} member" for number in numbers if len(members[number]) < 2]
+    rebuilt = [{"number": number, "members": sorted(members[number])} for number in numbers]
+    theirs = [{"number": item.get("number"), "members": [scan_identity(member) for member in item.get("members", [])]}
+              for item in block.get("typeCycles") or []]
+    extra = [f"cycle {item.get('number')}: key {key!r}" for item in block.get("typeCycles") or [] for key in item
+             if key not in ("number", "members")]
+    differences = [f"position {number}: scan JSON {theirs[number] if number < len(theirs) else None}, rebuilt "
+                   f"{rebuilt[number] if number < len(rebuilt) else None}"
+                   for number in range(max(len(theirs), len(rebuilt)))
+                   if (theirs[number] if number < len(theirs) else None) != (
+                       rebuilt[number] if number < len(rebuilt) else None)]
+    verdict.result("the stored cycle numbers are 1…n with at least 2 members each", not problems, "; ".join(problems))
+    verdict.result("typeCycles equal the cycles rebuilt from the rows (members in identity order)",
+                   not differences and not extra, f"{len(rebuilt)} cycles" if not differences and not extra
+                   else f"{len(differences) + len(extra)} differences")
+    verdict.listing(extra + differences)
+
+
+def check_rows_modules(verdict, scan, database, snapshot):
+    verdict.section("syntaxModuleEdge and syntaxUnresolvedExtension (design 2.5, 7.1)")
+    block = scan.get("syntaxCoupling") or {}
+    stored = store_rows(database, "syntaxModuleEdge", snapshot)
+    problems = [f"{row['fromModule']} -> {row['toModule']}: conditions {row['conditions']!r} isn't a JSON array "
+                "sorted by NFC.precedes" for row in stored if not sorted_names(row["conditions"])]
+    problems += [f"{row['fromModule']} -> {row['toModule']}: facts {row['facts']!r}, conditionalFacts "
+                 f"{row['conditionalFacts']!r}, exportedFacts {row['exportedFacts']!r}, files {row['files']!r}"
+                 for row in stored if not counts_fit(row)]
+    verdict.result("the stored import pairs are well formed", not problems, "; ".join(problems[:3]))
+    columns = ["fromModule", "toModule"] + MODULE_EDGE_COLUMNS
+    rows_equal(verdict, "every import pair and its counts equal the scan JSON's moduleEdges",
+               [{name: row[name] for name in columns} for row in stored], block.get("moduleEdges") or [],
+               lambda item: (item.get("fromModule"), item.get("toModule")), columns,
+               lambda item: (nfc_order(item.get("fromModule") or ""), nfc_order(item.get("toModule") or "")))
+    stored = store_rows(database, "syntaxUnresolvedExtension", snapshot)
+    rows_equal(verdict, "every unresolved extension equals the scan JSON's unresolvedExtensions",
+               [{name: row[name] for name in UNRESOLVED_COLUMNS} for row in stored],
+               block.get("unresolvedExtensions") or [], lambda item: tuple(item.get(name) for name in UNRESOLVED_COLUMNS),
+               UNRESOLVED_COLUMNS, lambda item: unresolved_order({name: item.get(name) or "" for name in
+                                                                    UNRESOLVED_COLUMNS}))
+
+
+def counts_fit(row):
+    """An import pair's counts (design 2.5): whole numbers, the conditional
+    and exported facts among the facts, at least one fact, files at most
+    the facts."""
+    counts = [row[name] for name in ("facts", "conditionalFacts", "exportedFacts", "files")]
+    if not all(isinstance(count, int) and not isinstance(count, bool) for count in counts):
+        return False
+    facts, conditional, exported, files = counts
+    return facts >= 1 and 0 <= conditional <= facts and 0 <= exported <= facts and 1 <= files <= facts
+
+
+def rows_equal(verdict, title, stored, theirs, key_of, columns, order_key, order_fails=False):
+    """Stored rows against the scan JSON's list, by key, every column; the
+    JSON list's order is noted (reading 25) or failed."""
+    differences = []
+    by_key = {}
+    for item in theirs:
+        key = key_of(item)
+        if key in by_key:
+            differences.append(f"{key}: listed twice in the scan JSON")
+        by_key[key] = item
+        differences += [f"{key}: key {name!r} isn't a column (choice 11)" for name in sorted(item) if name not in columns]
+    stored_by_key = {}
+    for row in stored:
+        key = key_of(row)
+        if key in stored_by_key:
+            differences.append(f"{key}: stored twice")
+        stored_by_key[key] = row
+    for key in sorted(set(by_key) | set(stored_by_key), key=str):
+        if key not in by_key or key not in stored_by_key:
+            differences.append(f"{key}: {'stored' if key in stored_by_key else 'scan JSON'} only")
+            continue
+        differences += [f"{key}: {name} stored {stored_by_key[key][name]!r}, scan JSON {by_key[key].get(name)!r}"
+                        for name in columns if stored_by_key[key][name] != by_key[key].get(name)
+                        or type(stored_by_key[key][name]) is not type(by_key[key].get(name))]
+    verdict.result(title, not differences, f"{len(stored)} rows" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    in_order = list(theirs) == sorted(theirs, key=order_key)
+    if order_fails:
+        verdict.result("the scan JSON lists them in the stated order", in_order, "")
+    elif not in_order:
+        verdict.info("note: the scan JSON doesn't list them in reading 25's order (the design states none)")
+
+
+def flatten_coupling(value, path, out, undecided):
+    """A roll-up's `coupling` group as rollupMetric rows (design 8.3):
+    numbers by dotted path; nulls and booleans left out; an array of
+    `{reason, count}` (lcom4Null) by reason (reading 41)."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            flatten_coupling(item, f"{path}.{key}", out, undecided)
+    elif isinstance(value, list):
+        if all(isinstance(item, dict) and set(item) == {"reason", "count"} for item in value):
+            for item in value:
+                flatten_coupling(item["count"], f"{path}.{item['reason']}", out, undecided)
+        else:
+            undecided.append(f"{path}: an array the design doesn't say how to flatten")
+    elif isinstance(value, bool) or value is None:
+        return
+    elif isinstance(value, (int, float)):
+        out[path] = float(value)
+    else:
+        undecided.append(f"{path}: {value!r} isn't a number")
+
+
+def check_rows_rollups(verdict, scan, database, snapshot):
+    verdict.section("the coupling.* roll-up metrics (design 8.3)")
+    mine = {}
+    undecided = []
+    for rollup in scan.get("rollups", []):
+        values = {}
+        flatten_coupling(rollup.get("coupling"), "coupling", values, undecided)
+        for metric, value in values.items():
+            mine[(rollup.get("scope"), rollup.get("name"), metric)] = (value, "swiftstats")
+    stored = {(row[0], row[1], row[2]): (row[3], row[4]) for row in database.execute(
+        "SELECT scope, name, metric, value, collector FROM rollupMetric WHERE snapshotId = ? AND metric LIKE 'coupling.%'",
+        (snapshot,))}
+    differences = [f"{' '.join(key)}: stored {stored.get(key)!r}, scan JSON {mine.get(key)!r} (value, collector)"
+                   for key in sorted(set(stored) | set(mine)) if stored.get(key) != mine.get(key)]
+    verdict.result("every coupling.* number of every roll-up is a rollupMetric row of collector swiftstats, and no "
+                   "other coupling.* row is stored", not differences and not undecided,
+                   f"{len(stored)} metrics" if not differences and not undecided
+                   else f"{len(differences) + len(undecided)} differences")
+    verdict.listing(undecided + differences)
+
+
+def index_edges_rule(options):
+    return any(isinstance(option, str) and option.startswith("edges: ") for option in options or [])
+
+
+def type_edge_order(row):
+    """Design 5.4's total row order: the list in code point order, owner
+    rows ("0") before container rows ("1"), absent parts ''."""
+    owner = row["fromContainer"] is None
+    return ([row["toModule"], row["toTypePath"], row["toTypeFile"], row["toUsr"], "0" if owner else "1"]
+            + [row[name] or "" for name in ("fromModule", "fromTypePath", "fromTypeFile", "fromUsr", "fromContainer")])
+
+
+def check_rows_index_edges(verdict, scan, database, snapshot):
+    """typeEdge and indexSystemModule against `index.typeEdges` and
+    `.systemModules` (design 5.4, from step 6b). Before 6b, and whenever
+    the index run's options hold no `edges:` rule, both are absent from
+    the JSON and the tables hold no row of the snapshot (design 5.4,
+    presence by the options, never by row counts)."""
+    verdict.section("typeEdge and indexSystemModule against index.typeEdges and .systemModules (design 5.4)")
+    collector = next((item for item in scan.get("collectors", []) if item.get("name") == "index"), None)
+    json_rule = index_edges_rule((collector or {}).get("options"))
+    row = database.execute("SELECT options FROM collectorRun WHERE snapshotId = ? AND name = 'index'",
+                           (snapshot,)).fetchone()
+    try:
+        store_rule = index_edges_rule(json.loads(row[0])) if row else False
+    except ValueError:
+        store_rule = False
+    verdict.result("the stored index options hold an edges: rule exactly when the scan JSON's do",
+                   json_rule == store_rule, f"scan JSON {json_rule}, store {store_rule}")
+    index = scan.get("index")
+    expected = json_rule and index is not None
+    edges = sorted(store_rows(database, "typeEdge", snapshot), key=lambda row: row["ordinal"])
+    systems = store_rows(database, "indexSystemModule", snapshot)
+    for name in ("typeEdges", "systemModules"):
+        held = isinstance(index, dict) and name in index
+        verdict.result(f"index.{name} is {'present' if expected else 'absent'} (the index run's options "
+                       f"{'hold' if json_rule else 'hold no'} edges: rule)",
+                       held == expected and (not held or isinstance(index[name], list)), "")
+    if not expected:
+        verdict.result("the snapshot holds no typeEdge or indexSystemModule row", not edges and not systems,
+                       f"{len(edges)} typeEdge, {len(systems)} indexSystemModule")
+        return
+    problems = type_edge_problems(edges)
+    verdict.result("the stored typeEdge rows are well formed (from parts or a container, masks without reserved "
+                   "bits, 5.2's bit rules, unique pairs, ordinals in 5.4's order)", not problems,
+                   f"{len(edges)} rows" if not problems else f"{len(problems)} problems")
+    verdict.listing(problems)
+    differences = []
+    theirs = index.get("typeEdges") or []
+    allowed = {"ordinal", "to", "from", "fromContainer", "mask", "file", "line", "column"}
+    for number in range(max(len(edges), len(theirs))):
+        row = edges[number] if number < len(edges) else None
+        item = theirs[number] if number < len(theirs) else None
+        if row is None or item is None:
+            differences.append(f"position {number}: {'stored' if row is not None else 'scan JSON'} only")
+            continue
+        differences += [f"ordinal {row['ordinal']}: key {key!r} isn't a typeEdge column" for key in sorted(item)
+                        if key not in allowed]
+        owner = row["fromContainer"] is None
+        mine = {
+            "ordinal": row["ordinal"],
+            "to": {"usr": row["toUsr"], "module": row["toModule"], "typePath": row["toTypePath"],
+                   "typeFile": row["toTypeFile"]},
+            "from": {"usr": row["fromUsr"], "module": row["fromModule"], "typePath": row["fromTypePath"],
+                     "typeFile": row["fromTypeFile"]} if owner else None,
+            "fromContainer": row["fromContainer"],
+            "mask": mask_names(row["mask"]),
+            "file": row["file"], "line": row["line"], "column": row["column"],
+        }
+        for key, value in mine.items():
+            if item.get(key) != value:
+                differences.append(f"ordinal {row['ordinal']}: {key} stored {value!r}, scan JSON {item.get(key)!r}")
+    verdict.result("every typeEdge row equals index.typeEdges, in row order", not differences,
+                   f"{len(edges)} rows" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    rows_equal(verdict, "every indexSystemModule row equals index.systemModules",
+               [{"module": row["module"], "systemModule": row["systemModule"]} for row in systems],
+               index.get("systemModules") or [], lambda item: (item.get("module"), item.get("systemModule")),
+               ["module", "systemModule"],
+               lambda item: (nfc_order(item.get("module") or ""), nfc_order(item.get("systemModule") or "")), True)
+
+
+def type_edge_problems(edges):
+    """Design 5.2 and 5.4's rules for the stored typeEdge rows on their own."""
+    problems = []
+    pairs = set()
+    for row in edges:
+        name = f"ordinal {row['ordinal']}"
+        owner = [row[part] for part in TYPE_EDGE_FROM]
+        container = row["fromContainer"]
+        if container is None and any(part is None for part in owner):
+            problems.append(f"{name}: an owner row with a NULL from part")
+        if container is not None and (any(part is not None for part in owner)
+                                      or not container.startswith(CONTAINER_PREFIXES)):
+            problems.append(f"{name}: container row {container!r} with from parts {owner}")
+        if row["toTypeFile"] is None:
+            problems.append(f"{name}: toTypeFile is NULL ('' when not file-scoped)")
+        mask = row["mask"]
+        if not isinstance(mask, int) or mask & ~NAMED_MASK:
+            problems.append(f"{name}: mask {mask!r} has reserved bits (damaged, design 5.2)")
+            continue
+        if container is not None and mask & ((1 << 3) | (1 << 4)):
+            problems.append(f"{name}: a container row with a placement bit")
+        if mask & (1 << 5) and mask & 1:
+            problems.append(f"{name}: nested and edge together")
+        if mask & SITE_BITS and not mask & (1 << 9):
+            problems.append(f"{name}: a site bit without typeMention")
+        pair = (row["toUsr"], row["fromUsr"], container)
+        if pair in pairs:
+            problems.append(f"{name}: the pair {pair} is stored twice")
+        pairs.add(pair)
+    ordinals = [row["ordinal"] for row in edges]
+    base = ordinals[0] if ordinals else 0
+    if ordinals != list(range(base, base + len(ordinals))) or base not in (0, 1):
+        problems.append(f"the ordinals aren't consecutive from 0 or 1: {ordinals[:5]}…")
+    if [type_edge_order(row) for row in edges] != sorted(type_edge_order(row) for row in edges):
+        problems.append("the ordinals don't follow design 5.4's order")
+    return problems
+
+
+def tally_rows(verdict, database, snapshot, present):
+    verdict.section("tally (information)")
+    for table in SYNTAX_TABLES + INDEX_EDGE_TABLES:
+        if table in present:
+            count = database.execute(f'SELECT count(*) FROM "{table}" WHERE snapshotId = ?', (snapshot,)).fetchone()[0]
+            verdict.info(f"{count:>7}  {table} rows")
+    if "function" in present:
+        for status, count in database.execute("SELECT couplingStatus, count(*) FROM function WHERE snapshotId = ? "
+                                              "GROUP BY couplingStatus ORDER BY couplingStatus", (snapshot,)):
+            verdict.info(f"{count:>7}  function rows with couplingStatus {status}")
+    for (count,) in database.execute("SELECT count(*) FROM rollupMetric WHERE snapshotId = ? AND metric LIKE "
+                                     "'coupling.%'", (snapshot,)):
+        verdict.info(f"{count:>7}  coupling.* roll-up metrics")
+    row = database.execute("SELECT uncompressedLength, length(data) FROM report WHERE snapshotId = ?",
+                           (snapshot,)).fetchone()
+    if row:
+        verdict.info(f"stored report: {row[0]:,} bytes, {row[1]:,} compressed (design 7.5 asks step 5 to record them)")
+
+
+def mode_rows(args):
+    scan = read_json(args.scan, "scan JSON")
+    if not os.path.isfile(args.store):
+        fail(f"no store at {args.store}")
+    try:
+        database = sqlite3.connect(f"file:{args.store}?mode=ro", uri=True)
+    except sqlite3.Error as error:
+        fail(f"the store {args.store} doesn't open: {error}")
+    verdict = Verdict(args.all)
+    print(f"coupling-check rows: {scan.get('package')} ({len(scan.get('records', []))} records), store {args.store}")
+    try:
+        present = check_rows_schema(verdict, database)
+        snapshot = pick_snapshot(verdict, database, scan, args.snapshot)
+        if snapshot is not None:
+            check_rows_presence(verdict, database, scan, snapshot, present)
+            check_rows_report(verdict, database, scan, snapshot)
+            if "function" in present:
+                check_rows_functions(verdict, scan, database, snapshot)
+            if {"syntaxType", "syntaxTypeEdge"} <= present:
+                check_rows_types(verdict, scan, database, snapshot)
+            if {"syntaxModuleEdge", "syntaxUnresolvedExtension"} <= present:
+                check_rows_modules(verdict, scan, database, snapshot)
+            check_rows_rollups(verdict, scan, database, snapshot)
+            if set(INDEX_EDGE_TABLES) <= present:
+                check_rows_index_edges(verdict, scan, database, snapshot)
+            tally_rows(verdict, database, snapshot, present)
+    except sqlite3.Error as error:
+        verdict.result("the store reads", False, str(error))
+    finally:
+        database.close()
+    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: rows")
+    return 1 if verdict.failed else 0
+
+
+# --------------------------------------------------------------------------
 # Modes
 
 
@@ -1833,12 +2665,19 @@ def main():
     syntax.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
     syntax.add_argument("--all", action="store_true", help="list every difference")
     syntax.add_argument("--write-expected", help="also write the re-derived values here, as JSON")
-    for later, step in (("rows", "5"), ("edges", "6b"), ("crosscheck", "7"), ("diff", "8a")):
+    rows = modes.add_parser("rows", help="check that the snapshot's v7 rows equal the scan JSON (design 7)")
+    rows.add_argument("scan", help="the scan JSON of the scan that saved --store's snapshot")
+    rows.add_argument("--store", required=True, help="the store the scan saved into (opened read-only)")
+    rows.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
+    rows.add_argument("--all", action="store_true", help="list every difference")
+    for later, step in (("edges", "6b"), ("crosscheck", "7"), ("diff", "8a")):
         modes.add_parser(later, help=f"written in plan step {step}")
     args = parser.parse_args()
-    if args.mode != "syntax":
-        fail(f"mode {args.mode} is written in a later plan step")
-    sys.exit(mode_syntax(args))
+    if args.mode == "syntax":
+        sys.exit(mode_syntax(args))
+    if args.mode == "rows":
+        sys.exit(mode_rows(args))
+    fail(f"mode {args.mode} is written in a later plan step")
 
 
 if __name__ == "__main__":

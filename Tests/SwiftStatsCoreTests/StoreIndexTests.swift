@@ -110,7 +110,7 @@ struct StoreIndexTests {
         #expect(try made.query("SELECT run || ' ' || module FROM deadLines ORDER BY rowid") == expected)
     }
 
-    @Test("a v5 store migrates to v6: old snapshots hold no T1 results or coupling pairs, and new scans store theirs")
+    @Test("a v5 store migrates to v7: old snapshots hold no T1 results or coupling pairs, and new scans store theirs")
     func migration() throws {
         let made = try TemporaryStore("StoreIndex")
         defer { made.remove() }
@@ -126,14 +126,14 @@ struct StoreIndexTests {
         let store = try SnapshotStore(at: made.url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try made.query("PRAGMA user_version") == "6\n")
+        #expect(try made.query("PRAGMA user_version") == "7\n")
         #expect(try made.query(tables) == "\(StoreDowngrade.indexTables.count)\n")
         let indexes = "SELECT name FROM sqlite_master WHERE name IN ('deadRecordKey', 'familyReferenceTarget')"
         #expect(try made.query(indexes + " ORDER BY name") == "deadRecordKey\nfamilyReferenceTarget\n")
         let nulls = StoreDowngrade.indexFunctionColumns.map { "\($0) IS NULL" }.joined(separator: " AND ")
         #expect(try made.query("SELECT count(*) = (SELECT count(*) FROM function) FROM function WHERE \(nulls)")
             == "1\n")
-        #expect(migrated.functions == old.functions)
+        #expect(migrated.functions == StoreDowngrade.withoutCoupling(old.functions))
         #expect(migrated.index == nil && migrated.build == nil && migrated.deadCode == nil)
         #expect(migrated.couplingPairs.isEmpty)
         #expect(try store.holdsIndex(id: old.id) == false)

@@ -11,7 +11,11 @@
 //  nominal type that isn't local or nested in an extension, the first
 //  three parts are M7's `TypeIdentity`. Identities are ordered as lists of
 //  their parts in code point order, which gives the syntax types their
-//  ordinals and the cycles their members' order.
+//  ordinals and the cycles their members' order. Two identities are equal
+//  when their parts are equal strings, so spellings that differ only in
+//  normal form are one identity: SwiftCodeMetrics' own type keys compare
+//  that way and merge such types, and `KeyCollisions` treats record keys
+//  (which `localTo` holds) the same way.
 //
 
 /// One syntax type's identity.

@@ -2,15 +2,37 @@
 //  StoreDowngrade.swift
 //  SwiftStatsCoreTests
 //
-//  SQL that takes a store back to before migration v6 (M7), v5 (M6) or v4
-//  (M5), so tests can check that a store written by an earlier SwiftStats
-//  migrates.
+//  SQL that takes a store back to before migration v7 (M7b), v6 (M7), v5
+//  (M6) or v4 (M5), so tests can check that a store written by an earlier
+//  SwiftStats migrates.
 //  Each later migration has to be undone before an earlier one, or GRDB
 //  would run the earlier one again with the later one still recorded.
 //
 
+@testable import SwiftStatsCore
+
 /// Statements undoing store migrations.
 enum StoreDowngrade {
+    /// The tables v7 adds.
+    static let couplingTables = [
+        "syntaxType", "syntaxTypeEdge", "syntaxModuleEdge", "syntaxUnresolvedExtension", "typeEdge",
+        "indexSystemModule"
+    ]
+    /// The columns v7 adds to `function`.
+    static let couplingFunctionColumns = [
+        "couplingStatus", "fanOut", "fanOutImplicitMember", "fanOutChained", "distinctBaseNames", "macroExpansions",
+        "receiverSelf", "receiverSuper", "receiverType", "receiverFree", "receiverImplicit", "receiverImplicitMember",
+        "receiverChain", "receiverUnknown", "defaultedParameters", "variadicParameters", "inoutParameters",
+        "closureParameters", "escapingClosureParameters", "globalRefs", "mutableGlobalRefs", "staticRefs",
+        "mutableStaticRefs", "singletonRefs", "commonCouplingNames"
+    ]
+
+    /// Statements dropping what v7 adds (its indexes go with their table)
+    /// and forgetting it ran, leaving `user_version` for the caller to set.
+    static let undoingVersion7 = couplingTables.map { "DROP TABLE \($0)" }
+        + couplingFunctionColumns.map { "ALTER TABLE function DROP COLUMN \($0)" }
+        + ["DELETE FROM grdb_migrations WHERE identifier = 'v7'"]
+
     /// The tables v6 adds.
     static let indexTables = [
         "indexScan", "indexUnit", "indexFile", "usrDisagreement", "moduleEdge", "typeIndex", "familyReference",
@@ -23,17 +45,18 @@ enum StoreDowngrade {
         "referrersTests", "testReferrers", "typeCheckMilliseconds", "slowestExpressionMilliseconds"
     ]
 
-    /// Statements dropping what v6 adds (its indexes go with their table)
-    /// and forgetting it ran, leaving `user_version` for the caller to set.
-    static let undoingVersion6 = indexTables.map { "DROP TABLE \($0)" }
+    /// Statements dropping what v7 and v6 add (their indexes go with their
+    /// table) and forgetting they ran, leaving `user_version` for the
+    /// caller to set.
+    static let undoingVersion6 = undoingVersion7 + indexTables.map { "DROP TABLE \($0)" }
         + indexFunctionColumns.map { "ALTER TABLE function DROP COLUMN \($0)" }
         + ["DELETE FROM grdb_migrations WHERE identifier = 'v6'"]
 
     /// The tables v5 adds.
     static let mutationTables = ["mutationScan", "mutationRun", "mutationFile", "mutationSuspect", "mutant"]
 
-    /// Statements dropping what v6 and v5 add (their indexes go with their
-    /// table) and forgetting they ran, leaving `user_version` for the
+    /// Statements dropping what v7, v6 and v5 add (their indexes go with
+    /// their table) and forgetting they ran, leaving `user_version` for the
     /// caller to set.
     static let undoingVersion5 = undoingVersion6 + mutationTables.map { "DROP TABLE \($0)" }
         + ["DELETE FROM grdb_migrations WHERE identifier = 'v5'"]
@@ -45,9 +68,20 @@ enum StoreDowngrade {
     /// The columns v4 adds to `function`.
     static let functionColumns = ["access", "typePath", "typeFile"]
 
-    /// Statements dropping what v6, v5 and v4 add and forgetting they ran,
-    /// leaving `user_version` for the caller to set.
+    /// Statements dropping what v7, v6, v5 and v4 add and forgetting they
+    /// ran, leaving `user_version` for the caller to set.
     static let undoingVersion4 = undoingVersion5 + coverageTables.map { "DROP TABLE \($0)" }
         + functionColumns.map { "ALTER TABLE function DROP COLUMN \($0)" }
         + ["DELETE FROM grdb_migrations WHERE identifier = 'v4'"]
+
+    /// `rows` as a store taken back before v7 reads them once it migrates
+    /// again: the coupling columns went with the downgrade, so no row has
+    /// coupling.
+    static func withoutCoupling(_ rows: [FunctionRow]) -> [FunctionRow] {
+        rows.map { row in
+            var bare = row
+            bare.coupling = nil
+            return bare
+        }
+    }
 }

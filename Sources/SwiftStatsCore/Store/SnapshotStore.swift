@@ -6,7 +6,8 @@
 //  per package and commit, each with its collector runs, function rows,
 //  finding rows, roll-up numbers, history, M4 rows (`SnapshotStore+Rows`),
 //  coverage rows (`CoverageRows`), mutation rows (`MutationRows`), T1 rows
-//  (`SnapshotStore+Index`) and the whole scan report.
+//  (`SnapshotStore+Index`), the syntax side's coupling rows
+//  (`SnapshotStore+Coupling`) and the whole scan report.
 //
 
 import Foundation
@@ -162,6 +163,7 @@ public struct SnapshotStore: Sendable {
                 snapshotId: id,
                 in: database
             )
+            try Self.insertCouplingRows(of: snapshot.report, snapshotId: id, in: database)
             try ReportRow(
                 snapshotId: id,
                 schemaVersion: snapshot.report.schemaVersion,
@@ -326,6 +328,14 @@ public struct SnapshotStore: Sendable {
         try queue.read { database in
             try Self.commitsHoldingMutation(package: package, packagePath: packagePath, in: database)
         }
+    }
+
+    /// Snapshot `id`'s syntax-side coupling, read from its rows
+    /// (`SnapshotStore+Coupling`); nil when its report has no coupling
+    /// definition (a snapshot from before M7b). Rows that don't read throw
+    /// `StoreError.damagedCoupling`.
+    public func syntaxCoupling(id: Int64) throws -> StoredSyntaxCoupling? {
+        try queue.read { database in try Self.syntaxCoupling(id: id, in: database) }
     }
 
     /// Snapshot `id`'s scan report, its history's change-coupling pairs

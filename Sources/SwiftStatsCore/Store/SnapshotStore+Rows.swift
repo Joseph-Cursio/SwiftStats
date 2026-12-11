@@ -7,7 +7,8 @@
 //  each family's changes, and from v6 (M7) history's coupling pairs; and
 //  reading a snapshot back with all its rows, v4's coverage
 //  (`CoverageRows`), v5's mutation results (`MutationRows`) and v6's T1
-//  results (`IndexRows`, `BuildRows`, `DeadCodeRows`) among them.
+//  results (`IndexRows`, `BuildRows`, `DeadCodeRows`) and v7's syntax-side
+//  coupling (`SyntaxCouplingRows`) among them.
 //  Signals read these rows, never the report blob.
 //
 
@@ -93,7 +94,8 @@ extension SnapshotStore {
             index: index,
             build: try BuildRows(id: id, in: database)?.stored,
             deadCode: try DeadCodeRows(id: id, in: database)?.stored,
-            executableTargets: index == nil ? [] : try executableTargets(id: id, in: database)
+            executableTargets: index == nil ? [] : try executableTargets(id: id, in: database),
+            syntaxCoupling: try syntaxCoupling(id: id, in: database)
         )
     }
 

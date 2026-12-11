@@ -7,7 +7,8 @@
 //  are null on a row written before v3, and a group comes back only when
 //  its leading column (`generated`, `effectSource`, `valueShaped`) holds a
 //  value. `inferredVia` is newline-joined. v4's `access`, `typePath` and
-//  `typeFile` are null on a row written before v4.
+//  `typeFile` are null on a row written before v4. v7's coupling columns
+//  are a second container (`FunctionRow+Coupling.swift`).
 //
 
 extension FunctionRow {
@@ -50,6 +51,7 @@ extension FunctionRow {
         access = try container.decodeIfPresent(FunctionAccess.self, forKey: .access)
         typePath = try container.decodeIfPresent(String.self, forKey: .typePath)
         typeFile = try container.decodeIfPresent(String.self, forKey: .typeFile)
+        coupling = try Self.coupling(from: decoder, snapshotId: snapshotId)
     }
 
     /// The side-effect columns in `container`; nil when `effectSource` is null.
@@ -119,6 +121,7 @@ extension FunctionRow {
         try container.encodeIfPresent(access, forKey: .access)
         try container.encodeIfPresent(typePath, forKey: .typePath)
         try container.encodeIfPresent(typeFile, forKey: .typeFile)
+        try encodeCoupling(to: encoder)
     }
 
     /// Writes the side-effect columns of `effect`, all null when it is nil.

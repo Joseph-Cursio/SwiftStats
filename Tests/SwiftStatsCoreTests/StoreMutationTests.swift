@@ -194,7 +194,7 @@ struct StoreMutationTests {
         }
     }
 
-    @Test("a v4 store migrates to v6: old snapshots hold no mutation results, and new scans store theirs")
+    @Test("a v4 store migrates to v7: old snapshots hold no mutation results, and new scans store theirs")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreMutation")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -208,14 +208,14 @@ struct StoreMutationTests {
         let store = try SnapshotStore(at: url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try Self.query(url, "PRAGMA user_version") == "6\n")
+        #expect(try Self.query(url, "PRAGMA user_version") == "7\n")
         #expect(try Self.query(url, "SELECT name FROM sqlite_master WHERE name LIKE 'mutant%' ORDER BY name") == """
             mutant
             mutantOwner
             mutantPath
 
             """)
-        #expect(migrated.functions == old.functions)
+        #expect(migrated.functions == StoreDowngrade.withoutCoupling(old.functions))
         #expect(migrated.mutation == nil)
         let merged = MutationRowsTests.merged()
         let fresh = try store.load(id: try store.save(try Self.snapshot(commit: "c2", mutation: merged)))

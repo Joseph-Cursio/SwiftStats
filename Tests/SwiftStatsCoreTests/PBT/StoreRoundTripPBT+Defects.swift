@@ -46,7 +46,8 @@ extension StoreRoundTripPBT {
             index: stored.index,
             build: stored.build,
             deadCode: stored.deadCode,
-            executableTargets: stored.executableTargets
+            executableTargets: stored.executableTargets,
+            syntaxCoupling: stored.syntaxCoupling
         )
     }
 
@@ -78,7 +79,8 @@ extension StoreRoundTripPBT {
             index: stored.index,
             build: stored.build,
             deadCode: stored.deadCode,
-            executableTargets: stored.executableTargets
+            executableTargets: stored.executableTargets,
+            syntaxCoupling: stored.syntaxCoupling
         )
     }
 

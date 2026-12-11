@@ -136,7 +136,7 @@ extension PackageScanner {
                 laws: measured.laws.with(kitDependency: KitProtocols.isDependency(in: dependencies.report)),
                 coverage: external.coverage,
                 mutation: external.mutationReport,
-                syntaxCoupling: measured.coupling.report
+                syntaxCoupling: try SyntaxCouplingRows.normalized(measured.coupling.report)
             ).with(external.index),
             configuration: configuration,
             measureMilliseconds: scan.milliseconds,

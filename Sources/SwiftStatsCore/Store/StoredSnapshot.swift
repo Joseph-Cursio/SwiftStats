@@ -7,9 +7,10 @@
 //  M4 lists, and function rows without their v3 columns; one stored before
 //  v4 has no coverage and function rows without access or owning type;
 //  one stored before v5 has no mutation results; one stored before v6 has
-//  no T1 results and no coupling pairs. The executable targets, which only
-//  the stored scan report names, are read for a snapshot holding index
-//  results alone.
+//  no T1 results and no coupling pairs; one stored before M7b (v7) has no
+//  syntax-side coupling. The executable targets, which only the stored
+//  scan report names, are read for a snapshot holding index results
+//  alone.
 //
 
 /// A snapshot's metadata and its rows.
@@ -66,4 +67,7 @@ public struct StoredSnapshot: Hashable, Sendable {
     /// production code, M7 design §8.3). Read only for a snapshot holding
     /// index results; empty for any other.
     public let executableTargets: Set<String>
+    /// Its syntax-side coupling, read from its v7 rows; nil exactly when
+    /// its report has no coupling definition (a snapshot from before M7b).
+    public let syntaxCoupling: StoredSyntaxCoupling?
 }
