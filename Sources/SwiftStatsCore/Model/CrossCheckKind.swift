@@ -104,8 +104,8 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
     }
 
     /// compare.md's group: `A` not comparable, `B` scope, `C` placement
-    /// and counting rules, `D` resolution and visibility; `-` for
-    /// `unclassified`.
+    /// and counting rules, `D` resolution and visibility; `—` for
+    /// `unclassified`, as the design's kind table prints it.
     public var group: String {
         switch self {
         case .buildConfiguration, .pluginTarget, .noIndexValue, .noSyntaxValue, .identityShared:
@@ -121,7 +121,7 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
         case .callableValue, .implicitOnly, .unindexedSymbol:
             "D"
         case .unclassified:
-            "-"
+            "—"
         }
     }
 

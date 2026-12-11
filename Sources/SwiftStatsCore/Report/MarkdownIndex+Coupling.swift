@@ -6,7 +6,8 @@
 //  §4, §10.1): the module edges with their references and importing files
 //  (no manifest marks), the production types other production modules
 //  reference, most referenced first, and the USR type cycles with their
-//  members, each with the sentence its empty state reads.
+//  members, each with the sentence its empty state reads. Types are
+//  named by `MarkdownTypeName`.
 //
 
 extension MarkdownIndex {
@@ -56,7 +57,7 @@ extension MarkdownIndex {
         let empty = "No type is referenced from another production module."
         return MarkdownList.lines(referenced, limit: listedTypes, header: header, empty: empty) { type in
             [
-                name(type),
+                MarkdownTypeName.name(type),
                 String(type.referrersOtherModules),
                 String(type.referrersSameModule),
                 String(type.referrersTests)
@@ -69,13 +70,7 @@ extension MarkdownIndex {
         let members = Dictionary(grouping: types.filter { $0.cycle != nil }) { $0.cycle ?? 0 }
         let numbers = members.keys.sorted()
         return MarkdownList.lines(numbers, header: ["Cycle", "Types"], empty: "No type cycles.") { cycle in
-            [String(cycle), (members[cycle] ?? []).map(name).joined(separator: ", ")]
+            [String(cycle), (members[cycle] ?? []).map(MarkdownTypeName.name).joined(separator: ", ")]
         }
-    }
-
-    /// A type as the section names it: its target and path, with its file
-    /// when it is file-scoped.
-    private static func name(_ type: IndexTypeRow) -> String {
-        MarkdownCode.span("\(type.module)::\(type.typePath)") + (type.typeFile.map { " (\($0))" } ?? "")
     }
 }

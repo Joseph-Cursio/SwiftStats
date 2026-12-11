@@ -11,9 +11,9 @@
 //  toolchain holds an empty `libIndexStore.dylib`, which only the locator
 //  looks for. A scan can change the build's scenario, the copy before the
 //  scan, the recorded source the factory gives and where history is read
-//  (skipped unless a test gives a source). A test can also run
-//  the T1 group alone, as a scan would, to read what a snapshot doesn't
-//  keep (step 6a). The scan runs on a thread of its own (`ThreadRun`), so
+//  (skipped unless a test gives a source), and the platform table it
+//  reads. A test can also run the T1 group alone, as a scan would, to
+//  read what a snapshot doesn't keep (step 6a). The scan runs on a thread of its own (`ThreadRun`), so
 //  a test awaiting it holds no pool thread for its seconds of work.
 //  Nothing is built or read for real.
 //
@@ -36,6 +36,10 @@ struct IndexFixtureScan {
     var requestsIndex = true
     /// Whether the toolchain holds a `libIndexStore.dylib`.
     var hasLibrary = true
+    /// Where the scan finds the platform table: the bundled table by
+    /// default, or a committed one, so that the table SwiftCodeMetrics
+    /// ships can't move a test's numbers (M7b design §1.4).
+    var platformTable: PlatformTableSource = .located
     /// What to do to the copy before the scan.
     var prepare: @Sendable (BuildFixture) throws -> Void = { _ in
         // The copy as made.
@@ -154,10 +158,12 @@ struct IndexFixtureScan {
         let recorded = try recording.data(dump)
         let paths = Self.restoring(fixture)
         let transform = source
-        return PackageScanner(describer: fixture.package.describer, tools: SnapshotHarness.noTools)
+        var scanner = PackageScanner(describer: fixture.package.describer, tools: SnapshotHarness.noTools)
             .readingIndex { _, _ in
                 try transform(RecordedIndexSource(recording: recorded, restoring: paths))
             }
+        scanner.platformTable = platformTable
+        return scanner
     }
 
     /// `fixture` scanned with `toolchain` as set up.
@@ -193,7 +199,7 @@ struct IndexFixtureScan {
             root: root,
             configuration: configuration,
             moduleNames: ModuleNames(targets: package.targets),
-            platformTable: .located
+            platformTable: platformTable
         ).measurements
         return scanner.runIndexGroup(
             root: root,

@@ -4,7 +4,8 @@
 //
 //  Scans of the Coupling fixture (M7b, design §9.1 "Harness"): at T0, with
 //  no tier asked for, and at T1 over its recorded build and dump, both as
-//  `IndexFixtureScan` scans a copy, so nothing is built or read for real.
+//  `IndexFixtureScan` scans a copy, so nothing is built or read for real;
+//  the T1 scan can read the committed fixture platform table.
 //
 
 /// Scans of a copy of the Coupling fixture.
@@ -21,5 +22,13 @@ enum CouplingFixtureScan {
     /// build and dump.
     static func indexed() throws -> IndexFixtureScan {
         try IndexFixtureScan(.coupling)
+    }
+
+    /// `indexed()` reading the committed fixture platform table, for a
+    /// test whose numbers the bundled table mustn't move (design §1.4).
+    static func indexedOnFixtureTable() throws -> IndexFixtureScan {
+        var scan = try indexed()
+        scan.platformTable = SyntaxWalkHarness.fixtureTable
+        return scan
     }
 }

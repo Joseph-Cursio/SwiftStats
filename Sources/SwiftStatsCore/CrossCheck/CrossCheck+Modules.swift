@@ -29,8 +29,10 @@ extension CrossCheck {
         let target: String
     }
 
+    /// The module value that is a ratio, `cePackage / (cePackage + caDirect)`.
+    static let ratioValue = "instability"
     /// The compared module values, in their order.
-    private static let values = ["ceAll", "cePackage", "caDirect", "caTests", "instability"]
+    private static let values = ["ceAll", "cePackage", "caDirect", "caTests", ratioValue]
 
     /// `items` as explanations, once each, by importing target, imported
     /// module and side.
@@ -106,7 +108,7 @@ extension CrossCheck {
             let theirs = indexValues(of: target.name)
             var classed: [String: (kind: CrossCheckKind, feeding: [PairItem])] = [:]
             for (place, name) in Self.values.enumerated() {
-                let isRatio = name == "instability"
+                let isRatio = name == Self.ratioValue
                 let equal = isRatio ? mine[place] == theirs[place] : mine[place] != nil && mine[place] == theirs[place]
                 if equal {
                     agreements[.moduleValues, default: 0] += 1
