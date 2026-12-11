@@ -229,6 +229,16 @@ def read_json(path, what):
         fail(f"{what} {path} doesn't read: {error}")
 
 
+def read_scan(path):
+    """A scan JSON. `report --format json` wraps one in `{scan, snapshot,
+    ...}`; that wrapper is refused with a clear message, not read as a scan."""
+    scan = read_json(path, "scan JSON")
+    if isinstance(scan, dict) and "scan" in scan and "targets" not in scan:
+        fail(f"scan JSON {path} is a report JSON (`report --format json`); pass its `scan` member "
+             "(for example `jq .scan`)")
+    return scan
+
+
 class Verdict:
     """Prints sections and results; remembers whether any failed."""
 
@@ -2101,9 +2111,31 @@ def check_rows_report(verdict, database, scan, snapshot):
     verdict.listing(differences)
     whole = []
     json_differences(report, scan, "report", whole)
+    outside = []
+    json_differences(without_coupling_parts(report), without_coupling_parts(scan), "report", outside)
     verdict.info("the whole stored report equals the scan JSON" if not whole else
-                 f"note: the whole stored report differs from the scan JSON in {len(whole)} places outside "
+                 "outside M7b's parts the stored report equals the scan JSON" if not outside else
+                 f"note: the whole stored report differs from the scan JSON in {len(outside)} places outside "
                  "M7b's parts (information; M7b doesn't own them)")
+
+
+def without_coupling_parts(report):
+    """`report` less the parts `coupling_parts` compares, as shallow copies,
+    so the rest can be compared on its own."""
+    if not isinstance(report, dict):
+        return report
+    rest = {key: value for key, value in report.items() if key not in ("schemaVersion", "syntaxCoupling")}
+    if isinstance(rest.get("metrics"), dict):
+        rest["metrics"] = {key: value for key, value in rest["metrics"].items()
+                           if key not in ("couplingDefinition", "platformTable", "swiftSyntax")}
+    for name in ("records", "rollups"):
+        if isinstance(rest.get(name), list):
+            rest[name] = [{key: value for key, value in entry.items() if key != "coupling"}
+                          if isinstance(entry, dict) else entry for entry in rest[name]]
+    if isinstance(rest.get("index"), dict):
+        rest["index"] = {key: value for key, value in rest["index"].items()
+                         if key not in ("typeEdges", "systemModules")}
+    return rest
 
 
 def check_rows_presence(verdict, database, scan, snapshot, present):
@@ -2626,7 +2658,7 @@ def tally_rows(verdict, database, snapshot, present):
 
 
 def mode_rows(args):
-    scan = read_json(args.scan, "scan JSON")
+    scan = read_scan(args.scan)
     if not os.path.isfile(args.store):
         fail(f"no store at {args.store}")
     try:
@@ -3171,7 +3203,7 @@ def tally_edges(verdict, model, items, cycles):
 
 
 def mode_edges(args):
-    scan = read_json(args.scan, "scan JSON")
+    scan = read_scan(args.scan)
     index_check = load_index_check()
     package, coupling, source = edges_package(args, index_check)
     model = EdgeModel(coupling)
@@ -4371,7 +4403,7 @@ def tally_cross(verdict, model, mine):
 
 
 def mode_crosscheck(args):
-    scan = read_json(args.scan, "scan JSON")
+    scan = read_scan(args.scan)
     verdict = Verdict(args.all)
     print(f"coupling-check crosscheck: {scan.get('package')}, scan JSON {args.scan}"
           + (f", store {args.store}" if args.store else ""))
@@ -5175,7 +5207,7 @@ def mode_diff(args):
 
 
 def mode_syntax(args):
-    scan = read_json(args.scan, "scan JSON")
+    scan = read_scan(args.scan)
     probe = run_probe(args, scan)
     verdict = Verdict(args.all)
     print(f"coupling-check syntax: {scan.get('package')} ({len(scan.get('records', []))} records, "
