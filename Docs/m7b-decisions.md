@@ -1,0 +1,35 @@
+# M7b: the user's decisions (2026-12-09)
+
+> **Kept as written during the M7b build** (PR 34, merged 2026-12-10), with the last section added after the merge. The design it refers to is `Docs/m7b-design-v2.md`. The research files it names (`decisions-needed.md`, which held the evidence and alternatives behind each decision, `compare.md` and `critic.md`) were working files and were not kept.
+
+All taken on the recommended option. Evidence and alternatives: decisions-needed.md beside this file.
+
+- **D1. Packages.** SwiftInferProperties (79908525) and swift-collections 1.7.7 (1fafba02) gate the done-when. swift-argument-parser 1.8.2 (6a52f32) runs as an extra, non-gating package (plugin targets, cross-module index cycle).
+- **D2. Levels.** Function, type and module values are all stored in tables and diffed: v7 function columns (added to diff's per-function metrics), a new per-type table with a per-type block in diff (diff schema 4 -> 5), module values as module-scope roll-ups plus an import-edge table.
+- **D3. Index additions.** Add a `typeEdge` index table (from, to, reference-kind and implicit mask). No per-record call targets: fan-out, parameter counts, statics, singletons, WMC and LCOM4 are listed as "no index counterpart".
+- **D4. Cross-check coverage.** Module pairs and module Ce/Ca/I, cycle membership, type edges, ce and caWithinModule as referrer sets.
+- **D5. Carry.** Accept the refusal: existing T1 snapshots refuse to carry on a same-commit rescan because the index rule changed (rerun scan --index or --drop-index), following the where-comma key precedent.
+- **D6. Kinds.** Every difference item gets a kind from a fixed, ordered list (compare.md's 22 plus pluginTarget and cross-module cycles via extension placement). Done when 0 items are `unclassified`. Markdown shows counts per kind with a few examples; JSON lists every item.
+- **D7. #if.** Not evaluated; SwiftCodeMetrics' union of clauses stands; inactive-code differences are kind buildConfiguration.
+- **D8. Abstractness and distance.** Deferred; PRD §7.6 amended to say SwiftCodeMetrics 0.3.0 doesn't compute them and its spec calls them experimental at most.
+- **D9. Signals.** No new signal and no top sort in M7b; values in report, diff and trend only.
+- **D10. Backfill.** Nothing special; older snapshots read "predates M7b".
+- **D11. Display.** A restrained Markdown "Coupling (T0)" section (module table, syntax cycles, top N types by ce, WMC, LCOM4 > 1); the cross-check under "Build and index" as counts per kind with examples; JSON holds every value and difference item. No per-function table.
+- **D12. Ownership.** Values belong to the `swiftstats` collector, like complexity; MetricsInfo gains couplingDefinition, platformTable and swiftSyntax.
+- **Designer defaults.** All 17 in decisions-needed.md ("Defaults a designer can adopt without asking") are adopted, as corrected by critic.md.
+
+## Decided 2026-12-09, after design v2
+
+- **Build approved.** The user approved m7b-design-v2.md and asked to start the build.
+- **noSyntaxValue** is added as a 26th listed kind (group A, "no counterpart on one side").
+- **The checker's probe** is committed as a multi-file package under Scripts/coupling-probe/, one declaration per file, built only in scratch copies.
+
+## Decided 2026-12-10, during the build
+
+- **E5 → localTypePlacement.** The user chose a 27th listed kind, `localTypePlacement` (group C, "a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type"), using design §9.1 E5's recommended rule: an index-only edge A → B is explained when a syntax edge L → B exists (full identity, before §6.2's merge) from a local type L whose `localTo` record belongs to A; member bits don't matter, as in rule 13. The syntax-side twin (a syntax-only edge from a local type whose key isn't shared, explained by an index edge from L's owner) gets the same kind. No mask bit, no storage change.
+- **Not implemented in steps 9 and 10, the audits or the final review of the running build.** A dedicated step after the build adds it as its own commit (model, rules, checker, reference, tests, `fixtureClassified` no longer a known issue, docs and PRD counts 26 → 27). Until then the fixture's 2 unclassified items are expected; reviewers and auditors should note them as pending under this decision, not as a defect.
+
+## Decided 2026-12-10, after the merge
+
+- **Rule 13's owner is confirmed as built.** The user keeps the wider owner that step 11's review and the audit gave `localTypePlacement`, in place of the narrower "a local type whose `localTo` record belongs to A" above: the type M7 credits, through the four steps of design §6.3 row 13 that give an owner: the `localTo` record's type; else, when the innermost record holding the local type is a type's, the one key that stands on it, and none if no key or two do; else (an extension's record, or none) the first type up the `parentKey` chain; else, under an extension, the type the extension names in the local type's own target. A local type in a free function has no owner. No code changes.
+- **The design and this file are kept** under `Docs/`, as `m7b-design-v2.md` and `m7b-decisions.md`.
