@@ -2,8 +2,9 @@
 //  IndexFixtureScan.swift
 //  SwiftStatsCoreTests
 //
-//  A copy of the Index fixture scanned with `--index` against a fake
-//  toolchain acting out its recorded build (M7, design §13 step 5a), the
+//  A copy of a recorded fixture, the Index fixture by default, scanned with
+//  `--index` against a fake toolchain acting out its recorded build (M7,
+//  design §13 step 5a; M7b, design §9.1 "Harness"), the
 //  `index` collector reading a recorded dump through `RecordedIndexSource`
 //  instead of a store: `@ROOT@` stands for the copy, `@BUILD@` for its
 //  `.swiftstats/index-build` and `@DEP@` for an IndexDep beside it. The
@@ -20,8 +21,10 @@
 import Foundation
 @testable import SwiftStatsCore
 
-/// A scan of the Index fixture with its recorded build and index.
+/// A scan of a recorded fixture with its recorded build and index.
 struct IndexFixtureScan {
+    /// The fixture scanned.
+    let recording: RecordedFixture
     /// The fake build's scenario: the recorded first build by default.
     var scenario: FakeToolchain.BuildScenario
     /// Further collector keys for `.swiftstats.yml`, indented as under
@@ -29,6 +32,8 @@ struct IndexFixtureScan {
     var extra = ""
     /// The recorded dump the index reads.
     var dump = "reader.json"
+    /// Whether the scan asks for the T1 tier (`--index`).
+    var requestsIndex = true
     /// Whether the toolchain holds a `libIndexStore.dylib`.
     var hasLibrary = true
     /// What to do to the copy before the scan.
@@ -41,9 +46,15 @@ struct IndexFixtureScan {
     /// Where the scan reads history in the copy, after `prepare`.
     var history: @Sendable (BuildFixture) throws -> HistorySource = { _ in .skipped("test") }
 
-    /// A scan of the recorded build and dump.
+    /// A scan of the Index fixture's recorded build and dump.
     init() throws {
-        scenario = try FakeToolchain.recordedBuild()
+        try self.init(.index)
+    }
+
+    /// A scan of `fixture`'s recorded build and dump.
+    init(_ fixture: RecordedFixture) throws {
+        recording = fixture
+        scenario = try FakeToolchain.recordedBuild(fixture)
     }
 
     /// The paths the recordings' placeholders stand for in `fixture`, as
@@ -87,7 +98,7 @@ struct IndexFixtureScan {
         return String(bytes: written, encoding: .utf8) ?? ""
     }
 
-    /// Scans a copy of the Index fixture as set up, on a thread of its
+    /// Scans a copy of the fixture as set up, on a thread of its
     /// own, and passes the copy and what the scan gave to `check`.
     func run(check: (BuildFixture, IndexGroupHarness.Outcome) throws -> Void) async throws {
         let setup = self
@@ -96,7 +107,7 @@ struct IndexFixtureScan {
         try check(scanned.fixture, scanned.value)
     }
 
-    /// Runs the T1 group alone on a copy of the Index fixture as set up,
+    /// Runs the T1 group alone on a copy of the fixture as set up,
     /// on a thread of its own, as a scan would after measuring it, and
     /// passes the copy and the group's runs to `check`: what a snapshot
     /// keeps of the group leaves out outskirts' classed entries.
@@ -115,7 +126,7 @@ struct IndexFixtureScan {
         let toolchain = try FakeToolchain.make(build: scenario)
         let fixture: BuildFixture
         do {
-            fixture = try BuildFixture()
+            fixture = try BuildFixture(recording)
         } catch {
             toolchain.remove()
             throw error
@@ -140,12 +151,12 @@ struct IndexFixtureScan {
         try IndexGroupHarness.configuration(toolchain, extra: extra)
             .write(to: root.appendingPathComponent(".swiftstats.yml"), atomically: true, encoding: .utf8)
         try prepare(fixture)
-        let recording = try IndexFixture.data(dump)
+        let recorded = try recording.data(dump)
         let paths = Self.restoring(fixture)
         let transform = source
         return PackageScanner(describer: fixture.package.describer, tools: SnapshotHarness.noTools)
             .readingIndex { _, _ in
-                try transform(RecordedIndexSource(recording: recording, restoring: paths))
+                try transform(RecordedIndexSource(recording: recorded, restoring: paths))
             }
     }
 
@@ -161,7 +172,7 @@ struct IndexFixtureScan {
                 toolchain: SnapshotHarness.toolchain,
                 date: SnapshotHarness.date,
                 history: try history(fixture),
-                tiers: RequestedTiers(index: true)
+                tiers: RequestedTiers(index: requestsIndex)
             )
         return IndexGroupHarness.Outcome(snapshot: snapshot, toolchain: toolchain, root: root)
     }

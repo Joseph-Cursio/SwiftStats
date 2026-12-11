@@ -9,8 +9,8 @@
 //  take any file, by its index, and any declaration of it; the other half
 //  take one of the declarations, listed when the generator is built, that
 //  hold a record with a file-scoped key, whose condition goes before the
-//  file segment. Drawn uniformly, those come up about one draw in 140 (6
-//  of the fixtures' declarations, in 3 of the 101 files with a case). The
+//  file segment. Drawn uniformly, those come up about one draw in 170 (6
+//  of the fixtures' declarations, in 3 of the 122 files with a case). The
 //  wrap rules keep the declarations whose wrapped keys PRD §6.1 spells
 //  without the collector's own algorithm (assumed bounds, each pinned by
 //  an example): no `#if` condition already sits between the file and a

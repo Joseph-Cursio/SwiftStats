@@ -36,7 +36,7 @@ struct IdentityGenTests {
     /// 20 s limit for load and noise.
     static let triviaDraws = 1_000
     /// The attempts allowed per draw: a file without an allowed literal is
-    /// drawn again, and 39 of the 123 fixture files have none.
+    /// drawn again, and 52 of the 150 fixture files have none.
     static let attempts = 50
     /// The fixed seed the meta-tests draw from, the trivia meta-test's.
     static let seeded = Xoshiro(seed: (1, 2, 3, 4))
@@ -132,13 +132,13 @@ struct IdentityGenTests {
     }
 
     /// Half the draws aim at top-level code, and a draw of a file without
-    /// an allowed literal is drawn again (`LiteralEditGen`'s header), so 604
-    /// cases land in a file-scope statement, not half: 601 in top-level
+    /// an allowed literal is drawn again (`LiteralEditGen`'s header), so 607
+    /// cases land in a file-scope statement, not half, all in top-level
     /// code, most in `TopLevel/Sources/TopLevel/main.swift`, which holds 20
-    /// of the corpus's 21 such literals, and three in a `#warning`, which no
-    /// record holds. Each kind of statement P4.5 requires comes in at least
-    /// 256 (`FunctionIdentityPBT.literalRuns`). One case changes a literal
-    /// on a file's first line.
+    /// of the corpus's 21 such literals; none lands in a `#warning`, which
+    /// no record holds. Each kind of statement P4.5 requires comes in at
+    /// least 259 (`FunctionIdentityPBT.literalRuns`). Three cases change a
+    /// literal on a file's first line.
     @Test("a thousand literal cases reach each class of P4.5 an exact number of times")
     func literalClasses() throws {
         var random = Self.seeded
@@ -154,20 +154,19 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "a Boolean literal": 68,
+            "a Boolean literal": 64,
             "a float literal": 20,
-            "a literal an accessor's body holds": 28,
-            "a literal in a file-scope expression": 256,
-            "a literal in a file-scope loop, if, guard or other statement": 345,
-            "a literal in a file-scope statement": 604,
-            "a literal in a statement of a file-scope #if clause": 402,
-            "a literal no record's body holds": 3,
-            "a literal on line 1": 1,
-            "a literal one record's body holds": 997,
+            "a literal an accessor's body holds": 36,
+            "a literal in a file-scope expression": 259,
+            "a literal in a file-scope loop, if, guard or other statement": 348,
+            "a literal in a file-scope statement": 607,
+            "a literal in a statement of a file-scope #if clause": 407,
+            "a literal on line 1": 3,
+            "a literal one record's body holds": 1_000,
             "a literal several records' bodies hold": 15,
-            "a literal top-level code holds": 601,
-            "a string literal's segment": 297,
-            "an integer literal": 615
+            "a literal top-level code holds": 607,
+            "a string literal's segment": 292,
+            "an integer literal": 624
         ])
     }
 
@@ -191,10 +190,10 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept beside a range's end": 350,
-            "an edit kept in a file with records": 902,
-            "an edit kept inside a key part": 466,
-            "an edit kept inside an #if condition or extension header": 207
+            "an edit kept beside a range's end": 314,
+            "an edit kept in a file with records": 842,
+            "an edit kept inside a key part": 469,
+            "an edit kept inside an #if condition or extension header": 232
         ])
     }
 }

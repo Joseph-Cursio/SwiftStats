@@ -24,8 +24,8 @@
 //  no such literal is drawn again, its branch included, and a draw from
 //  the file-scope statements never is, so the second branch takes
 //  1 / (2 - q) of the cases, q the share of files with no such literal:
-//  39 of the 123 fixture files, so about 59% of the cases change
-//  top-level code (588 of 1,000 drawn from one seed), not half. The
+//  52 of the 150 fixture files, so about 60% of the cases change
+//  top-level code (592 of 1,000 drawn from one seed), not half. The
 //  change appends a digit `1` to an integer or a float and an `x` to a
 //  segment of a one-line string literal, and swaps `true` and `false`,
 //  so it changes that token's text and nothing else of the parse, which
@@ -75,7 +75,7 @@ enum LiteralEditGen {
     /// (when the corpus has any) take a literal from `topLevelSites(in:)`,
     /// the other half one of a file drawn from the whole corpus. A draw of
     /// a file with no such literal is drawn again, its branch included, so
-    /// more than half the cases come from `topLevelSites(in:)`: about 59%
+    /// more than half the cases come from `topLevelSites(in:)`: about 60%
     /// of the fixtures' (the type's header says why).
     static func cases(in corpus: [CorpusSource]) -> Generator<LiteralCase, AnySequence<Any>> {
         let pooled = topLevelSites(in: corpus)
@@ -100,7 +100,8 @@ enum LiteralEditGen {
     /// order; kept, so a case drawn from them doesn't reparse its file for
     /// its sites. Only files whose top level holds a statement are read
     /// (`CorpusSource.hasFileScopeStatement`): reading every fixture file's
-    /// sites reparses all 123, which took 4 s at a load average of 140.
+    /// sites reparses every one (all 123 of them took 4 s at a load average
+    /// of 140).
     static func topLevelSites(in corpus: [CorpusSource]) -> [(file: Int, site: LiteralSite)] {
         corpus.indices.filter { corpus[$0].hasFileScopeStatement }.flatMap { index in
             sites(in: corpus[index])

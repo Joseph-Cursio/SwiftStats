@@ -24,14 +24,14 @@ extension FunctionIdentityPBT {
     /// relations (`corpusRuns`), since the user's decision of 2026-11-30
     /// lets a property that parses files take up to 5 s serially (50
     /// before, past design D4's 25). Each class it requires is met (design
-    /// D14). About 59% of its cases draw a literal of top-level code
+    /// D14). About 60% of its cases draw a literal of top-level code
     /// (`LiteralEditGen.cases(in:)`), and the rarest classes it requires,
     /// one in a file-scope expression and one in another file-scope
-    /// statement, fire in 256 and 345 of `IdentityGenTests`'s 1,000 cases:
-    /// `(1 - 0.256)^100`, about 10^-13, is the chance a run of 100 misses
+    /// statement, fire in 259 and 348 of `IdentityGenTests`'s 1,000 cases:
+    /// `(1 - 0.259)^100`, about 10^-13, is the chance a run of 100 misses
     /// the rarer, where 25 runs would miss it with about 6 * 10^-4 (the
     /// pool itself, 9 of whose 21 literals lie in an expression, also puts
-    /// the rate near 0.25). The other cases, about 41 of the 100, draw a
+    /// the rate near 0.25). The other cases, about 40 of the 100, draw a
     /// body literal, where main's 25 runs drew 25.
     /// The cost: 100 runs take 1.05 s serially (`--no-parallel --filter
     /// 'PBT$'`, median of three runs, 0.96 to 1.07 s, load average 4.5 to
@@ -41,8 +41,8 @@ extension FunctionIdentityPBT {
     /// What P4.5's tally counts when a record's body holds the literal, an
     /// antecedent P4.5 needs: every case but those whose literal lies in a
     /// macro's argument, which makes no record, or in a file-scope macro
-    /// expansion, which top-level code doesn't hold (997 of
-    /// `IdentityGenTests`'s 1,000 cases, design D14).
+    /// expansion, which top-level code doesn't hold (all 1,000 of
+    /// `IdentityGenTests`'s cases, design D14).
     static let heldOnce = "a literal one record's body holds"
     /// What it counts when several records' bodies hold the literal: a
     /// nested function's, or an accessor's and its subscript's.

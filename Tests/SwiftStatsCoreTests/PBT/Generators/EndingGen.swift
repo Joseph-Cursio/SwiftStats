@@ -54,14 +54,14 @@ enum EndingGen {
     /// pair enclosing a line comment (assumed: one in four, so a run
     /// reaches a body holding a line comment, as calibration needed for
     /// `HistoryParser` 96:43; few fixture bodies hold one). The class
-    /// fires in 289 of `EndingGenTests`' 1,000 cases, enough for P4.8 to
+    /// fires in 275 of `EndingGenTests`' 1,000 cases, enough for P4.8 to
     /// require it in its 100 runs (design D14), not in 25.
     static let commentedDraws = 2...2
     /// The draws, out of `branchDraws`, that take a file with such a brace
     /// pair enclosing exactly `HistoryParser.minimumSimilarLines` distinct
     /// lines (assumed: one in four, so a run reaches a body of exactly
     /// that many, as calibration needed for `HistoryParser` 77:29). The
-    /// class fires in 301 of `EndingGenTests`' 1,000 cases, enough for
+    /// class fires in 283 of `EndingGenTests`' 1,000 cases, enough for
     /// P4.8 to require it in its 100 runs (design D14), not in 25.
     static let leanDraws = 3...3
     /// The draws a branch is chosen from: 0 takes any file.
