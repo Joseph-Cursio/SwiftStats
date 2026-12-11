@@ -38,23 +38,24 @@ struct IndexCarryPBT {
     /// milliseconds in a debug build, most of it the refusals themselves
     /// (each groups S's records into families). The rarest class the
     /// property requires, a record check failing with a family check,
-    /// fires in 136 of `IndexCarryGenTests`'s 1,000 cases, so 110 runs miss
-    /// it with chance `(1 - 0.136)^110`, about 10^-7 (design D14; 110 were
-    /// set when it fired in 122, and are kept: 100 would now miss it with
-    /// chance 4.5 x 10^-7); a held key with an added key fires in 200, a
-    /// held-side command in 285, a state check with a key check in 440, an
-    /// ignored perturbation in 768 and several checks failing in 913.
+    /// fires in 143 of `IndexCarryGenTests`'s 1,000 cases, so 110 runs miss
+    /// it with chance `(1 - 0.143)^110`, about 4 x 10^-8 (design D14; 110
+    /// were set when it fired in 122, and are kept: 100 would now miss it
+    /// with chance 2 x 10^-7); a held key with an added key fires in 188, a
+    /// held-side command in 275, a state check with a key check in 448, an
+    /// ignored perturbation in 757 and several checks failing in 917 (M7b
+    /// step 6b's `indexEdgesRule` redrew the census).
     /// Fourteen classes aren't required: only ignored perturbations, in
-    /// 11, as every run with an ignored perturbation carries those; and
+    /// 13, as every run with an ignored perturbation carries those; and
     /// thirteen that hang on a specific pair of perturbations or checks,
     /// which the walk visits instead: a type check with a file check
-    /// (151), a type gone or moved with a type added (117), a failed or
-    /// skipped reader emptying another perturbation (97), two rules (94),
-    /// a family check with a type check (67), a scanned file with one no
-    /// longer scanned (35), two fields of one key (19), two types added
-    /// (14), two types of one file (13), two files no longer scanned (10),
-    /// two gone families (9), the types `Box` and `Alpha` (4) and both
-    /// added production keys (2).
+    /// (120), a type gone or moved with a type added (85), a failed or
+    /// skipped reader emptying another perturbation (96), two rules (105),
+    /// a family check with a type check (63), a scanned file with one no
+    /// longer scanned (23), two fields of one key (15), two types added
+    /// (15), two types of one file (12), two files no longer scanned (6),
+    /// two gone families (18), the types `Box` and `Alpha` (6) and both
+    /// added production keys (5).
     static let modelRuns = 110
 
     /// The base of `input`'s tree among `bases`.
@@ -103,7 +104,7 @@ struct IndexCarryPBT {
     /// the header's sentence and the design's order) and postconditions;
     /// planted defects (step 24c and its review): a held key's file, start
     /// column, family, owning type or owning type's file left out of the
-    /// comparison, each of the eight rules left out, a skipped reader's
+    /// comparison, each of the nine rules left out, a skipped reader's
     /// rules compared, either end of a family reference left out, the
     /// added-key check skipped, the types checked before the records, the
     /// types added checked before the types gone or moved, the rules in

@@ -36,6 +36,8 @@ extension CarryGen {
         case indexReferences
         /// H's index `types:` rule.
         case indexTypes
+        /// H's index `edges:` rule (M7b).
+        case indexEdges
         /// H's periphery `classes:` rule.
         case peripheryClasses
         /// H's periphery `map:` rule.
@@ -81,12 +83,16 @@ extension CarryGen {
         /// What the option starts with, before a space, as the refusal
         /// names it (`map:`).
         let lead: String
+        /// Whether the perturbation drops the option rather than give
+        /// another rule, as a run from before the rule existed has none.
+        var isMissing = false
     }
 
     /// The rule each rule perturbation changes: every rule `IndexCarry`'s
     /// header lists ("`build`'s `map:` and `warnings:`, `index`'s `units:`,
-    /// `usr:`, `references:` and `types:`, `periphery`'s `classes:` and
-    /// `map:`"), each checked in that order.
+    /// `usr:`, `references:`, `types:` and, from M7b, `edges:`,
+    /// `periphery`'s `classes:` and `map:`"), each checked in that order;
+    /// `edges:` is dropped, as an M7 run lacks it.
     static let indexRules: [IndexPerturbation: IndexRule] = [
         .buildMapRule: IndexRule(check: .buildMap, collector: BuildAdapter.name, lead: "map:"),
         .buildWarningsRule: IndexRule(check: .buildWarnings, collector: BuildAdapter.name, lead: "warnings:"),
@@ -94,6 +100,7 @@ extension CarryGen {
         .indexUSRRule: IndexRule(check: .indexUSR, collector: IndexAdapter.name, lead: "usr:"),
         .indexReferencesRule: IndexRule(check: .indexReferences, collector: IndexAdapter.name, lead: "references:"),
         .indexTypesRule: IndexRule(check: .indexTypes, collector: IndexAdapter.name, lead: "types:"),
+        .indexEdgesRule: IndexRule(check: .indexEdges, collector: IndexAdapter.name, lead: "edges:", isMissing: true),
         .peripheryClassesRule: IndexRule(check: .peripheryClasses, collector: PeripheryAdapter.name, lead: "classes:"),
         .peripheryMapRule: IndexRule(check: .peripheryMap, collector: PeripheryAdapter.name, lead: "map:")
     ]
@@ -124,9 +131,13 @@ extension CarryGen {
     ]
 
     /// What the index carry's refusal says of a rule `lead` of collector
-    /// `name` that isn't this build's.
-    static func otherRule(_ name: String, _ lead: String) -> String {
-        "`\(name)` was collected under another `\(lead)` rule"
+    /// `name` that isn't this build's: under another rule, or, when the
+    /// run has no option of that lead at all (`missing`), without one,
+    /// before M7b (M7b design §5.5).
+    static func otherRule(_ name: String, _ lead: String, missing: Bool) -> String {
+        missing
+            ? "`\(name)` was collected without an `\(lead)` rule (before M7b)"
+            : "`\(name)` was collected under another `\(lead)` rule"
     }
 
     /// The effects of a type perturbation, as `typesRefusal`'s docstring

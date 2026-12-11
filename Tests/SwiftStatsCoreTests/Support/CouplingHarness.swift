@@ -32,6 +32,12 @@ struct CouplingHarness {
     let graph: ReferenceGraph
     /// The coupling as the `index` block writes it.
     let coupling: IndexCoupling
+    /// What the read had of the scan.
+    let scan: IndexAdapter.Scan
+    /// The files references and types are read from: every measured one.
+    let joinable: Set<String>
+    /// The package's targets.
+    let packageTargets: Set<String>
 
     /// The harness over the Index fixture's recording.
     init() throws {
@@ -52,7 +58,7 @@ struct CouplingHarness {
             let measured = copy.measured
             let files = Set(measured.files.map(\.path))
             let join = USRJoin(snapshot: walked, records: measured.records, files: files, changedFiles: [])
-            let scan = IndexAdapter.Scan(
+            let measuredScan = IndexAdapter.Scan(
                 root: copy.package.root,
                 records: measured.records,
                 types: measured.types,
@@ -65,13 +71,16 @@ struct CouplingHarness {
             )
             fixture = copy
             snapshot = walked
-            input = IndexCoupling.input(snapshot: walked, join: join, scan: scan, joinable: files)
+            scan = measuredScan
+            joinable = files
+            packageTargets = Set(filter.modules.values)
+            input = IndexCoupling.input(snapshot: walked, join: join, scan: measuredScan, joinable: files)
             resolver = ReferenceResolver(input)
             graph = ReferenceGraph(input)
             coupling = IndexCoupling(
                 snapshot: walked,
                 join: join,
-                scan: scan,
+                scan: measuredScan,
                 joinable: files,
                 packageTargets: Set(filter.modules.values)
             )

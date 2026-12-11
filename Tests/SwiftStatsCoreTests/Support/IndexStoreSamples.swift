@@ -29,7 +29,9 @@ enum IndexStoreSamples {
     /// The index block, but for its records: units of three classes, a
     /// file with no hash, every listing kind, a dependency edge with no
     /// references, two local types sharing their target, path and file,
-    /// a file-scoped type in a cycle, and family references of both kinds.
+    /// a file-scoped type in a cycle, family references of both kinds,
+    /// type edges from an owner, file-scoped or not, and from a container,
+    /// and system modules of two targets (M7b).
     private static let indexJSON = """
         {"store": {"layout": "swiftbuild",
                    "counts": {"system": 9, "otherPackage": 8, "otherModule": 0, "stale": 1, "duplicate": 2,
@@ -75,7 +77,8 @@ enum IndexStoreSamples {
             "typeFile": "Sources/Lib/Lib.swift"}],
          "files": [
            {"path": "Sources/Lib/Lib.swift", "sha256": "abc"},
-           {"path": "Tests/LibTests/LibTests.swift"}]}
+           {"path": "Tests/LibTests/LibTests.swift"}],
+         \(edgesJSON)}
         """
 
     /// The build block: a record with both figures, one with only an
@@ -213,7 +216,8 @@ enum IndexStoreSamples {
             types: shell.types,
             familyReferences: shell.familyReferences,
             familyTypeReferences: shell.familyTypeReferences,
-            files: shell.files
+            files: shell.files,
+            edgeLists: shell.edgeLists
         )
         return named(report, families: records)
     }

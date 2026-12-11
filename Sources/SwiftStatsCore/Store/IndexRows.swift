@@ -7,11 +7,15 @@
 //  each module edge, production type, family reference and family-type
 //  reference, and each record's USRs and coupling, which are `function`
 //  columns (`FunctionRow+Index`), read back in the order the snapshot wrote
-//  its function rows, the scan's record order. The rows hold the report
-//  whole, and it is put back together in the scan JSON's orders, so a scan
-//  builds its index results through them (`normalized(_:)`): a fresh scan
-//  and a carried one can't give different JSON. The store writes them
-//  with the snapshot and reads them back (`SnapshotStore+Index`).
+//  its function rows, the scan's record order; and v7's type edges at
+//  their ordinals and system modules (M7b, design §5.4, `IndexEdgeRows`),
+//  which the report holds exactly when the index run's options hold an
+//  `edges:` rule, never decided by how many rows there are. The rows hold
+//  the report whole, and it is put back together in the scan JSON's
+//  orders, so a scan builds its index results through them
+//  (`normalized(_:)`): a fresh scan and a carried one can't give different
+//  JSON. The store writes them with the snapshot and reads them back
+//  (`SnapshotStore+Index`).
 //
 
 import GRDB
@@ -46,6 +50,9 @@ struct IndexRows: Equatable {
     /// Each record's USRs and coupling, in the scan's record order: the
     /// `function` columns.
     let records: [IndexRecordUSR]
+    /// Each referrer of a production type and each target's system
+    /// modules; nil when the run's options hold no `edges:` rule.
+    let edgeRows: IndexEdgeRows?
 
     /// The stored index results these rows hold; it throws a damaged store
     /// when a column doesn't read, never reading it as nothing.
@@ -60,8 +67,10 @@ struct IndexRows: Equatable {
     }
 
     /// The rows of `report`, collected at `collectedAt`, in snapshot
-    /// `snapshotId`.
-    init(_ report: IndexReport, collectedAt: String, snapshotId: Int64) {
+    /// `snapshotId`, each type edge at its place in the report's order. It
+    /// throws a damaged report when a type edge's mask or referrer doesn't
+    /// read, or two type edges share a pair, none of which a scan gives.
+    init(_ report: IndexReport, collectedAt: String, snapshotId: Int64) throws {
         scan = IndexScanRow(report, collectedAt: collectedAt, snapshotId: snapshotId)
         units = report.store.units.map { StoredIndexUnitRow($0, snapshotId: snapshotId) }
         files = report.files.map { IndexFileRow($0, snapshotId: snapshotId) }
@@ -73,6 +82,7 @@ struct IndexRows: Equatable {
         familyReferences = report.familyReferences.map { FamilyReferenceRow($0, snapshotId: snapshotId) }
         familyTypeReferences = report.familyTypeReferences.map { FamilyTypeReferenceRow($0, snapshotId: snapshotId) }
         records = report.records
+        edgeRows = try report.edgeLists.map { try IndexEdgeRows($0, snapshotId: snapshotId) }
     }
 
     /// Snapshot `id`'s rows, read in `database`; nil when it holds no
@@ -94,6 +104,8 @@ struct IndexRows: Equatable {
             familyReferences = try FamilyReferenceRow.filter(mine).fetchAll(database)
             familyTypeReferences = try FamilyTypeReferenceRow.filter(mine).fetchAll(database)
             records = try Row.fetchAll(database, sql: Self.recordColumns, arguments: [id]).map(Self.record)
+            let run = try CollectorRunRow.filter(mine && Column("name") == IndexAdapter.name).fetchOne(database)
+            edgeRows = Self.holdsEdges(run?.options ?? []) ? try IndexEdgeRows(id: id, in: database) : nil
         } catch is RowDecodingError {
             throw StoreError.corruptReport("the index rows of snapshot \(id)")
         } catch is DecodingError {
@@ -101,6 +113,12 @@ struct IndexRows: Equatable {
         } catch is RowJSON.Unreadable {
             throw StoreError.corruptReport("the index rows of snapshot \(id)")
         }
+    }
+
+    /// Whether a run with `options` holds an `edges:` rule, of any
+    /// version: then its report holds type edges and system modules.
+    static func holdsEdges(_ options: [String]) -> Bool {
+        options.contains { $0.hasPrefix(TypeEdges.optionLead) }
     }
 
     /// `report` as its rows read it back. The rows always hold it whole;
@@ -166,7 +184,8 @@ struct IndexRows: Equatable {
     /// them). Rows written before units and files were listed in NFC read
     /// back in this order too, which differs from theirs only for a name or
     /// path whose NFC begins another's spelled otherwise, or for Hangul
-    /// jamo against a syllable; nothing is migrated. It throws when a
+    /// jamo against a syllable; nothing is migrated. Type edges and system
+    /// modules come as `IndexEdgeRows` puts them back. It throws when a
     /// column doesn't read.
     func report() throws -> IndexReport {
         let listed = try listings.sorted { $0.ordinal < $1.ordinal }.map { try $0.listing }
@@ -205,7 +224,8 @@ struct IndexRows: Equatable {
                     [rhs.family, rhs.module, rhs.typePath, rhs.typeFile ?? ""]
                 )
             },
-            files: files.map(\.file).sorted { NFC.precedes($0.path, $1.path) }
+            files: files.map(\.file).sorted { NFC.precedes($0.path, $1.path) },
+            edgeLists: try edgeRows?.lists(snapshotId: scan.snapshotId)
         )
     }
 
@@ -234,5 +254,6 @@ struct IndexRows: Equatable {
         for row in familyTypeReferences {
             try row.insert(database)
         }
+        try edgeRows?.insert(database)
     }
 }

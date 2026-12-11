@@ -9,13 +9,16 @@
 //  counted, the disagreements, the definitions with no record, the
 //  collisions the USR tells apart, the coupling the references give
 //  (design §4: module edges, production types with their fan-in and USR
-//  cycles, family references and family-type references), and every
-//  scanned file hashed after the build. Absent when the collector didn't
-//  run.
+//  cycles, family references and family-type references), every
+//  scanned file hashed after the build, and, from M7b, every non-test
+//  referrer of a production type with what its references were and each
+//  target's system modules (design §5.4), present exactly when the run's
+//  options hold an `edges:` rule (`IndexEdgeLists`, written by
+//  `IndexReport+Coding`). Absent when the collector didn't run.
 //
 
 /// A snapshot's index results, mapped to records.
-public struct IndexReport: Codable, Hashable, Sendable {
+public struct IndexReport: Hashable, Sendable {
     /// The store as read.
     public let store: IndexStoreSummary
     /// The library-product targets with units read, sorted.
@@ -43,6 +46,11 @@ public struct IndexReport: Codable, Hashable, Sendable {
     public let familyTypeReferences: [IndexFamilyTypeReference]
     /// Every scanned file, hashed after the build, by path.
     public let files: [IndexFileHash]
+    /// Every non-test referrer of a production type and each target's
+    /// system modules (M7b), written as `typeEdges` and `systemModules`
+    /// (`IndexReport+Coding`); nil when the run's options hold no `edges:`
+    /// rule.
+    public let edgeLists: IndexEdgeLists?
 
     /// Creates a report. Fields are documented on their properties.
     public init(
@@ -57,7 +65,8 @@ public struct IndexReport: Codable, Hashable, Sendable {
         types: [IndexTypeRow],
         familyReferences: [IndexFamilyReference],
         familyTypeReferences: [IndexFamilyTypeReference],
-        files: [IndexFileHash]
+        files: [IndexFileHash],
+        edgeLists: IndexEdgeLists? = nil
     ) {
         self.store = store
         self.libraryModules = libraryModules
@@ -71,5 +80,6 @@ public struct IndexReport: Codable, Hashable, Sendable {
         self.familyReferences = familyReferences
         self.familyTypeReferences = familyTypeReferences
         self.files = files
+        self.edgeLists = edgeLists
     }
 }

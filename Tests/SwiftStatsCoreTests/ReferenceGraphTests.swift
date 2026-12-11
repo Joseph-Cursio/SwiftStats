@@ -243,7 +243,7 @@ struct ReferenceGraphTests {
 
     @Test("""
         every roll-up scope counts the USR type cycles with a member in it, its types in cycles and the module \
-        edges starting in it, as the index collector's metrics; the options state the two rules
+        edges starting in it, as the index collector's metrics; the options end with the three coupling rules
         """)
     func rollups() async throws {
         try await IndexFixtureScan().run { _, outcome in
@@ -262,8 +262,8 @@ struct ReferenceGraphTests {
             let metrics = try rollups.flatMap(RollupMetrics.metrics(of:))
                 .filter { ["index.typeCycles", "index.typesInCycles", "index.moduleEdges"].contains($0.path) }
             #expect(metrics.count == 27 && metrics.allSatisfy { $0.collector == "index" })
-            #expect(IndexAdapter.options.suffix(2) == [
-                "references: " + ReferenceGraph.rule, "types: " + TypeOwnership.rule
+            #expect(IndexAdapter.options.suffix(3) == [
+                "references: " + ReferenceGraph.rule, "types: " + TypeOwnership.rule, "edges: " + TypeEdges.rule
             ])
         }
     }

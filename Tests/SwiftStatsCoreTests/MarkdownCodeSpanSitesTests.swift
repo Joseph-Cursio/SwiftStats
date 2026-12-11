@@ -99,7 +99,8 @@ struct MarkdownCodeSpanSitesTests {
             types: index.types,
             familyReferences: index.familyReferences,
             familyTypeReferences: index.familyTypeReferences,
-            files: index.files
+            files: index.files,
+            edgeLists: index.edgeLists
         )
     }
 

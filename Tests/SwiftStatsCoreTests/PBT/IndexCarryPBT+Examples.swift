@@ -211,12 +211,13 @@ extension IndexCarryPBT {
         for (input, (reason, snapshotReason)) in zip(inputs, reasons) {
             #expect(Self.checkRefusal(input, base: base, reason: reason, snapshotReason: snapshotReason))
         }
-        let expected = rules.map { CarryGen.otherRule($0.1.collector, $0.1.lead) } + [
-            CarryGen.otherRule(PeripheryAdapter.name, "classes:"),
-            CarryGen.otherRule(IndexAdapter.name, "units:")
+        let expected = rules.map { CarryGen.otherRule($0.1.collector, $0.1.lead, missing: $0.1.isMissing) } + [
+            CarryGen.otherRule(PeripheryAdapter.name, "classes:", missing: false),
+            CarryGen.otherRule(IndexAdapter.name, "units:", missing: false)
         ]
         #expect(reasons.map(\.0) == expected)
-        #expect(rules.count == 8)
+        #expect(rules.count == 9)
+        #expect(expected.contains("`index` was collected without an `edges:` rule (before M7b)"))
     }
 
     @Test("""
@@ -241,7 +242,7 @@ extension IndexCarryPBT {
         #expect(alone.map(\.1) == [
             "`\(IndexCarryTarget.two.key)` names no record now",
             "type `Box` in `\(IndexCarryBase.libFile)` spans other lines or columns now",
-            CarryGen.otherRule(BuildAdapter.name, "map:"),
+            CarryGen.otherRule(BuildAdapter.name, "map:", missing: false),
             "`\(IndexCarryBase.moreFile)` holds other bytes now"
         ])
     }
@@ -266,7 +267,7 @@ extension IndexCarryPBT {
         #expect(ignored.count == IndexCarryGenTests.ignoredAlone)
         #expect(notices.count == 1 && notices.allSatisfy { $0.message.contains(BuildAdapter.ownRunLead + "failed") })
         #expect(carry.carried.report.index == nil && carry.carried.report.deadCode == nil)
-        #expect(emptied.count == 10)
+        #expect(emptied.count == 11)
         let names = [IndexAdapter.name, PeripheryAdapter.name]
         let readers = carry.carried.info.collectors.filter { names.contains($0.name) }
         #expect(readers.map(\.state) == [.failed, .failed])

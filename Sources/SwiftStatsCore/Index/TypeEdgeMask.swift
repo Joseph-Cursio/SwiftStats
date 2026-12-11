@@ -93,4 +93,17 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
     init(rawValue: Int) {
         self.rawValue = rawValue
     }
+
+    /// The mask whose bits are named `names`, as `names` spells them; nil
+    /// when a name is none of `named`'s.
+    init?(names: [String]) {
+        var bits: Self = []
+        for name in names {
+            guard let bit = Self.named.first(where: { $0.name == name })?.bit else {
+                return nil
+            }
+            bits.formUnion(bit)
+        }
+        self = bits
+    }
 }

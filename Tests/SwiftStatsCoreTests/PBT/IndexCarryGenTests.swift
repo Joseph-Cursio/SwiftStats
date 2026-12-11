@@ -26,93 +26,94 @@ struct IndexCarryGenTests {
     static let ignoredAlone = 16
     /// How often each perturbation occurs in the thousand cases.
     static let perturbationCounts = [
-        "alphaShifted": 74,
-        "blankUnscanned": 84,
-        "buildMapRule": 79,
-        "buildWarningsRule": 85,
-        "familyChanged": 86,
-        "familyGone": 71,
-        "familyKept": 96,
-        "fileAdded": 77,
-        "fileChanged": 87,
-        "fileLinesChanged": 80,
-        "fileUnscanned": 98,
-        "fromFamilyGone": 82,
-        "heldFindingChanged": 75,
-        "heldHashMissing": 79,
-        "heldOutsideGit": 84,
-        "heldUSRChanged": 70,
-        "indexFailed": 92,
-        "indexReferencesRule": 82,
-        "indexSkipped": 76,
-        "indexTypesRule": 66,
-        "indexUSRRule": 75,
-        "indexUnitsRule": 80,
-        "innerShifted": 66,
-        "lateRecordAdded": 78,
-        "metricsChanged": 67,
-        "openShifted": 73,
-        "otherChanges": 63,
-        "ownBuildBackfill": 82,
-        "ownBuildFailed": 74,
-        "ownBuildSkipped": 67,
-        "peekNested": 77,
-        "peripheryClassesRule": 86,
-        "peripheryFailed": 76,
-        "peripheryMapRule": 71,
-        "peripherySkipped": 75,
-        "readerOptionChanged": 80,
-        "recordAdded": 72,
-        "recordColumn": 74,
-        "recordGone": 59,
-        "recordRefiled": 86,
-        "recordRenamed": 83,
-        "recordResized": 78,
-        "roleChanged": 84,
-        "scanFindingAdded": 83,
-        "scanOutsideGit": 74,
-        "testRecordAdded": 70,
-        "testRecordMoved": 67,
-        "treeFlipped": 98,
-        "typeAdded": 68,
-        "typeAddedEarlier": 84,
-        "typeChanged": 74,
-        "typeFamilyGone": 76,
-        "typeFileChanged": 69,
-        "typeGone": 91,
-        "typeGoneLater": 79,
-        "typeMetricsChanged": 71,
-        "typeMoved": 71,
-        "typeRefiled": 87
+        "alphaShifted": 90,
+        "blankUnscanned": 73,
+        "buildMapRule": 83,
+        "buildWarningsRule": 69,
+        "familyChanged": 76,
+        "familyGone": 75,
+        "familyKept": 77,
+        "fileAdded": 68,
+        "fileChanged": 90,
+        "fileLinesChanged": 82,
+        "fileUnscanned": 73,
+        "fromFamilyGone": 80,
+        "heldFindingChanged": 87,
+        "heldHashMissing": 88,
+        "heldOutsideGit": 73,
+        "heldUSRChanged": 74,
+        "indexEdgesRule": 88,
+        "indexFailed": 83,
+        "indexReferencesRule": 60,
+        "indexSkipped": 78,
+        "indexTypesRule": 69,
+        "indexUSRRule": 60,
+        "indexUnitsRule": 71,
+        "innerShifted": 85,
+        "lateRecordAdded": 83,
+        "metricsChanged": 65,
+        "openShifted": 85,
+        "otherChanges": 85,
+        "ownBuildBackfill": 72,
+        "ownBuildFailed": 98,
+        "ownBuildSkipped": 82,
+        "peekNested": 76,
+        "peripheryClassesRule": 80,
+        "peripheryFailed": 70,
+        "peripheryMapRule": 66,
+        "peripherySkipped": 69,
+        "readerOptionChanged": 68,
+        "recordAdded": 79,
+        "recordColumn": 73,
+        "recordGone": 78,
+        "recordRefiled": 82,
+        "recordRenamed": 59,
+        "recordResized": 74,
+        "roleChanged": 92,
+        "scanFindingAdded": 62,
+        "scanOutsideGit": 71,
+        "testRecordAdded": 91,
+        "testRecordMoved": 82,
+        "treeFlipped": 75,
+        "typeAdded": 79,
+        "typeAddedEarlier": 76,
+        "typeChanged": 83,
+        "typeFamilyGone": 77,
+        "typeFileChanged": 75,
+        "typeGone": 85,
+        "typeGoneLater": 72,
+        "typeMetricsChanged": 62,
+        "typeMoved": 67,
+        "typeRefiled": 66
     ]
     /// How often each tree, label, held-side command and each class
     /// occurs in the thousand cases.
     static let classCounts = [
         "clean tree": 524,
         "dirty tree": 476,
-        Self.compared: 3_159,
-        Self.ignored: 1_352,
-        Self.heldSide: 319,
-        IndexCarryCase.someIgnored: 768,
-        IndexCarryCase.onlyIgnored: 11,
-        IndexCarryCase.severalCompared: 913,
-        IndexCarryCase.stateAndKey: 440,
-        IndexCarryCase.rulePair: 94,
-        IndexCarryCase.heldAndAdded: 200,
-        IndexCarryCase.fieldPair: 19,
-        IndexCarryCase.recordAndFamily: 136,
-        IndexCarryCase.familyAndType: 67,
-        IndexCarryCase.typeAndFile: 151,
-        IndexCarryCase.missingAndAdded: 117,
-        IndexCarryCase.typePair: 4,
-        IndexCarryCase.typeFilePair: 13,
-        IndexCarryCase.addedTypePair: 14,
-        IndexCarryCase.filePair: 35,
-        IndexCarryCase.goneFilePair: 10,
-        IndexCarryCase.familyPair: 9,
-        IndexCarryCase.addedPair: 2,
-        IndexCarryCase.heldSide: 285,
-        IndexCarryCase.unheldEdited: 97
+        Self.compared: 3_172,
+        Self.ignored: 1_339,
+        Self.heldSide: 300,
+        IndexCarryCase.someIgnored: 757,
+        IndexCarryCase.onlyIgnored: 13,
+        IndexCarryCase.severalCompared: 917,
+        IndexCarryCase.stateAndKey: 448,
+        IndexCarryCase.rulePair: 105,
+        IndexCarryCase.heldAndAdded: 188,
+        IndexCarryCase.fieldPair: 15,
+        IndexCarryCase.recordAndFamily: 143,
+        IndexCarryCase.familyAndType: 63,
+        IndexCarryCase.typeAndFile: 120,
+        IndexCarryCase.missingAndAdded: 85,
+        IndexCarryCase.typePair: 6,
+        IndexCarryCase.typeFilePair: 12,
+        IndexCarryCase.addedTypePair: 15,
+        IndexCarryCase.filePair: 23,
+        IndexCarryCase.goneFilePair: 6,
+        IndexCarryCase.familyPair: 18,
+        IndexCarryCase.addedPair: 5,
+        IndexCarryCase.heldSide: 275,
+        IndexCarryCase.unheldEdited: 96
     ]
     /// The perturbations each held-side command makes ignored.
     static let emptied: [CarryGen.IndexPerturbation: Set<CarryGen.IndexPerturbation>] = [
@@ -121,17 +122,17 @@ struct IndexCarryGenTests {
         .peripheryFailed: [.peripheryClassesRule, .peripheryMapRule],
         .peripherySkipped: [.peripheryClassesRule, .peripheryMapRule]
     ]
-    /// The perturbations of what H's index gave: its four rules, the
+    /// The perturbations of what H's index gave: its five rules, the
     /// families its references name at either end and its family-type
     /// references name, and its hashes.
     static let indexGave: Set<CarryGen.IndexPerturbation> = [
-        .familyGone, .fromFamilyGone, .heldHashMissing, .indexReferencesRule, .indexTypesRule, .indexUnitsRule,
-        .indexUSRRule, .typeFamilyGone
+        .familyGone, .fromFamilyGone, .heldHashMissing, .indexEdgesRule, .indexReferencesRule, .indexTypesRule,
+        .indexUnitsRule, .indexUSRRule, .typeFamilyGone
     ]
     /// How many ordered pairs of the walk hold a held-side command and a
-    /// perturbation it makes ignored, per tree: each of the twenty such
-    /// pairs, in both orders.
-    static let unheldPairs = 40
+    /// perturbation it makes ignored, per tree: each of the twenty-two
+    /// such pairs, in both orders.
+    static let unheldPairs = 44
 
     @Test("""
         on each base, every target is one record, H holds every record, type and file of S, its family \
@@ -216,7 +217,7 @@ struct IndexCarryGenTests {
 
     @Test("""
         on each base, the perturbations a pair's carry ignores have no effect together, and the walk reaches a \
-        held-side command emptying another perturbation in forty pairs, each carrying
+        held-side command emptying another perturbation in forty-four pairs, each carrying
         """)
     func ignoringIsClosed() throws {
         let catalogue = CarryGen.IndexPerturbation.allCases

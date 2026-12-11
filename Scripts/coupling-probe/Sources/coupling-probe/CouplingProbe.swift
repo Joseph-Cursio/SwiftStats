@@ -7,8 +7,10 @@
 //  [--ignores-case-statements] [--output <file>]` describes the package with
 //  its own `swift package describe --type json`, parses every target's files
 //  with SwiftParser, runs SwiftCodeMetrics' one-call module path and the
-//  package pass, and prints one JSON document with sorted keys. It shares no
-//  code with SwiftStats. The `sites` mode (§5.3) is written in plan step 6b.
+//  package pass, and prints one JSON document with sorted keys.
+//  `coupling-probe sites <positions.json> [--output <file>]` classifies the
+//  index's type mentions by their syntax (§5.3, with errata E6 and E7). It
+//  shares no code with SwiftStats.
 //
 
 import Foundation
@@ -17,20 +19,18 @@ import Foundation
 /// written, 2 on bad arguments or input that doesn't read.
 @main
 enum CouplingProbe {
-    /// Parses the arguments, runs the probe and writes its JSON.
+    /// Parses the arguments, runs the probe or its sites mode, and writes its JSON.
     static func main() {
         do {
-            let options = try ProbeOptions(arguments: Array(CommandLine.arguments.dropFirst()))
-            let output = try ProbeRun(options: options).output()
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
-            let data = try encoder.encode(output)
-            if let path = options.outputPath {
-                try data.write(to: URL(fileURLWithPath: path))
-            } else {
-                FileHandle.standardOutput.write(data)
-                FileHandle.standardOutput.write(Data("\n".utf8))
+            let arguments = Array(CommandLine.arguments.dropFirst())
+            if arguments.first == "sites" {
+                let options = try SiteOptions(arguments: Array(arguments.dropFirst()))
+                try write(try SiteRun(options: options).output(), to: options.outputPath)
+                return
             }
+            let options = try ProbeOptions(arguments: arguments)
+            let output = try ProbeRun(options: options).output()
+            try write(output, to: options.outputPath)
             for line in output.checks {
                 FileHandle.standardError.write(Data("check: \(line)\n".utf8))
             }
@@ -40,6 +40,20 @@ enum CouplingProbe {
         } catch {
             FileHandle.standardError.write(Data("coupling-probe: \(error)\n".utf8))
             exit(ProbeFailure.exitStatus)
+        }
+    }
+
+    /// Encodes `value` with sorted keys and writes it to `path`, or to
+    /// standard output when `path` is nil.
+    private static func write(_ value: some Encodable, to path: String?) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        let data = try encoder.encode(value)
+        if let path {
+            try data.write(to: URL(fileURLWithPath: path))
+        } else {
+            FileHandle.standardOutput.write(data)
+            FileHandle.standardOutput.write(Data("\n".utf8))
         }
     }
 }

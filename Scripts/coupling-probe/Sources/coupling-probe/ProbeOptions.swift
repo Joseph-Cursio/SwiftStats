@@ -11,7 +11,8 @@
 struct ProbeOptions {
     /// The usage line, printed with any argument error.
     static let usage = "usage: coupling-probe <package root> [--table <PlatformTable.json>] "
-        + "[--ignores-case-statements] [--output <file>]"
+        + "[--ignores-case-statements] [--output <file>]\n"
+        + "       coupling-probe sites <positions.json> [--output <file>]"
 
     /// The package to describe and analyse.
     let root: String
@@ -39,9 +40,6 @@ struct ProbeOptions {
 
             case "--output":
                 givenOutput = try Self.value(after: argument, in: &remaining)
-
-            case "sites":
-                throw ProbeFailure(message: "the sites mode is written in plan step 6b")
 
             default:
                 guard givenRoot == nil, argument.hasPrefix("-") == false else {

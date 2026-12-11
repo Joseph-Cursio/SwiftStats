@@ -113,7 +113,8 @@ enum IndexCarrySamples {
             types: index.types,
             familyReferences: index.familyReferences,
             familyTypeReferences: index.familyTypeReferences,
-            files: scanned.report.files.map { IndexFileHash(path: $0.path, sha256: $0.sha256) }
+            files: scanned.report.files.map { IndexFileHash(path: $0.path, sha256: $0.sha256) },
+            edgeLists: index.edgeLists
         )
         let status = try #require(indexed.report.collectors.first { $0.name == IndexAdapter.name })
         let report = indexed.report.with(index: IndexRows.normalized(hashed), status: status)

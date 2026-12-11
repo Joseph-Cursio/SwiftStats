@@ -8,7 +8,8 @@
 //  "checked in this order: both scans saw a commit; the tree is the same
 //  ...; every rule the results were collected under is this build's
 //  (`build`'s `map:` and `warnings:`, `index`'s `units:`, `usr:`,
-//  `references:` and `types:`, `periphery`'s `classes:` and `map:`; a
+//  `references:`, `types:` and, from M7b, `edges:`, `periphery`'s
+//  `classes:` and `map:`; a
 //  reader that was skipped or failed has none to compare); the records are
 //  the same, of every role, each over the same full span, in the same
 //  family and owned by the same type, every family the held family and
@@ -22,9 +23,11 @@
 //  over another span, in order (by file, then name), then a type added;
 //  each scanned file by path (new, or other bytes), then the least path no
 //  longer scanned. So H outside git or S outside git, S's tree flipped or
-//  its changes hashed otherwise, and each of the eight rules changed in H
+//  its changes hashed otherwise, and each of the nine rules changed in H
 //  (the build's always, the index's while the index ran, periphery's
-//  while periphery ran) are compared; a record of any role gone, in
+//  while periphery ran; `edges:` changed by its option's absence, as in
+//  a run from before M7b, refused as collected without the rule) are
+//  compared; a record of any role gone, in
 //  another file, moved, its start column moved, resized, out of its
 //  family or into another, or owned by another type (or by a type in
 //  another file), a record renamed, and a record of any role added are
@@ -53,7 +56,7 @@
 //  walk checks that the store reads the index's back so), or skips it, as
 //  a scan does whose reader is disabled or whose tool isn't installed (no
 //  version, no options, no rows: `AdapterResult.skipped`): each is
-//  ignored, but the index's makes ignored its four rules, the family
+//  ignored, but the index's makes ignored its five rules, the family
 //  references and the missing hash (the files then being the stored
 //  scan's), and periphery's its two rules. The store's other
 //  held-side commands (the build failed, a type-check total's row
@@ -103,6 +106,9 @@ extension CarryGen {
         case heldUSRChanged
         /// S's `inner()` moves a line down.
         case innerShifted
+        /// H's index has no `edges:` rule, as a run from before M7b has
+        /// none.
+        case indexEdgesRule
         /// H's index run failed, leaving no rows (held-side).
         case indexFailed
         /// H's index `references:` rule is another.
@@ -314,7 +320,7 @@ extension CarryGen {
 
             default:
                 if let rule {
-                    return (rule.check, CarryGen.otherRule(rule.collector, rule.lead))
+                    return (rule.check, CarryGen.otherRule(rule.collector, rule.lead, missing: rule.isMissing))
                 }
                 return field.map { (.heldKey, CarryGen.fieldWords[$0] ?? "") }
             }

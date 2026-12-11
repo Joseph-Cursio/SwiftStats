@@ -14,7 +14,9 @@
 //  container, absent parts empty; a row's ordinal is its place. Also each
 //  target's system-module dependencies, from the units `ModuleEdges`
 //  reads, and how many explicit type mentions had no token at their
-//  position in SwiftStats' parse (their site class plain).
+//  position in SwiftStats' parse (their site class plain), which a scan
+//  warns of. The rule the `index` collector's `edges:` option names
+//  carries a version token, bumped whenever these rules change (§5.5).
 //
 
 /// The index's type-edge rows and system modules for one scan.
@@ -65,6 +67,15 @@ struct TypeEdges {
         let systemModule: String
     }
 
+    /// What the `index` collector's option naming `rule` starts with.
+    static let optionLead = "edges: "
+    /// The rule the rows are kept by, as the `index` collector's `edges:`
+    /// option names it (design §5.5), versioned.
+    static let rule = "v1: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+        + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, extension "
+        + "head, plain site, from SwiftStats' parse), enum case member, other member; and each target's "
+        + "system-module dependencies"
+
     /// The rows, in order.
     let rows: [Row]
     /// Each target's system modules, by target, then module, in NFC by
@@ -72,6 +83,66 @@ struct TypeEdges {
     let systemModules: [SystemModule]
     /// How many explicit type mentions had no token at their position.
     let siteNotFound: Int
+
+    /// The rows as the scan JSON's `index.typeEdges` writes them, each at
+    /// its place from 0, an absent file-scoped file nil.
+    var report: [IndexTypeEdge] {
+        rows.enumerated().map { ordinal, row in
+            let endpoint = { (usr: String, identity: TypeIdentity) in
+                IndexTypeEdge.Endpoint(
+                    usr: usr,
+                    module: identity.module,
+                    typePath: identity.typePath,
+                    typeFile: identity.writtenFile
+                )
+            }
+            var source: IndexTypeEdge.Endpoint?
+            var container: String?
+            switch row.from {
+            case let .owner(usr, identity):
+                source = endpoint(usr, identity)
+
+            case .container(let description):
+                container = description
+            }
+            return IndexTypeEdge(
+                ordinal: ordinal,
+                target: endpoint(row.toUsr, row.toType),
+                source: source,
+                fromContainer: container,
+                mask: row.mask.names,
+                file: row.file,
+                line: row.line,
+                column: row.column
+            )
+        }
+    }
+
+    /// The system modules as the scan JSON's `index.systemModules` writes
+    /// them.
+    var systemModuleReport: [IndexSystemModule] {
+        systemModules.map { IndexSystemModule(module: $0.module, systemModule: $0.systemModule) }
+    }
+
+    /// The rows and system modules as the scan JSON's `index` block holds
+    /// them.
+    var lists: IndexEdgeLists {
+        IndexEdgeLists(typeEdges: report, systemModules: systemModuleReport)
+    }
+
+    /// The warning that `siteNotFound` type mentions had no token at their
+    /// position (design §5.1), on no file and led by `index: ` so a carry
+    /// keeps it; nil when every token was found.
+    var siteNotFoundWarning: ScanWarning? {
+        guard siteNotFound > 0 else {
+            return nil
+        }
+        return ScanWarning(
+            file: nil,
+            message: "\(IndexAdapter.name): \(siteNotFound) type mentions had no token at their position in "
+                + "SwiftStats' parse; their site class is plain"
+        )
+    }
 
     /// The rows `graph`'s evidence gives, named through `ownership`, with
     /// `snapshot`'s system modules.

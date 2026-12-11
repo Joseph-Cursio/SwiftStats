@@ -13,7 +13,8 @@
 //  mapping reads from the same join and ownership (`DeadCodeIndex`); a
 //  warning naming the package type definitions no type record holds,
 //  which have no type row, fan-in or cycle; and M7b's type-edge rows and
-//  system modules (`TypeEdges`), kept in memory, not yet in the block.
+//  system modules (`TypeEdges`), with a warning when some type mention's
+//  token wasn't found in SwiftStats' parse (design §5.1).
 //
 
 /// The coupling the T1 build's index gives a scan.
@@ -40,7 +41,8 @@ struct IndexCoupling {
     /// USR, the properties' accessor records and the types' ownership.
     let deadCode: DeadCodeIndex
     /// The warning naming the package type definitions no type record of
-    /// a matching kind holds; empty when there are none.
+    /// a matching kind holds, then the one counting the type mentions
+    /// whose token wasn't found; empty when there are neither.
     let warnings: [ScanWarning]
     /// The type-edge rows, system modules and site lookups that failed
     /// (M7b, design §5.1–§5.4).
@@ -59,7 +61,6 @@ struct IndexCoupling {
         let input = Self.input(snapshot: snapshot, join: join, scan: scan, joinable: joinable)
         let graph = ReferenceGraph(input)
         deadCode = DeadCodeIndex(join: join, records: scan.records, ownership: input.ownership)
-        warnings = Self.unplacedWarning(input.ownership.unplaced).map { [$0] } ?? []
         records = Self.records(graph, join: join)
         moduleEdges = ModuleEdges.edges(
             of: snapshot,
@@ -69,6 +70,7 @@ struct IndexCoupling {
         )
         types = Self.types(graph, ownership: input.ownership)
         typeEdges = TypeEdges(graph: graph, ownership: input.ownership, snapshot: snapshot)
+        warnings = [Self.unplacedWarning(input.ownership.unplaced), typeEdges.siteNotFoundWarning].compactMap(\.self)
         familyReferences = graph.familyReferences.sorted { lhs, rhs in
             CodePointOrder.precedes(
                 [lhs.fromFamily, lhs.toFamily, lhs.via.rawValue],

@@ -292,7 +292,8 @@ private extension IndexReport {
             types: types,
             familyReferences: familyReferences,
             familyTypeReferences: familyTypeReferences,
-            files: files
+            files: files,
+            edgeLists: edgeLists
         )
     }
 }

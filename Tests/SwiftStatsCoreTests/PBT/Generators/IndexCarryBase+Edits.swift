@@ -192,7 +192,8 @@ extension IndexCarryBase {
             familyTypeReferences: index.familyTypeReferences + typeReferences,
             files: index.files.map { file in
                 hashMissing && file.path == shapesFile ? IndexFileHash(path: file.path, sha256: nil) : file
-            }
+            },
+            edgeLists: index.edgeLists
         )
     }
 

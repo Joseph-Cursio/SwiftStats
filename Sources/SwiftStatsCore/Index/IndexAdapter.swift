@@ -12,8 +12,9 @@
 //  moves stale and other-module units out of the store, joins the
 //  definitions to the records (`USRJoin`), gives each record without a
 //  USR its reason (`USRReason`), and counts the references, module edges,
-//  types and cycles (`IndexCoupling`). Nothing is partial: anything that
-//  doesn't read fails the collector, its reason free of absolute paths.
+//  types and cycles, and M7b's type edges and system modules
+//  (`IndexCoupling`). Nothing is partial: anything that doesn't read
+//  fails the collector, its reason free of absolute paths.
 //
 
 import Foundation
@@ -87,14 +88,16 @@ enum IndexAdapter {
     /// The collector's name in a snapshot and in `.swiftstats.yml`.
     static let name = "index"
     /// The collector's options, in order (design §1.8): the reader, where
-    /// `libIndexStore.dylib` comes from, and each mapping's rule.
+    /// `libIndexStore.dylib` comes from, and each mapping's rule, M7b's
+    /// type edges last (M7b design §5.5).
     static let options = [
         "reader: indexstore-db IndexStore " + IndexStoreReader.pinned.prefix(shortPinLength),
         "libIndexStore: toolchain",
         "units: " + UnitFilter.rule,
         "usr: " + USRJoin.rule,
         "references: " + ReferenceGraph.rule,
-        "types: " + TypeOwnership.rule
+        "types: " + TypeOwnership.rule,
+        TypeEdges.optionLead + TypeEdges.rule
     ]
     /// Why the collector fails when the store holds none of the package's
     /// units while the scan has records in targets the build compiles.
@@ -180,9 +183,7 @@ enum IndexAdapter {
         let quarantined = try filter.quarantine(snapshot)
         quarantineRan = true
         let plugins = Set(products.package.targets.filter { $0.type == pluginType }.map(\.name))
-        if snapshot.readUnits.isEmpty, scan.records.contains(where: { plugins.contains($0.module) == false }) {
-            throw Failure(description: noUnitsReason)
-        }
+        try needUnits(snapshot, plugins: plugins, records: scan.records)
         let changed = Set(products.changedFiles)
         let files = Set(scan.files.map(\.path))
         let join = USRJoin(snapshot: snapshot, records: scan.records, files: files, changedFiles: changed)
@@ -210,7 +211,8 @@ enum IndexAdapter {
             types: coupling.types,
             familyReferences: coupling.familyReferences,
             familyTypeReferences: coupling.familyTypeReferences,
-            files: hashedFiles(scan.files.map(\.path), hashes: products.hashes)
+            files: hashedFiles(scan.files.map(\.path), hashes: products.hashes),
+            edgeLists: coupling.typeEdges.lists
         )
         return Read(
             report: report,
@@ -218,6 +220,15 @@ enum IndexAdapter {
             deadCode: coupling.deadCode,
             warnings: coupling.warnings
         )
+    }
+
+    /// Throws the collector's failure when `snapshot` read no unit of the
+    /// package's targets while `records` has a record outside the
+    /// `plugins` targets, which the build never compiles.
+    private static func needUnits(_ snapshot: IndexSnapshot, plugins: Set<String>, records: [FunctionRecord]) throws {
+        if snapshot.readUnits.isEmpty, records.contains(where: { plugins.contains($0.module) == false }) {
+            throw Failure(description: noUnitsReason)
+        }
     }
 
     /// What tells why a record of `records` has no USR: `snapshot`'s units

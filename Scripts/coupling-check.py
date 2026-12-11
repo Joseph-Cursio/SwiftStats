@@ -59,8 +59,30 @@ Modes (each is written in its plan step, before that step's real run):
       well-formedness (enum values, sorted JSON lists, a mask without
       reserved bits). It trusts only the scan JSON and the store, and runs
       no tool.
-  edges, crosscheck, diff
-      Written in steps 6b, 7 and 8a.
+  edges <clone> <scan.json> --probe <binary> [--store <store>]
+        [--snapshot <id>] [--describe <file>] [--library <dylib>]
+        [--index-store <dir>] [--reader <dump.json> --root-spelling <token>
+        --build-spelling <token>] [--sites-json <file>]
+        [--keep-sites-json <file>] [--write-rows <file>] [--own-only] [--all]
+      Step 6b (design 5.1-5.5, with 5.3's errata E6 and E7): re-derives
+      every `typeEdge` row (USRs, identities, mask, first reference) and
+      every `indexSystemModule` row from the index store of <clone>'s T1
+      build (`.swiftstats/index-build/out`), read by Scripts/index-check.py's
+      own ctypes reader and its reimplementation of M7's reference graph
+      (u7), which is loaded from beside this script. The site bits come
+      from the probe's `sites` mode at the positions of the explicit type
+      mentions. Compares them with the scan JSON's `index.typeEdges` and
+      `.systemModules` and, with --store, the snapshot's rows; checks the
+      `edges:` option (5.5's text verbatim, right after `types:`) and the
+      lists' presence by it; checks 5.1's per-USR invariants (referrer
+      counts and cycles from the rows) against `index.types`, for both my
+      rows and the scan's; and checks that no type mention went unfound
+      and that the scan's not-found warning agrees. --own-only re-derives
+      and checks the invariants without comparing rows with a scan that has
+      none (a build before step 6b). --write-rows writes the re-derived
+      rows as JSON.
+  crosscheck, diff
+      Written in steps 7 and 8a.
 
 Inputs the syntax mode trusts (T7): from the scan JSON, each function record's
 file, range, kind, key, parentKey and module; each type record's name,
@@ -77,8 +99,10 @@ from SwiftStats is used (records' `typeFile` is never read).
 Readings of the design this mode makes where its words leave a choice are
 listed in the step notes (`m7b-notes/m7b-03-checker.md` for the function
 part, `m7b-notes/m7b-04-checker.md` for the rest,
-`m7b-notes/m7b-05-checker.md` for the rows mode) and marked "Reading"
-below.
+`m7b-notes/m7b-05-checker.md` for the rows mode,
+`m7b-notes/m7b-06b-checker.md` for the edges mode and the probe's `sites`
+mode) and marked "Reading" below. The edges mode's inputs are listed at the
+head of its section.
 
 Exit status: 0 when every check passes, 1 when one fails, 2 on bad input
 (arguments, a probe that doesn't run, JSON that doesn't read).
@@ -2481,7 +2505,7 @@ def check_rows_index_edges(verdict, scan, database, snapshot):
     allowed = {"ordinal", "to", "from", "fromContainer", "mask", "file", "line", "column"}
     for number in range(max(len(edges), len(theirs))):
         row = edges[number] if number < len(edges) else None
-        item = theirs[number] if number < len(theirs) else None
+        item = normalized_type_edge(theirs[number]) if number < len(theirs) else None
         if row is None or item is None:
             differences.append(f"position {number}: {'stored' if row is not None else 'scan JSON'} only")
             continue
@@ -2603,6 +2627,620 @@ def mode_rows(args):
 
 
 # --------------------------------------------------------------------------
+# Step 6b: the edges mode (design 5.1-5.5 with errata E6 and E7, 10.2-10.3)
+#
+# Inputs the edges mode trusts: the index store, read through
+# Scripts/index-check.py's own ctypes reader (`UnitReader`, `UsrJoin`) and
+# its reimplementation of M7's reference graph (`Coupling`, check u7), which
+# decides M7's containers, owners, nesting, referrer sets and edges (design
+# 5.1: "M7b keeps every one of those decisions"); the package's own
+# describe (or --describe); the clone's bytes, parsed by the probe's `sites`
+# mode for the site classes (5.3); from the scan JSON, what u7 reads (each
+# record's key, file, range, kind, module, parentKey and accessorKind; each
+# type record's name, kind, module, file, range and isLocal; `files` with
+# their hashes; the targets' types) and, only as the values being checked,
+# `index.types`, `index.typeEdges`, `index.systemModules`, the index
+# collector's options and the warnings. Type identities' `typeFile` comes
+# from index-check's own file-scope rule, never from SwiftStats. Readings
+# where the design's words leave a choice are in m7b-notes/m7b-06b-checker.md
+# and marked "Reading <n>" below (54 onwards).
+
+# Design 5.5: the `edges:` option's text, verbatim (reading 54).
+EDGES_RULE = ("v1: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+              "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, extension "
+              "head, plain site, from SwiftStats' parse), enum case member, other member; and each target's "
+              "system-module dependencies")
+MASK_BIT = {name: 1 << bit for bit, name in MASK_BITS}
+# Design 5.3's site classes as the probe's `sites` mode spells them.
+SITE_MASK = {"qualifier": MASK_BIT["siteQualifier"], "signature": MASK_BIT["siteSignature"],
+             "extensionHead": MASK_BIT["siteExtensionHead"], "plain": MASK_BIT["sitePlain"]}
+# libIndexStore numbers (indexstore_functions.h): the implicit role, and the
+# enum constant and constructor symbol kinds (design 5.2 bit 8 and 14; 5.3).
+INDEX_ROLE_IMPLICIT = 1 << 8
+INDEX_KIND_ENUM_CONSTANT = 15
+INDEX_KIND_CONSTRUCTOR = 22
+# Design 5.1's warning, on no file and led by `index: ` so a carry keeps it.
+NOT_FOUND_TEXT = ("index: {count} type mentions had no token at their position in SwiftStats' parse; their site "
+                  "class is plain")
+NOT_FOUND_PATTERN = re.compile(r"^index: \d+ type mentions had no token at their position")
+TYPE_EDGE_KEYS = ["ordinal", "to", "from", "fromContainer", "mask", "file", "line", "column"]
+
+
+def load_index_check():
+    """Scripts/index-check.py beside this script, loaded as a module (as
+    the research's compare/index_extract.py does), without bytecode."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index-check.py")
+    if not os.path.isfile(path):
+        fail(f"edges needs {path}")
+    spec = importlib.util.spec_from_file_location("swiftstats_index_check", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def edge_reader(index_check):
+    """index-check's `Coupling`, with each reference's container computed
+    once: u7's pass computes it, and the evidence pass below reuses it."""
+
+    class EdgeReader(index_check.Coupling):
+        def container(self, path, occurrence):
+            cache = self.__dict__.setdefault("_containers", {})
+            key = (path, id(occurrence))
+            found = cache.get(key)
+            if found is None:
+                found = super().container(path, occurrence)
+                cache[key] = found
+            return found
+
+    return EdgeReader
+
+
+def container_description(identity):
+    """Design 5.1's spelling of a container referrer."""
+    kind = identity[0]
+    if kind == "type":
+        return "type:" + "|".join(identity[1:])
+    return f"{kind}:{identity[1]}"
+
+
+def identity_parts(identity):
+    module, type_path, type_file = identity
+    return {"module": module, "typePath": type_path, "typeFile": type_file}
+
+
+def type_edge_item_order(item):
+    """Design 5.4's total order over a typeEdges item (code point order;
+    owner rows "0" before container rows "1"; absent parts '')."""
+    to = item["to"]
+    origin = item.get("from")
+    return ([to["module"], to["typePath"], to["typeFile"], to["usr"], "0" if origin else "1"]
+            + ([origin["module"], origin["typePath"], origin["typeFile"], origin["usr"]] if origin else ["", "", "", ""])
+            + [item.get("fromContainer") or ""])
+
+
+def type_edge_item_key(item):
+    origin = item.get("from")
+    return (item["to"]["usr"], origin["usr"] if origin else None, item.get("fromContainer"))
+
+
+def normalized_type_edge(item):
+    """A typeEdges item read as reading 55 does: a nullable field that is
+    absent is null, and an endpoint's absent `typeFile` is '' (M7's
+    `index.types` spelling). Other keys are kept, so an extra one shows."""
+    if not isinstance(item, dict) or not isinstance(item.get("to"), dict):
+        return item
+    out = dict(item)
+    for name in ("from", "fromContainer", "file", "line", "column"):
+        out.setdefault(name, None)
+    for name in ("to", "from"):
+        if isinstance(out[name], dict):
+            out[name] = dict(out[name])
+            out[name].setdefault("typeFile", "")
+    return out
+
+
+class EdgeModel:
+    """Design 5.1-5.4 re-derived over index-check's read."""
+
+    def __init__(self, coupling):
+        self.coupling = coupling
+        self.pairs = {}                    # (referrer, usr) -> evidence
+        self.mentions = defaultdict(set)   # path -> {(line, column, name)}
+        self.mention_usrs = defaultdict(set)  # (path, line, column, name) -> {usr}
+        self.notes = Counter()
+        self.derive()
+        self.system_modules = self.derive_system_modules()
+        self.sites = {}
+        self.not_found = []
+
+    def derive(self):
+        """Every counted reference of M7's non-test fan-in branch (design
+        5.1): a production type, a container outside test targets, and an
+        owner that isn't the type itself (u7's `references`, line for line);
+        the referrer is the owner type, else the container. Readings 56-58."""
+        coupling = self.coupling
+        for path, occurrence in coupling.reference_list:
+            usr = occurrence["usr"]
+            identity, _, target, owner, _ = coupling.container(path, occurrence)
+            referenced = usr if usr in coupling.types else coupling.owner(usr)
+            if referenced is None:
+                continue
+            entry = coupling.types[referenced]
+            if not entry["production"]:
+                continue
+            if target and coupling.is_test_target(target):
+                continue
+            if owner == referenced:
+                continue
+            referrer = ("type", owner) if owner is not None else identity
+            mask = MASK_BIT["sameTarget"] if target == entry["identity"][0] else MASK_BIT["otherTarget"]
+            if owner is not None:
+                owner_entry = coupling.types[owner]
+                mask |= MASK_BIT["ownerTarget"] if target == owner_entry["identity"][0] else MASK_BIT["foreignTarget"]
+                if coupling.nested(owner, referenced):
+                    mask |= MASK_BIT["nested"]
+                elif owner_entry["production"]:
+                    mask |= MASK_BIT["edge"]
+            mention = None
+            if occurrence["roles"] & INDEX_ROLE_IMPLICIT:
+                mask |= MASK_BIT["implicit"]
+            elif usr == referenced:
+                mask |= MASK_BIT["typeMention"]
+                mention = (path, occurrence["line"], occurrence["column"], occurrence["name"])
+            elif occurrence["kind"] == INDEX_KIND_ENUM_CONSTANT:
+                mask |= MASK_BIT["memberCase"]
+            else:
+                mask |= MASK_BIT["member"]
+            evidence = self.pairs.get((referrer, referenced))
+            if evidence is None:
+                evidence = {"mask": 0, "first": None, "mentions": set()}
+                self.pairs[(referrer, referenced)] = evidence
+            evidence["mask"] |= mask
+            position = (path, occurrence["line"], occurrence["column"])
+            if evidence["first"] is None or position < evidence["first"]:
+                evidence["first"] = position
+            if mention is not None:
+                evidence["mentions"].add(mention)
+                self.mentions[path].add(mention[1:])
+                self.mention_usrs[mention].add(usr)
+            self.notes["counted references"] += 1
+
+    def derive_system_modules(self):
+        """Design 5.4: per target, the distinct module of every unit
+        dependency with isSystem, over the units M7's module edges read
+        (u7's `edges`: read units whose module is a package target and whose
+        main file is in the package). Reading 59."""
+        coupling = self.coupling
+        found = set()
+        for unit in coupling.join.read_units:
+            target = coupling.described.by_module.get(unit["module"])
+            relative = coupling.package.relative(unit["mainFile"], target and target["name"])
+            if target is None or relative is None:
+                continue
+            for dependency in unit.get("moduleDependencies", []):
+                if dependency.get("isSystem"):
+                    found.add((target["name"], dependency["module"]))
+        return [{"module": module, "systemModule": system} for module, system in
+                sorted(found, key=lambda pair: (nfc_order(pair[0]), nfc_order(pair[1])))]
+
+    def qualifying_positions(self, path):
+        """Design 5.3 step 2: where the file holds an occurrence (any role)
+        whose USR is a package type, or a constructor whose owner (u7's
+        `owner`: the childOf chain, or an extension's extended type) is one
+        (reading 60)."""
+        coupling = self.coupling
+        found = set()
+        for occurrence in coupling.join.occurrences_by_file.get(path, []):
+            usr = occurrence["usr"]
+            if usr in coupling.types or (occurrence["kind"] == INDEX_KIND_CONSTRUCTOR
+                                         and coupling.owner(usr) in coupling.types):
+                found.add((occurrence["line"], occurrence["column"]))
+        return found
+
+    def sites_request(self):
+        return {
+            "root": self.coupling.package.root,
+            "files": [{"path": path,
+                       "mentions": [{"line": line, "column": column, "name": name}
+                                    for line, column, name in sorted(self.mentions[path])],
+                       "qualifiers": [{"line": line, "column": column}
+                                      for line, column in sorted(self.qualifying_positions(path))]}
+                      for path in sorted(self.mentions)],
+        }
+
+    def apply_sites(self, answers):
+        """Each mention's site bit from the probe; a mention with no token
+        is plain and counted (design 5.1, 5.3 step 1; reading 66). Returns
+        problems with the answer itself."""
+        problems = []
+        for file in answers.get("files", []):
+            for answer in file.get("sites", []):
+                mention = answer.get("mention") or {}
+                key = (file.get("path"), mention.get("line"), mention.get("column"), mention.get("name"))
+                site = answer.get("site")
+                if site is not None and site not in SITE_MASK:
+                    problems.append(f"{key}: unknown site {site!r}")
+                self.sites[key] = site
+        asked = {(path,) + mention for path, mentions in self.mentions.items() for mention in mentions}
+        missing = sorted(asked - set(self.sites))
+        problems += [f"{key}: the probe gave no answer" for key in missing]
+        not_found = set()
+        for evidence in self.pairs.values():
+            for mention in evidence["mentions"]:
+                site = self.sites.get(mention)
+                evidence["mask"] |= SITE_MASK.get(site, SITE_MASK["plain"])
+                if site is None:
+                    for usr in self.mention_usrs[mention]:
+                        not_found.add(mention[:3] + (usr,))
+        self.not_found = sorted(not_found)
+        return problems
+
+    def items(self, base):
+        """The typeEdges items (design 5.4's JSON shape), in row order,
+        ordinals from `base`."""
+        coupling = self.coupling
+        items = []
+        for (referrer, usr), evidence in self.pairs.items():
+            to = dict(usr=usr, **identity_parts(coupling.types[usr]["identity"]))
+            if referrer[0] == "type" and len(referrer) == 2:
+                origin = dict(usr=referrer[1], **identity_parts(coupling.types[referrer[1]]["identity"]))
+                container = None
+            else:
+                origin = None
+                container = container_description(referrer)
+            path, line, column = evidence["first"]
+            items.append({"to": to, "from": origin, "fromContainer": container,
+                          "mask": mask_names(evidence["mask"]), "file": path, "line": line, "column": column})
+        items.sort(key=type_edge_item_order)
+        for number, item in enumerate(items):
+            item["ordinal"] = base + number
+        return items
+
+    def site_counts(self):
+        counts = Counter()
+        for site in self.sites.values():
+            counts[site or "not found"] += 1
+        return counts
+
+
+def run_sites_probe(args, request):
+    """The probe's `sites` answers: read from --sites-json, or made by
+    running `<probe> sites`."""
+    if args.sites_json:
+        return read_json(args.sites_json, "sites answers")
+    if not args.probe:
+        fail("edges needs --probe <coupling-probe binary> (or --sites-json)")
+    with tempfile.TemporaryDirectory(prefix="coupling-check-sites-") as scratch:
+        asked = os.path.join(scratch, "positions.json")
+        out = os.path.join(scratch, "sites.json")
+        with open(asked, "w", encoding="utf-8") as handle:
+            json.dump(request, handle, ensure_ascii=False)
+        completed = subprocess.run([args.probe, "sites", asked, "--output", out], capture_output=True, text=True)
+        if completed.returncode != 0:
+            fail(f"the probe's sites mode failed (exit {completed.returncode}): {completed.stderr.strip()}")
+        if args.keep_sites_json:
+            with open(out, encoding="utf-8") as source, open(args.keep_sites_json, "w", encoding="utf-8") as target:
+                target.write(source.read())
+        return read_json(out, "sites answers")
+
+
+def edges_package(args, index_check):
+    """index-check's package, describe, read and join, as its `usr` mode
+    makes them (u1-u7's inputs), and u7's graph."""
+    namespace = argparse.Namespace(
+        package=args.clone, scan=args.scan, root_spelling=args.root_spelling, build_spelling=args.build_spelling,
+        spelling=args.spelling, reader=args.reader, index_store=args.index_store, library=args.library)
+    try:
+        package = index_check.UsrPackage(namespace)
+    except (OSError, ValueError, index_check.ReadError) as error:
+        fail(str(error))
+    resource = None
+    if (namespace.reader is None and namespace.library is None) or args.describe is None:
+        resource = index_check.toolchain_of(package.root, args.swift)
+    if namespace.library is None and namespace.reader is None:
+        namespace.library = os.path.join(os.path.dirname(resource), "libIndexStore.dylib")
+    if args.describe:
+        describe = read_json(args.describe, "describe JSON")
+    else:
+        describe = index_check.run_describe(package.root,
+                                            os.path.join(os.path.dirname(os.path.dirname(resource)), "bin", "swift"))
+    described_path = describe.get("path")
+    if not isinstance(described_path, str) or index_check.real_path(
+            package.spellings.restore(described_path), "describe's path") != package.root:
+        fail(f"the describe JSON describes {described_path!r}, not {package.root}")
+    described = index_check.Described(describe, package)
+    log_path = os.path.join(package.scratch, index_check.BUILD_LOG)
+    log_text = open(log_path, encoding="utf-8", errors="replace").read() if os.path.isfile(log_path) else None
+    try:
+        reader = index_check.UnitReader(package, namespace)
+        try:
+            join = index_check.UsrJoin(package, described, reader, log_text)
+        finally:
+            reader.close()
+    except index_check.ReadError as error:
+        fail(str(error))
+    coupling = edge_reader(index_check)(join, None, "enclosing", "package")
+    return package, coupling, (namespace.reader or reader.store_path)
+
+
+def item_differences(theirs, mine, what):
+    """Field-by-field differences between two typeEdges lists, matched by
+    (toUsr, fromUsr, fromContainer), then their orders."""
+    differences = []
+    theirs = [normalized_type_edge(item) for item in theirs]
+    theirs_by = {}
+    for item in theirs:
+        key = type_edge_item_key(item) if isinstance(item, dict) and isinstance(item.get("to"), dict) else None
+        if key is None:
+            differences.append(f"{what}: an item that isn't a typeEdges item: {item!r}"[:300])
+            continue
+        if key in theirs_by:
+            differences.append(f"{what}: the pair {key} is listed twice")
+        theirs_by[key] = item
+    mine_by = {type_edge_item_key(item): item for item in mine}
+    for key in sorted(set(mine_by) - set(theirs_by), key=str):
+        item = mine_by[key]
+        differences.append(f"{what} lacks {describe_edge(item)} [{' '.join(item['mask'])}] "
+                           f"@ {item['file']}:{item['line']}:{item['column']}")
+    for key in sorted(set(theirs_by) - set(mine_by), key=str):
+        differences.append(f"{what} has an extra row {describe_edge(theirs_by[key])}")
+    for key in sorted(set(mine_by) & set(theirs_by), key=str):
+        item, other = mine_by[key], theirs_by[key]
+        for name in sorted(set(item) | set(other)):
+            if name not in TYPE_EDGE_KEYS:
+                differences.append(f"{what}: {describe_edge(item)}: key {name!r} isn't a typeEdges field")
+            elif item.get(name) != other.get(name):
+                differences.append(f"{what}: {describe_edge(item)}: {name} mine {item.get(name)!r}, "
+                                   f"theirs {other.get(name)!r}")
+    if not differences and [type_edge_item_key(item) for item in theirs] != [type_edge_item_key(item) for item in mine]:
+        differences.append(f"{what}: the rows are in another order than design 5.4's")
+    return differences
+
+
+def describe_edge(item):
+    to = item["to"]
+    origin = item.get("from")
+    source = (f"{origin['module']}::{origin['typePath']}{' (' + origin['typeFile'] + ')' if origin['typeFile'] else ''}"
+              f" [{origin['usr']}]" if origin else item.get("fromContainer"))
+    return (f"{source} -> {to['module']}::{to['typePath']}{' (' + to['typeFile'] + ')' if to['typeFile'] else ''} "
+            f"[{to['usr']}]")
+
+
+def stored_type_edges(database, snapshot):
+    """The snapshot's typeEdge rows in the typeEdges JSON shape, by ordinal."""
+    items = []
+    for row in sorted(store_rows(database, "typeEdge", snapshot), key=lambda row: row["ordinal"]):
+        owner = row["fromContainer"] is None
+        items.append({
+            "ordinal": row["ordinal"],
+            "to": {"usr": row["toUsr"], "module": row["toModule"], "typePath": row["toTypePath"],
+                   "typeFile": row["toTypeFile"]},
+            "from": {"usr": row["fromUsr"], "module": row["fromModule"], "typePath": row["fromTypePath"],
+                     "typeFile": row["fromTypeFile"]} if owner else None,
+            "fromContainer": row["fromContainer"],
+            "mask": mask_names(row["mask"]) if isinstance(row["mask"], int) else row["mask"],
+            "file": row["file"], "line": row["line"], "column": row["column"],
+        })
+    return items
+
+
+def invariant_problems(index_check, items, types):
+    """Design 5.1's per-USR invariants: each `typeIndex` row's referrer
+    counts are its rows with sameTarget and otherTarget, and M7's cycles
+    over the edge rows' (fromUsr, toUsr) pairs give its cycle (numbered as
+    u7 numbers them: largest first, then by first member identity, members
+    by identity). Reading 67."""
+    problems = []
+    items = [normalized_type_edge(item) for item in items]
+    by_usr = {}
+    for row in types:
+        identity = (row.get("module"), row.get("typePath"), row.get("typeFile") or "")
+        by_usr[row.get("usr")] = (identity, row)
+    same, other = Counter(), Counter()
+    graph = defaultdict(set)
+    for item in items:
+        usr = item["to"]["usr"]
+        if usr not in by_usr:
+            problems.append(f"{describe_edge(item)}: its type has no typeIndex row")
+            continue
+        if "sameTarget" in item["mask"]:
+            same[usr] += 1
+        if "otherTarget" in item["mask"]:
+            other[usr] += 1
+        if "edge" in item["mask"]:
+            origin = item.get("from")
+            if origin is None or origin["usr"] not in by_usr:
+                problems.append(f"{describe_edge(item)}: an edge row whose source isn't a typeIndex type")
+                continue
+            graph[origin["usr"]].add(usr)
+    nodes = sorted(by_usr, key=lambda usr: (by_usr[usr][0], usr))
+    components = [component for component in index_check.tarjan(nodes, graph) if len(component) >= 2]
+    ordered = sorted((sorted(by_usr[usr][0] for usr in component) for component in components),
+                     key=lambda members: (-len(members), members[0]))
+    cycle_of = {identity: number for number, members in enumerate(ordered, start=1) for identity in members}
+    for usr in nodes:
+        identity, row = by_usr[usr]
+        name = f"{identity[0]}::{identity[1]}{' (' + identity[2] + ')' if identity[2] else ''} [{usr}]"
+        if row.get("referrersSameModule") != same[usr]:
+            problems.append(f"{name}: referrersSameModule {row.get('referrersSameModule')}, rows with sameTarget "
+                            f"{same[usr]}")
+        if row.get("referrersOtherModules") != other[usr]:
+            problems.append(f"{name}: referrersOtherModules {row.get('referrersOtherModules')}, rows with "
+                            f"otherTarget {other[usr]}")
+        if row.get("cycle") != cycle_of.get(identity):
+            problems.append(f"{name}: cycle {row.get('cycle')}, the edge rows give {cycle_of.get(identity)}")
+    return problems, len(ordered)
+
+
+def check_edges_presence(verdict, scan, own_only):
+    """Design 5.4-5.5: the option, and the two lists present exactly when
+    the index run's options hold it. Returns whether they are expected."""
+    verdict.section("the edges: option and the lists' presence (design 5.4, 5.5)")
+    collector = next((item for item in scan.get("collectors", []) if item.get("name") == "index"), None)
+    verdict.result("the index collector ran", bool(collector) and collector.get("state") == "ran",
+                   f"state {(collector or {}).get('state')!r}")
+    options = (collector or {}).get("options") or []
+    edges_options = [option for option in options if isinstance(option, str) and option.startswith("edges: ")]
+    held = bool(edges_options)
+    index = scan.get("index") if isinstance(scan.get("index"), dict) else {}
+    if own_only:
+        verdict.info(f"--own-only: the index options {'hold' if held else 'hold no'} edges: rule; the lists are "
+                     f"{'present' if 'typeEdges' in index else 'absent'}; nothing is compared with them")
+        return False
+    verdict.result("the index options hold exactly one edges: option, design 5.5's text verbatim",
+                   edges_options == ["edges: " + EDGES_RULE],
+                   f"{len(edges_options)} edges: options" + ("" if edges_options == ["edges: " + EDGES_RULE] else
+                                                             f": {edges_options[:1]!r}"))
+    if held:
+        position = options.index(edges_options[0])
+        types_at = next((number for number, option in enumerate(options) if isinstance(option, str)
+                         and option.startswith("types: ")), None)
+        verdict.result("edges: comes right after types: (design 5.5: appended after types:)",
+                       types_at is not None and position == types_at + 1,
+                       f"types: at {types_at}, edges: at {position}")
+    for name in ("typeEdges", "systemModules"):
+        verdict.result(f"index.{name} is {'present' if held else 'absent'}, as the options say",
+                       (name in index) == held and (not held or isinstance(index.get(name), list)), "")
+    return held
+
+
+def check_not_found(verdict, scan, model, compare):
+    verdict.section("site lookups that failed (design 5.1, 5.3 step 1)")
+    count = len(model.not_found)
+    verdict.result("every type mention's token was found (T5, design 10.3: no not-found warning expected)",
+                   count == 0, f"{count} not found")
+    verdict.listing(f"{path}:{line}:{column} {usr}" for path, line, column, usr in model.not_found)
+    if not compare:
+        return
+    found = [warning for warning in scan.get("warnings", [])
+             if NOT_FOUND_PATTERN.match(str(warning.get("message", "")))]
+    # Design 5.1: the warning is on no file, so the scan JSON leaves `file` out
+    # (a warning on file "" would be one a carry drops).
+    expected = [{"file": None, "message": NOT_FOUND_TEXT.format(count=count)}] if count else []
+    shaped = [{"file": warning.get("file"), "message": warning.get("message")} for warning in found]
+    verdict.result("the scan's not-found warning is exactly the one my count gives (none for 0)", shaped == expected,
+                   f"scan {shaped!r}, expected {expected!r}" if shaped != expected else
+                   ("none" if not count else "present"))
+
+
+def tally_edges(verdict, model, items, cycles):
+    verdict.section("tally (information)")
+    owners = sum(1 for item in items if item["from"])
+    verdict.info(f"{len(items):>7}  typeEdge rows ({owners} owner, {len(items) - owners} container)")
+    for _, name in MASK_BITS:
+        verdict.info(f"{sum(1 for item in items if name in item['mask']):>7}  rows with {name}")
+    verdict.info(f"{model.notes['counted references']:>7}  counted references")
+    for site, count in sorted(model.site_counts().items()):
+        verdict.info(f"{count:>7}  type mentions classed {site}")
+    verdict.info(f"{len(model.system_modules):>7}  system-module pairs")
+    verdict.info(f"{cycles:>7}  cycles over the edge rows")
+
+
+def mode_edges(args):
+    scan = read_json(args.scan, "scan JSON")
+    index_check = load_index_check()
+    package, coupling, source = edges_package(args, index_check)
+    model = EdgeModel(coupling)
+    answers = run_sites_probe(args, model.sites_request())
+    verdict = Verdict(args.all)
+    print(f"coupling-check edges: {scan.get('package')}, index read from {source}, package {package.root}")
+
+    verdict.section("inputs")
+    verdict.result("no scanned file changed since the scan hashed it", not package.changed,
+                   f"{len(package.changed)} changed")
+    verdict.listing(sorted(package.changed))
+    verdict.result("every type is placed on a type record (u7's placement)", not coupling.unplaced_types,
+                   f"{len(coupling.unplaced_types)} unplaced")
+    verdict.listing(coupling.unplaced_types)
+    problems = model.apply_sites(answers)
+    verdict.result("the probe answered every mention with a known site class", not problems,
+                   f"{sum(len(m) for m in model.mentions.values())} mentions in {len(model.mentions)} files"
+                   if not problems else f"{len(problems)} problems")
+    verdict.listing(problems)
+    unreadable = [file.get("path") for file in answers.get("files", []) if not file.get("readable")]
+    verdict.result("every file with a mention read and parsed in the probe", not unreadable,
+                   f"{len(unreadable)} didn't")
+    verdict.listing(unreadable)
+
+    expected = check_edges_presence(verdict, scan, args.own_only)
+    index = scan.get("index") if isinstance(scan.get("index"), dict) else {}
+    theirs = index.get("typeEdges") if expected and isinstance(index.get("typeEdges"), list) else None
+    base = 0
+    if theirs and isinstance(theirs[0], dict) and theirs[0].get("ordinal") in (0, 1):
+        base = theirs[0]["ordinal"]
+    mine = model.items(base)
+
+    database, snapshot = (open_store(verdict, scan, args) if args.store else (None, None))
+    stored = stored_type_edges(database, snapshot) if database is not None and snapshot is not None else None
+    if theirs is None and stored:
+        base = stored[0]["ordinal"] if stored[0]["ordinal"] in (0, 1) else 0
+        mine = model.items(base)
+
+    verdict.section("typeEdge rows re-derived from the index (design 5.1-5.4)")
+    verdict.info(f"ordinals from {base}")
+    if theirs is not None:
+        differences = item_differences(theirs, mine, "scan JSON index.typeEdges")
+        verdict.result("index.typeEdges equals my rows, item for item, field for field, in row order",
+                       not differences, f"{len(mine)} rows" if not differences else f"{len(differences)} differences")
+        verdict.listing(differences)
+        if expected:
+            theirs_systems = index.get("systemModules")
+            verdict.result("index.systemModules equals my system-module pairs, in their order (5.4)",
+                           theirs_systems == model.system_modules,
+                           f"{len(model.system_modules)} pairs" if theirs_systems == model.system_modules else
+                           f"scan {len(theirs_systems or [])}, mine {len(model.system_modules)}")
+            if theirs_systems != model.system_modules:
+                mine_set = {(p["module"], p["systemModule"]) for p in model.system_modules}
+                theirs_set = {(p.get("module"), p.get("systemModule")) for p in theirs_systems or []
+                              if isinstance(p, dict)}
+                verdict.listing([f"scan lacks {pair}" for pair in sorted(mine_set - theirs_set)]
+                                + [f"scan has extra {pair}" for pair in sorted(theirs_set - mine_set, key=str)]
+                                + (["same pairs, another order"] if mine_set == theirs_set else []))
+    elif not args.own_only:
+        verdict.result("index.typeEdges is in the scan JSON to compare", False, "absent")
+    if database is not None and snapshot is not None:
+        if args.own_only and not stored:
+            verdict.info("--own-only: the store holds no typeEdge row; not compared")
+        else:
+            differences = item_differences(stored, mine, "stored typeEdge")
+            verdict.result("the stored typeEdge rows equal my rows (columns, ordinals, order)", not differences,
+                           f"{len(mine)} rows" if not differences else f"{len(differences)} differences")
+            verdict.listing(differences)
+            systems = sorted(({"module": row["module"], "systemModule": row["systemModule"]}
+                              for row in store_rows(database, "indexSystemModule", snapshot)),
+                             key=lambda pair: (nfc_order(pair["module"]), nfc_order(pair["systemModule"])))
+            verdict.result("the stored indexSystemModule rows equal my system-module pairs", systems ==
+                           model.system_modules, f"store {len(systems)}, mine {len(model.system_modules)}")
+        database.close()
+
+    verdict.section("design 5.1's per-USR invariants against typeIndex")
+    types = index.get("types") or []
+    problems, cycles = invariant_problems(index_check, mine, types)
+    verdict.result("my rows give every typeIndex row its referrer counts and cycle", not problems,
+                   f"{len(types)} typeIndex rows" if not problems else f"{len(problems)} problems")
+    verdict.listing(problems)
+    if theirs is not None:
+        problems, _ = invariant_problems(index_check, theirs, types)
+        verdict.result("the scan JSON's own index.typeEdges give every typeIndex row its referrer counts and cycle",
+                       not problems, f"{len(types)} typeIndex rows" if not problems else f"{len(problems)} problems")
+        verdict.listing(problems)
+
+    check_not_found(verdict, scan, model, expected)
+    tally_edges(verdict, model, mine, cycles)
+    if args.write_rows:
+        with open(args.write_rows, "w", encoding="utf-8") as handle:
+            json.dump({"typeEdges": mine, "systemModules": model.system_modules,
+                       "notFound": [list(entry) for entry in model.not_found],
+                       "sites": dict(sorted(model.site_counts().items()))},
+                      handle, indent=1, sort_keys=True, ensure_ascii=False)
+            handle.write("\n")
+    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: edges")
+    return 1 if verdict.failed else 0
+
+
+
+# --------------------------------------------------------------------------
 # Modes
 
 
@@ -2670,13 +3308,38 @@ def main():
     rows.add_argument("--store", required=True, help="the store the scan saved into (opened read-only)")
     rows.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
     rows.add_argument("--all", action="store_true", help="list every difference")
-    for later, step in (("edges", "6b"), ("crosscheck", "7"), ("diff", "8a")):
+    edges = modes.add_parser("edges", help="re-derive every typeEdge and indexSystemModule row from the index "
+                                           "(design 5)")
+    edges.add_argument("clone", help="the scanned package's root (its .swiftstats/index-build holds the store)")
+    edges.add_argument("scan", help="the scan JSON (`scan --index --format json`)")
+    edges.add_argument("--probe", help="the coupling-probe binary, for its sites mode")
+    edges.add_argument("--sites-json", help="the probe's sites answers to read instead of running the probe")
+    edges.add_argument("--keep-sites-json", help="also write the probe's sites answers here")
+    edges.add_argument("--store", help="the store the scan saved into: its typeEdge and indexSystemModule rows")
+    edges.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
+    edges.add_argument("--swift", default="swift",
+                       help="the swift asked for -print-target-info in <clone> (default: swift on PATH)")
+    edges.add_argument("--library", help="libIndexStore.dylib (default: the package toolchain's)")
+    edges.add_argument("--describe", help="a describe JSON of <clone> instead of running describe")
+    edges.add_argument("--index-store", help="the directory holding v5/units (default: <build>/out)")
+    edges.add_argument("--reader", help="a recorded index-check `dump` JSON read instead of the store")
+    edges.add_argument("--root-spelling", help="the package root as a recording spells it (e.g. @ROOT@)")
+    edges.add_argument("--build-spelling", help="the build directory as a recording spells it (e.g. @BUILD@)")
+    edges.add_argument("--spelling", action="append", metavar="TOKEN=PATH",
+                       help="another recorded path prefix; repeatable")
+    edges.add_argument("--write-rows", help="also write the re-derived rows here, as JSON")
+    edges.add_argument("--own-only", action="store_true",
+                       help="re-derive and check the invariants without comparing rows (a scan before step 6b)")
+    edges.add_argument("--all", action="store_true", help="list every difference")
+    for later, step in (("crosscheck", "7"), ("diff", "8a")):
         modes.add_parser(later, help=f"written in plan step {step}")
     args = parser.parse_args()
     if args.mode == "syntax":
         sys.exit(mode_syntax(args))
     if args.mode == "rows":
         sys.exit(mode_rows(args))
+    if args.mode == "edges":
+        sys.exit(mode_edges(args))
     fail(f"mode {args.mode} is written in a later plan step")
 
 

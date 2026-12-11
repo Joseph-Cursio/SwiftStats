@@ -1,0 +1,175 @@
+//
+//  SiteClassifier.swift
+//  coupling-probe
+//
+//  The checker's own reading of M7b design §5.3, with errata E6 and E7,
+//  over one parsed file. Step 1 finds the mention's token: the position,
+//  with a byte order mark's 3 bytes taken off line 1's column, becomes a
+//  tree offset, `token(at:)` names the token, and its name (backticks
+//  stripped) must be the mention's; or, by E7, the token is the case name
+//  of an enum case pattern whose base spells the mention. Then the first
+//  class that applies: a qualifier (step 2: `A` in `A.B` in a type, or in
+//  `A.B(…)` and `A.B.self` where the index files a package type or its
+//  constructor at `B`; a chain's middle part by E6), a signature (step 3: a
+//  default value or an attribute's arguments), an extension head (step 4:
+//  the extended type's generic arguments, or the extension's `where`
+//  clause), else plain.
+//
+
+import SwiftSyntax
+
+/// Classifies the type mentions of one file.
+struct SiteClassifier {
+    /// The parsed file, without its byte order mark.
+    let tree: SourceFileSyntax
+    /// Whether the file starts with a byte order mark.
+    let byteOrderMark: Bool
+    /// Where the index files a package type or a constructor of one.
+    let qualifiers: Set<SitePosition>
+    /// The tree's lines.
+    private let lines: LineTable
+
+    /// A classifier over `tree`.
+    init(tree: SourceFileSyntax, byteOrderMark: Bool, qualifiers: Set<SitePosition>) {
+        self.tree = tree
+        self.byteOrderMark = byteOrderMark
+        self.qualifiers = qualifiers
+        lines = LineTable(bytes: tree.syntaxTextBytes)
+    }
+
+    /// The name a token spells: an identifier's name without backticks,
+    /// else its text.
+    private static func spelled(_ token: TokenSyntax) -> String {
+        token.identifier?.name ?? token.text
+    }
+
+    /// Whether `node` sits in its parent at `path`.
+    private static func isChild(_ node: some SyntaxProtocol, at path: AnyKeyPath) -> Bool {
+        node.keyPathInParent == path
+    }
+
+    /// Whether `token` is its parent reference's base name.
+    private static func reference(named token: TokenSyntax) -> DeclReferenceExprSyntax? {
+        guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+              reference.baseName.id == token.id else {
+            return nil
+        }
+        return reference
+    }
+
+    /// The mention's class, or nil when §5.3 step 1 finds no token.
+    func site(of mention: SiteMention) -> SiteClass? {
+        guard let token = mentionToken(mention) else {
+            return nil
+        }
+        if isQualifier(token) {
+            return .qualifier
+        }
+        if isSignature(token) {
+            return .signature
+        }
+        if isExtensionHead(token) {
+            return .extensionHead
+        }
+        return .plain
+    }
+
+    /// Step 1, with erratum E7.
+    private func mentionToken(_ mention: SiteMention) -> TokenSyntax? {
+        let shift = byteOrderMark && mention.line == 1 ? SourceFile.byteOrderMark.count : 0
+        guard let offset = lines.offset(line: mention.line, column: mention.column - shift),
+              let token = tree.token(at: AbsolutePosition(utf8Offset: offset)) else {
+            return nil
+        }
+        if Self.spelled(token) == mention.name {
+            return token
+        }
+        return caseBase(of: token, named: mention.name)
+    }
+
+    /// Erratum E7: `token` is the member name of a member access inside an
+    /// expression pattern, and the access's base is a reference, or a
+    /// member access whose member, spells `name`: that base token.
+    private func caseBase(of token: TokenSyntax, named name: String) -> TokenSyntax? {
+        guard let reference = Self.reference(named: token),
+              let access = reference.parent?.as(MemberAccessExprSyntax.self),
+              access.declName.id == reference.id,
+              access.ancestorOrSelf(mapping: { $0.as(ExpressionPatternSyntax.self) }) != nil,
+              let base = access.base else {
+            return nil
+        }
+        if let baseReference = base.as(DeclReferenceExprSyntax.self), Self.spelled(baseReference.baseName) == name {
+            return baseReference.baseName
+        }
+        if let baseAccess = base.as(MemberAccessExprSyntax.self), Self.spelled(baseAccess.declName.baseName) == name {
+            return baseAccess.declName.baseName
+        }
+        return nil
+    }
+
+    /// Step 2, with erratum E6.
+    private func isQualifier(_ token: TokenSyntax) -> Bool {
+        if let identifierType = token.parent?.as(IdentifierTypeSyntax.self), identifierType.name.id == token.id {
+            return Self.isChild(identifierType, at: \MemberTypeSyntax.baseType)
+        }
+        if let memberType = token.parent?.as(MemberTypeSyntax.self), memberType.name.id == token.id {
+            return Self.isChild(memberType, at: \MemberTypeSyntax.baseType)
+        }
+        guard let reference = Self.reference(named: token) else {
+            return false
+        }
+        var candidate = Syntax(reference)
+        if let access = reference.parent?.as(MemberAccessExprSyntax.self), access.declName.id == reference.id {
+            candidate = Syntax(access)
+        }
+        if let specialization = candidate.parent?.as(GenericSpecializationExprSyntax.self),
+           Self.isChild(candidate, at: \GenericSpecializationExprSyntax.expression) {
+            candidate = Syntax(specialization)
+        }
+        guard Self.isChild(candidate, at: \MemberAccessExprSyntax.base),
+              let outer = candidate.parent?.as(MemberAccessExprSyntax.self) else {
+            return false
+        }
+        let member = outer.declName.baseName
+        var place = lines.position(ofOffset: member.positionAfterSkippingLeadingTrivia.utf8Offset)
+        if byteOrderMark, place.line == 1 {
+            place = SitePosition(line: 1, column: place.column + SourceFile.byteOrderMark.count)
+        }
+        return qualifiers.contains(place)
+    }
+
+    /// Step 3: an ancestor is a function or enum case parameter's default
+    /// value, or an attribute's arguments.
+    private func isSignature(_ token: TokenSyntax) -> Bool {
+        var node: Syntax? = Syntax(token)
+        while let current = node {
+            if Self.isChild(current, at: \FunctionParameterSyntax.defaultValue)
+                || Self.isChild(current, at: \EnumCaseParameterSyntax.defaultValue)
+                || Self.isChild(current, at: \AttributeSyntax.arguments) {
+                return true
+            }
+            node = current.parent
+        }
+        return false
+    }
+
+    /// Step 4: an ancestor is a generic argument clause inside an
+    /// extension's extended type, or the extension's `where` clause.
+    private func isExtensionHead(_ token: TokenSyntax) -> Bool {
+        var node: Syntax? = Syntax(token)
+        var insideArguments = false
+        while let current = node {
+            if current.is(GenericArgumentClauseSyntax.self) {
+                insideArguments = true
+            }
+            if insideArguments, Self.isChild(current, at: \ExtensionDeclSyntax.extendedType) {
+                return true
+            }
+            if Self.isChild(current, at: \ExtensionDeclSyntax.genericWhereClause) {
+                return true
+            }
+            node = current.parent
+        }
+        return false
+    }
+}
