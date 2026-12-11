@@ -30,6 +30,9 @@ struct RollupInput {
     /// SwiftCloneDetector's classes and the lines they cover; nil when it
     /// didn't run. Counted by file, like findings.
     var clones: CloneMapping?
+    /// Each target's SwiftCodeMetrics module values, by target name (M7b),
+    /// for its module-scope roll-up.
+    var moduleCoupling: [String: SyntaxModuleValues] = [:]
 
     /// These facts for `modules` only.
     func narrowed(to modules: Set<String>) -> Self {
@@ -43,7 +46,8 @@ struct RollupInput {
             effectsCollected: effectsCollected,
             laws: laws.filter { modules.contains($0.module) },
             properties: properties,
-            clones: clones
+            clones: clones,
+            moduleCoupling: moduleCoupling
         )
     }
 }

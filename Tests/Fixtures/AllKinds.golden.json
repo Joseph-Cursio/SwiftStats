@@ -3071,6 +3071,18 @@
         "p90" : 0,
         "total" : 1
       },
+      "coupling" : {
+        "module" : {
+          "caDirect" : 1,
+          "caTests" : 1,
+          "caWithReexports" : 1,
+          "ceAll" : 2,
+          "cePackage" : 0,
+          "ceWithReexports" : 0,
+          "importPairs" : 2,
+          "instability" : 0
+        }
+      },
       "decisionCount" : {
         "count" : 25,
         "max" : 1,
@@ -3220,6 +3232,18 @@
         "p90" : 0,
         "total" : 0
       },
+      "coupling" : {
+        "module" : {
+          "caDirect" : 0,
+          "caTests" : 0,
+          "caWithReexports" : 0,
+          "ceAll" : 3,
+          "cePackage" : 1,
+          "ceWithReexports" : 1,
+          "importPairs" : 3,
+          "instability" : 1
+        }
+      },
       "decisionCount" : {
         "count" : 7,
         "max" : 0,
@@ -3357,6 +3381,18 @@
         "min" : 0,
         "p90" : 0,
         "total" : 0
+      },
+      "coupling" : {
+        "module" : {
+          "caDirect" : 0,
+          "caTests" : 0,
+          "caWithReexports" : 0,
+          "ceAll" : 1,
+          "cePackage" : 1,
+          "ceWithReexports" : 1,
+          "importPairs" : 1,
+          "instability" : 1
+        }
       },
       "decisionCount" : {
         "count" : 2,
@@ -3823,6 +3859,454 @@
       "totalStrippedLinesOfCode" : 119,
       "uiKitLinesOfCode" : 0
     }
+  },
+  "syntaxCoupling" : {
+    "crossCheck" : {
+      "notCompared" : {
+        "reason" : "notBuilt",
+        "text" : "the cross-check is not built yet"
+      }
+    },
+    "moduleEdges" : [
+      {
+        "conditionalFacts" : 1,
+        "conditions" : [
+          "canImport(Darwin)"
+        ],
+        "exportedFacts" : 0,
+        "facts" : 1,
+        "files" : 1,
+        "fromModule" : "AllKinds",
+        "toModule" : "Darwin"
+      },
+      {
+        "conditionalFacts" : 0,
+        "conditions" : [
+
+        ],
+        "exportedFacts" : 0,
+        "facts" : 1,
+        "files" : 1,
+        "fromModule" : "AllKinds",
+        "toModule" : "Foundation"
+      },
+      {
+        "conditionalFacts" : 0,
+        "conditions" : [
+
+        ],
+        "exportedFacts" : 0,
+        "facts" : 2,
+        "files" : 2,
+        "fromModule" : "AllKindsTests",
+        "toModule" : "AllKinds"
+      },
+      {
+        "conditionalFacts" : 0,
+        "conditions" : [
+
+        ],
+        "exportedFacts" : 0,
+        "facts" : 1,
+        "files" : 1,
+        "fromModule" : "AllKindsTests",
+        "toModule" : "Testing"
+      },
+      {
+        "conditionalFacts" : 0,
+        "conditions" : [
+
+        ],
+        "exportedFacts" : 0,
+        "facts" : 1,
+        "files" : 1,
+        "fromModule" : "AllKindsTests",
+        "toModule" : "XCTest"
+      },
+      {
+        "conditionalFacts" : 0,
+        "conditions" : [
+
+        ],
+        "exportedFacts" : 0,
+        "facts" : 1,
+        "files" : 1,
+        "fromModule" : "Tool",
+        "toModule" : "AllKinds"
+      }
+    ],
+    "typeCycles" : [
+
+    ],
+    "typeEdges" : [
+      {
+        "aliasOnly" : false,
+        "file" : "Sources/AllKinds/Shapes.swift",
+        "from" : {
+          "kindClass" : "nominal",
+          "localTo" : "",
+          "module" : "AllKinds",
+          "typeFile" : "",
+          "typePath" : "Square"
+        },
+        "kinds" : [
+          "conformance"
+        ],
+        "line" : 10,
+        "references" : 1,
+        "targetClass" : "protocol",
+        "to" : {
+          "kindClass" : "nominal",
+          "localTo" : "",
+          "module" : "AllKinds",
+          "typeFile" : "",
+          "typePath" : "Shape"
+        },
+        "weakOrUnowned" : false
+      },
+      {
+        "aliasOnly" : false,
+        "file" : "Tests/AllKindsTests/XCTestTests.swift",
+        "from" : {
+          "kindClass" : "nominal",
+          "localTo" : "",
+          "module" : "AllKindsTests",
+          "typeFile" : "",
+          "typePath" : "ResourceTests"
+        },
+        "kinds" : [
+          "inheritance"
+        ],
+        "line" : 8,
+        "references" : 1,
+        "targetClass" : "concrete",
+        "to" : {
+          "kindClass" : "nominal",
+          "localTo" : "",
+          "module" : "AllKindsTests",
+          "typeFile" : "",
+          "typePath" : "BaseTestCase"
+        },
+        "weakOrUnowned" : false
+      }
+    ],
+    "types" : [
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 0,
+        "file" : "Sources/AllKinds/Resources.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 1,
+        "internalRefs" : 0,
+        "isTest" : false,
+        "kind" : "actor",
+        "kindClass" : "nominal",
+        "lcom4NullReason" : "fewer_than_two_members",
+        "line" : 26,
+        "localTo" : "",
+        "module" : "AllKinds",
+        "noa" : 1,
+        "nom" : 1,
+        "platformNameCount" : 1,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "Counter",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 0,
+        "file" : "Sources/AllKinds/Resources.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 1,
+        "instanceMembers" : 5,
+        "internalRefs" : 0,
+        "isTest" : false,
+        "kind" : "class",
+        "kindClass" : "nominal",
+        "lcom4" : 1,
+        "line" : 5,
+        "localTo" : "",
+        "module" : "AllKinds",
+        "noa" : 1,
+        "nom" : 5,
+        "platformNameCount" : 2,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "Resource",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 1,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 1,
+        "externalNameCount" : 0,
+        "file" : "Sources/AllKinds/Shapes.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 3,
+        "internalRefs" : 0,
+        "isTest" : false,
+        "kind" : "protocol",
+        "kindClass" : "nominal",
+        "lcom4NullReason" : "not_applicable_kind",
+        "line" : 4,
+        "localTo" : "",
+        "module" : "AllKinds",
+        "noa" : 0,
+        "nom" : 3,
+        "platformNameCount" : 4,
+        "staticMembers" : 0,
+        "subscripts" : 1,
+        "typeFile" : "",
+        "typePath" : "Shape",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : true
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 0,
+        "ceFamily" : 1,
+        "ceNamespace" : 0,
+        "ceProtocol" : 1,
+        "ceTotal" : 1,
+        "ceView" : 0,
+        "computedProperties" : 2,
+        "externalNameCount" : 0,
+        "file" : "Sources/AllKinds/Shapes.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 2,
+        "instanceMembers" : 7,
+        "internalRefs" : 0,
+        "isTest" : false,
+        "kind" : "struct",
+        "kindClass" : "nominal",
+        "lcom4" : 1,
+        "line" : 10,
+        "localTo" : "",
+        "module" : "AllKinds",
+        "noa" : 2,
+        "nom" : 9,
+        "platformNameCount" : 3,
+        "staticMembers" : 2,
+        "subscripts" : 2,
+        "typeFile" : "",
+        "typePath" : "Square",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 1,
+        "wmcDecisions" : 1,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 0,
+        "file" : "Sources/AllKinds/Resources.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 1,
+        "internalRefs" : 0,
+        "isTest" : false,
+        "kind" : "extension_group",
+        "kindClass" : "extensionGroup",
+        "lcom4NullReason" : "not_applicable_kind",
+        "line" : 37,
+        "localTo" : "",
+        "module" : "AllKinds",
+        "noa" : 0,
+        "nom" : 1,
+        "platformNameCount" : 1,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "String",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 1,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 1,
+        "file" : "Tests/AllKindsTests/XCTestTests.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 1,
+        "internalRefs" : 0,
+        "isTest" : true,
+        "kind" : "class",
+        "kindClass" : "nominal",
+        "lcom4NullReason" : "no_stored_properties",
+        "line" : 4,
+        "localTo" : "",
+        "module" : "AllKindsTests",
+        "noa" : 0,
+        "nom" : 1,
+        "platformNameCount" : 1,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "BaseTestCase",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 1,
+        "ceFamily" : 1,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 1,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 0,
+        "file" : "Tests/AllKindsTests/XCTestTests.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 3,
+        "internalRefs" : 0,
+        "isTest" : true,
+        "kind" : "class",
+        "kindClass" : "nominal",
+        "lcom4NullReason" : "no_stored_properties",
+        "line" : 8,
+        "localTo" : "",
+        "module" : "AllKindsTests",
+        "noa" : 0,
+        "nom" : 3,
+        "platformNameCount" : 1,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "ResourceTests",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      },
+      {
+        "ambiguousTypeRefs" : [
+
+        ],
+        "caWithinModule" : 0,
+        "ceConcrete" : 0,
+        "ceFamily" : 0,
+        "ceNamespace" : 0,
+        "ceProtocol" : 0,
+        "ceTotal" : 0,
+        "ceView" : 0,
+        "computedProperties" : 0,
+        "externalNameCount" : 1,
+        "file" : "Tests/AllKindsTests/SwiftTestingTests.swift",
+        "hasKnownAttachedMacro" : false,
+        "initialisers" : 0,
+        "instanceMembers" : 2,
+        "internalRefs" : 0,
+        "isTest" : true,
+        "kind" : "struct",
+        "kindClass" : "nominal",
+        "lcom4NullReason" : "no_stored_properties",
+        "line" : 8,
+        "localTo" : "",
+        "module" : "AllKindsTests",
+        "noa" : 0,
+        "nom" : 2,
+        "platformNameCount" : 0,
+        "staticMembers" : 0,
+        "subscripts" : 0,
+        "typeFile" : "",
+        "typePath" : "SquareSuite",
+        "unresolvedTypeRefs" : [
+
+        ],
+        "wmcCognitive" : 0,
+        "wmcDecisions" : 0,
+        "wmcIsDefaults" : false
+      }
+    ],
+    "unresolvedExtensions" : [
+
+    ]
   },
   "targets" : [
     {

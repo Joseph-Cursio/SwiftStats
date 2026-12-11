@@ -61,6 +61,10 @@ struct ScanMeasurements {
     let sitrep: SitrepReport
     /// The complexity definition behind the scores.
     let metrics: MetricsInfo
+    /// SwiftCodeMetrics' types, edges, cycles and imports, and each
+    /// target's module values, which its module-scope roll-up holds (M7b);
+    /// its warnings are among `warnings`.
+    let coupling: SyntaxCouplingBuilder.Built
     /// Problems found while measuring.
     let warnings: [ScanWarning]
     /// Whether SwiftEffectInference ran, so `records` carry side effects

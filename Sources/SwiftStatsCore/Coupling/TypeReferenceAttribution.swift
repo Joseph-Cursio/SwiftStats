@@ -1,0 +1,123 @@
+//
+//  TypeReferenceAttribution.swift
+//  SwiftStatsCore
+//
+//  Credits SwiftCodeMetrics' type references to the stored edges (M7b,
+//  design §2.4). Every reference to a module type that SwiftCodeMetrics
+//  resolved counts, from two sources, which carry no file:
+//  - a function's references are in its record's file, known by the
+//    walk's per-file counting, and are credited from the innermost type
+//    record holding their offset: a nominal record's type, or the type
+//    holding an extension record's fact; one in no type record, or in one
+//    that maps to no stored type, credits nothing;
+//  - a type's declaration references are credited from the type itself,
+//    and have a position only when exactly one of its candidate ranges
+//    (its joined records' and its extension facts', each in its own file)
+//    holds the offset.
+//  A reference counts for the edge from its source to its target when
+//  that edge is stored. It spells through a typealias when the last dotted
+//  component of its spelling is neither the target's last path component
+//  nor `Self`. The edge's first position is its first positioned
+//  reference by file in code point order, then offset.
+//
+
+import SwiftCodeMetrics
+
+/// Credits type references to syntax edges.
+enum TypeReferenceAttribution {
+    /// What is credited to one edge.
+    struct Credit: Hashable, Sendable {
+        /// The references.
+        var references = 0
+        /// Those that spell the target through a typealias.
+        var aliases = 0
+        /// The first positioned reference's file and tree offset; nil when
+        /// none has a position.
+        var first: Place?
+
+        /// The credit with `reference` added, spelling through an alias
+        /// when `isAlias`, at `place` when it has one.
+        mutating func add(isAlias: Bool, at place: Place?) {
+            references += 1
+            aliases += isAlias ? 1 : 0
+            if let place, first.map({ place.precedes($0) }) ?? true {
+                first = place
+            }
+        }
+    }
+
+    /// Where a reference is: a file and a tree offset.
+    struct Place: Hashable, Sendable {
+        /// The file.
+        let file: String
+        /// The tree offset.
+        let offset: Int
+
+        /// Whether this place comes before `other`: by file in code point
+        /// order, then offset.
+        func precedes(_ other: Self) -> Bool {
+            if file.unicodeScalars.elementsEqual(other.file.unicodeScalars) == false {
+                return CodePointOrder.precedes(file, other.file)
+            }
+            return offset < other.offset
+        }
+    }
+
+    /// Whether a reference spelled `spelling` to a type whose last path
+    /// component is `name` spells it through a typealias.
+    static func spellsThroughAlias(_ spelling: String, name: String) -> Bool {
+        let last = spelling.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init) ?? spelling
+        return last != name && last != "Self"
+    }
+
+    /// The credits of the stored `edges`, from the references of
+    /// `context`'s walk, placed through its join, endpoints named by
+    /// `identities`.
+    static func credits(
+        _ context: SyntaxCouplingBuilder.Context,
+        identities: SyntaxTypeIdentities,
+        edges: Set<SyntaxCouplingBuilder.Pair>
+    ) -> [SyntaxCouplingBuilder.Pair: Credit] {
+        let (syntax, joined, placed) = (context.syntax, context.joined, context.placed)
+        var credits: [SyntaxCouplingBuilder.Pair: Credit] = [:]
+        let credit = { (module: Int, source: SyntaxTypeIdentity, reference: TypeReference, place: Place?) in
+            guard reference.bucket == .module, let target = reference.target,
+                  let destination = identities.byKey[module][target] else {
+                return
+            }
+            let pair = SyntaxCouplingBuilder.Pair(source: source, target: destination)
+            guard edges.contains(pair) else {
+                return
+            }
+            let isAlias = spellsThroughAlias(reference.spelling, name: target.path.last ?? "")
+            credits[pair, default: Credit()].add(isAlias: isAlias, at: place)
+        }
+        for (index, module) in syntax.modules.enumerated() {
+            for file in module.files {
+                for record in file.records {
+                    for reference in module.analysis.functions[record].typeReferences {
+                        let holding = placed.holding(reference.utf8Offset, in: file.path)
+                        guard let innermost = SyntaxTypeJoin.innermost(holding, ranges: placed.ranges),
+                              let source = identities.byRecord[innermost] else {
+                            continue
+                        }
+                        credit(index, source, reference, Place(file: file.path, offset: reference.utf8Offset))
+                    }
+                }
+            }
+        }
+        for stored in identities.stored {
+            let entry = joined.entries[stored.entry]
+            let candidates = entry.records.compactMap { record in
+                placed.ranges[record].map { (file: placed.types[record].file, range: $0) }
+            } + entry.facts.map { (file: joined.facts[$0].file, range: joined.facts[$0].range) }
+            let result = syntax.modules[entry.module].analysis.types[entry.result]
+            for reference in result.declarationTypeReferences {
+                let holding = candidates.filter { $0.range.contains(reference.utf8Offset) }
+                let place = holding.count == 1 ? Place(file: holding[0].file, offset: reference.utf8Offset) : nil
+                credit(entry.module, stored.identity, reference, place)
+            }
+        }
+        return credits
+    }
+}

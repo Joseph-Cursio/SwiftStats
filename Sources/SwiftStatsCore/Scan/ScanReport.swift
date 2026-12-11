@@ -28,8 +28,10 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// references), rolled up for every scope, and outskirts' dead code
     /// mapped to records, with each line ratio's dead lines (M7); 10 adds
     /// the SwiftCodeMetrics coupling definition, platform table and
-    /// swift-syntax release to `metrics`, and each record's
-    /// SwiftCodeMetrics coupling values (M7b).
+    /// swift-syntax release to `metrics`, each record's SwiftCodeMetrics
+    /// coupling values, the `syntaxCoupling` block (types, type edges,
+    /// type cycles, import pairs, unresolved extensions and the
+    /// cross-check) and each module roll-up's module values (M7b).
     public static let currentSchemaVersion = 10
 
     /// The output format version (`currentSchemaVersion` when written).
@@ -104,6 +106,12 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// entries cover and each run's dead lines per module; absent when the
     /// collector didn't run (M7, design §5, §9.2).
     public internal(set) var deadCode: DeadCodeReport?
+    /// SwiftCodeMetrics' types with their values, the edges and cycles
+    /// between them, each target's import pairs and unresolved
+    /// extensions, and the cross-check against the index (M7b, design
+    /// §2.3–§2.5, §6); present exactly when `metrics.couplingDefinition`
+    /// is set.
+    public internal(set) var syntaxCoupling: SyntaxCouplingReport?
     /// What the history collector found; absent when it didn't run (PRD §7.13).
     public internal(set) var history: HistoryReport?
 }

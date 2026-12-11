@@ -159,7 +159,8 @@ extension ScanReport {
 
     /// The report with `status` replacing its collector's status, and
     /// `rollups`, `coverage`, `mutation` and `warnings` replacing its own,
-    /// its build, index and dead-code results kept, and no history.
+    /// its build, index and dead-code results and its syntax coupling
+    /// kept, and no history.
     private func replacing(
         _ status: CollectorStatus,
         rollups: [Rollup],
@@ -194,6 +195,7 @@ extension ScanReport {
         report.build = build
         report.index = index
         report.deadCode = deadCode
+        report.syntaxCoupling = syntaxCoupling
         return report
     }
 }

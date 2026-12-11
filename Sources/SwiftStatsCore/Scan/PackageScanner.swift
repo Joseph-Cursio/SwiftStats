@@ -226,8 +226,9 @@ public struct PackageScanner {
     /// SwiftStats' own measurements of `targets`' files, with the
     /// package's module names and the platform table `platformTable`
     /// gives, whose warnings join the scan's. SwiftCodeMetrics walks the
-    /// parsed files once (`SyntaxWalk`), and its records are joined to the
-    /// function records once (`SyntaxRecordJoin`).
+    /// parsed files once (`SyntaxWalk`), its records are joined to the
+    /// function records once (`SyntaxRecordJoin`), and its types to the
+    /// type records, giving the syntax coupling (`SyntaxCouplingBuilder`).
     static func measure(
         _ targets: [TargetSummary],
         root: URL,
@@ -249,17 +250,17 @@ public struct PackageScanner {
             table: table.table
         )
         let joined = SyntaxRecordJoin.join(resolved, syntax: syntax, files: parsed)
-        let records = joined.records
+        let coupling = SyntaxCouplingBuilder.build(syntax, joined, collected, parsedByTarget, names: moduleNames)
         let (sitrep, sitrepWarnings) = sitrep(parsedByTarget)
         let generatedFiles = Set(collected.files.filter(\.generated).map(\.path))
         let inventory = TestInventory.inventory(
-            records: records,
+            records: joined.records,
             parsed: parsed,
             testModules: Set(targets.filter(\.isTest).map(\.name)),
             generatedFiles: generatedFiles
         )
         return ScanMeasurements(
-            records: records,
+            records: joined.records,
             types: collected.types,
             files: collected.files,
             declarations: collected.declarations,
@@ -281,8 +282,9 @@ public struct PackageScanner {
             parsed: parsed,
             sitrep: sitrep,
             metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases, platformTable: table.sdkVersion),
-            warnings: readWarnings + collisionWarnings + joined.warnings + syntax.warnings + sitrepWarnings
-                + moduleNames.warnings + table.warnings
+            coupling: coupling,
+            warnings: readWarnings + collisionWarnings + joined.warnings + coupling.warnings + syntax.warnings
+                + sitrepWarnings + moduleNames.warnings + table.warnings
         )
     }
 

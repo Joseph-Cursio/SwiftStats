@@ -10,7 +10,8 @@
 /// Builds the roll-ups of a scan.
 enum RollupBuilder {
     /// One roll-up per module, by name (NFC bytes), then `production` and `tests` for
-    /// the project when the package has modules of that kind.
+    /// the project when the package has modules of that kind. A module's
+    /// roll-up holds its SwiftCodeMetrics module values (M7b).
     static func rollups(targets: [TargetSummary], input: RollupInput) -> [Rollup] {
         let scopes = targets.sorted { NFC.precedes($0.name, $1.name) }
             .map { (RollupScope.module, $0.name, Set([$0.name]), $0.isTest) }
@@ -19,13 +20,17 @@ enum RollupBuilder {
                 return modules.isEmpty ? nil : (RollupScope.project, name, modules, isTest)
             }
         return scopes.map { scope, name, modules, isTest in
-            rollup(
+            var built = rollup(
                 scope: scope,
                 name: name,
                 input: input.narrowed(to: modules),
                 tests: TestSummaryBuilder.summary(of: modules, scope: scope, targets: targets, scan: input),
                 isProduction: isTest == false
             )
+            if scope == .module, let values = input.moduleCoupling[name] {
+                built.coupling = CouplingRollup(module: values)
+            }
+            return built
         }
     }
 

@@ -15,43 +15,60 @@ outside the repository, so it writes no bytecode cache beside itself.
 Modes (each is written in its plan step, before that step's real run):
 
   syntax <clone> <scan.json> --probe <binary> [--store <store>]
-         [--snapshot <id>] [--probe-json <file>] [--table <file>] [--all]
-      Step 3 (this file): the function part. Runs the probe on <clone>,
-      checks that the probe's own describe gives the scan JSON's targets
-      and files (T14), joins the probe's records to the scan's by (file,
-      line, column + 3 on line 1 of a file with a byte order mark, kind)
-      (design 3.1), and re-derives every record's `coupling` block from
-      section 2.1-2.2's words: status, fan-out and its receiver split, the
-      five parameter extras with subscript placement, and the common-
-      coupling lists. Also the join warnings of section 3.1 and 2.1's
-      `needs_module_pass` warning. With --store, the 25 v7 `function`
-      columns of the snapshot must hold the same values (from step 5).
-      Step 4 adds types, edges, cycles, import pairs, unresolved
-      extensions, the module roll-ups and section 3.7's warnings.
+         [--snapshot <id>] [--probe-json <file>] [--table <file>]
+         [--write-expected <file>] [--all]
+      Runs the probe on <clone> and checks that the probe's own describe
+      gives the scan JSON's targets and files (T14). Then:
+      - Step 3, the function part: joins the probe's records to the scan's
+        by (file, line, column + 3 on line 1 of a file with a byte order
+        mark, kind) (design 3.1) and re-derives every record's `coupling`
+        block from section 2.1-2.2's words (status, fan-out and its
+        receiver split, the five parameter extras with subscript
+        placement, the common-coupling lists), with section 3.1's join
+        warnings and 2.1's `needs_module_pass` warning.
+      - Step 4, the rest: joins SwiftCodeMetrics' types to the scan's type
+        records (3.2-3.4: expected paths, extension facts by position,
+        local types through their function), makes the identities (3.6,
+        with `typeFile` from the probe's own file-scope facts), the
+        per-type values (2.3), the stored edges with reference
+        attribution, `aliasOnly` and first positions (2.4, 3.9), the
+        cycles and their numbering (2.4), the import pairs and unresolved
+        extensions (2.5) and the module values (2.5, 8.3), and compares
+        them with `syntaxCoupling`, the module-scope roll-ups and section
+        3.7's warnings.
+      With --store (from step 5), the 25 v7 `function` columns, the four
+      syntax tables and the `coupling.module.*` roll-up metrics of the
+      snapshot must hold the same values. --write-expected writes the
+      re-derived values as JSON, for reading beside the scan's.
   rows, edges, crosscheck, diff
       Written in steps 5, 6b, 7 and 8a.
 
-Inputs this mode trusts (T7): from the scan JSON, each record's file,
-range start, kind, key, parentKey and module, the targets' names and file
-lists (checked against the probe's own describe), `configuration`'s
-exclusions (which must be empty: the probe applies none) and
+Inputs this mode trusts (T7): from the scan JSON, each function record's
+file, range, kind, key, parentKey and module; each type record's name,
+kind, module, file, range and isLocal; the targets' names and file lists
+(checked against the probe's own describe); `configuration`'s exclusions
+(which must be empty: the probe applies none) and
 `metrics.swiftLintIgnoresCaseStatements` (passed to the probe as the one
 MetricsOptions setting a scan takes from `.swiftlint.yml`, design 1.3).
 Nothing else: every coupling value, every file assignment of a
-SwiftCodeMetrics record and every byte order mark comes from the probe.
-No file-scope fact from SwiftStats is used.
+SwiftCodeMetrics record, every byte order mark and every file-scope fact
+comes from the probe or from the clone's own bytes. No file-scope fact
+from SwiftStats is used (records' `typeFile` is never read).
 
 Readings of the design this mode makes where its words leave a choice are
-listed in the step notes (`m7b-notes/m7b-03-checker.md`) and marked
-"Reading" below.
+listed in the step notes (`m7b-notes/m7b-03-checker.md` for the function
+part, `m7b-notes/m7b-04-checker.md` for the rest) and marked "Reading"
+below.
 
 Exit status: 0 when every check passes, 1 when one fails, 2 on bad input
 (arguments, a probe that doesn't run, JSON that doesn't read).
 """
 
 import argparse
+import bisect
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -556,23 +573,28 @@ def store_value(block, path):
     return leaf(block, path)
 
 
-def check_store(verdict, scan, expectation, args):
-    verdict.section("the v7 function columns (design 7.1)")
+def open_store(verdict, scan, args):
+    """The store, read only, and the snapshot to compare (reading 9)."""
     try:
         database = sqlite3.connect(f"file:{args.store}?mode=ro", uri=True)
     except sqlite3.Error as error:
         fail(f"the store {args.store} doesn't open: {error}")
-    columns = {row[1] for row in database.execute("PRAGMA table_info(function)")}
-    missing = [name for name, _ in STORE_COLUMNS if name not in columns]
-    verdict.result("the function table has the 25 v7 columns", not missing, ", ".join(missing))
-    if missing:
-        return
     snapshot = args.snapshot
     if snapshot is None:
         row = database.execute("SELECT max(id) FROM snapshot WHERE package = ?", (scan["package"],)).fetchone()
         snapshot = row[0] if row else None
     if snapshot is None:
+        verdict.section("the store")
         verdict.result("a snapshot of the scan's package is stored", False, scan["package"])
+    return database, snapshot
+
+
+def check_store(verdict, expectation, database, snapshot):
+    verdict.section("the v7 function columns (design 7.1)")
+    columns = {row[1] for row in database.execute("PRAGMA table_info(function)")}
+    missing = [name for name, _ in STORE_COLUMNS if name not in columns]
+    verdict.result("the function table has the 25 v7 columns", not missing, ", ".join(missing))
+    if missing:
         return
     names = [name for name, _ in STORE_COLUMNS]
     rows = {row[0]: row[1:] for row in database.execute(
@@ -599,6 +621,1156 @@ def check_store(verdict, scan, expectation, args):
 
 
 # --------------------------------------------------------------------------
+# Step 4: sources as tree byte offsets (design 3.9)
+
+
+class SourceText:
+    """One file's bytes as SwiftSyntax's tree holds them: a UTF-8 byte
+    order mark taken off (design 3.9), lines split at LF, CRLF or CR, as
+    SourceLocationConverter splits them."""
+
+    LINE_BREAK = re.compile(rb"\r\n|\r|\n")
+
+    def __init__(self, data):
+        self.bom = data.startswith(b"\xef\xbb\xbf")
+        self.body = data[BYTE_ORDER_MARK_LENGTH:] if self.bom else data
+        self.starts = [0] + [match.end() for match in self.LINE_BREAK.finditer(self.body)]
+
+    def offset(self, line, column):
+        """A SwiftStats (line, column) as a tree offset: the mark's 3 bytes
+        come off the column on line 1 (design 3.9)."""
+        if line == 1 and self.bom:
+            column -= BYTE_ORDER_MARK_LENGTH
+        return self.starts[line - 1] + column - 1
+
+    def end_offset(self, line, column):
+        """A SwiftStats range end, which names its last character, as the
+        exclusive tree offset after that character."""
+        start = self.offset(line, column)
+        if start >= len(self.body):
+            return start
+        lead = self.body[start]
+        width = 1 if lead < 0x80 else 2 if lead < 0xE0 else 3 if lead < 0xF0 else 4
+        return start + width
+
+    def line_of(self, offset):
+        return bisect.bisect_right(self.starts, offset)
+
+
+class Sources:
+    """The clone's files, read once each."""
+
+    def __init__(self, clone):
+        self.clone = clone
+        self.texts = {}
+
+    def text(self, path):
+        if path not in self.texts:
+            try:
+                with open(os.path.join(self.clone, path), "rb") as handle:
+                    self.texts[path] = SourceText(handle.read())
+            except OSError:
+                self.texts[path] = None
+        return self.texts[path]
+
+
+# --------------------------------------------------------------------------
+# Step 4: the syntax types, edges, cycles, import pairs and module values
+# (design 2.3-2.5, 3.2-3.9)
+
+# Design 3.6: the identity's parts, in the identity order's list order.
+IDENTITY_FIELDS = ["module", "typePath", "typeFile", "kindClass", "localTo"]
+# Design 2.3 / 7.1: syntaxType's value columns, which are also the JSON keys
+# (reading 16 in the step-4 notes).
+TYPE_COLUMNS = [
+    "kind", "isTest", "file", "line",
+    "nom", "instanceMembers", "staticMembers", "initialisers", "computedProperties", "subscripts", "noa", "caseCount",
+    "wmcCognitive", "wmcDecisions", "wmcIsDefaults", "lcom4", "lcom4NullReason",
+    "ceTotal", "ceConcrete", "ceProtocol", "ceView", "ceNamespace", "ceFamily", "internalRefs",
+    "externalNameCount", "platformNameCount", "caWithinModule",
+    "unresolvedTypeRefs", "ambiguousTypeRefs", "hasKnownAttachedMacro", "cycle",
+]
+SIZE_COLUMNS = ["nom", "instanceMembers", "staticMembers", "initialisers", "computedProperties", "subscripts", "noa"]
+COUPLING_COLUMNS = ["ceTotal", "ceConcrete", "ceProtocol", "ceView", "ceNamespace", "ceFamily", "internalRefs",
+                    "externalNameCount", "platformNameCount", "caWithinModule"]
+# Design 2.4 / 7.1: syntaxTypeEdge's value columns.
+EDGE_COLUMNS = ["kinds", "targetClass", "weakOrUnowned", "references", "aliasOnly", "file", "line"]
+# Design 2.5 / 7.1: syntaxModuleEdge's value columns.
+MODULE_EDGE_COLUMNS = ["facts", "conditionalFacts", "exportedFacts", "conditions", "files"]
+UNRESOLVED_COLUMNS = ["module", "extendedType", "file", "line"]
+# Design 2.5 / 8.3: the module group of a module-scope roll-up.
+MODULE_VALUES = ["ceAll", "cePackage", "ceWithReexports", "caDirect", "caWithReexports", "caTests", "instability",
+                 "importPairs"]
+BOOLEAN_COLUMNS = {"isTest", "wmcIsDefaults", "hasKnownAttachedMacro", "weakOrUnowned", "aliasOnly"}
+JSON_COLUMNS = {"unresolvedTypeRefs", "ambiguousTypeRefs", "kinds", "conditions"}
+# Design 1.5: the raw values each mapping knows.
+TYPE_KINDS = {"class", "enum", "protocol", "struct", "actor", "extension_group"}
+EDGE_KINDS = {"body", "case_payload", "conformance", "constraint", "inheritance", "refinement", "signature",
+              "stored_property", "typealias", "wrapper"}
+TARGET_CLASSES = {"concrete", "protocol", "view", "namespace"}
+NULL_REASONS = ["not_applicable_kind", "no_stored_properties", "fewer_than_two_members", "no_state_use"]
+
+
+def key_tuple(key):
+    """A SwiftCodeMetrics TypeKey as a hashable value."""
+    local = key.get("localTo")
+    return (key["module"], tuple(key["path"]), key.get("file"),
+            None if local is None else (local["module"], local["text"], local.get("file")))
+
+
+def key_description(key):
+    """TypeKey.description, as SwiftCodeMetrics spells it."""
+    text = ".".join([key["module"]] + key["path"])
+    local = key.get("localTo")
+    if local is not None:
+        text += f" in {local['module']}::{local['text']}" + (f" @ {local['file']}" if local.get("file") else "")
+    if key.get("file"):
+        text += f" @ {key['file']}"
+    return text
+
+
+def identity_json(identity):
+    return dict(zip(IDENTITY_FIELDS, identity))
+
+
+def identity_text(identity):
+    module, path, type_file, kind_class, local_to = identity
+    return f"{module}.{path}" + (f" @ {type_file}" if type_file else "") + \
+        (" (extension group)" if kind_class == "extensionGroup" else "") + (f" local to {local_to}" if local_to else "")
+
+
+class TypeRecord:
+    """One SwiftStats type record of the scan JSON, with its range as tree
+    byte offsets."""
+
+    def __init__(self, index, record, sources):
+        self.index = index
+        self.record = record
+        self.name = record["name"]
+        self.kind = record["kind"]
+        self.module = record["module"]
+        self.file = nfc(record["file"])
+        self.is_local = bool(record.get("isLocal"))
+        start, end = record["range"]["start"], record["range"]["end"]
+        self.start = (start["line"], start["column"])
+        self.end = (end["line"], end["column"])
+        text = sources.text(self.file)
+        self.text = text
+        self.start_offset = text.offset(*self.start) if text else None
+        self.end_offset = text.end_offset(*self.end) if text else None
+
+    def contains(self, other):
+        return self.start_offset <= other.start_offset and other.end_offset <= self.end_offset
+
+    def order(self):
+        """Design 3.2's primary order: file in code point order, start."""
+        return (self.file, self.start)
+
+
+class Fact:
+    """One SwiftCodeMetrics ExtensionFact, with the result that holds it
+    (None for an unresolved extension)."""
+
+    def __init__(self, module, holder, fact):
+        self.module = module
+        self.holder = holder
+        self.fact = fact
+        self.file = nfc(fact["file"])
+        self.start = fact["range"]["start"]
+        self.end = fact["range"]["end"]
+        self.record = None
+
+
+class Result:
+    """One SwiftCodeMetrics TypeResult and what the joins make of it."""
+
+    def __init__(self, module, number, result):
+        self.module = module          # the probe's module entry
+        self.number = number          # its index in the module's types
+        self.result = result
+        self.key = result["key"]
+        self.kind = result["kind"]
+        self.path = ".".join(self.key["path"])
+        self.is_group = self.kind == "extension_group"
+        self.records = []             # joined SwiftStats records (nominal)
+        self.facts = []               # its ExtensionFacts
+        self.local_to = ""
+        self.area = None              # (file, start, end) a local type lies in
+        self.primary = None
+        self.identity = None          # set when stored
+
+
+class TypeModel:
+    """Every syntax value of design 2.3-2.5, re-derived from the probe's
+    SwiftCodeMetrics results and the scan's type and function records."""
+
+    def __init__(self, scan, probe, join, sources):
+        self.sources = sources
+        self.undecided = []           # cases the design's words don't decide
+        self.notes = []
+        self.warnings = []            # expected section 3.7 warnings: (prefix, suffix)
+        self.tallies = Counter()
+        self.module_names(probe)
+        self.read_records(scan, probe)
+        self.read_results(probe)
+        self.join_extensions()
+        self.local_functions(probe, join)
+        self.join_nominals()
+        self.make_identities()
+        self.make_values()
+        self.make_edges()
+        self.attribute(probe)
+        self.make_cycles()
+        self.make_imports(probe)
+        self.make_module_values(probe)
+        self.check_raw_values()
+
+    # -- names (design 1.2)
+
+    def module_names(self, probe):
+        targets_of = defaultdict(list)
+        for module in probe["modules"]:
+            targets_of[module["module"]].append(module["target"])
+        self.target_of_c99 = {}
+        for c99, targets in targets_of.items():
+            targets = sorted(targets)
+            self.target_of_c99[c99] = targets[0]
+            for other in targets[1:]:
+                self.exact(f"targets {targets[0]} and {other} share the C99 name {c99}; coupling uses {targets[0]}")
+        self.is_test = {module["target"]: module["isTest"] for module in probe["modules"]}
+
+    def target(self, name):
+        return self.target_of_c99.get(name, name)
+
+    def exact(self, message):
+        self.warnings.append((message, None))
+
+    def masked(self, prefix, suffix):
+        self.warnings.append((prefix, suffix))
+
+    # -- inputs
+
+    def read_records(self, scan, probe):
+        self.records = [TypeRecord(index, record, self.sources) for index, record in enumerate(scan.get("types", []))]
+        unread = sorted({record.file for record in self.records if record.text is None})
+        self.undecided += [f"{path}: a type record's file doesn't read in the clone" for path in unread]
+        self.records = [record for record in self.records if record.text is not None]
+        self.records_in = defaultdict(list)
+        for record in self.records:
+            self.records_in[record.file].append(record)
+        # The probe's file-scope facts (T7), by (file, line, column) in the
+        # tree's columns; the scan's column carries the mark's 3 bytes.
+        self.declarations = {}
+        for module in probe["modules"]:
+            for source in module["files"]:
+                text = self.sources.text(source["path"])
+                if text is not None and text.bom != source["byteOrderMark"]:
+                    self.undecided.append(f"{source['path']}: the probe and the checker disagree on a byte order mark")
+                for declaration in source["typeDeclarations"]:
+                    self.declarations[(source["path"], declaration["line"], declaration["column"])] = declaration
+        self.file_scoped = {}
+        for record in self.records:
+            if record.kind == "extension":
+                continue
+            line, column = record.start
+            if line == 1 and record.text.bom:
+                column -= BYTE_ORDER_MARK_LENGTH
+            declaration = self.declarations.get((record.file, line, column))
+            if declaration is None:
+                self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{line}: "
+                                      "the probe lists no type declaration there, so its file scope is unknown")
+                self.file_scoped[record.index] = False
+                continue
+            if declaration["isLocal"] != record.is_local:
+                self.notes.append(f"{record.module}.{record.name} at {record.file}:{line}: isLocal scan "
+                                  f"{record.is_local}, probe {declaration['isLocal']}")
+            self.file_scoped[record.index] = (not record.is_local) and declaration["fileScoped"]
+            self.tallies["file-scoped by another reading" if self.other_file_scope(declaration, record)
+                         != self.file_scoped[record.index] else "file scope: readings agree"] += 1
+
+    def other_file_scope(self, declaration, record):
+        """The reading that also counts an extension of a file-scoped type of
+        the same file (reading 14b): information only."""
+        if record.is_local:
+            return False
+        if declaration["fileScoped"]:
+            return True
+        for component in declaration["components"][:-1]:
+            if component["kind"] != "extension":
+                continue
+            for other in self.records_in[record.file]:
+                if other.kind != "extension" and not other.is_local and other.name == component["name"] \
+                        and self.declared_file_scoped(other):
+                    return True
+        return False
+
+    def declared_file_scoped(self, record):
+        line, column = record.start
+        if line == 1 and record.text.bom:
+            column -= BYTE_ORDER_MARK_LENGTH
+        declaration = self.declarations.get((record.file, line, column))
+        return bool(declaration and declaration["fileScoped"])
+
+    def read_results(self, probe):
+        self.results = []
+        self.facts = []
+        self.modules = {module["target"]: module for module in probe["modules"]}
+        for module in probe["modules"]:
+            for number, result in enumerate(module["types"]):
+                entry = Result(module, number, result)
+                self.results.append(entry)
+                for fact in result["extensions"]:
+                    entry.facts.append(Fact(module, entry, fact))
+                self.facts += entry.facts
+            self.facts += [Fact(module, None, fact) for fact in module["unresolvedExtensions"]]
+
+    # -- extensions (design 3.3)
+
+    def join_extensions(self):
+        self.fact_of = {}             # extension record index -> Fact
+        for fact in self.facts:
+            candidates = [record for record in self.records_in[fact.file] if record.kind == "extension"]
+            exact = [record for record in candidates if record.start_offset == fact.start]
+            if len(exact) > 1:
+                self.undecided.append(f"{fact.file}: {len(exact)} extension records start at offset {fact.start}")
+            if exact:
+                fact.record = exact[0]
+                self.tallies["extension facts joined by start"] += 1
+                if exact[0].end_offset != fact.end:
+                    self.tallies["extension facts whose end differs from the record's"] += 1
+            else:
+                holding = [record for record in candidates
+                           if record.start_offset <= fact.start < record.end_offset]
+                if holding:
+                    fact.record = max(holding, key=lambda record: (record.start_offset, -record.end_offset))
+                    self.tallies["extension facts joined by containment"] += 1
+            if fact.record is None:
+                text = self.sources.text(fact.file)
+                line = text.line_of(fact.start) if text else "?"
+                self.exact(f"SwiftCodeMetrics extension of {fact.fact['extendedType']} at {fact.file}:{line} "
+                           "joins no extension record")
+                continue
+            if fact.record.index in self.fact_of:
+                self.undecided.append(f"extension record {fact.record.name} at {fact.record.file}:"
+                                      f"{fact.record.start[0]}: two SwiftCodeMetrics extension facts join it")
+                continue
+            self.fact_of[fact.record.index] = fact
+        for record in self.records:
+            if record.kind == "extension" and record.index not in self.fact_of:
+                self.exact(f"extension of {record.name} at {record.file}:{record.start[0]} "
+                           "joins no SwiftCodeMetrics extension")
+
+    # -- local types' functions (design 3.4)
+
+    def local_functions(self, probe, join):
+        self.scm_function = {}
+        for module in probe["modules"]:
+            for function in module["functions"]:
+                key = function["key"]
+                self.scm_function[(key["module"], key["text"], key.get("file"))] = (module["target"], function)
+        self.swiftstats_of = {}
+        for key, scm in join.joined.items():
+            self.swiftstats_of[(scm["target"], scm["index"])] = join.by_key[key]
+        self.function_areas = defaultdict(list)
+        for record in join.records:
+            area = self.record_area(record)
+            if area is not None:
+                self.function_areas[area[0]].append(area[1:])
+
+    def in_no_function(self, record):
+        return not any(start <= record.start_offset and record.end_offset <= end
+                       for start, end in self.function_areas[record.file])
+
+    def record_area(self, record):
+        """A SwiftStats function record's (file, start, end) in tree offsets."""
+        text = self.sources.text(nfc(record["file"]))
+        if text is None:
+            return None
+        start, end = record["range"]["start"], record["range"]["end"]
+        return (nfc(record["file"]), text.offset(start["line"], start["column"]),
+                text.end_offset(end["line"], end["column"]))
+
+    # -- nominal types (design 3.2, 3.4)
+
+    def expected_path(self, record):
+        """Design 3.2's expected SwiftCodeMetrics path of a non-local record."""
+        enclosing = [other for other in self.records_in[record.file]
+                     if other.kind == "extension" and other is not record and other.contains(record)]
+        if not enclosing:
+            return record.name
+        outermost = min(enclosing, key=lambda other: (other.start_offset, -other.end_offset))
+        fact = self.fact_of.get(outermost.index)
+        prefix = outermost.name + "."
+        if fact is None or fact.holder is None:
+            self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{record.start[0]}: "
+                                  "its extension joins no extension of a SwiftCodeMetrics type, so design 3.2 "
+                                  "gives it no expected path (its name is used)")
+            return record.name
+        if not record.name.startswith(prefix):
+            self.undecided.append(f"type record {record.module}.{record.name}: its name doesn't start with its "
+                                  f"extension's rendered name {outermost.name!r} (its name is used)")
+            return record.name
+        return fact.holder.path + "." + record.name[len(prefix):]
+
+    def join_nominals(self):
+        nominal = [record for record in self.records if record.kind != "extension"]
+        by_expected = defaultdict(list)
+        by_local_name = defaultdict(list)
+        for record in nominal:
+            if record.is_local:
+                by_local_name[(record.module, record.name)].append(record)
+            else:
+                by_expected[(record.module, self.expected_path(record))].append(record)
+        claims = defaultdict(list)
+        for entry in self.results:
+            if entry.is_group:
+                continue
+            target = self.target(entry.key["module"])
+            if entry.key.get("localTo") is None:
+                for record in by_expected[(target, entry.path)]:
+                    if entry.key.get("file") is None or record.file == entry.key["file"]:
+                        claims[record.index].append(entry)
+                continue
+            self.resolve_local(entry)
+            if entry.area is None:
+                # Reading 18b: no SwiftCodeMetrics record has the localTo key
+                # (its `<context>` key of a property initialiser), so the type
+                # joins the module's local records of its path that lie in no
+                # SwiftStats function record.
+                for record in by_local_name[(target, entry.path)]:
+                    if (entry.key.get("file") is None or record.file == entry.key["file"]) \
+                            and self.in_no_function(record):
+                        claims[record.index].append(entry)
+                continue
+            area_file, area_start, area_end = entry.area
+            for record in by_local_name[(target, entry.path)]:
+                if record.file == area_file and area_start <= record.start_offset and record.end_offset <= area_end:
+                    claims[record.index].append(entry)
+        by_index = {record.index: record for record in nominal}
+        for index, entries in claims.items():
+            chosen = entries[0]
+            if len(entries) > 1:
+                chosen = self.choose(by_index[index], entries)
+            if chosen is not None:
+                chosen.records.append(by_index[index])
+        for entry in self.results:
+            if entry.is_group:
+                continue
+            if not entry.records:
+                local = f" local to {entry.local_to}" if entry.key.get("localTo") is not None else ""
+                # Reading 19: the file in this text is masked.
+                self.masked(f"SwiftCodeMetrics type {self.target(entry.key['module'])}.{entry.path}{local} in ",
+                            " joins no type record (inside a macro's arguments?)")
+                self.tallies["SwiftCodeMetrics types that join no record"] += 1
+                continue
+            entry.records.sort(key=TypeRecord.order)
+            entry.primary = entry.records[0]
+            self.tallies["type records joined as variants"] += len(entry.records) - 1
+            if entry.primary.kind != entry.kind:
+                self.exact(f"SwiftCodeMetrics reads {self.target(entry.key['module'])}.{entry.path} as {entry.kind} "
+                           f"and SwiftStats as {entry.primary.kind}")
+        joined = {record.index for entry in self.results for record in entry.records}
+        for record in nominal:
+            if record.index not in joined:
+                # Reading 20: <path> is the record's own name.
+                self.exact(f"type {record.module}.{record.name} in {record.file} has no SwiftCodeMetrics type")
+
+    def resolve_local(self, entry):
+        local = entry.key["localTo"]
+        found = self.scm_function.get((local["module"], local["text"], local.get("file")))
+        record = self.swiftstats_of.get((found[0], found[1]["index"])) if found else None
+        if record is not None:
+            entry.local_to = record["key"]
+            entry.area = self.record_area(record)
+            return
+        entry.local_to = f"{self.target(local['module'])}::{local['text']}" + \
+            (f" @ {local['file']}" if local.get("file") else "")
+        # Reading 18c: the file in this text is masked.
+        self.masked(f"local type {entry.path} in ",
+                    ": its enclosing function joins no record, so its identity uses SwiftCodeMetrics' key")
+        if found:
+            # Reading 18: the local type then lies in the SwiftCodeMetrics
+            # record's own byte range.
+            entry.area = (nfc(found[1]["file"]), found[1]["range"]["start"], found[1]["range"]["end"])
+        self.tallies["local types whose function joins no record"] += 1
+
+    def choose(self, record, entries):
+        """Reading 17: one record, several results."""
+        if not record.is_local:
+            scoped = [entry for entry in entries if entry.key.get("file") == record.file]
+            if len(scoped) == 1:
+                return scoped[0]
+        elif all(entry.area is not None for entry in entries):
+            smallest = sorted(entries, key=lambda entry: entry.area[2] - entry.area[1])
+            if smallest[0].area[2] - smallest[0].area[1] < smallest[1].area[2] - smallest[1].area[1]:
+                return smallest[0]
+        self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{record.start[0]} "
+                              f"qualifies for {len(entries)} SwiftCodeMetrics types: "
+                              + ", ".join(key_description(entry.key) for entry in entries))
+        return None
+
+    # -- identities (design 3.6)
+
+    def make_identities(self):
+        self.stored = []              # results, in SCM's order, that are stored
+        self.identity_of_key = {}     # (module entry target, key tuple) -> identity
+        seen = {}
+        for entry in self.results:
+            target = self.target(entry.key["module"])
+            if entry.is_group:
+                if not any(fact.record is not None for fact in entry.facts):
+                    self.tallies["extension groups none of whose facts joins (not stored)"] += 1
+                    continue
+                identity = (target, entry.path, "", "extensionGroup", "")
+            else:
+                if entry.primary is None:
+                    continue
+                scoped = self.file_scoped.get(entry.primary.index, False)
+                type_file = entry.primary.file if scoped else ""
+                scm_file = entry.key.get("file")
+                if (scm_file is not None) != scoped or (scoped and scm_file != entry.primary.file):
+                    self.exact(f"SwiftCodeMetrics and SwiftStats disagree on whether {entry.path} is file-scoped")
+                identity = (target, entry.path, type_file, "nominal", entry.local_to)
+            if identity in seen:
+                # Reading 21: the two descriptions are masked.
+                self.masked("SwiftCodeMetrics types ", " map to one identity; the second isn't stored")
+                self.tallies["results dropped as a second of one identity"] += 1
+                continue
+            seen[identity] = entry
+            entry.identity = identity
+            self.stored.append(entry)
+            self.identity_of_key[(entry.module["target"], key_tuple(entry.key))] = identity
+        self.order = {identity: number for number, identity in enumerate(sorted(seen))}
+
+    # -- values (design 2.3)
+
+    def make_values(self):
+        self.types = {}
+        for entry in self.stored:
+            result = entry.result
+            sizes, wmc, cohesion, coupling = result["sizes"], result["wmc"], result["cohesion"], result["coupling"]
+            if entry.is_group:
+                first = min(entry.facts, key=lambda fact: (fact.file, fact.start))
+                text = self.sources.text(first.file)
+                file, line = first.file, (text.line_of(first.start) if text else None)
+            else:
+                file, line = entry.primary.file, entry.primary.start[0]
+            values = {
+                "kind": entry.kind,
+                "isTest": self.is_test[entry.module["target"]],
+                "file": file,
+                "line": line,
+                "caseCount": sizes.get("caseCount"),
+                "wmcCognitive": wmc["cognitive"],
+                "wmcDecisions": wmc["decisions"],
+                "wmcIsDefaults": wmc["isDefaults"],
+                "lcom4": cohesion.get("lcom4"),
+                "lcom4NullReason": cohesion.get("nullReason"),
+                "unresolvedTypeRefs": sorted(result["unresolvedTypeRefs"], key=nfc_order),
+                "ambiguousTypeRefs": sorted(result["ambiguousTypeRefs"], key=nfc_order),
+                "hasKnownAttachedMacro": result["hasKnownAttachedMacro"],
+                "cycle": None,
+            }
+            values.update({name: sizes[name] for name in SIZE_COLUMNS})
+            values.update({name: coupling[name] for name in COUPLING_COLUMNS})
+            if (values["caseCount"] is None) != (entry.kind != "enum"):
+                self.notes.append(f"{identity_text(entry.identity)}: caseCount {values['caseCount']!r} on a "
+                                  f"{entry.kind} (stored as SwiftCodeMetrics gives it)")
+            if (values["lcom4"] is None) == (values["lcom4NullReason"] is None):
+                self.notes.append(f"{identity_text(entry.identity)}: lcom4 {values['lcom4']!r} with null reason "
+                                  f"{values['lcom4NullReason']!r}")
+            self.types[entry.identity] = values
+
+    # -- edges (design 2.4)
+
+    def make_edges(self):
+        self.edges = {}               # (from identity, to identity) -> values
+        self.edge_source = {}
+        self.dropped = Counter()
+        for target, module in self.modules.items():
+            for edge in module["typeEdges"]:
+                source = self.identity_of_key.get((target, key_tuple(edge["source"])))
+                destination = self.identity_of_key.get((target, key_tuple(edge["target"])))
+                if source is None or destination is None:
+                    self.dropped[target] += 1
+                    continue
+                if (source, destination) in self.edges:
+                    self.undecided.append(f"two SwiftCodeMetrics edges {identity_text(source)} -> "
+                                          f"{identity_text(destination)}")
+                    continue
+                self.edges[(source, destination)] = {
+                    "kinds": sorted(edge["kinds"]),
+                    "targetClass": edge.get("targetClass"),
+                    "weakOrUnowned": edge["isWeakOrUnowned"],
+                    "references": 0,
+                    "aliasOnly": False,
+                    "file": None,
+                    "line": None,
+                }
+                self.edge_source[(source, destination)] = edge
+        for target, count in sorted(self.dropped.items()):
+            # Reading 22: <module> is the target name.
+            self.exact(f"{count} SwiftCodeMetrics type edges in {target} name a type that joins no type record; "
+                       "they aren't stored")
+
+    # -- reference attribution (design 2.4)
+
+    def attribute(self, probe):
+        identity_of_record = {}
+        for entry in self.stored:
+            for record in entry.records:
+                identity_of_record[record.index] = entry.identity
+        for index, fact in self.fact_of.items():
+            if fact.holder is not None and fact.holder.identity is not None:
+                identity_of_record[index] = fact.holder.identity
+        credited = defaultdict(list)  # edge -> [(alias, position or None)]
+
+        def credit(target, source, reference, position, how):
+            destination = self.identity_of_key.get((target, key_tuple(reference["target"])))
+            if destination is None:
+                self.tallies[f"{how} references: target joins no stored type"] += 1
+                return
+            if (source, destination) not in self.edges:
+                self.tallies[f"{how} references: no stored edge for the pair"] += 1
+                return
+            last = reference["spelling"].split(".")[-1]
+            alias = last != reference["target"]["path"][-1] and last != "Self"
+            credited[(source, destination)].append((alias, position))
+            self.tallies[f"{how} references credited" + ("" if position else " without a position")] += 1
+
+        for module in probe["modules"]:
+            for function in module["functions"]:
+                path = function["file"]
+                for reference in function["typeReferences"]:
+                    if reference.get("bucket") != "module" or reference.get("target") is None:
+                        continue
+                    offset = reference["utf8Offset"]
+                    holding = [record for record in self.records_in[path]
+                               if record.start_offset <= offset < record.end_offset]
+                    if not holding:
+                        self.tallies["function references: in no type declaration"] += 1
+                        continue
+                    innermost = max(holding, key=lambda record: (record.start_offset, -record.end_offset))
+                    source = identity_of_record.get(innermost.index)
+                    if source is None:
+                        self.tallies["function references: innermost type record maps to no stored type"] += 1
+                        continue
+                    credit(module["target"], source, reference, (path, offset), "function")
+        for entry in self.stored:
+            candidates = [(record.file, record.start_offset, record.end_offset) for record in entry.records]
+            candidates += [(fact.file, fact.start, fact.end) for fact in entry.facts]
+            for reference in entry.result["declarationTypeReferences"]:
+                if reference.get("bucket") != "module" or reference.get("target") is None:
+                    continue
+                offset = reference["utf8Offset"]
+                holding = [candidate for candidate in candidates if candidate[1] <= offset < candidate[2]]
+                position = (holding[0][0], offset) if len(holding) == 1 else None
+                credit(entry.module["target"], entry.identity, reference, position, "declaration")
+        for edge, references in credited.items():
+            values = self.edges[edge]
+            values["references"] = len(references)
+            values["aliasOnly"] = all(alias for alias, _ in references)
+            positioned = sorted(position for _, position in references if position is not None)
+            if positioned:
+                file, offset = positioned[0]
+                values["file"], values["line"] = file, self.sources.text(file).line_of(offset)
+
+    # -- cycles (design 2.4)
+
+    def make_cycles(self):
+        cycles = []
+        for target, module in self.modules.items():
+            for cycle in module["typeCycles"]:
+                members = sorted({self.identity_of_key[(target, key_tuple(key))] for key in cycle
+                                  if (target, key_tuple(key)) in self.identity_of_key})
+                if len(members) < len(cycle):
+                    self.tallies["cycle members that join no stored type"] += len(cycle) - len(members)
+                if len(members) >= 2:
+                    cycles.append(members)
+                else:
+                    self.notes.append(f"a SwiftCodeMetrics cycle of {len(cycle)} keeps {len(members)} stored "
+                                      "members and isn't stored (reading 23)")
+        cycles.sort(key=lambda members: (-len(members), members[0]))
+        self.cycles = [{"number": number, "members": members} for number, members in enumerate(cycles, start=1)]
+        for cycle in self.cycles:
+            for member in cycle["members"]:
+                if self.types[member]["cycle"] is not None:
+                    self.undecided.append(f"{identity_text(member)} is in two cycles")
+                self.types[member]["cycle"] = cycle["number"]
+
+    # -- import pairs and unresolved extensions (design 2.5)
+
+    def make_imports(self, probe):
+        pairs = defaultdict(list)
+        for module in probe["modules"]:
+            source = self.target(module["module"])
+            for fact in module["imports"]:
+                pairs[(source, self.target(fact["module"]))].append(fact)
+        self.module_edges = {}
+        for pair, facts in pairs.items():
+            self.module_edges[pair] = {
+                "facts": len(facts),
+                "conditionalFacts": sum(1 for fact in facts if fact.get("condition") is not None),
+                "exportedFacts": sum(1 for fact in facts if fact["isExported"]),
+                "conditions": sorted({fact["condition"] for fact in facts if fact.get("condition") is not None},
+                                     key=nfc_order),
+                "files": len({nfc(fact["file"]) for fact in facts}),
+            }
+        self.unresolved = []
+        for module in probe["modules"]:
+            for fact in module["unresolvedExtensions"]:
+                text = self.sources.text(nfc(fact["file"]))
+                self.unresolved.append({"module": self.target(module["module"]), "extendedType": fact["extendedType"],
+                                        "file": nfc(fact["file"]),
+                                        "line": text.line_of(fact["range"]["start"]) if text else None})
+
+    def make_module_values(self, probe):
+        self.module_values = {}
+        for values in probe["packageAnalysis"]["modules"]:
+            target = self.target(values["module"])
+            entry = {name: values.get(name) for name in MODULE_VALUES if name != "importPairs"}
+            entry["importPairs"] = sum(1 for source, _ in self.module_edges if source == target)
+            self.module_values[target] = entry
+
+    def check_raw_values(self):
+        """Design 1.5: an unknown raw value warns; none is expected."""
+        unknown = []
+        unknown += [f"type kind {entry.kind!r}" for entry in self.results if entry.kind not in TYPE_KINDS]
+        for edge in self.edge_source.values():
+            unknown += [f"edge kind {kind!r}" for kind in edge["kinds"] if kind not in EDGE_KINDS]
+            if edge.get("targetClass") not in TARGET_CLASSES:
+                unknown.append(f"target class {edge.get('targetClass')!r}")
+        unknown += [f"null reason {values['lcom4NullReason']!r}" for values in self.types.values()
+                    if values["lcom4NullReason"] is not None and values["lcom4NullReason"] not in NULL_REASONS]
+        # Reading 24: the warnings' nouns aren't pinned, so these are
+        # listed as cases to decide, not as expected texts.
+        self.undecided += [f"SwiftCodeMetrics gave an unknown {item}" for item in unknown]
+
+    # -- what the scan JSON should hold
+
+    def expected_json(self):
+        types = []
+        for identity in sorted(self.types):
+            types.append(dict(identity_json(identity), **self.types[identity]))
+        edges = []
+        for (source, destination) in sorted(self.edges, key=lambda pair: (self.order[pair[0]], self.order[pair[1]])):
+            edges.append(dict(self.edges[(source, destination)], **{"from": identity_json(source),
+                                                                    "to": identity_json(destination)}))
+        cycles = [{"number": cycle["number"], "members": [identity_json(member) for member in cycle["members"]]}
+                  for cycle in self.cycles]
+        module_edges = [dict({"fromModule": source, "toModule": destination}, **values)
+                        for (source, destination), values in sorted(
+                            self.module_edges.items(), key=lambda item: (nfc_order(item[0][0]), nfc_order(item[0][1])))]
+        unresolved = sorted(self.unresolved, key=unresolved_order)
+        return {"types": types, "typeEdges": edges, "typeCycles": cycles, "moduleEdges": module_edges,
+                "unresolvedExtensions": unresolved}
+
+
+def unresolved_order(row):
+    return (nfc_order(row["module"]), nfc_order(row["file"]), row["line"] or 0, nfc_order(row["extendedType"]))
+
+
+# --------------------------------------------------------------------------
+# Step 4: comparing the scan JSON
+
+
+def normalized(column, value):
+    if column in BOOLEAN_COLUMNS and value in (0, 1, True, False):
+        return bool(value)
+    return value
+
+
+def scan_identity(item):
+    """An identity as the scan JSON spells it: flat or under `identity`;
+    an absent typeFile or localTo reads as '' (reading 16)."""
+    source = item.get("identity") if isinstance(item.get("identity"), dict) else item
+    return (source.get("module"), source.get("typePath"), source.get("typeFile") or "",
+            source.get("kindClass"), source.get("localTo") or "")
+
+
+def compare_types(verdict, block, model):
+    verdict.section("syntaxCoupling.types (design 2.3, 3.2-3.6)")
+    theirs = block.get("types") or []
+    allowed = set(TYPE_COLUMNS) | set(IDENTITY_FIELDS) | {"identity", "ordinal"}
+    by_identity = {}
+    differences = []
+    for item in theirs:
+        identity = scan_identity(item)
+        if identity in by_identity:
+            differences.append(f"{identity_text(identity)}: listed twice")
+        by_identity[identity] = item
+        differences += [f"{identity_text(identity)}: key {key!r} isn't a syntaxType column" for key in sorted(item)
+                        if key not in allowed]
+    for identity in sorted(set(model.types) | set(by_identity)):
+        if identity not in by_identity:
+            differences.append(f"{identity_text(identity)}: mine, not in the scan")
+            continue
+        if identity not in model.types:
+            differences.append(f"{identity_text(identity)}: in the scan, not mine")
+            continue
+        item, mine = by_identity[identity], model.types[identity]
+        for column in TYPE_COLUMNS:
+            if normalized(column, item.get(column)) != mine[column]:
+                differences.append(f"{identity_text(identity)}: {column} scan {item.get(column)!r}, mine {mine[column]!r}")
+    verdict.result("every syntax type and every column equal the re-derived ones", not differences,
+                   f"{len(model.types)} types" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    listed = [scan_identity(item) for item in theirs]
+    verdict.result("types are listed in identity order (design 7.1: the list in code point order)",
+                   listed == sorted(listed), "")
+    ordinals = [item.get("ordinal") for item in theirs]
+    if any(ordinal is not None for ordinal in ordinals):
+        base = ordinals[0] if ordinals else 0
+        verdict.result("ordinals follow the identity order", ordinals == list(range(base, base + len(ordinals)))
+                       and base in (0, 1), f"from {base}")
+
+
+def compare_edges(verdict, block, model):
+    verdict.section("syntaxCoupling.typeEdges (design 2.4)")
+    theirs = block.get("typeEdges") or []
+    types = block.get("types") or []
+    by_ordinal = {}
+    for number, item in enumerate(types):
+        by_ordinal[item.get("ordinal", number)] = scan_identity(item)
+    allowed = set(EDGE_COLUMNS) | {"from", "to", "fromOrdinal", "toOrdinal"}
+    differences = []
+    listed = []
+    by_pair = {}
+    for item in theirs:
+        if isinstance(item.get("from"), dict):
+            pair = (scan_identity(item["from"]), scan_identity(item["to"]))
+        else:
+            pair = (by_ordinal.get(item.get("fromOrdinal")), by_ordinal.get(item.get("toOrdinal")))
+        listed.append(pair)
+        if pair in by_pair:
+            differences.append(f"{pair}: listed twice")
+        by_pair[pair] = item
+        differences += [f"{pair}: key {key!r} isn't a syntaxTypeEdge column" for key in sorted(item) if key not in allowed]
+    for pair in sorted(set(model.edges) | set(by_pair), key=lambda pair: tuple(str(part) for part in pair)):
+        name = f"{identity_text(pair[0]) if pair[0] else pair[0]} -> {identity_text(pair[1]) if pair[1] else pair[1]}"
+        if pair not in by_pair:
+            differences.append(f"{name}: mine, not in the scan")
+            continue
+        if pair not in model.edges:
+            differences.append(f"{name}: in the scan, not mine")
+            continue
+        for column in EDGE_COLUMNS:
+            theirs_value = normalized(column, by_pair[pair].get(column))
+            if theirs_value != model.edges[pair][column]:
+                differences.append(f"{name}: {column} scan {by_pair[pair].get(column)!r}, mine {model.edges[pair][column]!r}")
+    verdict.result("every stored edge and every column equal the re-derived ones", not differences,
+                   f"{len(model.edges)} edges" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    known = all(pair[0] in model.order and pair[1] in model.order for pair in listed)
+    verdict.result("edges are listed by (from ordinal, to ordinal)", known and listed == sorted(
+        listed, key=lambda pair: (model.order[pair[0]], model.order[pair[1]])), "" if known else "unknown endpoints")
+
+
+def compare_cycles(verdict, block, model):
+    verdict.section("syntaxCoupling.typeCycles (design 2.4)")
+    theirs = [{"number": item.get("number"), "members": [scan_identity(member) for member in item.get("members", [])]}
+              for item in block.get("typeCycles") or []]
+    differences = []
+    for number in range(max(len(theirs), len(model.cycles))):
+        mine = model.cycles[number] if number < len(model.cycles) else None
+        their = theirs[number] if number < len(theirs) else None
+        if mine != their:
+            differences.append(f"position {number}: scan {their}, mine {mine}")
+    verdict.result("the cycles, their numbers, order and members equal the re-derived ones", not differences,
+                   f"{len(model.cycles)} cycles, sizes {[len(cycle['members']) for cycle in model.cycles]}"
+                   if not differences else "")
+    verdict.listing(differences)
+
+
+def compare_rows(verdict, title, theirs, mine, key_of, columns, order_key, order_stated):
+    """Rows keyed by `key_of`, every column equal; the list's order last."""
+    differences = []
+    by_key = {}
+    for item in theirs:
+        key = key_of(item)
+        if key in by_key:
+            differences.append(f"{key}: listed twice")
+        by_key[key] = item
+        differences += [f"{key}: key {name!r} isn't a column" for name in sorted(item) if name not in columns]
+    mine_by_key = {key_of(item): item for item in mine}
+    for key in sorted(set(by_key) | set(mine_by_key), key=str):
+        if key not in by_key:
+            differences.append(f"{key}: mine, not in the scan")
+        elif key not in mine_by_key:
+            differences.append(f"{key}: in the scan, not mine")
+        else:
+            differences += [f"{key}: {name} scan {by_key[key].get(name)!r}, mine {mine_by_key[key].get(name)!r}"
+                            for name in columns if by_key[key].get(name) != mine_by_key[key].get(name)]
+    verdict.result(title, not differences, f"{len(mine)} rows" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+    in_order = list(theirs) == sorted(theirs, key=order_key)
+    if order_stated:
+        verdict.result("listed in the stated order", in_order, "")
+    elif not in_order:
+        verdict.info("note: not listed in the order of reading 25 (the design states none)")
+
+
+def compare_module_rows(verdict, block, model):
+    verdict.section("syntaxCoupling.moduleEdges and unresolvedExtensions (design 2.5)")
+    mine = [dict({"fromModule": source, "toModule": destination}, **values)
+            for (source, destination), values in model.module_edges.items()]
+    compare_rows(verdict, "every import pair and its counts equal the re-derived ones (from ImportFact)",
+                 block.get("moduleEdges") or [], mine, lambda item: (item.get("fromModule"), item.get("toModule")),
+                 ["fromModule", "toModule"] + MODULE_EDGE_COLUMNS,
+                 lambda item: (nfc_order(item.get("fromModule", "")), nfc_order(item.get("toModule", ""))), False)
+    compare_rows(verdict, "every unresolved extension equals the re-derived ones",
+                 block.get("unresolvedExtensions") or [], model.unresolved,
+                 lambda item: tuple(item.get(name) for name in UNRESOLVED_COLUMNS), UNRESOLVED_COLUMNS,
+                 lambda item: unresolved_order({name: item.get(name) or "" for name in UNRESOLVED_COLUMNS}), False)
+
+
+def compare_cross_check(verdict, block):
+    verdict.section("syntaxCoupling.crossCheck (the step-4 placeholder, design 12)")
+    cross = block.get("crossCheck")
+    not_compared = (cross or {}).get("notCompared") or {}
+    if cross is None:
+        verdict.result("the block holds crossCheck (design 7.4)", False, "absent")
+    elif not_compared.get("reason") == "notBuilt":
+        verdict.result("crossCheck reads the placeholder notBuilt", not_compared.get("text") ==
+                       "the cross-check is not built yet", repr(not_compared.get("text")))
+    else:
+        verdict.info("note: crossCheck isn't the step-4 placeholder; the crosscheck mode (step 7) checks it")
+
+
+def compare_rollups(verdict, scan, model):
+    verdict.section("module values in the module-scope roll-ups (design 2.5, 8.3)")
+    differences = []
+    seen = set()
+    for rollup in scan.get("rollups", []):
+        coupling = rollup.get("coupling") or {}
+        values = coupling.get("module")
+        if rollup.get("scope") != "module":
+            if values is not None:
+                differences.append(f"{rollup.get('scope')} {rollup.get('name')}: coupling.module {values!r}, "
+                                   "mine none (module scope only)")
+            continue
+        name = rollup.get("name")
+        seen.add(name)
+        mine = model.module_values.get(name)
+        if mine is None or values is None:
+            if (mine is None) != (values is None):
+                differences.append(f"module {name}: coupling.module scan {values!r}, mine {mine!r}")
+            continue
+        differences += [f"module {name}: coupling.module.{key} scan {values.get(key)!r}, mine {mine[key]!r}"
+                        for key in MODULE_VALUES if values.get(key) != mine[key]]
+        differences += [f"module {name}: coupling.module.{key} isn't a module value" for key in sorted(values)
+                        if key not in MODULE_VALUES]
+    differences += [f"module {name}: SwiftCodeMetrics has values, the scan has no module roll-up"
+                    for name in sorted(set(model.module_values) - seen)]
+    verdict.result("every target's module values equal analyzePackage's, mapped to target names", not differences,
+                   f"{len(model.module_values)} modules" if not differences else "")
+    verdict.listing(differences)
+
+
+# Design 3.7 (with 1.2-1.5's texts): how each warning family starts, and a
+# test that keeps unrelated warnings out.
+TYPE_WARNING_FAMILIES = [
+    lambda text: text.startswith("SwiftCodeMetrics type ") and text.endswith(
+        " joins no type record (inside a macro's arguments?)"),
+    lambda text: text.startswith("type ") and text.endswith(" has no SwiftCodeMetrics type"),
+    lambda text: text.startswith("extension of ") and text.endswith(" joins no SwiftCodeMetrics extension"),
+    lambda text: text.startswith("SwiftCodeMetrics extension of ") and text.endswith(" joins no extension record"),
+    lambda text: re.match(r"\d+ SwiftCodeMetrics type edges in ", text) is not None,
+    lambda text: text.startswith("local type ") and ": its enclosing function joins no record" in text,
+    lambda text: text.startswith("SwiftCodeMetrics types ") and text.endswith(" the second isn't stored"),
+    lambda text: text.startswith("SwiftCodeMetrics reads "),
+    lambda text: text.startswith("SwiftCodeMetrics and SwiftStats disagree on whether "),
+    lambda text: text.startswith("SwiftCodeMetrics' module pass reordered the records of "),
+    lambda text: text.startswith("unknown SwiftCodeMetrics ") and not text.startswith(
+        "unknown SwiftCodeMetrics coupling status "),
+    lambda text: text.startswith("targets ") and " share the C99 name " in text,
+    lambda text: text.startswith("SwiftCodeMetrics' platform table wasn't found"),
+]
+
+
+def compare_type_warnings(verdict, scan, model):
+    verdict.section("the type, edge and module warnings (design 3.7)")
+    theirs = [warning["message"] for warning in scan.get("warnings", [])
+              if any(family(warning["message"]) for family in TYPE_WARNING_FAMILIES)]
+    expected = list(model.warnings)
+    if scan.get("metrics", {}).get("platformTable") == "missing":
+        expected.append(("SwiftCodeMetrics' platform table wasn't found beside swiftstats (looked in ", ""))
+    unmatched = list(theirs)
+    missing = []
+    for prefix, suffix in expected:
+        for number, text in enumerate(unmatched):
+            if (suffix is None and text == prefix) or (suffix is not None and text.startswith(prefix)
+                                                       and text.endswith(suffix)):
+                del unmatched[number]
+                break
+        else:
+            missing.append(prefix + ("" if suffix is None else "…" + suffix))
+    differences = [f"mine, not the scan's: {text}" for text in missing]
+    differences += [f"the scan's, not mine: {text}" for text in unmatched]
+    verdict.result("the scan's section 3.7 warnings are exactly the rules'", not differences,
+                   f"{len(expected)} expected" if not differences else "")
+    verdict.listing(differences)
+
+
+def check_undecided(verdict, model):
+    verdict.section("cases the design's words leave undecided (each is a design question)")
+    verdict.result("the rules of 2.3-3.9 decide every case of this package", not model.undecided,
+                   f"{len(model.undecided)} cases" if model.undecided else "")
+    verdict.listing(model.undecided)
+    for note in model.notes[:LISTED] if not verdict.show_all else model.notes:
+        verdict.info(f"note: {note}")
+    if len(model.notes) > LISTED and not verdict.show_all:
+        verdict.info(f"note: ... and {len(model.notes) - LISTED} more notes (--all lists them)")
+
+
+def tally_types(verdict, model):
+    verdict.section("tally by rule, types (design 10.4 step 3)")
+    kinds = Counter((identity[3], model.types[identity]["kind"]) for identity in model.types)
+    for (kind_class, kind), count in sorted(kinds.items()):
+        verdict.info(f"{count:>7}  {kind_class} {kind}")
+    verdict.info(f"{sum(1 for identity in model.types if identity[4]):>7}  local types")
+    verdict.info(f"{sum(1 for identity in model.types if identity[2]):>7}  file-scoped types")
+    nulls = Counter()
+    for values in model.types.values():
+        if values["caseCount"] is None:
+            nulls[f"caseCount null ({values['kind']})"] += 1
+        if values["lcom4"] is None:
+            nulls[f"lcom4 null ({values['lcom4NullReason']})"] += 1
+    for reason, count in sorted(nulls.items()):
+        verdict.info(f"{count:>7}  {reason}")
+    edges_without = sum(1 for values in model.edges.values() if values["file"] is None)
+    verdict.info(f"{len(model.edges):>7}  edges stored ({sum(model.dropped.values())} dropped, "
+                 f"{edges_without} without a position, "
+                 f"{sum(1 for values in model.edges.values() if values['aliasOnly'])} alias-only)")
+    verdict.info(f"{len(model.cycles):>7}  cycles; {len(model.module_edges)} import pairs; "
+                 f"{len(model.unresolved)} unresolved extensions; {len(model.module_values)} modules")
+    for reason, count in sorted(model.tallies.items()):
+        verdict.info(f"{count:>7}  {reason}")
+    # Design 9.2's invariants, on the re-derived values (information: they
+    # are SwiftCodeMetrics' facts, not the scan's).
+    out_edges = Counter(source for source, _ in model.edges)
+    in_sources = defaultdict(set)
+    for source, destination in model.edges:
+        in_sources[destination].add(source)
+    dropped_modules = {target for target, count in model.dropped.items() if count}
+    breaks = Counter()
+    for identity, values in model.types.items():
+        if values["ceTotal"] != sum(values[name] for name in ("ceConcrete", "ceProtocol", "ceView", "ceNamespace")):
+            breaks["ceTotal isn't the sum of its four classes"] += 1
+        if identity[0] in dropped_modules:
+            continue
+        if values["ceTotal"] != out_edges[identity]:
+            breaks["ceTotal isn't the number of stored out-edges"] += 1
+        if values["caWithinModule"] != len(in_sources[identity]):
+            breaks["caWithinModule isn't the number of distinct stored in-edge sources"] += 1
+    verdict.info("invariants of design 9.2: " + (", ".join(f"{reason} on {count}" for reason, count in
+                                                         sorted(breaks.items())) or "hold on every type"))
+
+
+# --------------------------------------------------------------------------
+# Step 4: the store's syntax tables (design 7.1; written from step 5)
+
+
+def store_rows(database, table, snapshot):
+    cursor = database.execute(f"SELECT * FROM {table} WHERE snapshotId = ?", (snapshot,))
+    names = [column[0] for column in cursor.description]
+    rows = []
+    for values in cursor.fetchall():
+        row = dict(zip(names, values))
+        for column in JSON_COLUMNS & set(row):
+            if row[column] is not None:
+                try:
+                    row[column] = json.loads(row[column])
+                except ValueError:
+                    row[column] = ("not JSON", row[column])
+        for column in BOOLEAN_COLUMNS & set(row):
+            row[column] = normalized(column, row[column])
+        rows.append(row)
+    return rows
+
+
+def check_store_syntax(verdict, model, database, snapshot):
+    verdict.section("the v7 syntax tables and module roll-up metrics (design 7.1, 8.3)")
+    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    needed = ["syntaxType", "syntaxTypeEdge", "syntaxModuleEdge", "syntaxUnresolvedExtension"]
+    missing = [table for table in needed if table not in tables]
+    verdict.result("the store has the four syntax tables", not missing, ", ".join(missing))
+    if missing:
+        return
+    types = sorted(store_rows(database, "syntaxType", snapshot), key=lambda row: row["ordinal"])
+    identity_of = {row["ordinal"]: tuple(row[name] if row[name] is not None else "" for name in IDENTITY_FIELDS)
+                   for row in types}
+    differences = []
+    stored = {identity_of[row["ordinal"]]: row for row in types}
+    for identity in sorted(set(stored) | set(model.types)):
+        if identity not in stored or identity not in model.types:
+            differences.append(f"{identity_text(identity)}: {'mine' if identity in model.types else 'stored'} only")
+            continue
+        differences += [f"{identity_text(identity)}: {column} store {stored[identity][column]!r}, mine "
+                        f"{model.types[identity][column]!r}" for column in TYPE_COLUMNS
+                        if stored[identity].get(column) != model.types[identity][column]]
+    ordinals = [row["ordinal"] for row in types]
+    listed = [identity_of[ordinal] for ordinal in ordinals]
+    if listed != sorted(listed) or (ordinals and ordinals != list(range(ordinals[0], ordinals[0] + len(ordinals)))):
+        differences.append("syntaxType ordinals don't follow the identity order")
+    edges = {}
+    for row in store_rows(database, "syntaxTypeEdge", snapshot):
+        edges[(identity_of.get(row["fromOrdinal"]), identity_of.get(row["toOrdinal"]))] = row
+    for pair in sorted(set(edges) | set(model.edges), key=str):
+        if pair not in edges or pair not in model.edges:
+            differences.append(f"edge {pair}: {'mine' if pair in model.edges else 'stored'} only")
+            continue
+        differences += [f"edge {identity_text(pair[0])} -> {identity_text(pair[1])}: {column} store "
+                        f"{edges[pair][column]!r}, mine {model.edges[pair][column]!r}" for column in EDGE_COLUMNS
+                        if edges[pair].get(column) != model.edges[pair][column]]
+    module_edges = {(row["fromModule"], row["toModule"]): row for row in store_rows(database, "syntaxModuleEdge",
+                                                                                     snapshot)}
+    for pair in sorted(set(module_edges) | set(model.module_edges)):
+        if pair not in module_edges or pair not in model.module_edges:
+            differences.append(f"import pair {pair}: {'mine' if pair in model.module_edges else 'stored'} only")
+            continue
+        differences += [f"import pair {pair}: {column} store {module_edges[pair][column]!r}, mine "
+                        f"{model.module_edges[pair][column]!r}" for column in MODULE_EDGE_COLUMNS
+                        if module_edges[pair][column] != model.module_edges[pair][column]]
+    stored_unresolved = Counter(tuple(row[name] for name in UNRESOLVED_COLUMNS)
+                                for row in store_rows(database, "syntaxUnresolvedExtension", snapshot))
+    mine_unresolved = Counter(tuple(row[name] for name in UNRESOLVED_COLUMNS) for row in model.unresolved)
+    if stored_unresolved != mine_unresolved:
+        differences.append(f"unresolved extensions: store {sorted(stored_unresolved)}, mine {sorted(mine_unresolved)}")
+    metrics = {(row[0], row[1]): (row[2], row[3]) for row in database.execute(
+        "SELECT name, metric, value, collector FROM rollupMetric WHERE snapshotId = ? AND scope = 'module' "
+        "AND metric LIKE 'coupling.module.%'", (snapshot,))}
+    mine_metrics = {(module, f"coupling.module.{name}"): (float(value), "swiftstats")
+                    for module, values in model.module_values.items() for name, value in values.items()
+                    if value is not None}
+    for key in sorted(set(metrics) | set(mine_metrics)):
+        if metrics.get(key) != mine_metrics.get(key):
+            differences.append(f"rollupMetric {key}: store {metrics.get(key)!r}, mine {mine_metrics.get(key)!r}")
+    verdict.result(f"snapshot {snapshot}: every syntax row and module metric equals the re-derived ones",
+                   not differences, f"{len(types)} types, {len(edges)} edges, {len(module_edges)} pairs, "
+                   f"{len(metrics)} metrics" if not differences else f"{len(differences)} differences")
+    verdict.listing(differences)
+
+
+def check_syntax_coupling(verdict, scan, model):
+    verdict.section("syntaxCoupling's presence (design 4)")
+    block = scan.get("syntaxCoupling")
+    present = scan.get("metrics", {}).get("couplingDefinition") is not None
+    verdict.result("syntaxCoupling is present exactly when metrics.couplingDefinition is set",
+                   (block is not None) == present, "present" if block is not None else "absent")
+    if block is None:
+        return
+    unknown = sorted(set(block) - {"types", "typeEdges", "typeCycles", "moduleEdges", "unresolvedExtensions",
+                                   "crossCheck"})
+    verdict.result("the block holds only design 7.4's lists", not unknown, ", ".join(unknown))
+    compare_types(verdict, block, model)
+    compare_edges(verdict, block, model)
+    compare_cycles(verdict, block, model)
+    compare_module_rows(verdict, block, model)
+    compare_cross_check(verdict, block)
+
+
+# --------------------------------------------------------------------------
 # Modes
 
 
@@ -606,34 +1778,61 @@ def mode_syntax(args):
     scan = read_json(args.scan, "scan JSON")
     probe = run_probe(args, scan)
     verdict = Verdict(args.all)
-    print(f"coupling-check syntax: {scan.get('package')} ({len(scan.get('records', []))} records), "
-          f"probe over {args.clone}")
+    print(f"coupling-check syntax: {scan.get('package')} ({len(scan.get('records', []))} records, "
+          f"{len(scan.get('types', []))} type records), probe over {args.clone}")
     check_inputs(verdict, scan, probe)
     join = Join(scan, probe)
     check_join(verdict, join)
     expectation = Expectation(join)
     check_coupling(verdict, join, expectation)
     check_warnings(verdict, scan, expectation)
+    model = TypeModel(scan, probe, join, Sources(args.clone))
+    check_undecided(verdict, model)
+    check_syntax_coupling(verdict, scan, model)
+    compare_rollups(verdict, scan, model)
+    compare_type_warnings(verdict, scan, model)
     if args.store:
-        check_store(verdict, scan, expectation, args)
+        database, snapshot = open_store(verdict, scan, args)
+        if snapshot is not None:
+            check_store(verdict, expectation, database, snapshot)
+            check_store_syntax(verdict, model, database, snapshot)
     tally(verdict, join, expectation)
-    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: syntax (function part)")
+    tally_types(verdict, model)
+    if args.write_expected:
+        write_expected(args.write_expected, model, expectation)
+    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: syntax")
     return 1 if verdict.failed else 0
+
+
+def write_expected(path, model, expectation):
+    """The re-derived values in the JSON shape the checker reads (reading
+    16): for comparing by hand, never as an exception list."""
+    expected = {
+        "syntaxCoupling": model.expected_json(),
+        "moduleRollups": {name: model.module_values[name] for name in sorted(model.module_values)},
+        "recordCoupling": {key: expectation.coupling[key] for key in sorted(expectation.coupling)},
+        "typeWarnings": sorted(prefix + ("" if suffix is None else "…" + suffix)
+                               for prefix, suffix in model.warnings),
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(expected, handle, indent=1, sort_keys=True, ensure_ascii=False)
+        handle.write("\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     modes = parser.add_subparsers(dest="mode", required=True)
-    syntax = modes.add_parser("syntax", help="re-derive the syntax values (step 3: the function part)")
+    syntax = modes.add_parser("syntax", help="re-derive every stored syntax value (design 2)")
     syntax.add_argument("clone", help="the scanned package's root")
     syntax.add_argument("scan", help="the scan JSON (`scan --format json`)")
     syntax.add_argument("--probe", help="the coupling-probe binary, run in place beside its bundle")
     syntax.add_argument("--probe-json", help="a probe output to read instead of running the probe")
     syntax.add_argument("--keep-probe-json", help="also write the probe's output here")
     syntax.add_argument("--table", help="a PlatformTable.json for the probe (default: its bundle)")
-    syntax.add_argument("--store", help="the store the scan saved into (v7 columns, from step 5)")
+    syntax.add_argument("--store", help="the store the scan saved into (v7 columns and tables, from step 5)")
     syntax.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
     syntax.add_argument("--all", action="store_true", help="list every difference")
+    syntax.add_argument("--write-expected", help="also write the re-derived values here, as JSON")
     for later, step in (("rows", "5"), ("edges", "6b"), ("crosscheck", "7"), ("diff", "8a")):
         modes.add_parser(later, help=f"written in plan step {step}")
     args = parser.parse_args()

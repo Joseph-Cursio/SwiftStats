@@ -4,7 +4,9 @@
 //
 //  Each number in a roll-up as a named metric (PRD §9): its JSON path, such
 //  as `cognitive.p90` or `findings.swiftlint.line_length`, and the collector
-//  it comes from. A roll-up field added later needs no store migration.
+//  it comes from. A roll-up field added later needs no store migration:
+//  the `coupling.module.*` figures of a module roll-up (M7b, design §8.3)
+//  are SwiftStats' own, from SwiftCodeMetrics' package pass.
 //
 
 import Foundation
