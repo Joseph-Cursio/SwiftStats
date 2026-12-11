@@ -81,8 +81,25 @@ Modes (each is written in its plan step, before that step's real run):
       and checks the invariants without comparing rows with a scan that has
       none (a build before step 6b). --write-rows writes the re-derived
       rows as JSON.
-  crosscheck, diff
-      Written in steps 7 and 8a.
+  crosscheck <scan.json> [--store <store>] [--snapshot <id>]
+             [--inputs store|json] [--write-items <file>] [--all]
+      Step 7 (design 6.1-6.8, 9.1's errata, 10.3): re-derives every item
+      and kind of the cross-check from design 6.8's inputs alone, with its
+      own implementation of 6.2-6.3.1 (module pairs and values with the
+      module-value arithmetic, type edges, caWithinModule referrers, cycles
+      in overlap groups with the SCC check, test modules; the "not
+      compared" reasons of 6.5), and compares the result with the scan
+      JSON's `syntaxCoupling.crossCheck` item for item, field for field,
+      in design 6.7's order, with `agreements`, `excluded`, `counts` and
+      `countsBySide`. With --store the inputs are the snapshot's rows and
+      its report blob's type records and targets (--inputs json reads the
+      scan JSON instead), and the stored blob's crossCheck is compared too.
+      Without --store they come from the scan JSON. --write-items writes
+      the re-derived block as JSON. Also checks the block's shape (6.6) and
+      that its counts tally its own items, and tallies the kinds with
+      examples and every unclassified item.
+  diff
+      Written in step 8a.
 
 Inputs the syntax mode trusts (T7): from the scan JSON, each function record's
 file, range, kind, key, parentKey and module; each type record's name,
@@ -101,7 +118,8 @@ listed in the step notes (`m7b-notes/m7b-03-checker.md` for the function
 part, `m7b-notes/m7b-04-checker.md` for the rest,
 `m7b-notes/m7b-05-checker.md` for the rows mode,
 `m7b-notes/m7b-06b-checker.md` for the edges mode and the probe's `sites`
-mode) and marked "Reading" below. The edges mode's inputs are listed at the
+mode, `m7b-notes/m7b-07-checker.md` for the crosscheck mode) and marked
+"Reading" below. The edges mode's inputs are listed at the
 head of its section.
 
 Exit status: 0 when every check passes, 1 when one fails, 2 on bad input
@@ -3241,6 +3259,1165 @@ def mode_edges(args):
 
 
 # --------------------------------------------------------------------------
+# Step 7: the crosscheck mode (design 6.1-6.8, 9.1's errata, 10.3)
+#
+# Inputs it trusts (design 6.1, 6.8), from the store when --store is given
+# (else from the scan JSON, said in the output):
+# - syntax: `syntaxType` (identity, isTest, file, line, cycle),
+#   `syntaxTypeEdge` (endpoints, kinds, targetClass, aliasOnly, references,
+#   first position), `syntaxModuleEdge`, and the module-scope
+#   `coupling.module.*` roll-up metrics;
+# - index: the `index` collector's state, reason and options, `typeIndex`,
+#   `typeEdge`, `indexSystemModule`, `moduleEdge`, and `function.usrReason`
+#   (tallied only: reading 76);
+# - the scan's own facts: the type records (module, name, kind, file,
+#   range, ifConfig) and targets (name, type, isTest) from the stored
+#   report blob, the function records' key, module, typePath and typeFile
+#   (to find a local type's `localTo` record, rule 12), and the report's
+#   schema version.
+# Nothing of SwiftStats' cross-check is read: every item, kind, count and
+# order below is written from design 6.2-6.7's words. Readings are marked
+# "Reading" and listed in m7b-notes/m7b-07-checker.md (71 onwards).
+
+# Design 6.3: the fixed kind list (row number, raw value, group), with
+# `unclassified` last; rows marked "fan-out only" are never produced.
+CROSS_KINDS = [
+    (1, "buildConfiguration", "A"), (2, "pluginTarget", "A"), (3, "noIndexValue", "A"),
+    (4, "noSyntaxValue", "A"), (5, "identityShared", "A"), (6, "crossModuleCycle", "B"),
+    (7, "crossModule", "B"), (8, "systemModule", "B"), (9, "reexport", "B"), (10, "testScope", "B"),
+    (11, "extensionPlacement", "C"), (12, "nestingFamily", "C"), (13, "qualifierReference", "C"),
+    (14, "signatureExpression", "C"), (15, "ownerlessReferrer", "C"), (16, "nestedFunctionCall", "C"),
+    (17, "localTypeConstructor", "C"), (18, "labels", "C"), (19, "inferredReceiver", "D"),
+    (20, "implicitMemberCase", "D"), (21, "overloadMerge", "D"), (22, "receiverSplit", "D"),
+    (23, "typealiasExpansion", "D"), (24, "callableValue", "D"), (25, "implicitOnly", "D"),
+    (26, "unindexedSymbol", "D"), (27, "unclassified", "-"),
+]
+KIND_NAME = {number: name for number, name, _ in CROSS_KINDS}
+KIND_NUMBER = {name: number for number, name, _ in CROSS_KINDS}
+KIND_GROUP = {name: group for _, name, group in CROSS_KINDS}
+UNCLASSIFIED = 27
+# Design 6.6: the kinds no M7b rule produces, in list order.
+NOT_PRODUCED = ["nestedFunctionCall", "localTypeConstructor", "labels", "overloadMerge", "receiverSplit",
+                "callableValue", "unindexedSymbol"]
+PRODUCED_KINDS = [name for _, name, _ in CROSS_KINDS if name not in NOT_PRODUCED]
+# Design 6.6: one family spelling and order; sides in item order.
+FAMILIES = ["modulePairs", "moduleValues", "edges", "referrers", "cycles", "testModules"]
+AGREEMENT_FAMILIES = FAMILIES[:5]  # Reading 74
+SIDES = ["index", "syntax", None]
+# Design 6.2.2: the module values compared, in their order.
+CROSS_VALUES = ["ceAll", "cePackage", "caDirect", "caTests", "instability"]
+# Design 6.2.1: the modules SwiftCodeMetrics' `ceAll` leaves out.
+IMPLICIT_MODULES = {"Swift", "_Concurrency", "_StringProcessing"}
+# Rule 8 (design 6.3, as amended by erratum E8): modules
+# the toolchain implies, whose imports the index never records.
+TOOLCHAIN_MODULES = {"SwiftShims", "Builtin"}
+# Design 6.5: the "not compared" texts (reading 72 for the backticks).
+NOT_COMPARED_TEXTS = {
+    "predatesM7": "the scan predates M7's index results",
+    "noIndexRows": "the index holds no production type and no module edge",
+    "indexPredatesM7b": "the index results predate M7b (no `edges:` rule)",
+}
+FIRST_M7_SCHEMA = 9
+# Design 6.6: the item fields per (family, side), besides family, kind, side.
+ITEM_FIELDS = {
+    ("modulePairs", "index"): {"fromModule", "toModule", "edgeKind", "references", "files"},
+    ("modulePairs", "syntax"): {"fromModule", "toModule", "facts", "conditionalFacts", "exportedFacts", "conditions",
+                                "files"},
+    ("moduleValues", None): {"module", "value", "syntax", "index", "explainedBy"},
+    ("edges", "index"): {"from", "to", "rows", "mask", "file", "line", "column"},
+    ("edges", "syntax"): {"from", "to", "kinds", "targetClass", "aliasOnly", "references", "file", "line"},
+    ("referrers", "index"): {"to", "from", "fromContainer", "mask", "file", "line", "column"},
+    ("referrers", "syntax"): {"to", "from"},
+    ("cycles", "index"): {"members", "overlapping"},
+    ("cycles", "syntax"): {"members", "overlapping"},
+    ("testModules", "syntax"): {"module", "syntaxEdges"},
+}
+ENDPOINT_FIELDS = {"module", "typePath", "typeFile", "kindClass", "localTo", "sharedBy"}
+QUALIFIER, SIGNATURE, EXTENSION_HEAD = (1 << 10), (1 << 11), (1 << 12)
+REFERENCE_CLASSES = (1 << 8) | (1 << 9) | (1 << 14) | (1 << 15)
+
+
+def mask_value(names, problems, where):
+    value = 0
+    for name in names or []:
+        if name not in MASK_BIT:
+            problems.append(f"{where}: unknown mask bit {name!r}")
+            continue
+        value |= MASK_BIT[name]
+    return value
+
+
+def first_position(positions):
+    """Design 5.1's "first": (file in code point order, line, column),
+    among those with a file; None when none has one."""
+    known = [position for position in positions if position[0] is not None]
+    return min(known) if known else None
+
+
+class CrossFacts:
+    """Design 6.1's inputs, read from the store (design 6.8) or the scan JSON."""
+
+    def __init__(self):
+        self.source = ""
+        self.schema = None
+        self.index_run = None
+        self.targets = {}
+        self.syntax_types = []
+        self.syntax_edges = []
+        self.syntax_cycles = []
+        self.syntax_pairs = []
+        self.syntax_values = {}
+        self.index_types = []
+        self.type_edges = []
+        self.system_modules = set()
+        self.module_edges = []
+        self.type_records = []
+        self.function_records = {}
+        self.usr_reasons = Counter()
+        self.problems = []
+
+    def read_targets(self, report):
+        for target in report.get("targets", []):
+            self.targets[target["name"]] = {"type": target.get("type"), "isTest": bool(target.get("isTest"))}
+        self.type_records = report.get("types", [])
+
+    @staticmethod
+    def identity(item):
+        return (item["module"], item["typePath"], item.get("typeFile") or "", item["kindClass"], item.get("localTo") or "")
+
+
+def facts_from_scan(scan):
+    facts = CrossFacts()
+    facts.source = "the scan JSON"
+    facts.schema = scan.get("schemaVersion")
+    run = next((c for c in scan.get("collectors", []) if c.get("name") == "index"), None)
+    if run is not None:
+        facts.index_run = {"state": run.get("state"), "reason": run.get("reason"), "options": run.get("options", [])}
+    facts.read_targets(scan)
+    for record in scan.get("records", []):
+        facts.function_records[record["key"]] = (record.get("module"), record.get("typePath"), record.get("typeFile"))
+    block = scan.get("syntaxCoupling") or {}
+    for item in block.get("types", []):
+        facts.syntax_types.append({"identity": CrossFacts.identity(item), "isTest": bool(item.get("isTest")),
+                                   "file": item.get("file"), "line": item.get("line")})
+    for item in block.get("typeEdges", []):
+        facts.syntax_edges.append({
+            "from": CrossFacts.identity(item["from"]), "to": CrossFacts.identity(item["to"]),
+            "kinds": list(item.get("kinds", [])), "targetClass": item.get("targetClass"),
+            "aliasOnly": bool(item.get("aliasOnly")), "references": item.get("references", 0),
+            "file": item.get("file"), "line": item.get("line")})
+    for cycle in block.get("typeCycles", []):
+        facts.syntax_cycles.append([CrossFacts.identity(member) for member in cycle.get("members", [])])
+    for item in block.get("moduleEdges", []):
+        facts.syntax_pairs.append(dict(item))
+    for rollup in scan.get("rollups", []):
+        if rollup.get("scope") == "module":
+            facts.syntax_values[rollup.get("name")] = ((rollup.get("coupling") or {}).get("module") or {})
+    index = scan.get("index") or {}
+    for item in index.get("types", []):
+        facts.index_types.append({"key": (item["module"], item["typePath"], item.get("typeFile") or "", "nominal"),
+                                  "usr": item["usr"], "cycle": item.get("cycle")})
+    for number, item in enumerate(index.get("typeEdges") or []):
+        source = item.get("from")
+        facts.type_edges.append({
+            "toUsr": item["to"]["usr"],
+            "to": (item["to"]["module"], item["to"]["typePath"], item["to"].get("typeFile") or "", "nominal"),
+            "fromUsr": source["usr"] if source else None,
+            "from": (source["module"], source["typePath"], source.get("typeFile") or "", "nominal") if source else None,
+            "fromContainer": item.get("fromContainer"),
+            "mask": mask_value(item.get("mask"), facts.problems, f"index.typeEdges[{number}]"),
+            "position": (item.get("file"), item.get("line"), item.get("column"))})
+    for item in index.get("systemModules") or []:
+        facts.system_modules.add((item["module"], item["systemModule"]))
+    for item in index.get("moduleEdges", []):
+        facts.module_edges.append({"fromModule": item["fromModule"], "toModule": item["toModule"],
+                                   "kind": item.get("kind"), "references": item.get("references"),
+                                   "files": item.get("files")})
+    for item in index.get("records", []):
+        if item.get("reason"):
+            facts.usr_reasons[item["reason"]] += 1
+    return facts
+
+
+def facts_from_store(database, snapshot):
+    """The inputs from the snapshot's rows and its report blob (design 6.8)."""
+    facts = CrossFacts()
+    facts.source = f"the store's snapshot {snapshot}"
+    report, detail = stored_report(database, snapshot)
+    if report is None:
+        facts.problems.append(f"the stored report doesn't read: {detail}")
+        report = {}
+    facts.schema = report.get("schemaVersion")
+    facts.read_targets(report)
+    row = database.execute("SELECT state, reason, options FROM collectorRun WHERE snapshotId = ? AND name = 'index'",
+                           (snapshot,)).fetchone()
+    if row is not None:
+        try:
+            options = json.loads(row[2] or "[]")
+        except ValueError:
+            options = []
+            facts.problems.append("collectorRun.options of index isn't JSON")
+        facts.index_run = {"state": row[0], "reason": row[1], "options": options}
+    for key, module, type_path, type_file, reason in database.execute(
+            "SELECT key, module, typePath, typeFile, usrReason FROM function WHERE snapshotId = ?", (snapshot,)):
+        facts.function_records[key] = (module, type_path, type_file)
+        if reason:
+            facts.usr_reasons[reason] += 1
+    by_ordinal = {}
+    cycles = defaultdict(list)
+    for row in store_rows(database, "syntaxType", snapshot):
+        identity = (row["module"], row["typePath"], row["typeFile"], row["kindClass"], row["localTo"])
+        by_ordinal[row["ordinal"]] = identity
+        facts.syntax_types.append({"identity": identity, "isTest": bool(row["isTest"]), "file": row["file"],
+                                   "line": row["line"]})
+        if row["cycle"] is not None:
+            cycles[row["cycle"]].append(identity)
+    facts.syntax_cycles = [sorted(cycles[number]) for number in sorted(cycles)]
+    for row in store_rows(database, "syntaxTypeEdge", snapshot):
+        kinds = row["kinds"]
+        if not isinstance(kinds, list):
+            kinds = []
+            facts.problems.append(f"syntaxTypeEdge {row['fromOrdinal']} -> {row['toOrdinal']}: kinds isn't JSON")
+        if row["fromOrdinal"] not in by_ordinal or row["toOrdinal"] not in by_ordinal:
+            facts.problems.append(f"syntaxTypeEdge {row['fromOrdinal']} -> {row['toOrdinal']} names no syntaxType")
+            continue
+        facts.syntax_edges.append({
+            "from": by_ordinal[row["fromOrdinal"]], "to": by_ordinal[row["toOrdinal"]], "kinds": kinds,
+            "targetClass": row["targetClass"], "aliasOnly": bool(row["aliasOnly"]), "references": row["references"],
+            "file": row["file"], "line": row["line"]})
+    for row in store_rows(database, "syntaxModuleEdge", snapshot):
+        item = dict(row)
+        item.pop("snapshotId", None)
+        if not isinstance(item["conditions"], list):
+            facts.problems.append(f"syntaxModuleEdge {item['fromModule']} -> {item['toModule']}: conditions isn't JSON")
+            item["conditions"] = []
+        facts.syntax_pairs.append(item)
+    prefix = "coupling.module."
+    for name, metric, value in database.execute(
+            "SELECT name, metric, value FROM rollupMetric WHERE snapshotId = ? AND scope = 'module' AND metric LIKE ?",
+            (snapshot, prefix + "%")):
+        field = metric[len(prefix):]
+        facts.syntax_values.setdefault(name, {})[field] = value if field == "instability" else int(value)
+    for target in facts.targets:
+        facts.syntax_values.setdefault(target, {})
+    for row in store_rows(database, "typeIndex", snapshot):
+        facts.index_types.append({"key": (row["module"], row["typePath"], row["typeFile"], "nominal"),
+                                  "usr": row["usr"], "cycle": row["cycle"]})
+    for row in store_rows(database, "typeEdge", snapshot):
+        owner = row["fromUsr"] is not None
+        facts.type_edges.append({
+            "toUsr": row["toUsr"], "to": (row["toModule"], row["toTypePath"], row["toTypeFile"], "nominal"),
+            "fromUsr": row["fromUsr"],
+            "from": (row["fromModule"], row["fromTypePath"], row["fromTypeFile"], "nominal") if owner else None,
+            "fromContainer": row["fromContainer"], "mask": row["mask"],
+            "position": (row["file"], row["line"], row["column"])})
+    for row in store_rows(database, "indexSystemModule", snapshot):
+        facts.system_modules.add((row["module"], row["systemModule"]))
+    for row in store_rows(database, "moduleEdge", snapshot):
+        facts.module_edges.append({"fromModule": row["fromModule"], "toModule": row["toModule"], "kind": row["kind"],
+                                   "references": row["references"], "files": row["files"]})
+    return facts
+
+
+def strongly_connected(nodes, edges):
+    """The components of size 2 or more of the graph (Tarjan, iterative)."""
+    successors = defaultdict(list)
+    for source, target in edges:
+        successors[source].append(target)
+    index, low, on_stack, stack, components = {}, {}, set(), [], []
+    counter = 0
+    for root in sorted(nodes):
+        if root in index:
+            continue
+        work = [(root, 0)]
+        while work:
+            node, position = work.pop()
+            if position == 0:
+                index[node] = low[node] = counter
+                counter += 1
+                stack.append(node)
+                on_stack.add(node)
+            following = sorted(successors[node])
+            if position < len(following):
+                work.append((node, position + 1))
+                target = following[position]
+                if target not in nodes:
+                    continue
+                if target not in index:
+                    work.append((target, 0))
+                elif target in on_stack:
+                    low[node] = min(low[node], index[target])
+                continue
+            if low[node] == index[node]:
+                component = set()
+                while True:
+                    member = stack.pop()
+                    on_stack.discard(member)
+                    component.add(member)
+                    if member == node:
+                        break
+                if len(component) > 1:
+                    components.append(frozenset(component))
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[node])
+    return set(components)
+
+
+class CrossModel:
+    """Design 6.2-6.7, re-derived from CrossFacts."""
+
+    def __init__(self, facts):
+        self.facts = facts
+        self.problems = list(facts.problems)
+        self.not_compared = self.reason()
+        self.items = []
+        self.agreements = Counter()
+        self.excluded = None
+        self.edge_items = {}
+        if self.not_compared is None:
+            self.prepare()
+            self.module_pairs()
+            self.module_values()
+            self.type_edges()
+            self.referrers()
+            self.cycles()
+            self.test_modules()
+            self.items.sort(key=self.item_order)
+
+    # -- design 6.5
+
+    def reason(self):
+        facts = self.facts
+        if facts.schema is None or facts.schema < FIRST_M7_SCHEMA:
+            return {"reason": "predatesM7", "text": NOT_COMPARED_TEXTS["predatesM7"]}
+        run = facts.index_run
+        if run is None:
+            self.problems.append("the index collector has no run (state unknown)")
+            return {"reason": "needsIndex", "text": "needs index: absent"}
+        if run["state"] != "ran":
+            text = f"needs index: {run['state']}" + (f", {run['reason']}" if run.get("reason") else "")
+            return {"reason": "needsIndex", "text": text}
+        if not facts.index_types and not facts.module_edges:
+            return {"reason": "noIndexRows", "text": NOT_COMPARED_TEXTS["noIndexRows"]}
+        if not any(option.startswith("edges:") for option in run["options"]):
+            return {"reason": "indexPredatesM7b", "text": NOT_COMPARED_TEXTS["indexPredatesM7b"]}
+        return None
+
+    # -- keys, endpoints and the member rules 1-5
+
+    def prepare(self):
+        facts = self.facts
+        self.syntax_holders = defaultdict(list)
+        self.type_of = {}
+        for syntax_type in facts.syntax_types:
+            module, path, file, kind_class, local_to = syntax_type["identity"]
+            key = (module, path, file, kind_class)
+            syntax_type["key"] = key
+            syntax_type["localTo"] = local_to
+            self.syntax_holders[key].append(syntax_type)
+            self.type_of[syntax_type["identity"]] = syntax_type
+        self.index_holders = defaultdict(set)
+        for row in facts.index_types:
+            self.index_holders[row["key"]].add(row["usr"])
+        self.records_at = defaultdict(list)
+        for record in facts.type_records:
+            start = record["range"]["start"]
+            self.records_at[(record["module"], record["file"], start["line"])].append(record)
+        self.records_in = defaultdict(list)
+        for record in facts.type_records:
+            self.records_in[record["file"]].append(record)
+        self.if_config_cache = {}
+
+    def is_test(self, module):
+        return self.facts.targets.get(module, {}).get("isTest", False)
+
+    def is_plugin(self, module):
+        return self.facts.targets.get(module, {}).get("type") == "plugin"
+
+    def key_of(self, identity):
+        return identity[:4]
+
+    def shared(self, key):
+        return len(self.syntax_holders.get(key, [])) > 1 or len(self.index_holders.get(key, ())) > 1
+
+    def endpoint(self, key):
+        """Design 6.6's endpoint for a key (readings 77, 78)."""
+        module, path, file, kind_class = key
+        out = {"module": module, "typePath": path, "typeFile": file, "kindClass": kind_class}
+        holders = self.syntax_holders.get(key, [])
+        count = max(len(holders), len(self.index_holders.get(key, ())))
+        if len(holders) == 1 and holders[0]["localTo"]:
+            out["localTo"] = holders[0]["localTo"]
+        if count > 1:
+            out["sharedBy"] = count
+        return out
+
+    def parts(self, key):
+        endpoint = self.endpoint(key)
+        return [key[0], key[1], key[2], key[3], endpoint.get("localTo", "")]
+
+    def primary_record(self, holder):
+        """The syntax type's primary type record: the record (not an
+        extension) at its stored file and line whose last name component is
+        its path's (design 2.3: `file`, `line` are the primary record's)."""
+        module, path = holder["identity"][0], holder["identity"][1]
+        last = path.split(".")[-1]
+        found = [record for record in self.records_at.get((module, holder["file"], holder["line"]), [])
+                 if record.get("kind") != "extension" and record["name"].split(".")[-1] == last]
+        found.sort(key=lambda record: record["range"]["start"]["column"])
+        return found[0] if found else None
+
+    def under_if_config(self, key):
+        """Rule 1's fact: a holder's primary type record, or a type record
+        enclosing it, has an ifConfig."""
+        if key in self.if_config_cache:
+            return self.if_config_cache[key]
+        answer = False
+        for holder in self.syntax_holders.get(key, []):
+            primary = self.primary_record(holder)
+            if primary is None:
+                self.problems.append(f"no primary type record for {identity_text_of(holder['identity'])} at "
+                                     f"{holder['file']}:{holder['line']}")
+                continue
+            start = (primary["range"]["start"]["line"], primary["range"]["start"]["column"])
+            end = (primary["range"]["end"]["line"], primary["range"]["end"]["column"])
+            for record in [primary] + self.records_in.get(primary["file"], []):
+                if not record.get("ifConfig"):
+                    continue
+                low = (record["range"]["start"]["line"], record["range"]["start"]["column"])
+                high = (record["range"]["end"]["line"], record["range"]["end"]["column"])
+                if record is primary or (low <= start and end <= high):
+                    answer = True
+        self.if_config_cache[key] = answer
+        return answer
+
+    def member_rules(self, key):
+        """Rules 1-5 for a nominal endpoint or member (groups skip them, C4)."""
+        if key[3] != "nominal":
+            return []
+        found = []
+        indexed = key in self.index_holders
+        if not indexed and self.under_if_config(key):
+            found.append(1)
+        if self.is_plugin(key[0]):
+            found.append(2)
+        if not indexed:
+            found.append(3)  # Reading 73
+        if key not in self.syntax_holders:
+            found.append(4)
+        if self.shared(key):
+            found.append(5)
+        return found
+
+    def families(self, key):
+        """Rule 12's syntax nesting families of a key (reading 79)."""
+        module, path, file, _ = key
+        found = {(module, file, path.split(".")[0])}
+        for holder in self.syntax_holders.get(key, []):
+            record = self.facts.function_records.get(holder["localTo"]) if holder["localTo"] else None
+            if record and record[1]:
+                found.add((record[0], record[2] or "", record[1].split(".")[0]))
+        return found
+
+    def one_family(self, first, second):
+        """Two keys share a family when a family of each has the same module
+        and outermost name, and the same type file or one of the two empty
+        (reading 79, as amended by design erratum E8)."""
+        theirs = self.families(second)
+        return any(mine[0] == other[0] and mine[2] == other[2] and (mine[1] == other[1] or not mine[1] or not other[1])
+                   for mine in self.families(first) for other in theirs)
+
+    # -- items
+
+    def add(self, family, side, kind, fields, key, position=()):
+        item = {"family": family, "side": side, "kind": KIND_NAME[kind]}
+        item.update(fields)
+        item["_key"] = key
+        item["_position"] = position
+        self.items.append(item)
+        return item
+
+    @staticmethod
+    def item_order(item):
+        return (FAMILIES.index(item["family"]), KIND_NUMBER[item["kind"]], SIDES.index(item["side"]), item["_key"],
+                item["_position"])
+
+    @staticmethod
+    def texts(values):
+        return tuple(nfc_order(value) for value in values)
+
+    # -- design 6.2.1: module pairs
+
+    def module_pairs(self):
+        facts = self.facts
+        self.excluded = {"selfPairs": 0, "implicitModulePairs": 0}
+        syntax = {}
+        for pair in facts.syntax_pairs:
+            if pair["fromModule"] == pair["toModule"]:
+                self.excluded["selfPairs"] += 1
+            elif pair["toModule"] in IMPLICIT_MODULES:
+                self.excluded["implicitModulePairs"] += 1
+            else:
+                syntax[(pair["fromModule"], pair["toModule"])] = pair
+        index = {(edge["fromModule"], edge["toModule"]): edge for edge in facts.module_edges}
+        self.agreements["modulePairs"] = len(set(syntax) & set(index))
+        self.pair_items = []
+        for (source, target), edge in index.items():
+            if (source, target) in syntax:
+                continue
+            kind = 2 if self.is_plugin(source) or self.is_plugin(target) else 9 if edge["files"] == 0 else UNCLASSIFIED
+            fields = {"fromModule": source, "toModule": target, "edgeKind": edge["kind"],
+                      "references": edge["references"], "files": edge["files"]}
+            self.pair_items.append(self.add("modulePairs", "index", kind, fields, self.texts([source, target])))
+        for (source, target), pair in syntax.items():
+            if (source, target) in index:
+                continue
+            system = (source, target) in facts.system_modules
+            if pair["conditionalFacts"] == pair["facts"] and not system:
+                kind = 1
+            elif self.is_plugin(source) or self.is_plugin(target):
+                kind = 2
+            elif system or (target in TOOLCHAIN_MODULES and target not in facts.targets):
+                kind = 8
+            else:
+                kind = UNCLASSIFIED
+            fields = {"fromModule": source, "toModule": target, "facts": pair["facts"],
+                      "conditionalFacts": pair["conditionalFacts"], "exportedFacts": pair["exportedFacts"],
+                      "conditions": list(pair["conditions"]), "files": pair["files"]}
+            self.pair_items.append(self.add("modulePairs", "syntax", kind, fields, self.texts([source, target])))
+
+    # -- design 6.2.2 and 6.3.1: module values
+
+    def index_values(self, module):
+        edges = self.facts.module_edges
+        out = [edge for edge in edges if edge["fromModule"] == module]
+        into = [edge for edge in edges if edge["toModule"] == module and edge["kind"] == "package"]
+        values = {
+            "ceAll": len({edge["toModule"] for edge in out}),
+            "cePackage": len({edge["toModule"] for edge in out if edge["kind"] == "package"}),
+            "caDirect": len({edge["fromModule"] for edge in into if not self.is_test(edge["fromModule"])}),
+            "caTests": len({edge["fromModule"] for edge in into if self.is_test(edge["fromModule"])}),
+        }
+        total = values["caDirect"] + values["cePackage"]
+        values["instability"] = values["cePackage"] / total if total else None
+        return values
+
+    def feeding(self, module, value):
+        targets = self.facts.targets
+        if value == "ceAll":
+            return [item for item in self.pair_items if item["fromModule"] == module]
+        if value == "cePackage":
+            return [item for item in self.pair_items if item["fromModule"] == module and item["toModule"] in targets]
+        wanted_test = value == "caTests"
+        return [item for item in self.pair_items if item["toModule"] == module and item["fromModule"] in targets
+                and self.is_test(item["fromModule"]) == wanted_test]
+
+    @staticmethod
+    def explained_by(items):
+        listed = {(item["fromModule"], item["toModule"], item["side"]) for item in items}
+        ordered = sorted(listed, key=lambda entry: (nfc_order(entry[0]), nfc_order(entry[1]), SIDES.index(entry[2])))
+        return [{"fromModule": source, "toModule": target, "side": side} for source, target, side in ordered]
+
+    def module_values(self):
+        for module in self.facts.targets:
+            stored = self.facts.syntax_values.get(module)
+            if stored is None:
+                self.problems.append(f"no module roll-up for target {module}")
+                stored = {}
+            index = self.index_values(module)
+            value_items = {}
+            for number, value in enumerate(CROSS_VALUES):
+                mine = stored.get(value)
+                theirs = index[value]
+                if value == "instability":
+                    equal = (mine is None and theirs is None) or (
+                        mine is not None and theirs is not None and float(mine) == theirs)
+                else:
+                    equal = mine is not None and int(mine) == theirs
+                if equal:
+                    self.agreements["moduleValues"] += 1
+                    continue
+                if value == "instability":
+                    kind, explaining = self.instability_kind(value_items)
+                else:
+                    kind, explaining = self.value_kind(module, value, mine, theirs)
+                fields = {"module": module, "value": value, "syntax": mine, "index": theirs,
+                          "explainedBy": self.explained_by(explaining) if kind != UNCLASSIFIED else []}
+                item = self.add("moduleValues", None, kind, fields, self.texts([module]) + (number,))
+                item["_explaining"] = explaining
+                value_items[value] = item
+
+    def value_kind(self, module, value, mine, theirs):
+        feeding = self.feeding(module, value)
+        if mine is None or not feeding:
+            return UNCLASSIFIED, feeding
+        kinds = [KIND_NUMBER[item["kind"]] for item in feeding]
+        explained = (int(mine) - theirs) == (sum(item["side"] == "syntax" for item in feeding)
+                                             - sum(item["side"] == "index" for item in feeding))
+        if not explained or UNCLASSIFIED in kinds:
+            return UNCLASSIFIED, feeding
+        return min(kinds), feeding
+
+    def instability_kind(self, value_items):
+        parts = [value_items[name] for name in ("cePackage", "caDirect") if name in value_items]
+        explaining = [entry for part in parts for entry in part["_explaining"]]
+        kinds = [KIND_NUMBER[part["kind"]] for part in parts]
+        if not parts or UNCLASSIFIED in kinds:
+            return UNCLASSIFIED, explaining
+        return min(kinds), explaining
+
+    # -- design 6.2.3: type edges
+
+    def type_edges(self):
+        facts = self.facts
+        self.test_edges = Counter()
+        index = {}
+        for row in facts.type_edges:
+            if not row["mask"] & MASK_BIT["edge"]:
+                continue
+            if row["from"] is None:
+                self.problems.append(f"a typeEdge row with bit edge has no owner ({row['fromContainer']})")
+                continue
+            merged = index.setdefault((row["from"], row["to"]), {"rows": 0, "mask": 0, "positions": []})
+            merged["rows"] += 1
+            merged["mask"] |= row["mask"]
+            merged["positions"].append(row["position"])
+        syntax = {}
+        for edge in facts.syntax_edges:
+            ends = [self.type_of.get(edge["from"]), self.type_of.get(edge["to"])]
+            if None in ends:
+                self.problems.append(f"a syntax edge names a type the syntax types lack: "
+                                     f"{identity_text_of(edge['from'])} -> {identity_text_of(edge['to'])}")
+                continue
+            if any(end["isTest"] for end in ends):
+                for module in {end["identity"][0] for end in ends if end["isTest"]}:
+                    self.test_edges[module] += 1
+                continue
+            merged = syntax.setdefault((self.key_of(edge["from"]), self.key_of(edge["to"])), [])
+            merged.append(edge)
+        self.index_edges = index
+        self.syntax_edges = syntax
+        self.agreements["edges"] = len(set(index) & set(syntax))
+        for (source, target), merged in index.items():
+            if (source, target) in syntax:
+                continue
+            first = first_position(merged["positions"])
+            fields = {"from": self.endpoint(source), "to": self.endpoint(target), "rows": merged["rows"],
+                      "mask": mask_names(merged["mask"]), "file": first[0] if first else None,
+                      "line": first[1] if first else None, "column": first[2] if first else None}
+            kind = self.index_edge_kind(source, target, merged["mask"])
+            self.edge_items[(source, target)] = self.add(
+                "edges", "index", kind, fields, self.texts(self.parts(source) + self.parts(target)), first or ())
+        for (source, target), merged in syntax.items():
+            if (source, target) in index:
+                continue
+            merged.sort(key=lambda edge: (edge["from"], edge["to"]))
+            kinds = sorted({kind for edge in merged for kind in edge["kinds"]})
+            alias_only = all(edge["aliasOnly"] for edge in merged)
+            first = first_position([(edge["file"], edge["line"]) for edge in merged])
+            fields = {"from": self.endpoint(source), "to": self.endpoint(target), "kinds": kinds,
+                      "targetClass": merged[0]["targetClass"], "aliasOnly": alias_only,
+                      "references": sum(edge["references"] for edge in merged),
+                      "file": first[0] if first else None, "line": first[1] if first else None}
+            kind = self.syntax_edge_kind(source, target, kinds, alias_only)
+            self.edge_items[(source, target)] = self.add(
+                "edges", "syntax", kind, fields, self.texts(self.parts(source) + self.parts(target)), first or ())
+
+    def index_edge_kind(self, source, target, mask):
+        found = self.member_rules(source) + self.member_rules(target)
+        if source[0] != target[0]:
+            found.append(7)
+        if mask & MASK_BIT["foreignTarget"] and not mask & MASK_BIT["ownerTarget"]:
+            found.append(11)
+        if self.one_family(source, target) or mask & MASK_BIT["nested"]:
+            found.append(12)
+        mention = mask & MASK_BIT["typeMention"]
+        sites = mask & SITE_BITS
+        if mention and sites == QUALIFIER:
+            found.append(13)
+        if mention and sites and not sites & ~(QUALIFIER | SIGNATURE | EXTENSION_HEAD) and sites & (
+                SIGNATURE | EXTENSION_HEAD):
+            found.append(14)
+        member, member_case = mask & MASK_BIT["member"], mask & MASK_BIT["memberCase"]
+        if not mention and member:
+            found.append(19)
+        if not mention and not member and member_case:
+            found.append(20)
+        if mask & REFERENCE_CLASSES == MASK_BIT["implicit"]:
+            found.append(25)
+        return min(found) if found else UNCLASSIFIED
+
+    @staticmethod
+    def encloses(outer, inner):
+        """Whether the nominal key `outer` strictly encloses `inner` (rule 23,
+        as amended by design erratum E8)."""
+        return (outer[3] == "nominal" and outer[0] == inner[0] and inner[1].startswith(outer[1] + ".")
+                and (not outer[2] or outer[2] == inner[2]))
+
+    def syntax_edge_kind(self, source, target, kinds, alias_only):
+        found = self.member_rules(source) + self.member_rules(target)
+        if source[3] == "extensionGroup":
+            found.append(11)
+        enclosing_alias = any(pair[1] == target and self.encloses(pair[0], source)
+                              and any("typealias" in edge["kinds"] for edge in edges)
+                              for pair, edges in self.syntax_edges.items())
+        if "typealias" in kinds or alias_only or enclosing_alias:
+            found.append(23)
+        return min(found) if found else UNCLASSIFIED
+
+    # -- design 6.2.4 and 6.3.1: caWithinModule referrers
+
+    def referrers(self):
+        syntax = defaultdict(set)
+        for source, target in self.syntax_edges:
+            syntax[target].add(source)
+        index = defaultdict(dict)
+        for row in self.facts.type_edges:
+            if not row["mask"] & MASK_BIT["sameTarget"]:
+                continue
+            referrer = ("owner", row["from"]) if row["from"] is not None else ("container", row["fromContainer"])
+            merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": []})
+            merged["mask"] |= row["mask"]
+            merged["positions"].append(row["position"])
+        types = {holder["key"] for holder in self.facts.syntax_types
+                 if holder["key"][3] == "nominal" and not holder["isTest"]} | set(self.index_holders)
+        for target in types:
+            owners = {referrer[1] for referrer in index.get(target, {}) if referrer[0] == "owner"}
+            self.agreements["referrers"] += len(syntax.get(target, set()) & owners)
+            for referrer, merged in index.get(target, {}).items():
+                if referrer[0] == "owner" and referrer[1] in syntax.get(target, set()):
+                    continue
+                first = first_position(merged["positions"])
+                fields = {"to": self.endpoint(target), "mask": mask_names(merged["mask"]),
+                          "file": first[0] if first else None, "line": first[1] if first else None,
+                          "column": first[2] if first else None}
+                if referrer[0] == "owner":
+                    fields["from"] = self.endpoint(referrer[1])
+                    key = self.parts(target) + self.parts(referrer[1])
+                else:
+                    fields["fromContainer"] = referrer[1]
+                    key = self.parts(target) + [referrer[1]]
+                kind = self.index_referrer_kind(target, referrer, merged["mask"])
+                self.add("referrers", "index", kind, fields, self.texts(key), first or ())
+            for source in syntax.get(target, set()) - owners:
+                fields = {"to": self.endpoint(target), "from": self.endpoint(source)}
+                kind = self.syntax_referrer_kind(target, source)
+                self.add("referrers", "syntax", kind, fields, self.texts(self.parts(target) + self.parts(source)))
+
+    def index_referrer_kind(self, target, referrer, mask):
+        found = self.member_rules(target)
+        if referrer[0] == "owner":
+            source = referrer[1]
+            found += self.member_rules(source)
+            if source[0] != target[0]:
+                found.append(7)
+            if self.one_family(source, target):
+                found.append(12)
+            edge = self.edge_items.get((source, target))
+            if edge is not None:
+                found.append(KIND_NUMBER[edge["kind"]])
+        else:
+            found.append(15)
+        if mask & MASK_BIT["nested"]:
+            found.append(12)
+        return min(found) if found else UNCLASSIFIED
+
+    def syntax_referrer_kind(self, target, source):
+        found = self.member_rules(target)
+        if found:
+            return min(found)
+        if source[3] == "extensionGroup":
+            return 11
+        edge = self.edge_items.get((source, target))
+        if edge is not None and edge["side"] == "syntax":
+            return KIND_NUMBER[edge["kind"]]
+        return UNCLASSIFIED
+
+    # -- design 6.2.5 and 6.3.1: cycles
+
+    def cycles(self):
+        index_cycles = defaultdict(set)
+        for row in self.facts.index_types:
+            if row["cycle"] is not None:
+                index_cycles[row["cycle"]].add(row["key"])
+        cycles = [("index", frozenset(members)) for _, members in sorted(index_cycles.items())]
+        for members in self.facts.syntax_cycles:
+            ends = [self.type_of.get(identity) for identity in members]
+            if None in ends:
+                self.problems.append("a syntax cycle names a type the syntax types lack")
+                continue
+            if any(end["isTest"] for end in ends):
+                continue  # Reading 80
+            cycles.append(("syntax", frozenset(self.key_of(identity) for identity in members)))
+        parent = list(range(len(cycles)))
+
+        def root(number):
+            while parent[number] != number:
+                parent[number] = parent[parent[number]]
+                number = parent[number]
+            return number
+
+        holding = defaultdict(lambda: {"index": [], "syntax": []})
+        for number, (side, members) in enumerate(cycles):
+            for key in members:
+                holding[key][side].append(number)
+        for sides in holding.values():
+            for first in sides["index"]:
+                for second in sides["syntax"]:
+                    parent[root(first)] = root(second)
+        groups = defaultdict(list)
+        for number in range(len(cycles)):
+            groups[root(number)].append(number)
+        for members in groups.values():
+            self.cycle_group([cycles[number] for number in members])
+
+    def members_order(self, members):
+        return sorted(members, key=lambda key: self.texts(self.parts(key)))
+
+    def cycle_key(self, members):
+        ordered = self.members_order(members)
+        return self.texts(self.parts(ordered[0])) + (len(ordered),) + tuple(
+            self.texts(self.parts(key)) for key in ordered)
+
+    def cycle_group(self, group):
+        sets = {"index": [members for side, members in group if side == "index"],
+                "syntax": [members for side, members in group if side == "syntax"]}
+        self.agreements["cycles"] += len(set(sets["index"]) & set(sets["syntax"]))
+        everyone = frozenset().union(*[members for _, members in group])
+        inside = {pair: item for pair, item in self.edge_items.items() if pair[0] in everyone and pair[1] in everyone}
+        for side, members in group:
+            other = "syntax" if side == "index" else "index"
+            if members in sets[other]:
+                continue
+            overlapping = sorted(sets[other], key=self.cycle_key)
+            fields = {"members": [self.endpoint(key) for key in self.members_order(members)],
+                      "overlapping": [[self.endpoint(key) for key in self.members_order(cycle)]
+                                      for cycle in overlapping]}
+            kind = self.cycle_kind(side, members, everyone, inside, sets)
+            self.add("cycles", side, kind, fields, self.cycle_key(members))
+
+    def cycle_kind(self, side, members, everyone, inside, sets):
+        found = []
+        if side == "index" and len({key[0] for key in members}) > 1:
+            found.append(6)
+        for key in everyone:
+            rules = self.member_rules(key)
+            found += rules
+            counterpart = key in self.syntax_holders and key in self.index_holders
+            if not counterpart and not rules:
+                return UNCLASSIFIED
+        kinds = [KIND_NUMBER[item["kind"]] for item in inside.values()]
+        if UNCLASSIFIED in kinds:
+            return UNCLASSIFIED
+        found += kinds
+        if not any(self.shared(key) for key in everyone):
+            both = [pair for pair in self.index_edges if pair in self.syntax_edges
+                    and pair[0] in everyone and pair[1] in everyone]
+            index_only = [pair for pair, item in inside.items() if item["side"] == "index"]
+            syntax_only = [pair for pair, item in inside.items() if item["side"] == "syntax"]
+            if strongly_connected(everyone, both + index_only) != set(sets["index"]):
+                return UNCLASSIFIED
+            if strongly_connected(everyone, both + syntax_only) != set(sets["syntax"]):
+                return UNCLASSIFIED
+        return min(found) if found else UNCLASSIFIED
+
+    # -- design 6.2.3: test modules
+
+    def test_modules(self):
+        for module, count in self.test_edges.items():
+            self.add("testModules", "syntax", 10, {"module": module, "syntaxEdges": count}, self.texts([module]))
+
+    # -- the block
+
+    def block(self):
+        """The crossCheck block as design 6.6 shapes it, without
+        `noIndexCounterpart` (reading 75)."""
+        if self.not_compared is not None:
+            return {"notCompared": self.not_compared, "agreements": [], "excluded": None, "counts": [],
+                    "countsBySide": [], "notProducedInM7b": NOT_PRODUCED, "items": []}
+        kinds = Counter(item["kind"] for item in self.items)
+        by_side = Counter((item["kind"], item["family"], item["side"]) for item in self.items)
+        sides = sorted(by_side, key=lambda entry: (KIND_NUMBER[entry[0]], FAMILIES.index(entry[1]),
+                                                   SIDES.index(entry[2])))
+        return {
+            "notCompared": None,
+            "agreements": [{"family": family, "count": self.agreements[family]} for family in AGREEMENT_FAMILIES],
+            "excluded": self.excluded,
+            "counts": [{"kind": kind, "count": kinds[kind]} for kind in PRODUCED_KINDS],
+            "countsBySide": [{"kind": kind, "family": family, "side": side, "count": by_side[(kind, family, side)]}
+                             for kind, family, side in sides],
+            "notProducedInM7b": NOT_PRODUCED,
+            "items": [public_item(item) for item in self.items],
+        }
+
+
+def identity_text_of(identity):
+    module, path, file, kind_class, local_to = identity
+    return (f"{module}.{path}" + (f" @ {file}" if file else "") + (" (group)" if kind_class == "extensionGroup" else "")
+            + (f" local to {local_to}" if local_to else ""))
+
+
+def public_item(item):
+    return {key: value for key, value in item.items() if not key.startswith("_")}
+
+
+def normalized_cross(value):
+    """Reading 81: a null field reads as absent, and an endpoint's absent
+    typeFile as ''."""
+    if isinstance(value, dict):
+        out = {key: normalized_cross(inner) for key, inner in value.items() if inner is not None}
+        if "kindClass" in out and "typePath" in out:
+            out.setdefault("typeFile", "")
+        return out
+    if isinstance(value, list):
+        return [normalized_cross(inner) for inner in value]
+    return value
+
+
+def describe_cross_item(item):
+    def name(endpoint):
+        if not isinstance(endpoint, dict):
+            return repr(endpoint)
+        return f"{endpoint.get('module')}::{endpoint.get('typePath')}" + (
+            f" ({endpoint['typeFile']})" if endpoint.get("typeFile") else "") + (
+            " (extension group)" if endpoint.get("kindClass") == "extensionGroup" else "") + (
+            f" [shared by {endpoint['sharedBy']}]" if endpoint.get("sharedBy") else "")
+    family = item.get("family")
+    head = f"{family}/{item.get('side')} {item.get('kind')}: "
+    if family == "modulePairs":
+        return head + f"{item.get('fromModule')} -> {item.get('toModule')}"
+    if family == "moduleValues":
+        return head + f"{item.get('module')} {item.get('value')} syntax {item.get('syntax')} index {item.get('index')}"
+    if family in ("edges", "referrers"):
+        source = name(item["from"]) if item.get("from") else f"container {item.get('fromContainer')}"
+        where = f" at {item['file']}:{item.get('line')}" if item.get("file") else ""
+        extra = f" mask {','.join(item['mask'])}" if item.get("mask") else (
+            f" kinds {','.join(item['kinds'])}" if item.get("kinds") else "")
+        return head + f"{source} -> {name(item.get('to'))}{extra}{where}"
+    if family == "cycles":
+        return head + "{" + ", ".join(name(member) for member in item.get("members", [])) + "}"
+    return head + f"{item.get('module')} ({item.get('syntaxEdges')} syntax edges)"
+
+
+def cross_identity(item):
+    """An item's identity for matching: family, side and its key fields."""
+    family = item.get("family")
+    def key(endpoint):
+        if not isinstance(endpoint, dict):
+            return None
+        return (endpoint.get("module"), endpoint.get("typePath"), endpoint.get("typeFile") or "",
+                endpoint.get("kindClass"))
+    if family == "modulePairs":
+        fields = (item.get("fromModule"), item.get("toModule"))
+    elif family == "moduleValues":
+        fields = (item.get("module"), item.get("value"))
+    elif family in ("edges", "referrers"):
+        fields = (key(item.get("from")), item.get("fromContainer"), key(item.get("to")))
+    elif family == "cycles":
+        fields = tuple(sorted(key(member) for member in item.get("members", [])))
+    else:
+        fields = (item.get("module"),)
+    return (family, item.get("side"), json.dumps(fields))
+
+
+def check_cross_shape(verdict, theirs):
+    """The block's shape against design 6.6, and its counts against its
+    own items."""
+    verdict.section("the crossCheck block's shape (design 6.6)")
+    problems = []
+    expected = {"notCompared", "agreements", "excluded", "counts", "countsBySide", "notProducedInM7b", "items",
+                "noIndexCounterpart"}
+    present = set(theirs)
+    if present != expected:
+        problems.append(f"keys {sorted(present)}, design {sorted(expected)}")
+    verdict.result("the block holds exactly design 6.6's keys", not problems, "; ".join(problems))
+    verdict.result("notProducedInM7b is design 6.6's list, in list order", theirs.get("notProducedInM7b") ==
+                   NOT_PRODUCED, json.dumps(theirs.get("notProducedInM7b")))
+    listed = theirs.get("noIndexCounterpart")
+    fine = (isinstance(listed, list) and listed and all(isinstance(name, str) and name for name in listed)
+            and len(set(listed)) == len(listed) and listed[0] == "fanOut")
+    verdict.result("noIndexCounterpart is a list of distinct names led by fanOut (design 6.4, 6.6; reading 75)",
+                   bool(fine), f"{len(listed) if isinstance(listed, list) else listed!r} names")
+    if isinstance(listed, list):
+        verdict.info("noIndexCounterpart: " + ", ".join(map(str, listed)))
+    items = theirs.get("items") or []
+    loose = []
+    for number, item in enumerate(items):
+        family, side = item.get("family"), item.get("side")
+        allowed = ITEM_FIELDS.get((family, side))
+        if allowed is None:
+            loose.append(f"items[{number}]: family {family!r} with side {side!r}")
+            continue
+        if item.get("kind") not in PRODUCED_KINDS:
+            loose.append(f"items[{number}]: kind {item.get('kind')!r} isn't one M7b produces")
+        extra = set(item) - allowed - {"family", "kind", "side"}
+        if extra:
+            loose.append(f"items[{number}] ({family}/{side}): fields {sorted(extra)} outside design 6.6's table")
+        for name in ("from", "to"):
+            if isinstance(item.get(name), dict) and set(item[name]) - ENDPOINT_FIELDS:
+                loose.append(f"items[{number}].{name}: endpoint fields {sorted(set(item[name]) - ENDPOINT_FIELDS)}")
+    verdict.result("every item has a (family, side) of design 6.6, a produced kind and only its table's fields",
+                   not loose, f"{len(loose)} problems" if loose else f"{len(items)} items")
+    verdict.listing(loose)
+    if theirs.get("notCompared") is None:
+        kinds = Counter(item.get("kind") for item in items)
+        counts = [{"kind": kind, "count": kinds[kind]} for kind in PRODUCED_KINDS]
+        verdict.result("counts lists every produced kind in list order, zeros included, and tallies the items",
+                       theirs.get("counts") == counts, "")
+        by_side = Counter((item.get("kind"), item.get("family"), item.get("side")) for item in items)
+        order = sorted(by_side, key=lambda entry: (KIND_NUMBER.get(entry[0], 99), FAMILIES.index(entry[1])
+                                                   if entry[1] in FAMILIES else 99,
+                                                   SIDES.index(entry[2]) if entry[2] in SIDES else 9))
+        wanted = [{"kind": kind, "family": family, "side": side, "count": by_side[(kind, family, side)]}
+                  for kind, family, side in order]
+        verdict.result("countsBySide tallies the items (non-zero only), in kind, family, side order",
+                       theirs.get("countsBySide") == wanted, "")
+
+
+def compare_cross(verdict, title, theirs, mine):
+    """Design 10.3: item for item, field for field, and the summaries."""
+    verdict.section(f"crossCheck against {title} (design 10.3)")
+    verdict.result("notCompared", theirs.get("notCompared") == mine["notCompared"],
+                   f"theirs {json.dumps(theirs.get('notCompared'))}, mine {json.dumps(mine['notCompared'])}")
+    for name in ("excluded", "agreements", "counts", "countsBySide"):
+        same = normalized_cross(theirs.get(name)) == normalized_cross(mine[name])
+        verdict.result(name, same, "" if same else f"theirs {json.dumps(theirs.get(name))}, "
+                                                   f"mine {json.dumps(mine[name])}")
+    their_items = [normalized_cross(item) for item in theirs.get("items") or []]
+    my_items = [normalized_cross(item) for item in mine["items"]]
+    theirs_by = defaultdict(list)
+    for item in their_items:
+        theirs_by[cross_identity(item)].append(item)
+    mine_by = defaultdict(list)
+    for item in my_items:
+        mine_by[cross_identity(item)].append(item)
+    for family in FAMILIES:
+        missing = [item for identity, items in mine_by.items() if identity[0] == family
+                   for item in items[len(theirs_by.get(identity, [])):]]
+        extra = [item for identity, items in theirs_by.items() if identity[0] == family
+                 for item in items[len(mine_by.get(identity, [])):]]
+        differing = []
+        for identity, items in mine_by.items():
+            if identity[0] != family:
+                continue
+            for mine_item, their_item in zip(items, theirs_by.get(identity, [])):
+                if mine_item != their_item:
+                    out = []
+                    json_differences(their_item, mine_item, "", out)
+                    differing.append(f"{describe_cross_item(mine_item)}: " + "; ".join(
+                        line.replace("stored report", "theirs").replace("scan JSON", "mine") for line in out))
+        count = sum(len(items) for identity, items in mine_by.items() if identity[0] == family)
+        ok = not missing and not extra and not differing
+        verdict.result(f"{family} items equal", ok, f"{count} mine" if ok else
+                       f"{len(missing)} only mine, {len(extra)} only theirs, {len(differing)} differ")
+        verdict.listing([f"only mine: {describe_cross_item(item)}" for item in missing]
+                        + [f"only theirs: {describe_cross_item(item)}" for item in extra] + differing)
+    def text(item):
+        return json.dumps(item, sort_keys=True)
+    if sorted(map(text, their_items)) == sorted(map(text, my_items)):
+        first = next((number for number, (one, other) in enumerate(zip(their_items, my_items)) if one != other), None)
+        verdict.result("items in design 6.7's order", first is None,
+                       "" if first is None else f"first difference at items[{first}]: theirs "
+                       f"{describe_cross_item(their_items[first])}, mine {describe_cross_item(my_items[first])}")
+
+
+def tally_cross(verdict, model, mine):
+    verdict.section("tally (information; design 10.4 step 3's counts per kind)")
+    if model.not_compared is not None:
+        verdict.info(f"not compared: {model.not_compared['reason']}: {model.not_compared['text']}")
+        return
+    verdict.info("agreements: " + ", ".join(f"{entry['family']} {entry['count']}" for entry in mine["agreements"]))
+    verdict.info(f"excluded: self pairs {mine['excluded']['selfPairs']}, implicit-module pairs "
+                 f"{mine['excluded']['implicitModulePairs']}")
+    for entry in mine["countsBySide"]:
+        verdict.info(f"{entry['kind']:>20} ({KIND_GROUP[entry['kind']]})  {entry['family']:<12} "
+                     f"{str(entry['side']):<6} {entry['count']}")
+    verdict.info(f"items: {len(mine['items'])}; unclassified: "
+                 f"{sum(1 for item in mine['items'] if item['kind'] == 'unclassified')}")
+    by_kind = defaultdict(list)
+    for item in mine["items"]:
+        by_kind[item["kind"]].append(item)
+    for kind in PRODUCED_KINDS:
+        if kind in by_kind and kind != "unclassified":
+            verdict.info(f"examples of {kind}:")
+            for item in by_kind[kind][:3]:
+                verdict.info(f"    {describe_cross_item(item)}")
+    unclassified = by_kind.get("unclassified", [])
+    verdict.result("no item is unclassified (design 10.4 step 3; information here, the gate is there)",
+                   True, f"{len(unclassified)} unclassified" if unclassified else "none")
+    verdict.listing(describe_cross_item(item) for item in unclassified)
+    if model.facts.usr_reasons:
+        verdict.info("records without a USR, by usrReason (reading 76): " + ", ".join(
+            f"{reason} {count}" for reason, count in sorted(model.facts.usr_reasons.items())))
+
+
+def mode_crosscheck(args):
+    scan = read_json(args.scan, "scan JSON")
+    verdict = Verdict(args.all)
+    print(f"coupling-check crosscheck: {scan.get('package')}, scan JSON {args.scan}"
+          + (f", store {args.store}" if args.store else ""))
+    database = snapshot = None
+    if args.store:
+        if not os.path.isfile(args.store):
+            fail(f"no store at {args.store}")
+        try:
+            database = sqlite3.connect(f"file:{args.store}?mode=ro", uri=True)
+        except sqlite3.Error as error:
+            fail(f"the store {args.store} doesn't open: {error}")
+        snapshot = pick_snapshot(verdict, database, scan, args.snapshot)
+    try:
+        if database is not None and snapshot is not None and args.inputs != "json":
+            facts = facts_from_store(database, snapshot)
+        else:
+            facts = facts_from_scan(scan)
+        model = CrossModel(facts)
+        mine = model.block()
+        verdict.section(f"inputs: {facts.source}")
+        verdict.info(f"{len(facts.targets)} targets, {len(facts.syntax_types)} syntax types, "
+                     f"{len(facts.syntax_edges)} syntax edges, {len(facts.syntax_cycles)} syntax cycles, "
+                     f"{len(facts.syntax_pairs)} syntax module pairs; {len(facts.index_types)} typeIndex rows, "
+                     f"{len(facts.type_edges)} typeEdge rows, {len(facts.system_modules)} system modules, "
+                     f"{len(facts.module_edges)} module edges; {len(facts.type_records)} type records")
+        verdict.result("the inputs read and hang together", not model.problems,
+                       f"{len(model.problems)} problems" if model.problems else "")
+        verdict.listing(model.problems)
+        block = (scan.get("syntaxCoupling") or {}).get("crossCheck")
+        if block is None:
+            verdict.result("the scan JSON holds syntaxCoupling.crossCheck (design 6.6)", False, "absent")
+        elif (block.get("notCompared") or {}).get("reason") == "notBuilt":
+            verdict.result("crossCheck is built (not the step-4 placeholder notBuilt)", False,
+                           "a scan before step 7's product code: compared with nothing")
+        else:
+            check_cross_shape(verdict, block)
+            compare_cross(verdict, "the scan JSON", block, mine)
+        if database is not None and snapshot is not None:
+            report, detail = stored_report(database, snapshot)
+            stored = ((report or {}).get("syntaxCoupling") or {}).get("crossCheck")
+            if report is None or stored is None:
+                verdict.result("the stored report holds syntaxCoupling.crossCheck", False, detail)
+            elif (stored.get("notCompared") or {}).get("reason") == "notBuilt":
+                verdict.result("the stored crossCheck is built (not the step-4 placeholder notBuilt)", False,
+                               "a store written before step 7's product code")
+            else:
+                compare_cross(verdict, "the stored report blob", stored, mine)
+                verdict.result("the stored blob's noIndexCounterpart equals the scan JSON's",
+                               block is None or stored.get("noIndexCounterpart") == block.get("noIndexCounterpart"))
+        tally_cross(verdict, model, mine)
+        if args.write_items:
+            with open(args.write_items, "w", encoding="utf-8") as handle:
+                json.dump(mine, handle, indent=1, sort_keys=True, ensure_ascii=False)
+                handle.write("\n")
+    except sqlite3.Error as error:
+        verdict.result("the store reads", False, str(error))
+    finally:
+        if database is not None:
+            database.close()
+    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: crosscheck")
+    return 1 if verdict.failed else 0
+
+
+# --------------------------------------------------------------------------
 # Modes
 
 
@@ -3331,8 +4508,15 @@ def main():
     edges.add_argument("--own-only", action="store_true",
                        help="re-derive and check the invariants without comparing rows (a scan before step 6b)")
     edges.add_argument("--all", action="store_true", help="list every difference")
-    for later, step in (("crosscheck", "7"), ("diff", "8a")):
-        modes.add_parser(later, help=f"written in plan step {step}")
+    cross = modes.add_parser("crosscheck", help="re-derive every cross-check item and kind (design 6)")
+    cross.add_argument("scan", help="the scan JSON (`scan --index --format json`)")
+    cross.add_argument("--store", help="the store the scan saved into: the inputs come from its rows")
+    cross.add_argument("--snapshot", type=int, help="the snapshot id (default: the package's latest)")
+    cross.add_argument("--inputs", choices=["store", "json"], default="store",
+                       help="with --store, where the inputs come from (default: store)")
+    cross.add_argument("--write-items", help="also write the re-derived crossCheck block here, as JSON")
+    cross.add_argument("--all", action="store_true", help="list every difference")
+    modes.add_parser("diff", help="written in plan step 8a")
     args = parser.parse_args()
     if args.mode == "syntax":
         sys.exit(mode_syntax(args))
@@ -3340,6 +4524,8 @@ def main():
         sys.exit(mode_rows(args))
     if args.mode == "edges":
         sys.exit(mode_edges(args))
+    if args.mode == "crosscheck":
+        sys.exit(mode_crosscheck(args))
     fail(f"mode {args.mode} is written in a later plan step")
 
 

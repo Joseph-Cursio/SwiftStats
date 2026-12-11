@@ -216,7 +216,8 @@ struct SyntaxCouplingStoreTests {
         defer { package.remove() }
         let snapshot = try SnapshotHarness.scan(package, commit: "c2")
         let fresh = try store.load(id: try store.save(snapshot))
-        #expect(fresh.syntaxCoupling?.report(crossCheck: .notBuilt) == snapshot.report.syntaxCoupling)
+        let block = try #require(snapshot.report.syntaxCoupling)
+        #expect(fresh.syntaxCoupling?.report(crossCheck: block.crossCheck) == block)
         #expect(Dictionary(uniqueKeysWithValues: fresh.functions.map { ($0.key, $0.coupling) })
             == Dictionary(uniqueKeysWithValues: snapshot.report.records.map { ($0.key, $0.coupling) }))
         #expect(try store.load(id: old.id).syntaxCoupling == nil)

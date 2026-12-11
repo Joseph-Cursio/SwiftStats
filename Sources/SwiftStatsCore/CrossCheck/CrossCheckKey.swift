@@ -1,0 +1,38 @@
+//
+//  CrossCheckKey.swift
+//  SwiftStatsCore
+//
+//  The key the cross-check compares a type by (M7b, design §6.2): M7's
+//  three-part identity (target, type path, file when file-scoped) and the
+//  kind class. A nominal syntax type maps to the index through it; an
+//  extension group's key is its own, which no index key equals; an index
+//  type's is always nominal. Several syntax types, or several USRs, may
+//  share one key (design §3.5): their facts merge under it.
+//
+
+/// A type's key in the cross-check.
+struct CrossCheckKey: Hashable, Sendable {
+    /// Its target.
+    let module: String
+    /// Its type path.
+    let typePath: String
+    /// Its file when file-scoped; empty otherwise.
+    let typeFile: String
+    /// Nominal type or extension group.
+    let kindClass: SyntaxTypeIdentity.KindClass
+
+    /// Whether it is an extension group's.
+    var isGroup: Bool {
+        kindClass == .group
+    }
+
+    /// Its type path's first component.
+    var outermost: String {
+        String(typePath.prefix { $0 != "." })
+    }
+
+    /// Its type path's last component.
+    var innermost: String {
+        typePath.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init) ?? typePath
+    }
+}

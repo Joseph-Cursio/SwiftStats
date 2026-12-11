@@ -76,10 +76,11 @@ extension ScanReport {
     }
 
     /// The report with `index` attached, the `index` collector's status
-    /// replaced by `status` and the roll-ups' USR counts rebuilt from it
-    /// (M7): how a scan attaches its index results, so a fresh scan and a
-    /// carried one roll them up alike. A nil `index` leaves every roll-up
-    /// without USR counts.
+    /// replaced by `status`, the roll-ups' USR counts rebuilt from it (M7)
+    /// and the syntax coupling's cross-check recomputed from the report's
+    /// facts (M7b, design §6.1): how a scan attaches its index results, so
+    /// a fresh scan and a carried one roll them up and compare them alike.
+    /// A nil `index` leaves every roll-up without USR counts.
     func with(index: IndexReport?, status: CollectorStatus) -> Self {
         let plain = rollups.map { $0.with(index: nil) }
         let built = index.map { IndexRollupBuilder(targets: targets, records: records, report: $0).rollups(plain) }
@@ -92,6 +93,7 @@ extension ScanReport {
         )
         report.index = index
         report.history = history
+        report.syntaxCoupling = syntaxCoupling?.with(crossCheck: CrossCheck.make(CrossCheckFacts(report: report)))
         return report
     }
 

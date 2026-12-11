@@ -3862,10 +3862,77 @@
   },
   "syntaxCoupling" : {
     "crossCheck" : {
+      "agreements" : [
+
+      ],
+      "counts" : [
+
+      ],
+      "countsBySide" : [
+
+      ],
+      "excluded" : null,
+      "items" : [
+
+      ],
+      "noIndexCounterpart" : [
+        "fanOut",
+        "fanOutImplicitMember",
+        "fanOutChained",
+        "byReceiver",
+        "distinctBaseNames",
+        "macroExpansions",
+        "defaultedParameters",
+        "variadicParameters",
+        "inoutParameters",
+        "closureParameters",
+        "escapingClosureParameters",
+        "globalRefs",
+        "mutableGlobalRefs",
+        "staticRefs",
+        "mutableStaticRefs",
+        "singletonRefs",
+        "nom",
+        "instanceMembers",
+        "staticMembers",
+        "initialisers",
+        "computedProperties",
+        "subscripts",
+        "noa",
+        "caseCount",
+        "wmcCognitive",
+        "wmcDecisions",
+        "wmcIsDefaults",
+        "lcom4",
+        "lcom4NullReason",
+        "ceConcrete",
+        "ceProtocol",
+        "ceView",
+        "ceNamespace",
+        "ceFamily",
+        "internalRefs",
+        "externalNameCount",
+        "platformNameCount",
+        "unresolvedTypeRefs",
+        "ambiguousTypeRefs",
+        "hasKnownAttachedMacro",
+        "ceWithReexports",
+        "caWithReexports",
+        "conditions"
+      ],
       "notCompared" : {
-        "reason" : "notBuilt",
-        "text" : "the cross-check is not built yet"
-      }
+        "reason" : "needsIndex",
+        "text" : "needs index: skipped, not requested; scan --index runs it"
+      },
+      "notProducedInM7b" : [
+        "nestedFunctionCall",
+        "localTypeConstructor",
+        "labels",
+        "overloadMerge",
+        "receiverSplit",
+        "callableValue",
+        "unindexedSymbol"
+      ]
     },
     "moduleEdges" : [
       {

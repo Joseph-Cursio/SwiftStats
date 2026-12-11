@@ -177,7 +177,7 @@ enum SyntaxCouplingBuilder {
             typeCycles: cycles,
             moduleEdges: moduleEdges,
             unresolvedExtensions: ModuleCouplingMapper.sorted(parts.flatMap(\.unresolvedExtensions)),
-            crossCheck: .notBuilt
+            crossCheck: .notCompared(.indexAbsent)
         )
         return Built(
             report: report,

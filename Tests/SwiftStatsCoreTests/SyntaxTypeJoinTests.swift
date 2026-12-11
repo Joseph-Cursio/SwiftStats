@@ -45,7 +45,7 @@ struct SyntaxTypeJoinTests {
         #expect(built.moduleValues == harness.measured.coupling.moduleValues)
         #expect(built.warnings.isEmpty)
         #expect(built.report.types.count == 85)
-        #expect(built.report.crossCheck == .notBuilt)
+        #expect(built.report.crossCheck == .notCompared(.indexAbsent))
     }
 
     @Test("every nominal type record of the fixture joins one type")

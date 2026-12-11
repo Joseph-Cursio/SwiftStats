@@ -60,7 +60,7 @@ struct CouplingRollupTests {
         }
     }
 
-    @Test("the scan's syntaxCoupling is kept, unchanged, through the index group's attachment")
+    @Test("the scan's syntaxCoupling is kept through the index group's attachment, only its cross-check recomputed")
     func blockAttached() async throws {
         var syntaxOnly: SyntaxCouplingReport?
         try await CouplingFixtureScan.syntaxOnly().run { _, outcome in
@@ -70,10 +70,10 @@ struct CouplingRollupTests {
         let block = try #require(syntaxOnly)
         try await CouplingFixtureScan.indexed().run { _, outcome in
             #expect(outcome.report.index != nil)
-            #expect(outcome.report.syntaxCoupling == block)
+            #expect(outcome.report.syntaxCoupling?.with(crossCheck: block.crossCheck) == block)
         }
         #expect(block.types.count == 85)
         #expect(block.typeEdges.count == 51)
-        #expect(block.crossCheck == .notBuilt)
+        #expect(block.crossCheck.notCompared?.text == "needs index: skipped, not requested; scan --index runs it")
     }
 }

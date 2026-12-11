@@ -10,7 +10,9 @@
 //  and its unresolved extensions; and the cross-check against the index.
 //  It is present exactly when `metrics.couplingDefinition` is set, even
 //  with every list empty; the module values are in the module-scope
-//  roll-ups.
+//  roll-ups. The cross-check is recomputed from the report's stored facts
+//  whenever the scan attaches its index results (`ScanReport.with(index:
+//  status:)`); until then it reads "needs index: absent".
 //
 
 /// The syntax side's types, edges, cycles, imports and the cross-check.
@@ -38,4 +40,16 @@ public struct SyntaxCouplingReport: Codable, Hashable, Sendable {
     public let unresolvedExtensions: [SyntaxUnresolvedExtension]
     /// The cross-check against the index side.
     public let crossCheck: CrossCheckReport
+
+    /// The block with `crossCheck` replacing its cross-check.
+    func with(crossCheck: CrossCheckReport) -> Self {
+        Self(
+            types: types,
+            typeEdges: typeEdges,
+            typeCycles: typeCycles,
+            moduleEdges: moduleEdges,
+            unresolvedExtensions: unresolvedExtensions,
+            crossCheck: crossCheck
+        )
+    }
 }

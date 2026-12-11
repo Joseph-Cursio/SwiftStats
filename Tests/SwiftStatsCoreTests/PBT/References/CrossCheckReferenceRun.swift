@@ -1,0 +1,189 @@
+//
+//  CrossCheckReferenceRun.swift
+//  SwiftStatsCoreTests
+//
+//  One run of the reference over one set of facts: the lookups every
+//  family shares, the member rules 1–5 (design §6.3; an extension group
+//  skips them, C4) and rule 12's nesting families. The families are in the
+//  `+Modules`, `+Edges`, `+Referrers` and `+Cycles` files.
+//
+//  Readings shared with the checker (m7b-07-checker.md):
+//  - rule 1's "primary type record" is the type record, not an extension,
+//    at the syntax type's stored file and line whose name ends in the
+//    path's last component; "an enclosing type record" is any type record
+//    of that file whose range holds it (reading 82);
+//  - rule 3 applies to every nominal endpoint with no `typeIndex` row that
+//    rules 1 and 2 leave (reading 73);
+//  - a key's nesting families are (module, typeFile, the path's first
+//    component), plus, for each local syntax type holding it, its `localTo`
+//    record's (module, typeFile, the record's type path's first
+//    component). Two keys share a family when a member of one set and a
+//    member of the other have the same module and outermost name and the
+//    same type file or one of the two type files empty (reading 79, as
+//    amended by design erratum E8: a private member of a family
+//    is file-scoped, its outer type isn't).
+//
+
+/// The reference's work over one set of facts.
+struct CrossCheckReferenceRun {
+    /// The key type.
+    typealias Key = CrossCheckReference.Key
+    /// The kind type.
+    typealias Kind = CrossCheckReference.Kind
+    /// The item type.
+    typealias Item = CrossCheckReference.Item
+
+    /// One nesting family: a module, a type file and an outermost name.
+    struct FamilyKey: Hashable {
+        /// The module.
+        let module: String
+        /// The type file.
+        let typeFile: String
+        /// The outermost type's name.
+        let outermost: String
+    }
+
+    /// The modules SwiftCodeMetrics' `ceAll` leaves out (design §6.2.1).
+    static let implicitModules: Set<String> = ["Swift", "_Concurrency", "_StringProcessing"]
+    /// The modules the toolchain implies and the index never records (rule
+    /// 8, as amended by design erratum E8).
+    static let toolchainModules: Set<String> = ["SwiftShims", "Builtin"]
+
+    /// The facts.
+    let facts: CrossCheckReference.Facts
+    /// The targets by name.
+    let targets: [String: CrossCheckReference.Target]
+    /// The syntax types holding each key.
+    let syntaxHolders: [Key: [CrossCheckReference.SyntaxType]]
+    /// The USRs holding each key.
+    let indexHolders: [Key: Set<String>]
+    /// The syntax types by identity.
+    let types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
+    /// The type records by file.
+    let records: [String: [CrossCheckReference.TypeRecord]]
+
+    /// A run over `facts`.
+    init(facts: CrossCheckReference.Facts) {
+        self.facts = facts
+        targets = Dictionary(facts.targets.map { ($0.name, $0) }) { first, _ in first }
+        syntaxHolders = Dictionary(grouping: facts.syntaxTypes) { $0.identity.key }
+        indexHolders = facts.indexTypes.reduce(into: [:]) { holders, row in
+            holders[row.key, default: []].insert(row.usr)
+        }
+        types = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
+        records = Dictionary(grouping: facts.typeRecords) { $0.file }
+    }
+
+    /// Whether `lhs` comes before `rhs`: family, kind, side, then the key
+    /// by code points.
+    static func precedes(_ lhs: Item, _ rhs: Item) -> Bool {
+        let noSide = CrossCheckReference.Side.allCases.count
+        let left = [lhs.family.rank, lhs.kind.rank, lhs.side?.rank ?? noSide]
+        let right = [rhs.family.rank, rhs.kind.rank, rhs.side?.rank ?? noSide]
+        if left != right {
+            return left.lexicographicallyPrecedes(right)
+        }
+        return lhs.key.lexicographicallyPrecedes(rhs.key) { first, second in
+            first.unicodeScalars.lexicographicallyPrecedes(second.unicodeScalars)
+        }
+    }
+
+    /// Every item, sorted.
+    func items() -> [Item] {
+        let pairs = pairItems()
+        let edges = edgeSets()
+        var found = pairs.map(\.item) + valueItems(pairs: pairs) + Array(edges.items.values)
+        found += referrerItems(edges: edges) + cycleItems(edges: edges) + testModuleItems(edges: edges)
+        return found.sorted(by: Self.precedes)
+    }
+
+    /// Whether `module` is a test target.
+    func isTest(_ module: String) -> Bool {
+        targets[module]?.isTest ?? false
+    }
+
+    /// Whether `module` is a plugin target.
+    func isPlugin(_ module: String) -> Bool {
+        targets[module]?.isPlugin ?? false
+    }
+
+    /// Whether more than one syntax type, or more than one USR, holds `key`.
+    func isShared(_ key: Key) -> Bool {
+        (syntaxHolders[key]?.count ?? 0) > 1 || (indexHolders[key]?.count ?? 0) > 1
+    }
+
+    /// Rules 1–5 that apply to `key` as a nominal endpoint or member.
+    func memberRules(_ key: Key) -> [Kind] {
+        guard !key.isGroup else {
+            return []
+        }
+        let indexed = indexHolders[key] != nil
+        let rules: [(applies: Bool, kind: Kind)] = [
+            (!indexed && isUnderIfConfig(key), .buildConfiguration),
+            (isPlugin(key.module), .pluginTarget),
+            (!indexed, .noIndexValue),
+            (syntaxHolders[key] == nil, .noSyntaxValue),
+            (isShared(key), .identityShared)
+        ]
+        return rules.filter(\.applies).map(\.kind)
+    }
+
+    /// Whether a syntax type holding `key` has a primary type record, or a
+    /// type record enclosing it, with an `ifConfig` (rule 1).
+    func isUnderIfConfig(_ key: Key) -> Bool {
+        (syntaxHolders[key] ?? []).contains { holder in
+            guard let primary = primaryRecord(of: holder) else {
+                return false
+            }
+            return (records[primary.file] ?? []).contains { record in
+                record.hasIfConfig && record.start <= primary.start && primary.end <= record.end
+            }
+        }
+    }
+
+    /// `holder`'s primary type record (design §2.3: its file and line).
+    func primaryRecord(of holder: CrossCheckReference.SyntaxType) -> CrossCheckReference.TypeRecord? {
+        let last = holder.identity.key.typePath.split(separator: ".").last.map(String.init) ?? ""
+        return (records[holder.file] ?? [])
+            .filter { record in
+                record.module == holder.identity.key.module && record.start.line == holder.line
+                    && !record.isExtension && record.name.split(separator: ".").last.map(String.init) == last
+            }
+            .min { $0.start.column < $1.start.column }
+    }
+
+    /// `key`'s syntax nesting families (rule 12).
+    func families(of key: Key) -> Set<FamilyKey> {
+        var found: Set<FamilyKey> = [FamilyKey(module: key.module, typeFile: key.typeFile, outermost: key.outermost)]
+        for holder in syntaxHolders[key] ?? [] where !holder.identity.localTo.isEmpty {
+            guard let function = facts.functionTypes[holder.identity.localTo], let path = function.typePath,
+                  !path.isEmpty else {
+                continue
+            }
+            let outermost = String(path.prefix { $0 != "." })
+            found.insert(FamilyKey(module: function.module, typeFile: function.typeFile, outermost: outermost))
+        }
+        return found
+    }
+
+    /// Whether `first` and `second` are in one syntax nesting family.
+    func shareFamily(_ first: Key, _ second: Key) -> Bool {
+        let theirs = families(of: second)
+        return families(of: first).contains { mine in
+            theirs.contains { other in
+                mine.module == other.module && mine.outermost == other.outermost
+                    && (mine.typeFile == other.typeFile || mine.typeFile.isEmpty || other.typeFile.isEmpty)
+            }
+        }
+    }
+
+    /// An item.
+    func item(
+        _ family: CrossCheckReference.Family,
+        _ side: CrossCheckReference.Side?,
+        _ kind: Kind,
+        _ key: [String]
+    ) -> Item {
+        Item(family: family, side: side, kind: kind, key: key)
+    }
+}
