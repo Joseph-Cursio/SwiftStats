@@ -6,10 +6,11 @@
 //  §9.2; step 4): `Archive → Ledger` spelled only through a typealias,
 //  `Self` and qualified spellings not counted as aliases, an edge's first
 //  position (the byte-order-mark file's line 1 among them), a declaration
-//  reference in an extension in another file placed in that file, and a
-//  reference two candidate ranges hold credited without a position. This
-//  file imports SwiftCodeMetrics, so it spells none of the four names
-//  both modules declare.
+//  reference in an extension in another file placed in that file, a
+//  reference two candidate ranges hold credited without a position, and
+//  a reference in a nested type's method credited from the innermost
+//  type. This file imports SwiftCodeMetrics, so it spells none of the
+//  four names both modules declare.
 //
 
 import SwiftCodeMetrics
@@ -110,5 +111,20 @@ struct TypeReferenceAttributionTests {
         #expect(edge.aliasOnly == false)
         // The second fact joins the same record, which keeps the first.
         #expect(built.warnings.isEmpty)
+    }
+
+    @Test("a reference in a nested type's method is credited from the innermost type holding it")
+    func innermostSource() throws {
+        let source = "struct Target {}\n\nstruct Outer {\n    struct Inner {\n        func make() -> Int {\n"
+            + "            _ = Target()\n            return 0\n        }\n    }\n}\n"
+        let report = try SyntaxCouplingHarness.single(source).built().report
+        let inner = try #require(report.typeEdges.first { edge in
+            edge.source.typePath == "Outer.Inner" && edge.target.typePath == "Target"
+        })
+
+        #expect(inner.references == 1)
+        #expect(inner.file == "Sources/Lib/File.swift")
+        #expect(inner.line == 6)
+        #expect(report.typeEdges.contains { $0.source.typePath == "Outer" && $0.references > 0 } == false)
     }
 }

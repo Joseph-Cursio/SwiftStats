@@ -58,11 +58,14 @@ enum FunctionCouplingMapper {
     static let needsModulePassStatus = "needs_module_pass"
 
     /// `joined`'s records given their coupling values from the
-    /// SwiftCodeMetrics records in `syntax` they joined, with a warning for
-    /// each status or receiver kind that can't be mapped, after the join's
-    /// own warnings. A target whose module pass reordered its records
+    /// SwiftCodeMetrics records in `syntax` they joined, and a warning for
+    /// each status or receiver kind that can't be mapped, by file, line
+    /// and message. A target whose module pass reordered its records
     /// gives none: its records are the file passes' (design §1.3).
-    static func attach(to joined: SyntaxRecordJoin.Joined, syntax: PackageSyntax) -> SyntaxRecordJoin.Joined {
+    static func attach(
+        to joined: SyntaxRecordJoin.Joined,
+        syntax: PackageSyntax
+    ) -> (records: [FunctionRecord], problems: [Problem]) {
         var records = joined.records
         var problems: [Problem] = []
         for index in records.indices {
@@ -88,8 +91,7 @@ enum FunctionCouplingMapper {
         for (index, coupling) in placements(in: joined, syntax: syntax) {
             records[index].coupling = coupling
         }
-        let warnings = problems.sorted(by: Problem.precedes).map { ScanWarning(file: $0.file, message: $0.message) }
-        return SyntaxRecordJoin.Joined(records: records, matches: joined.matches, warnings: joined.warnings + warnings)
+        return (records, problems.sorted(by: Problem.precedes))
     }
 
     /// The values one SwiftCodeMetrics record's raw status, fan-out,

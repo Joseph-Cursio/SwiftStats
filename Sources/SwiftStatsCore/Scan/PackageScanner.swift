@@ -226,9 +226,11 @@ public struct PackageScanner {
     /// SwiftStats' own measurements of `targets`' files, with the
     /// package's module names and the platform table `platformTable`
     /// gives, whose warnings join the scan's. SwiftCodeMetrics walks the
-    /// parsed files once (`SyntaxWalk`), its records are joined to the
-    /// function records once (`SyntaxRecordJoin`), and its types to the
-    /// type records, giving the syntax coupling (`SyntaxCouplingBuilder`).
+    /// parsed files once (`SyntaxWalk`), and each target's analysis is
+    /// reduced before the next is walked (`SyntaxReduction`): its records
+    /// joined to the function records (`SyntaxRecordJoin`), and its types
+    /// to the type records, giving the syntax coupling
+    /// (`SyntaxCouplingBuilder`).
     static func measure(
         _ targets: [TargetSummary],
         root: URL,
@@ -242,15 +244,14 @@ public struct PackageScanner {
         let (resolved, collisionWarnings) = KeyCollisions.resolve(collected.records)
         let ignoresCases = SwiftLintSettings.ignoresCaseStatements(packageRoot: root)
         let parsed = zip(targets, parsedByTarget).flatMap { target, files in files.map { (target.name, $0) } }
+        var reduction = SyntaxReduction(resolved, collected: collected, parsed: parsed, names: moduleNames)
         let syntax = SyntaxWalk.run(
-            targets: targets,
-            parsedByTarget: parsedByTarget,
+            Array(zip(targets, parsedByTarget)),
             names: moduleNames,
             options: SyntaxWalk.options(ignoresCaseStatements: ignoresCases),
             table: table.table
-        )
-        let joined = SyntaxRecordJoin.join(resolved, syntax: syntax, files: parsed)
-        let coupling = SyntaxCouplingBuilder.build(syntax, joined, collected, parsedByTarget, names: moduleNames)
+        ) { reduction.reduce($0) }
+        let (joined, coupling) = reduction.finish(syntax)
         let (sitrep, sitrepWarnings) = sitrep(parsedByTarget)
         let generatedFiles = Set(collected.files.filter(\.generated).map(\.path))
         let inventory = TestInventory.inventory(

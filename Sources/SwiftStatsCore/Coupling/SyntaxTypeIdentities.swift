@@ -10,7 +10,9 @@
 //  disagrees, the scan warns and keeps SwiftStats' reading. An extension
 //  group is stored when one of its facts joined a record. Should two types
 //  still map to one identity, the second in SwiftCodeMetrics' order isn't
-//  stored. Each type record is given the identity of the type it joined,
+//  stored, across targets too, since targets are reduced one at a time;
+//  the warning names both types by target, path, `localTo` and file.
+//  Each type record is given the identity of the type it joined,
 //  an extension record that of the type holding its fact, which is what
 //  the reference attribution credits.
 //
@@ -36,26 +38,34 @@ struct SyntaxTypeIdentities {
     private(set) var byRecord: [Int: SyntaxTypeIdentity] = [:]
     /// The warnings of file-scope disagreements and shared identities.
     private(set) var problems: [FunctionCouplingMapper.Problem] = []
+    /// Every identity stored so far, earlier targets' included, with the
+    /// text naming its type.
+    private(set) var taken: [SyntaxTypeIdentity: String]
 
     /// The identities of the types `context` joined, file scope read from
-    /// `fileScopedTypes` (dotted paths by file).
-    init(_ context: SyntaxCouplingBuilder.Context, fileScopedTypes: [String: Set<String>]) {
+    /// `fileScopedTypes` (dotted paths by file), none of those `taken`
+    /// already holds.
+    init(
+        _ context: SyntaxCouplingBuilder.Context,
+        fileScopedTypes: [String: Set<String>],
+        taken: [SyntaxTypeIdentity: String]
+    ) {
         let (syntax, joined) = (context.syntax, context.joined)
         byKey = syntax.modules.map { _ in [:] }
-        var seen: [SyntaxTypeIdentity: TypeKey] = [:]
+        self.taken = taken
         var identityOfEntry: [Int: SyntaxTypeIdentity] = [:]
         for (index, entry) in joined.entries.enumerated() {
             let key = syntax.modules[entry.module].analysis.types[entry.result].key
             guard let identity = identity(of: entry, key: key, in: context, fileScopedTypes: fileScopedTypes) else {
                 continue
             }
-            if let first = seen[identity] {
-                let message = "SwiftCodeMetrics types \(first.description) and \(key.description) "
-                    + "map to one identity; the second isn't stored"
+            let name = Self.name(of: entry, key: key, names: context.names)
+            if let first = self.taken[identity] {
+                let message = "SwiftCodeMetrics types \(first) and \(name) map to one identity; the second isn't stored"
                 problems.append(FunctionCouplingMapper.Problem(file: "", line: 0, message: message))
                 continue
             }
-            seen[identity] = key
+            self.taken[identity] = name
             identityOfEntry[index] = identity
             stored.append(Stored(entry: index, identity: identity))
             byKey[entry.module][key] = identity
@@ -73,6 +83,16 @@ struct SyntaxTypeIdentities {
                 byRecord[record] = identity
             }
         }
+    }
+
+    /// The text naming the type of `entry`, keyed `key`: its target and
+    /// path, then ` in ` and its `localTo` when local, then ` @ ` and
+    /// SwiftCodeMetrics' file when keyed by file, as SwiftCodeMetrics'
+    /// `TypeKey.description` reads with target names and SwiftStats' keys.
+    private static func name(of entry: SyntaxTypeJoin.Entry, key: TypeKey, names: ModuleNames) -> String {
+        let local = entry.localTo.isEmpty ? "" : " in \(entry.localTo)"
+        let file = key.file.map { " @ \($0)" } ?? ""
+        return ([names.target(of: key.module)] + key.path).joined(separator: ".") + local + file
     }
 
     /// These identities, keeping only the types in `kept`.

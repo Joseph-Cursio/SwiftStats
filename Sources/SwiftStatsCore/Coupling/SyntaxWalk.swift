@@ -10,14 +10,14 @@
 //  point order breaking ties. Per target, the file pass runs on every core,
 //  each result stored at its file's place, so the order never depends on
 //  scheduling; then the module pass, one target at a time; and the file
-//  passes are released before the next target. Each target's module
-//  analysis is kept whole until the walk ends (`ModuleSyntax.analysis`),
-//  so the peak holds every target's: the reduction of each one, before
-//  the next target, to what the scan stores (design §1.3 item 4) is still
-//  to come. The package pass runs once at the end, over slim copies of
-//  the module analyses: it reads only each one's module, test flag,
-//  imports and version (`PackagePass.swift:13-79`), so its result is the
-//  same.
+//  passes are released before the next target. A scan's walk hands each
+//  target's module analysis to a reduction (`SyntaxReduction`) before the
+//  next target is walked, and keeps only a slim copy, so the peak holds
+//  one target's whole analysis (design §1.3 item 4); the other walk keeps
+//  every analysis whole, for tests. The package pass runs once at the
+//  end, over slim copies of the module analyses: it reads only each one's
+//  module, test flag, imports and version (`PackagePass.swift:13-79`), so
+//  its result is the same.
 //  SwiftCodeMetrics is given C99 module names, which imports use.
 //
 
@@ -25,6 +25,17 @@ import SwiftCodeMetrics
 
 /// Runs SwiftCodeMetrics over every target of a scan.
 enum SyntaxWalk {
+    /// What every pass of a walk is given: the module names, the options
+    /// and the platform table.
+    private struct Pass {
+        /// The package's module names.
+        let names: ModuleNames
+        /// The options.
+        let options: MetricsOptions
+        /// The platform table.
+        let table: PlatformTable
+    }
+
     /// How the file passes of one target run.
     enum FileConcurrency: Sendable {
         /// On every core, each result stored at its file's place.
@@ -41,27 +52,26 @@ enum SyntaxWalk {
         return options
     }
 
-    /// The analysis of every target in `targets`, whose parsed files are
-    /// `parsedByTarget`'s at the same place, with the file passes on every
-    /// core.
+    /// The analysis of every target in `targets`, each with its parsed
+    /// files, with the file passes on every core: each target's whole
+    /// analysis is handed to `reduce`, in walk order, before the next
+    /// target is walked, and the result keeps only its files, its test
+    /// flag and the analysis the package pass reads (imports, version and
+    /// options), so the peak holds one target's.
     static func run(
-        targets: [TargetSummary],
-        parsedByTarget: [[ParsedFile]],
+        _ targets: [(target: TargetSummary, files: [ParsedFile])],
         names: ModuleNames,
         options: MetricsOptions,
-        table: PlatformTable
+        table: PlatformTable,
+        reducing reduce: (ModuleSyntax) -> Void
     ) -> PackageSyntax {
-        run(
-            Array(zip(targets, parsedByTarget)),
-            names: names,
-            options: options,
-            table: table,
-            fileConcurrency: .parallel
-        )
+        let pass = Pass(names: names, options: options, table: table)
+        return walk(targets, pass: pass, fileConcurrency: .parallel, keepsAnalyses: false, reduce: reduce)
     }
 
     /// The analysis of every target in `targets`, each with its parsed
-    /// files, with the file passes run as `fileConcurrency` says.
+    /// files, with the file passes run as `fileConcurrency` says, every
+    /// target's whole analysis kept.
     static func run(
         _ targets: [(target: TargetSummary, files: [ParsedFile])],
         names: ModuleNames,
@@ -69,6 +79,24 @@ enum SyntaxWalk {
         table: PlatformTable,
         fileConcurrency: FileConcurrency
     ) -> PackageSyntax {
+        let pass = Pass(names: names, options: options, table: table)
+        return walk(targets, pass: pass, fileConcurrency: fileConcurrency, keepsAnalyses: true) { _ in
+            // Every analysis is kept whole; nothing to reduce.
+        }
+    }
+
+    /// The analysis of every target in `targets` with `pass`, the file
+    /// passes run as `fileConcurrency` says, each target's whole analysis
+    /// handed to `reduce` and kept whole when `keepsAnalyses`, else
+    /// slimmed.
+    private static func walk(
+        _ targets: [(target: TargetSummary, files: [ParsedFile])],
+        pass: Pass,
+        fileConcurrency: FileConcurrency,
+        keepsAnalyses: Bool,
+        reduce: (ModuleSyntax) -> Void
+    ) -> PackageSyntax {
+        let (names, options, table) = (pass.names, pass.options, pass.table)
         let ordered = targets
             .map { target, files in (target: target, files: files.sorted(by: fileOrder)) }
             .sorted { CodePointOrder.precedes($0.target.name, $1.target.name) }
@@ -86,8 +114,10 @@ enum SyntaxWalk {
                 platformTable: table
             )
             let module = moduleSyntax(target: target, c99: c99, filePasses: filePasses, analysis: analysis)
-            modules.append(module)
-            slim.append(slimmed(module.analysis))
+            reduce(module)
+            let slimAnalysis = slimmed(module.analysis)
+            modules.append(keepsAnalyses ? module : module.with(analysis: slimAnalysis))
+            slim.append(slimAnalysis)
         }
         return PackageSyntax(
             modules: modules,

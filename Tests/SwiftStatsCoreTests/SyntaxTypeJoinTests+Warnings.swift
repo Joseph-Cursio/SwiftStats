@@ -7,11 +7,14 @@
 //  whose record is left out, a record whose type is left out, an
 //  extension record with no fact and a fact with no record, the edges a
 //  left-out type drops, a local type whose function joins no record, two
-//  types with one identity, and a kind or file scope the two tools read
-//  differently; the warnings sorted by file, line and message. Also the
-//  raw-value mappers, on every SwiftCodeMetrics case and a value none
-//  names. This file imports SwiftCodeMetrics, so it spells none of the
-//  four names both modules declare.
+//  types with one identity (named by target, a dashed one included), and
+//  a kind or file scope the two tools read differently; the warnings
+//  sorted by file, line and message. Also the claimant rules: an internal
+//  and a private type of one name, and local types of nested functions,
+//  in either SwiftCodeMetrics order; and the raw-value mappers, on every
+//  SwiftCodeMetrics case and a value none names, warned once. This file
+//  imports SwiftCodeMetrics, so it spells none of the four names both
+//  modules declare.
 //
 
 import SwiftCodeMetrics
@@ -116,43 +119,91 @@ extension SyntaxTypeJoinTests {
         ])
     }
 
-    @Test("two types that map to one identity store the first, and SwiftCodeMetrics' file scope warns")
-    func sharedIdentity() throws {
-        var harness = try SyntaxCouplingHarness.files([
-            (name: "One.swift", source: "struct Book {}\n"),
-            (name: "Two.swift", source: "struct Book {}\n")
+    @Test(
+        "two types that map to one identity store the first, named by target, and SwiftCodeMetrics' file scope warns",
+        arguments: ["Lib", "coupling-lib"]
+    )
+    func sharedIdentity(target: String) throws {
+        let directory = "Sources/\(target)"
+        var harness = try SyntaxCouplingHarness.targets([
+            target: [(name: "One.swift", source: "struct Book {}\n"), (name: "Two.swift", source: "struct Book {}\n")]
         ])
-        harness.editAnalysis(of: "Lib") { analysis in
+        harness.editAnalysis(of: target) { analysis in
             guard let book = analysis.types.first else {
                 return
             }
             var first = book
-            first.key = TypeKey(module: book.key.module, path: book.key.path, file: "Sources/Lib/One.swift")
+            first.key = TypeKey(module: book.key.module, path: book.key.path, file: "\(directory)/One.swift")
             var second = book
-            second.key = TypeKey(module: book.key.module, path: book.key.path, file: "Sources/Lib/Two.swift")
+            second.key = TypeKey(module: book.key.module, path: book.key.path, file: "\(directory)/Two.swift")
             analysis.types = [first, second]
         }
         let built = harness.built()
         let book = try #require(built.report.types.first)
 
         #expect(built.report.types.count == 1)
-        #expect(book.file == "Sources/Lib/One.swift")
+        #expect(book.module == target)
+        #expect(book.file == "\(directory)/One.swift")
         #expect(book.typeFile.isEmpty)
         #expect(built.warnings == [
             ScanWarning(
                 file: nil,
-                message: "SwiftCodeMetrics types Lib.Book @ Sources/Lib/One.swift and Lib.Book @ Sources/Lib/Two.swift "
-                    + "map to one identity; the second isn't stored"
+                message: "SwiftCodeMetrics types \(target).Book @ \(directory)/One.swift "
+                    + "and \(target).Book @ \(directory)/Two.swift map to one identity; the second isn't stored"
             ),
             ScanWarning(
-                file: "Sources/Lib/One.swift",
+                file: "\(directory)/One.swift",
                 message: "SwiftCodeMetrics and SwiftStats disagree on whether Book is file-scoped"
             ),
             ScanWarning(
-                file: "Sources/Lib/Two.swift",
+                file: "\(directory)/Two.swift",
                 message: "SwiftCodeMetrics and SwiftStats disagree on whether Book is file-scoped"
             )
         ])
+    }
+
+    @Test(
+        "an internal and a private type of one name are two identities, whichever SwiftCodeMetrics lists first",
+        arguments: [false, true]
+    )
+    func internalAndPrivateTwins(reversed: Bool) throws {
+        var harness = try SyntaxCouplingHarness.files([
+            (name: "One.swift", source: "struct Book {}\n"),
+            (name: "Two.swift", source: "private struct Book {}\n")
+        ])
+        harness.editAnalysis(of: "Lib") { analysis in
+            #expect(analysis.types.map(\.key.file) == [nil, "Sources/Lib/Two.swift"])
+            if reversed {
+                analysis.types.reverse()
+            }
+        }
+        let built = harness.built()
+
+        #expect(built.report.types.map(\.typeFile) == ["", "Sources/Lib/Two.swift"])
+        #expect(built.report.types.map(\.file) == ["Sources/Lib/One.swift", "Sources/Lib/Two.swift"])
+        #expect(built.warnings.isEmpty)
+    }
+
+    @Test(
+        "a local type of a nested function joins the innermost function, whichever SwiftCodeMetrics lists first",
+        arguments: [false, true]
+    )
+    func nestedLocals(reversed: Bool) throws {
+        let source = "func outer() -> Int {\n    struct Box {\n        let size = 1\n    }\n"
+            + "    func inner() -> Int {\n        struct Box {\n            let size = 2\n        }\n"
+            + "        return Box().size\n    }\n    return Box().size + inner()\n}\n"
+        var harness = try SyntaxCouplingHarness.single(source)
+        if reversed {
+            harness.editAnalysis(of: "Lib") { $0.types.reverse() }
+        }
+        let built = harness.built()
+
+        #expect(built.report.types.map(\.localTo) == [
+            "Lib::func outer() -> Int",
+            "Lib::func outer() -> Int / func inner() -> Int"
+        ])
+        #expect(built.report.types.map(\.line) == [2, 6])
+        #expect(built.warnings.isEmpty)
     }
 
     @Test("a private type in each of two files is two identities, by file, with no warning")
@@ -195,5 +246,18 @@ extension SyntaxTypeJoinTests {
         let unknown = SyntaxCouplingBuilder.unknown("edge kind", "record")
         #expect(unknown.message == "unknown SwiftCodeMetrics edge kind \"record\"")
         #expect(unknown.file.isEmpty)
+    }
+
+    @Test("an unknown raw value warns once however often it comes; other warnings are all kept")
+    func unknownOnce() {
+        let unknown = SyntaxCouplingBuilder.unknown("edge kind", "record")
+        let other = FunctionCouplingMapper.Problem(file: Self.file, line: 3, message: "kept twice")
+        let warnings = SyntaxCouplingBuilder.warnings(of: [other, unknown, other, unknown, unknown])
+
+        #expect(warnings == [
+            ScanWarning(file: nil, message: "unknown SwiftCodeMetrics edge kind \"record\""),
+            ScanWarning(file: Self.file, message: "kept twice"),
+            ScanWarning(file: Self.file, message: "kept twice")
+        ])
     }
 }

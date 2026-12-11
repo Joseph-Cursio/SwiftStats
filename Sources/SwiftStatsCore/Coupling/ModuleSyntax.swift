@@ -2,12 +2,13 @@
 //  ModuleSyntax.swift
 //  SwiftStatsCore
 //
-//  What the syntax walk keeps of one target (M7b, design §1.3): its names,
+//  What the syntax walk gives of one target (M7b, design §1.3): its names,
 //  its files in walk order with the records each file's pass gave, and
-//  SwiftCodeMetrics' whole module analysis, kept until the walk ends; its
-//  reduction to what the scan stores (design §1.3 item 4) is still to
-//  come. The file passes themselves, with their raw references, are
-//  released before the next target is walked. The module pass emits its
+//  SwiftCodeMetrics' module analysis, whole when the walk hands it to the
+//  scan's reduction (`SyntaxReduction`) and in the tests' walk, slimmed to
+//  what the package pass reads once a scan's walk has reduced it. The
+//  file passes themselves, with their raw references, are released
+//  before the next target is walked. The module pass emits its
 //  records file by file in input order (`ModulePass.swift:22-46`), so its
 //  records are given their files by counting; when that order doesn't
 //  hold, the module's records are the file passes' own, which carry
@@ -39,7 +40,15 @@ struct ModuleSyntax: Sendable {
     /// so its records, and their coupling, can be given their files; when
     /// not, `analysis.functions` holds the file passes' records.
     let hasCoupling: Bool
-    /// SwiftCodeMetrics' whole module analysis of the target, names as
-    /// SwiftCodeMetrics returns them (C99 names for package modules).
+    /// SwiftCodeMetrics' module analysis of the target, names as
+    /// SwiftCodeMetrics returns them (C99 names for package modules):
+    /// whole, or, once a scan's walk has reduced it, with no functions,
+    /// types, edges, cycles or unresolved extensions, so `files` then
+    /// counts records it no longer holds.
     let analysis: ModuleAnalysis
+
+    /// This target with `analysis` in place of its own.
+    func with(analysis: ModuleAnalysis) -> Self {
+        Self(module: module, c99: c99, isTest: isTest, files: files, hasCoupling: hasCoupling, analysis: analysis)
+    }
 }

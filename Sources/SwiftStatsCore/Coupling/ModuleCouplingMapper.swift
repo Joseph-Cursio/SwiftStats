@@ -44,7 +44,7 @@ enum ModuleCouplingMapper {
     /// Every target's unresolved extensions in `syntax`, their lines read
     /// through `offsets`, by target, file, line and extended type.
     static func unresolvedExtensions(of syntax: PackageSyntax, offsets: TreeOffsets) -> [SyntaxUnresolvedExtension] {
-        syntax.modules.flatMap { module in
+        sorted(syntax.modules.flatMap { module in
             module.analysis.unresolvedExtensions.map { fact in
                 SyntaxUnresolvedExtension(
                     module: module.module,
@@ -53,8 +53,12 @@ enum ModuleCouplingMapper {
                     line: offsets.line(of: fact.range.start, in: fact.file) ?? 0
                 )
             }
-        }
-        .sorted { lhs, rhs in
+        })
+    }
+
+    /// `extensions` by target, file, line and extended type.
+    static func sorted(_ extensions: [SyntaxUnresolvedExtension]) -> [SyntaxUnresolvedExtension] {
+        extensions.sorted { lhs, rhs in
             if precedes([lhs.module, lhs.file], [rhs.module, rhs.file]) {
                 return true
             }

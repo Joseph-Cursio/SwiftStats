@@ -133,11 +133,11 @@ struct SyntaxWalkTests {
         let records = CollectorHarness.collect(SyntaxWalkHarness.switchSource)
         let scores = try [false, true].map { ignores in
             let syntax = SyntaxWalk.run(
-                targets: inputs.targets,
-                parsedByTarget: inputs.parsedByTarget,
+                Array(zip(inputs.targets, inputs.parsedByTarget)),
                 names: inputs.names,
                 options: SyntaxWalk.options(ignoresCaseStatements: ignores),
-                table: table
+                table: table,
+                fileConcurrency: .parallel
             )
             let module = try #require(syntax.modules.first)
             #expect(module.analysis.options.complexity.swiftLintIgnoresCaseStatements == ignores)

@@ -16,6 +16,9 @@
 import SwiftCodeMetrics
 
 extension SyntaxCouplingBuilder {
+    /// How the warning for a raw value no case here names begins.
+    static let unknownPrefix = "unknown SwiftCodeMetrics "
+
     /// The values of the type `stored`, read through `context`, and the
     /// warnings its raw values give; no values when its kind is unknown.
     static func typeValues(
@@ -88,7 +91,7 @@ extension SyntaxCouplingBuilder {
     /// The warning for a raw value of SwiftCodeMetrics' `noun` that no case
     /// here names, on no file.
     static func unknown(_ noun: String, _ raw: String) -> FunctionCouplingMapper.Problem {
-        FunctionCouplingMapper.Problem(file: "", line: 0, message: "unknown SwiftCodeMetrics \(noun) \"\(raw)\"")
+        FunctionCouplingMapper.Problem(file: "", line: 0, message: "\(unknownPrefix)\(noun) \"\(raw)\"")
     }
 
     /// Where to look for `entry`: its primary record's file and start line,

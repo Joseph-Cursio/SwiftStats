@@ -9,7 +9,9 @@
 //  `caWithinModule` as the distinct stored in-edge sources, with no edge
 //  dropped; the macro flag; the unresolved extension `Ledger.Missing`; and
 //  the cycles' numbers, the two 2-cycles of `CouplingCore` ordered by
-//  first member. A cycle left with one stored member isn't kept.
+//  first member, whatever order SwiftCodeMetrics lists them in, and a
+//  larger cycle before a smaller one whose first member comes first. A
+//  cycle left with one stored member isn't kept.
 //
 
 @testable import SwiftStatsCore
@@ -122,6 +124,40 @@ struct SyntaxTypeValuesTests {
             }
         }
         #expect(report.types.count { $0.cycle != nil } == 9)
+    }
+
+    @Test("cycle numbers don't follow SwiftCodeMetrics' order: with its cycles reversed, they are the same")
+    func cyclesReversed() throws {
+        var harness = try SyntaxCouplingHarness.coupling()
+        harness.editAnalysis(of: "CouplingCore") { $0.typeCycles.reverse() }
+        let report = harness.built().report
+        let members = report.typeCycles.map { cycle in cycle.members.map { "\($0.module).\($0.typePath)" } }
+
+        #expect(report.typeCycles.map(\.number) == [1, 2, 3, 4])
+        #expect(members == [
+            ["CouplingCore.Lead", "CouplingCore.Middle", "CouplingCore.Trail"],
+            ["CouplingCore.Ping", "CouplingCore.Pong"],
+            ["CouplingCore.Tick", "CouplingCore.Tock"],
+            ["CouplingCoreTests.HelperA", "CouplingCoreTests.HelperB"]
+        ])
+    }
+
+    @Test(
+        "a larger cycle is numbered before a smaller one whose first member comes first, in either order",
+        arguments: [false, true]
+    )
+    func largestFirst(reversed: Bool) throws {
+        let source = "struct Alpha {\n    let beta: Beta\n}\n\nstruct Beta {\n    let alpha: Alpha\n}\n\n"
+            + "struct Xray {\n    let yank: Yank\n}\n\nstruct Yank {\n    let zulu: Zulu\n}\n\n"
+            + "struct Zulu {\n    let xray: Xray\n}\n"
+        var harness = try SyntaxCouplingHarness.single(source)
+        if reversed {
+            harness.editAnalysis(of: "Lib") { $0.typeCycles.reverse() }
+        }
+        let report = harness.built().report
+
+        #expect(report.typeCycles.map(\.number) == [1, 2])
+        #expect(report.typeCycles.map { $0.members.map(\.typePath) } == [["Xray", "Yank", "Zulu"], ["Alpha", "Beta"]])
     }
 
     @Test("a cycle with one stored member isn't kept")

@@ -3,8 +3,9 @@
 //  SwiftStatsCoreTests
 //
 //  The syntax coupling builder's inputs (M7b, design §3, step 4) for the
-//  Coupling fixture and for source texts of one target `Lib`: the walk,
-//  SwiftStats' measured records and type records, and the parsed files.
+//  Coupling fixture and for source texts of one target `Lib`, or of
+//  several library targets: the walk, SwiftStats' measured records and
+//  type records, and the parsed files.
 //  A test edits SwiftCodeMetrics' analysis of one target, leaves out
 //  function or type records, or changes the file-scoped paths, then builds
 //  the block as a scan builds it, so each warning of design §3.7 can be
@@ -49,11 +50,29 @@ struct SyntaxCouplingHarness {
     /// its text, as the files of one library target `Lib`, written to a
     /// temporary package that is removed once they are measured.
     static func files(_ sources: [(name: String, source: String)]) throws -> Self {
+        try targets(["Lib": sources])
+    }
+
+    /// The inputs of `sources`, by library target name, each a file name
+    /// under `Sources/<target>/` and its text, written to a temporary
+    /// package that is removed once they are measured.
+    static func targets(_ sources: [String: [(name: String, source: String)]]) throws -> Self {
         var files: [String: String] = [:]
-        for (name, source) in sources {
-            files["Sources/Lib/\(name)"] = source
+        for (target, texts) in sources {
+            for (name, source) in texts {
+                files["Sources/\(target)/\(name)"] = source
+            }
         }
-        let package = try TemporaryPackage(files)
+        let described = sources.keys.sorted().map { target in
+            DescribedTarget(
+                name: target,
+                type: "library",
+                moduleType: "SwiftTarget",
+                path: "Sources/\(target)",
+                sources: (sources[target] ?? []).map(\.name).sorted()
+            )
+        }
+        let package = try TemporaryPackage(files, targets: described)
         defer {
             package.remove()
         }

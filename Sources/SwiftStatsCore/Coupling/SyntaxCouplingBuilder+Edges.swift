@@ -84,8 +84,9 @@ extension SyntaxCouplingBuilder {
         return Edges(values: values, problems: problems)
     }
 
-    /// `syntax`'s cycles over the types `identities` stores, numbered.
-    static func cycles(of syntax: PackageSyntax, identities: SyntaxTypeIdentities) -> [SyntaxCouplingReport.TypeCycle] {
+    /// `syntax`'s cycles over the types `identities` stores, each in
+    /// identity order, those with fewer than two stored members left out.
+    static func cycles(of syntax: PackageSyntax, identities: SyntaxTypeIdentities) -> [[SyntaxTypeIdentity]] {
         var cycles: [[SyntaxTypeIdentity]] = []
         for (index, module) in syntax.modules.enumerated() {
             for cycle in module.analysis.typeCycles {
@@ -96,6 +97,12 @@ extension SyntaxCouplingBuilder {
                 }
             }
         }
+        return cycles
+    }
+
+    /// `cycles`, each in identity order, numbered from 1: largest first,
+    /// then by first member.
+    static func numbered(_ cycles: [[SyntaxTypeIdentity]]) -> [SyntaxCouplingReport.TypeCycle] {
         let ordered = cycles.sorted { lhs, rhs in
             if lhs.count != rhs.count {
                 return lhs.count > rhs.count
