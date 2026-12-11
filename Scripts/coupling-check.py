@@ -98,8 +98,22 @@ Modes (each is written in its plan step, before that step's real run):
       the re-derived block as JSON. Also checks the block's shape (6.6) and
       that its counts tally its own items, and tallies the kinds with
       examples and every unclassified item.
-  diff
-      Written in step 8a.
+  diff <store> <older> <newer> <diff.json> [--write-expected <file>] [--all]
+      Step 8a (design 8.1-8.4, 10.3): re-derives from the two snapshots'
+      rows (<older> and <newer> are snapshot ids, or commits naming one
+      clean snapshot each) everything M7b adds to `swiftstats diff`'s JSON
+      (<diff.json>, `diff --format json`), and compares: whether
+      `swiftstats` compares (PRD 6.6), with design 8.2's "predates M7b"
+      reason text; every record pair's coupling deltas (8.1: the fifteen
+      metrics, each with its direction, never the byReceiver split); the
+      per-type block (8.2: pairing by the full identity, added, removed and
+      changed entries, the ten metrics' deltas and directions, the kind and
+      LCOM4 facts, identity order, the "predates M7b" warning); and the
+      `coupling.*` roll-up deltas with 8.3's directions. Records pair by
+      key, and through the diff's own `families[]` where the diff matched a
+      family under another key (PRD 6.6's matching is M2's rule, not
+      M7b's). It runs no tool. --write-expected writes the re-derived
+      deltas as JSON.
 
 Inputs the syntax mode trusts (T7): from the scan JSON, each function record's
 file, range, kind, key, parentKey and module; each type record's name,
@@ -118,7 +132,8 @@ listed in the step notes (`m7b-notes/m7b-03-checker.md` for the function
 part, `m7b-notes/m7b-04-checker.md` for the rest,
 `m7b-notes/m7b-05-checker.md` for the rows mode,
 `m7b-notes/m7b-06b-checker.md` for the edges mode and the probe's `sites`
-mode, `m7b-notes/m7b-07-checker.md` for the crosscheck mode) and marked
+mode, `m7b-notes/m7b-07-checker.md` for the crosscheck mode,
+`m7b-notes/m7b-08a-checker.md` for the diff mode) and marked
 "Reading" below. The edges mode's inputs are listed at the
 head of its section.
 
@@ -4418,6 +4433,741 @@ def mode_crosscheck(args):
 
 
 # --------------------------------------------------------------------------
+# Step 8a: the diff mode (design 8.1-8.4, 10.3; PRD 6.6)
+#
+# Inputs this mode trusts: the store's rows for the two snapshots
+# (`snapshot`, the `swiftstats` `collectorRun`, `function` with its 25 v7
+# columns, `syntaxType`, `rollupMetric`) and each one's stored report blob,
+# read only for `metrics.couplingDefinition` (design 4 and 7.2: a snapshot
+# holds `syntaxCoupling` exactly when it is set). From the diff JSON it
+# trusts only `families[]`, and only to pair the records of a family the
+# diff matched under another key or among colliding keys: that matching is
+# PRD 6.6's rules 1-5 (M2, M7), not M7b's (reading 92). Everything else -
+# whether `swiftstats` compares, each record's coupling deltas and their
+# directions, the per-type pairing, deltas, facts, statuses and order, the
+# "predates M7b" texts and the `coupling.*` roll-up deltas' values and
+# directions - is re-derived here from the rows and compared with the diff
+# JSON. The roll-up values themselves are not re-derived (reading 100).
+
+LOWER = "lower-is-better"
+NEUTRAL = "neutral"
+# Design 8.1: the per-function metrics diff gains, each a v7 `function`
+# column of the same name, with its direction.
+FUNCTION_DIFF_METRICS = [
+    ("fanOut", LOWER),
+    ("fanOutImplicitMember", NEUTRAL),
+    ("fanOutChained", NEUTRAL),
+    ("distinctBaseNames", NEUTRAL),
+    ("macroExpansions", NEUTRAL),
+    ("defaultedParameters", LOWER),
+    ("variadicParameters", LOWER),
+    ("inoutParameters", LOWER),
+    ("closureParameters", LOWER),
+    ("escapingClosureParameters", LOWER),
+    ("globalRefs", NEUTRAL),
+    ("mutableGlobalRefs", LOWER),
+    ("staticRefs", NEUTRAL),
+    ("mutableStaticRefs", LOWER),
+    ("singletonRefs", LOWER),
+]
+FUNCTION_DIFF_NAMES = {name for name, _ in FUNCTION_DIFF_METRICS}
+# Design 8.1: the other v7 columns are never per-function metrics (the
+# byReceiver split isn't diffed; the status and the names aren't numbers).
+FUNCTION_NOT_DIFFED = [name for name, _ in STORE_COLUMNS if name not in FUNCTION_DIFF_NAMES]
+# Design 8.2's table, in its order.
+TYPE_DIFF_METRICS = [
+    ("nom", LOWER),
+    ("wmcCognitive", LOWER),
+    ("wmcDecisions", LOWER),
+    ("lcom4", LOWER),
+    ("ceTotal", LOWER),
+    ("inCycle", LOWER),
+    ("caWithinModule", NEUTRAL),
+    ("ceFamily", NEUTRAL),
+    ("noa", NEUTRAL),
+    ("unresolvedTypeRefs", NEUTRAL),
+]
+TYPE_DELTA_KEYS = {"identity", "status", "metrics", "facts"}
+METRIC_DELTA_KEYS = {"metric", "before", "after", "direction"}
+# Design 8.3: the roll-up names (as RollupMetrics flattens them, reading 99)
+# and their directions. A distribution's fields are the existing ones
+# (`count`, `total`, `min`, `median`, `p90`, `max`); its "size fields" are
+# all but `count`.
+DISTRIBUTION_FIELDS = ["count", "total", "min", "median", "p90", "max"]
+SIZE_FIELDS = {"total", "min", "median", "p90", "max"}
+ROLLUP_DISTRIBUTIONS = ["fanOut", "fanOutImplicitMember", "fanOutChained", "wmc", "ce", "caWithinModule"]
+ROLLUP_LOWER_DISTRIBUTIONS = {"fanOut", "wmc", "ce"}
+ROLLUP_COUNTS = ["mutableGlobalUsers", "mutableStaticUsers", "singletonUsers", "lcom4AboveOne",
+                 "typeEdges", "typeCycles", "typesInCycles", "unresolvedExtensions"]
+ROLLUP_LOWER_COUNTS = {"mutableGlobalUsers", "mutableStaticUsers", "singletonUsers", "lcom4AboveOne",
+                       "typeCycles", "typesInCycles"}
+LCOM4_NULL_REASONS = ["not_applicable_kind", "no_stored_properties", "fewer_than_two_members", "no_state_use"]
+MODULE_GROUP = ["ceAll", "cePackage", "ceWithReexports", "caDirect", "caWithReexports", "caTests", "instability",
+                "importPairs"]
+ROLLUP_NAMES = (
+    {f"coupling.{group}.{field}" for group in ROLLUP_DISTRIBUTIONS for field in DISTRIBUTION_FIELDS}
+    | {f"coupling.{name}" for name in ROLLUP_COUNTS}
+    | {f"coupling.lcom4Null.{reason}" for reason in LCOM4_NULL_REASONS}
+    | {f"coupling.module.{name}" for name in MODULE_GROUP}
+)
+
+
+def rollup_direction(metric):
+    """Design 8.3's direction of a `coupling.*` roll-up name."""
+    parts = metric.split(".")
+    if len(parts) == 3 and parts[1] in ROLLUP_LOWER_DISTRIBUTIONS and parts[2] in SIZE_FIELDS:
+        return LOWER
+    if len(parts) == 2 and parts[1] in ROLLUP_LOWER_COUNTS:
+        return LOWER
+    return NEUTRAL
+
+
+def same_number(left, right):
+    if left is None or right is None:
+        return left is None and right is None
+    if isinstance(left, bool) or isinstance(right, bool):
+        return False
+    return float(left) == float(right)
+
+
+def metric_delta(metric, before, after, direction):
+    return {"metric": metric, "before": before, "after": after, "direction": direction}
+
+
+def number_text(value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return repr(value)
+    return str(int(float(value))) if float(value).is_integer() else repr(float(value))
+
+
+def delta_forms(deltas):
+    """A list of metric deltas as comparable text tuples, by metric name."""
+    return sorted((str(delta.get("metric")), number_text(delta.get("before")), number_text(delta.get("after")),
+                   str(delta.get("direction"))) for delta in deltas)
+
+
+def shown_forms(lists):
+    if not lists:
+        return "none"
+    return " | ".join(", ".join(f"{metric} {before} -> {after} ({direction})"
+                                for metric, before, after, direction in forms) for forms in lists)
+
+
+def delta_text(delta):
+    return f"{delta.get('metric')} {delta.get('before')} -> {delta.get('after')} ({delta.get('direction')})"
+
+
+def same_delta(theirs, mine):
+    return (theirs.get("metric") == mine["metric"] and same_number(theirs.get("before"), mine["before"])
+            and same_number(theirs.get("after"), mine["after"]) and theirs.get("direction") == mine["direction"])
+
+
+class DiffSnapshot:
+    """One snapshot's rows, as the diff mode reads them."""
+
+    def __init__(self, database, snapshot):
+        self.id = snapshot
+        row = database.execute("SELECT package, commitHash, date, isDirty FROM snapshot WHERE id = ?",
+                               (snapshot,)).fetchone()
+        if row is None:
+            fail(f"no snapshot {snapshot} in the store")
+        self.package, self.commit, self.date, dirty = row
+        self.is_dirty = bool(dirty)
+        run = database.execute("SELECT state, reason, version, identity, options FROM collectorRun "
+                               "WHERE snapshotId = ? AND name = 'swiftstats'", (snapshot,)).fetchone()
+        self.run = None if run is None else dict(zip(["state", "reason", "version", "identity", "options"], run))
+        report, self.report_detail = stored_report(database, snapshot)
+        self.report_read = report is not None
+        # Design 4 / 7.2: syntaxCoupling is present exactly when this is set (reading 93).
+        self.coupling_definition = ((report or {}).get("metrics") or {}).get("couplingDefinition")
+        del report
+        columns = ["key", "parentKey", "file", "kind", "module", "startLine"] + [name for name, _ in STORE_COLUMNS]
+        self.records = [dict(zip(columns, values)) for values in database.execute(
+            f"SELECT {', '.join(quoted(name) for name in columns)} FROM function WHERE snapshotId = ? "
+            "ORDER BY rowid", (snapshot,))]
+        self.keys = {record["key"] for record in self.records}
+        type_columns = IDENTITY_FIELDS + ["kind", "nom", "wmcCognitive", "wmcDecisions", "lcom4", "lcom4NullReason",
+                                          "ceTotal", "cycle", "caWithinModule", "ceFamily", "noa",
+                                          "unresolvedTypeRefs"]
+        try:
+            self.types = [dict(zip(type_columns, values)) for values in database.execute(
+                f"SELECT {', '.join(quoted(name) for name in type_columns)} FROM syntaxType WHERE snapshotId = ? "
+                "ORDER BY ordinal", (snapshot,))]
+        except sqlite3.Error:
+            self.types = None
+        self.rollups = {}
+        for scope, name, metric, collector, value in database.execute(
+                "SELECT scope, name, metric, collector, value FROM rollupMetric WHERE snapshotId = ? "
+                "AND metric LIKE 'coupling.%'", (snapshot,)):
+            self.rollups[(scope, name, metric)] = (collector, value)
+
+    @property
+    def has_coupling(self):
+        return self.coupling_definition is not None
+
+    def describe(self):
+        return (f"snapshot {self.id}: {self.package} at {(self.commit or 'no commit')[:10]}"
+                f"{' (dirty)' if self.is_dirty else ''}, {self.date}; "
+                f"{len(self.records)} records, {len(self.types or [])} syntax types, "
+                f"couplingDefinition {self.coupling_definition!r}")
+
+
+def quoted(name):
+    return '"' + name + '"'
+
+
+def resolve_snapshot(database, wanted):
+    """A snapshot id, or a commit (prefix of 4 or more hex digits) naming
+    exactly one clean snapshot, else exactly one snapshot (reading 91). A
+    text that could be both is refused."""
+    by_id = None
+    if wanted.isdigit() and database.execute("SELECT 1 FROM snapshot WHERE id = ?", (int(wanted),)).fetchone():
+        by_id = int(wanted)
+    rows = []
+    if len(wanted) >= 4 and all(character in "0123456789abcdefABCDEF" for character in wanted):
+        rows = database.execute("SELECT id, isDirty FROM snapshot WHERE commitHash LIKE ?",
+                                (wanted.lower() + "%",)).fetchall()
+    if by_id is not None and rows:
+        fail(f"{wanted!r} is both a snapshot id and a commit prefix; give the full commit or another id")
+    if by_id is not None:
+        return by_id
+    clean = [identifier for identifier, dirty in rows if not dirty]
+    if len(clean) == 1:
+        return clean[0]
+    if len(rows) == 1:
+        return rows[0][0]
+    fail(f"{wanted!r} names {len(rows)} snapshots ({len(clean)} clean) and no snapshot id; give a snapshot id")
+    return None
+
+
+def swiftstats_outcome(older, newer):
+    """PRD 6.6: whether `swiftstats` compares - ran in both with the same
+    build identity, version and options, by their UTF-8 bytes, a known
+    identity needed unless both sides are one snapshot (reading 102).
+    Returns (outcome, detail)."""
+    if older.run is None or newer.run is None or older.run["state"] != "ran" or newer.run["state"] != "ran":
+        return "not-collected", (f"older {None if older.run is None else older.run['state']}, "
+                                 f"newer {None if newer.run is None else newer.run['state']}")
+    if older.id == newer.id:
+        return "compared", "one snapshot"
+    differing = [part for part in ("identity", "version", "options")
+                 if (older.run[part] or "").encode("utf-8") != (newer.run[part] or "").encode("utf-8")]
+    if older.run["identity"] is None or newer.run["identity"] is None:
+        differing.insert(0, "identity unknown")
+    if differing:
+        return "not-comparable", "differs: " + ", ".join(differing)
+    return "compared", f"identity {older.run['identity']}"
+
+
+# ---- record pairing (reading 92) ----
+
+SIBLING_NUMBER = re.compile(r" #\d+")
+FILE_PART = re.compile(r" @ .*?(?=$|:| / )")
+
+
+def stripped_key(key):
+    """PRD 6.6 rule 5: a nested key with sibling numbers and file parts set
+    aside."""
+    return SIBLING_NUMBER.sub("", FILE_PART.sub("", key))
+
+
+NESTING_SEPARATORS = (" / ", " {", ":", " @ ", " #")
+
+
+class Side:
+    """One snapshot's records by key."""
+
+    def __init__(self, records):
+        self.records = records
+        self.by_key = defaultdict(list)
+        for index, record in enumerate(records):
+            self.by_key[record["key"]].append(index)
+
+    def one(self, key, file, taken):
+        """The one record with `key` not yet `taken` (and in `file`, when
+        several hold the key), else None."""
+        indexes = [index for index in self.by_key.get(key, []) if index not in taken]
+        if len(indexes) > 1 and file is not None:
+            indexes = [index for index in indexes if self.records[index]["file"] == file]
+        return indexes[0] if len(indexes) == 1 else None
+
+    def under(self, key, taken):
+        """Records not yet `taken` whose key is `key` or nests under it."""
+        return [index for index, record in enumerate(self.records) if index not in taken
+                and (record["key"] == key or (record["key"].startswith(key)
+                                              and record["key"][len(key):].startswith(NESTING_SEPARATORS)))]
+
+
+class Pairing:
+    """Which newer record pairs with which older one (reading 92)."""
+
+    def __init__(self, older, newer, families):
+        self.old = Side(older.records)
+        self.new = Side(newer.records)
+        self.pairs = {}
+        self.used = set()
+        self.problems = []
+        self.added = set()
+        self.removed = set()
+        for family in families:
+            statuses = family.get("statuses") or []
+            if "added" in statuses:
+                self.added.update(family.get("records") or [])
+            elif "removed" in statuses:
+                self.removed.update(family.get("records") or [])
+        for family in families:
+            if family.get("matchedBy") is not None and "added" not in (family.get("statuses") or []):
+                self.pair_family(family)
+        for key, news in self.new.by_key.items():
+            olds = self.old.by_key.get(key, [])
+            if len(news) == 1 and len(olds) == 1 and news[0] not in self.pairs and olds[0] not in self.used \
+                    and key not in self.added and key not in self.removed:
+                self.link(news[0], olds[0])
+        self.unpaired = [index for index in range(len(newer.records))
+                         if index not in self.pairs and newer.records[index]["key"] not in self.added]
+
+    def link(self, new_index, old_index):
+        self.pairs[new_index] = old_index
+        self.used.add(old_index)
+
+    def pair_family(self, family):
+        """A family the diff matched: each of its records (`records`, the
+        newer keys) pairs with the older record whose key is the same with
+        the old family key at its front in place of the new one (PRD 6.6
+        rule 5); what that leaves pairs by rule 5's stripped form, when it
+        is unique in the family on both sides."""
+        old_key = family.get("oldKey") or family["key"]
+        new_key = family["key"]
+        rest = []
+        for key in family.get("records") or []:
+            new_index = self.new.one(key, family.get("newFile"), self.pairs)
+            if new_index is None:
+                if not any(index in self.pairs for index in self.new.by_key.get(key, [])):
+                    self.problems.append(f"family {new_key!r}: its record {key!r} isn't one record of the newer "
+                                         "snapshot")
+                continue
+            rewritten = old_key + key[len(new_key):] if key.startswith(new_key) else key
+            old_index = self.old.one(rewritten, family.get("oldFile"), self.used)
+            if old_index is None:
+                rest.append(new_index)
+            else:
+                self.link(new_index, old_index)
+        if not rest:
+            return
+        new_forms = defaultdict(list)
+        for index in rest:
+            new_forms[stripped_key(self.new.records[index]["key"])].append(index)
+        old_forms = defaultdict(list)
+        for index in self.old.under(old_key, self.used):
+            key = self.old.records[index]["key"]
+            old_forms[stripped_key(new_key + key[len(old_key):])].append(index)
+        for form, indexes in new_forms.items():
+            if len(indexes) == 1 and len(old_forms.get(form, [])) == 1:
+                self.link(indexes[0], old_forms[form][0])
+
+
+def function_coupling_deltas(old_record, new_record):
+    """Design 8.1: the coupling deltas of one record pair, sorted by name. A
+    metric is present when the row's coupling holds a value (couplingStatus
+    set) and its column isn't null; one present on one side only is no
+    delta (reading 94)."""
+    deltas = []
+    old_on = old_record["couplingStatus"] is not None
+    new_on = new_record["couplingStatus"] is not None
+    for name, direction in FUNCTION_DIFF_METRICS:
+        before = old_record[name] if old_on else None
+        after = new_record[name] if new_on else None
+        if before is None or after is None or same_number(before, after):
+            continue
+        deltas.append(metric_delta(name, before, after, direction))
+    return sorted(deltas, key=lambda delta: delta["metric"])
+
+
+# ---- the per-type block (design 8.2) ----
+
+def type_identity(row):
+    return tuple(row[field] for field in IDENTITY_FIELDS)
+
+
+def type_value(row, metric):
+    if metric == "inCycle":
+        return 0 if row["cycle"] is None else 1
+    if metric == "unresolvedTypeRefs":
+        try:
+            names = json.loads(row["unresolvedTypeRefs"])
+        except (TypeError, ValueError):
+            return None
+        return len(names) if isinstance(names, list) else None
+    return row[metric]
+
+
+def lcom4_reading(row):
+    """LCOM4 as a fact spells it (reading 95): its number, or its null reason."""
+    if row["lcom4"] is not None:
+        return str(row["lcom4"])
+    return row["lcom4NullReason"] if row["lcom4NullReason"] is not None else "null"
+
+
+def type_delta(old_row, new_row):
+    """Design 8.2: one matched pair's metric deltas (by name, reading 96) and
+    facts (reading 95)."""
+    metrics = []
+    for name, direction in TYPE_DIFF_METRICS:
+        before, after = type_value(old_row, name), type_value(new_row, name)
+        if before is None or after is None or same_number(before, after):
+            continue
+        metrics.append(metric_delta(name, before, after, direction))
+    metrics.sort(key=lambda delta: delta["metric"])
+    facts = []
+    if old_row["kind"] != new_row["kind"]:
+        facts.append(f"kind: {old_row['kind']} → {new_row['kind']}")
+    old_null, new_null = old_row["lcom4"] is None, new_row["lcom4"] is None
+    if (old_null != new_null) or (old_null and new_null and old_row["lcom4NullReason"] != new_row["lcom4NullReason"]):
+        facts.append(f"lcom4: {lcom4_reading(old_row)} → {lcom4_reading(new_row)}")
+    return metrics, facts
+
+
+def expected_types(older, newer):
+    """Design 8.2: the per-type block, in identity order (code points). An
+    added or removed entry has no metrics and no facts (reading 98)."""
+    old_types = {type_identity(row): row for row in older.types or []}
+    new_types = {type_identity(row): row for row in newer.types or []}
+    block = []
+    for identity in sorted(set(old_types) | set(new_types)):
+        if identity not in old_types:
+            block.append({"identity": identity_json(identity), "status": "added", "metrics": [], "facts": []})
+        elif identity not in new_types:
+            block.append({"identity": identity_json(identity), "status": "removed", "metrics": [], "facts": []})
+        else:
+            metrics, facts = type_delta(old_types[identity], new_types[identity])
+            if metrics or facts:
+                block.append({"identity": identity_json(identity), "status": "changed", "metrics": metrics,
+                              "facts": facts})
+    return block
+
+
+def predates_texts(older, newer):
+    return [f"the {side} snapshot predates M7b" for side, snapshot in (("older", older), ("newer", newer))
+            if not snapshot.has_coupling]
+
+
+# ---- the checks ----
+
+def check_diff_inputs(verdict, diff, older, newer):
+    verdict.section("the two snapshots and the diff JSON")
+    verdict.info("older " + older.describe())
+    verdict.info("newer " + newer.describe())
+    verdict.result("diff JSON schemaVersion is 5 (design 7.4)", diff.get("schemaVersion") == 5,
+                   str(diff.get("schemaVersion")))
+    for name, snapshot in (("older", older), ("newer", newer)):
+        side = diff.get(name) or {}
+        wanted = {"package": snapshot.package, "commit": snapshot.commit, "isDirty": snapshot.is_dirty,
+                  "date": snapshot.date}
+        differing = [f"{field}: diff {side.get(field)!r}, store {value!r}" for field, value in wanted.items()
+                     if side.get(field) != value]
+        verdict.result(f"the diff's {name} side is snapshot {snapshot.id}", not differing, "; ".join(differing))
+        verdict.result(f"the {name} snapshot's report blob reads", snapshot.report_read, snapshot.report_detail)
+        consistent = snapshot.has_coupling or not snapshot.types
+        verdict.result(f"the {name} snapshot holds syntaxType rows only if couplingDefinition is set (design 7.2)",
+                       consistent, "" if consistent else f"{len(snapshot.types)} rows, couplingDefinition nil")
+
+
+def check_comparability(verdict, diff, older, newer):
+    """PRD 6.6 and design 8.2's reason text. Returns whether `swiftstats`
+    compares."""
+    verdict.section("swiftstats comparability (PRD 6.6; design 8.2)")
+    outcome, detail = swiftstats_outcome(older, newer)
+    entries = [entry for entry in diff.get("collectors") or [] if entry.get("name") == "swiftstats"]
+    entry = entries[0] if len(entries) == 1 else {}
+    verdict.result("the diff lists swiftstats once", len(entries) == 1, f"{len(entries)} entries")
+    verdict.result(f"swiftstats is {outcome} ({detail})", entry.get("outcome") == outcome,
+                   f"the diff says {entry.get('outcome')!r}" if entry.get("outcome") != outcome else "")
+    reason = entry.get("reason") or ""
+    texts = predates_texts(older, newer)
+    if outcome != "compared":
+        suffix = "".join("; " + text for text in texts)
+        ok = reason.endswith(suffix) and (bool(texts) or "predates M7b" not in reason) \
+            and reason.count("predates M7b") == len(texts)
+        verdict.result("its reason gains \"; the <older|newer> snapshot predates M7b\" exactly for each side "
+                       "without syntaxCoupling (design 8.2, reading 97)", ok, repr(reason))
+    else:
+        verdict.result("a compared swiftstats has no reason", entry.get("reason") is None, repr(entry.get("reason")))
+    return outcome == "compared"
+
+
+def check_function_deltas(verdict, diff, older, newer, compared):
+    verdict.section("per-function coupling deltas (design 8.1)")
+    pairing = Pairing(older, newer, diff.get("families") or [])
+    verdict.info(f"{len(pairing.pairs)} record pairs; {len(pairing.unpaired)} newer records outside added families "
+                 f"pair with no older record; families: {len(diff.get('families') or [])}")
+    verdict.result("every record of a family the diff matched is one newer record (reading 92)",
+                   not pairing.problems,
+                   f"{len(pairing.problems)} problems" if pairing.problems else "")
+    verdict.listing(pairing.problems)
+    expected = defaultdict(list)
+    if compared:
+        for new_index, old_index in pairing.pairs.items():
+            deltas = function_coupling_deltas(older.records[old_index], newer.records[new_index])
+            if deltas:
+                expected[newer.records[new_index]["key"]].append(deltas)
+    theirs = defaultdict(list)
+    misplaced, unsorted, foreign = [], [], []
+    for delta in diff.get("functions") or []:
+        metrics = delta.get("metrics") or []
+        names = [metric.get("metric") for metric in metrics]
+        if names != sorted(names, key=nfc_order):
+            unsorted.append(delta.get("key"))
+        foreign += [f"{delta.get('key')}: {name}" for name in names if name in FUNCTION_NOT_DIFFED]
+        coupling = [metric for metric in metrics if metric.get("metric") in FUNCTION_DIFF_NAMES]
+        if coupling:
+            theirs[delta.get("key")].append(coupling)
+            if delta.get("key") not in newer.keys:
+                misplaced.append(delta.get("key"))
+    verdict.result("no FunctionDelta names a record the newer snapshot lacks", not misplaced,
+                   f"{len(misplaced)}" if misplaced else "")
+    verdict.listing(misplaced)
+    verdict.result("each FunctionDelta's metrics are sorted by name", not unsorted,
+                   f"{len(unsorted)} unsorted" if unsorted else "")
+    verdict.listing(unsorted)
+    verdict.result("no per-function metric is a byReceiver count, the status or the names (design 8.1)",
+                   not foreign, f"{len(foreign)}" if foreign else "")
+    verdict.listing(foreign)
+    differences = []
+    unpaired_keys = {newer.records[index]["key"] for index in pairing.unpaired}
+    for key in sorted(set(expected) | set(theirs), key=nfc_order):
+        mine_lists = sorted(delta_forms(deltas) for deltas in expected.get(key, []))
+        their_lists = sorted(delta_forms(metrics) for metrics in theirs.get(key, []))
+        if mine_lists == their_lists:
+            continue
+        why = " (the checker pairs no older record with it)" if key in unpaired_keys and key not in expected else ""
+        differences.append(f"{key}: mine {shown_forms(mine_lists)}, diff {shown_forms(their_lists)}{why}")
+    count = sum(len(lists) for lists in expected.values())
+    verdict.result(f"every record pair's coupling deltas equal the diff's ({count} records with deltas"
+                   f"{'' if compared else '; swiftstats not compared, so none'})", not differences,
+                   f"{len(differences)} differ" if differences else "")
+    verdict.listing(differences)
+    tally = Counter(delta["metric"] for lists in expected.values() for deltas in lists for delta in deltas)
+    if tally:
+        verdict.info("deltas by metric: " + ", ".join(f"{name} {tally[name]}" for name, _ in FUNCTION_DIFF_METRICS
+                                                       if tally[name]))
+    with_coupling = sum(1 for new_index, old_index in pairing.pairs.items()
+                        if older.records[old_index]["couplingStatus"] is not None
+                        and newer.records[new_index]["couplingStatus"] is not None)
+    verdict.info(f"pairs with coupling on both sides: {with_coupling} of {len(pairing.pairs)}")
+    return expected
+
+
+def check_type_block(verdict, diff, older, newer, compared):
+    verdict.section("the per-type block (design 8.2)")
+    block = diff.get("types")
+    verdict.result("the diff JSON has a `types` array", isinstance(block, list), type(block).__name__)
+    block = block if isinstance(block, list) else []
+    texts = predates_texts(older, newer)
+    warnings = diff.get("warnings") or []
+    type_warnings = [text for text in warnings if text.startswith("per-type coupling not compared")]
+    if compared and texts:
+        wanted = [f"per-type coupling not compared: {text}" for text in texts]
+        named = sorted(type_warnings, key=nfc_order) == sorted(wanted, key=nfc_order)
+        verdict.result("swiftstats compares and a side has no syntaxCoupling: the warning names each such side "
+                       "(design 8.2, reading 97)", named, f"diff {type_warnings}, mine {wanted}")
+    else:
+        verdict.result("no per-type \"not compared\" warning (none is due)", not type_warnings, repr(type_warnings))
+    if not compared or texts:
+        verdict.result("the per-type block is empty (" + ("swiftstats isn't compared" if not compared else
+                                                          "a side predates M7b") + ")", not block,
+                       f"{len(block)} entries" if block else "")
+        return []
+    mine = expected_types(older, newer)
+    shapes = []
+    for entry in block:
+        if not isinstance(entry, dict) or set(entry) != TYPE_DELTA_KEYS:
+            shapes.append(f"entry keys {sorted(entry) if isinstance(entry, dict) else entry!r}")
+            continue
+        if not isinstance(entry["identity"], dict) or set(entry["identity"]) != set(IDENTITY_FIELDS):
+            shapes.append(f"identity keys {entry['identity']!r}")
+        for metric in entry["metrics"] if isinstance(entry["metrics"], list) else []:
+            if not isinstance(metric, dict) or not set(metric) <= METRIC_DELTA_KEYS or "metric" not in metric:
+                shapes.append(f"metric delta {metric!r}")
+        if not isinstance(entry["facts"], list) or not all(isinstance(fact, str) for fact in entry["facts"]):
+            shapes.append(f"facts {entry['facts']!r}")
+    verdict.result("each entry is {identity, status, metrics, facts} with design 8.2's identity fields",
+                   not shapes, f"{len(shapes)} problems" if shapes else "")
+    verdict.listing(shapes)
+
+    def identity_of(entry):
+        identity = entry.get("identity") if isinstance(entry, dict) else None
+        return tuple((identity or {}).get(field) for field in IDENTITY_FIELDS)
+
+    theirs = {}
+    duplicates = []
+    for entry in block:
+        identity = identity_of(entry)
+        if identity in theirs:
+            duplicates.append(identity_text(identity))
+        theirs[identity] = entry
+    verdict.result("no identity is listed twice", not duplicates, ", ".join(duplicates))
+    mine_by = {identity_of(entry): entry for entry in mine}
+    differences = []
+    for identity in sorted(set(mine_by) | set(theirs), key=lambda parts: tuple(str(part) for part in parts)):
+        name = identity_text(identity)
+        own, their = mine_by.get(identity), theirs.get(identity)
+        if their is None:
+            differences.append(f"{name}: mine {own['status']} {[delta_text(d) for d in own['metrics']]} "
+                               f"{own['facts']}, the diff lists nothing")
+            continue
+        if own is None:
+            differences.append(f"{name}: the diff lists {their.get('status')} "
+                               f"{[delta_text(d) for d in their.get('metrics') or []]} {their.get('facts')}, "
+                               "mine nothing (unchanged)")
+            continue
+        problems = []
+        if their.get("status") != own["status"]:
+            problems.append(f"status {their.get('status')!r}, mine {own['status']!r}")
+        their_metrics = their.get("metrics") or []
+        if [metric.get("metric") for metric in their_metrics] != [delta["metric"] for delta in own["metrics"]] \
+                or not all(same_delta(metric, delta) for metric, delta in zip(their_metrics, own["metrics"])):
+            problems.append(f"metrics {[delta_text(metric) for metric in their_metrics]}, "
+                            f"mine {[delta_text(delta) for delta in own['metrics']]}")
+        if sorted(their.get("facts") or []) != sorted(own["facts"]):  # order-free (reading 101)
+            problems.append(f"facts {their.get('facts')}, mine {own['facts']}")
+        if problems:
+            differences.append(f"{name}: " + "; ".join(problems))
+    verdict.result(f"every type pair's status, deltas (with directions) and facts equal the diff's "
+                   f"({len(mine)} entries)", not differences, f"{len(differences)} differ" if differences else "")
+    verdict.listing(differences)
+    order = [identity_of(entry) for entry in block]
+    verdict.result("entries are in identity order (code points; design 8.2)",
+                   order == sorted(order, key=lambda parts: tuple(str(part) for part in parts)),
+                   "" if order == sorted(order, key=lambda parts: tuple(str(part) for part in parts))
+                   else "out of order")
+    statuses = Counter(entry["status"] for entry in mine)
+    facts = Counter(fact.split(":")[0] for entry in mine for fact in entry["facts"])
+    metrics = Counter(delta["metric"] for entry in mine for delta in entry["metrics"])
+    verdict.info(f"mine: {len(older.types or [])} older and {len(newer.types or [])} newer syntax types; "
+                 + ", ".join(f"{status} {statuses[status]}" for status in ("added", "removed", "changed"))
+                 + "; facts " + (", ".join(f"{name} {count}" for name, count in sorted(facts.items())) or "none")
+                 + "; deltas " + (", ".join(f"{name} {metrics[name]}" for name, _ in TYPE_DIFF_METRICS
+                                           if metrics[name]) or "none"))
+    return mine
+
+
+def check_rollup_deltas(verdict, diff, older, newer, compared):
+    verdict.section("coupling.* roll-up deltas (design 8.3, 8.4)")
+    unknown = sorted({f"{metric} ({side})" for side, snapshot in (("older", older), ("newer", newer))
+                      for (_, _, metric) in snapshot.rollups if metric not in ROLLUP_NAMES})
+    verdict.result("every stored coupling.* roll-up name is one of design 8.3's (reading 99)", not unknown,
+                   f"{len(unknown)} unknown" if unknown else "")
+    verdict.listing(unknown)
+    collectors = sorted({f"{collector} ({metric})" for snapshot in (older, newer)
+                         for (_, _, metric), (collector, _) in snapshot.rollups.items() if collector != "swiftstats"})
+    verdict.result("every coupling.* roll-up belongs to swiftstats (design 8.3)", not collectors,
+                   ", ".join(collectors[:5]))
+    for snapshot, side in ((older, "older"), (newer, "newer")):
+        if not snapshot.has_coupling:
+            continue
+        names = {metric for (_, _, metric) in snapshot.rollups}
+        missing = sorted(ROLLUP_NAMES - names)
+        verdict.info(f"{side}: {len(names)} of design 8.3's {len(ROLLUP_NAMES)} coupling.* names stored at some "
+                     f"scope; {len(missing)} at none (information: an empty distribution may store none)")
+        verdict.listing(missing)
+    theirs = {}
+    for entry in diff.get("rollups") or []:
+        delta = entry.get("delta") or {}
+        metric = delta.get("metric") or ""
+        if metric.startswith("coupling."):
+            theirs[(entry.get("scope"), entry.get("name"), metric)] = entry
+    mine = {}
+    one_sided = []
+    if compared:
+        for place in set(older.rollups) | set(newer.rollups):
+            before = older.rollups.get(place, (None, None))[1]
+            after = newer.rollups.get(place, (None, None))[1]
+            if before is None or after is None:
+                one_sided.append(place)
+                continue
+            if not same_number(before, after):
+                mine[place] = metric_delta(place[2], before, after, rollup_direction(place[2]))
+    differences = []
+    for place in sorted(set(mine) | (set(theirs) - set(one_sided))):
+        own, their = mine.get(place), theirs.get(place)
+        label = f"{place[0]} {place[1]} {place[2]}"
+        if their is None:
+            differences.append(f"{label}: mine {delta_text(own)}, the diff lists nothing")
+        elif own is None:
+            differences.append(f"{label}: the diff lists {delta_text(their.get('delta') or {})}, mine nothing")
+        elif not same_delta(their.get("delta") or {}, own) or their.get("collector") != "swiftstats":
+            differences.append(f"{label}: diff {delta_text(their.get('delta') or {})} "
+                               f"({their.get('collector')}), mine {delta_text(own)}")
+    verdict.result(f"every coupling.* roll-up delta stored on both sides equals the diff's, with design 8.3's "
+                   f"direction ({len(mine)} deltas{'' if compared else '; swiftstats not compared, so none'})",
+                   not differences, f"{len(differences)} differ" if differences else "")
+    verdict.listing(differences)
+    listed = [place for place in one_sided if place in theirs]
+    bad = []
+    for place in listed:
+        delta = theirs[place].get("delta") or {}
+        before = older.rollups.get(place, (None, None))[1]
+        after = newer.rollups.get(place, (None, None))[1]
+        if delta.get("direction") != rollup_direction(place[2]) \
+                or not (same_number(delta.get("before"), before) or (before is None and delta.get("before") == 0)) \
+                or not (same_number(delta.get("after"), after) or (after is None and delta.get("after") == 0)):
+            bad.append(f"{place[0]} {place[1]} {place[2]}: diff {delta_text(delta)}, stored {before} -> {after}")
+    verdict.result("the one-sided coupling.* roll-ups the diff lists carry the stored value, null or 0, and "
+                   "design 8.3's direction (reading 100)", not bad, f"{len(bad)} wrong" if bad else "")
+    verdict.listing(bad)
+    verdict.info(f"one-sided coupling.* roll-up numbers: {len(one_sided)}, of which the diff lists {len(listed)} "
+                 "(PRD 6.6's existing rule for them isn't re-derived)")
+    if not compared:
+        stray = sorted(f"{scope} {name} {metric}" for scope, name, metric in theirs)
+        verdict.result("no coupling.* roll-up delta while swiftstats isn't compared", not stray, f"{len(stray)}")
+        verdict.listing(stray)
+    return mine
+
+
+def write_diff_expected(path, expected_functions, types, rollups):
+    expected = {
+        "functions": [{"key": key, "coupling": lists} for key, lists in
+                      sorted(expected_functions.items(), key=lambda item: nfc_order(item[0]))],
+        "types": types,
+        "rollups": [{"scope": scope, "name": name, "collector": "swiftstats", "delta": delta}
+                    for (scope, name, _), delta in sorted(rollups.items())],
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(expected, handle, indent=1, sort_keys=True, ensure_ascii=False)
+        handle.write("\n")
+
+
+def mode_diff(args):
+    diff = read_json(args.diff, "diff JSON")
+    if not os.path.isfile(args.store):
+        fail(f"no store at {args.store}")
+    try:
+        database = sqlite3.connect(f"file:{args.store}?mode=ro", uri=True)
+    except sqlite3.Error as error:
+        fail(f"the store {args.store} doesn't open: {error}")
+    verdict = Verdict(args.all)
+    try:
+        older = DiffSnapshot(database, resolve_snapshot(database, args.older))
+        newer = DiffSnapshot(database, resolve_snapshot(database, args.newer))
+    except sqlite3.Error as error:
+        fail(f"the store {args.store} doesn't read: {error}")
+    finally:
+        database.close()
+    print(f"coupling-check diff: {older.package}, snapshots {older.id} -> {newer.id}, diff JSON {args.diff}")
+    check_diff_inputs(verdict, diff, older, newer)
+    compared = check_comparability(verdict, diff, older, newer)
+    functions = check_function_deltas(verdict, diff, older, newer, compared)
+    types = check_type_block(verdict, diff, older, newer, compared)
+    rollups = check_rollup_deltas(verdict, diff, older, newer, compared)
+    if args.write_expected:
+        write_diff_expected(args.write_expected, functions, types, rollups)
+    print(f"\n{'FAIL' if verdict.failed else 'PASS'}: diff")
+    return 1 if verdict.failed else 0
+
+
+# --------------------------------------------------------------------------
 # Modes
 
 
@@ -4516,7 +5266,13 @@ def main():
                        help="with --store, where the inputs come from (default: store)")
     cross.add_argument("--write-items", help="also write the re-derived crossCheck block here, as JSON")
     cross.add_argument("--all", action="store_true", help="list every difference")
-    modes.add_parser("diff", help="written in plan step 8a")
+    differ = modes.add_parser("diff", help="re-derive the coupling deltas of a `swiftstats diff` (design 8)")
+    differ.add_argument("store", help="the store holding both snapshots (opened read-only)")
+    differ.add_argument("older", help="the older snapshot: an id, or a commit (prefix) naming one clean snapshot")
+    differ.add_argument("newer", help="the newer snapshot: an id, or a commit (prefix) naming one clean snapshot")
+    differ.add_argument("diff", help="the diff JSON (`swiftstats diff <older> <newer> --format json`)")
+    differ.add_argument("--write-expected", help="also write the re-derived deltas here, as JSON")
+    differ.add_argument("--all", action="store_true", help="list every difference")
     args = parser.parse_args()
     if args.mode == "syntax":
         sys.exit(mode_syntax(args))
@@ -4526,7 +5282,9 @@ def main():
         sys.exit(mode_edges(args))
     if args.mode == "crosscheck":
         sys.exit(mode_crosscheck(args))
-    fail(f"mode {args.mode} is written in a later plan step")
+    if args.mode == "diff":
+        sys.exit(mode_diff(args))
+    fail(f"unknown mode {args.mode}")
 
 
 if __name__ == "__main__":

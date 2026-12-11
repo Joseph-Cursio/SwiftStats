@@ -5,8 +5,10 @@
 //  Each number in a roll-up as a named metric (PRD §9): its JSON path, such
 //  as `cognitive.p90` or `findings.swiftlint.line_length`, and the collector
 //  it comes from. A roll-up field added later needs no store migration:
-//  the `coupling.module.*` figures of a module roll-up (M7b, design §8.3)
-//  are SwiftStats' own, from SwiftCodeMetrics' package pass.
+//  the `coupling.*` figures (M7b, design §8.3) are SwiftStats' own, from
+//  SwiftCodeMetrics. An array of counts keyed by a name, such as
+//  `coupling.lcom4Null` (`[{reason, count}]`, kept in its order in the
+//  JSON), flattens to one metric per name: `coupling.lcom4Null.no_state_use`.
 //
 
 import Foundation
@@ -48,9 +50,13 @@ enum RollupMetrics {
     /// collector: the compiler's warnings come from the T1 build (M7,
     /// design §6.4).
     private static let toolCollectors = [WarningReader.tool: BuildAdapter.name]
+    /// Roll-up arrays whose items are counts keyed by a name: by path, the
+    /// item's name field and its count field.
+    private static let keyedCounts = ["coupling.lcom4Null": (name: "reason", count: "count")]
 
     /// Every number in `rollup`, sorted by path. Nulls and booleans are left
-    /// out: a null is a value not collected, and a flag isn't a metric.
+    /// out: a null is a value not collected, and a flag isn't a metric. So
+    /// are arrays, but for the keyed counts of `keyedCounts`.
     static func metrics(of rollup: Rollup) throws -> [Metric] {
         let value = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(rollup))
         var metrics: [Metric] = []
@@ -92,7 +98,17 @@ enum RollupMetrics {
         case .number(let number):
             metrics.append(Metric(path: path.joined(separator: "."), collector: collector(of: path), value: number))
 
-        case .array, .bool, .string, .null:
+        case .array(let items):
+            guard let fields = keyedCounts[path.joined(separator: ".")] else {
+                break
+            }
+            for case .object(let members) in items {
+                if case .string(let name)? = members[fields.name], let count = members[fields.count] {
+                    flatten(count, path: path + [name], into: &metrics)
+                }
+            }
+
+        case .bool, .string, .null:
             break
         }
     }

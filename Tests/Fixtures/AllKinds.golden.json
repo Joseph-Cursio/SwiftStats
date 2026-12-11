@@ -3072,6 +3072,65 @@
         "total" : 1
       },
       "coupling" : {
+        "caWithinModule" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        },
+        "ce" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        },
+        "fanOut" : {
+          "count" : 25,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 9
+        },
+        "fanOutChained" : {
+          "count" : 25,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "fanOutImplicitMember" : {
+          "count" : 25,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "lcom4AboveOne" : 0,
+        "lcom4Null" : [
+          {
+            "count" : 1,
+            "reason" : "not_applicable_kind"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_stored_properties"
+          },
+          {
+            "count" : 1,
+            "reason" : "fewer_than_two_members"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_state_use"
+          }
+        ],
         "module" : {
           "caDirect" : 1,
           "caTests" : 1,
@@ -3081,6 +3140,21 @@
           "ceWithReexports" : 0,
           "importPairs" : 2,
           "instability" : 0
+        },
+        "mutableGlobalUsers" : 0,
+        "mutableStaticUsers" : 0,
+        "singletonUsers" : 0,
+        "typeCycles" : 0,
+        "typeEdges" : 1,
+        "typesInCycles" : 0,
+        "unresolvedExtensions" : 0,
+        "wmc" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
         }
       },
       "decisionCount" : {
@@ -3233,6 +3307,57 @@
         "total" : 0
       },
       "coupling" : {
+        "caWithinModule" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "ce" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "fanOut" : {
+          "count" : 7,
+          "max" : 2,
+          "median" : 1,
+          "min" : 0,
+          "p90" : 2,
+          "total" : 8
+        },
+        "fanOutChained" : {
+          "count" : 7,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 2
+        },
+        "fanOutImplicitMember" : {
+          "count" : 7,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "lcom4AboveOne" : 0,
+        "lcom4Null" : [
+          {
+            "count" : 0,
+            "reason" : "not_applicable_kind"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_stored_properties"
+          },
+          {
+            "count" : 0,
+            "reason" : "fewer_than_two_members"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_state_use"
+          }
+        ],
         "module" : {
           "caDirect" : 0,
           "caTests" : 0,
@@ -3242,6 +3367,17 @@
           "ceWithReexports" : 1,
           "importPairs" : 3,
           "instability" : 1
+        },
+        "mutableGlobalUsers" : 0,
+        "mutableStaticUsers" : 0,
+        "singletonUsers" : 0,
+        "typeCycles" : 0,
+        "typeEdges" : 0,
+        "typesInCycles" : 0,
+        "unresolvedExtensions" : 0,
+        "wmc" : {
+          "count" : 0,
+          "total" : 0
         }
       },
       "decisionCount" : {
@@ -3383,6 +3519,57 @@
         "total" : 0
       },
       "coupling" : {
+        "caWithinModule" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "ce" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "fanOut" : {
+          "count" : 2,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        },
+        "fanOutChained" : {
+          "count" : 2,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "fanOutImplicitMember" : {
+          "count" : 2,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "lcom4AboveOne" : 0,
+        "lcom4Null" : [
+          {
+            "count" : 0,
+            "reason" : "not_applicable_kind"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_stored_properties"
+          },
+          {
+            "count" : 0,
+            "reason" : "fewer_than_two_members"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_state_use"
+          }
+        ],
         "module" : {
           "caDirect" : 0,
           "caTests" : 0,
@@ -3392,6 +3579,17 @@
           "ceWithReexports" : 1,
           "importPairs" : 1,
           "instability" : 1
+        },
+        "mutableGlobalUsers" : 0,
+        "mutableStaticUsers" : 0,
+        "singletonUsers" : 0,
+        "typeCycles" : 0,
+        "typeEdges" : 0,
+        "typesInCycles" : 0,
+        "unresolvedExtensions" : 0,
+        "wmc" : {
+          "count" : 0,
+          "total" : 0
         }
       },
       "decisionCount" : {
@@ -3529,6 +3727,82 @@
         "min" : 0,
         "p90" : 0,
         "total" : 1
+      },
+      "coupling" : {
+        "caWithinModule" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        },
+        "ce" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        },
+        "fanOut" : {
+          "count" : 27,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 10
+        },
+        "fanOutChained" : {
+          "count" : 27,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "fanOutImplicitMember" : {
+          "count" : 27,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "lcom4AboveOne" : 0,
+        "lcom4Null" : [
+          {
+            "count" : 1,
+            "reason" : "not_applicable_kind"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_stored_properties"
+          },
+          {
+            "count" : 1,
+            "reason" : "fewer_than_two_members"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_state_use"
+          }
+        ],
+        "mutableGlobalUsers" : 0,
+        "mutableStaticUsers" : 0,
+        "singletonUsers" : 0,
+        "typeCycles" : 0,
+        "typeEdges" : 1,
+        "typesInCycles" : 0,
+        "unresolvedExtensions" : 0,
+        "wmc" : {
+          "count" : 4,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 1
+        }
       },
       "decisionCount" : {
         "count" : 27,
@@ -3679,6 +3953,70 @@
         "min" : 0,
         "p90" : 0,
         "total" : 0
+      },
+      "coupling" : {
+        "caWithinModule" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "ce" : {
+          "count" : 0,
+          "total" : 0
+        },
+        "fanOut" : {
+          "count" : 7,
+          "max" : 2,
+          "median" : 1,
+          "min" : 0,
+          "p90" : 2,
+          "total" : 8
+        },
+        "fanOutChained" : {
+          "count" : 7,
+          "max" : 1,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 1,
+          "total" : 2
+        },
+        "fanOutImplicitMember" : {
+          "count" : 7,
+          "max" : 0,
+          "median" : 0,
+          "min" : 0,
+          "p90" : 0,
+          "total" : 0
+        },
+        "lcom4AboveOne" : 0,
+        "lcom4Null" : [
+          {
+            "count" : 0,
+            "reason" : "not_applicable_kind"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_stored_properties"
+          },
+          {
+            "count" : 0,
+            "reason" : "fewer_than_two_members"
+          },
+          {
+            "count" : 0,
+            "reason" : "no_state_use"
+          }
+        ],
+        "mutableGlobalUsers" : 0,
+        "mutableStaticUsers" : 0,
+        "singletonUsers" : 0,
+        "typeCycles" : 0,
+        "typeEdges" : 0,
+        "typesInCycles" : 0,
+        "unresolvedExtensions" : 0,
+        "wmc" : {
+          "count" : 0,
+          "total" : 0
+        }
       },
       "decisionCount" : {
         "count" : 7,

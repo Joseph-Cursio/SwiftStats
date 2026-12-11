@@ -62,7 +62,7 @@ struct MutationDiffTests {
 
         let diff = try Self.diff(old, new)
 
-        #expect(diff.schemaVersion == 4)
+        #expect(diff.schemaVersion == 5)
         #expect(diff.collectors.first { $0.name == MutationAdapter.name }?.outcome == .compared)
         let helperDelta = try #require(diff.functions.first { $0.key == Self.helper })
         #expect(helperDelta.metrics == [

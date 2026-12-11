@@ -63,6 +63,7 @@ extension SnapshotDiffPBT {
             collectors: collectors,
             families: families,
             functions: diff.functions,
+            types: diff.types,
             rollups: rollups,
             bundles: diff.bundles,
             warnings: warnings
@@ -82,6 +83,7 @@ extension SnapshotDiffPBT {
             collectors: diff.collectors,
             families: diff.families,
             functions: functions,
+            types: diff.types,
             rollups: diff.rollups,
             bundles: bundles,
             warnings: diff.warnings

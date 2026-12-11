@@ -33,6 +33,11 @@ struct RollupInput {
     /// Each target's SwiftCodeMetrics module values, by target name (M7b),
     /// for its module-scope roll-up.
     var moduleCoupling: [String: SyntaxModuleValues] = [:]
+    /// The scan's syntax-side coupling (M7b), for the roll-ups' function
+    /// and type groups; nil for a scan without it. Narrowed by target:
+    /// types and unresolved extensions by their own, edges by their
+    /// source's, since edges stay within a module.
+    var syntaxCoupling: SyntaxCouplingReport?
 
     /// These facts for `modules` only.
     func narrowed(to modules: Set<String>) -> Self {
@@ -47,7 +52,17 @@ struct RollupInput {
             laws: laws.filter { modules.contains($0.module) },
             properties: properties,
             clones: clones,
-            moduleCoupling: moduleCoupling
+            moduleCoupling: moduleCoupling,
+            syntaxCoupling: syntaxCoupling.map { syntax in
+                SyntaxCouplingReport(
+                    types: syntax.types.filter { modules.contains($0.module) },
+                    typeEdges: syntax.typeEdges.filter { modules.contains($0.source.module) },
+                    typeCycles: syntax.typeCycles,
+                    moduleEdges: syntax.moduleEdges.filter { modules.contains($0.fromModule) },
+                    unresolvedExtensions: syntax.unresolvedExtensions.filter { modules.contains($0.module) },
+                    crossCheck: syntax.crossCheck
+                )
+            }
         )
     }
 }

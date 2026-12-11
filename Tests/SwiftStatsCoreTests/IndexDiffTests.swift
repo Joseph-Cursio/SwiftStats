@@ -90,7 +90,7 @@ struct IndexDiffTests {
 
         let diff = try Self.diff(old, new)
 
-        #expect(diff.schemaVersion == 4)
+        #expect(diff.schemaVersion == 5)
         #expect(diff.collectors.first { $0.name == IndexAdapter.name }?.outcome == .compared)
         #expect(Self.spelling(diff) == [
             "usr-changed \(Self.doubled) [key]",

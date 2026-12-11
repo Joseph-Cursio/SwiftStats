@@ -35,7 +35,8 @@ extension PackageScanner {
                 laws: measured.laws.checks,
                 properties: external.properties,
                 clones: external.clones,
-                moduleCoupling: measured.coupling.moduleValues
+                moduleCoupling: measured.coupling.moduleValues,
+                syntaxCoupling: measured.coupling.report
             )
         )
         let covered = external.coverage.map { coverage in

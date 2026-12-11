@@ -84,8 +84,9 @@ public struct Rollup: Codable, Hashable, Sendable {
     /// timed (M7, design §6.4); nil when the `build` collector didn't run.
     /// Every scope has it, test modules and the `tests` part included.
     public internal(set) var typecheck: TypeCheckRollup?
-    /// SwiftCodeMetrics' coupling figures (M7b, design §8.3): the module's
-    /// values on a module-scope roll-up; nil at project scope, and on a
+    /// SwiftCodeMetrics' coupling figures (M7b, design §8.3): the module
+    /// group on a module-scope roll-up only, and the function and type
+    /// groups on every roll-up of a scan holding syntax coupling; nil on a
     /// roll-up from before M7b.
     public internal(set) var coupling: CouplingRollup?
 

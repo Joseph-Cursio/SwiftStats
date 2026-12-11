@@ -156,6 +156,7 @@ enum CarryRecords {
         report.index = old.index
         report.deadCode = old.deadCode
         report.history = old.history
+        report.syntaxCoupling = old.syntaxCoupling
         return report
     }
 }

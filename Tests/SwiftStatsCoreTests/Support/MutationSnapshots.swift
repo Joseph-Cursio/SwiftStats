@@ -163,6 +163,7 @@ enum MutationSnapshots {
             mutation: mutation
         )
         report.history = old.history
+        report.syntaxCoupling = old.syntaxCoupling
         let info = SnapshotInfo(
             package: snapshot.info.package,
             git: git,
