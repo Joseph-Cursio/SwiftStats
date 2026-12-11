@@ -1,0 +1,273 @@
+# M7b results
+
+**Date:** 2026-12-10 · **Toolchain:** Apple Swift 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1, Xcode 27.2, SDK 27.2) for SwiftStats, swift-collections and swift-argument-parser; SIP's `.swift-version` selects swift.org 6.4.1, so its T1 build and `libIndexStore.dylib` are 6.4.1's · **Machine:** Apple M3, 8 cores, 24 GB, macOS 27.2.1 · **Libraries:** SwiftCodeMetrics 0.3.0, swift-syntax 603.0.2, the platform table of SDK 27.2 read from `SwiftCodeMetrics_SwiftCodeMetrics.bundle`; indexstore-db's `IndexStore` at `64aa0b2`; SwiftLint 0.65.1 · **SwiftStats:** release build of tree `efc343e9`, step m7b-09's tree in this chain over `c281da7`; `swiftstats` 0.0.1, 50,796,552 bytes, sha256 `a0c6379d…d69b`. Steps m7b-09b and m7b-09c follow it and change sources, tests and scripts (design erratum E9, see "Audit fold"), and this step rewords one doc comment in `Sources/SwiftStatsCore/Scan/ScanReport.swift`. After the done-when audits, coll's steps 1 to 4 were rerun with a release build that carries design erratum E9 (`swiftstats` 50,829,176 bytes, sha256 `c945d4cd…37af`, built from a tree whose sources, tests and scripts equal step m7b-09c's); see "Audit fold".
+
+M7b scope (design v2, from PRD §11's M7b row): T0 coupling from SwiftCodeMetrics in one walk over SwiftStats' own parse; per-function, per-type and per-module values, type edges, cycles and import pairs, stored (migration v7) and diffed (diff schema 5); the index's type edges and system modules under a new `edges:` rule; and the cross-check, which lists every difference between the syntax and index sides by kind. SwiftInferProperties (SIP) at `79908525` and swift-collections 1.7.7 (coll) at `1fafba02` gate; swift-argument-parser 1.8.2 (SAP) at `6a52f32` is a non-gating extra, for plugin targets and a cross-module index cycle. The design is `m7b-design-v2.md` with its errata and the decisions file of 2026-12-09, with additions on 2026-12-10; neither is in the repository. Bare § numbers below are the design's; the PRD's are written "PRD §". `Docs/PRD.md` in this tree is v0.2.21 with design §11's changes applied.
+
+The design lists 26 kinds plus `unclassified`. For erratum E5, a local type's members, which came up during step 7, the owner chose a 27th kind, `localTypePlacement` (2026-12-10). It lands in a dedicated step after the build, so this tree still lists 26 kinds, and the Coupling fixture's 2 `unclassified` items, both E5's, are expected until then; neither gating package has any.
+
+## Done-when
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | The syntax values are stored, and an independent checker re-derives every stored value through its own SwiftCodeMetrics probe (the one-call `analyzeModule` path, its own joins and identities) | Met | `coupling-check.py syntax` and `rows` pass on both packages with 0 differences (27 and 36 checks). SIP: 13,557 records, each with a coupling block, 2,589 syntax types, 2,049 edges, 16 cycles, 105 import pairs and 17 modules equal the probe's, and the 25 function columns of 13,557 rows. coll: 7,307 records (7,248 computed, 59 `throughAccessors`), 518 types, 564 edges, 15 cycles, 96 pairs, 27 modules. The probe's describe gives the scan's targets and files (17 and 1,955; 27 and 713). |
+| 2 | Every difference from the index side is listed by kind, with none `unclassified`; the checker re-derives the index rows from the store through libIndexStore and every item and kind from the stored facts | Met | `edges` passes on both (4,223 and 859 `typeEdge` rows, 60 and 68 system-module pairs, 0 mention tokens not found); `crosscheck` passes on both, item for item, with `counts` and `countsBySide` equal. SIP 3,120 items, coll 1,307; **`unclassified` 0 on both**. The Markdown's `### Syntax and index` prints "No difference is unclassified." on both. |
+| 3 | Each kind's labels are audited against the source, five items per non-zero kind, by an agent that wrote neither the rule nor the checker | Met, after the audit fold | 13 non-zero kinds on SIP (61 items read) and 13 on coll (62 items read); every item's label was right. A second, independent audit per package read 61 (SIP), 67 (coll) and 63 (SAP) items with its own samples, and checked every conditional and system-module pair on coll. It found one wrong label on coll, `InternalCollectionsUtilities → Builtin`, and the value item it fed, both `buildConfiguration` although the imports are in active branches. One wrong label fails the step, so the rule was fixed (erratum E9) and coll's steps 1 to 4 were rerun; every label is now right. Verdicts below. |
+
+**Audit fold.** Three agents who wrote neither the rules, the checker nor this document each audited one package again (`$D/audit-{sip,coll,sap}.md`). Their one product finding: `InternalCollectionsUtilities → Builtin` comes from three `import Builtin`s under `#if compiler(>=6.3)` (`MutableRef.swift:14–15`) and `#if compiler(>=6.4)` (`UnsafePointer+Extras.swift` and `UnsafeMutablePointer+Extras.swift`, lines 14–15). Under the 6.4.2 build these branches are active: `MutableRef.swift`'s 5 functions have USRs, and all three files are in `indexFile`. The index has no pair because it never records `Builtin` (`indexSystemModule` for the module holds only `Swift` and `_SwiftConcurrencyShims`), so `systemModule` is the true reason, but rule 1 as E8 left it ("a conditional import of either is still `buildConfiguration`") took the pair first. Erratum E9 makes rule 1 leave a pair to `SwiftShims` or `Builtin`, with no target of that name, to rule 8, whatever its conditions; code, checker and reference changed together. On coll, four pairs (`ContainersPreview → Builtin` and `→ SwiftShims`, `InternalCollectionsUtilities → Builtin`, `SpanPreview → Builtin`) and two values (`InternalCollectionsUtilities.ceAll` and `SpanPreview.ceAll`) move from `buildConfiguration` to `systemModule`. The three pairs in inactive branches are right either way. All other 1,301 items are unchanged, field for field. SIP and SAP have no such pair, and the fixed checker's `crosscheck` passes on their stored step-1 results unchanged. The rerun of coll with the fixed build: T1 scan 38.69 s (`build` 26,387 ms, `index` 1,180 ms, `swiftstats` 3,712 ms; the T1 build was warm); all four checker modes PASS (27, 36, 17 and 33 checks; 6.85, 0.99, 4.26 and 0.63 s); 1,307 items, `unclassified` 0; scan JSON 37,660,824 bytes, blob 24,709,204 (1,430,645 compressed). Run against the old store, the fixed checker fails on exactly the four pairs and two values. The other findings corrected this document. coll's figures below are the rerun's where they changed (kinds, step 4's `report` sizes); step 1's times and steps 6 and 8 are the first build's, since a kind's label doesn't touch them.
+
+Steps 0 and 4 to 8 of §10.4 also passed: the D5 refusal and migration, determinism and carry, the diff and trend, the 30 s bar (coll 6.56 s), and the missing bundle. SAP passed all four checker modes; its 11 `unclassified` items, all from one result builder, are reported below and don't gate.
+
+## What M7b adds
+
+- **One walk** over SwiftStats' own parse: SwiftCodeMetrics' `analyzeFile` per file (in parallel, in NFC byte order), `analyzeModule` per target (C99 names in, target names out) and a slim `analyzePackage`, giving complexity and coupling from the same pass. The platform table is read from the bundle beside the binary, never through SwiftCodeMetrics' `.bundled` accessor, and recorded as the `swiftstats` option `coupling platform table: <sdkVersion>`, or `missing` with a warning. `metrics` gains `couplingDefinition` (`coupling-2`), `platformTable` and `swiftSyntax`.
+- **Per-function values** (`records[].coupling`): `couplingStatus`, fan-out with its implicit-member and chained counts, distinct base names, macro expansions, receivers by kind, parameter kinds and shared-state references.
+- **Per-type values** (`syntaxCoupling.types`): sizes, WMC, LCOM4, `ce` split into package, family and external, `caWithinModule`, cycles; **type edges** with reference attribution and `aliasOnly`; **import pairs** with conditional and exported facts; **module values** from `analyzePackage`; unresolved extensions.
+- **Store migration v7**: 25 nullable `function` columns and the tables `syntaxType`, `syntaxTypeEdge`, `syntaxModuleEdge`, `syntaxUnresolvedExtension`, `typeEdge` and `indexSystemModule`. Scan JSON `schemaVersion: 10`, diff 5; report 6, top 5 and trend 1 unchanged.
+- **The index side**: every non-test referrer of a production type kept as a `typeEdge` row keyed by USR, with a mask (edge, same or other target, owner or foreign target, nested, implicit, type mention with its site class, enum-case member, other member), and each target's system modules, under the `index` option `edges: v1`. M7 snapshots have no such option, so a plain rescan refuses with "`index` was collected without an `edges:` rule (before M7b)".
+- **The cross-check** (`syntaxCoupling.crossCheck`, kept in the scan JSON only, recomputed by every scan from the stored facts, so a carried index classes as a fresh one does; `report` reprints it): module pairs, module values, edges, referrers and cycles compared, each difference an item with one of the 26 kinds, or `unclassified`.
+- **Diff schema 5**: per-function coupling deltas with directions, a per-type block (added, removed, changed; deltas and facts), and the `coupling.*` roll-ups; `trend` reads `coupling.*` metrics.
+- **Markdown**: a "Coupling (T0)" section and, in "Build and index", a "Syntax and index" subsection with counts, three examples per kind and the unclassified list.
+- **`Scripts/coupling-check.py`**, the independent checker (modes `syntax`, `rows`, `edges`, `crosscheck`, `diff`), with **`Scripts/coupling-probe/`**, its own SwiftCodeMetrics probe package; **`Scripts/record-coupling-fixture.sh`**; and the **Coupling fixture** (`Tests/Fixtures/Coupling`, 27 files in seven targets).
+
+## Results on the two packages
+
+### Setup
+
+Everything ran in the session scratchpad (`m7b-done/`, "`$D`"), with `--store` and `--config` outside each package. Nothing was built or run in the owner's repositories.
+
+- **SwiftStats.** Step 9's tree `efc343e9` (m7b-09's tree in this chain) was not committed when the build ran, so it was exported with `git archive` into `$D/swiftstats` and built with `swift build -c release --product swiftstats`: 337.34 s by SwiftPM's count (352.6 s wall, under load), 0 warnings. A copy of the binary alone, without its bundles, is `$D/bin/swiftstats`. The M7 build for step 6 is probe-index's release build of `c281da7`.
+- **Packages.** Fresh detached clones made with `git clone --no-local`: SIP `7990852508` and coll `1fafba0208` from probe-index's clones, SAP `6a52f32511` from the critic's.
+- **Configs.** probe-index's `sip.yml` and `collections.yml` and the critic's `sap.yml`, with periphery off. SwiftProjectLint, swift-infer and swift-clone-detector aren't on PATH, so those collectors were skipped "not found on PATH"; SwiftLint and SwiftEffectInference ran.
+- **Stores.** Step 0 used copies of probe-index's M7 store of SIP (v6, 1 snapshot, sha256 `3ee99ef0…245a`). Steps 1 to 5 used new stores.
+- **The checker's probe** was built for release from a copy of `Scripts/coupling-probe` (sources identical to the repository's) in `$D/tools`. The checker ran as `python3 -I -B`; it left no `__pycache__`.
+
+The runs took place from 20:03 to 20:17 UTC. Other sessions were running SwiftMutator reviews on this machine: the load average was 15 to 18 before step 1 and fell to about 5 by step 6. Step 1's times are therefore indicative; step 6's alternating runs were taken at a load average of 4 to 7.
+
+### What each package gives
+
+| | SIP `79908525` | coll `1fafba02` | SAP `6a52f32` (non-gating) |
+|---|---|---|---|
+| Targets (test) | 17 (8): 6 library, 2 executable, 1 macro | 27 (13) | 21 (7): 3 library, 9 executable, 2 plugin |
+| Records; with a coupling block; status | 13,557; 13,557; all `computed` | 7,307; 7,307; 7,248 `computed`, 59 `throughAccessors` | 1,546; 1,546; 1,543 and 3 |
+| Syntax types (extension groups) | 2,589 (26): struct 1,774, enum 601, class 177, protocol 10, actor 1 | 518 (115) | 838 (64) |
+| Syntax type edges; cycles (largest) | 2,049; 16 (9) | 564; 15 (10) | 853; 2 (42) |
+| Import pairs; import facts; unresolved extensions | 105; 4,659; 0 | 96; 697; 0 | 55; 261; 0 |
+| Index `typeEdge` rows; system-module pairs; production types; module edges | 4,223; 60; 1,148; 79 | 859; 68; 191; 65 | 1,106; 54; 245; 26 |
+| Agreements: pairs, values, edges, referrers, cycles | 79, 71, 1,645, 1,645, 13 | 60, 92, 290, 290, 8 | 26, 90, 589, 589, 0 |
+| Items: pairs, values, edges, referrers, cycles, test modules | 26, 14, 2,162, 903, 9, 6 (3,120) | 41, 43, 451, 749, 15, 8 (1,307) | 29, 15, 366, 436, 5, 3 (854) |
+| `unclassified` | 0 | 0 | 11 |
+| Scan warnings | none | 1: the known `FixtureFlavor` local-type warning (§3.7) in `Tests/HashTreeCollectionsTests/TreeHashedCollections Fixtures.swift` | none |
+
+SIP's and coll's numbers equal step 7's review runs exactly (the audit fold relabels six coll items but changes no number in this table).
+
+### 0. Migration and the D5 refusal
+
+On a copy of the M7 store of SIP, a plain `scan` in the SIP clone exited 1 with:
+
+> Error: the snapshot of SwiftInferProperties at 7990852508 holds index results from 2026-12-09T03:38:41Z that this scan can't keep (`index` was collected without an `edges:` rule (before M7b)); run scan --index to collect them again, or --drop-index to replace them
+
+- The store migrated: `user_version` 6 → 7, migrations v1 to v7, the snapshot count 1 → 1. The six v7 tables hold 0 rows, and no `function` row has a `couplingStatus`.
+- A second copy was migrated by `report`, which then refused ("this snapshot's report was written with schema 9 and this SwiftStats reads 10; rescan the commit to rebuild it"). Its 42 v6 tables' `.dump`s equal the refused store's, 42 of 42. Against the pristine v6 store, 41 tables' v6 columns are equal; the 42nd, `grdb_migrations`, differs only by the v7 row. The pristine copy's sha256 is unchanged. (Step 0's own script built its column list with `quote(name)`, which selects string literals, so its hashes compared row counts only, as in step 4's first comparison. The audit fold redid the comparison on the columns themselves, for the refused store and the `report`-migrated one: 41 of 42 tables' v6 columns equal, `grdb_migrations` differing by the v7 row; a changed `function.name` in a copy is caught. `$D/audit-fold/step0/`.)
+- `scan --drop-index` on a third copy: exit 0, 19.34 s. The T1 tables (`indexScan`, `indexUnit`, `indexFile`, `typeIndex`, `moduleEdge`, `familyReference`, `buildScan`, `deadScan`, `typeEdge`, `indexSystemModule`) hold 0 rows; `syntaxType` 2,589, `syntaxTypeEdge` 2,049, `syntaxModuleEdge` 105; build, index and periphery skipped; 13,557 function rows with a `couplingStatus`, 0 with a USR.
+
+### 1. T1 scans
+
+`scan --index --no-history --store $D/stores/<pkg>.sqlite --format json`:
+
+| | SIP | coll | SAP |
+|---|---|---|---|
+| Whole scan, `time` | **201.58 s** (cold T1 build) | **36.91 s** | 24.23 s |
+| `build` collector | 170,450 ms | 23,883 ms | 19,200 ms |
+| `index` collector | 5,599 ms | 1,099 ms | 342 ms |
+| `swiftstats` collector | 6,351 ms | 3,843 ms | 734 ms |
+| Peak RSS (`time -l`) | 2,180,792,320 bytes | 1,674,067,968 | 1,356,627,968 |
+| Scan JSON | 76,292,584 bytes | 37,660,987 | 10,045,847 |
+| Stored report blob (compressed) | 51,031,202 bytes (3,304,234) | 24,709,367 (1,431,810) | 6,437,747 (411,554) |
+
+`git status --porcelain` stayed empty in every clone after every step.
+
+### 2. The independent checker
+
+| Mode | SIP | coll |
+|---|---|---|
+| `syntax` | PASS, 27 checks: 13,557 records joined (54 `property_initializer` with no SwiftStats kind skipped), complexity and coupling equal; 2,589 types, 2,049 edges, 16 cycles (sizes 9, 4, 3, 3, then twelve 2s), 105 pairs, 0 unresolved extensions, 17 modules; the 25 columns of 13,557 rows; 135 module metrics; 0 join or §3.7 warnings expected and none present. 9.74 s | PASS, 27 checks: 7,248 joined (2 skipped), 7,307 coupling blocks; 518 types, 564 edges, 15 cycles (10, 8, 4, 3, 3, then ten 2s), 96 pairs, 27 modules, 7,307 rows, 215 module metrics; 1 §3.7 warning expected and present. 6.93 s |
+| `rows` | PASS, 36 checks: schema, columns, NULLs, keys and indexes of the six v7 tables and the 25 columns; 927 `coupling.*` roll-up metrics. 1.55 s | PASS, 36 checks. 0.77 s |
+| `edges` | PASS, 17 checks: its own ctypes read of the index; 9,350 type mentions in 766 files classed by the probe's `sites` mode; 4,223 rows (4,207 owner, 16 container) and 60 system-module pairs equal store and JSON; every `typeIndex` row's referrer counts and cycle follow from the rows (1,148); `edges:` right after `types:`; 0 tokens not found. 17.37 s | PASS, 17 checks: 859 rows, 68 pairs, 191 `typeIndex` rows. 4.30 s |
+| `crosscheck` | PASS, 35 checks: every item and field, `counts` and `countsBySide`; 0 unclassified. 1.33 s | PASS, 33 checks. 0.61 s |
+
+The checker's information lines: on SIP one record has no USR (`topLevelCode`); on coll 1,784 records have none in inactive `#if` branches and 6 read `unexplained` (M7's reasons, unchanged by M7b).
+
+### 3. The kinds, counted and audited
+
+Counts per kind (`counts`, list order; the seven fan-out kinds are in `notProducedInM7b` and absent here):
+
+| Kind | Group | SIP | coll | SAP |
+|---|---|---|---|---|
+| `buildConfiguration` | A | 0 | 414 | 10 |
+| `pluginTarget` | A | 0 | 0 | 22 |
+| `noIndexValue` | A | 0 | 0 | 0 |
+| `noSyntaxValue` | A | 0 | 0 | 0 |
+| `identityShared` | A | 2 | 0 | 0 |
+| `crossModuleCycle` | B | 0 | 0 | 1 |
+| `crossModule` | B | 1,686 | 45 | 168 |
+| `systemModule` | B | 40 | 23 | 28 |
+| `reexport` | B | 0 | 11 | 0 |
+| `testScope` | B | 6 | 8 | 3 |
+| `extensionPlacement` | C | 22 | 80 | 117 |
+| `nestingFamily` | C | 578 | 409 | 82 |
+| `qualifierReference` | C | 165 | 52 | 64 |
+| `signatureExpression` | C | 34 | 2 | 0 |
+| `ownerlessReferrer` | C | 16 | 147 | 110 |
+| `inferredReceiver` | D | 401 | 104 | 148 |
+| `implicitMemberCase` | D | 160 | 0 | 58 |
+| `typealiasExpansion` | D | 6 | 6 | 0 |
+| `implicitOnly` | D | 4 | 6 | 32 |
+| `unclassified` | | 0 | 0 | 11 |
+
+By side, SIP's 2,162 edge items are 2,151 index-only and 11 syntax-only (`extensionPlacement` 8, `typealiasExpansion` 3), §10.4's guides exactly; the index-only ones are mostly `crossModule` (1,681), then `inferredReceiver` (199), `nestingFamily` (86), `qualifierReference` and `implicitMemberCase` (80 each) and `signatureExpression` (17). Its cycles are 16 syntax against 20 index; one of the 16, {`SoundnessArmReachCensusMeasuredTests`, `TypeCostCollector`}, is in the test target `SwiftInferCoreTests`, outside the compared scope, so the compared figures are 15 production cycles against 20, the guide's (13 agreements plus 2 syntax-side cycle items). Only `ceAll` differs among the module values (`systemModule`). coll's syntax-only edges are `buildConfiguration` 180 and `extensionPlacement` 40 against §10.4's guides of about 112 and 108: the sum is 220 either way, and the 180 are the guide's 112 edges from nominal types plus 68 from extension groups under `#if`, which rule 1 (`buildConfiguration`) now takes before rule 11 (`extensionPlacement`), where compare.md placed them; 40 + 68 is the 108. Its 17 `buildConfiguration` module pairs are the guide's 15 conditional package pairs (13 to `Collections` under `COLLECTIONS_SINGLE_MODULE`, 2 under `UnstableSortedCollections`) plus 2 conditional pairs to modules that aren't targets (`_FoundationCollections`, `XCTest`). Five more conditional pairs to non-targets are `systemModule`: `_CollectionsTestSupport → Darwin` under `canImport`, since `indexSystemModule` holds it, and the four to `Builtin` (3) and `SwiftShims` (1), which the index records under no branch (erratum E9; one of them, `InternalCollectionsUtilities → Builtin`, is in active branches). Its 25 `qualifierReference` edges equal compare.md's 25 qualifier edges, which already counted a qualifier with members as a qualifier; 8 of them carry the `member` bit, the guide's "about 9". Cycles are 15 syntax against 16 index, the guide's. `crossModule` 41 is compare.md's 37 plus its 4 foreign-extension edges (coll has no index-only `extensionPlacement` edge), since cross-module now comes first. As §10.4 says, the checker's tallies decide, and they match the scan's. Its `reexport` items are `CollectionsModuleTests`' pairs through `Collections`' `@_exported import`s. The `countsBySide` tables are in `$D/out/<pkg>/summary.txt`.
+
+**Three examples per kind** (the first three items in item order, as the Markdown shows them):
+
+| Kind | Package | Family, side | First three items |
+|---|---|---|---|
+| `buildConfiguration` | coll | modulePairs syntax | `BasicContainersTests` → `Collections`; `BitCollectionsTests` → `Collections`; `ContainersPreview` → `Collections` |
+| `buildConfiguration` | SAP | modulePairs syntax | `ArgumentParser` → `Android`; `ArgumentParser` → `Bionic`; `ArgumentParser` → `C` |
+| `pluginTarget` | SAP | modulePairs syntax | `GenerateDoccReference` → `Foundation`; `GenerateDoccReference` → `PackagePlugin`; `GenerateManual` → `Foundation` |
+| `identityShared` | SIP | edges index, referrers index | `SwiftInferCore::EqualityBodyClassifier` → `SwiftInferCore::Collector` at `EqualityBodyShape.swift:170`, as an edge and as a referrer (the only two) |
+| `crossModuleCycle` | SAP | cycles index | the 46-type cycle {`AnyOptionGroup`, `Argument`, `ArgumentDecoder` and 43 more} across `ArgumentParser` and `ArgumentParserToolInfo` (the only one) |
+| `crossModule` | SIP | edges index | `SwiftInferCLI::AcceptCheckResult` → `SwiftInferCore::DecisionRecord` and → `SwiftInferCore::PostAcceptanceOutcomeKind` at `SwiftInferCommand.AcceptCheck.swift:12` and `:13`; `SwiftInferCLI::ActionAlphabetScanner` → `SwiftInferCore::SwiftSourceFiles` at `ActionAlphabetScanner.swift:147` |
+| `crossModule` | coll | edges index | `BasicContainers::RigidArray` → `_CollectionsTestSupport::ArrayLayout` at `ArrayLayout.swift:89`; `BasicContainers::UniqueArray` → the same at `:101`; a third into `_CollectionsTestSupport` |
+| `crossModule` | SAP | edges index | `ArgumentParser::CompletionsGenerator` → `ArgumentParserToolInfo::ToolInfoV0` at `CompletionsGenerator.swift:127`; `ArgumentParser::DumpHelpGenerator` → the same at `DumpHelpGenerator.swift:15`; a third |
+| `systemModule` | SIP | modulePairs syntax | `SwiftInferCLI` → `Foundation`; `SwiftInferCLITests` → `Foundation`; `SwiftInferCLITests` → `Testing` |
+| `systemModule` | coll | modulePairs syntax | `BasicContainersTests`, `BitCollectionsTests` and `CollectionsModuleTests` → `XCTest` |
+| `systemModule` | SAP | modulePairs syntax | `ArgumentParser` → `Darwin`, → `Foundation`, → `os` |
+| `reexport` | coll | modulePairs index | `CollectionsModuleTests` → `BitCollections`, → `DequeModule`, → `HashTreeCollections` |
+| `testScope` | SIP | testModules syntax | `SwiftInferCLITests` (141 syntax edges), `SwiftInferCoreTests` (150), `SwiftInferIntegrationTests` (68) |
+| `testScope` | coll | testModules syntax | `BasicContainersTests` (9), `ContainersTests` (1), `DequeTests` (3) |
+| `testScope` | SAP | testModules syntax | `ArgumentParserEndToEndTests` (166), `ArgumentParserPackageManagerTests` (17), `ArgumentParserUnitTests` (17) |
+| `extensionPlacement` | SIP | edges index | `SwiftInferCore::EffectAnnotationAdvice` → `SwiftInferCore::FunctionSummary` at `SwiftInferTemplates/EffectAnnotationAdvice+Build.swift:9`; `FunctionSummary` → `Evidence` at `SwiftInferTemplates/FunctionSummary+Evidence.swift:41`; a third |
+| `extensionPlacement` | coll | edges syntax | `BasicContainers::Range` (extension group) → `_HTable.Bucket` at `_HTable+Bucket.swift:165`; `UnsafeMutableBufferPointer` (extension group) → `_HTable.Bucket`; a third |
+| `extensionPlacement` | SAP | edges index | `ArgumentParserToolInfo::ArgumentInfoV0` → `CommandInfoV0` at `ArgumentParser/Completions/CompletionsGenerator.swift:246`; `CommandInfoV0` → `ArgumentInfoV0.CompletionKindV0`; a third |
+| `nestingFamily` | SIP | edges index | `ActionSequenceStubEmitter.Inputs` → `ActionSequenceStubEmitter.SeedTrace` at `ActionSequenceStubEmitter+Types.swift:29`; `CorpusManifest.Entry` → `CorpusManifest.Measurement`; a third |
+| `nestingFamily` | coll | edges index | `_HTable.Bitmap` → `_HTable.Bucket` at `_HTable+Bitmap.swift:24`; `_HTable.BucketIterator` → `_HTable.Bucket` at `_HTable+Iteration.swift:43`; a third |
+| `nestingFamily` | SAP | edges index | `Mutex._Buffer` → `Mutex._Lock` at `Mutex.swift:96`; `SplitArguments.Element` → `SplitArguments.Index` at `SplitArguments.swift:103`; a third |
+| `qualifierReference` | SIP | edges index | `AssociativityStubEmitter` → `RoundTripStubEmitter` at `AssociativityStubEmitter.swift:33`; `BuildDiagnostics` → `VerifierSubprocess` at `BuildDiagnostics.swift:29`; a third |
+| `qualifierReference` | coll | edges index | `TreeSet` → `TreeDictionary` at `TreeSet+SetAlgebra Initializers.swift:71`; `_UnmanagedHashNode` → `_RawHashNode`; a third |
+| `qualifierReference` | SAP | edges index | `ArgumentArrayParsingStrategy` → `ArgumentDefinition` at `Argument.swift:111`; `ArgumentDefinitionContainer` → `ArgumentDefinition`; a third |
+| `signatureExpression` | SIP | edges index | `BaselineLoader`, `ConfigLoader` and `DecisionsLoader` → `DefaultFileSystemReader`, each in a default argument (`BaselineLoader.swift:38`, `ConfigLoader.swift:49`) |
+| `signatureExpression` | coll | edges index, referrers index | `Rope.Builder` → `BigString._Chunk` at `BigString+Builder.swift:44`, as an edge and a referrer (the only two) |
+| `ownerlessReferrer` | SIP | referrers index | the free function `indexSummaryLine(merged:indexPath:counts:diff:dryRun:)` → `IndexDiff`, → `IndexFreshCounts`, → `IndexStore` (`SwiftInferCommand.Index.swift:103` to `:106`) |
+| `ownerlessReferrer` | coll | referrers index | `type:BasicContainers\|RigidArray\|` → `RigidArray` at `RigidArray+Replacements.swift:104`; the same for `UniqueArray`; a third |
+| `ownerlessReferrer` | SAP | referrers index | a function in `extension BidirectionalCollection where Element == …` → `ArgumentDefinition` at `HelpGenerator.swift:510`; two more |
+| `inferredReceiver` | SIP | edges index | `ActionSequenceStubEmitter` → `ActionCaseSpec` at `ActionSequenceStubEmitter+TraceMining.swift:27`; `BaselineLoader` → `JSONArtifactStore.Result` at `BaselineLoader.swift:46`; a third |
+| `inferredReceiver` | coll | edges index | `Deque` → `_UnsafeDequeSegments` at `Deque+Collection.swift:113`; `Deque` → `_UnsafeMutableDequeSegments` at `:702`; a third |
+| `inferredReceiver` | SAP | edges index | `ArgumentDefinition` → `ExpressibleByArgument` at `ArgumentDefinition.swift:270`; `ArgumentSet` → `ArgumentDefinition.Kind` at `ArgumentSet.swift:90`; a third |
+| `implicitMemberCase` | SIP | edges index | `CorpusRunPlan` → `CorpusCheckout` at `CorpusRunPlan.swift:107` (`case let .missing(path)`); `CuratedStdlibCatalog` → `CuratedEntryKind`; a third |
+| `implicitMemberCase` | SAP | edges index | `Argument` → `ArgumentDefinition.Kind` at `Argument.swift:341`; `Argument` → `ArgumentDefinition.ParsingStrategy`; a third |
+| `typealiasExpansion` | SIP | edges syntax | `StrategistDispatchEmitter.Inputs` → `RoundTripStubEmitter.SeedHex` at `StrategistDispatchEmitter+Inputs.swift:52`; → `RoundTripStubEmitter.TrialBudget`; a third |
+| `typealiasExpansion` | coll | edges syntax | `TreeDictionary.Values` → `_HashNode` at `TreeDictionary+Values.swift:23`; `BigString.Index` → `Rope` at `BigString+Index.swift:17`; a third |
+| `implicitOnly` | SIP | edges index, referrers index | `SpeculativeRefactorRunner` → `SettingOverride` at `SpeculativeRefactorRunner+Machinery.swift:68` (`includePossible: true`); `SwiftInferCommand.ScaffoldKitSuites` → `SettingOverride`; a third |
+| `implicitOnly` | coll | edges index | `_HashNode` → `_Bitmap.Iterator` (`for (bucket, slot) in …itemMap`); `_HashNode.Builder` → `_Bitmap.Iterator`; a third |
+| `implicitOnly` | SAP | edges index | `HelpCommand` → `NameSpecification` at `HelpCommand.swift:16`; `generate-manual`'s `ArgumentSynopsis` and `Author` → `MDocBuilder` |
+
+**The audit** (§10.4 step 3). For each non-zero kind on SIP and coll, five items spread evenly through the kind's items (all, if fewer) were read against the source in the clones: the item's position, both declarations, and for cycles every edge item inside the overlap group's union (`$D/out/audit-cycles.txt`). The auditor wrote neither the rules nor the checker. **Every label is right.** Per kind:
+
+| Kind | Package: items read | Verdict and what the source shows |
+|---|---|---|
+| `identityShared` | SIP: 2 of 2 | Right. `Collector` is a local class in six functions of `EqualityBodyShape.swift` (lines 158 to 307); their 6 USRs share M7's identity `(SwiftInferCore, Collector, "")`, and the reference at `EqualityBodyShape.swift:170` (`let collector = Collector(viewMode: .sourceAccurate)`) can't be told apart by identity. |
+| `crossModule` | SIP: 5; coll: 5 | Right, all ten. Each edge crosses targets (`SwiftInferCLI` → `SwiftInferCore`, `SwiftInferTemplates` → `SwiftInferCore`, `BitCollections` → `InternalCollectionsUtilities`, `HashTreeCollections` → `InternalCollectionsUtilities` through `extension TreeSet: _UniqueCollection {}`), where SwiftCodeMetrics' `ce` is module-local. Two are extensions in another target (`extension VerifyEvidenceLog: JSONArtifact` in `SwiftInferCLI`; `RigidArray`'s `init(layout:)` in `_CollectionsTestSupport`), which the list's precedence puts before `extensionPlacement`; the syntax side lists the same extensions as `extensionPlacement`. |
+| `systemModule` | SIP: 5; coll: 5 | Right. Pairs to `Foundation`, `Testing` and `XCTest` (first lines of the files, no `#if`); the `ceAll` values differ by exactly the system-module pairs `explainedBy` names (`SwiftInferCoreTests`: 12 against 8 with `CryptoKit`, `Darwin`, `Foundation`, `Testing`). Audit fold: the six items E9 moves here are right; the index records `Builtin` and `SwiftShims` under no branch (`InternalCollectionsUtilities.ceAll` 2 against 0, explained by its `Builtin` and `SwiftShims` pairs; `SpanPreview.ceAll` 2 against 1, by `Builtin`). |
+| `testScope` | SIP: 5; coll: 5 | Right. Every module is a target of type `test` with syntax edges, outside the index's production scope. |
+| `extensionPlacement` | SIP: 5; coll: 5 | Right. Members of `extension EffectAnnotationAdvice` in `SwiftInferTemplates` (index: foreign target); `extension Array where Element == LayoutNode`; `extension VerifyEvidenceLog: JSONArtifact` and `extension InteractionDecisions: JSONArtifact` (`JSONArtifactStore.swift:246`, `:256`); `extension Range where Bound == _HTable.Bucket`; `extension Sequence where Element: _RopeItem`. SIP's index cycle `{FunctionSummary, Signal}` is closed by two edges from extensions in `SwiftInferTemplates` (`FunctionSummary+Signals.swift:15`, `FunctionSummary+NonDeterministicVeto.swift:38`), both `extensionPlacement`. |
+| `nestingFamily` | SIP: 5; coll: 5 | Right. Sibling edges in one family (`ActionSequenceStubEmitter.Inputs` → `.SeedTrace`; `_HTable.Bitmap` → `_HTable.Bucket` through `package typealias Bucket = _HTable.Bucket`; `Rope._UnmanagedLeaf` → `Rope._Item`) and outer-to-nested referrers (`InteractiveTriage` → `.ArityFreeLaw`, `MembershipTest` → `.Kind`, `OrderedDictionary` → `.Values`). coll's syntax cycle over `BigString` and `BigSubstring` and their views sits inside a 13-type index group whose extra edges are `nestingFamily`, `qualifierReference` and `inferredReceiver`, all classed. |
+| `qualifierReference` | SIP: 5; coll: 5 | Right. The type is named only before a dot: `RoundTripStubEmitter.SeedHex`, `IndexStore.Index`, `CorpusManifest.Entry`, `SwiftInferCommand.Verify.SurveyOutcome`, `TreeDictionary<Element, Value>.Keys`, `BigSubstring.UnicodeScalarView`, `_RawHashNode.UnsafeHandle`, `BigString.UTF8View.Iterator`. The two syntax cycles (`{StrategistDispatchEmitter, SwiftInferCommand.Verify}`; `{TreeDictionary.Keys, TreeSet}`) sit in larger index groups closed by qualifier edges only. |
+| `signatureExpression` | SIP: 5; coll: 2 of 2 | Right. Default arguments (`fileSystem: FileSystemReader = DefaultFileSystemReader()`, `diagnostics: … = PrintDiagnosticOutput()`, `isolation: … = TargetIsolation.defaultIsolation(forFile:)`) and an extension's generic argument (`extension Rope<BigString._Chunk>.Builder`). |
+| `ownerlessReferrer` | SIP: 5; coll: 5 | Right. A free function (`indexSummaryLine`, `checkSetAlgebra`), top-level code (`SoundnessProbe.run()` in `main.swift`), and extensions of types the package doesn't declare (`extension Array where …`, `extension Sequence where …`, `extension Slice: _SortedCollection`, `extension UnsafeMutableRawBufferPointer: TestPrintable`), none of which has an owner type on the syntax side. |
+| `inferredReceiver` | SIP: 5; coll: 5 | Right. Members reached on values whose type is never written: `inputs.actionAlphabet.first(where:)` (an `ActionCaseSpec`), `build.exitCode`, `ViewModelRefintResolver.resolve(candidate)?.predicate`, `segments.first.count`, `__storage!.header.reservedScale`, `startSlot.position`, `it.advanceToNextUnoccupiedBucket()`, `leaf.read { $0.children[…] }`. SIP's 9-type syntax cycle sits inside an 11-type index group whose extra edge, `InteractiveTriage` → `ReceiverConstructionSource` (`InteractiveTriage+AcceptSetup.swift:181`), is `inferredReceiver`. |
+| `implicitMemberCase` | SIP: 5 | Right. `case let .missing(path)` (`CorpusCheckout` is an enum with `case missing(path:)`), `carrierKind: .tca`, `kind: .kitEqualityOracleRefuted`, `harness: .swiftTesting`. |
+| `typealiasExpansion` | SIP: 5; coll: 5 | Right. Syntax-only edges through aliases: `StrategistDispatchEmitter`'s `typealias SeedHex = RoundTripStubEmitter.SeedHex` and `TrialBudget`; `public typealias InteractionPostAcceptanceOutcomeKind = PostAcceptanceOutcomeKind` (`aliasOnly`); `typealias _Node = TreeDictionary._Node`; `typealias _Rope = BigString._Rope`; `var path: _Path`. SwiftCodeMetrics expands the alias; the index stops at it. |
+| `implicitOnly` | SIP: 4 of 4; coll: 5 | Right. Only implicit references: `includePossible: true` builds a `SettingOverride`, an `ExpressibleByBooleanLiteral` enum; `for … in` loops call `_Bitmap.Iterator` and `Rope.Iterator`. |
+| `buildConfiguration` | coll: 5 | Right. `import Collections` under `#if COLLECTIONS_SINGLE_MODULE`; `ContainerIterator` → `ContainerFilter`, `ContainerDrain` → `Drain` and the 3-type cycle `{Container, ContainerFilter, ContainerIterator}` under `#if compiler(>=6.4) && UnstableContainersPreview`; `SortedSet.Iterator` → `_BTree.Iterator` under `#if UnstableSortedCollections`. The T1 build defines none of these flags. The second audit checked all 21 pairs and found `InternalCollectionsUtilities → Builtin` wrong (active `#if compiler(>=6.3)`/`(>=6.4)` branches), with the `ceAll` value it fed. E9 moved it, the other three toolchain pairs and two values to `systemModule`; the 17 pairs left are in branches that really are inactive. |
+| `reexport` | coll: 5 | Right. `CollectionsModuleTests` imports `Collections`, whose `Collections.swift:15–19` (inside `#if !COLLECTIONS_SINGLE_MODULE`, lines 14–20) `@_exported import`s five modules, `BitCollections`, `DequeModule`, `HashTreeCollections`, `HeapModule` and `OrderedCollections`; the index's five package edges from `CollectionsModuleTests` to them have no importing file, and each of the five modules' `caTests` values, and `CollectionsModuleTests.cePackage`, differ by exactly those five pairs. |
+
+The sampled items and their source lines are in `$D/out/{sip,coll}/audit-sample.txt`.
+
+**The Markdown** (`report --format markdown`): both packages' `### Syntax and index` show the counts table, the examples table and "No difference is unclassified.".
+
+### 4. Determinism and carry
+
+- **Scan JSON.** Two `scan --no-history --no-store --format json` runs on each package were byte-identical: SIP 51,977,520 bytes (14.73 and 14.38 s), coll 27,183,243 bytes (7.25 and 6.85 s). The scan JSON has no timing field to delete (no collector milliseconds, no start or end time), so the `jq` deletion §10.4 asks for removed nothing, and the files compare raw.
+- **`report`** byte-identical twice in each format: SIP JSON 81,105,025 bytes, Markdown 58,545; coll 40,251,263 and 81,038 with the first build, and 40,251,099 and 81,380 in the audit fold's rerun, whose Markdown again says "No difference is unclassified.". The rerun's T0 scan JSON is byte-identical twice too (27,183,243 bytes; 6.51 and 6.57 s), and its carry (9.25 s) keeps one snapshot, with all seven tables equal on their columns, the cross-check equal (1,307 items), and `rows` and `crosscheck` passing on the carry snapshot.
+- **Carry.** A plain `scan` after `scan --index` on the same tree, on a copy of each T1 store (19.82 s and 9.30 s), kept one snapshot; `build`, `index` and `periphery` read "carried from the scan of …", and the carried `index` options include `edges: v1: …`. `typeEdge` (4,223 and 859 rows), `indexSystemModule` (60 and 68), `typeIndex`, `moduleEdge`, `syntaxType`, `syntaxTypeEdge` and `syntaxModuleEdge` are equal, column for column, against the T1 snapshot; the cross-check, `index.typeEdges` and `index.systemModules` in the JSON are equal too. (The first comparison script selected quoted column names as string literals, so it compared only row counts; the comparison was rerun on the columns themselves, each package's T1 snapshot against the carry snapshot.)
+- `git status --porcelain` empty after every step.
+
+### 5. Diff and trend
+
+SIP's parent `0b97706d` and the commit before it `d6b5a225`, scanned at T0 into the T1 store (17.31 and 16.08 s), so three snapshots by one build (`swiftstats` identity `sha256:a0c6379d…`) exist.
+
+- **`diff 0b97706d 79908525`**: exit 0. The `types` block has 50 entries: 2,568 older and 2,589 newer syntax types, 21 added, 0 removed, 29 changed (facts: `lcom4` 1; deltas: `nom` 16, `wmcCognitive` 10, `wmcDecisions` 19, `ceTotal` 6, `caWithinModule` 7, `ceFamily` 7, `noa` 6), for example `SwiftInferCommand.Verify`: `ceFamily` 40 → 41, `ceTotal` 52 → 53, `nom` 77 → 80. **`coupling-check.py diff` passes** (25 checks), with 74 `coupling.*` roll-up deltas and every function coupling delta and direction equal.
+- **`diff d6b5a225 0b97706d`**: 0 types added or removed, 2 changed; the checker passes (13 roll-up deltas).
+- **`trend coupling.module.instability --module SwiftInferCore`**: three points (0, 0, 0; `SwiftInferCore` depends on no other package module), `offLine` 0, no break.
+
+### 6. Performance (PRD §12 criterion 1)
+
+`scan --no-history --no-store` (T0), warm, M7b's build against M7's (`c281da7`), same command, clone and config, one warm-up each, then three alternating runs each, at a load average of 4 to 7:
+
+| | M7 runs (median) | M7b runs (median) | Delta | Peak RSS, M7 → M7b (median) |
+|---|---|---|---|---|
+| coll | 6.61, 6.57, 6.54 s (**6.57 s**) | 6.56, 6.52, 6.57 s (**6.56 s**) | −0.01 s | 414.3 → 461.8 MB (+47.5 MB) |
+| SIP (no bar) | 14.13, 14.01, 14.56 s (14.13 s) | 14.94, 14.64, 14.60 s (14.64 s) | +0.51 s | 830.9 → 1,013.6 MB (+183 MB) |
+
+coll stays under 30 s, and M7b adds no measurable time there: the coupling calls run on the parse and walk complexity already paid for. Both memory deltas are inside §1.7's +300 MB, so the fallback wasn't needed. The configs skip SwiftProjectLint, swift-infer and swift-clone-detector (not on PATH), which M7's done-when had in its 14.28 s run at `a807eb67`; M7b doesn't touch those collectors, so that figure plus this delta is the full shape's estimate.
+
+### 7. SAP, non-gating
+
+Steps 1 to 3 on SAP. All four checker modes pass: `syntax` 27 checks (1,546 records, 838 types, 853 edges, 21 modules), `rows` 36, `edges` 17 (1,106 rows, 54 pairs, 0 tokens not found), `crosscheck` 35. Against §10.4's expectations:
+
+- **21 modules, 14 production**: yes (7 test targets).
+- **`pluginTarget` items for the 2 plugin targets**: 22 (4 module pairs, 2 module values, 8 syntax-only edges and 8 referrers), over 10 syntax-only types by identity, with 6 names: `GenerateDoccReferencePlugin`, `GenerateManualPlugin`, and `GeneratePlugin`, `GeneratePluginError` and the extension groups `ArgumentExtractor` and `URL`, these four in both plugin targets (`GenerateDoccReference` and `GenerateManual`), which share the `GenerateCommon` sources.
+- **The 46-type index cycle as `crossModuleCycle`**: yes, across `ArgumentParser` and `ArgumentParserToolInfo`. It overlaps the 42-type syntax cycle in `ArgumentParser`, which is `crossModule`.
+- **The three other index-only cycles**: two are `qualifierReference` (4 and 5 types in `ArgumentParser`); the third, 5 types in `generate-manual` (`Container`, `Empty`, `MDocASTNodeWrapper`, `MDocBuilder`, `MDocComponent`), is `unclassified`.
+- **Module pairs 26/26 equal**: yes (26 agreements).
+
+**The 11 `unclassified` items** are 5 edges, the same 5 as referrers, and that cycle, all from `generate-manual`'s result builder `MDocBuilder`:
+
+- `Tools/generate-manual/DSL/Core/ForEach.swift:18:6`: `@MDocBuilder builder: @escaping (C.Element, C.Index) -> MDocComponent`
+- `Tools/generate-manual/DSL/List.swift:15:9`: `init(@MDocBuilder content: () -> MDocComponent) {`
+- `Tools/generate-manual/DSL/Core/MDocComponent.swift:14:4`: `@MDocBuilder` (on a protocol requirement)
+- `Tools/generate-manual/DSL/Section.swift:16:24`: `init(title: String, @MDocBuilder content: () -> MDocComponent) {`
+- `Tools/generate-manual/DSL/SinglePageDescription.swift:19:27`: `var body: MDocComponent {`, the item's first position; the explicit mention that makes the item unclassified is `@MDocBuilder` on `var core` at `SinglePageDescription.swift:25:4`, which gives the merged mask its `typeMention` and `sitePlain`
+
+The index files a plain type mention for a custom attribute's name, and SwiftCodeMetrics records no type edge for it (it lists custom attributes on their own, which SwiftStats doesn't store, §2.6). No listed kind covers it: `signatureExpression` covers an attribute's arguments, not its name. Where the builder is only inferred, with no explicit mention in the referrer, the edge is `implicitOnly`: 15 of SAP's 16 `implicitOnly` edges go to `MDocBuilder` (such as `ArgumentSynopsis` and `Author`). Neither gating package has an item of this shape: both have 0 `unclassified`. A fix is left to the owner (below).
+
+Times: scan 24.23 s, peak RSS 1,356,627,968 bytes; `build` 19,200 ms, `index` 342 ms, `swiftstats` 734 ms.
+
+### 8. The missing bundle
+
+In one store, `$D/stores/coll-bundle.sqlite`:
+
+- `$D/bin/swiftstats scan --no-history` (the binary alone) at coll's parent `ea11add6`: exit 0, no crash, with the warning "SwiftCodeMetrics' platform table wasn't found beside swiftstats (looked in …/m7b-done/bin): platform types count as external, and coupling records "platform table: missing", so it doesn't compare with a scan that found the table. Copy SwiftCodeMetrics_SwiftCodeMetrics.bundle from the build's products folder beside the binary." `metrics.platformTable` is `missing`, and the `swiftstats` options end with `coupling platform table: missing`.
+- The release build, bundle in place, at `1fafba02`: `platformTable` `27.2`, option `coupling platform table: 27.2`, no warning. Both snapshots have the same `swiftstats` identity (`sha256:a0c6379d…`).
+- `diff ea11add6 1fafba02`: `swiftstats` is `not-comparable`, "different options"; the `types` block is empty, and the Markdown says under its heading "Functions and roll-ups: not compared, since SwiftStats' own results don't compare: different options", so complexity drops out too, not only coupling. Every collector SwiftStats maps that ran in both goes with it: `dependencies` is `not-comparable`, "SwiftStats' build differs, and its own code reads the graph", and `swifteffectinference` "SwiftStats' build differs, and its own code maps the side effects" (`$D/out/step8/diff.md`), although both snapshots have the same `swiftstats` identity. Those two reasons come from `Comparability.needingOwnBuild` (`Sources/SwiftStatsCore/Diff/Comparability.swift:28-37`), which names a build difference whenever `swiftstats` doesn't compare; a different option, such as the platform table or, before M7b, a `generated:` pattern, is enough. Saying "SwiftStats' own results don't compare" there instead is a follow-up (below).
+
+## Times and memory
+
+| | SIP | coll | SAP |
+|---|---|---|---|
+| First `scan --index` (under load) | 201.58 s, 2.18 GB | 36.91 s, 1.67 GB | 24.23 s, 1.36 GB |
+| `swiftstats` collector in that scan | 6,351 ms | 3,843 ms | 734 ms |
+| `index` collector in that scan | 5,599 ms | 1,099 ms | 342 ms |
+| T0 `--no-store`, M7b, median of 3 | 14.64 s, 1,013.6 MB | **6.56 s**, 461.8 MB | — |
+| T0 `--no-store`, M7, median of 3 | 14.13 s, 830.9 MB | 6.57 s, 414.3 MB | — |
+| T0 scan into the store (step 5) | 17.31 and 16.08 s | — | — |
+| `scan --drop-index` (step 0) | 19.34 s | — | — |
+| Checker `syntax`, `rows`, `edges`, `crosscheck` | 9.74, 1.55, 17.37, 1.33 s | 6.93, 0.77, 4.30, 0.61 s | 1.9, 0.3, 1.4, 0.3 s |
+
+## Known limits
+
+- **E5, local types' members**, has no kind in this tree. The owner chose a 27th kind, `localTypePlacement` (2026-12-10), which lands in a dedicated step after the build; until then the Coupling fixture's 2 `unclassified` items are expected. Neither gating package has an item of E5's shape (both have 0 `unclassified`).
+- **A custom attribute's name** (a result builder such as SAP's `@MDocBuilder`, or a property wrapper's attribute, such as `@Flag`, used in its own module) has no kind. Property wrappers get the same plain type mention; SAP's (`@Flag`, `@Option`) are all used from other modules, so they are `crossModule`, but a package that uses its own property wrappers in production would show `unclassified` items of this shape. SAP's 11 items are `unclassified`. A fix would class the attribute name as a site, as `siteSignature` classes an attribute's arguments, and extend `signatureExpression`'s meaning or add a kind; either changes D6's list, so it waits for the owner.
+- **Index fan-out and call targets** are not compared (D3, option c): the seven fan-out kinds are listed in `notProducedInM7b`. Abstractness and distance from SwiftCodeMetrics are not stored (D8).
+- **The reason when only SwiftStats' options differ.** When `swiftstats` doesn't compare because an option differs (a missing platform table, a different `generated:` pattern), the collectors SwiftStats maps still give "SwiftStats' build differs, …" (step 8). The text predates M7b; reading "SwiftStats' own results don't compare" in that case is a follow-up, not part of this tree.
+- **Times under load.** Step 1 ran while other sessions loaded the machine (load average 15 to 18); only step 6's alternating runs compare builds.

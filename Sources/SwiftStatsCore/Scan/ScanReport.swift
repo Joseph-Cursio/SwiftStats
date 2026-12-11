@@ -31,7 +31,8 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// swift-syntax release to `metrics`, each record's SwiftCodeMetrics
     /// coupling values, the `syntaxCoupling` block (types, type edges,
     /// type cycles, import pairs, unresolved extensions and the
-    /// cross-check) and each module roll-up's module values (M7b).
+    /// cross-check), the index's type edges and system modules, and the
+    /// roll-ups' coupling figures (M7b).
     public static let currentSchemaVersion = 10
 
     /// The output format version (`currentSchemaVersion` when written).
