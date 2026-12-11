@@ -48,6 +48,7 @@ extension IndexCarryPBT {
         CheckPair(earlier: .buildMapRule, later: .indexUSRRule),
         CheckPair(earlier: .buildWarningsRule, later: .indexUnitsRule),
         CheckPair(earlier: .indexReferencesRule, later: .indexTypesRule),
+        CheckPair(earlier: .indexTypesRule, later: .indexEdgesRule),
         CheckPair(earlier: .peripheryClassesRule, later: .peripheryMapRule),
         CheckPair(earlier: .typeFamilyGone, later: .fromFamilyGone),
         CheckPair(earlier: .typeAddedEarlier, later: .typeAdded),
@@ -79,29 +80,6 @@ extension IndexCarryPBT {
             records: held.records,
             types: held.types,
             files: held.files
-        )
-    }
-
-    /// `index` with `references` for its family references and
-    /// `typeReferences` for its family-type references.
-    static func index(
-        _ index: IndexReport,
-        references: [IndexFamilyReference],
-        typeReferences: [IndexFamilyTypeReference]
-    ) -> IndexReport {
-        IndexReport(
-            store: index.store,
-            libraryModules: index.libraryModules,
-            records: index.records,
-            definitions: index.definitions,
-            disagreements: index.disagreements,
-            withoutRecord: index.withoutRecord,
-            collisions: index.collisions,
-            moduleEdges: index.moduleEdges,
-            types: index.types,
-            familyReferences: references,
-            familyTypeReferences: typeReferences,
-            files: index.files
         )
     }
 

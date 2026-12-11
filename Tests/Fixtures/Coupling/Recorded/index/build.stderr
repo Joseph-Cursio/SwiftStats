@@ -1,0 +1,675 @@
+warning: 'coupling': @TOOLCHAIN@/usr/bin/swift-frontend -frontend -c -primary-file @ROOT@/Package.swift -target arm64-apple-macosx14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -I @TOOLCHAIN@/usr/lib/swift/pm/ManifestAPI -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -vfsoverlay @TMP@/TemporaryDirectory.ZhlHbx/vfs.yaml -no-color-diagnostics -Xcc -fno-color-diagnostics -swift-version 6 -package-description-version 6.0.0 -new-driver-path @TOOLCHAIN@/usr/bin/swift-driver -empty-abi-descriptor -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -no-auto-bridging-header-chaining -module-name main -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -in-process-plugin-server-path @TOOLCHAIN@/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins -plugin-path @TOOLCHAIN@/usr/local/lib/swift/host/plugins -o @TMP@/TemporaryDirectory.gYwQz3/Package-1.o
+@TOOLCHAIN@/usr/bin/clang @TMP@/TemporaryDirectory.gYwQz3/Package-1.o -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks --sysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk --target=arm64-apple-macosx14.0 -L @TOOLCHAIN@/usr/lib/swift/macosx -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/usr/lib/swift -rpath /usr/lib/swift -L @TOOLCHAIN@/usr/lib/swift/pm/ManifestAPI -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -lPackageDescription -Xlinker -rpath -Xlinker @TOOLCHAIN@/usr/lib/swift/pm/ManifestAPI -o @TMP@/TemporaryDirectory.BDZIbh/coupling-manifest
+Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx14.0
+info: @TOOLCHAIN@/usr/bin/swift-frontend -frontend -c -primary-file @ROOT@/Plugins/CouplingPlugin/CouplingPlugin.swift -target arm64-apple-macosx14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -I @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format=dwarf -dwarf-version=4 -swift-version 6 -package-description-version 6.0.0 -new-driver-path @TOOLCHAIN@/usr/bin/swift-driver -serialize-diagnostics-path @BUILD@/plugins/cache/CouplingPlugin.dia -empty-abi-descriptor -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-anonymous-context-mangled-names -file-compilation-dir @ROOT@ -no-auto-bridging-header-chaining -module-name CouplingPlugin -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -in-process-plugin-server-path @TOOLCHAIN@/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins -plugin-path @TOOLCHAIN@/usr/local/lib/swift/host/plugins -parse-as-library -o @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-2.o
+@TOOLCHAIN@/usr/bin/swift-frontend -frontend -emit-module -experimental-skip-non-inlinable-function-bodies-without-types @ROOT@/Plugins/CouplingPlugin/CouplingPlugin.swift -target arm64-apple-macosx14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -I @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format=dwarf -dwarf-version=4 -swift-version 6 -package-description-version 6.0.0 -new-driver-path @TOOLCHAIN@/usr/bin/swift-driver -serialize-diagnostics-path @BUILD@/plugins/cache/CouplingPlugin.dia -empty-abi-descriptor -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-anonymous-context-mangled-names -file-compilation-dir @ROOT@ -no-auto-bridging-header-chaining -module-name CouplingPlugin -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -in-process-plugin-server-path @TOOLCHAIN@/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins -plugin-path @TOOLCHAIN@/usr/local/lib/swift/host/plugins -emit-module-doc-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftdoc -emit-module-source-info-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftsourceinfo -parse-as-library -o @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftmodule -emit-abi-descriptor-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.abi.json
+@TOOLCHAIN@/usr/bin/clang -Wl,-add_ast_path,@TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftmodule @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-2.o -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks --sysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk --target=arm64-apple-macosx14.0 -L @TOOLCHAIN@/usr/lib/swift/macosx -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/usr/lib/swift -rpath /usr/lib/swift -L @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -lPackagePlugin -Xlinker -rpath -Xlinker @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -o @BUILD@/plugins/cache/CouplingPlugin
+@TOOLCHAIN@/usr/bin/dsymutil @BUILD@/plugins/cache/CouplingPlugin -o @BUILD@/plugins/cache/CouplingPlugin.dSYM
+Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx14.0
+info: @TOOLCHAIN@/usr/bin/swift-frontend -frontend -c -primary-file @ROOT@/Plugins/CouplingPlugin/CouplingPlugin.swift -target arm64-apple-macosx14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -I @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format=dwarf -dwarf-version=4 -swift-version 6 -package-description-version 6.0.0 -new-driver-path @TOOLCHAIN@/usr/bin/swift-driver -serialize-diagnostics-path @BUILD@/plugins/cache/CouplingPlugin.dia -empty-abi-descriptor -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-anonymous-context-mangled-names -file-compilation-dir @ROOT@ -no-auto-bridging-header-chaining -module-name CouplingPlugin -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -in-process-plugin-server-path @TOOLCHAIN@/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins -plugin-path @TOOLCHAIN@/usr/local/lib/swift/host/plugins -parse-as-library -o @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-2.o
+@TOOLCHAIN@/usr/bin/swift-frontend -frontend -emit-module -experimental-skip-non-inlinable-function-bodies-without-types @ROOT@/Plugins/CouplingPlugin/CouplingPlugin.swift -target arm64-apple-macosx14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -I @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format=dwarf -dwarf-version=4 -swift-version 6 -package-description-version 6.0.0 -new-driver-path @TOOLCHAIN@/usr/bin/swift-driver -serialize-diagnostics-path @BUILD@/plugins/cache/CouplingPlugin.dia -empty-abi-descriptor -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-anonymous-context-mangled-names -file-compilation-dir @ROOT@ -no-auto-bridging-header-chaining -module-name CouplingPlugin -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -external-plugin-path '@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server' -in-process-plugin-server-path @TOOLCHAIN@/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins -plugin-path @TOOLCHAIN@/usr/local/lib/swift/host/plugins -emit-module-doc-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftdoc -emit-module-source-info-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftsourceinfo -parse-as-library -o @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftmodule -emit-abi-descriptor-path @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.abi.json
+@TOOLCHAIN@/usr/bin/clang -Wl,-add_ast_path,@TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-1.swiftmodule @TMP@/TemporaryDirectory.tp1uy0/CouplingPlugin-2.o -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks --sysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk --target=arm64-apple-macosx14.0 -L @TOOLCHAIN@/usr/lib/swift/macosx -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/usr/lib/swift -rpath /usr/lib/swift -L @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -L @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -lPackagePlugin -Xlinker -rpath -Xlinker @TOOLCHAIN@/usr/lib/swift/pm/PluginAPI -o @BUILD@/plugins/cache/CouplingPlugin
+@TOOLCHAIN@/usr/bin/dsymutil @BUILD@/plugins/cache/CouplingPlugin -o @BUILD@/plugins/cache/CouplingPlugin.dSYM
+Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx14.0
+info: Building targets in dependency order
+info: Target dependency graph (9 targets)
+info: Target 'AllIncludingTests' in project 'Aggregate'
+info: ➜ Explicit dependency on target 'CouplingCoreTests-product' in project 'CouplingFixture'
+info: ➜ Dependency on target 'CouplingCoreTests-product' in project 'CouplingFixture' via transitive dependency through 'CouplingCoreTests-test-runner'
+info: ➜ Explicit dependency on target 'CouplingCore-product' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-tool-product' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingUI' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingPlugin' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingExt' in project 'CouplingFixture'
+info: Target 'CouplingExt' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: Target 'CouplingPlugin' in project 'CouplingFixture' (no dependencies)
+info: Target 'CouplingUI' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: Target 'coupling-tool-product' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: Target 'CouplingCore-product' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: Target 'CouplingCoreTests-product' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'CouplingCore' in project 'CouplingFixture'
+info: Target 'CouplingCore' in project 'CouplingFixture'
+info: ➜ Explicit dependency on target 'coupling-base' in project 'CouplingFixture'
+info: Target 'coupling-base' in project 'CouplingFixture' (no dependencies)
+Build description signature: c9fe8af8a71dcb07e1ab24b76dd8286f
+Build description path: @BUILD@/out/Intermediates.noindex/XCBuildData/c9fe8af8a71dcb07e1ab24b76dd8286f.xcbuilddata
+0.01ms	@ROOT@/Sources/coupling-base/BaseToken.swift:5:16	getter coupling_base.(file).BaseToken.value.getter@@ROOT@/Sources/coupling-base/BaseToken.swift:5:16
+0.20ms	@ROOT@/Sources/coupling-base/Helpers.swift:3:32
+0.27ms	@ROOT@/Sources/coupling-base/Helpers.swift:3:13	global function coupling_base.(file).baseOne()@@ROOT@/Sources/coupling-base/Helpers.swift:3:13
+0.02ms	@ROOT@/Sources/coupling-base/Helpers.swift:6:32
+0.03ms	@ROOT@/Sources/coupling-base/Helpers.swift:6:13	global function coupling_base.(file).baseTwo()@@ROOT@/Sources/coupling-base/Helpers.swift:6:13
+0.02ms	@ROOT@/Sources/coupling-base/Helpers.swift:9:34
+0.02ms	@ROOT@/Sources/coupling-base/Helpers.swift:9:13	global function coupling_base.(file).baseThree()@@ROOT@/Sources/coupling-base/Helpers.swift:9:13
+0.01ms	@ROOT@/Sources/coupling-base/Helpers.swift:12:33
+0.02ms	@ROOT@/Sources/coupling-base/Helpers.swift:12:13	global function coupling_base.(file).baseFour()@@ROOT@/Sources/coupling-base/Helpers.swift:12:13
+0.01ms	@ROOT@/Sources/coupling-base/Helpers.swift:15:33
+0.02ms	@ROOT@/Sources/coupling-base/Helpers.swift:15:13	global function coupling_base.(file).baseFive()@@ROOT@/Sources/coupling-base/Helpers.swift:15:13
+0.01ms	@ROOT@/Sources/coupling-base/BaseToken.swift:5:16	getter coupling_base.(file).BaseToken.value.getter@@ROOT@/Sources/coupling-base/BaseToken.swift:5:16
+0.16ms	@ROOT@/Sources/coupling-base/BaseToken.swift:9:9
+0.25ms	@ROOT@/Sources/coupling-base/BaseToken.swift:8:12	initializer coupling_base.(file).BaseToken.init(value:)@@ROOT@/Sources/coupling-base/BaseToken.swift:8:12
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	getter CouplingCore.(file).Ledger.total.getter@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	setter CouplingCore.(file).Ledger.total.setter@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.00ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	_modify accessor CouplingCore.(file).Ledger.total._modify accessor@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.19ms	@ROOT@/Sources/CouplingCore/Ledger.swift:8:9
+0.28ms	@ROOT@/Sources/CouplingCore/Ledger.swift:7:12	initializer CouplingCore.(file).Ledger.init(total:)@@ROOT@/Sources/CouplingCore/Ledger.swift:7:12
+0.12ms	@ROOT@/Sources/CouplingCore/Ledger.swift:14:5
+0.16ms	@ROOT@/Sources/CouplingCore/Ledger.swift:13:13	global function CouplingCore.(file).makeLedger()@@ROOT@/Sources/CouplingCore/Ledger.swift:13:13
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:22:16	initializer CouplingCore.(file).Shop.Item.init()@@ROOT@/Sources/CouplingCore/Ledger.swift:22:16
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:26:12	initializer CouplingCore.(file).Shop.init()@@ROOT@/Sources/CouplingCore/Ledger.swift:26:12
+0.02ms	@ROOT@/Sources/CouplingCore/Ledger.swift:30:9
+0.03ms	@ROOT@/Sources/CouplingCore/Ledger.swift:29:17	instance method CouplingCore.(file).Shop.open()@@ROOT@/Sources/CouplingCore/Ledger.swift:29:17
+0.03ms	@ROOT@/Sources/CouplingCore/Ledger.swift:37:5
+0.04ms	@ROOT@/Sources/CouplingCore/Ledger.swift:36:13	global function CouplingCore.(file).makeShop()@@ROOT@/Sources/CouplingCore/Ledger.swift:36:13
+0.16ms	@ROOT@/Sources/CouplingCore/Locals.swift:9:16
+0.56ms	@ROOT@/Sources/CouplingCore/Locals.swift:5:10	instance method CouplingCore.(file).Locals.first()@@ROOT@/Sources/CouplingCore/Locals.swift:5:10
+0.25ms	@ROOT@/Sources/CouplingCore/Locals.swift:15:37
+1.20ms	@ROOT@/Sources/CouplingCore/Locals.swift:17:16
+1.95ms	@ROOT@/Sources/CouplingCore/Locals.swift:13:10	instance method CouplingCore.(file).Locals.second()@@ROOT@/Sources/CouplingCore/Locals.swift:13:10
+0.02ms	@ROOT@/Sources/CouplingCore/Locals.swift:22:12
+0.04ms	@ROOT@/Sources/CouplingCore/Locals.swift:24:28
+0.04ms	@ROOT@/Sources/CouplingCore/Locals.swift:26:20
+0.02ms	@ROOT@/Sources/CouplingCore/Locals.swift:29:28
+0.03ms	@ROOT@/Sources/CouplingCore/Locals.swift:31:20
+0.40ms	@ROOT@/Sources/CouplingCore/Locals.swift:21:10	instance method CouplingCore.(file).Locals.probe@@ROOT@/Sources/CouplingCore/Locals.swift:21:10
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:3:8	initializer CouplingCore.(file).Locals.init()@@ROOT@/Sources/CouplingCore/Locals.swift:3:8
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:7:17	getter CouplingCore.(file).Locals.first().Collector.ledger.getter@@ROOT@/Sources/CouplingCore/Locals.swift:7:17
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:15:17	getter CouplingCore.(file).Locals.second().Collector.ledgers.getter@@ROOT@/Sources/CouplingCore/Locals.swift:15:17
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:15:17	setter CouplingCore.(file).Locals.second().Collector.ledgers.setter@@ROOT@/Sources/CouplingCore/Locals.swift:15:17
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:15:17	_modify accessor CouplingCore.(file).Locals.second().Collector.ledgers._modify accessor@@ROOT@/Sources/CouplingCore/Locals.swift:15:17
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:14:16	initializer CouplingCore.(file).Locals.second().Collector.init()@@ROOT@/Sources/CouplingCore/Locals.swift:14:16
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:24:21	getter CouplingCore.(file).Locals.probe(_:).Probe.size.getter@@ROOT@/Sources/CouplingCore/Locals.swift:24:21
+0.00ms	@ROOT@/Sources/CouplingCore/Locals.swift:23:20	initializer CouplingCore.(file).Locals.probe(_:).Probe.init()@@ROOT@/Sources/CouplingCore/Locals.swift:23:20
+0.01ms	@ROOT@/Sources/CouplingCore/Locals.swift:29:21	getter CouplingCore.(file).Locals.probe(_:).Probe.size.getter@@ROOT@/Sources/CouplingCore/Locals.swift:29:21
+0.00ms	@ROOT@/Sources/CouplingCore/Locals.swift:28:20	initializer CouplingCore.(file).Locals.probe(_:).Probe.init()@@ROOT@/Sources/CouplingCore/Locals.swift:28:20
+0.16ms	@ROOT@/Sources/CouplingCore/Resolution.swift:18:19
+0.05ms	@ROOT@/Sources/CouplingCore/Resolution.swift:5:22
+0.07ms	@ROOT@/Sources/CouplingCore/Resolution.swift:6:16
+0.22ms	@ROOT@/Sources/CouplingCore/Resolution.swift:4:10	instance method CouplingCore.(file).Report.total()@@ROOT@/Sources/CouplingCore/Resolution.swift:4:10
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:2:8	initializer CouplingCore.(file).Report.init()@@ROOT@/Sources/CouplingCore/Resolution.swift:2:8
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:18:9	getter CouplingCore.(file).Gearbox.current.getter@@ROOT@/Sources/CouplingCore/Resolution.swift:18:9
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:18:9	setter CouplingCore.(file).Gearbox.current.setter@@ROOT@/Sources/CouplingCore/Resolution.swift:18:9
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:18:9	_modify accessor CouplingCore.(file).Gearbox.current._modify accessor@@ROOT@/Sources/CouplingCore/Resolution.swift:18:9
+1.45ms	@ROOT@/Sources/CouplingCore/Resolution.swift:22:9
+1.66ms	@ROOT@/Sources/CouplingCore/Resolution.swift:21:10	instance method CouplingCore.(file).Gearbox.select@@ROOT@/Sources/CouplingCore/Resolution.swift:21:10
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:16:8	initializer CouplingCore.(file).Gearbox.init()@@ROOT@/Sources/CouplingCore/Resolution.swift:16:8
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:29:9	getter CouplingCore.(file).Engine.gearbox.getter@@ROOT@/Sources/CouplingCore/Resolution.swift:29:9
+0.05ms	@ROOT@/Sources/CouplingCore/Resolution.swift:33:20
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:34:16
+0.05ms	@ROOT@/Sources/CouplingCore/Resolution.swift:36:20
+0.02ms	@ROOT@/Sources/CouplingCore/Resolution.swift:38:20
+0.31ms	@ROOT@/Sources/CouplingCore/Resolution.swift:32:10	instance method CouplingCore.(file).Engine.run()@@ROOT@/Sources/CouplingCore/Resolution.swift:32:10
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:46:9	getter CouplingCore.(file).Flag.value.getter@@ROOT@/Sources/CouplingCore/Resolution.swift:46:9
+0.03ms	@ROOT@/Sources/CouplingCore/Resolution.swift:50:9
+0.06ms	@ROOT@/Sources/CouplingCore/Resolution.swift:49:5	initializer CouplingCore.(file).Flag.init(booleanLiteral:)@@ROOT@/Sources/CouplingCore/Resolution.swift:49:5
+0.14ms	@ROOT@/Sources/CouplingCore/Resolution.swift:58:9
+0.22ms	@ROOT@/Sources/CouplingCore/Resolution.swift:57:10	instance method CouplingCore.(file).Toggle.set@@ROOT@/Sources/CouplingCore/Resolution.swift:57:10
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:55:8	initializer CouplingCore.(file).Toggle.init()@@ROOT@/Sources/CouplingCore/Resolution.swift:55:8
+0.01ms	@ROOT@/Sources/CouplingCore/Resolution.swift:65:9	getter CouplingCore.(file).Settings.toggle.getter@@ROOT@/Sources/CouplingCore/Resolution.swift:65:9
+0.07ms	@ROOT@/Sources/CouplingCore/Resolution.swift:69:9
+0.11ms	@ROOT@/Sources/CouplingCore/Resolution.swift:68:10	instance method CouplingCore.(file).Settings.enable()@@ROOT@/Sources/CouplingCore/Resolution.swift:68:10
+0.01ms	<invalid loc>	static method CouplingCore.(file).Mode.__derived_enum_equals
+0.01ms	<invalid loc>
+0.02ms	<invalid loc>
+0.01ms	<invalid loc>
+0.07ms	<invalid loc>
+0.17ms	<invalid loc>	instance method CouplingCore.(file).Mode.hash(into:)
+0.02ms	<invalid loc>	getter CouplingCore.(file).Mode.hashValue.getter
+0.26ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:4:16
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:6:17
+0.03ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:21:16
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:23:16
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:48:17
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:57:17
+0.17ms	@ROOT@/Sources/CouplingCore/Cycles.swift:4:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:10:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:16:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:22:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:28:29
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:34:27
+0.02ms	@ROOT@/Sources/CouplingCore/Edges.swift:6:34
+0.04ms	@ROOT@/Sources/CouplingCore/Edges.swift:12:34
+0.12ms	@ROOT@/Sources/CouplingCore/Edges.swift:44:25
+0.03ms	@ROOT@/Sources/CouplingCore/Edges.swift:50:32
+0.04ms	@ROOT@/Sources/CouplingCore/Extensions.swift:4:28
+0.11ms	@ROOT@/Sources/CouplingCore/Extensions.swift:45:16
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	getter CouplingCore.(file).Ledger.total.getter@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	setter CouplingCore.(file).Ledger.total.setter@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.01ms	@ROOT@/Sources/CouplingCore/Ledger.swift:4:16	_modify accessor CouplingCore.(file).Ledger.total._modify accessor@@ROOT@/Sources/CouplingCore/Ledger.swift:4:16
+0.10ms	@ROOT@/Sources/CouplingCore/Locals.swift:9:16
+0.31ms	@ROOT@/Sources/CouplingCore/Locals.swift:5:10	instance method CouplingCore.(file).Locals.first()@@ROOT@/Sources/CouplingCore/Locals.swift:5:10
+0.06ms	@ROOT@/Sources/CouplingCore/Locals.swift:15:37
+1.14ms	@ROOT@/Sources/CouplingCore/Locals.swift:17:16
+1.47ms	@ROOT@/Sources/CouplingCore/Locals.swift:13:10	instance method CouplingCore.(file).Locals.second()@@ROOT@/Sources/CouplingCore/Locals.swift:13:10
+0.05ms	@ROOT@/Sources/CouplingCore/Locals.swift:22:12
+0.08ms	@ROOT@/Sources/CouplingCore/Locals.swift:24:28
+0.08ms	@ROOT@/Sources/CouplingCore/Locals.swift:26:20
+0.02ms	@ROOT@/Sources/CouplingCore/Locals.swift:29:28
+0.03ms	@ROOT@/Sources/CouplingCore/Locals.swift:31:20
+0.70ms	@ROOT@/Sources/CouplingCore/Locals.swift:21:10	instance method CouplingCore.(file).Locals.probe@@ROOT@/Sources/CouplingCore/Locals.swift:21:10
+0.04ms	@ROOT@/Sources/CouplingCore/Parameters.swift:7:22
+0.06ms	@ROOT@/Sources/CouplingCore/Receivers.swift:74:17
+0.04ms	@ROOT@/Sources/CouplingCore/Resolution.swift:18:19
+0.28ms	@ROOT@/Sources/CouplingCore/SharedState.swift:4:18
+0.03ms	@ROOT@/Sources/CouplingCore/SharedState.swift:7:38
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:10:38
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:15:24
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:17:23
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:19:24
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:21:44
+0.05ms	@ROOT@/Sources/CouplingCore/SharedState.swift:23:46
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:25:43
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:27:42
+0.07ms	@ROOT@/Sources/CouplingCore/SharedState.swift:33:25
+0.04ms	@ROOT@/Sources/CouplingCore/SharedState.swift:39:25
+0.03ms	@ROOT@/Sources/CouplingCore/SharedState.swift:45:25
+0.09ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:5:25
+0.04ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:8:29
+0.65ms	@ROOT@/Sources/CouplingCore/Cycles.swift:4:25
+0.04ms	@ROOT@/Sources/CouplingCore/Cycles.swift:10:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:16:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:22:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:28:29
+0.02ms	@ROOT@/Sources/CouplingCore/Cycles.swift:34:27
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:4:9	getter CouplingCore.(file).Ping.pongs.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:4:9	setter CouplingCore.(file).Ping.pongs.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:4:9	_modify accessor CouplingCore.(file).Ping.pongs._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:4:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:2:8	initializer CouplingCore.(file).Ping.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:2:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:10:9	getter CouplingCore.(file).Pong.pings.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:10:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:10:9	setter CouplingCore.(file).Pong.pings.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:10:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:10:9	_modify accessor CouplingCore.(file).Pong.pings._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:10:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:8:8	initializer CouplingCore.(file).Pong.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:8:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:16:9	getter CouplingCore.(file).Tick.tocks.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:16:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:16:9	setter CouplingCore.(file).Tick.tocks.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:16:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:16:9	_modify accessor CouplingCore.(file).Tick.tocks._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:16:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:14:8	initializer CouplingCore.(file).Tick.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:14:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:22:9	getter CouplingCore.(file).Tock.ticks.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:22:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:22:9	setter CouplingCore.(file).Tock.ticks.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:22:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:22:9	_modify accessor CouplingCore.(file).Tock.ticks._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:22:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:20:8	initializer CouplingCore.(file).Tock.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:20:8
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:28:9	getter CouplingCore.(file).Lead.middles.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:28:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:28:9	setter CouplingCore.(file).Lead.middles.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:28:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:28:9	_modify accessor CouplingCore.(file).Lead.middles._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:28:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:26:8	initializer CouplingCore.(file).Lead.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:26:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:34:9	getter CouplingCore.(file).Middle.trails.getter@@ROOT@/Sources/CouplingCore/Cycles.swift:34:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:34:9	setter CouplingCore.(file).Middle.trails.setter@@ROOT@/Sources/CouplingCore/Cycles.swift:34:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:34:9	_modify accessor CouplingCore.(file).Middle.trails._modify accessor@@ROOT@/Sources/CouplingCore/Cycles.swift:34:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cycles.swift:32:8	initializer CouplingCore.(file).Middle.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:32:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cycles.swift:38:8	initializer CouplingCore.(file).Trail.init()@@ROOT@/Sources/CouplingCore/Cycles.swift:38:8
+0.19ms	@ROOT@/Sources/CouplingCore/Cycles.swift:43:9
+0.26ms	@ROOT@/Sources/CouplingCore/Cycles.swift:42:10	instance method CouplingCore.(file).Trail extension.back()@@ROOT@/Sources/CouplingCore/Cycles.swift:42:10
+0.02ms	@ROOT@/Sources/CouplingCore/Edges.swift:6:34
+0.06ms	@ROOT@/Sources/CouplingCore/Edges.swift:12:34
+0.10ms	@ROOT@/Sources/CouplingCore/Edges.swift:44:25
+0.03ms	@ROOT@/Sources/CouplingCore/Edges.swift:50:32
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:6:13	getter CouplingCore.(file).Outer.InnerA.partners.getter@@ROOT@/Sources/CouplingCore/Edges.swift:6:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:6:13	setter CouplingCore.(file).Outer.InnerA.partners.setter@@ROOT@/Sources/CouplingCore/Edges.swift:6:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:6:13	_modify accessor CouplingCore.(file).Outer.InnerA.partners._modify accessor@@ROOT@/Sources/CouplingCore/Edges.swift:6:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:4:12	initializer CouplingCore.(file).Outer.InnerA.init()@@ROOT@/Sources/CouplingCore/Edges.swift:4:12
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:12:13	getter CouplingCore.(file).Outer.InnerB.partners.getter@@ROOT@/Sources/CouplingCore/Edges.swift:12:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:12:13	setter CouplingCore.(file).Outer.InnerB.partners.setter@@ROOT@/Sources/CouplingCore/Edges.swift:12:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:12:13	_modify accessor CouplingCore.(file).Outer.InnerB.partners._modify accessor@@ROOT@/Sources/CouplingCore/Edges.swift:12:13
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:10:12	initializer CouplingCore.(file).Outer.InnerB.init()@@ROOT@/Sources/CouplingCore/Edges.swift:10:12
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:2:8	initializer CouplingCore.(file).Outer.init()@@ROOT@/Sources/CouplingCore/Edges.swift:2:8
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:19:9	getter CouplingCore.(file).Checkout.item.getter@@ROOT@/Sources/CouplingCore/Edges.swift:19:9
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:26:9	getter CouplingCore.(file).CheckoutTwo.item.getter@@ROOT@/Sources/CouplingCore/Edges.swift:26:9
+0.09ms	@ROOT@/Sources/CouplingCore/Edges.swift:30:20
+0.07ms	@ROOT@/Sources/CouplingCore/Edges.swift:31:16
+0.27ms	@ROOT@/Sources/CouplingCore/Edges.swift:29:10	instance method CouplingCore.(file).CheckoutTwo.opened()@@ROOT@/Sources/CouplingCore/Edges.swift:29:10
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:38:9	getter CouplingCore.(file).Policy.strict.getter@@ROOT@/Sources/CouplingCore/Edges.swift:38:9
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:44:16	getter CouplingCore.(file).Defaults.policy.getter@@ROOT@/Sources/CouplingCore/Edges.swift:44:16
+0.03ms	@ROOT@/Sources/CouplingCore/Edges.swift:51:9
+0.06ms	@ROOT@/Sources/CouplingCore/Edges.swift:50:10	instance method CouplingCore.(file).Gate.open(policy:)@@ROOT@/Sources/CouplingCore/Edges.swift:50:10
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:48:8	initializer CouplingCore.(file).Gate.init()@@ROOT@/Sources/CouplingCore/Edges.swift:48:8
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:56:8	initializer CouplingCore.(file).Token.init()@@ROOT@/Sources/CouplingCore/Edges.swift:56:8
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:61:9	getter CouplingCore.(file).Wrapper.payload.getter@@ROOT@/Sources/CouplingCore/Edges.swift:61:9
+0.06ms	@ROOT@/Sources/CouplingCore/Edges.swift:68:9
+0.07ms	@ROOT@/Sources/CouplingCore/Edges.swift:67:10	instance method CouplingCore.(file).Wrapper extension.unwrap()@@ROOT@/Sources/CouplingCore/Edges.swift:67:10
+0.00ms	@ROOT@/Sources/CouplingCore/Edges.swift:73:8	initializer CouplingCore.(file).Badge.init()@@ROOT@/Sources/CouplingCore/Edges.swift:73:8
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:78:9	getter CouplingCore.(file).Holder.content.getter@@ROOT@/Sources/CouplingCore/Edges.swift:78:9
+0.02ms	@ROOT@/Sources/CouplingCore/Edges.swift:85:9
+0.03ms	@ROOT@/Sources/CouplingCore/Edges.swift:84:10	instance method CouplingCore.(file).Holder<Badge> extension.label()@@ROOT@/Sources/CouplingCore/Edges.swift:84:10
+0.01ms	@ROOT@/Sources/CouplingCore/Edges.swift:98:9	getter CouplingCore.(file).Archive.store.getter@@ROOT@/Sources/CouplingCore/Edges.swift:98:9
+0.14ms	@ROOT@/Sources/CouplingCore/Bom.swift:1:51
+0.27ms	@ROOT@/Sources/CouplingCore/Bom.swift:1:26	instance method CouplingCore.(file).BOMType.lineOne()@@ROOT@/Sources/CouplingCore/Bom.swift:1:26
+0.00ms	@ROOT@/Sources/CouplingCore/Bom.swift:1:11	initializer CouplingCore.(file).BOMType.init()@@ROOT@/Sources/CouplingCore/Bom.swift:1:11
+0.08ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:4:16
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:6:17
+0.14ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:21:16
+0.06ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:23:16
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:48:17
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:57:17
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9	getter CouplingCore.(file).Split.left.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9	setter CouplingCore.(file).Split.left.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9	_modify accessor CouplingCore.(file).Split.left._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9	getter CouplingCore.(file).Split.right.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9	setter CouplingCore.(file).Split.right.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9	_modify accessor CouplingCore.(file).Split.right._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:6:9
+0.84ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:9:32
+1.58ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:9:19	instance method CouplingCore.(file).Split.moveLeft()@@ROOT@/Sources/CouplingCore/Cohesion.swift:9:19
+0.03ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:11:30
+0.06ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:11:10	instance method CouplingCore.(file).Split.readLeft()@@ROOT@/Sources/CouplingCore/Cohesion.swift:11:10
+0.09ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:13:33
+0.14ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:13:19	instance method CouplingCore.(file).Split.moveRight()@@ROOT@/Sources/CouplingCore/Cohesion.swift:13:19
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:15:31
+0.07ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:15:10	instance method CouplingCore.(file).Split.readRight()@@ROOT@/Sources/CouplingCore/Cohesion.swift:15:10
+0.00ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:2:8	initializer CouplingCore.(file).Split.init()@@ROOT@/Sources/CouplingCore/Cohesion.swift:2:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9	getter CouplingCore.(file).Joined.head.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9	setter CouplingCore.(file).Joined.head.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9	_modify accessor CouplingCore.(file).Joined.head._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:21:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9	getter CouplingCore.(file).Joined.tail.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9	setter CouplingCore.(file).Joined.tail.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9	_modify accessor CouplingCore.(file).Joined.tail._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:23:9
+0.48ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:26:25
+0.81ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:26:10	instance method CouplingCore.(file).Joined.sum()@@ROOT@/Sources/CouplingCore/Cohesion.swift:26:10
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:28:30
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:28:10	instance method CouplingCore.(file).Joined.headOnly()@@ROOT@/Sources/CouplingCore/Cohesion.swift:28:10
+0.00ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:19:8	initializer CouplingCore.(file).Joined.init()@@ROOT@/Sources/CouplingCore/Cohesion.swift:19:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:34:10	instance method CouplingCore.(file).Measuring.measure()@@ROOT@/Sources/CouplingCore/Cohesion.swift:34:10
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:40:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:40:10	instance method CouplingCore.(file).Stateless.one()@@ROOT@/Sources/CouplingCore/Cohesion.swift:40:10
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:42:25
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:42:10	instance method CouplingCore.(file).Stateless.two()@@ROOT@/Sources/CouplingCore/Cohesion.swift:42:10
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:38:8	initializer CouplingCore.(file).Stateless.init()@@ROOT@/Sources/CouplingCore/Cohesion.swift:38:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9	getter CouplingCore.(file).Lonely.value.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9	setter CouplingCore.(file).Lonely.value.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9
+0.00ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9	_modify accessor CouplingCore.(file).Lonely.value._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:48:9
+0.10ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:51:26
+0.24ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:51:10	instance method CouplingCore.(file).Lonely.read()@@ROOT@/Sources/CouplingCore/Cohesion.swift:51:10
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:46:8	initializer CouplingCore.(file).Lonely.init()@@ROOT@/Sources/CouplingCore/Cohesion.swift:46:8
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9	getter CouplingCore.(file).Detached.value.getter@@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9	setter CouplingCore.(file).Detached.value.setter@@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9	_modify accessor CouplingCore.(file).Detached.value._modify accessor@@ROOT@/Sources/CouplingCore/Cohesion.swift:57:9
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:60:25
+0.07ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:60:10	instance method CouplingCore.(file).Detached.one()@@ROOT@/Sources/CouplingCore/Cohesion.swift:60:10
+0.02ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:62:25
+0.04ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:62:10	instance method CouplingCore.(file).Detached.two()@@ROOT@/Sources/CouplingCore/Cohesion.swift:62:10
+0.01ms	@ROOT@/Sources/CouplingCore/Cohesion.swift:55:8	initializer CouplingCore.(file).Detached.init()@@ROOT@/Sources/CouplingCore/Cohesion.swift:55:8
+0.11ms	<invalid loc>
+0.15ms	<invalid loc>	static method CouplingCore.(file).BOMType extension.__derived_struct_equals
+0.02ms	<invalid loc>	static method CouplingCore.(file).Phase.__derived_enum_equals
+0.02ms	<invalid loc>
+0.02ms	<invalid loc>
+0.01ms	<invalid loc>
+0.01ms	<invalid loc>
+0.11ms	<invalid loc>
+0.25ms	<invalid loc>	instance method CouplingCore.(file).Phase.hash(into:)
+0.02ms	<invalid loc>	getter CouplingCore.(file).Phase.hashValue.getter
+0.23ms	@ROOT@/Sources/CouplingCore/Parameters.swift:7:22
+2.44ms	@ROOT@/Sources/CouplingCore/Parameters.swift:19:9
+0.09ms	@ROOT@/Sources/CouplingCore/Parameters.swift:20:9
+0.08ms	@ROOT@/Sources/CouplingCore/Parameters.swift:21:9
+0.02ms	@ROOT@/Sources/CouplingCore/Parameters.swift:22:9
+0.06ms	@ROOT@/Sources/CouplingCore/Parameters.swift:23:9
+8.31ms	@ROOT@/Sources/CouplingCore/Parameters.swift:6:10	instance method CouplingCore.(file).Parameters.configure(limit:_:second:total:count:flag:run:store:keep:save:later:)@@ROOT@/Sources/CouplingCore/Parameters.swift:6:10
+0.00ms	@ROOT@/Sources/CouplingCore/Parameters.swift:4:8	initializer CouplingCore.(file).Parameters.init()@@ROOT@/Sources/CouplingCore/Parameters.swift:4:8
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:74:17
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:4:10	instance method CouplingCore.(file).ReceiverBase.prepare()@@ROOT@/Sources/CouplingCore/Receivers.swift:4:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:7:10	instance method CouplingCore.(file).ReceiverBase.finish()@@ROOT@/Sources/CouplingCore/Receivers.swift:7:10
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:2:7	deinitializer CouplingCore.(file).ReceiverBase.deinit@@ROOT@/Sources/CouplingCore/Receivers.swift:2:7
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:2:7	initializer CouplingCore.(file).ReceiverBase.init()@@ROOT@/Sources/CouplingCore/Receivers.swift:2:7
+0.10ms	@ROOT@/Sources/CouplingCore/Receivers.swift:17:9
+0.18ms	@ROOT@/Sources/CouplingCore/Receivers.swift:16:10	instance method CouplingCore.(file).Receivers.assemble()@@ROOT@/Sources/CouplingCore/Receivers.swift:16:10
+1.07ms	@ROOT@/Sources/CouplingCore/Receivers.swift:22:23
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:24:9
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:25:9
+0.35ms	@ROOT@/Sources/CouplingCore/Receivers.swift:26:21
+0.26ms	@ROOT@/Sources/CouplingCore/Receivers.swift:27:20
+0.33ms	@ROOT@/Sources/CouplingCore/Receivers.swift:28:24
+0.20ms	@ROOT@/Sources/CouplingCore/Receivers.swift:29:29
+0.66ms	@ROOT@/Sources/CouplingCore/Receivers.swift:30:23
+0.06ms	@ROOT@/Sources/CouplingCore/Receivers.swift:32:9
+0.55ms	@ROOT@/Sources/CouplingCore/Receivers.swift:33:16
+5.38ms	@ROOT@/Sources/CouplingCore/Receivers.swift:21:10	instance method CouplingCore.(file).Receivers.calls@@ROOT@/Sources/CouplingCore/Receivers.swift:21:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:14:37	initializer CouplingCore.(file).Receivers.init()@@ROOT@/Sources/CouplingCore/Receivers.swift:14:37
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:14:13	deinitializer CouplingCore.(file).Receivers.deinit@@ROOT@/Sources/CouplingCore/Receivers.swift:14:13
+0.09ms	@ROOT@/Sources/CouplingCore/Receivers.swift:40:29
+0.14ms	@ROOT@/Sources/CouplingCore/Receivers.swift:40:10	instance method CouplingCore.(file).Gadget.partOne()@@ROOT@/Sources/CouplingCore/Receivers.swift:40:10
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:42:29
+0.07ms	@ROOT@/Sources/CouplingCore/Receivers.swift:42:10	instance method CouplingCore.(file).Gadget.partTwo()@@ROOT@/Sources/CouplingCore/Receivers.swift:42:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:44:31
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:44:10	instance method CouplingCore.(file).Gadget.partThree()@@ROOT@/Sources/CouplingCore/Receivers.swift:44:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:46:30
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:46:10	instance method CouplingCore.(file).Gadget.partFour()@@ROOT@/Sources/CouplingCore/Receivers.swift:46:10
+0.03ms	@ROOT@/Sources/CouplingCore/Receivers.swift:48:30
+0.06ms	@ROOT@/Sources/CouplingCore/Receivers.swift:48:10	instance method CouplingCore.(file).Gadget.partFive()@@ROOT@/Sources/CouplingCore/Receivers.swift:48:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:50:29
+0.05ms	@ROOT@/Sources/CouplingCore/Receivers.swift:50:10	instance method CouplingCore.(file).Gadget.partSix()@@ROOT@/Sources/CouplingCore/Receivers.swift:50:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:52:31
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:52:10	instance method CouplingCore.(file).Gadget.partSeven()@@ROOT@/Sources/CouplingCore/Receivers.swift:52:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:54:27
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:54:10	instance method CouplingCore.(file).Gadget.tally()@@ROOT@/Sources/CouplingCore/Receivers.swift:54:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:56:30
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:56:10	instance method CouplingCore.(file).Gadget.chainOne()@@ROOT@/Sources/CouplingCore/Receivers.swift:56:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:58:30
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:58:10	instance method CouplingCore.(file).Gadget.chainTwo()@@ROOT@/Sources/CouplingCore/Receivers.swift:58:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:60:32
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:60:10	instance method CouplingCore.(file).Gadget.chainThree()@@ROOT@/Sources/CouplingCore/Receivers.swift:60:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:62:31
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:62:10	instance method CouplingCore.(file).Gadget.chainFour()@@ROOT@/Sources/CouplingCore/Receivers.swift:62:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:64:31
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:64:10	instance method CouplingCore.(file).Gadget.chainFive()@@ROOT@/Sources/CouplingCore/Receivers.swift:64:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:66:30
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:66:10	instance method CouplingCore.(file).Gadget.chainSix()@@ROOT@/Sources/CouplingCore/Receivers.swift:66:10
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:68:32
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:68:10	instance method CouplingCore.(file).Gadget.chainSeven()@@ROOT@/Sources/CouplingCore/Receivers.swift:68:10
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:38:8	initializer CouplingCore.(file).Gadget.init()@@ROOT@/Sources/CouplingCore/Receivers.swift:38:8
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:74:9	getter CouplingCore.(file).Counter.value.getter@@ROOT@/Sources/CouplingCore/Receivers.swift:74:9
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:74:9	setter CouplingCore.(file).Counter.value.setter@@ROOT@/Sources/CouplingCore/Receivers.swift:74:9
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:74:9	_modify accessor CouplingCore.(file).Counter.value._modify accessor@@ROOT@/Sources/CouplingCore/Receivers.swift:74:9
+0.18ms	@ROOT@/Sources/CouplingCore/Receivers.swift:78:9
+0.27ms	@ROOT@/Sources/CouplingCore/Receivers.swift:77:17	static method CouplingCore.(file).Counter.make()@@ROOT@/Sources/CouplingCore/Receivers.swift:77:17
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:72:8	initializer CouplingCore.(file).Counter.init()@@ROOT@/Sources/CouplingCore/Receivers.swift:72:8
+0.03ms	@ROOT@/Sources/CouplingCore/Receivers.swift:85:33
+0.06ms	@ROOT@/Sources/CouplingCore/Receivers.swift:85:17	static method CouplingCore.(file).Meter.read()@@ROOT@/Sources/CouplingCore/Receivers.swift:85:17
+0.07ms	@ROOT@/Sources/CouplingCore/Receivers.swift:91:33
+0.13ms	@ROOT@/Sources/CouplingCore/Receivers.swift:91:17	static method CouplingCore.(file).Pick.one()@@ROOT@/Sources/CouplingCore/Receivers.swift:91:17
+0.05ms	@ROOT@/Sources/CouplingCore/Receivers.swift:93:33
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:93:17	static method CouplingCore.(file).Pick.two()@@ROOT@/Sources/CouplingCore/Receivers.swift:93:17
+0.05ms	@ROOT@/Sources/CouplingCore/Receivers.swift:95:35
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:95:17	static method CouplingCore.(file).Pick.three()@@ROOT@/Sources/CouplingCore/Receivers.swift:95:17
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:97:34
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:97:17	static method CouplingCore.(file).Pick.four()@@ROOT@/Sources/CouplingCore/Receivers.swift:97:17
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:99:34
+0.15ms	@ROOT@/Sources/CouplingCore/Receivers.swift:99:17	static method CouplingCore.(file).Pick.five()@@ROOT@/Sources/CouplingCore/Receivers.swift:99:17
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:101:33
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:101:17	static method CouplingCore.(file).Pick.six()@@ROOT@/Sources/CouplingCore/Receivers.swift:101:17
+0.01ms	@ROOT@/Sources/CouplingCore/Receivers.swift:89:8	initializer CouplingCore.(file).Pick.init()@@ROOT@/Sources/CouplingCore/Receivers.swift:89:8
+0.06ms	@ROOT@/Sources/CouplingCore/Receivers.swift:105:25
+0.08ms	@ROOT@/Sources/CouplingCore/Receivers.swift:105:6	global function CouplingCore.(file).freeOne()@@ROOT@/Sources/CouplingCore/Receivers.swift:105:6
+0.03ms	@ROOT@/Sources/CouplingCore/Receivers.swift:108:25
+0.05ms	@ROOT@/Sources/CouplingCore/Receivers.swift:108:6	global function CouplingCore.(file).freeTwo()@@ROOT@/Sources/CouplingCore/Receivers.swift:108:6
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:111:27
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:111:6	global function CouplingCore.(file).freeThree()@@ROOT@/Sources/CouplingCore/Receivers.swift:111:6
+0.02ms	@ROOT@/Sources/CouplingCore/Receivers.swift:114:23
+0.04ms	@ROOT@/Sources/CouplingCore/Receivers.swift:114:6	global function CouplingCore.(file).tally()@@ROOT@/Sources/CouplingCore/Receivers.swift:114:6
+0.93ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:5:25
+0.06ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:8:29
+0.02ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17	getter CouplingCore.(file).Grid.cells.getter@@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17
+0.01ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17	setter CouplingCore.(file).Grid.cells.setter@@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17
+0.01ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17	_modify accessor CouplingCore.(file).Grid.cells._modify accessor@@ROOT@/Sources/CouplingCore/Subscripts.swift:5:17
+0.01ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:8:9	getter CouplingCore.(file).Grid.render.getter@@ROOT@/Sources/CouplingCore/Subscripts.swift:8:9
+2.21ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:12:15
+2.34ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:12:9	getter CouplingCore.(file).Grid.subscript(_:).getter@@ROOT@/Sources/CouplingCore/Subscripts.swift:12:9
+0.36ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:13:15
+0.56ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:13:9	setter CouplingCore.(file).Grid.subscript(_:).setter@@ROOT@/Sources/CouplingCore/Subscripts.swift:13:9
+0.01ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:11:5	_modify accessor CouplingCore.(file).Grid.subscript(_:)._modify accessor@@ROOT@/Sources/CouplingCore/Subscripts.swift:11:5
+2.34ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:18:9
+8.85ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:17:56	getter CouplingCore.(file).Grid.subscript(row:column:).getter@@ROOT@/Sources/CouplingCore/Subscripts.swift:17:56
+0.01ms	@ROOT@/Sources/CouplingCore/Subscripts.swift:3:8	initializer CouplingCore.(file).Grid.init()@@ROOT@/Sources/CouplingCore/Subscripts.swift:3:8
+0.37ms	@ROOT@/Sources/coupling-tool/main.swift:9:14
+0.44ms	@ROOT@/Sources/coupling-tool/main.swift:10:1
+0.01ms	@ROOT@/Sources/CouplingExt/Ledger+Note.swift:6:12	initializer CouplingExt.(file).CouplingCore.Ledger extension.Note.init()@@ROOT@/Sources/CouplingExt/Ledger+Note.swift:6:12
+0.01ms	@ROOT@/Sources/CouplingExt/Auditor.swift:6:16	getter CouplingExt.(file).Auditor.ledger.getter@@ROOT@/Sources/CouplingExt/Auditor.swift:6:16
+0.36ms	@ROOT@/Sources/coupling-tool/main.swift:9:14
+0.48ms	@ROOT@/Sources/coupling-tool/main.swift:10:1
+0.55ms	@ROOT@/Sources/CouplingExt/Ledger+Audit.swift:8:9
+0.83ms	@ROOT@/Sources/CouplingExt/Ledger+Audit.swift:7:17	instance method CouplingExt.(file).Ledger extension.audit()@@ROOT@/Sources/CouplingExt/Ledger+Audit.swift:7:17
+0.02ms	@ROOT@/Sources/CouplingExt/Auditor.swift:6:16	getter CouplingExt.(file).Auditor.ledger.getter@@ROOT@/Sources/CouplingExt/Auditor.swift:6:16
+0.26ms	@ROOT@/Sources/CouplingExt/Ledger+Stock.swift:8:9
+0.41ms	@ROOT@/Sources/CouplingExt/Ledger+Stock.swift:7:17	instance method CouplingExt.(file).Ledger extension.stock()@@ROOT@/Sources/CouplingExt/Ledger+Stock.swift:7:17
+0.85ms	@ROOT@/Sources/CouplingCore/Extensions.swift:4:28
+0.10ms	@ROOT@/Sources/CouplingCore/Extensions.swift:45:16
+0.03ms	@ROOT@/Sources/CouplingCore/Extensions.swift:4:9	getter CouplingCore.(file).Box.items.getter@@ROOT@/Sources/CouplingCore/Extensions.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:4:9	setter CouplingCore.(file).Box.items.setter@@ROOT@/Sources/CouplingCore/Extensions.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:4:9	_modify accessor CouplingCore.(file).Box.items._modify accessor@@ROOT@/Sources/CouplingCore/Extensions.swift:4:9
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:2:8	initializer CouplingCore.(file).Box.init()@@ROOT@/Sources/CouplingCore/Extensions.swift:2:8
+5.72ms	@ROOT@/Sources/CouplingCore/Extensions.swift:24:9
+6.40ms	@ROOT@/Sources/CouplingCore/Extensions.swift:23:25	getter CouplingCore.(file).String extension.shouted.getter@@ROOT@/Sources/CouplingCore/Extensions.swift:23:25
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:31:12	initializer CouplingCore.(file).Swift.String extension.Tag.init()@@ROOT@/Sources/CouplingCore/Extensions.swift:31:12
+2.37ms	@ROOT@/Sources/CouplingCore/Extensions.swift:38:9
+9.86ms	@ROOT@/Sources/CouplingCore/Extensions.swift:37:10	instance method CouplingCore.(file).Array extension.totals()@@ROOT@/Sources/CouplingCore/Extensions.swift:37:10
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:45:9	getter CouplingCore.(file).Hidden.size.getter@@ROOT@/Sources/CouplingCore/Extensions.swift:45:9
+0.01ms	@ROOT@/Sources/CouplingCore/Extensions.swift:43:16	initializer CouplingCore.(file).Hidden.init()@@ROOT@/Sources/CouplingCore/Extensions.swift:43:16
+0.17ms	@ROOT@/Sources/CouplingCore/Extensions.swift:50:5
+0.25ms	@ROOT@/Sources/CouplingCore/Extensions.swift:49:6	global function CouplingCore.(file).hiddenSize()@@ROOT@/Sources/CouplingCore/Extensions.swift:49:6
+1.19ms	@ROOT@/Sources/CouplingCore/SharedState.swift:4:18
+0.07ms	@ROOT@/Sources/CouplingCore/SharedState.swift:7:38
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:10:38
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:15:24
+0.03ms	@ROOT@/Sources/CouplingCore/SharedState.swift:17:23
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:19:24
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:21:44
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:23:46
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:25:43
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:27:42
+0.27ms	@ROOT@/Sources/CouplingCore/SharedState.swift:33:25
+0.08ms	@ROOT@/Sources/CouplingCore/SharedState.swift:39:25
+0.05ms	@ROOT@/Sources/CouplingCore/SharedState.swift:45:25
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:15:16	getter CouplingCore.(file).Config.alpha.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:15:16
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:17:16	getter CouplingCore.(file).Config.beta.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:17:16
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:19:16	getter CouplingCore.(file).Config.gamma.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:19:16
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:21:36	getter CouplingCore.(file).Config.delta.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:21:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:21:36	setter CouplingCore.(file).Config.delta.setter@@ROOT@/Sources/CouplingCore/SharedState.swift:21:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:21:36	_modify accessor CouplingCore.(file).Config.delta._modify accessor@@ROOT@/Sources/CouplingCore/SharedState.swift:21:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:23:36	getter CouplingCore.(file).Config.epsilon.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:23:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:23:36	setter CouplingCore.(file).Config.epsilon.setter@@ROOT@/Sources/CouplingCore/SharedState.swift:23:36
+0.00ms	@ROOT@/Sources/CouplingCore/SharedState.swift:23:36	_modify accessor CouplingCore.(file).Config.epsilon._modify accessor@@ROOT@/Sources/CouplingCore/SharedState.swift:23:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:25:36	getter CouplingCore.(file).Config.zeta.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:25:36
+0.00ms	@ROOT@/Sources/CouplingCore/SharedState.swift:25:36	setter CouplingCore.(file).Config.zeta.setter@@ROOT@/Sources/CouplingCore/SharedState.swift:25:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:25:36	_modify accessor CouplingCore.(file).Config.zeta._modify accessor@@ROOT@/Sources/CouplingCore/SharedState.swift:25:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:27:36	getter CouplingCore.(file).Config.eta.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:27:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:27:36	setter CouplingCore.(file).Config.eta.setter@@ROOT@/Sources/CouplingCore/SharedState.swift:27:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:27:36	_modify accessor CouplingCore.(file).Config.eta._modify accessor@@ROOT@/Sources/CouplingCore/SharedState.swift:27:36
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:33:16	getter CouplingCore.(file).Beacon.shared.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:33:16
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:31:13	deinitializer CouplingCore.(file).Beacon.deinit@@ROOT@/Sources/CouplingCore/SharedState.swift:31:13
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:31:13	initializer CouplingCore.(file).Beacon.init()@@ROOT@/Sources/CouplingCore/SharedState.swift:31:13
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:39:16	getter CouplingCore.(file).Journal.shared.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:39:16
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:37:13	deinitializer CouplingCore.(file).Journal.deinit@@ROOT@/Sources/CouplingCore/SharedState.swift:37:13
+0.00ms	@ROOT@/Sources/CouplingCore/SharedState.swift:37:13	initializer CouplingCore.(file).Journal.init()@@ROOT@/Sources/CouplingCore/SharedState.swift:37:13
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:45:16	getter CouplingCore.(file).Vault.shared.getter@@ROOT@/Sources/CouplingCore/SharedState.swift:45:16
+0.00ms	@ROOT@/Sources/CouplingCore/SharedState.swift:43:13	deinitializer CouplingCore.(file).Vault.deinit@@ROOT@/Sources/CouplingCore/SharedState.swift:43:13
+0.00ms	@ROOT@/Sources/CouplingCore/SharedState.swift:43:13	initializer CouplingCore.(file).Vault.init()@@ROOT@/Sources/CouplingCore/SharedState.swift:43:13
+1.39ms	@ROOT@/Sources/CouplingCore/SharedState.swift:54:9
+0.11ms	@ROOT@/Sources/CouplingCore/SharedState.swift:55:9
+0.63ms	@ROOT@/Sources/CouplingCore/SharedState.swift:56:23
+0.32ms	@ROOT@/Sources/CouplingCore/SharedState.swift:57:9
+0.03ms	@ROOT@/Sources/CouplingCore/SharedState.swift:58:9
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:59:9
+0.02ms	@ROOT@/Sources/CouplingCore/SharedState.swift:60:9
+0.15ms	@ROOT@/Sources/CouplingCore/SharedState.swift:61:9
+0.14ms	@ROOT@/Sources/CouplingCore/SharedState.swift:62:9
+0.03ms	@ROOT@/Sources/CouplingCore/SharedState.swift:63:16
+15.85ms	@ROOT@/Sources/CouplingCore/SharedState.swift:53:10	instance method CouplingCore.(file).SharedState.touch()@@ROOT@/Sources/CouplingCore/SharedState.swift:53:10
+0.01ms	@ROOT@/Sources/CouplingCore/SharedState.swift:51:8	initializer CouplingCore.(file).SharedState.init()@@ROOT@/Sources/CouplingCore/SharedState.swift:51:8
+0.24ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:31
+0.03ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:31
+0.11ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:19:5
+0.27ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:25:155
+1.73ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:520:24
+0.13ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:521:30
+6.73ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:522:16
+0.11ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:522:67
+4.35ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:523:24
+0.03ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:528:16
+15.10ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:519:25	static method CouplingCoreTests.(file).__SwiftPMGeneratedTestRunner.testingLibrary()@@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:519:25
+0.12ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:532:24
+0.06ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:533:30
+0.25ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:534:16
+0.07ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:534:70
+0.06ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:535:24
+0.03ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:538:16
+0.95ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:531:25	static method CouplingCoreTests.(file).__SwiftPMGeneratedTestRunner.testOutputPath()@@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:531:25
+0.03ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:561:30
+0.21ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:563:12
+0.07ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:564:13
+0.01ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:564:46
+0.64ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:559:17	static method CouplingCoreTests.(file).__SwiftPMGeneratedTestRunner.main()@@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:559:17
+0.01ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:518:8	initializer CouplingCoreTests.(file).__SwiftPMGeneratedTestRunner.init()@@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:518:8
+0.02ms	@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift:515:1
+0.04ms	<invalid loc>	static method CouplingCoreTests.(file).__SwiftPMGeneratedTestRunner.$main()
+0.43ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:31
+0.03ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:31
+0.13ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:19:5
+0.40ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:25:155
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9	getter CouplingCoreTests.(file).HelperA.partners.getter@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9	setter CouplingCoreTests.(file).HelperA.partners.setter@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9	_modify accessor CouplingCoreTests.(file).HelperA.partners._modify accessor@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:7:9
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:5:8	initializer CouplingCoreTests.(file).HelperA.init()@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:5:8
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9	getter CouplingCoreTests.(file).HelperB.partners.getter@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9	setter CouplingCoreTests.(file).HelperB.partners.setter@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9	_modify accessor CouplingCoreTests.(file).HelperB.partners._modify accessor@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:13:9
+0.00ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:11:8	initializer CouplingCoreTests.(file).HelperB.init()@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:11:8
+0.12ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:4:76
+0.08ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:5:5
+0.01ms	@__swiftmacro_17CouplingCoreTests0078___swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_swift_jcECCagIafMX3_165_9isolationfMf_.swift:1:1
+0.11ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:4:166
+0.01ms	@__swiftmacro_17CouplingCoreTests0078___swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_swift_jcECCagIafMX4_98_9isolationfMf0_.swift:1:1
+0.04ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:5:99
+0.50ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:3:18	local function CouplingCoreTests.(file).CouplingCoreTests.$s17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_16f9ddad4bb4ebd386fMu_().$s17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_7__localfMu0_@@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:3:18
+0.02ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:3:121
+0.02ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:7:3
+0.01ms	@__swiftmacro_17CouplingCoreTests0078___swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_swift_jcECCagIafMX3_165_9isolationfMf_.swift:1:1
+0.01ms	@__swiftmacro_17CouplingCoreTests0078___swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_swift_jcECCagIafMX4_98_9isolationfMf0_.swift:1:1
+0.82ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:2:31	static method CouplingCoreTests.(file).CouplingCoreTests.$s17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_16f9ddad4bb4ebd386fMu_()@@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:2:31
+1.25ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:12:10
+0.01ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:12:21
+1.37ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:11:31	static method CouplingCoreTests.(file).CouplingCoreTests.$s17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_25generatorf9ddad4bb4ebd386fMu_()@@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:11:31
+0.01ms	@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:25:32	getter CouplingCoreTests.(file).CouplingCoreTests.$s17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_33testContentRecordf9ddad4bb4ebd386fMu_.getter@@__swiftmacro_17CouplingCoreTestsAAV17ledgerStartsEmpty4TestfMp_.swift:25:32
+3.12ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_8_6expectfMf_.swift:1:1
+12.35ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:20:9
+0.79ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_8_6expectfMf0_.swift:1:1
+2.82ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:21:9
+0.02ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:20:16
+0.07ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_15_15_sourceLocationfMf_.swift:1:1
+0.99ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:20:16
+0.03ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:21:16
+0.04ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_15_15_sourceLocationfMf0_.swift:1:1
+0.39ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:21:16
+0.02ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_8_6expectfMf_.swift:1:248
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_8_6expectfMf_.swift:1:248
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_8_6expectfMf_.swift:1:248
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX19_8_6expectfMf_.swift:1:248
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_8_6expectfMf0_.swift:1:314
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_8_6expectfMf0_.swift:1:314
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_8_6expectfMf0_.swift:1:314
+0.01ms	@__swiftmacro_17CouplingCoreTests0028CouplingCoreTestsswift_IxAFhfMX20_8_6expectfMf0_.swift:1:314
+18.00ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:19:16	instance method CouplingCoreTests.(file).CouplingCoreTests.ledgerStartsEmpty()@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:19:16
+0.01ms	@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:17:8	initializer CouplingCoreTests.(file).CouplingCoreTests.init()@@ROOT@/Tests/CouplingCoreTests/CouplingCoreTests.swift:17:8
+0.02ms	@ROOT@/Sources/CouplingUI/Shelf.swift:7:9	getter CouplingUI.(file).TokenShelf.token.getter@@ROOT@/Sources/CouplingUI/Shelf.swift:7:9
+0.52ms	@ROOT@/Sources/CouplingUI/Shelf.swift:14:9
+3.15ms	@ROOT@/Sources/CouplingUI/Shelf.swift:13:25	getter CouplingUI.(file).Array extension.themeCount.getter@@ROOT@/Sources/CouplingUI/Shelf.swift:13:25
+0.40ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:22:22
+0.07ms	@ROOT@/Sources/CouplingUI/Model.swift:4:1
+0.12ms	@__swiftmacro_10CouplingUI5ModelC5count10ObservablefMr_.swift:1:1
+0.05ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:1
+0.02ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:3:5
+0.14ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:24
+0.27ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:58
+0.02ms	@ROOT@/Sources/CouplingUI/Model.swift:6:17
+0.61ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:22:22
+0.09ms	@ROOT@/Sources/CouplingUI/Model.swift:4:1
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:2:8	initializer CouplingUI.(file).Theme.init()@@ROOT@/Sources/CouplingUI/Dashboard.swift:2:8
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:5:8	initializer CouplingUI.(file).Arrangement.init()@@ROOT@/Sources/CouplingUI/Dashboard.swift:5:8
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:8:13	deinitializer CouplingUI.(file).Palette.deinit@@ROOT@/Sources/CouplingUI/Dashboard.swift:8:13
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:8:13	initializer CouplingUI.(file).Palette.init()@@ROOT@/Sources/CouplingUI/Dashboard.swift:8:13
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:22:16	getter CouplingUI.(file).Spacing.gap.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:22:16
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:30:9	getter CouplingUI.(file).Dashboard.model.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:30:9
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:32:9	getter CouplingUI.(file).Dashboard.theme.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:32:9
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:34:9	getter CouplingUI.(file).Dashboard.arrangement.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:34:9
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:36:9	getter CouplingUI.(file).Dashboard.palette.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:36:9
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:38:9	getter CouplingUI.(file).Dashboard.refresher.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:38:9
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:40:9	getter CouplingUI.(file).Dashboard.themer.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:40:9
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:42:9	getter CouplingUI.(file).Dashboard.sizer.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:42:9
+0.00ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:44:9	getter CouplingUI.(file).Dashboard.header.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:44:9
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:46:9	getter CouplingUI.(file).Dashboard.footer.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:46:9
+0.11ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:60:9
+0.03ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:61:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:62:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:63:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:64:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:65:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:66:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:67:9
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:68:9
+0.52ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:49:5	initializer CouplingUI.(file).Dashboard.init(model:theme:arrangement:palette:refresher:themer:sizer:header:footer:)@@ROOT@/Sources/CouplingUI/Dashboard.swift:49:5
+0.08ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:72:25
+0.10ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:72:23	getter CouplingUI.(file).Dashboard.title.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:72:23
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:74:20
+0.06ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:74:18	getter CouplingUI.(file).Dashboard.gap.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:74:18
+0.18ms	@ROOT@/Sources/CouplingUI/Model.swift:6:17
+0.04ms	@__swiftmacro_10CouplingUI5ModelC5count10ObservablefMr_.swift:1:1
+1.27ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:76:22
+1.31ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:76:20	getter CouplingUI.(file).Dashboard.count.getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:76:20
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:79:36
+0.04ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:79:34	getter CouplingUI.(file).Dashboard.subscript(_:).getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:79:34
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:81:46
+0.03ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:81:44	getter CouplingUI.(file).Dashboard.subscript(name:).getter@@ROOT@/Sources/CouplingUI/Dashboard.swift:81:44
+0.04ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:84:34
+0.05ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:84:17	static method CouplingUI.(file).Dashboard.small()@@ROOT@/Sources/CouplingUI/Dashboard.swift:84:17
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:86:35
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:86:17	static method CouplingUI.(file).Dashboard.medium()@@ROOT@/Sources/CouplingUI/Dashboard.swift:86:17
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:88:34
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:88:17	static method CouplingUI.(file).Dashboard.large()@@ROOT@/Sources/CouplingUI/Dashboard.swift:88:17
+0.01ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:90:33
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:90:17	static method CouplingUI.(file).Dashboard.huge()@@ROOT@/Sources/CouplingUI/Dashboard.swift:90:17
+0.02ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:93:29
+0.04ms	@ROOT@/Sources/CouplingUI/Dashboard.swift:93:10	instance method CouplingUI.(file).Dashboard.refresh()@@ROOT@/Sources/CouplingUI/Dashboard.swift:93:10
+7.91ms	@ROOT@/Sources/CouplingUI/Views.swift:7:9
+0.85ms	@ROOT@/Sources/CouplingUI/Views.swift:6:25
+0.03ms	@ROOT@/Sources/CouplingUI/Views.swift:7:13
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:7:13
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:7:13
+9.45ms	@ROOT@/Sources/CouplingUI/Views.swift:6:25	getter CouplingUI.(file).HeaderView.body.getter@@ROOT@/Sources/CouplingUI/Views.swift:6:25
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:4:8	initializer CouplingUI.(file).HeaderView.init()@@ROOT@/Sources/CouplingUI/Views.swift:4:8
+0.10ms	@ROOT@/Sources/CouplingUI/Views.swift:15:9
+0.12ms	@ROOT@/Sources/CouplingUI/Views.swift:14:25
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:15:13
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:15:13
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:15:13
+0.44ms	@ROOT@/Sources/CouplingUI/Views.swift:14:25	getter CouplingUI.(file).FooterView.body.getter@@ROOT@/Sources/CouplingUI/Views.swift:14:25
+0.01ms	@ROOT@/Sources/CouplingUI/Views.swift:12:8	initializer CouplingUI.(file).FooterView.init()@@ROOT@/Sources/CouplingUI/Views.swift:12:8
+0.21ms	@ROOT@/Sources/CouplingUI/Model.swift:4:1
+0.08ms	@__swiftmacro_10CouplingUI5ModelC5count10ObservablefMr_.swift:1:1
+0.07ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:1
+0.03ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:3:5
+0.93ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:24
+0.34ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:58
+0.03ms	@ROOT@/Sources/CouplingUI/Model.swift:6:17
+0.07ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:4:7
+0.18ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:3:5	init accessor CouplingUI.(file).Model.count.init accessor@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:3:5
+0.58ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:7:7
+0.04ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:8:14
+1.53ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:6:5	getter CouplingUI.(file).Model.count.getter@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:6:5
+0.22ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:11:13
+0.03ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:12:9
+0.15ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:15:7
+0.59ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:10:5	setter CouplingUI.(file).Model.count.setter@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:10:5
+0.07ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:20:7
+0.21ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:21:7
+0.08ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:23:11
+0.11ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:22:7	local function CouplingUI.(file).Model.<anonymous>.$defer()@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:22:7
+0.02ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:22:7
+0.02ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:25:14
+0.58ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:19:5	_modify accessor CouplingUI.(file).Model.count._modify accessor@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMa_.swift:19:5
+0.01ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14	getter CouplingUI.(file).Model._count.getter@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14
+0.01ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14	setter CouplingUI.(file).Model._count.setter@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14
+0.01ms	@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14	_modify accessor CouplingUI.(file).Model._count._modify accessor@@__swiftmacro_10CouplingUI5ModelC5count18ObservationTrackedfMp_.swift:4:14
+0.01ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:33	getter CouplingUI.(file).Model._$observationRegistrar.getter@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:1:33
+0.07ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:6:3
+0.11ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:3:27	instance method CouplingUI.(file).Model.access(keyPath:)@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:3:27
+0.34ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:13:3
+0.48ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:9:27	instance method CouplingUI.(file).Model.withMutation(keyPath:_:)@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:9:27
+0.10ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:17:5
+0.13ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:16:26	instance method CouplingUI.(file).Model.shouldNotifyObservers@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:16:26
+5.03ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:21:5
+5.44ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:20:26	instance method CouplingUI.(file).Model.shouldNotifyObservers@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:20:26
+0.18ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:25:5
+0.41ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:24:26	instance method CouplingUI.(file).Model.shouldNotifyObservers@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:24:26
+0.16ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:29:5
+0.35ms	@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:28:26	instance method CouplingUI.(file).Model.shouldNotifyObservers@@__swiftmacro_10CouplingUI5Model10ObservablefMm_.swift:28:26
+0.01ms	@ROOT@/Sources/CouplingUI/Model.swift:4:25	deinitializer CouplingUI.(file).Model.deinit@@ROOT@/Sources/CouplingUI/Model.swift:4:25
+0.01ms	@ROOT@/Sources/CouplingUI/Model.swift:4:25	initializer CouplingUI.(file).Model.init()@@ROOT@/Sources/CouplingUI/Model.swift:4:25

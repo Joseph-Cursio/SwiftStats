@@ -50,6 +50,22 @@ extension IndexOccurrenceFact {
         )
     }
 
+    /// The occurrence with its implicit role toggled (M7b,
+    /// `TypeEdgeMaskPBT`'s variants).
+    func togglingImplicit() -> Self {
+        IndexOccurrenceFact(
+            line: line,
+            column: column,
+            roles: roles ^ IndexSymbolKind.Role.implicit,
+            usr: usr,
+            name: name,
+            kind: kind,
+            subkind: subkind,
+            properties: properties,
+            relations: relations
+        )
+    }
+
     /// The occurrence with the role bits `removed` taken off.
     func removing(_ removed: UInt64) -> Self {
         IndexOccurrenceFact(

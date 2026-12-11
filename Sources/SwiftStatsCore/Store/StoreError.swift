@@ -4,9 +4,9 @@
 //
 //  Why the snapshot store couldn't do what was asked (PRD §9), or wouldn't:
 //  a scan may not replace coverage (M5), mutation results (M6) or T1
-//  results (M7) it can't carry, or can't read, and `scan --mutation
-//  --since` needs a stored snapshot whose mutation results it can merge
-//  with (M6).
+//  results (M7) it can't carry, or can't read, `scan --mutation --since`
+//  needs a stored snapshot whose mutation results it can merge with (M6),
+//  and coupling rows that don't read are damaged (M7b).
 //
 
 /// A snapshot store failure.
@@ -21,6 +21,12 @@ public enum StoreError: Error, CustomStringConvertible, Equatable {
     /// `collectedAt`, that the scan didn't collect and can't carry, for
     /// `reason` (M5); `snapshot` names the snapshot.
     case coverageNotKept(snapshot: String, collectedAt: String, reason: String)
+    /// Snapshot `snapshot`'s coupling rows (store v7: the 25 function
+    /// columns and the syntax tables) can't be read, for `reason`: an enum
+    /// column holds no known raw value, a JSON column doesn't read, a
+    /// group of columns is partly null, or the rows don't fit together
+    /// (M7b, design §7.2).
+    case damagedCoupling(snapshot: Int64, reason: String)
     /// The snapshot a scan would replace holds coverage too damaged to
     /// read, for `reason`, that the scan didn't collect (M5); `snapshot`
     /// names the snapshot.
@@ -84,6 +90,9 @@ public enum StoreError: Error, CustomStringConvertible, Equatable {
         case let .indexNotKept(snapshot, collectedAt, reason):
             "the snapshot of \(snapshot) holds index results from \(collectedAt) that this scan can't keep "
                 + "(\(reason)); run scan --index to collect them again, or --drop-index to replace them"
+
+        case let .damagedCoupling(snapshot, reason):
+            "the coupling rows of snapshot \(snapshot) are damaged (\(reason)); rescan its commit to rebuild them"
 
         case let .damagedIndex(snapshot, reason):
             "the snapshot of \(snapshot) holds index results too damaged to read (\(reason)); "

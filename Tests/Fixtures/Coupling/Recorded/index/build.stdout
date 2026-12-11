@@ -1,0 +1,763 @@
+Building for debugging...
+Planning build
+Compute target dependency graph
+Gather provisioning inputs
+Planning complete
+[Pre-planning 1 / 239]
+Discovering version info for clang
+Discovering version info for swiftc
+Discovering version info for libtool
+Discovering version info for ld
+[Planning deferred tasks]
+Create build description
+Create build directory $(DERIVED_DATA_DIR)/ModuleCache.noindex
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/ModuleCache.noindex
+
+Create build directory $(OBJROOT)
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Intermediates.noindex
+
+Create build directory $(DERIVED_DATA_DIR)/PCH
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/PCH
+
+Create build directory $(TARGET_BUILD_DIR)
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Products
+
+Create build directory $(DERIVED_DATA_DIR)/CompilationCache.noindex
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/CompilationCache.noindex
+
+Create build directory $(DERIVED_DATA_DIR)/SDKExplicitPrecompiledModules
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/SDKExplicitPrecompiledModules
+
+Create build directory $(TARGET_BUILD_DIR)/Debug
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Products/Debug
+
+Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+Create build directory $(OBJROOT)/ExplicitPrecompiledModules
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Intermediates.noindex/ExplicitPrecompiledModules
+
+Create build directory $(OBJROOT)/EagerLinkingTBDs/Debug
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug
+
+Create build directory $(TARGET_BUILD_DIR)/Debug/PackageFrameworks
+    cd @PARENT@
+    builtin-create-build-directory @BUILD@/out/Products/Debug/PackageFrameworks
+
+Write coupling-base.modulemap
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/coupling-base.modulemap
+
+Write coupling-base.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.SwiftFileList
+
+Write coupling-base_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_const_extract_protocols.json
+
+Write coupling-tool_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_const_extract_protocols.json
+
+Write coupling-tool-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool-OutputFileMap.json
+
+Write coupling-tool.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.LinkFileList
+
+Write coupling-tool.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.SwiftFileList
+
+Write Entitlements.plist
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources/Entitlements.plist
+
+Write coupling-base.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.LinkFileList
+
+Write coupling-base-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-OutputFileMap.json
+
+Write CouplingUI.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.LinkFileList
+
+Write CouplingUI.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.SwiftFileList
+
+Write CouplingUI_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_const_extract_protocols.json
+
+Write CouplingUI.modulemap
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/CouplingUI.modulemap
+
+Write CouplingUI-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-OutputFileMap.json
+
+Write CouplingExt_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_const_extract_protocols.json
+
+Write CouplingExt.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.LinkFileList
+
+Write CouplingExt.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.SwiftFileList
+
+Write CouplingExt.modulemap
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/CouplingExt.modulemap
+
+Write CouplingExt-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-OutputFileMap.json
+
+Copy coupling-base.modulemap
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/coupling-base.modulemap @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps
+
+Copy CouplingUI.modulemap
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/CouplingUI.modulemap @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps
+
+Write empty-CouplingCoreTests.plist
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/empty-CouplingCoreTests.plist
+
+Write CouplingCoreTests_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_const_extract_protocols.json
+
+Write CouplingCoreTests.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.SwiftFileList
+
+Write CouplingCoreTests.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.LinkFileList
+
+Write CouplingCoreTests-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-OutputFileMap.json
+
+Write Entitlements.plist
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/Entitlements.plist
+
+Copy CouplingExt.modulemap
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/CouplingExt.modulemap @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps
+
+Write CouplingCore_const_extract_protocols.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_const_extract_protocols.json
+
+Write CouplingCore.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-product-p.build/Objects-normal/arm64/CouplingCore.LinkFileList
+
+Write CouplingCore.SwiftFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.SwiftFileList
+
+Write CouplingCore.LinkFileList (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.LinkFileList
+
+Write CouplingCore-OutputFileMap.json (arm64)
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-OutputFileMap.json
+
+Create directory CouplingCoreTests.xctest
+    cd @ROOT@
+    /bin/mkdir -p @BUILD@/out/Products/Debug/CouplingCoreTests.xctest
+
+Write CouplingCore.modulemap
+    cd @ROOT@
+    write-file @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/CouplingCore.modulemap
+
+Create directory Contents
+    cd @ROOT@
+    /bin/mkdir -p @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents
+
+Create directory MacOS
+    cd @ROOT@
+    /bin/mkdir -p @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/MacOS
+
+Copy CouplingCore.modulemap
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/CouplingCore.modulemap @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps
+
+Build stat cache for @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk
+    cd @PARENT@
+    @TOOLCHAIN@/usr/bin/clang-stat-cache @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+
+[51 / 106]
+Planning Swift module coupling_base (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name coupling_base -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compiling Clang module _SwiftConcurrencyShims
+Compiling Clang module SwiftShims
+Compile
+    cd @PARENT@
+    
+
+Emitting module for coupling_base
+[57 / 112] coupling-base
+Discovering Swift tasks after 'Emitting module for coupling_base'
+Unblock downstream dependents of coupling-base (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name coupling_base -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Merge Objective-C generated interface headers
+    cd @ROOT@
+    builtin-swiftHeaderTool -arch arm64 @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-Swift.h -o @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps/coupling-base-Swift.h
+
+Copy coupling_base.swiftsourceinfo (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftsourceinfo @BUILD@/out/Products/Debug/coupling_base.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+Copy coupling_base.swiftmodule (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftmodule @BUILD@/out/Products/Debug/coupling_base.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy coupling_base.swiftdoc (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftdoc @BUILD@/out/Products/Debug/coupling_base.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy coupling_base.abi.json (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.abi.json @BUILD@/out/Products/Debug/coupling_base.swiftmodule/arm64-apple-macos.abi.json
+
+Compile Helpers.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Helpers.swift
+
+Compiling Helpers.swift
+[64 / 113] coupling-base
+Discovering Swift tasks after 'Compiling Helpers.swift'
+Compile BaseToken.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile BaseToken.swift
+
+Compiling BaseToken.swift
+Discovering Swift tasks after 'Compiling BaseToken.swift'
+Compile coupling-base (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name coupling_base -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Link coupling-base.o (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -r -isysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug -iframework @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_lto.o -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling-base_dependency_info.dat -fobjc-link-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-base-t.build/Objects-normal/arm64/coupling_base.swiftmodule -o @BUILD@/out/Products/Debug/coupling-base.o
+
+Planning Swift module CouplingCore (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCore -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+[66 / 113] CouplingCore
+Compiling Clang module _Builtin_stdarg
+Compiling Clang module ptrauth
+Compiling Clang module _Builtin_stdbool
+Compiling Clang module _Builtin_float
+Compiling Clang module ptrcheck
+Compiling Clang module _Builtin_stddef
+Compiling Clang module _AvailabilityInternal
+Compiling Clang module _DarwinFoundation1
+[74 / 154]
+Compiling Clang module _Builtin_limits
+Compiling Clang module _DarwinFoundation2
+Compiling Clang module sys_types
+[79 / 154]
+Compiling Clang module _Builtin_stdint
+Compiling Clang module string_h
+Compiling Clang module libDER
+Compiling Clang module _DarwinFoundation3
+Compiling Clang module _Builtin_inttypes
+[82 / 154]
+Compiling Clang module Darwin
+[83 / 154]
+Compiling Clang module libkern
+Compiling Clang module launch
+Compiling Clang module MachO
+Compiling Clang module ObjectiveC
+[87 / 154]
+Compiling Clang module os_object
+Compiling Clang module os_workgroup
+[89 / 154]
+Compiling Clang module Dispatch
+Compiling Clang module XPC
+[92 / 154]
+Compiling Clang module CoreFoundation
+Compiling Clang module CFNetwork
+Compiling Clang module Security
+[95 / 154]
+Compiling Clang module IOKit
+Compiling Clang module DiskArbitration
+Compiling Clang module CoreServices
+[97 / 154]
+Compiling Clang module Foundation
+[98 / 154]
+Compile Ledger.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Ledger.swift
+
+Compile Locals.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Locals.swift
+
+Compiling Ledger.swift, Locals.swift
+[107 / 154] CouplingCore
+Discovering Swift tasks after 'Compiling Ledger.swift, Locals.swift'
+Compile Resolution.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Resolution.swift
+
+Compiling Resolution.swift
+Discovering Swift tasks after 'Compiling Resolution.swift'
+Compile
+    cd @PARENT@
+    
+
+Emitting module for CouplingCore
+Discovering Swift tasks after 'Emitting module for CouplingCore'
+Unblock downstream dependents of CouplingCore (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCore -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compile Cycles.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Cycles.swift
+
+Compile Edges.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Edges.swift
+
+Compiling Cycles.swift, Edges.swift
+Discovering Swift tasks after 'Compiling Cycles.swift, Edges.swift'
+Merge Objective-C generated interface headers
+    cd @ROOT@
+    builtin-swiftHeaderTool -arch arm64 @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-Swift.h -o @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps/CouplingCore-Swift.h
+
+Copy CouplingCore.swiftdoc (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftdoc @BUILD@/out/Products/Debug/CouplingCore.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy CouplingCore.swiftmodule (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftmodule @BUILD@/out/Products/Debug/CouplingCore.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy CouplingCore.swiftsourceinfo (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftsourceinfo @BUILD@/out/Products/Debug/CouplingCore.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+Copy CouplingCore.abi.json (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.abi.json @BUILD@/out/Products/Debug/CouplingCore.swiftmodule/arm64-apple-macos.abi.json
+
+Compile Bom.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Bom.swift
+
+Compile Cohesion.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Cohesion.swift
+
+Compiling Bom.swift, Cohesion.swift
+Process product packaging
+    cd @ROOT@
+    
+    Entitlements:
+    
+    {
+    "com.apple.security.get-task-allow" = 1;
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/coupling-tool.xcent
+
+Discovering Swift tasks after 'Compiling Bom.swift, Cohesion.swift'
+Compile Parameters.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Parameters.swift
+
+Compile Receivers.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Receivers.swift
+
+Compiling Parameters.swift, Receivers.swift
+Process product packaging
+    cd @ROOT@
+    
+    Entitlements:
+    
+    {
+    "com.apple.security.get-task-allow" = 1;
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/CouplingCoreTests.xctest.xcent
+
+Discovering Swift tasks after 'Compiling Parameters.swift, Receivers.swift'
+Compile Subscripts.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Subscripts.swift
+
+Compiling Subscripts.swift
+Generate DER entitlements
+    cd @ROOT@
+    /usr/bin/derq query -f xml -i @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/coupling-tool.xcent -o @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/coupling-tool.xcent.der --raw
+
+Discovering Swift tasks after 'Compiling Subscripts.swift'
+Generate DER entitlements
+    cd @ROOT@
+    /usr/bin/derq query -f xml -i @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/CouplingCoreTests.xctest.xcent -o @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/CouplingCoreTests.xctest.xcent.der --raw
+
+Planning Swift module coupling_tool (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -module-name coupling_tool -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+[120 / 157] coupling-tool-product
+Planning Swift module CouplingExt (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingExt -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compile
+    cd @PARENT@
+    
+
+Emitting module for coupling_tool
+[126 / 164] CouplingExt
+Discovering Swift tasks after 'Emitting module for coupling_tool'
+Compile Ledger+Note.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Ledger+Note.swift
+
+Compiling Ledger+Note.swift
+Unblock downstream dependents of coupling-tool (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -module-name coupling_tool -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Discovering Swift tasks after 'Compiling Ledger+Note.swift'
+Compile
+    cd @PARENT@
+    
+
+Emitting module for CouplingExt
+Discovering Swift tasks after 'Emitting module for CouplingExt'
+Unblock downstream dependents of CouplingExt (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingExt -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Merge Objective-C generated interface headers
+    cd @ROOT@
+    builtin-swiftHeaderTool -arch arm64 @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-Swift.h -o @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps/CouplingExt-Swift.h
+
+Compile main.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile main.swift
+
+Compiling main.swift
+Discovering Swift tasks after 'Compiling main.swift'
+Copy CouplingExt.swiftdoc (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftdoc @BUILD@/out/Products/Debug/CouplingExt.swiftmodule/arm64-apple-macos.swiftdoc
+
+Compile Ledger+Audit.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Ledger+Audit.swift
+
+Compiling Ledger+Audit.swift
+Copy CouplingExt.swiftmodule (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftmodule @BUILD@/out/Products/Debug/CouplingExt.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy CouplingExt.abi.json (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.abi.json @BUILD@/out/Products/Debug/CouplingExt.swiftmodule/arm64-apple-macos.abi.json
+
+Discovering Swift tasks after 'Compiling Ledger+Audit.swift'
+Copy CouplingExt.swiftsourceinfo (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftsourceinfo @BUILD@/out/Products/Debug/CouplingExt.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+Compile coupling-tool (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -module-name coupling_tool -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compile Auditor.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Auditor.swift
+
+Compiling Auditor.swift
+[135 / 164] CouplingExt
+Discovering Swift tasks after 'Compiling Auditor.swift'
+Compile Ledger+Stock.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Ledger+Stock.swift
+
+Compiling Ledger+Stock.swift
+Discovering Swift tasks after 'Compiling Ledger+Stock.swift'
+Compile CouplingExt (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingExt -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Planning Swift module CouplingUI (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingUI -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compiling Clang module DeveloperToolsSupport
+[142 / 201]
+Compiling Clang module CoreTransferable
+Compiling Clang module ColorSync
+Compiling Clang module IOSurface
+Compiling Clang module CoreData
+Compiling Clang module _Builtin_stdatomic
+Compiling Clang module CUPS
+[149 / 201]
+Compiling Clang module CoreAudioTypes
+Compiling Clang module UniformTypeIdentifiers
+Compiling Clang module _Builtin_intrinsics
+Compiling Clang module os
+Compiling Clang module _Builtin_tgmath
+Compiling Clang module CoreGraphics
+[155 / 201]
+Compiling Clang module Symbols
+Compiling Clang module OpenGL
+Compiling Clang module CoreAudio
+Compiling Clang module OSLog
+Compiling Clang module DataDetection
+[159 / 201]
+Compiling Clang module Accessibility
+Compiling Clang module ImageIO
+Compiling Clang module CoreText
+Compiling Clang module Metal
+Compile Exports.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Exports.swift
+
+Compile Extensions.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Extensions.swift
+
+Compiling Exports.swift, Extensions.swift
+[161 / 201] CouplingCore
+Discovering Swift tasks after 'Compiling Exports.swift, Extensions.swift'
+Compile SharedState.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile SharedState.swift
+
+Compiling SharedState.swift
+Discovering Swift tasks after 'Compiling SharedState.swift'
+Compile CouplingCore (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCore -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Link CouplingCore.o (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -r -isysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug/PackageFrameworks -F@BUILD@/out/Products/Debug -iframework @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_lto.o -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore_dependency_info.dat -fobjc-link-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-t.build/Objects-normal/arm64/CouplingCore.swiftmodule -o @BUILD@/out/Products/Debug/CouplingCore.o
+
+Generate entry point for CouplingCoreTests
+    cd @ROOT@
+    builtin-generateTestEntryPoint --output @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/test_entry_point.swift
+
+Compiling Clang module CoreVideo
+Process empty-CouplingCoreTests.plist
+    cd @ROOT@
+    builtin-infoPlistUtility @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/empty-CouplingCoreTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -platform macosx -o @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/Info.plist
+
+Create static library libCouplingCore.a (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/libtool -static -arch_only arm64 -D -syslibroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -L@BUILD@/out/Products/Debug -L@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -filelist @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-product-p.build/Objects-normal/arm64/CouplingCore.LinkFileList -no_warning_for_no_symbols -dependency_info @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCore-product-p.build/Objects-normal/arm64/CouplingCore_libtool_dependency_info.dat -o @BUILD@/out/Products/Debug/libCouplingCore.a
+
+Compiling Clang module ApplicationServices
+Link CouplingExt.o (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -r -isysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug/PackageFrameworks -F@BUILD@/out/Products/Debug -iframework @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_lto.o -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt_dependency_info.dat -fobjc-link-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingExt-t.build/Objects-normal/arm64/CouplingExt.swiftmodule -o @BUILD@/out/Products/Debug/CouplingExt.o
+
+Compiling Clang module simd
+[172 / 202]
+Compiling Clang module CoreMedia
+Compiling Clang module QuartzCore
+Compiling Clang module CoreImage
+Compiling Clang module SwiftUICore
+Link coupling-tool (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/swiftc -Xlinker -reproducible -target arm64-apple-macos14.0 -emit-executable -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -Xlinker -no_warn_duplicate_libraries -L@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -L@BUILD@/out/Products/Debug -L@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug/PackageFrameworks -F@BUILD@/out/Products/Debug -Fsystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path -Xlinker -rpath -Xlinker @BUILD@/out/Products/Debug/PackageFrameworks -Xlinker -rpath -Xlinker /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.33Jup1/Metal.xctoolchain/usr/lib/swift-6.2/macosx -Xlinker -rpath -Xlinker @TOOLCHAIN@/usr/lib/swift-6.2/macosx -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_lto.o -Xclang-linker -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling-tool_dependency_info.dat -link-objc-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/Objects-normal/arm64/coupling_tool.swiftmodule -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -Xlinker -no_adhoc_codesign -o @BUILD@/out/Products/Debug/coupling-tool -no-stdlib-rpath
+
+[175 / 202] coupling-tool-product
+Sign coupling-tool
+    cd @ROOT@
+    
+    Signing Identity:     "-"
+    
+    /usr/bin/codesign --force --sign - --entitlements @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/coupling-tool-p.build/coupling-tool.xcent --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs @BUILD@/out/Products/Debug/coupling-tool
+
+Compiling Clang module Spatial
+Register execution policy exception for coupling-tool
+    cd @ROOT@
+    builtin-RegisterExecutionPolicyException @BUILD@/out/Products/Debug/coupling-tool
+
+Planning Swift module CouplingCoreTests (arm64)
+    cd @PARENT@
+    builtin-SwiftDriver -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCoreTests -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compiling Swift module Testing
+[178 / 206]
+Compile
+    cd @PARENT@
+    
+
+Emitting module for CouplingCoreTests
+[181 / 206] CouplingCoreTests-product
+Discovering Swift tasks after 'Emitting module for CouplingCoreTests'
+Unblock downstream dependents of CouplingCoreTests (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCoreTests -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Copy CouplingCoreTests.swiftmodule (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftmodule @BUILD@/out/Products/Debug/CouplingCoreTests.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy CouplingCoreTests.swiftsourceinfo (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftsourceinfo @BUILD@/out/Products/Debug/CouplingCoreTests.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+Copy CouplingCoreTests.swiftdoc (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftdoc @BUILD@/out/Products/Debug/CouplingCoreTests.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy CouplingCoreTests.abi.json (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.abi.json @BUILD@/out/Products/Debug/CouplingCoreTests.swiftmodule/arm64-apple-macos.abi.json
+
+Compile test_entry_point.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile test_entry_point.swift
+
+Compiling test_entry_point.swift
+Discovering Swift tasks after 'Compiling test_entry_point.swift'
+Compiling Clang module AppKit
+Compile CouplingCoreTests.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile CouplingCoreTests.swift
+
+Compiling CouplingCoreTests.swift
+Discovering Swift tasks after 'Compiling CouplingCoreTests.swift'
+Compile CouplingCoreTests (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingCoreTests -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compiling Clang module SwiftUI
+Compile Shelf.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Shelf.swift
+
+Compiling Shelf.swift
+[194 / 206] CouplingUI
+Discovering Swift tasks after 'Compiling Shelf.swift'
+Compile
+    cd @PARENT@
+    
+
+Emitting module for CouplingUI
+Discovering Swift tasks after 'Emitting module for CouplingUI'
+Unblock downstream dependents of CouplingUI (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation-Requirements -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingUI -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Compile Dashboard.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Dashboard.swift
+
+Compiling Dashboard.swift
+Merge Objective-C generated interface headers
+    cd @ROOT@
+    builtin-swiftHeaderTool -arch arm64 @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-Swift.h -o @BUILD@/out/Intermediates.noindex/GeneratedModuleMaps/CouplingUI-Swift.h
+
+Copy CouplingUI.abi.json (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.abi.json @BUILD@/out/Products/Debug/CouplingUI.swiftmodule/arm64-apple-macos.abi.json
+
+Copy CouplingUI.swiftmodule (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftmodule @BUILD@/out/Products/Debug/CouplingUI.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy CouplingUI.swiftdoc (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftdoc @BUILD@/out/Products/Debug/CouplingUI.swiftmodule/arm64-apple-macos.swiftdoc
+
+Discovering Swift tasks after 'Compiling Dashboard.swift'
+Copy CouplingUI.swiftsourceinfo (arm64)
+    cd @ROOT@
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftsourceinfo @BUILD@/out/Products/Debug/CouplingUI.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+Link CouplingCoreTests (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/swiftc -Xlinker -reproducible -target arm64-apple-macos14.0 -Xlinker -bundle -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -Xlinker -no_warn_duplicate_libraries -L@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -L@BUILD@/out/Products/Debug -L@DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug/PackageFrameworks -F@BUILD@/out/Products/Debug -Fsystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path -Xlinker -rpath -Xlinker @BUILD@/out/Products/Debug/PackageFrameworks -Xlinker -rpath -Xlinker @loader_path/../../.. -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @loader_path/../Frameworks -Xlinker -rpath -Xlinker /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.33Jup1/Metal.xctoolchain/usr/lib/swift-6.2/macosx -Xlinker -rpath -Xlinker @TOOLCHAIN@/usr/lib/swift-6.2/macosx -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_lto.o -Xclang-linker -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests_dependency_info.dat -link-objc-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/Objects-normal/arm64/CouplingCoreTests.swiftmodule -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -no_adhoc_codesign -o @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/MacOS/CouplingCoreTests -no-stdlib-rpath
+
+[200 / 206] CouplingCoreTests-product
+Copy Swift standard libraries into CouplingCoreTests.xctest
+    cd @ROOT@
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/MacOS/CouplingCoreTests --scan-folder @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/Frameworks --scan-folder @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/PlugIns --scan-folder @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/Library/SystemExtensions --scan-folder @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/Extensions --platform macosx --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.33Jup1/Metal.xctoolchain --toolchain @TOOLCHAIN@ --destination @BUILD@/out/Products/Debug/CouplingCoreTests.xctest/Contents/Frameworks --strip-bitcode --scan-executable @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool @TOOLCHAIN@/usr/bin/bitcode_strip --emit-dependency-info @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+
+Sign CouplingCoreTests.xctest
+    cd @ROOT@
+    
+    Signing Identity:     "-"
+    
+    /usr/bin/codesign --force --sign - --entitlements @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingCoreTests-p.build/CouplingCoreTests.xctest.xcent --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs @BUILD@/out/Products/Debug/CouplingCoreTests.xctest
+
+Register execution policy exception for CouplingCoreTests.xctest
+    cd @ROOT@
+    builtin-RegisterExecutionPolicyException @BUILD@/out/Products/Debug/CouplingCoreTests.xctest
+
+Touch CouplingCoreTests.xctest
+    cd @ROOT@
+    /usr/bin/touch -c @BUILD@/out/Products/Debug/CouplingCoreTests.xctest
+
+Compile Views.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Views.swift
+
+Compiling Views.swift
+[204 / 206] CouplingUI
+Discovering Swift tasks after 'Compiling Views.swift'
+Compile Model.swift
+    cd @PARENT@
+    builtin-SwiftPerFileCompile Model.swift
+
+Compiling Model.swift
+Discovering Swift tasks after 'Compiling Model.swift'
+Compile CouplingUI (arm64)
+    cd @PARENT@
+    builtin-Swift-Compilation -- @TOOLCHAIN@/usr/bin/swiftc -parse-as-library -module-name CouplingUI -Onone @@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.SwiftFileList -DSWIFT_PACKAGE -DDEBUG -DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE -DXcode -index-include-locals -Xfrontend -debug-time-function-bodies -Xfrontend -debug-time-expression-type-checking -Xfrontend -debug-diagnostic-names -plugin-path @TOOLCHAIN@/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -target arm64-apple-macos14.0 -g -module-cache-path @BUILD@/out/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path @BUILD@/out -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I @BUILD@/out/Products/Debug -Isystem @DEVELOPER@/Platforms/MacOSX.platform/Developer/usr/lib -F @BUILD@/out/Products/Debug/PackageFrameworks -F @BUILD@/out/Products/Debug -F @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc @BUILD@/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b5a7ff82d74745d5ef33555b35c4238456.sdkstatcache -output-file-map @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path @BUILD@/out/ModuleCache.noindex -sdk-module-cache-path @BUILD@/out/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file @BUILD@/out/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -package-name coupling -emit-const-values -const-gather-protocols-list @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_const_extract_protocols.json -Xcc -I@BUILD@/out/Products/Debug/include -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources-normal/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources/arm64 -Xcc -I@BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI-Swift.h -working-directory @PARENT@ -experimental-emit-module-separately -disable-cmo
+
+Link CouplingUI.o (arm64)
+    cd @ROOT@
+    @TOOLCHAIN@/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -r -isysroot @DEVELOPER@/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -F@BUILD@/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F@BUILD@/out/Products/Debug/PackageFrameworks -F@BUILD@/out/Products/Debug -iframework @DEVELOPER@/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.LinkFileList -nostdlib -Xlinker -object_path_lto -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_lto.o -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI_dependency_info.dat -fobjc-link-runtime -L@TOOLCHAIN@/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker @BUILD@/out/Intermediates.noindex/CouplingFixture.build/Debug/CouplingUI-t.build/Objects-normal/arm64/CouplingUI.swiftmodule -o @BUILD@/out/Products/Debug/CouplingUI.o
+
+Prune stale explicit modules at @BUILD@/out/Intermediates.noindex/SwiftExplicitPrecompiledModules
+Prune stale explicit modules at @BUILD@/out/Intermediates.noindex/ExplicitPrecompiledModules
+Prune stale explicit modules at @BUILD@/out/SDKExplicitPrecompiledModules
+Build complete! (7.27 sec)

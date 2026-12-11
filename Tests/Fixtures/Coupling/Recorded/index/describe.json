@@ -1,0 +1,157 @@
+{
+  "dependencies" : [
+
+  ],
+  "manifest_display_name" : "CouplingFixture",
+  "name" : "CouplingFixture",
+  "path" : "@ROOT@",
+  "platforms" : [
+    {
+      "name" : "macos",
+      "version" : "14.0"
+    }
+  ],
+  "products" : [
+    {
+      "name" : "CouplingCore",
+      "targets" : [
+        "CouplingCore"
+      ],
+      "type" : {
+        "library" : [
+          "automatic"
+        ]
+      }
+    },
+    {
+      "name" : "coupling-tool",
+      "targets" : [
+        "coupling-tool"
+      ],
+      "type" : {
+        "executable" : null
+      }
+    }
+  ],
+  "targets" : [
+    {
+      "c99name" : "coupling_tool",
+      "module_type" : "SwiftTarget",
+      "name" : "coupling-tool",
+      "path" : "Sources/coupling-tool",
+      "product_memberships" : [
+        "coupling-tool"
+      ],
+      "sources" : [
+        "main.swift"
+      ],
+      "target_dependencies" : [
+        "CouplingCore"
+      ],
+      "type" : "executable"
+    },
+    {
+      "c99name" : "coupling_base",
+      "module_type" : "SwiftTarget",
+      "name" : "coupling-base",
+      "path" : "Sources/coupling-base",
+      "product_memberships" : [
+        "CouplingCore",
+        "coupling-tool"
+      ],
+      "sources" : [
+        "BaseToken.swift",
+        "Helpers.swift"
+      ],
+      "type" : "library"
+    },
+    {
+      "c99name" : "CouplingUI",
+      "module_type" : "SwiftTarget",
+      "name" : "CouplingUI",
+      "path" : "Sources/CouplingUI",
+      "sources" : [
+        "Dashboard.swift",
+        "Model.swift",
+        "Shelf.swift",
+        "Views.swift"
+      ],
+      "target_dependencies" : [
+        "CouplingCore"
+      ],
+      "type" : "library"
+    },
+    {
+      "c99name" : "CouplingPlugin",
+      "module_type" : "PluginTarget",
+      "name" : "CouplingPlugin",
+      "path" : "Plugins/CouplingPlugin",
+      "plugin_capability" : {
+        "type" : "buildTool"
+      },
+      "sources" : [
+        "CouplingPlugin.swift"
+      ],
+      "type" : "plugin"
+    },
+    {
+      "c99name" : "CouplingExt",
+      "module_type" : "SwiftTarget",
+      "name" : "CouplingExt",
+      "path" : "Sources/CouplingExt",
+      "sources" : [
+        "Auditor.swift",
+        "Ledger+Audit.swift",
+        "Ledger+Note.swift",
+        "Ledger+Stock.swift"
+      ],
+      "target_dependencies" : [
+        "CouplingCore"
+      ],
+      "type" : "library"
+    },
+    {
+      "c99name" : "CouplingCoreTests",
+      "module_type" : "SwiftTarget",
+      "name" : "CouplingCoreTests",
+      "path" : "Tests/CouplingCoreTests",
+      "sources" : [
+        "CouplingCoreTests.swift"
+      ],
+      "target_dependencies" : [
+        "CouplingCore"
+      ],
+      "type" : "test"
+    },
+    {
+      "c99name" : "CouplingCore",
+      "module_type" : "SwiftTarget",
+      "name" : "CouplingCore",
+      "path" : "Sources/CouplingCore",
+      "product_memberships" : [
+        "CouplingCore",
+        "coupling-tool"
+      ],
+      "sources" : [
+        "Bom.swift",
+        "Cohesion.swift",
+        "Cycles.swift",
+        "Edges.swift",
+        "Exports.swift",
+        "Extensions.swift",
+        "Ledger.swift",
+        "Locals.swift",
+        "Parameters.swift",
+        "Receivers.swift",
+        "Resolution.swift",
+        "SharedState.swift",
+        "Subscripts.swift"
+      ],
+      "target_dependencies" : [
+        "coupling-base"
+      ],
+      "type" : "library"
+    }
+  ],
+  "tools_version" : "6.0"
+}

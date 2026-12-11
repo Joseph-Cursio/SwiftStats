@@ -99,7 +99,8 @@ struct MarkdownCodeSpanSitesTests {
             types: index.types,
             familyReferences: index.familyReferences,
             familyTypeReferences: index.familyTypeReferences,
-            files: index.files
+            files: index.files,
+            edgeLists: index.edgeLists
         )
     }
 
@@ -258,11 +259,11 @@ struct MarkdownCodeSpanSitesTests {
     func diff() throws {
         let side = #"{"package": "Lib", "commit": "c1", "isDirty": false, "date": "2026-12-04T00:00:00Z"}"#
         let json = """
-            {"schemaVersion": 4, "older": \(side), "newer": \(side), "collectors": [],
+            {"schemaVersion": 5, "older": \(side), "newer": \(side), "collectors": [],
              "families": [{"key": "Lib::func f() -> Int", "statuses": ["usr-changed"], "newFile": "Sources/Lib/F.swift",
                            "matchedBy": "key", "records": [], "changedRecords": [],
                            "usrChanges": [{"key": "Lib::func f() -> Int", "before": "s:a`b", "after": "s:a``c"}]}],
-             "functions": [], "rollups": [], "bundles": {"added": ["New`Tests"], "removed": ["OldTests"]},
+             "functions": [], "types": [], "rollups": [], "bundles": {"added": ["New`Tests"], "removed": ["OldTests"]},
              "warnings": []}
             """
         let diff = try JSONDecoder().decode(SnapshotDiffReport.self, from: Data(json.utf8))

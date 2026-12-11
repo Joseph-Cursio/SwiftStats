@@ -93,13 +93,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 261,
-            "a record ending right above the blank lines": 225,
-            "a record left in place": 490,
-            "a record moved down": 575,
-            "a record stretched": 260,
-            "a top-level statement moved down": 256,
-            "blank lines above a marked line 1": 280,
+            "a file with top-level statements": 257,
+            "a record ending right above the blank lines": 234,
+            "a record left in place": 482,
+            "a record moved down": 596,
+            "a record stretched": 223,
+            "a top-level statement moved down": 248,
+            "blank lines above a marked line 1": 282,
             "blank lines kept": 1_000
         ])
     }
@@ -138,7 +138,7 @@ struct StructuralGenTests {
         #expect(picked == stated && picked.isEmpty == false)
     }
 
-    /// No case removes a comma and only nine come before `>`: the fixtures
+    /// No case removes a comma and only eleven come before `>`: the fixtures
     /// end few lists in a comma and close few generic clauses, so P4.4's
     /// examples carry those classes.
     @Test("a thousand comma cases reach each class of P4.4 an exact number of times")
@@ -156,13 +156,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a comma a record's range holds": 846,
-            "a comma in a body": 455,
-            "a comma in a declaration": 545,
+            "a comma a record's range holds": 821,
+            "a comma in a body": 427,
+            "a comma in a declaration": 573,
             "a trailing comma added": 1_000,
-            "before )": 902,
-            "before >": 9,
-            "before ]": 89
+            "before )": 895,
+            "before >": 11,
+            "before ]": 94
         ])
     }
 }

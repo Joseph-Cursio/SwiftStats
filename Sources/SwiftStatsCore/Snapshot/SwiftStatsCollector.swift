@@ -15,11 +15,17 @@ public enum SwiftStatsCollector {
     public static let name = "swiftstats"
 
     /// The effective `excluded` and `generated` globs, each list sorted in
-    /// NFC by its bytes, and whether SwiftLint-compatible complexity skips
-    /// `case` statements, since each changes what SwiftStats measures.
+    /// NFC by its bytes, whether SwiftLint-compatible complexity skips
+    /// `case` statements, and the SDK version of the platform table
+    /// coupling used, since each changes what SwiftStats measures. The
+    /// table is read at run time, beside the binary, so the build identity
+    /// doesn't cover it (M7b, design §4): a scan that found it and one
+    /// that didn't have different options. Metrics with no table, as a
+    /// report stored before M7b reads, list none.
     static func options(configuration: SwiftStatsConfiguration, metrics: MetricsInfo) -> [String] {
         configuration.excluded.sorted(by: NFC.precedes).map { "excluded: \($0)" }
             + configuration.generated.sorted(by: NFC.precedes).map { "generated: \($0)" }
             + ["swiftlint ignores case statements: \(metrics.swiftLintIgnoresCaseStatements)"]
+            + (metrics.platformTable.map { ["coupling platform table: \($0)"] } ?? [])
     }
 }

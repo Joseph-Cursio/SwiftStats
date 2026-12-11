@@ -1,0 +1,232 @@
+//
+//  SyntaxModuleRendering.swift
+//  SwiftStatsCoreTests
+//
+//  Renders a `SyntaxModuleDraft` (M7b, design §9.4): each kept reference,
+//  local type, group and twin is placed as a member, an inheritance clause entry
+//  or a file-scope block, as `SyntaxModuleDraft.Form` says for the
+//  source's kind (an enum takes a stored reference as a case payload, a
+//  protocol takes requirements, and its bodies and typealiases go to file
+//  scope); then each file's text is assembled. Indentation is four spaces
+//  a level.
+//
+
+/// The placed members and blocks of one draft, and its files' texts.
+struct SyntaxModuleRendering {
+    /// One level of indentation.
+    static let indent = "    "
+
+    /// The draft.
+    let draft: SyntaxModuleDraft
+    /// Its held slots.
+    let held: [Int: SyntaxModuleDraft.Resolved]
+    /// Each slot's members, by place, in placing order.
+    private(set) var members: [Int: [String]] = [:]
+    /// Each slot's inheritance clause entries, by place.
+    private(set) var inherited: [Int: [String]] = [:]
+    /// Each file's file-scope blocks, by target, then file.
+    private(set) var blocks: [Int: [Int: [String]]] = [:]
+    /// The other targets each target names, by target.
+    private(set) var named: [Int: Set<Int>] = [:]
+
+    /// A rendering of `draft`, nothing placed yet.
+    init(_ draft: SyntaxModuleDraft) {
+        self.draft = draft
+        held = draft.resolved
+    }
+
+    /// `text`'s lines, each prefixed by `levels` indentations.
+    static func indented(_ text: String, levels: Int) -> [String] {
+        let pad = String(repeating: indent, count: levels)
+        return text.split(separator: "\n", omittingEmptySubsequences: false).map { pad + $0 }
+    }
+
+    /// A twin's kind: `drawn`, or the next kind when that is `type`'s own,
+    /// so the merged type's kind always follows the walk's order.
+    static func twinKind(
+        _ drawn: SyntaxModuleDraft.Kind,
+        of type: SyntaxModuleDraft.Resolved
+    ) -> SyntaxModuleDraft.Kind {
+        let kinds = SyntaxModuleDraft.Kind.allCases
+        guard drawn == type.kind, let place = kinds.firstIndex(of: drawn) else {
+            return drawn
+        }
+        return kinds[(place + 1) % kinds.count]
+    }
+
+    /// A twin's file: one of its target's `files` other than `type`'s
+    /// when there are two or more, picked by `drawn`, so a walk that
+    /// follows the input's file order shows.
+    static func twinFile(_ drawn: Int, of type: SyntaxModuleDraft.Resolved, files: Int) -> Int {
+        files > 1 ? (type.file + 1 + drawn % (files - 1)) % files : 0
+    }
+
+    /// Places every kept reference, local type and group.
+    mutating func place() {
+        for (index, reference) in draft.keptReferences {
+            guard let source = held[reference.source], let target = held[reference.target] else {
+                continue
+            }
+            name(target.target, from: source.target)
+            place(reference.form, index: index, from: source, naming: target.path)
+        }
+        for (index, local) in draft.locals.enumerated() {
+            placeLocal(local, index: index)
+        }
+        for (index, group) in draft.groups.enumerated() where group.module < draft.targetCount {
+            let target = held[group.target]
+            if let target {
+                name(target.target, from: group.module)
+            }
+            let extended = SyntaxModuleDraft.groupTypes[group.extended % SyntaxModuleDraft.groupTypes.count]
+            let member = "func group\(index)(_ value: \(target?.path ?? "Int")) {}"
+            let block = "extension \(extended) {\n\(Self.indent)\(member)\n}"
+            add(block, target: group.module, file: group.file % draft.fileCounts[group.module])
+        }
+        for twin in draft.twins {
+            guard let type = held[twin.place], type.parent == nil, type.fileScoped == false else {
+                continue
+            }
+            let kind = Self.twinKind(twin.kind, of: type)
+            let file = Self.twinFile(twin.file, of: type, files: draft.fileCounts[type.target])
+            add("#if TWIN\n\(kind.rawValue) \(type.name) {\n}\n#endif", target: type.target, file: file)
+        }
+    }
+
+    /// Notes that target `source` names target `target`.
+    private mutating func name(_ target: Int, from source: Int) {
+        if target != source {
+            named[source, default: []].insert(target)
+        }
+    }
+
+    /// Adds `block` at file scope of `file` of `target`.
+    private mutating func add(_ block: String, target: Int, file: Int) {
+        blocks[target, default: [:]][file, default: []].append(block)
+    }
+
+    /// Places the reference numbered `index`, of `form`, from `source` to
+    /// the type at `path`.
+    private mutating func place(
+        _ form: SyntaxModuleDraft.Form,
+        index: Int,
+        from source: SyntaxModuleDraft.Resolved,
+        naming path: String
+    ) {
+        let isProtocol = source.kind == .protocolType
+        let pad = Self.indent
+        switch form {
+        case .stored:
+            members[source.place, default: []].append(stored("ref\(index)", path, in: source.kind))
+
+        case .signature:
+            members[source.place, default: []].append("func sig\(index)(_ value: \(path))" + (isProtocol ? "" : " {}"))
+
+        case .body:
+            let body = "func body\(index)() {\n\(pad)let local: \(path)? = nil\n\(pad)_ = local\n}"
+            if isProtocol {
+                let lines = Self.indented(body, levels: 1).joined(separator: "\n")
+                add("extension \(source.path) {\n\(lines)\n}", target: source.target, file: source.file)
+            } else {
+                members[source.place, default: []].append(body)
+            }
+
+        case .alias:
+            let alias = "typealias Alias\(index) = \(path)"
+            if isProtocol {
+                add(alias, target: source.target, file: source.file)
+            } else {
+                members[source.place, default: []].append(alias)
+            }
+            members[source.place, default: []].append(stored("via\(index)", "Alias\(index)", in: source.kind))
+
+        case .inherit:
+            inherited[source.place, default: []].append(path)
+
+        case .conformance:
+            add("extension \(source.path): \(path) {}", target: source.target, file: source.file)
+
+        case .extensionMember:
+            let block = "extension \(source.path) {\n\(pad)var ext\(index): \(path)? { nil }\n}"
+            add(block, target: source.target, file: index % draft.fileCounts[source.target])
+        }
+    }
+
+    /// A member named `member` of type `type` in a type of `kind`: a case
+    /// payload in an enum, a requirement in a protocol, else a stored
+    /// property.
+    private func stored(_ member: String, _ type: String, in kind: SyntaxModuleDraft.Kind) -> String {
+        switch kind {
+        case .enumType:
+            "case \(member)(\(type))"
+        case .protocolType:
+            "var \(member): \(type) { get }"
+        case .actorType, .classType, .structType:
+            "let \(member): \(type)"
+        }
+    }
+
+    /// Places the local type numbered `index`: in a function of its host,
+    /// or in a free function of its host's target's first file.
+    private mutating func placeLocal(_ local: SyntaxModuleDraft.Local, index: Int) {
+        let target = held[local.target]
+        let pad = Self.indent
+        let function = "func local\(index)() {\n\(pad)struct Local\(local.name) {\n\(pad)\(pad)let ref: "
+            + "\(target?.path ?? "Int")\n\(pad)}\n}"
+        if let host = held[local.host], host.kind != .protocolType {
+            target.map { name($0.target, from: host.target) }
+            members[host.place, default: []].append(function)
+        } else {
+            let module = SyntaxModuleDraft.target(of: local.host) < draft.targetCount
+                ? SyntaxModuleDraft.target(of: local.host) : 0
+            target.map { name($0.target, from: module) }
+            add(function, target: module, file: 0)
+        }
+    }
+
+    /// The declaration of the slot at `place`, `levels` deep, with its
+    /// members and the nested slots declared inside it.
+    func declaration(_ place: Int, levels: Int) -> [String] {
+        guard let type = held[place] else {
+            return []
+        }
+        let pad = String(repeating: Self.indent, count: levels)
+        let access = type.fileScoped ? "private " : ""
+        let clause = inherited[place].map { ": " + $0.joined(separator: ", ") } ?? ""
+        var lines = ["\(pad)\(access)\(type.kind.rawValue) \(type.name)\(clause) {"]
+        for member in members[place] ?? [] {
+            lines += Self.indented(member, levels: levels + 1)
+        }
+        let children = held.values.filter { $0.parent == place && $0.inExtension == false }.map(\.place).sorted()
+        for child in children {
+            lines += declaration(child, levels: levels + 1)
+        }
+        lines.append(pad + "}")
+        return lines
+    }
+
+    /// The text of file `file` of target `target`.
+    func text(target: Int, file: Int) -> String {
+        var lines = (named[target] ?? []).sorted().map { "import \(SyntaxModuleDraft.c99Names[$0])" }
+        switch draft.imports[target * SyntaxModuleDraft.fileNames.count + file] {
+        case .conditional:
+            lines += ["#if canImport(Darwin)", "import Darwin", "#endif"]
+        case .foundation:
+            lines.append("import Foundation")
+        case .bare:
+            break
+        }
+        let types = held.values.filter { $0.target == target && $0.file == file }.sorted { $0.place < $1.place }
+        for type in types where type.parent == nil {
+            lines += [""] + declaration(type.place, levels: 0)
+        }
+        for type in types where type.inExtension {
+            let parent = type.parent.flatMap { held[$0]?.path } ?? ""
+            lines += ["", "extension \(parent) {"] + declaration(type.place, levels: 1) + ["}"]
+        }
+        for block in blocks[target]?[file] ?? [] {
+            lines += ["", block]
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}

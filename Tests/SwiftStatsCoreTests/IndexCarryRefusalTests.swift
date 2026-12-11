@@ -48,8 +48,8 @@ struct IndexCarryRefusalTests {
 
         #expect(refusal(outside) == "no git commit to compare against")
         #expect(refusal(dirty) == "the uncommitted changes differ")
-        #expect(refusal(allRules) == "`build` was collected under another `warnings:` rule")
-        #expect(refusal(readerRules) == "`index` was collected under another `units:` rule")
+        #expect(refusal(allRules) == "`build` was collected without an `warnings:` rule (before M7b)")
+        #expect(refusal(readerRules) == "`index` was collected without an `units:` rule (before M7b)")
         #expect(refusal(periphery) == "`periphery` was collected under another `classes:` rule")
         #expect(refusal(held) == "`\(open.key)` spans other lines or columns now")
         let records = plain.report.records

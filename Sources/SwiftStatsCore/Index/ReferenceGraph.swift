@@ -16,7 +16,10 @@
 //  fan-in (a test container, or the container's owning type, else the
 //  container itself, the type's own members left out), a type reference
 //  from a production family, and an edge from the container's owning
-//  production type, unless the two are nested.
+//  production type, unless the two are nested. Each non-test fan-in
+//  referrer of a production type also gathers its `typeEdge` row's
+//  evidence (M7b, design §5.1), its type mentions' sites classed from the
+//  scan's parsed files.
 //
 
 /// The references of a snapshot, counted per record, family and type.
@@ -37,6 +40,9 @@ struct ReferenceGraph {
         let testModules: Set<String>
         /// Each read unit's main file's target, by path.
         let targetOfFile: [String: String]
+        /// The scan's parsed files, by path, which type mentions' sites
+        /// are classed from; a mention in a file not given has no token.
+        var parsed: [String: ParsedFile] = [:]
     }
 
     /// Distinct containers counting for a record or a type, by the
@@ -88,6 +94,10 @@ struct ReferenceGraph {
     let typeReferrers: [String: Referrers<TypeReferrer>]
     /// The edges between production types, by the referring type's USR.
     let typeEdges: [String: Set<String>]
+    /// The evidence of each non-test referrer of a production type.
+    let typeEdgeEvidence: [TypeEdgeEvidence.Pair: TypeEdgeEvidence]
+    /// How many explicit type mentions had no token at their position.
+    let siteNotFound: Int
 
     /// The counts `input` gives.
     init(_ input: Input) {
@@ -101,6 +111,8 @@ struct ReferenceGraph {
         familyTypeReferences = counting.familyTypeReferences
         typeReferrers = counting.typeReferrers
         typeEdges = counting.typeEdges
+        typeEdgeEvidence = counting.typeEdgeEvidence
+        siteNotFound = counting.siteNotFound
         witness = counting.resolver.witnesses()
     }
 }

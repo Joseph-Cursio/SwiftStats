@@ -55,9 +55,9 @@ struct FunctionIdentityPBT {
     /// 25 under its 1 s cap; the user's decision of 2026-11-30 lets a
     /// property that parses files take up to 5 s serially, and at 100
     /// every class these properties require meets design D14, the rarest
-    /// P4.1's edit inside an `#if` condition or extension header (207 of
-    /// `IdentityGenTests`'s 1,000 cases: `(1 - 0.207)^100`, about
-    /// 8 * 10^-11), where 25 runs left seven of them unrequired.
+    /// P4.1's edit inside an `#if` condition or extension header (232 of
+    /// `IdentityGenTests`'s 1,000 cases: `(1 - 0.232)^100`, about
+    /// 3 * 10^-12), where 25 runs left seven of them unrequired.
     /// Two decodes and collects, plus one to three reparses for the edits'
     /// filter or the literal's sites and check, cost 6 to 10 ms a run
     /// (measured at step 18); P4.10 collects up to sixteen files twice,
@@ -69,26 +69,26 @@ struct FunctionIdentityPBT {
     /// run 1.69 s (P4.9), up from 0.16 to 0.50 s at 25.
     static let corpusRuns = 100
     /// What P4.1's tally counts when the reparse kept an edit of a file
-    /// that has records, the antecedent P4.1 needs: it fires in 902 of
-    /// `IdentityGenTests`'s 1,000 cases (design D14: `(1 - 0.902)^100`,
-    /// about 10^-101, is the chance a run of 100 misses it). P4.1 also
+    /// that has records, the antecedent P4.1 needs: it fires in 842 of
+    /// `IdentityGenTests`'s 1,000 cases (design D14: `(1 - 0.842)^100`,
+    /// about 7 * 10^-81, is the chance a run of 100 misses it). P4.1 also
     /// needs an edit kept inside a key part (`TriviaEditGen.keptInKey`),
-    /// for its key clause: 466 of the 1,000 (`(1 - 0.466)^100`, about
-    /// 6 * 10^-28), and one inside an `#if` condition or extension header
+    /// for its key clause: 469 of the 1,000 (`(1 - 0.469)^100`, about
+    /// 3 * 10^-28), and one inside an `#if` condition or extension header
     /// (`TriviaEditGen.keptInHeader`), for the key parts a header writes:
-    /// 207 of the 1,000 (`(1 - 0.207)^100`, about 8 * 10^-11; 25 runs
+    /// 232 of the 1,000 (`(1 - 0.232)^100`, about 3 * 10^-12; 25 runs
     /// left it unrequired, and `keyPartsKeepIdentity` still pins it).
     static let keptWithRecords = "an edit kept in a file with records"
     /// What P4.1's tally counts when a kept edit changes the byte right
     /// after a record's range ends (a CR LF line end, a line comment, or
     /// trivia before the next token there), read from the edits and the
     /// original file's records: only then can the range clause see a range
-    /// that ends a byte late, so P4.1 requires it. It fires in 350 of
+    /// that ends a byte late, so P4.1 requires it. It fires in 314 of
     /// `IdentityGenTests`'s 1,000 cases (363 of 1,000 from another seed,
     /// each agreeing with the bytes read after collecting, checked once in
-    /// the hardening PR): design D14: `(1 - 0.35)^100`, about 2 * 10^-19,
+    /// the hardening PR): design D14: `(1 - 0.314)^100`, about 4 * 10^-17,
     /// is the chance a run of 100 misses it (25 runs left it unrequired, at
-    /// about 2 * 10^-5); the meta-test's ranges ending a byte late carry
+    /// about 8 * 10^-5); the meta-test's ranges ending a byte late carry
     /// it too.
     static let keptBesideEnd = "an edit kept beside a range's end"
     /// The base runs the soak's walks cover, the files they visit at the

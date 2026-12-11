@@ -1,25 +1,17 @@
-import Foundation
-import SwiftParser
 @testable import SwiftStatsCore
 import Testing
 
-/// Joining SwiftCodeMetrics' scores onto records (PRD §7.3).
+/// Joining SwiftCodeMetrics' scores onto records (PRD §7.3), through the
+/// syntax walk and its join (M7b step 2b).
 @Suite("Complexity scorer")
 struct ComplexityScorerTests {
     /// Records and scores for `source`, as one production file.
     private static func score(_ source: String) -> (records: [FunctionRecord], warnings: [ScanWarning]) {
-        let file = ParsedFile(
-            path: "Sources/Lib/File.swift",
-            source: source,
-            tree: Parser.parse(source: source),
-            hasByteOrderMark: false,
-            sha256: ContentHash.sha256(Data(source.utf8))
-        )
-        return ComplexityScorer.score(
-            CollectorHarness.collect(source),
-            files: [(module: "Lib", file: file)],
-            ignoresCaseStatements: false
-        )
+        let inputs = SyntaxWalkHarness.single(source)
+        let syntax = inputs.walk(.parallel, table: .located)
+        let files = inputs.parsedByTarget[0].map { (module: "Lib", file: $0) }
+        let joined = SyntaxRecordJoin.join(CollectorHarness.collect(source), syntax: syntax, files: files)
+        return (joined.records, joined.warnings + syntax.warnings)
     }
 
     @Test("records get their scores; a subscript with accessors is scored through them")

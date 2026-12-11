@@ -1,0 +1,212 @@
+//
+//  SyntaxModuleDraft.swift
+//  SwiftStatsCoreTests
+//
+//  The decisions behind one small drafted package (M7b, design §9.4,
+//  `SyntaxModuleGen`): up to three library targets (`Alpha`, `Beta` and
+//  the dashed `gamma-kit`, C99 `gamma_kit`), each of one to three files,
+//  over a fixed pool of five type slots per target. A slot is a struct,
+//  class, enum, protocol or actor, top level or nested in an earlier slot
+//  of its target (textually, or through an extension of its parent, in
+//  its own file), top-level ones sometimes `private`. References run from
+//  one slot to another in one of seven forms (a stored property or case
+//  payload, a signature, a body, a typealias, an inheritance clause, a
+//  conformance through an extension, a member of an extension), local
+//  types sit in a function of a slot (or a free function), extension
+//  groups extend `Array` or `String`, and each file may import
+//  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
+//  slot may be declared again under `#if TWIN`. Decisions that
+//  name a slot the package doesn't hold are dropped by the interpreter
+//  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft
+//  stays a valid package. The text never has to compile: SwiftStats and
+//  SwiftCodeMetrics read syntax only.
+//
+
+import Testing
+
+/// One drafted package of a few targets, files and types.
+struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
+    /// A slot's declaration kind.
+    enum Kind: String, CaseIterable, Sendable {
+        /// An `actor`.
+        case actorType = "actor"
+        /// A `class`.
+        case classType = "class"
+        /// An `enum`.
+        case enumType = "enum"
+        /// A `protocol`.
+        case protocolType = "protocol"
+        /// A `struct`.
+        case structType = "struct"
+    }
+
+    /// How a reference names its target.
+    enum Form: String, CaseIterable, Sendable {
+        /// A member typed through a typealias the source declares (a
+        /// protocol's typealias at file scope).
+        case alias
+        /// A local variable's type in a member's body (a protocol's in an
+        /// extension).
+        case body
+        /// A conformance added by an extension in the source's file.
+        case conformance
+        /// A computed property of an extension in some file of the target.
+        case extensionMember
+        /// The source's inheritance clause.
+        case inherit
+        /// A function parameter's type.
+        case signature
+        /// A stored property's type, an enum case's payload, or a
+        /// protocol's property requirement.
+        case stored
+    }
+
+    /// What a file imports beside the targets it names.
+    enum Imports: String, CaseIterable, Sendable {
+        /// `Darwin` under `#if canImport(Darwin)`.
+        case conditional
+        /// `Foundation`.
+        case foundation
+        /// Nothing more.
+        case bare
+    }
+
+    /// One type slot's decisions.
+    struct Slot: Sendable {
+        /// Whether the package declares it.
+        let present: Bool
+        /// Its kind.
+        let kind: Kind
+        /// The file it is declared in when top level or in an extension.
+        let file: Int
+        /// Its parent, a slot of its target: honoured when earlier, held
+        /// and no protocol.
+        let parent: Int
+        /// Whether a nested slot is declared in an extension of its parent.
+        let inExtension: Bool
+        /// Whether a top-level slot is `private`.
+        let fileScoped: Bool
+    }
+
+    /// One reference between two slots, by their places in the pool.
+    struct Reference: Sendable {
+        /// The slot that names.
+        let source: Int
+        /// The slot it names.
+        let target: Int
+        /// How it names it.
+        let form: Form
+    }
+
+    /// One local type: `Local<name>` in a function of `host`.
+    struct Local: Sendable {
+        /// The slot whose function holds it; a free function when the slot
+        /// isn't held or is a protocol.
+        let host: Int
+        /// Its name's number.
+        let name: Int
+        /// The slot its stored property names.
+        let target: Int
+    }
+
+    /// One extension of a platform type: an extension group.
+    struct Group: Sendable {
+        /// The target declaring it.
+        let module: Int
+        /// The extended type, an index into `groupTypes`.
+        let extended: Int
+        /// The file holding it.
+        let file: Int
+        /// The slot its member's parameter names.
+        let target: Int
+    }
+
+    /// A second declaration of a top-level slot, under `#if TWIN`, in
+    /// another file of its target when it has two or more, and of another
+    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`):
+    /// SwiftCodeMetrics merges the two as variants of one type whose kind
+    /// is its first declaration's in walk order.
+    struct Twin: Sendable {
+        /// The slot declared again.
+        let place: Int
+        /// The file holding the second declaration.
+        let file: Int
+        /// Its kind.
+        let kind: Kind
+    }
+
+    /// The targets' names, the third dashed so its C99 name differs.
+    static let targetNames = ["Alpha", "Beta", "gamma-kit"]
+    /// Each target's type name prefix.
+    static let prefixes = ["A", "B", "G"]
+    /// Type slots per target. Assumed: five give nesting three deep,
+    /// cycles of three and slots left out, in a module small enough to
+    /// measure in a few milliseconds.
+    static let slotsPerTarget = 5
+    /// Each target's file names, in no sorted order, so the walk's own
+    /// order shows.
+    static let fileNames = ["Main.swift", "extra.swift", "Zed.swift"]
+    /// The platform types an extension group extends.
+    static let groupTypes = ["Array", "String"]
+
+    /// How many targets the package has.
+    let targetCount: Int
+    /// Each target's file count.
+    let fileCounts: [Int]
+    /// Every slot, target by target.
+    let slots: [Slot]
+    /// The references.
+    let references: [Reference]
+    /// The local types.
+    let locals: [Local]
+    /// The extension groups' extensions.
+    let groups: [Group]
+    /// Each file's extra imports, target by target, `fileNames.count` per
+    /// target.
+    let imports: [Imports]
+    /// The second declarations.
+    let twins: [Twin]
+
+    /// The package's files, readable.
+    var testDescription: String {
+        files.keys
+            .sorted()
+            .flatMap { target in
+                (files[target] ?? []).map { "// \(target)/\($0.name)\n\($0.source)" }
+            }
+            .joined(separator: "\n")
+    }
+
+    /// The target of the slot at `place`.
+    static func target(of place: Int) -> Int {
+        place / slotsPerTarget
+    }
+
+    /// The draft with `slots` instead of its own.
+    func with(slots replaced: [Slot]) -> Self {
+        Self(
+            targetCount: targetCount,
+            fileCounts: fileCounts,
+            slots: replaced,
+            references: references,
+            locals: locals,
+            groups: groups,
+            imports: imports,
+            twins: twins
+        )
+    }
+
+    /// The draft with `added` after its references.
+    func adding(_ added: [Reference]) -> Self {
+        Self(
+            targetCount: targetCount,
+            fileCounts: fileCounts,
+            slots: slots,
+            references: references + added,
+            locals: locals,
+            groups: groups,
+            imports: imports,
+            twins: twins
+        )
+    }
+}

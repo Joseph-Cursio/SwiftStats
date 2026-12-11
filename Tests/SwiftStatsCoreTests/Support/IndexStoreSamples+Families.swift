@@ -48,7 +48,8 @@ extension IndexStoreSamples {
                     typeFile: reference.typeFile
                 )
             },
-            files: index.files
+            files: index.files,
+            edgeLists: index.edgeLists
         )
     }
 }

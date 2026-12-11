@@ -10,10 +10,11 @@
 //  order: both scans saw a commit; the tree is the same (both clean, or
 //  both dirty with the same hash of the changes); every rule the results
 //  were collected under is this build's (`build`'s `map:` and `warnings:`,
-//  `index`'s `units:`, `usr:`, `references:` and `types:`, `periphery`'s
-//  `classes:` and `map:`; a reader that was skipped or failed has none to
-//  compare); the records are the same, of every role, each over the same
-//  full span, in the same family and owned by the same type, every family
+//  `index`'s `units:`, `usr:`, `references:`, `types:` and, from M7b,
+//  `edges:`, `periphery`'s `classes:` and `map:`; a reader that was
+//  skipped or failed has none to compare); the records are the same, of
+//  every role, each over the same full span, in the same family and
+//  owned by the same type, every family
 //  the held family and family-type references name being a family of the
 //  rescan as this build groups its records, and so are the type records
 //  with their spans; and every scanned file has the bytes the
@@ -54,6 +55,7 @@ enum IndexCarry {
         (IndexAdapter.name, "usr: " + USRJoin.rule),
         (IndexAdapter.name, "references: " + ReferenceGraph.rule),
         (IndexAdapter.name, "types: " + TypeOwnership.rule),
+        (IndexAdapter.name, TypeEdges.optionLead + TypeEdges.rule),
         (PeripheryAdapter.name, "classes: " + PeripheryOutput.rule),
         (PeripheryAdapter.name, "map: " + DeadCodeMapper.rule)
     ]
@@ -100,7 +102,9 @@ enum IndexCarry {
 
     /// Why `held` can't be carried onto any scan at `git` by this build,
     /// whatever it parses: the reasons known before a scan runs; nil when
-    /// there is none.
+    /// there is none. A rule the held run has no option of that lead for
+    /// at all was collected before the rule existed (M7b design §5.5: an
+    /// M7 run has no `edges:` option).
     static func stateRefusal(of held: HeldIndex, git: GitState) -> String? {
         guard held.git.commit != nil, git.commit != nil else {
             return "no git commit to compare against"
@@ -114,6 +118,9 @@ enum IndexCarry {
             }
             guard run.options.contains(option) else {
                 let lead = option.prefix { $0 != " " }
+                guard run.options.contains(where: { $0.hasPrefix(lead + " ") }) else {
+                    return "`\(collector)` was collected without an `\(lead)` rule (before M7b)"
+                }
                 return "`\(collector)` was collected under another `\(lead)` rule"
             }
         }

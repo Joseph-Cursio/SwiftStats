@@ -5,7 +5,8 @@
 //  `swiftstats diff --format markdown` (PRD §6.6, §10): a summary, the
 //  function families that changed with how each was matched (`usr` among
 //  the methods, M7), the records whose USR changed under the same key, the
-//  test bundles that came or went,
+//  syntax types added, removed or changed (M7b), the test bundles that
+//  came or went,
 //  where merged mutation results came from, metric deltas grouped into
 //  worse, better and neutral, and what couldn't be compared.
 //
@@ -29,6 +30,7 @@ public enum MarkdownDiff {
         } else {
             lines += summary(diff)
             lines += ["", "## Functions", ""] + families(diff.families) + usrChanges(diff.families)
+            lines += types(diff.types)
         }
         lines += bundles(diff.bundles) + mutationSources(diff)
         let deltas = diff.functions.flatMap { function in
@@ -153,7 +155,7 @@ public enum MarkdownDiff {
     }
 
     /// A value, or a dash when missing.
-    private static func number(_ value: Double?) -> String {
+    static func number(_ value: Double?) -> String {
         value.map(MarkdownNumber.value) ?? "—"
     }
 }

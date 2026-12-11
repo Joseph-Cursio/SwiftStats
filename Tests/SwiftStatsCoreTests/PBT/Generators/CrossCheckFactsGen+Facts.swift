@@ -1,0 +1,298 @@
+//
+//  CrossCheckFactsGen+Facts.swift
+//  SwiftStatsCoreTests
+//
+//  One draw of `CrossCheckFactsGen` built into facts (M7b, design §9.4):
+//  the product's `CrossCheckFacts`, the same facts as the reference's
+//  `CrossCheckReference.Facts`, and the product's facts with every list,
+//  and each cycle's members, in another order. A drawn edge or row the
+//  types don't allow is left out: an endpoint not on its side, a self
+//  edge, a group as a target, a production type naming a test type, a
+//  `typeEdge` row whose referenced type or owner has no USR. Pairs and
+//  module edges keep the first of each (from, to); a module edge into
+//  itself is left out.
+//
+
+import PropertyBased
+@testable import SwiftStatsCore
+import Testing
+
+extension CrossCheckFactsGen {
+    /// One type's draw.
+    struct TypeDraw: Sendable {
+        /// Whether it is on the syntax side.
+        let onSyntax: Bool
+        /// How many USRs it has; a test type and a group have none.
+        let usrs: Int
+        /// Whether its type record is under an `#if`.
+        let underIf: Bool
+    }
+
+    /// One draw, built.
+    struct Drawn: Sendable, CustomTestStringConvertible {
+        /// Where a top-level type's record is, in its own file.
+        static let typeRecord = 1...3
+        /// Where `Outer.Inner`'s record is, inside `Outer`'s in `Outer.swift`.
+        static let innerRecord = 2...2
+        /// Where `Outer.Hidden`'s record is, inside `Outer`'s in `Outer.swift`.
+        static let hiddenRecord = 3...3
+        /// Where each nested type's record is.
+        static let nestedRecords = ["Outer.Inner": innerRecord, "Outer.Hidden": hiddenRecord]
+
+        /// How many free functions hold the ownerless rows.
+        static let freeFunctions = 2
+
+        /// The product's facts.
+        let facts: CrossCheckFacts
+        /// The same facts, as the reference reads them.
+        let reference: CrossCheckReference.Facts
+        /// The product's facts with every list in another order.
+        let shuffled: CrossCheckFacts
+        /// The reference classes of the rows kept.
+        let rowClasses: Set<MaskClass>
+
+        /// The facts' types, edges, rows, pairs and module edges, one per
+        /// line, in ASCII (`PBTTrace.ascii`).
+        var testDescription: String {
+            let types = facts.syntaxTypes.map { "syntax \(Self.name($0.identity))" }
+                + facts.indexTypes.map { "index \($0.module).\($0.typePath) \($0.usr) cycle \($0.cycle ?? 0)" }
+            let edges = facts.syntaxEdges.map { edge in
+                "edge \(Self.name(edge.source)) -> \(Self.name(edge.target)) \(edge.kinds) alias \(edge.aliasOnly)"
+            }
+            let rows = facts.typeEdges.map { row in
+                "row \(row.source.map { "\($0.module).\($0.typePath)" } ?? row.container ?? "?") -> "
+                    + "\(row.target.module).\(row.target.typePath) \(row.mask.names)"
+            }
+            let pairs = facts.syntaxPairs.map { pair in
+                "pair \(pair.fromModule) -> \(pair.toModule) \(pair.conditionalFacts)/\(pair.facts)"
+            }
+                + facts.moduleEdges.map { "module \($0.fromModule) -> \($0.toModule) files \($0.files)" }
+                + facts.systemModules.map { "system \($0.module) \($0.systemModule)" }
+                + facts.typeRecords.filter(\.hasIfConfig).map { "under #if \($0.file)" }
+            return PBTTrace.ascii((types + edges + rows + pairs).joined(separator: "\n"))
+        }
+
+        /// The draw built from its parts.
+        init(
+            types: [TypeDraw],
+            edges: [EdgeDraw],
+            rows: [RowDraw],
+            pairs: [PairDraw],
+            moduleEdges: [PairDraw],
+            systems: [Bool],
+            deltas: [Int],
+            keys: [Int]
+        ) {
+            var built = CrossCheckFacts()
+            built.indexRun = CrossCheckSamples.ranIndex
+            built.targets = CrossCheckFactsGen.targets
+            built.functionTypes = CrossCheckFactsGen.functionTypes
+            let held = Self.addTypes(types, to: &built)
+            Self.addEdges(edges, to: &built)
+            rowClasses = Self.addRows(rows, usrs: held, to: &built)
+            Self.addCycles(to: &built)
+            Self.addModules(pairs: pairs, moduleEdges: moduleEdges, systems: systems, deltas: deltas, to: &built)
+            facts = built
+            reference = CrossCheckFactsGen.reference(built)
+            shuffled = CrossCheckFactsGen.shuffled(built, keys: keys)
+        }
+
+        /// `identity` on one line.
+        static func name(_ identity: SyntaxTypeIdentity) -> String {
+            let local = identity.localTo.isEmpty ? "" : " in \(identity.localTo)"
+            return "\(identity.module).\(identity.typePath)\(identity.kindClass == .group ? " (group)" : "")\(local)"
+        }
+
+        /// Adds the pool's types `draws` puts on each side, with their type
+        /// records; returns each pool type's USRs.
+        private static func addTypes(_ draws: [TypeDraw], to facts: inout CrossCheckFacts) -> [[String]] {
+            var usrs: [[String]] = []
+            for (place, identity) in CrossCheckFactsGen.pool.enumerated() {
+                let draw = draws[place]
+                let unindexed = identity.module == "CoreTests" || identity.kindClass == .group
+                let held = (0..<(unindexed ? 0 : draw.usrs)).map { "s:\(place).\($0)" }
+                usrs.append(held)
+                for usr in held {
+                    facts.indexTypes.append(CrossCheckSamples.indexType(identity, usr: usr, cycle: nil))
+                }
+                guard draw.onSyntax else {
+                    continue
+                }
+                let nested = Self.nestedRecords[identity.typePath].map { (file: "Outer.swift", lines: $0) }
+                let placed = nested ?? CrossCheckFactsGen.localRecords[identity.typePath]
+                let file = placed?.file ?? identity.typePath + ".swift"
+                let lines = placed?.lines ?? Self.typeRecord
+                facts.syntaxTypes.append(CrossCheckFacts.SyntaxType(
+                    identity: identity,
+                    isTest: identity.module == "CoreTests",
+                    file: file,
+                    line: lines.lowerBound
+                ))
+                if identity.kindClass == .nominal {
+                    facts.typeRecords.append(CrossCheckSamples.record(
+                        identity.module,
+                        identity.typePath,
+                        file: file,
+                        lines: lines,
+                        ifConfig: draw.underIf
+                    ))
+                }
+                if place == CrossCheckFactsGen.sparkPlace {
+                    facts.typeRecords.append(CrossCheckFactsGen.sparkExtension)
+                }
+            }
+            return usrs
+        }
+
+        /// Adds the syntax edges among `draws` the syntax types allow, the
+        /// first of each pair of endpoints.
+        private static func addEdges(_ draws: [EdgeDraw], to facts: inout CrossCheckFacts) {
+            let present = Set(facts.syntaxTypes.map(\.identity))
+            var seen: Set<[SyntaxTypeIdentity]> = []
+            for draw in draws {
+                let source = CrossCheckFactsGen.pool[draw.source]
+                let target = CrossCheckFactsGen.pool[draw.target]
+                let namesTest = source.module != "CoreTests" && target.module == "CoreTests"
+                guard present.contains(source), present.contains(target), source != target,
+                      target.kindClass == .nominal, namesTest == false, seen.insert([source, target]).inserted else {
+                    continue
+                }
+                facts.syntaxEdges.append(
+                    CrossCheckSamples.edge(source, target, kinds: [draw.kind], aliasOnly: draw.aliasOnly)
+                )
+            }
+        }
+
+        /// Adds the `typeEdge` rows among `draws` whose referenced type and
+        /// owner have USRs, each with its reference class's bits and
+        /// `implicit` when drawn; returns those classes.
+        private static func addRows(
+            _ draws: [RowDraw],
+            usrs: [[String]],
+            to facts: inout CrossCheckFacts
+        ) -> Set<MaskClass> {
+            var classes: Set<MaskClass> = []
+            for (place, draw) in draws.enumerated() where usrs[draw.target].isEmpty == false {
+                let target = CrossCheckFactsGen.pool[draw.target]
+                let owner = draw.source < CrossCheckFactsGen.pool.count ? CrossCheckFactsGen.pool[draw.source] : nil
+                if owner != nil, usrs[draw.source].isEmpty {
+                    continue
+                }
+                var mask = draw.reference.mask.union(draw.alsoImplicit ? .implicit : [])
+                mask.insert(draw.sameTarget ? .sameTarget : .otherTarget)
+                if draw.ownerTarget {
+                    mask.insert(.ownerTarget)
+                }
+                if draw.foreignTarget {
+                    mask.insert(.foreignTarget)
+                }
+                if draw.nested {
+                    mask.insert(.nested)
+                }
+                if let owner, CrossCheckKey(owner) != CrossCheckKey(target) {
+                    mask.insert(.edge)
+                }
+                facts.typeEdges.append(CrossCheckFacts.TypeEdge(
+                    target: CrossCheckKey(target),
+                    source: owner.map(CrossCheckKey.init),
+                    container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
+                    mask: mask,
+                    file: (owner?.typePath ?? "Free") + ".swift",
+                    line: place + 1,
+                    column: 1
+                ))
+                classes.insert(draw.reference)
+            }
+            return classes
+        }
+
+        /// Sets the syntax cycles, the syntax edges' SCCs, and each USR's
+        /// index cycle, the `edge` rows' SCCs by key.
+        private static func addCycles(to facts: inout CrossCheckFacts) {
+            facts.syntaxCycles = CrossCheckFactsGen.components(
+                nodes: facts.syntaxTypes.map(\.identity),
+                edges: facts.syntaxEdges.map { ($0.source, $0.target) }
+            )
+            let rows = facts.typeEdges.filter { $0.mask.contains(.edge) }
+            let keys = Array(Set(facts.indexTypes.map(CrossCheckKey.init)))
+            let cycles = CrossCheckFactsGen.components(
+                nodes: keys,
+                edges: rows.compactMap { row in row.source.map { ($0, row.target) } }
+            )
+            var numbers: [CrossCheckKey: Int] = [:]
+            for (number, members) in cycles.enumerated() {
+                for key in members {
+                    numbers[key] = number + 1
+                }
+            }
+            facts.indexTypes = facts.indexTypes.map { row in
+                CrossCheckSamples.indexType(
+                    SyntaxTypeIdentity(
+                        module: row.module,
+                        typePath: row.typePath,
+                        typeFile: row.typeFile ?? "",
+                        kindClass: .nominal,
+                        localTo: ""
+                    ),
+                    usr: row.usr,
+                    cycle: numbers[CrossCheckKey(row)]
+                )
+            }
+        }
+
+        /// Adds the syntax pairs, module edges and system modules drawn,
+        /// and each target's module values from the syntax pairs, `ceAll`
+        /// plus its delta.
+        private static func addModules(
+            pairs: [PairDraw],
+            moduleEdges: [PairDraw],
+            systems: [Bool],
+            deltas: [Int],
+            to facts: inout CrossCheckFacts
+        ) {
+            let names = Set(CrossCheckFactsGen.targets.map(\.name))
+            var seen: Set<[String]> = []
+            for draw in pairs where seen.insert([draw.source, draw.target]).inserted {
+                let count = max(draw.count, 1)
+                facts.syntaxPairs.append(CrossCheckSamples.pair(
+                    draw.source,
+                    draw.target,
+                    facts: count,
+                    conditional: min(draw.conditional, count)
+                ))
+            }
+            seen = []
+            let distinct = moduleEdges.filter { draw in
+                draw.source != draw.target && seen.insert([draw.source, draw.target]).inserted
+            }
+            for draw in distinct {
+                let files = draw.count
+                facts.moduleEdges.append(IndexModuleEdge(
+                    fromModule: draw.source,
+                    toModule: draw.target,
+                    kind: names.contains(draw.target) ? .package : .dependency,
+                    references: files > 0 ? files : nil,
+                    files: files
+                ))
+            }
+            facts.systemModules = zip(CrossCheckFactsGen.systemPairs, systems).compactMap { pair, present in
+                present ? IndexSystemModule(module: pair.0, systemModule: pair.1) : nil
+            }
+            let compared = facts.syntaxPairs.filter { pair in
+                pair.fromModule != pair.toModule && CrossCheck.implicitModules.contains(pair.toModule) == false
+            }
+            for (place, target) in CrossCheckFactsGen.targets.enumerated() {
+                let out = Set(compared.filter { $0.fromModule == target.name }.map(\.toModule))
+                let incoming = compared.filter { $0.toModule == target.name && names.contains($0.fromModule) }
+                let into = Set(incoming.map(\.fromModule))
+                let tests = into.filter { $0 == "CoreTests" }
+                facts.moduleValues[target.name] = CrossCheckSamples.values(
+                    ceAll: out.count + deltas[place],
+                    cePackage: out.intersection(names).count,
+                    caDirect: into.count - tests.count,
+                    caTests: tests.count
+                )
+            }
+        }
+    }
+}

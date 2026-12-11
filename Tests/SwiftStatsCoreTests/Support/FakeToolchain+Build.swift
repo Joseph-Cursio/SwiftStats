@@ -110,10 +110,18 @@ extension FakeToolchain {
     /// The scenario of the Index fixture's recorded first build: its
     /// description, standard output and standard error, exiting 0.
     static func recordedBuild() throws -> BuildScenario {
+        try recordedBuild(.index)
+    }
+
+    /// The scenario of `fixture`'s recorded first build: its description,
+    /// standard output and standard error, exiting 0, making the root
+    /// package's intermediates folder.
+    static func recordedBuild(_ fixture: RecordedFixture) throws -> BuildScenario {
         BuildScenario(
-            describe: try IndexFixture.text("describe.json"),
-            stdout: try IndexFixture.text("build.stdout"),
-            stderr: try IndexFixture.text("build.stderr")
+            describe: try fixture.text("describe.json"),
+            stdout: try fixture.text("build.stdout"),
+            stderr: try fixture.text("build.stderr"),
+            intermediates: fixture.manifestName
         )
     }
 

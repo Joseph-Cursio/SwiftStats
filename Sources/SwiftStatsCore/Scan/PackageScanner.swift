@@ -32,6 +32,9 @@ public struct PackageScanner {
     /// libIndexStore.dylib, for the `index` collector: the product's
     /// `IndexStoreReader`, or a test's recorded source.
     var indexSource: @Sendable (_ store: URL, _ library: URL) throws -> any IndexStoreSource = IndexStoreReader.open
+    /// Where the scan takes SwiftCodeMetrics' platform table from: found
+    /// beside the binary by default, or a test's own (M7b, design §1.4).
+    var platformTable: PlatformTableSource = .located
 
     /// Creates a scanner that learns a package's targets through
     /// `describer` and finds external tools with `tools`, or skips them
@@ -220,32 +223,45 @@ public struct PackageScanner {
         return (SitrepCounter.report(for: sitrepFiles), warnings)
     }
 
-    /// SwiftStats' own measurements of `targets`' files.
+    /// SwiftStats' own measurements of `targets`' files, with the
+    /// package's module names and the platform table `platformTable`
+    /// gives, whose warnings join the scan's. SwiftCodeMetrics walks the
+    /// parsed files once (`SyntaxWalk`), and each target's analysis is
+    /// reduced before the next is walked (`SyntaxReduction`): its records
+    /// joined to the function records (`SyntaxRecordJoin`), and its types
+    /// to the type records, giving the syntax coupling
+    /// (`SyntaxCouplingBuilder`).
     static func measure(
         _ targets: [TargetSummary],
         root: URL,
-        configuration: SwiftStatsConfiguration
+        configuration: SwiftStatsConfiguration,
+        moduleNames: ModuleNames,
+        platformTable: PlatformTableSource
     ) -> ScanMeasurements {
+        let table = PlatformTableLocator.locate(platformTable)
         let (parsedByTarget, readWarnings) = parseFiles(of: targets, root: root)
         let collected = collect(targets, parsedByTarget, generated: configuration.generated.map(GlobPattern.init))
         let (resolved, collisionWarnings) = KeyCollisions.resolve(collected.records)
         let ignoresCases = SwiftLintSettings.ignoresCaseStatements(packageRoot: root)
         let parsed = zip(targets, parsedByTarget).flatMap { target, files in files.map { (target.name, $0) } }
-        let (records, scoreWarnings) = ComplexityScorer.score(
-            resolved,
-            files: parsed,
-            ignoresCaseStatements: ignoresCases
-        )
+        var reduction = SyntaxReduction(resolved, collected: collected, parsed: parsed, names: moduleNames)
+        let syntax = SyntaxWalk.run(
+            Array(zip(targets, parsedByTarget)),
+            names: moduleNames,
+            options: SyntaxWalk.options(ignoresCaseStatements: ignoresCases),
+            table: table.table
+        ) { reduction.reduce($0) }
+        let (joined, coupling) = reduction.finish(syntax)
         let (sitrep, sitrepWarnings) = sitrep(parsedByTarget)
         let generatedFiles = Set(collected.files.filter(\.generated).map(\.path))
         let inventory = TestInventory.inventory(
-            records: records,
+            records: joined.records,
             parsed: parsed,
             testModules: Set(targets.filter(\.isTest).map(\.name)),
             generatedFiles: generatedFiles
         )
         return ScanMeasurements(
-            records: records,
+            records: joined.records,
             types: collected.types,
             files: collected.files,
             declarations: collected.declarations,
@@ -266,8 +282,10 @@ public struct PackageScanner {
             laws: LawCheckCollector.detect(collected.laws, generatedFiles: generatedFiles),
             parsed: parsed,
             sitrep: sitrep,
-            metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases),
-            warnings: readWarnings + collisionWarnings + scoreWarnings + sitrepWarnings
+            metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases, platformTable: table.sdkVersion),
+            coupling: coupling,
+            warnings: readWarnings + collisionWarnings + joined.warnings + coupling.warnings + syntax.warnings
+                + sitrepWarnings + moduleNames.warnings + table.warnings
         )
     }
 

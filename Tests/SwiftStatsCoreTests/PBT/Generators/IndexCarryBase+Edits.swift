@@ -192,7 +192,8 @@ extension IndexCarryBase {
             familyTypeReferences: index.familyTypeReferences + typeReferences,
             files: index.files.map { file in
                 hashMissing && file.path == shapesFile ? IndexFileHash(path: file.path, sha256: nil) : file
-            }
+            },
+            edgeLists: index.edgeLists
         )
     }
 
@@ -285,6 +286,7 @@ extension IndexCarryBase {
             access: record.access
         )
         rebuilt.complexity = record.complexity
+        rebuilt.coupling = record.coupling
         rebuilt.typePath = record.typePath
         rebuilt.typeFile = record.typeFile
         rebuilt.effect = record.effect

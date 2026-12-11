@@ -3,7 +3,8 @@ import Testing
 
 /// USR type cycles over synthetic graphs (M7, design §4.3): Tarjan's
 /// strongly connected components of two or more types, numbered the
-/// largest first, then by first member.
+/// largest first, then by first member, whatever order the walk finds
+/// them in.
 @Suite("Type cycles")
 struct TypeCyclesTests {
     /// A type in module `M` whose path is its name.
@@ -26,6 +27,22 @@ struct TypeCyclesTests {
         let cycles = TypeCycles(nodes: nodes.reversed(), edges: edges, identity: Self.identity)
         #expect(cycles.cycles == [["A", "B", "C"], ["E", "F"], ["Y", "Z"]])
         #expect(cycles.numbers == ["A": 1, "B": 1, "C": 1, "E": 2, "F": 2, "Y": 3, "Z": 3])
+    }
+
+    @Test("""
+        a larger cycle numbers before a smaller one whose first member comes earlier, and two cycles of one size \
+        number by first member though Tarjan's walk finishes the later one first
+        """)
+    func numberingAgainstTheWalk() {
+        let edges: [String: Set<String>] = [
+            "A": ["B"], "B": ["A", "C"],
+            "C": ["D"], "D": ["C"],
+            "E": ["F"], "F": ["G"], "G": ["E"]
+        ]
+        let cycles = TypeCycles(nodes: ["A", "B", "C", "D", "E", "F", "G"], edges: edges, identity: Self.identity)
+        #expect(TypeCycles.components([[1], [0, 2], [3], [2]]) == [[3, 2], [1, 0]])
+        #expect(cycles.cycles == [["E", "F", "G"], ["A", "B"], ["C", "D"]])
+        #expect(cycles.numbers == ["A": 2, "B": 2, "C": 3, "D": 3, "E": 1, "F": 1, "G": 1])
     }
 
     @Test("members are ordered by identity, so a file-scoped type sorts by its file after the plain one")

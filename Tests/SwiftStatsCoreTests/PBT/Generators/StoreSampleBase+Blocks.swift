@@ -132,7 +132,13 @@ extension StoreSampleBase {
             types: Self.ordered(index.types, reversed: reversed),
             familyReferences: Self.ordered(index.familyReferences, reversed: reversed),
             familyTypeReferences: Self.ordered(index.familyTypeReferences, reversed: reversed),
-            files: Self.ordered(index.files, reversed: reversed)
+            files: Self.ordered(index.files, reversed: reversed),
+            edgeLists: index.edgeLists.map { lists in
+                IndexEdgeLists(
+                    typeEdges: lists.typeEdges,
+                    systemModules: Self.ordered(lists.systemModules, reversed: reversed)
+                )
+            }
         )
     }
 

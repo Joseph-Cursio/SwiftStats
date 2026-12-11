@@ -11,7 +11,10 @@
 //  and the key collisions a USR separates. Module edges, fan-in and type
 //  cycles are in `MarkdownIndex+Coupling.swift`; type-check times in
 //  `MarkdownIndex+TypeCheck.swift`; compiler warnings in
-//  `MarkdownIndex+Warnings.swift`. Lists print at most 50 rows, saying
+//  `MarkdownIndex+Warnings.swift`. The cross-check of SwiftCodeMetrics'
+//  coupling against the index (M7b, design §8.5) is always the section's
+//  last part, `### Syntax and index` (`MarkdownIndex+CrossCheck.swift`),
+//  after "Not collected" too. Lists print at most 50 rows, saying
 //  how many there are; the JSON lists all. When the build didn't run, the
 //  section says why, and when that status was carried from an earlier
 //  scan of the same tree, from when. Here and in those files, modules,
@@ -34,8 +37,9 @@ enum MarkdownIndex {
         let build = scan.collectors.first { $0.name == BuildAdapter.name }
         let index = scan.collectors.first { $0.name == IndexAdapter.name }
         let carried = MarkdownCarry.lines(carried: MarkdownCarry.carried(build) ?? MarkdownCarry.carried(index))
+        let crossCheck = ["", "### Syntax and index", ""] + crossCheck(scan)
         guard scan.build != nil || scan.index != nil else {
-            return ["Not collected: \(MarkdownCarry.state(build))."] + carried
+            return ["Not collected: \(MarkdownCarry.state(build))."] + carried + crossCheck
         }
         var lines = ["Status: build \(MarkdownCarry.state(build)); index \(MarkdownCarry.state(index))."] + carried
         if let options = build.map(options) {
@@ -54,7 +58,7 @@ enum MarkdownIndex {
             lines += ["", "### Type-check time", ""] + typeCheck(scan, build: report)
             lines += ["", "### Compiler warnings", ""] + warnings(scan, build: report)
         }
-        return lines
+        return lines + crossCheck
     }
 
     /// The build's toolchain, its `.swift-version` and what each build

@@ -8,8 +8,9 @@
 //  the module edges and the type cycle as stored; the type-check part's
 //  shape and counts (never its milliseconds, which a re-recording
 //  changes); the compiler warnings by ID with their places, `IndexDep`'s
-//  warning dropped as outside the root. The section
-//  reads no run times. Type-check figures, cut lists, empty states and
+//  warning dropped as outside the root, then the cross-check subsection
+//  last (M7b; `MarkdownCouplingTests` checks its text). The section reads no
+//  run times. Type-check figures, cut lists, empty states and
 //  carried statuses are in `MarkdownIndexTests+States.swift`.
 //
 
@@ -180,8 +181,12 @@ struct MarkdownIndexTests {
             #expect(Array(section.prefix(Self.head.count)) == Self.head)
             let listed = IndexReportHarness.part(section, from: "USR and key disagreements:", to: "### Type-check")
             #expect(listed == Self.listings)
-            let warned = IndexReportHarness.part(section, from: "### Compiler warnings", to: "## ")
-            #expect(Array(warned.dropFirst(2)) == Self.warnings)
+            let subsection = MarkdownCouplingTests.subsection
+            let warned = IndexReportHarness.part(section, from: "### Compiler warnings", to: subsection)
+            #expect(Array(warned.dropFirst(2)) == Self.warnings + [""])
+            let crossCheck = IndexReportHarness.part(section, from: subsection, to: "## ")
+            #expect(crossCheck.count > 3)
+            #expect(Array(section.suffix(crossCheck.count)) == crossCheck)
         }
     }
 

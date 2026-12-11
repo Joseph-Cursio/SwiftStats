@@ -13,8 +13,11 @@ public struct SnapshotDiffReport: Codable, Hashable, Sendable {
     /// each side's mutation results came from (M6); 4 adds the `usr`
     /// match method, the `usr-changed` status with each family's
     /// `usrChanges`, and the index, compiler-warning and dead-code
-    /// roll-ups among the deltas (M7).
-    public static let currentSchemaVersion = 4
+    /// roll-ups among the deltas (M7); 5 adds records' SwiftCodeMetrics
+    /// coupling counts among their metrics, the `types` block of syntax
+    /// types added, removed and changed, and the `coupling.*` roll-ups
+    /// among the deltas (M7b).
+    public static let currentSchemaVersion = 5
 
     /// The document's format version.
     public let schemaVersion: Int
@@ -29,6 +32,10 @@ public struct SnapshotDiffReport: Codable, Hashable, Sendable {
     public let families: [FamilyChange]
     /// Matched function records whose metrics changed, sorted by key.
     public let functions: [FunctionDelta]
+    /// Syntax types added, removed or changed, in identity order (code
+    /// points); empty when `swiftstats` isn't compared or a snapshot
+    /// predates M7b (M7b, design §8.2).
+    public let types: [TypeDelta]
     /// Roll-up numbers that changed, sorted by scope, name and metric.
     public let rollups: [RollupDelta]
     /// The test bundles added and removed, when both snapshots hold
@@ -37,12 +44,12 @@ public struct SnapshotDiffReport: Codable, Hashable, Sendable {
     /// Problems worth knowing about, sorted.
     public let warnings: [String]
 
-    /// Whether nothing changed: no families, no deltas, no test bundles
-    /// added or removed, and every collector either compared or not
-    /// collected. Where the sides' mutation results came from is a fact,
-    /// not a change.
+    /// Whether nothing changed: no families, no deltas, no syntax types
+    /// added, removed or changed, no test bundles added or removed, and
+    /// every collector either compared or not collected. Where the sides'
+    /// mutation results came from is a fact, not a change.
     public var isEmpty: Bool {
-        families.isEmpty && functions.isEmpty && rollups.isEmpty && bundles == nil
+        families.isEmpty && functions.isEmpty && types.isEmpty && rollups.isEmpty && bundles == nil
             && collectors.allSatisfy { $0.outcome != .notComparable }
     }
 }

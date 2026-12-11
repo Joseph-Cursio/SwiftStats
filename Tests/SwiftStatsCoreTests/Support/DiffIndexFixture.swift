@@ -107,7 +107,8 @@ enum DiffIndexFixture {
             types: [],
             familyReferences: [],
             familyTypeReferences: [],
-            files: scanned.report.files.map(\.path).sorted().map { IndexFileHash(path: $0, sha256: nil) }
+            files: scanned.report.files.map(\.path).sorted().map { IndexFileHash(path: $0, sha256: nil) },
+            edgeLists: IndexEdgeLists(typeEdges: [], systemModules: [])
         )
         let report = scanned.report
             .with(build: nil, totals: .empty, status: status(BuildAdapter.name))

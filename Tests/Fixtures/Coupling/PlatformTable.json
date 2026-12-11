@@ -1,0 +1,26 @@
+{
+  "freeFunctions" : [
+    "print"
+  ],
+  "protocols" : [
+    "Equatable",
+    "Error",
+    "Hashable",
+    "Sendable",
+    "View"
+  ],
+  "sdkVersion" : "fixture",
+  "types" : [
+    "Array",
+    "Bool",
+    "Equatable",
+    "Error",
+    "Hashable",
+    "Int",
+    "Sendable",
+    "String",
+    "View"
+  ],
+  "xcTest" : [],
+  "xcTestFreeFunctions" : []
+}

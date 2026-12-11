@@ -12,7 +12,11 @@
 //  their ids in one store. Identities, versions and options compare by
 //  their UTF-8 bytes, since Swift's `==` on strings is canonical
 //  equivalence: two pattern lists spelled with different normal forms
-//  match different text, so they are different options.
+//  match different text, so they are different options. When `swiftstats`
+//  doesn't compare and a snapshot holds no syntax coupling, its reason
+//  says that snapshot predates M7b (design §8.2): every pre-M7b snapshot is
+//  another build, so this is where an old snapshot's missing coupling
+//  shows.
 //
 
 import Foundation
@@ -73,6 +77,38 @@ enum Comparability {
                 result = (.notComparable, buildDiffers)
             }
             return CollectorComparison(name: name, outcome: result.outcome, reason: result.reason)
+        }
+    }
+
+    /// `collectors` with `swiftstats`' reason, when it doesn't compare,
+    /// followed by "; the <older|newer> snapshot predates M7b" for each
+    /// side without syntax coupling, older first (M7b, design §8.2).
+    static func notingCoupling(
+        _ collectors: [CollectorComparison],
+        olderHasCoupling: Bool,
+        newerHasCoupling: Bool
+    ) -> [CollectorComparison] {
+        let notes = predating(olderHasCoupling: olderHasCoupling, newerHasCoupling: newerHasCoupling)
+        guard notes.isEmpty == false else {
+            return collectors
+        }
+        return collectors.map { collector in
+            guard collector.name == SwiftStatsCollector.name, collector.outcome != .compared else {
+                return collector
+            }
+            return CollectorComparison(
+                name: collector.name,
+                outcome: collector.outcome,
+                reason: ([collector.reason].compactMap(\.self) + notes).joined(separator: "; ")
+            )
+        }
+    }
+
+    /// "the <older|newer> snapshot predates M7b" for each side without
+    /// syntax coupling, older first.
+    static func predating(olderHasCoupling: Bool, newerHasCoupling: Bool) -> [String] {
+        [("older", olderHasCoupling), ("newer", newerHasCoupling)].compactMap { side, hasCoupling in
+            hasCoupling ? nil : "the \(side) snapshot predates M7b"
         }
     }
 

@@ -7,7 +7,9 @@
 //  metrics moved, which test bundles came or went (M5), where each side's
 //  mutation results came from (M6), and, when the index compares, which
 //  families matched by USR and which records kept their key but not their
-//  USR (M7, design §10.3). A side whose mutation results
+//  USR (M7, design §10.3), and, when SwiftStats' own results compare and
+//  both snapshots hold syntax coupling, which syntax types were added,
+//  removed or changed (M7b, design §8.2). A side whose mutation results
 //  leave files out (`MutationGaps`) has its mutation counts above records
 //  left out of the roll-up deltas, with a warning saying so. The caller
 //  says when both sides are one stored snapshot (`SnapshotWorkspace.diff`),
@@ -32,11 +34,16 @@ public enum SnapshotDiff {
         _ new: StoredSnapshot,
         sameSnapshot: Bool = false
     ) -> SnapshotDiffReport {
-        let collectors = Comparability.compare(old.info, new.info, sameSnapshot: sameSnapshot)
+        let collectors = Comparability.notingCoupling(
+            Comparability.compare(old.info, new.info, sameSnapshot: sameSnapshot),
+            olderHasCoupling: old.syntaxCoupling != nil,
+            newerHasCoupling: new.syntaxCoupling != nil
+        )
         let compared = Set(collectors.filter { $0.outcome == .compared }.map(\.name))
         var families: [FamilyChange] = []
         var functions: [FunctionDelta] = []
         var warnings: [String] = []
+        let (types, typeWarnings) = typeDeltas(old, new, compared: compared)
         let gaps = mutationGaps(old.mutation, new.mutation, compared: compared)
         if compared.contains(SwiftStatsCollector.name) {
             let usrs = IndexFacts(old: old.index, new: new.index, compared: compared)
@@ -68,10 +75,38 @@ public enum SnapshotDiff {
             collectors: collectors,
             families: families.sorted(by: familyOrder),
             functions: functions.sorted { NFC.precedes($0.key, $1.key) },
+            types: types,
             rollups: rollupDeltas(old.rollups, new.rollups, compared: compared, leavingOutMutationCounts: gaps != nil),
             bundles: CoverageBundleChange(old: old.coverage, new: new.coverage),
-            warnings: (warnings + [gaps].compactMap(\.self)).sorted(by: NFC.precedes)
+            warnings: (warnings + typeWarnings + [gaps].compactMap(\.self)).sorted(by: NFC.precedes)
         )
+    }
+
+    /// The per-type block of `old` → `new`, when SwiftStats' own results
+    /// compare (`compared`) and both hold syntax coupling; otherwise
+    /// empty, with a warning naming each side that predates M7b when
+    /// SwiftStats' results compare. That happens for two pre-M7b
+    /// snapshots of one older build (both sides warn) and for synthetic
+    /// ones; a pre-M7b snapshot and an M7b one are different builds, so
+    /// there the collector's reason says it (`Comparability.notingCoupling`).
+    /// The warnings are sorted with the diff's others, so "newer" comes
+    /// before "older".
+    static func typeDeltas(
+        _ old: StoredSnapshot,
+        _ new: StoredSnapshot,
+        compared: Set<String>
+    ) -> (types: [TypeDelta], warnings: [String]) {
+        guard compared.contains(SwiftStatsCollector.name) else {
+            return ([], [])
+        }
+        guard let older = old.syntaxCoupling, let newer = new.syntaxCoupling else {
+            let sides = Comparability.predating(
+                olderHasCoupling: old.syntaxCoupling != nil,
+                newerHasCoupling: new.syntaxCoupling != nil
+            )
+            return ([], sides.map { "per-type coupling not compared: \($0)" })
+        }
+        return (TypeMetrics.deltas(older.types, newer.types), [])
     }
 
     /// Whether change `lhs` comes before `rhs`: by key, then old key (a

@@ -57,8 +57,9 @@ struct TypeCycles {
 
     /// The strongly connected components of the graph whose node at each
     /// position has `successors` (positions), each component's members by
-    /// position (Tarjan, iterative).
-    private static func components(_ successors: [[Int]]) -> [[Int]] {
+    /// position (Tarjan, iterative); the cross-check reuses it (M7b, design
+    /// §6.3.1).
+    static func components(_ successors: [[Int]]) -> [[Int]] {
         let unvisited = -1
         var indices = Array(repeating: unvisited, count: successors.count)
         var lows = Array(repeating: 0, count: successors.count)

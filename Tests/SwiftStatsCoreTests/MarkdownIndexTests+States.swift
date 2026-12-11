@@ -10,7 +10,7 @@
 //  list cut at 50 rows while the JSON keeps them all; the type-check
 //  table read from the roll-ups, and the slowest lists ordered and cut; a carried status with
 //  its date apart; the section when the build didn't run, and when only
-//  the index failed.
+//  the index failed, the cross-check subsection last in both (M7b).
 //
 
 import Foundation
@@ -119,7 +119,8 @@ extension MarkdownIndexTests {
             },
             familyReferences: index.familyReferences,
             familyTypeReferences: index.familyTypeReferences,
-            files: index.files
+            files: index.files,
+            edgeLists: index.edgeLists
         )
     }
 
@@ -376,12 +377,17 @@ extension MarkdownIndexTests {
                     status: Self.status(build, .skipped, CollectorRunInfo.carriedPrefix + Self.collectedAt + "; off")
                 )
                 .with(index: nil, status: Self.status(index, .skipped, BuildAdapter.needsBuildLead + "skipped"))
-            #expect(MarkdownIndex.render(skipped) == ["Not collected: skipped, not requested; scan --index runs it."])
+            let crossCheck = ["", MarkdownCouplingTests.subsection, ""] + MarkdownIndex.crossCheck(skipped)
+            #expect(MarkdownIndex.render(skipped)
+                == ["Not collected: skipped, not requested; scan --index runs it."] + crossCheck)
             #expect(MarkdownIndex.render(carriedSkip) == [
                 "Not collected: skipped, off.",
                 "Carried from the scan of \(Self.collectedAt): the tree, its records, types and files are unchanged "
                     + "since."
-            ])
+            ] + ["", MarkdownCouplingTests.subsection, ""] + MarkdownIndex.crossCheck(carriedSkip))
+            #expect(MarkdownIndex.crossCheck(skipped) == ["needs index: skipped, not requested; scan --index runs it"])
+            let tail = [MarkdownCouplingTests.subsection, "", "needs index: failed, the reader failed"]
+            #expect(Array(lines.suffix(3)) == tail)
             #expect(lines.first == "Status: build ran; index failed, the reader failed.")
             #expect(lines.contains("### USRs") == false)
             #expect(lines.contains("### Type-check time"))

@@ -34,7 +34,9 @@ extension PackageScanner {
                 effectsCollected: measured.effectsCollected,
                 laws: measured.laws.checks,
                 properties: external.properties,
-                clones: external.clones
+                clones: external.clones,
+                moduleCoupling: measured.coupling.moduleValues,
+                syntaxCoupling: measured.coupling.report
             )
         )
         let covered = external.coverage.map { coverage in
@@ -99,7 +101,7 @@ extension PackageScanner {
         let (targets, excludedFiles) = Self.excluding(TargetResolver.resolve(package), by: configuration)
         var pending = startBackground(root: root, targets: targets, configuration: configuration, tiers: tiers)
         pending.prepareMutation(git: git, ignoring: ignoring, saving: saving, indexSaving: indexSaving)
-        let scan = Self.measured(targets, root: root, configuration: configuration)
+        let scan = measured(targets, of: package, root: root, configuration: configuration)
         let (measured, effects) = (scan.measurements, scan.effects)
         let external = try externalRuns(
             root: root,
@@ -111,32 +113,32 @@ extension PackageScanner {
         let dependencies = dependencies(of: package, root: root, configuration: configuration)
         let warnings = measured.warnings + Self.unusedKeyWarnings(configuration) + external.warnings
             + Self.unbuiltTests(package, root: root) + dependencies.warnings
-        let report = ScanReport(
-            schemaVersion: ScanReport.currentSchemaVersion,
-            tool: .current,
-            metrics: measured.metrics,
-            package: package.name,
-            configuration: ScanConfigurationSummary(configuration, excludedFiles: excludedFiles),
-            targets: targets,
-            records: measured.records.sorted(by: Self.recordOrder),
-            types: measured.types.sorted(by: Self.typeOrder),
-            files: measured.files.sorted { NFC.precedes($0.path, $1.path) },
-            rollups: Self.rollups(targets, measured: measured, external: external),
-            sitrep: measured.sitrep,
-            collectors: Self.statuses(external.adapters, effects: effects, dependencies: dependencies),
-            findings: external.findings.sorted(by: Self.findingOrder),
-            tests: measured.tests.sorted(by: Self.testOrder),
-            dependencies: dependencies.report,
-            warnings: warnings.sorted(by: Self.warningOrder),
-            effects: effects.summary,
-            properties: external.properties,
-            clones: external.clones?.report,
-            laws: measured.laws.with(kitDependency: KitProtocols.isDependency(in: dependencies.report)),
-            coverage: external.coverage,
-            mutation: external.mutationReport
-        ).with(external.index)
         return ScanOutcome(
-            report: report,
+            report: ScanReport(
+                schemaVersion: ScanReport.currentSchemaVersion,
+                tool: .current,
+                metrics: measured.metrics,
+                package: package.name,
+                configuration: ScanConfigurationSummary(configuration, excludedFiles: excludedFiles),
+                targets: targets,
+                records: measured.records.sorted(by: Self.recordOrder),
+                types: measured.types.sorted(by: Self.typeOrder),
+                files: measured.files.sorted { NFC.precedes($0.path, $1.path) },
+                rollups: Self.rollups(targets, measured: measured, external: external),
+                sitrep: measured.sitrep,
+                collectors: Self.statuses(external.adapters, effects: effects, dependencies: dependencies),
+                findings: external.findings.sorted(by: Self.findingOrder),
+                tests: measured.tests.sorted(by: Self.testOrder),
+                dependencies: dependencies.report,
+                warnings: warnings.sorted(by: Self.warningOrder),
+                effects: effects.summary,
+                properties: external.properties,
+                clones: external.clones?.report,
+                laws: measured.laws.with(kitDependency: KitProtocols.isDependency(in: dependencies.report)),
+                coverage: external.coverage,
+                mutation: external.mutationReport,
+                syntaxCoupling: try SyntaxCouplingRows.normalized(measured.coupling.report)
+            ).with(external.index),
             configuration: configuration,
             measureMilliseconds: scan.milliseconds,
             adapters: external.timed,

@@ -120,7 +120,8 @@ extension CouplingSignalHarness {
                     typeFile: reference.typeFile
                 )
             },
-            files: []
+            files: [],
+            edgeLists: IndexEdgeLists(typeEdges: [], systemModules: [])
         )
     }
 

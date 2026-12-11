@@ -167,7 +167,8 @@ enum TestOnlyHarness {
             types: [],
             familyReferences: [],
             familyTypeReferences: [],
-            files: []
+            files: [],
+            edgeLists: IndexEdgeLists(typeEdges: [], systemModules: [])
         )
         let report = scanned.report.with(
             index: IndexRows.normalized(index),

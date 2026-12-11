@@ -26,14 +26,21 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// records and its warnings as `swiftc` findings, the index's USRs,
     /// referrers and coupling (module edges, types, USR type cycles, family
     /// references), rolled up for every scope, and outskirts' dead code
-    /// mapped to records, with each line ratio's dead lines (M7).
-    public static let currentSchemaVersion = 9
+    /// mapped to records, with each line ratio's dead lines (M7); 10 adds
+    /// the SwiftCodeMetrics coupling definition, platform table and
+    /// swift-syntax release to `metrics`, each record's SwiftCodeMetrics
+    /// coupling values, the `syntaxCoupling` block (types, type edges,
+    /// type cycles, import pairs, unresolved extensions and the
+    /// cross-check), the index's type edges and system modules, and the
+    /// roll-ups' coupling figures (M7b).
+    public static let currentSchemaVersion = 10
 
     /// The output format version (`currentSchemaVersion` when written).
     public let schemaVersion: Int
     /// The tool that wrote the report.
     public let tool: ToolInfo
-    /// The SwiftCodeMetrics versions behind the complexity scores.
+    /// The SwiftCodeMetrics versions behind the complexity and coupling
+    /// values.
     public let metrics: MetricsInfo
     /// The package name from `Package.swift`.
     public let package: String
@@ -100,192 +107,12 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// entries cover and each run's dead lines per module; absent when the
     /// collector didn't run (M7, design §5, §9.2).
     public internal(set) var deadCode: DeadCodeReport?
+    /// SwiftCodeMetrics' types with their values, the edges and cycles
+    /// between them, each target's import pairs and unresolved
+    /// extensions, and the cross-check against the index (M7b, design
+    /// §2.3–§2.5, §6); present exactly when `metrics.couplingDefinition`
+    /// is set.
+    public internal(set) var syntaxCoupling: SyntaxCouplingReport?
     /// What the history collector found; absent when it didn't run (PRD §7.13).
     public internal(set) var history: HistoryReport?
-
-    /// The report with `history` attached and the history collector's
-    /// status replaced by `status`.
-    func with(history: HistoryReport?, status: CollectorStatus) -> Self {
-        var report = replacing(status, rollups: rollups, coverage: coverage, mutation: mutation, warnings: warnings)
-        report.history = history
-        return report
-    }
-
-    /// The report with `build` attached, the `build` collector's status
-    /// replaced by `status` and the roll-ups' type-check figures rebuilt
-    /// from it with `totals` as each scope's total (M7, design §6.4): how
-    /// the scan attaches its T1 build's mapped timings, whose warnings are
-    /// already among the findings and counted in the roll-ups, so a fresh
-    /// scan and a carried one roll them up alike. A nil `build` leaves
-    /// every roll-up without type-check figures.
-    func with(build: BuildReport?, totals: TypeCheckTotals, status: CollectorStatus) -> Self {
-        let plain = rollups.map { $0.with(typecheck: nil) }
-        let built = build.map { held in
-            TypeCheckRollupBuilder(targets: targets, records: records, report: held, totals: totals).rollups(plain)
-        }
-        var report = replacing(
-            status,
-            rollups: built ?? plain,
-            coverage: coverage,
-            mutation: mutation,
-            warnings: warnings
-        )
-        report.build = build
-        report.history = history
-        return report
-    }
-
-    /// The report with the T1 `group`'s build, index and dead-code results
-    /// attached and their collectors' statuses replaced.
-    func with(_ group: PackageScanner.IndexGroup) -> Self {
-        with(build: group.report, totals: group.typeCheckTotals, status: group.build.result.status)
-            .with(index: group.indexReport, status: group.indexStatus)
-            .with(deadCode: group.deadCodeReport, status: group.peripheryStatus)
-    }
-
-    /// The report with `deadCode` attached, the `periphery` collector's
-    /// status replaced by `status`, and the roll-ups' dead-code counts and
-    /// line ratios' dead lines rebuilt from it (M7, design §7): how a scan
-    /// attaches its dead-code results, so a fresh scan and a carried one
-    /// roll them up alike. A nil `deadCode` leaves every roll-up without
-    /// dead-code counts and every line ratio without dead lines, dead code
-    /// not excluded.
-    func with(deadCode: DeadCodeReport?, status: CollectorStatus) -> Self {
-        let plain = rollups.map { $0.with(deadCode: nil).with(deadLines: nil) }
-        let built = deadCode.map { report in
-            DeadCodeRollupBuilder(targets: targets, records: records, report: report).rollups(plain)
-        }
-        var report = replacing(
-            status,
-            rollups: built ?? plain,
-            coverage: coverage,
-            mutation: mutation,
-            warnings: warnings
-        )
-        report.deadCode = deadCode
-        report.history = history
-        return report
-    }
-
-    /// The report with `index` attached, the `index` collector's status
-    /// replaced by `status` and the roll-ups' USR counts rebuilt from it
-    /// (M7): how a scan attaches its index results, so a fresh scan and a
-    /// carried one roll them up alike. A nil `index` leaves every roll-up
-    /// without USR counts.
-    func with(index: IndexReport?, status: CollectorStatus) -> Self {
-        let plain = rollups.map { $0.with(index: nil) }
-        let built = index.map { IndexRollupBuilder(targets: targets, records: records, report: $0).rollups(plain) }
-        var report = replacing(
-            status,
-            rollups: built ?? plain,
-            coverage: coverage,
-            mutation: mutation,
-            warnings: warnings
-        )
-        report.index = index
-        report.history = history
-        return report
-    }
-
-    /// The report with `added` as tool `tool`'s findings, replacing any it
-    /// held, and every roll-up's counts of them rebuilt as a scan counts
-    /// the findings of a tool that ran (M7, design §9.4): how a scan
-    /// carrying T1 results keeps the build's warnings, `swiftc` findings
-    /// already attached to the same records and places.
-    func with(findings added: [Finding], of tool: String) -> Self {
-        var report = self
-        report.findings = (findings.filter { $0.tool != tool } + added).sorted(by: PackageScanner.findingOrder)
-        let tally = FindingTally(findings: added, tools: [tool])
-        report.rollups = rollups.map { rollup in
-            let modules = RollupBuilder.modules(of: rollup, targets: targets)
-            let paths = Set(files.filter { modules.contains($0.module) }.map(\.path))
-            return rollup.with(
-                findings: tally.byRule(in: paths)[tool] ?? [:],
-                kinds: tally.byKind(in: paths)[tool] ?? [:],
-                of: tool
-            )
-        }
-        return report
-    }
-
-    /// The report with `added` among its warnings, once each, sorted as a
-    /// scan sorts them.
-    func with(warnings added: [ScanWarning]) -> Self {
-        var report = self
-        report.warnings = (warnings + added.filter { warnings.contains($0) == false })
-            .sorted(by: PackageScanner.warningOrder)
-        return report
-    }
-
-    /// The report with `coverage` attached, the coverage collector's status
-    /// replaced by `status`, the roll-ups' coverage rebuilt from it and
-    /// `added` among its warnings, once each (M5): how a scan that didn't
-    /// run the coverage collector carries coverage an earlier scan of the
-    /// same tree collected, with the warnings mapping it gave.
-    func with(coverage: CoverageReport, status: CollectorStatus, warnings added: [ScanWarning]) -> Self {
-        let plain = rollups.map { $0.with(coverage: nil) }
-        let built = CoverageRollupBuilder(targets: targets, records: records, coverage: coverage).rollups(plain)
-        let merged = (warnings + added.filter { warnings.contains($0) == false })
-            .sorted(by: PackageScanner.warningOrder)
-        var report = replacing(status, rollups: built, coverage: coverage, mutation: mutation, warnings: merged)
-        report.history = history
-        return report
-    }
-
-    /// The report with `mutation` attached, the SwiftMutator collector's
-    /// status replaced by `status`, the roll-ups' mutation results rebuilt
-    /// from it and `added` among its warnings, once each (M6, design §6.4):
-    /// how a scan that didn't run the SwiftMutator collector carries the
-    /// results an earlier scan of the same tree collected, with the
-    /// warnings mapping them gave.
-    func with(mutation: MutationReport, status: CollectorStatus, warnings added: [ScanWarning]) -> Self {
-        let plain = rollups.map { $0.with(mutation: nil) }
-        let built = MutationRollupBuilder(targets: targets, records: records, files: files, report: mutation)
-            .rollups(plain)
-        let merged = (warnings + added.filter { warnings.contains($0) == false })
-            .sorted(by: PackageScanner.warningOrder)
-        var report = replacing(status, rollups: built, coverage: coverage, mutation: mutation, warnings: merged)
-        report.history = history
-        return report
-    }
-
-    /// The report with `status` replacing its collector's status, and
-    /// `rollups`, `coverage`, `mutation` and `warnings` replacing its own,
-    /// its build, index and dead-code results kept, and no history.
-    private func replacing(
-        _ status: CollectorStatus,
-        rollups: [Rollup],
-        coverage: CoverageReport?,
-        mutation: MutationReport?,
-        warnings: [ScanWarning]
-    ) -> Self {
-        var report = Self(
-            schemaVersion: schemaVersion,
-            tool: tool,
-            metrics: metrics,
-            package: package,
-            configuration: configuration,
-            targets: targets,
-            records: records,
-            types: types,
-            files: files,
-            rollups: rollups,
-            sitrep: sitrep,
-            collectors: (collectors.filter { $0.name != status.name } + [status]).sorted { $0.name < $1.name },
-            findings: findings,
-            tests: tests,
-            dependencies: dependencies,
-            warnings: warnings,
-            effects: effects,
-            properties: properties,
-            clones: clones,
-            laws: laws,
-            coverage: coverage,
-            mutation: mutation
-        )
-        report.build = build
-        report.index = index
-        report.deadCode = deadCode
-        return report
-    }
 }

@@ -5,9 +5,10 @@
 //  `swiftstats report --format markdown` (PRD §10): derived signals first,
 //  then the collectors, coverage (M5), mutation (M6), the build and index
 //  and the dead code (M7), the project roll-up with findings per 1k
-//  stripped lines (D6), the side-effect, property-candidate, law-check and
-//  clone counts, the history's notes with its change-coupling pairs (read
-//  from the store's `couplingPair` table from M7), and per-module detail.
+//  stripped lines (D6), SwiftCodeMetrics' coupling (M7b), the
+//  side-effect, property-candidate, law-check and clone counts, the
+//  history's notes with its change-coupling pairs (read from the store's
+//  `couplingPair` table from M7), and per-module detail.
 //  Modules are listed by name, and findings of one count by tool, then
 //  rule or kind, each in NFC by its bytes (decided 2026-12-08), as every
 //  section lists the names, IDs and keys it orders by.
@@ -35,6 +36,7 @@ public enum MarkdownReport {
         lines += ["", "## Project", ""] + summary(project)
         lines += ["", "### Findings by rule", ""] + findings(project, field: \.findings, label: "Rule")
         lines += ["", "### Findings by kind", ""] + findings(project, field: \.findingKinds, label: "Kind")
+        lines += ["", "## Coupling (T0)", ""] + MarkdownCoupling.render(report.scan)
         lines += ["", "## Side effects", ""] + MarkdownEffects.render(report.scan)
         lines += ["", "## Property candidates", ""] + MarkdownProperties.render(report.scan)
         lines += ["", "## Law checks", ""] + MarkdownLaws.render(report.scan)

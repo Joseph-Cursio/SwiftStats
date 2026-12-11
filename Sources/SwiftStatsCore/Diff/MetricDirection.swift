@@ -16,7 +16,17 @@
 //  them, records with a USR and those without one by reason (an inactive
 //  `#if` branch isn't worse), module edges, declarations without a line
 //  count, and type-check times, which depend on the machine and its load
-//  (M7, design §10.3).
+//  (M7, design §10.3). From M7b (design §8.1–§8.3), a record's headline
+//  fan-out, its five parameter kinds and its mutable global, mutable
+//  static and singleton references are better lower, its implicit-member
+//  and chained fan-out, distinct base names, macro expansions and global
+//  and static references neutral; a type's NOM, weighted methods (both),
+//  LCOM4, `ceTotal` and cycle membership are better lower, its
+//  `caWithinModule`, `ceFamily`, NOA and unresolved names neutral; and the
+//  `coupling.*` roll-ups' fan-out, WMC and `ce` sizes, mutable-state
+//  users, types with LCOM4 above 1, syntax cycles and the types in them
+//  are better lower, every other `coupling.*` figure neutral (module Ce,
+//  Ca and instability describe structure, not a score).
 //
 
 /// Whether a metric going up is good, bad or neither.
@@ -37,6 +47,11 @@ public enum MetricDirection: String, Codable, Hashable, Sendable {
         "functionLength", "parameterCount", "maxNesting", "cognitive", "decisionCount",
         "swiftLintCompatible", "typeBodyLength", "typeMemberCount", "fileLength"
     ]
+    /// Path parts of a `coupling.*` distribution field: `coupling`, the
+    /// field and its statistic.
+    private static let couplingDistributionDepth = 3
+    /// `coupling.*` distributions whose sizes are better lower (M7b).
+    private static let lowerCouplingDistributions: Set<String> = ["fanOut", "wmc", "ce"]
     /// Paths, or path prefixes ending in a dot, that are better lower.
     private static let lowerPaths = [
         "findings.", "findingKinds.", "api.overExposed", "tests.xctestWithoutAssertions",
@@ -46,7 +61,12 @@ public enum MetricDirection: String, Codable, Hashable, Sendable {
         "mutation.survived", "mutation.noCoverage", "mutation.timedOut", "mutation.notCovered", "mutation.unmapped",
         "mutation.unkilled",
         "index.disagreements", "index.typeCycles", "index.typesInCycles",
-        "deadCode.unused.", "deadCode.records", "deadCode.productionRecords", "tests.lineRatio.deadLines"
+        "deadCode.unused.", "deadCode.records", "deadCode.productionRecords", "tests.lineRatio.deadLines",
+        "fanOut", "defaultedParameters", "variadicParameters", "inoutParameters", "closureParameters",
+        "escapingClosureParameters", "mutableGlobalRefs", "mutableStaticRefs", "singletonRefs",
+        "nom", "wmcCognitive", "wmcDecisions", "lcom4", "ceTotal", "inCycle",
+        "coupling.mutableGlobalUsers", "coupling.mutableStaticUsers", "coupling.singletonUsers",
+        "coupling.lcom4AboveOne", "coupling.typeCycles", "coupling.typesInCycles"
     ]
     /// Paths, or path prefixes ending in a dot, that are better higher.
     private static let higherPaths = [
@@ -62,6 +82,10 @@ public enum MetricDirection: String, Codable, Hashable, Sendable {
         let parts = path.split(separator: ".").map(String.init)
         if parts.count == distributionDepth, lowerDistributions.contains(parts[0]) {
             return sizeFields.contains(parts[1]) ? .lowerIsBetter : .neutral
+        }
+        if parts.count == couplingDistributionDepth, parts[0] == "coupling",
+           lowerCouplingDistributions.contains(parts[1]) {
+            return sizeFields.contains(parts.last ?? "") ? .lowerIsBetter : .neutral
         }
         if path.hasPrefix("tests.assertionsPerTest.") {
             return sizeFields.contains(parts.last ?? "") ? .higherIsBetter : .neutral

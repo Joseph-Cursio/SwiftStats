@@ -126,7 +126,8 @@ extension IndexCarryBase {
 
     /// `draft` with `perturbation` applied when it edits an option of one
     /// of H's runs (a rule, `CarryGen.indexRules`, or the index's
-    /// `reader:`); whether it does.
+    /// `reader:`); whether it does. A rule the perturbation drops
+    /// (`isMissing`) leaves no option of its lead.
     private func applyOption(_ perturbation: CarryGen.IndexPerturbation, to draft: inout Draft) -> Bool {
         let isReader = perturbation == .readerOptionChanged
         let reader = isReader ? (collector: IndexAdapter.name, lead: "reader:") : nil
@@ -134,6 +135,10 @@ extension IndexCarryBase {
             return false
         }
         let options = draft.options[edit.collector] ?? []
+        if perturbation.rule?.isMissing == true {
+            draft.options[edit.collector] = options.filter { $0.hasPrefix(edit.lead + " ") == false }
+            return true
+        }
         let value = isReader ? Self.otherReader : Self.olderRule
         draft.options[edit.collector] = Self.replacing(edit.lead + " ", in: options, with: value)
         return true

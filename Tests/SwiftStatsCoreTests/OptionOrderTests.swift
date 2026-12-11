@@ -67,7 +67,7 @@ struct OptionOrderTests {
 
     @Test("SwiftStats' own options list its excluded and generated globs in NFC bytes")
     func globOptions() {
-        let metrics = ComplexityScorer.metricsInfo(ignoresCaseStatements: false)
+        let metrics = ComplexityScorer.metricsInfo(ignoresCaseStatements: false, platformTable: "fixture")
         for listing in Self.listings {
             for texts in listing.listed {
                 let configuration = SwiftStatsConfiguration(
@@ -86,7 +86,8 @@ struct OptionOrderTests {
                 #expect(Self.bytes(options) == Self.bytes([
                     "excluded: \(listing.first)", "excluded: \(listing.second)",
                     "generated: \(listing.first)", "generated: \(listing.second)",
-                    "swiftlint ignores case statements: false"
+                    "swiftlint ignores case statements: false",
+                    "coupling platform table: fixture"
                 ]))
             }
         }

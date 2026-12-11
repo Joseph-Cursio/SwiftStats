@@ -3,8 +3,8 @@
 //  SwiftStatsCoreTests
 //
 //  The real Swift files the identity properties edit (design §3, §4.2):
-//  every `.swift` file under `Tests/Fixtures/`, the 123 files of the
-//  fourteen fixture packages (about 72 KB), and, for the soak only,
+//  every `.swift` file under `Tests/Fixtures/`, the 150 files of the
+//  fifteen fixture packages (about 94 KB), and, for the soak only,
 //  every file of SwiftStats' own `Sources/` (design D5). A Swift grammar
 //  generator was rejected: a corpus of real files plus edits reaches more
 //  of the language for far less code. Hidden folders (a fixture's

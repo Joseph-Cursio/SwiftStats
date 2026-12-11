@@ -4,7 +4,7 @@ import PropertyBased
 import Testing
 
 /// The source corpus and the trivia edit generator (design §3, D14): the
-/// corpus is the fixture packages' 123 Swift files, smallest first; each
+/// corpus is the fixture packages' 150 Swift files, smallest first; each
 /// edit lands where it says; the reparse refuses `f\n(x)` by its node
 /// kinds though its tokens are `f(x)`'s, and a CR LF edit across a
 /// multi-line string literal by its tokens (a line break inside the
@@ -76,19 +76,20 @@ struct TriviaEditGenTests {
         try #require(CorpusSource(path: "Example.swift", text: text, byteOrderMark: true))
     }
 
-    @Test("the corpus is the fixture packages' 123 Swift files, smallest first, two starting with a byte order mark")
+    @Test("the corpus is the fixture packages' 150 Swift files, smallest first, three starting with a byte order mark")
     func corpusFiles() {
         let corpus = SourceCorpus.fixtures
 
-        #expect(corpus.count == 123)
-        #expect(corpus.map(\.bytes.count).reduce(0, +) == 71_832)
+        #expect(corpus.count == 150)
+        #expect(corpus.map(\.bytes.count).reduce(0, +) == 94_013)
         #expect(corpus.map(\.bytes.count) == corpus.map(\.bytes.count).sorted())
         #expect(corpus.allSatisfy { source in
             let components = source.path.split(separator: "/")
             return components.allSatisfy { $0.hasPrefix(".") == false } && source.path.hasSuffix(".swift")
         })
         #expect(corpus.filter { $0.markLength > 0 }.map(\.path).sorted() == [
-            "Coverage/Sources/Probe/Bom.swift", "Index/Sources/IndexCore/Bom.swift"
+            "Coupling/Sources/CouplingCore/Bom.swift", "Coverage/Sources/Probe/Bom.swift",
+            "Index/Sources/IndexCore/Bom.swift"
         ])
         #expect(corpus.allSatisfy { TriviaEditor.edited($0, by: []) == $0.bytes })
         #expect(corpus.allSatisfy { TriviaEditGen.keepsShape([], in: $0) })
@@ -220,7 +221,7 @@ struct TriviaEditGenTests {
         #expect(TriviaEditor.tokenIndex(of: aimed(.header, 5), in: plain) == 5)
         #expect(TriviaEditor.tokenIndex(of: Self.edit(.blankLines, token: 5), in: source) == 5)
         #expect(aimed(.keyPart, 5).testDescription == "1 spaces before token 5, aimed inside a key part")
-        #expect(TriviaEditGen.headerFiles(in: SourceCorpus.fixtures).count == 4)
+        #expect(TriviaEditGen.headerFiles(in: SourceCorpus.fixtures).count == 8)
     }
 
     @Test("rotating edits moves each kind along the list, wrapping, and keeps the rest")
@@ -252,22 +253,22 @@ struct TriviaEditGenTests {
         }
 
         #expect(counts == [
-            "a file starting with a byte order mark": 11,
-            "a line break refused": 27,
-            "an edit kept inside a key part": 466,
-            "an edit kept inside an #if condition or extension header": 207,
-            "an edit refused": 85,
-            "every edit refused": 7,
+            "a file starting with a byte order mark": 9,
+            "a line break refused": 24,
+            "an edit kept inside a key part": 469,
+            "an edit kept inside an #if condition or extension header": 232,
+            "an edit refused": 82,
+            "every edit refused": 8,
             "kept: blankLines": 254,
-            "kept: blockComment": 247,
+            "kept: blockComment": 249,
             "kept: byteOrderMark": 266,
             "kept: crlfFile": 243,
             "kept: crlfLines": 273,
             "kept: indent": 292,
-            "kept: lineBreak": 255,
+            "kept: lineBreak": 258,
             "kept: lineComment": 248,
-            "kept: spaces": 253,
-            "kept: tabs": 257
+            "kept: spaces": 249,
+            "kept: tabs": 260
         ])
     }
 }
