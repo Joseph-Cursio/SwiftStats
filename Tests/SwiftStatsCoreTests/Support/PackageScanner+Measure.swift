@@ -8,11 +8,11 @@
 //  targets measured, each with the C99 name SwiftPM's rule gives it, and
 //  the table is found as a scan finds it by default. A scan takes each
 //  C99 name from the package description instead; the two agree because
-//  SwiftPM describes the name its rule gives, and step 1 uses the names
-//  only for their clash warnings. Once SwiftCodeMetrics is given the names
-//  (M7b step 2b), a call here measuring a target described with another
-//  C99 name would differ from a scan, so such a test measures through the
-//  described package, as `IndexFixtureScan` does.
+//  SwiftPM describes the name its rule gives. SwiftCodeMetrics is given
+//  the names (M7b step 2b), so a call here measuring a target described
+//  with another C99 name would differ from a scan; such a test measures
+//  through the described package, as `IndexFixtureScan` and
+//  `SyntaxWalkHarness` do.
 //
 
 import Foundation

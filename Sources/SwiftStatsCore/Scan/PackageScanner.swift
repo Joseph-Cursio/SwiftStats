@@ -225,7 +225,9 @@ public struct PackageScanner {
 
     /// SwiftStats' own measurements of `targets`' files, with the
     /// package's module names and the platform table `platformTable`
-    /// gives, whose warnings join the scan's.
+    /// gives, whose warnings join the scan's. SwiftCodeMetrics walks the
+    /// parsed files once (`SyntaxWalk`), and its records are joined to the
+    /// function records once (`SyntaxRecordJoin`).
     static func measure(
         _ targets: [TargetSummary],
         root: URL,
@@ -239,11 +241,15 @@ public struct PackageScanner {
         let (resolved, collisionWarnings) = KeyCollisions.resolve(collected.records)
         let ignoresCases = SwiftLintSettings.ignoresCaseStatements(packageRoot: root)
         let parsed = zip(targets, parsedByTarget).flatMap { target, files in files.map { (target.name, $0) } }
-        let (records, scoreWarnings) = ComplexityScorer.score(
-            resolved,
-            files: parsed,
-            ignoresCaseStatements: ignoresCases
+        let syntax = SyntaxWalk.run(
+            targets: targets,
+            parsedByTarget: parsedByTarget,
+            names: moduleNames,
+            options: SyntaxWalk.options(ignoresCaseStatements: ignoresCases),
+            table: table.table
         )
+        let joined = SyntaxRecordJoin.join(resolved, syntax: syntax, files: parsed)
+        let records = joined.records
         let (sitrep, sitrepWarnings) = sitrep(parsedByTarget)
         let generatedFiles = Set(collected.files.filter(\.generated).map(\.path))
         let inventory = TestInventory.inventory(
@@ -275,7 +281,7 @@ public struct PackageScanner {
             parsed: parsed,
             sitrep: sitrep,
             metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases, platformTable: table.sdkVersion),
-            warnings: readWarnings + collisionWarnings + scoreWarnings + sitrepWarnings
+            warnings: readWarnings + collisionWarnings + joined.warnings + syntax.warnings + sitrepWarnings
                 + moduleNames.warnings + table.warnings
         )
     }
