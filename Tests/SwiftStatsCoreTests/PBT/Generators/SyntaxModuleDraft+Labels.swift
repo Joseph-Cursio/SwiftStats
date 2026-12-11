@@ -1,0 +1,130 @@
+//
+//  SyntaxModuleDraft+Labels.swift
+//  SwiftStatsCoreTests
+//
+//  The classes a drafted package falls in (M7b, design §9.4, census), read
+//  from the draft alone, so a thousand draws cost no scan: each kind held;
+//  a nested type, one nested through an extension, a file-scoped type, a
+//  local type, two local types sharing a name in one target, an extension
+//  group; each form among the kept references, and a reference into
+//  another target; a 2-cycle and a cycle of three or more among the kept
+//  references inside one target outside a nesting family (a family's own
+//  references are no edges, Spec §9.4), by `ReachabilityModel`; several
+//  targets, a target of several files, the dashed target, a conditional
+//  import, two cycles of one size (the numbering's tie-break),
+//  and a twin declaration.
+//
+
+extension SyntaxModuleDraft {
+    /// What the census and the properties count when several targets are
+    /// held.
+    static let severalTargets = "several targets"
+    /// When a target has more than one file.
+    static let severalFiles = "a target with several files"
+    /// When the dashed target is held.
+    static let dashedTarget = "the dashed target"
+    /// When a file imports under `#if`.
+    static let conditionalImport = "a conditional import"
+    /// When a type is nested.
+    static let nestedType = "a nested type"
+    /// When a type is nested through an extension of its parent.
+    static let extensionNested = "a type nested through an extension"
+    /// When a top-level type is `private`.
+    static let fileScopedType = "a file-scoped type"
+    /// When a local type is declared.
+    static let localType = "a local type"
+    /// When two local types of one target share a name.
+    static let sharedLocal = "two local types sharing a name"
+    /// When an extension group is declared.
+    static let groupType = "an extension group"
+    /// When a reference names a type of another target.
+    static let crossTarget = "a reference into another target"
+    /// When a top-level slot is declared again under `#if`.
+    static let twinType = "a twin declaration"
+    /// When two cycles of one size are closed (the numbering's
+    /// tie-break, by first member).
+    static let sameSizeCycles = "two cycles of one size"
+    /// When the kept references inside a target close a 2-cycle.
+    static let twoCycle = "a 2-cycle"
+    /// When they close a cycle of three or more.
+    static let longCycle = "a cycle of three or more"
+
+    /// The dashed target's place.
+    static let dashedPlace = 2
+    /// A 2-cycle's size.
+    static let pairCycle = 2
+
+    /// The cycles the kept references close inside one target, outside a
+    /// nesting family, by `ReachabilityModel`, references into a `private`
+    /// family left out: SwiftCodeMetrics resolves those only in their own
+    /// file, so a draft's cycle through one may not be a stored cycle
+    /// (the properties fire their cycle classes from what was stored).
+    var draftCycles: [Set<Int>] {
+        let held = resolved
+        let edges = keptReferences.compactMap { _, reference -> (Int, Int)? in
+            guard let source = held[reference.source], let target = held[reference.target],
+                  source.target == target.target, source.root != target.root,
+                  held[target.root]?.fileScoped != true else {
+                return nil
+            }
+            return (reference.source, reference.target)
+        }
+        return ReachabilityModel.components(nodes: Array(held.keys), edges: edges)
+    }
+
+    /// The classes this draft falls in, each once.
+    var labels: [String] {
+        let held = resolved
+        let types = Array(held.values)
+        var found = Set(types.map { Self.label($0.kind) })
+        let kept = keptReferences.map(\.reference)
+        found.formUnion(kept.map { Self.label($0.form) })
+        let cycles = draftCycles
+        let localTargets = locals.map { local in
+            held[local.host].flatMap { $0.kind == .protocolType ? nil : $0.target }
+                ?? (Self.target(of: local.host) < targetCount ? Self.target(of: local.host) : 0)
+        }
+        let localNames = zip(localTargets, locals.map(\.name)).map { "\($0)-\($1)" }
+        let checks: [(Bool, String)] = [
+            (targetCount > 1, Self.severalTargets),
+            (fileCounts.prefix(targetCount).contains { $0 > 1 }, Self.severalFiles),
+            (targetCount > Self.dashedPlace, Self.dashedTarget),
+            (usedImports.contains(.conditional), Self.conditionalImport),
+            (types.contains { $0.parent != nil }, Self.nestedType),
+            (types.contains(where: \.inExtension), Self.extensionNested),
+            (types.contains(where: \.fileScoped), Self.fileScopedType),
+            (locals.isEmpty == false, Self.localType),
+            (Set(localNames).count < localNames.count, Self.sharedLocal),
+            (groups.contains { $0.module < targetCount }, Self.groupType),
+            (kept.contains { Self.target(of: $0.source) != Self.target(of: $0.target) }, Self.crossTarget),
+            (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
+            (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),
+            (Set(cycles.map(\.count)).count < cycles.count, Self.sameSizeCycles),
+            (twins.contains { held[$0.place].map(Self.isTwinnable) ?? false }, Self.twinType)
+        ]
+        found.formUnion(checks.filter(\.0).map(\.1))
+        return found.sorted()
+    }
+
+    /// The extra imports of the files the package holds.
+    var usedImports: [Imports] {
+        (0..<targetCount).flatMap { target in
+            (0..<fileCounts[target]).map { imports[target * Self.fileNames.count + $0] }
+        }
+    }
+
+    /// What the census counts for a held type of `kind`.
+    static func label(_ kind: Kind) -> String {
+        "a type of kind \(kind.rawValue)"
+    }
+
+    /// What it counts for a kept reference of `form`.
+    static func label(_ form: Form) -> String {
+        "a reference of form \(form.rawValue)"
+    }
+
+    /// Whether `type` may be declared again: top level, not `private`.
+    static func isTwinnable(_ type: Resolved) -> Bool {
+        type.parent == nil && type.fileScoped == false
+    }
+}

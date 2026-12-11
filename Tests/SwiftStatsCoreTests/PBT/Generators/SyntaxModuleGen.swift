@@ -1,0 +1,187 @@
+//
+//  SyntaxModuleGen.swift
+//  SwiftStatsCoreTests
+//
+//  Small drafted packages for the syntax coupling properties (M7b, design
+//  §9.4): `SyntaxModuleDraft`'s decisions, drawn up front, since the engine
+//  has no `flatMap`. A reference's source is drawn from the first target
+//  more often than the others, and its target from the source's own target
+//  mostly, so a package of one target still keeps most references, and
+//  edges and cycles form inside a module (SwiftCodeMetrics' edges never
+//  cross one, Spec §9.4); the first few references may be answered by one
+//  back. Pairs for `TypeDiffPBT` are a draft and a few
+//  edits of it (`SyntaxModulePair`): a slot held or dropped, a kind
+//  changed, a reference added.
+//
+
+import PropertyBased
+
+/// Generators of drafted packages.
+enum SyntaxModuleGen {
+    /// How many targets a package has.
+    static let targetCounts = 1...SyntaxModuleDraft.targetNames.count
+    /// How many files a target has.
+    static let fileCounts = 1...SyntaxModuleDraft.fileNames.count
+    /// The pool's size: every target's slots.
+    static let poolSize = SyntaxModuleDraft.targetNames.count * SyntaxModuleDraft.slotsPerTarget
+    /// How often a slot is held.
+    static let presentRate: Float = 0.85
+    /// The kinds, weighted towards structs, then classes, enums and
+    /// protocols, actors least; simplest first, so a draw shrinks to
+    /// structs.
+    static let kinds: [SyntaxModuleDraft.Kind] = [
+        .structType, .structType, .structType, .classType, .classType, .enumType, .enumType, .protocolType,
+        .protocolType, .actorType
+    ]
+    /// How often a nested slot is declared in an extension of its parent.
+    static let inExtensionRate: Float = 0.25
+    /// How often a top-level slot is `private`.
+    static let fileScopedRate: Float = 0.1
+    /// How many references are drawn, before those naming a slot the
+    /// package doesn't hold are left out. Assumed: twenty-four close cycles of
+    /// two and three in a good share of draws without making every type
+    /// one cycle.
+    static let referenceCount = 0...24
+    /// How many of the first references are answered by one back, so
+    /// 2-cycles, and two of them in one target (the numbering's
+    /// tie-break), come often.
+    static let echoCount = 0...6
+    /// Each target as a reference's source, the first one most.
+    static let sourceTargets = [0, 0, 0, 1, 1, SyntaxModuleDraft.dashedPlace]
+    /// How often a reference names a slot of its source's own target.
+    static let sameTargetRate: Float = 0.85
+    /// How many local types are drawn.
+    static let localCount = 0...2
+    /// A local type's name numbers: two, so two can share one.
+    static let localNames = 0...1
+    /// How many group extensions are drawn.
+    static let groupCount = 0...2
+    /// A file's extra imports, mostly none.
+    static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .bare, .foundation, .conditional]
+    /// Every target's file slots, each with its imports.
+    static let fileSlots = SyntaxModuleDraft.targetNames.count * SyntaxModuleDraft.fileNames.count
+    /// How many second declarations are drawn.
+    static let twinCount = 0...1
+
+    /// How many edits a pair's second draft makes.
+    static let editCount = 1...4
+
+    /// A slot's decisions.
+    static let slot = zip(
+        Gen.bool(presentRate),
+        Pick.element(of: kinds),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.fileNames.count),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.slotsPerTarget),
+        Gen.bool(inExtensionRate),
+        Gen.bool(fileScopedRate)
+    )
+    .map { present, kind, file, parent, inExtension, fileScoped in
+        SyntaxModuleDraft.Slot(
+            present: present,
+            kind: kind,
+            file: file,
+            parent: parent,
+            inExtension: inExtension,
+            fileScoped: fileScoped
+        )
+    }
+
+    /// A reference's decisions: its source's target and slot, whether it
+    /// stays in that target, the other target and slot, and its form.
+    static let reference = zip(
+        Pick.element(of: sourceTargets),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.slotsPerTarget),
+        Gen.bool(sameTargetRate),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.targetNames.count),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.slotsPerTarget),
+        Pick.element(of: SyntaxModuleDraft.Form.allCases)
+    )
+    .map { sourceTarget, sourceSlot, sameTarget, otherTarget, targetSlot, form in
+        let width = SyntaxModuleDraft.slotsPerTarget
+        return SyntaxModuleDraft.Reference(
+            source: sourceTarget * width + sourceSlot,
+            target: (sameTarget ? sourceTarget : otherTarget) * width + targetSlot,
+            form: form
+        )
+    }
+
+    /// A local type's decisions.
+    static let local = zip(
+        Gen<Int>.value(in: 0..<poolSize),
+        Gen<Int>.value(in: localNames),
+        Gen<Int>.value(in: 0..<poolSize)
+    )
+    .map { host, name, target in
+        SyntaxModuleDraft.Local(host: host, name: name, target: target)
+    }
+
+    /// A group extension's decisions.
+    static let group = zip(
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.targetNames.count),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.groupTypes.count),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.fileNames.count),
+        Gen<Int>.value(in: 0..<poolSize)
+    )
+    .map { module, extended, file, target in
+        SyntaxModuleDraft.Group(module: module, extended: extended, file: file, target: target)
+    }
+
+    /// A second declaration's decisions.
+    static let twin = zip(
+        Gen<Int>.value(in: 0..<poolSize),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.fileNames.count),
+        Pick.element(of: SyntaxModuleDraft.Kind.allCases)
+    )
+    .map { place, file, kind in
+        SyntaxModuleDraft.Twin(place: place, file: file, kind: kind)
+    }
+
+    /// A drafted package.
+    static let drafted = zip(
+        Gen<Int>.value(in: targetCounts),
+        Gen<Int>.value(in: fileCounts).array(of: SyntaxModuleDraft.targetNames.count),
+        slot.array(of: poolSize),
+        reference.array(of: referenceCount),
+        local.array(of: localCount),
+        group.array(of: groupCount),
+        Pick.element(of: importChoices).array(of: fileSlots),
+        twin.array(of: twinCount),
+        Gen<Int>.value(in: echoCount)
+    )
+    .map { targets, files, slots, references, locals, groups, imports, twins, echoes in
+        let answers = references.prefix(echoes).map { reference in
+            SyntaxModuleDraft.Reference(source: reference.target, target: reference.source, form: reference.form)
+        }
+        return SyntaxModuleDraft(
+            targetCount: targets,
+            fileCounts: files,
+            slots: slots,
+            references: references + answers,
+            locals: locals,
+            groups: groups,
+            imports: imports,
+            twins: twins
+        )
+    }
+
+    /// A drafted package and a seed for the order it is measured in.
+    static let ordered = zip(drafted, Gen<Int>.value(in: 0...Int.max)).map { draft, seed in
+        SyntaxModuleOrder(draft: draft, seed: seed)
+    }
+
+    /// One edit of a pair's second draft.
+    static let edit = zip(
+        Pick.element(of: SyntaxModulePair.Action.allCases),
+        Gen<Int>.value(in: 0..<poolSize),
+        Pick.element(of: SyntaxModuleDraft.Kind.allCases),
+        reference
+    )
+    .map { action, place, kind, reference in
+        SyntaxModulePair.Edit(action: action, place: place, kind: kind, reference: reference)
+    }
+
+    /// A draft and a few edits of it.
+    static let pair = zip(drafted, edit.array(of: editCount)).map { first, edits in
+        SyntaxModulePair(first: first, edits: edits)
+    }
+}
