@@ -4,7 +4,8 @@
 //
 //  Design §6.2.1–§6.2.2: module pairs, with rules 1, 2, 8 and 9 (rule 8
 //  also for an import of `SwiftShims` or `Builtin` when no target has that
-//  name: design erratum E8), and the
+//  name, conditional or not, and rule 1 not for it: design errata E8 and
+//  E9), and the
 //  module values, with §6.3.1's arithmetic. A value is classed only when
 //  the one-sided pairs that feed it explain its whole difference:
 //  syntax − index = (syntax-only feeding pairs) − (index-only feeding pairs).
@@ -52,7 +53,7 @@ extension CrossCheckReferenceRun {
         for (pair, facts) in syntax where index[pair] == nil {
             let implied = Self.toolchainModules.contains(pair.target) && targets[pair.target] == nil
             let rules: [(applies: Bool, kind: Kind)] = [
-                (facts.conditionalFacts == facts.facts && !system.contains(pair), .buildConfiguration),
+                (facts.conditionalFacts == facts.facts && !system.contains(pair) && !implied, .buildConfiguration),
                 (isPlugin(pair.source) || isPlugin(pair.target), .pluginTarget),
                 (system.contains(pair) || implied, .systemModule)
             ]

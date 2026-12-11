@@ -11,7 +11,8 @@
 //  a syntax pair only conditional imports make and that names no system
 //  module, `systemModule` for one that does or that names a module the
 //  toolchain implies and the index never records (`SwiftShims`,
-//  `Builtin`; design erratum E8). Module values: each target's
+//  `Builtin`; design errata E8 and E9: such a pair is `systemModule` even
+//  when its imports are all conditional). Module values: each target's
 //  `ceAll`, `cePackage`, `caDirect`, `caTests` and instability, the index
 //  side's derived from its module edges with SwiftCodeMetrics'
 //  definitions; a count that differs is classed only when the one-sided
@@ -131,17 +132,20 @@ extension CrossCheck {
     }
 
     /// The kind of the syntax-only pair `pair`: rule 1 when only
-    /// conditional imports make it and it names no system module, then
-    /// rule 2, then rule 8 for a system module or a module the toolchain
-    /// implies that no target is named.
+    /// conditional imports make it and it names neither a system module
+    /// nor a module the toolchain implies that no target is named, then
+    /// rule 2, then rule 8 for either of those. The index records a
+    /// toolchain-implied module under no branch, active or not, so rule 8
+    /// explains such a pair without `#if` being evaluated (design erratum
+    /// E9).
     private func syntaxPairKind(_ pair: Pair, edge: SyntaxModuleEdge, isSystem: Bool) -> CrossCheckKind {
-        if edge.conditionalFacts == edge.facts, isSystem == false {
+        let implied = Self.toolchainModules.contains(pair.target) && targets[pair.target] == nil
+        if edge.conditionalFacts == edge.facts, isSystem == false, implied == false {
             return .buildConfiguration
         }
         if isPlugin(pair.source) || isPlugin(pair.target) {
             return .pluginTarget
         }
-        let implied = Self.toolchainModules.contains(pair.target) && targets[pair.target] == nil
         return isSystem || implied ? .systemModule : .unclassified
     }
 

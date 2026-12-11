@@ -25,7 +25,7 @@ struct CrossCheckFactsGenTests {
     /// The census: how many of the thousand draws reach each label.
     static let census: [String: Int] = [
         "a bare row": 212,
-        "a buildConfiguration item": 416,
+        "a buildConfiguration item": 356,
         "a conditional pair": 577,
         "a crossModule item": 338,
         "a crossModuleCycle item": 45,
@@ -50,7 +50,7 @@ struct CrossCheckFactsGenTests {
         "a noSyntaxValue item": 237,
         "a ownerlessReferrer item": 132,
         "a plain row": 269,
-        "a pluginTarget item": 768,
+        "a pluginTarget item": 769,
         "a qualifier row": 244,
         "a qualifierMember row": 233,
         "a qualifierReference item": 65,
@@ -60,7 +60,7 @@ struct CrossCheckFactsGenTests {
         "a signature row": 219,
         "a signatureExpression item": 56,
         "a system module": 954,
-        "a systemModule item": 328,
+        "a systemModule item": 376,
         "a testModules item": 157,
         "a testScope item": 157,
         "a toolchain import": 297,

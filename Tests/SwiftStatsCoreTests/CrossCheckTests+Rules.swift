@@ -16,7 +16,7 @@ import Testing
 /// index row, rule 4 for an index type no syntax type holds, rule 5 for a
 /// key two USRs or two local syntax types hold, rule 8 and rule 1 for
 /// syntax-only import pairs (rule 8 also for a module the toolchain
-/// implies, design erratum E8), rule 9 for an index-only pair no file
+/// implies, conditional imports included: design errata E8 and E9), rule 9 for an index-only pair no file
 /// imports, and rule 10 for a test target's edges.
 extension CrossCheckTests {
     /// The parts of `identity` as the listings spell an endpoint.
@@ -210,13 +210,17 @@ extension CrossCheckTests {
         #expect(block.agreements.first == CrossCheckReport.Agreement(family: .modulePairs, count: 0))
     }
 
-    @Test("rule 8: a syntax-only import of a module the toolchain implies is systemModule, unless a target is so named")
+    @Test("""
+        rule 8: a syntax-only import of a module the toolchain implies is systemModule, conditional or not \
+        (rule 1 leaves it alone, erratum E9), unless a target is so named
+        """)
     func toolchainModules() {
         var facts = CrossCheckSamples.facts()
         facts.syntaxPairs = [
             CrossCheckSamples.pair("Core", "SwiftShims", facts: 1, conditional: 0),
-            CrossCheckSamples.pair("Ext", "Builtin", facts: 1, conditional: 0),
+            CrossCheckSamples.pair("Ext", "Builtin", facts: 3, conditional: 3),
             CrossCheckSamples.pair("Ext", "SwiftShims", facts: 1, conditional: 1),
+            CrossCheckSamples.pair("Core", "BuiltinKit", facts: 1, conditional: 1),
             CrossCheckSamples.pair("Core", "SwiftShimsKit", facts: 1, conditional: 0)
         ]
         var named = facts
@@ -226,12 +230,14 @@ extension CrossCheckTests {
         }
 
         #expect(Self.listings(facts, in: .modulePairs) == [
-            listing("buildConfiguration", ["Ext", "SwiftShims"]),
+            listing("buildConfiguration", ["Core", "BuiltinKit"]),
             listing("systemModule", ["Core", "SwiftShims"]),
             listing("systemModule", ["Ext", "Builtin"]),
+            listing("systemModule", ["Ext", "SwiftShims"]),
             listing("unclassified", ["Core", "SwiftShimsKit"])
         ])
         #expect(Self.listings(named, in: .modulePairs) == [
+            listing("buildConfiguration", ["Core", "BuiltinKit"]),
             listing("buildConfiguration", ["Ext", "SwiftShims"]),
             listing("systemModule", ["Ext", "Builtin"]),
             listing("unclassified", ["Core", "SwiftShims"]),

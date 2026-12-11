@@ -3323,8 +3323,8 @@ SIDES = ["index", "syntax", None]
 CROSS_VALUES = ["ceAll", "cePackage", "caDirect", "caTests", "instability"]
 # Design 6.2.1: the modules SwiftCodeMetrics' `ceAll` leaves out.
 IMPLICIT_MODULES = {"Swift", "_Concurrency", "_StringProcessing"}
-# Rule 8 (design 6.3, as amended by erratum E8): modules
-# the toolchain implies, whose imports the index never records.
+# Rule 8 (design 6.3, as amended by errata E8 and E9): modules
+# the toolchain implies, whose imports the index never records, active or not.
 TOOLCHAIN_MODULES = {"SwiftShims", "Builtin"}
 # Design 6.5: the "not compared" texts (reading 72 for the backticks).
 NOT_COMPARED_TEXTS = {
@@ -3789,11 +3789,14 @@ class CrossModel:
             if (source, target) in index:
                 continue
             system = (source, target) in facts.system_modules
-            if pair["conditionalFacts"] == pair["facts"] and not system:
+            # Erratum E9: the index records a toolchain-implied module under
+            # no branch, so rule 1 leaves such a pair to rule 8.
+            implied = target in TOOLCHAIN_MODULES and target not in facts.targets
+            if pair["conditionalFacts"] == pair["facts"] and not system and not implied:
                 kind = 1
             elif self.is_plugin(source) or self.is_plugin(target):
                 kind = 2
-            elif system or (target in TOOLCHAIN_MODULES and target not in facts.targets):
+            elif system or implied:
                 kind = 8
             else:
                 kind = UNCLASSIFIED
