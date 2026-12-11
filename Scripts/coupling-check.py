@@ -98,7 +98,8 @@ Modes (each is written in its plan step, before that step's real run):
       the re-derived block as JSON. Also checks the block's shape (6.6) and
       that its counts tally its own items, and tallies the kinds with
       examples and every unclassified item. Step 11 adds the 27th listed
-      kind, localTypePlacement (decisions.md, 2026-12-10; design 9.1 E5).
+      kind, localTypePlacement (Docs/m7b-decisions.md, 2026-12-10;
+      design 9.1 E5).
   diff <store> <older> <newer> <diff.json> [--write-expected <file>] [--all]
       Step 8a (design 8.1-8.4, 10.3): re-derives from the two snapshots'
       rows (<older> and <newer> are snapshot ids, or commits naming one
@@ -3333,8 +3334,8 @@ def mode_edges(args):
 # `unclassified` last; rows marked "fan-out only" are never produced. A
 # kind's row number is its place in this list, and the rules below name
 # kinds, never row numbers, so the list can grow without renumbering them.
-# Step 11 (decisions.md, 2026-12-10; design 9.1 erratum E5) adds the 27th
-# listed kind, `localTypePlacement`, as row 13 of group C, after
+# Step 11 (Docs/m7b-decisions.md, 2026-12-10; design 9.1 erratum E5) adds
+# the 27th listed kind, `localTypePlacement`, as row 13 of group C, after
 # `nestingFamily` (reading 89): "a local type's stored properties:
 # SwiftCodeMetrics credits the local type, M7 its enclosing type".
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
@@ -4128,8 +4129,8 @@ class CrossModel:
         """The pairs (A, B) for which a production syntax edge L -> B exists,
         by full identity before design 6.2's merge, from a local type L whose
         owner is A (readings 90, 103): the index-only edges A -> B that
-        `localTypePlacement` explains (decisions.md, 2026-12-10; design 9.1
-        erratum E5; reading 89)."""
+        `localTypePlacement` explains (Docs/m7b-decisions.md, 2026-12-10;
+        design 9.1 erratum E5; reading 89)."""
         found = set()
         for edges in syntax.values():
             for edge in edges:
