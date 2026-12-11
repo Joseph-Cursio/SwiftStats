@@ -99,7 +99,7 @@ extension PackageScanner {
         let (targets, excludedFiles) = Self.excluding(TargetResolver.resolve(package), by: configuration)
         var pending = startBackground(root: root, targets: targets, configuration: configuration, tiers: tiers)
         pending.prepareMutation(git: git, ignoring: ignoring, saving: saving, indexSaving: indexSaving)
-        let scan = Self.measured(targets, root: root, configuration: configuration)
+        let scan = measured(targets, of: package, root: root, configuration: configuration)
         let (measured, effects) = (scan.measurements, scan.effects)
         let external = try externalRuns(
             root: root,

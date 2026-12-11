@@ -48,15 +48,24 @@ extension PackageScanner {
         let effects: EffectScan
     }
 
-    /// SwiftStats' own measurements of `targets`' files, with side effects
-    /// joined to their records.
+    /// SwiftStats' own measurements of `targets`' files, with the
+    /// package's module names and the platform table `platformTable` gives,
+    /// and side effects joined to their records.
     static func measured(
         _ targets: [TargetSummary],
         root: URL,
-        configuration: SwiftStatsConfiguration
+        configuration: SwiftStatsConfiguration,
+        moduleNames: ModuleNames,
+        platformTable: PlatformTableSource
     ) -> MeasuredScan {
         let (unjoined, milliseconds) = Stopwatch.time {
-            measure(targets, root: root, configuration: configuration)
+            measure(
+                targets,
+                root: root,
+                configuration: configuration,
+                moduleNames: moduleNames,
+                platformTable: platformTable
+            )
         }
         let effects = effects(of: unjoined, targets: targets, configuration: configuration)
         var measurements = unjoined
@@ -120,5 +129,23 @@ extension PackageScanner {
                 milliseconds: milliseconds
             )
         }
+    }
+
+    /// SwiftStats' own measurements of `targets`, the scanned targets of
+    /// `package`, with its module names and the platform table this
+    /// scanner's source gives, and side effects joined to their records.
+    func measured(
+        _ targets: [TargetSummary],
+        of package: DescribedPackage,
+        root: URL,
+        configuration: SwiftStatsConfiguration
+    ) -> MeasuredScan {
+        Self.measured(
+            targets,
+            root: root,
+            configuration: configuration,
+            moduleNames: ModuleNames(targets: package.targets),
+            platformTable: platformTable
+        )
     }
 }

@@ -177,7 +177,13 @@ struct IndexFixtureScan {
         )
         let package = try fixture.package.describer.describePackage(at: root)
         let targets = PackageScanner.excluding(TargetResolver.resolve(package), by: configuration).targets
-        let measured = PackageScanner.measured(targets, root: root, configuration: configuration).measurements
+        let measured = PackageScanner.measured(
+            targets,
+            root: root,
+            configuration: configuration,
+            moduleNames: ModuleNames(targets: package.targets),
+            platformTable: .located
+        ).measurements
         return scanner.runIndexGroup(
             root: root,
             configuration: configuration,

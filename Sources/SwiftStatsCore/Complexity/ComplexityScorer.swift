@@ -18,14 +18,21 @@ enum ComplexityScorer {
     /// The UTF-8 byte order mark's length, which SwiftStats counts on line 1.
     private static let byteOrderMarkLength = 3
 
-    /// The SwiftCodeMetrics versions behind the scores.
-    static func metricsInfo(ignoresCaseStatements: Bool) -> MetricsInfo {
+    /// The SwiftCodeMetrics versions behind the scores and the coupling
+    /// values, with `platformTable`, the SDK version of the platform table
+    /// the scan passes (`missing` when it found none): SwiftCodeMetrics
+    /// reports a table only from a module pass, so the one SwiftStats
+    /// passes is authoritative (M7b, design §4).
+    static func metricsInfo(ignoresCaseStatements: Bool, platformTable: String) -> MetricsInfo {
         let version = SwiftCodeMetrics.version
         return MetricsInfo(
             library: version.library,
             complexityDefinition: version.complexityDefinition,
             swiftLintReference: version.swiftLintReference,
-            swiftLintIgnoresCaseStatements: ignoresCaseStatements
+            swiftLintIgnoresCaseStatements: ignoresCaseStatements,
+            couplingDefinition: version.couplingDefinition,
+            platformTable: platformTable,
+            swiftSyntax: version.swiftSyntax
         )
     }
 

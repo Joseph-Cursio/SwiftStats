@@ -32,6 +32,9 @@ public struct PackageScanner {
     /// libIndexStore.dylib, for the `index` collector: the product's
     /// `IndexStoreReader`, or a test's recorded source.
     var indexSource: @Sendable (_ store: URL, _ library: URL) throws -> any IndexStoreSource = IndexStoreReader.open
+    /// Where the scan takes SwiftCodeMetrics' platform table from: found
+    /// beside the binary by default, or a test's own (M7b, design §1.4).
+    var platformTable: PlatformTableSource = .located
 
     /// Creates a scanner that learns a package's targets through
     /// `describer` and finds external tools with `tools`, or skips them
@@ -220,12 +223,17 @@ public struct PackageScanner {
         return (SitrepCounter.report(for: sitrepFiles), warnings)
     }
 
-    /// SwiftStats' own measurements of `targets`' files.
+    /// SwiftStats' own measurements of `targets`' files, with the
+    /// package's module names and the platform table `platformTable`
+    /// gives, whose warnings join the scan's.
     static func measure(
         _ targets: [TargetSummary],
         root: URL,
-        configuration: SwiftStatsConfiguration
+        configuration: SwiftStatsConfiguration,
+        moduleNames: ModuleNames,
+        platformTable: PlatformTableSource
     ) -> ScanMeasurements {
+        let table = PlatformTableLocator.locate(platformTable)
         let (parsedByTarget, readWarnings) = parseFiles(of: targets, root: root)
         let collected = collect(targets, parsedByTarget, generated: configuration.generated.map(GlobPattern.init))
         let (resolved, collisionWarnings) = KeyCollisions.resolve(collected.records)
@@ -266,8 +274,9 @@ public struct PackageScanner {
             laws: LawCheckCollector.detect(collected.laws, generatedFiles: generatedFiles),
             parsed: parsed,
             sitrep: sitrep,
-            metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases),
+            metrics: ComplexityScorer.metricsInfo(ignoresCaseStatements: ignoresCases, platformTable: table.sdkVersion),
             warnings: readWarnings + collisionWarnings + scoreWarnings + sitrepWarnings
+                + moduleNames.warnings + table.warnings
         )
     }
 

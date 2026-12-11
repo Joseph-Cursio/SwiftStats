@@ -185,9 +185,12 @@
   },
   "metrics" : {
     "complexityDefinition" : "complexity-1",
+    "couplingDefinition" : "coupling-2",
     "library" : "0.3.0",
+    "platformTable" : "27.2",
     "swiftLintIgnoresCaseStatements" : false,
-    "swiftLintReference" : "0.65.1"
+    "swiftLintReference" : "0.65.1",
+    "swiftSyntax" : "603.0.2"
   },
   "package" : "AllKinds",
   "records" : [
@@ -2317,7 +2320,7 @@
       }
     }
   ],
-  "schemaVersion" : 9,
+  "schemaVersion" : 10,
   "sitrep" : {
     "imports" : [
       {
