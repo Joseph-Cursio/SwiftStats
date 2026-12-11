@@ -10,9 +10,10 @@
 //  and referrers (records with a primary USR only), the edges, the
 //  production types with their fan-in and cycle number, and the family
 //  references, each list in a fixed order; the facts the dead-code
-//  mapping reads from the same join and ownership (`DeadCodeIndex`); and
-//  a warning naming the package type definitions no type record holds,
-//  which have no type row, fan-in or cycle.
+//  mapping reads from the same join and ownership (`DeadCodeIndex`); a
+//  warning naming the package type definitions no type record holds,
+//  which have no type row, fan-in or cycle; and M7b's type-edge rows and
+//  system modules (`TypeEdges`), kept in memory, not yet in the block.
 //
 
 /// The coupling the T1 build's index gives a scan.
@@ -41,6 +42,9 @@ struct IndexCoupling {
     /// The warning naming the package type definitions no type record of
     /// a matching kind holds; empty when there are none.
     let warnings: [ScanWarning]
+    /// The type-edge rows, system modules and site lookups that failed
+    /// (M7b, design §5.1–§5.4).
+    let typeEdges: TypeEdges
 
     /// The coupling of `snapshot` for `scan`, its records joined by
     /// `join`, references and types read only from `joinable` files
@@ -64,6 +68,7 @@ struct IndexCoupling {
             packageTargets: packageTargets
         )
         types = Self.types(graph, ownership: input.ownership)
+        typeEdges = TypeEdges(graph: graph, ownership: input.ownership, snapshot: snapshot)
         familyReferences = graph.familyReferences.sorted { lhs, rhs in
             CodePointOrder.precedes(
                 [lhs.fromFamily, lhs.toFamily, lhs.via.rawValue],
@@ -81,8 +86,9 @@ struct IndexCoupling {
     /// What the reference graph reads for `scan` from `snapshot`, its
     /// records joined by `join` (built from the same snapshot, whose filed
     /// occurrences it keeps): each read unit's main file's target (the
-    /// first unit's, by name), the occurrence facts, and the types and
-    /// owners, references and types read only from `joinable` files.
+    /// first unit's, by name), the occurrence facts, the types and owners,
+    /// references and types read only from `joinable` files, and the
+    /// scan's parsed files.
     static func input(
         snapshot: IndexSnapshot,
         join: USRJoin,
@@ -113,7 +119,8 @@ struct IndexCoupling {
             ownership: ownership,
             topLevelLines: scan.topLevelLines,
             testModules: testModules,
-            targetOfFile: targetOfFile
+            targetOfFile: targetOfFile,
+            parsed: scan.parsed
         )
     }
 

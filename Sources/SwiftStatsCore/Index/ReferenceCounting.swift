@@ -8,8 +8,12 @@
 //  referrer names and family references gathered, then the reference's
 //  package type (the referenced type, or the referenced member's owner)
 //  for its fan-in, a family's type reference and the edges between
-//  production types. Families are `FunctionFamily`'s, named by their ids;
-//  a production family is one whose every member is production code.
+//  production types; and, for each non-test fan-in referrer of a
+//  production type, the evidence of its `typeEdge` row (M7b, design §5.1,
+//  §5.2): the OR of its references' bits, each type mention's site class
+//  from SwiftStats' parse (`ReferenceSite`), and its first reference.
+//  Families are `FunctionFamily`'s, named by their ids; a production
+//  family is one whose every member is production code.
 //
 
 /// Gathers the counts of `ReferenceGraph`, one reference at a time.
@@ -32,6 +36,12 @@ struct ReferenceCounting {
     private(set) var typeReferrers: [String: ReferenceGraph.Referrers<ReferenceGraph.TypeReferrer>] = [:]
     /// The edges between production types, by the referring type's USR.
     private(set) var typeEdges: [String: Set<String>] = [:]
+    /// The evidence of each non-test referrer of a production type.
+    private(set) var typeEdgeEvidence: [TypeEdgeEvidence.Pair: TypeEdgeEvidence] = [:]
+    /// How many explicit type mentions had no token at their position.
+    private(set) var siteNotFound = 0
+    /// Classes the type mentions' sites.
+    private var sites: ReferenceSite.Classifier
 
     /// A pass over `input`'s references.
     init(_ input: ReferenceGraph.Input) {
@@ -49,6 +59,17 @@ struct ReferenceCounting {
         }
         familyOf = families
         isProductionFamily = production
+        let ownership = input.ownership
+        sites = ReferenceSite.Classifier(parsed: input.parsed, occurrences: input.join.filedOccurrences) { occurrence in
+            Self.namesPackageType(occurrence, in: ownership)
+        }
+    }
+
+    /// Whether `occurrence`'s symbol is one of `ownership`'s package types,
+    /// or a constructor whose owner is one (design §5.3's member lookup).
+    static func namesPackageType(_ occurrence: IndexOccurrenceFact, in ownership: TypeOwnership) -> Bool {
+        ownership.types[occurrence.usr] != nil
+            || occurrence.kind == IndexSymbolKind.constructor && ownership.owner(of: occurrence.usr) != nil
     }
 
     /// Counts the reference `located`.
@@ -79,18 +100,19 @@ struct ReferenceCounting {
                 )
             }
         }
-        countType(usr, container: container, isTest: isTest, sourceFamily: sourceFamily)
+        countType(located, container: container, isTest: isTest, sourceFamily: sourceFamily)
     }
 
-    /// Counts a reference to `usr` from `container` (in a test target when
-    /// `isTest`, of `sourceFamily` when a record) against the package type
-    /// it names or whose member it names.
+    /// Counts the reference `located` from `container` (in a test target
+    /// when `isTest`, of `sourceFamily` when a record) against the package
+    /// type it names or whose member it names.
     private mutating func countType(
-        _ usr: String,
+        _ located: OccurrenceFacts.Located,
         container: ReferenceContainer,
         isTest: Bool,
         sourceFamily: String?
     ) {
+        let usr = located.occurrence.usr
         let ownership = resolver.input.ownership
         guard let referenced = ownership.types[usr] != nil ? usr : ownership.owner(of: usr),
               let type = ownership.types[referenced] else {
@@ -115,12 +137,61 @@ struct ReferenceCounting {
                 } else {
                     typeReferrers[referenced, default: .init()].otherModules.insert(referrer)
                 }
+                addEvidence(located, of: referrer, to: type, container: container)
             }
         }
         if let owner = container.owner, owner != referenced, isTest == false,
            ownership.types[owner]?.isProduction == true, type.isProduction,
            ownership.isNested(owner, referenced) == false {
             typeEdges[owner, default: []].insert(referenced)
+        }
+    }
+
+    /// Adds the reference `located`, from `container`, to the evidence of
+    /// `referrer`, a non-test referrer of the production type `type`
+    /// (design §5.2): the placement bits (an edge exactly when
+    /// `countType` adds one), then the reference class: implicit, a type
+    /// mention with its site class, an enum case member, another member.
+    private mutating func addEvidence(
+        _ located: OccurrenceFacts.Located,
+        of referrer: ReferenceGraph.TypeReferrer,
+        to type: TypeOwnership.PackageType,
+        container: ReferenceContainer
+    ) {
+        let ownership = resolver.input.ownership
+        let occurrence = located.occurrence
+        var bits: TypeEdgeMask = container.target == type.module ? .sameTarget : .otherTarget
+        if case .owner(let owner) = referrer {
+            bits.insert(container.target == ownership.types[owner]?.module ? .ownerTarget : .foreignTarget)
+            if ownership.isNested(owner, type.usr) {
+                bits.insert(.nested)
+            } else if ownership.types[owner]?.isProduction == true {
+                bits.insert(.edge)
+            }
+        }
+        if occurrence.roles & IndexSymbolKind.Role.implicit != 0 {
+            bits.insert(.implicit)
+        } else if occurrence.usr == type.usr {
+            bits.insert(.typeMention)
+            if let site = sites.site(of: located) {
+                bits.insert(site.bit)
+            } else {
+                siteNotFound += 1
+                bits.insert(.sitePlain)
+            }
+        } else {
+            bits.insert(occurrence.kind == IndexSymbolKind.enumConstant ? .memberCase : .member)
+        }
+        let pair = TypeEdgeEvidence.Pair(referrer: referrer, referenced: type.usr)
+        if typeEdgeEvidence[pair] == nil {
+            typeEdgeEvidence[pair] = TypeEdgeEvidence(
+                mask: bits,
+                file: located.file,
+                line: occurrence.line,
+                column: occurrence.column
+            )
+        } else {
+            typeEdgeEvidence[pair]?.add(bits, file: located.file, line: occurrence.line, column: occurrence.column)
         }
     }
 

@@ -92,7 +92,7 @@ enum ModuleEdges {
 
     /// Whether `path` is a unit's main file in the package: neither empty
     /// nor absolute (outside the root).
-    private static func isPackagePath(_ path: String) -> Bool {
+    static func isPackagePath(_ path: String) -> Bool {
         path.isEmpty == false && path.hasPrefix("/") == false
     }
 }

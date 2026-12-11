@@ -2,13 +2,15 @@
 //  CouplingHarness.swift
 //  SwiftStatsCoreTests
 //
-//  The Index fixture's coupling built straight from its recorded index
-//  (M7, design §4, §13 step 5b), without a scan: a measured copy of the
-//  fixture (`BuildFixture`), `reader.json` read through
+//  A recorded fixture's coupling, the Index fixture's by default, built
+//  straight from its recorded index (M7, design §4, §13 step 5b; M7b,
+//  design §9.2 `TypeEdgeMaskTests`), without a scan: a measured copy of
+//  the fixture (`BuildFixture`), `reader.json` read through
 //  `RecordedIndexSource` with the copy's paths put back, walked with the
 //  recorded describe, joined to the copy's records, and the reference
-//  graph's input and the coupling made from that, so a test can ask for
-//  one reference's container or one declaration's owner.
+//  graph's input (the copy's parsed files included) and the coupling made
+//  from that, so a test can ask for one reference's container, one
+//  declaration's owner or one type-edge row.
 //  Nothing is built or run.
 //
 
@@ -16,7 +18,7 @@ import Foundation
 @testable import SwiftStatsCore
 import Testing
 
-/// The Index fixture's coupling, from its recording.
+/// A recorded fixture's coupling, from its recording.
 struct CouplingHarness {
     /// The measured copy.
     let fixture: BuildFixture
@@ -31,13 +33,18 @@ struct CouplingHarness {
     /// The coupling as the `index` block writes it.
     let coupling: IndexCoupling
 
-    /// The harness over the recording.
+    /// The harness over the Index fixture's recording.
     init() throws {
-        let copy = try BuildFixture()
+        try self.init(.index)
+    }
+
+    /// The harness over `recorded`'s recording.
+    init(_ recorded: RecordedFixture) throws {
+        let copy = try BuildFixture(recorded)
         do {
-            let package = try JSONDecoder().decode(DescribedPackage.self, from: IndexFixture.data("describe.json"))
+            let package = try JSONDecoder().decode(DescribedPackage.self, from: recorded.data("describe.json"))
             let source = try RecordedIndexSource(
-                recording: IndexFixture.data("reader.json"),
+                recording: recorded.data("reader.json"),
                 restoring: IndexFixtureScan.restoring(copy)
             )
             let filter = try UnitFilter(root: copy.root, scratch: copy.build, package: package)
@@ -53,7 +60,8 @@ struct CouplingHarness {
                 targets: copy.targets,
                 topLevelLines: measured.topLevelLines,
                 fileScopedTypes: measured.fileScopedTypes,
-                warnings: measured.warnings
+                warnings: measured.warnings,
+                parsed: PackageScanner.parsedByPath(measured.parsed)
             )
             fixture = copy
             snapshot = walked

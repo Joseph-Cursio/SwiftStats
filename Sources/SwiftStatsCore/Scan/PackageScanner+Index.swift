@@ -124,6 +124,11 @@ extension PackageScanner {
         return exports
     }
 
+    /// The `parsed` files by path, the first of a path kept.
+    static func parsedByPath(_ parsed: [(module: String, file: ParsedFile)]) -> [String: ParsedFile] {
+        Dictionary(parsed.map { ($0.file.path, $0.file) }) { first, _ in first }
+    }
+
     /// The real path of `url`, symbolic links resolved (realpath(3)); its
     /// path when it can't be resolved.
     private static func realPath(_ url: URL) -> String {
@@ -318,7 +323,8 @@ extension PackageScanner {
                 topLevelLines: measured.topLevelLines,
                 fileScopedTypes: measured.fileScopedTypes,
                 warnings: measured.warnings,
-                exportedImports: Self.exportedImports(of: measured.parsed)
+                exportedImports: Self.exportedImports(of: measured.parsed),
+                parsed: Self.parsedByPath(measured.parsed)
             )
             let index = index(after: mapped.run, configuration: configuration, scan: scan)
             let periphery = periphery(after: mapped.run, index: index, configuration: configuration, scan: scan)

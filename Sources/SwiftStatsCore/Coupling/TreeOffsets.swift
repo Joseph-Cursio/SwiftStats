@@ -12,6 +12,8 @@
 //  one: what `SourceLocationConverter.position(ofLine:column:)` gives,
 //  from one pass over each file's bytes. A SwiftStats range ends at its
 //  last byte (`FileContext.span`), so its byte range ends one past it.
+//  The index's type mentions (§5.3) use the same helper, and its inverse
+//  names a token's position as the index does.
 //
 
 /// Byte offsets in the parsed trees of a scan's files.
@@ -71,6 +73,29 @@ struct TreeOffsets {
             return nil
         }
         return start ..< max(start, last + 1)
+    }
+
+    /// The SwiftStats position of tree offset `offset` in `file`, a line-1
+    /// column carrying the byte order mark when the file had one: the
+    /// inverse of `offset(of:in:)`; nil for a file not parsed or a
+    /// negative offset.
+    func position(ofOffset offset: Int, in file: String) -> SourcePosition? {
+        guard let fileLines = lines[file], offset >= 0 else {
+            return nil
+        }
+        let starts = fileLines.starts
+        var low = 0
+        var high = starts.count - 1
+        while low < high {
+            let middle = (low + high + 1) >> 1
+            if starts[middle] <= offset {
+                low = middle
+            } else {
+                high = middle - 1
+            }
+        }
+        let shift = low == 0 && fileLines.hasByteOrderMark ? ParsedFile.byteOrderMarkLength : 0
+        return SourcePosition(line: low + 1, column: offset - starts[low] + 1 + shift)
     }
 
     /// The line holding tree offset `offset` in `file`; nil for a file not

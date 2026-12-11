@@ -21,6 +21,25 @@ struct ReferenceContainer {
         case type(TypeIdentity)
         /// The file, by path.
         case file(String)
+
+        /// The identity as a `typeEdge` row names a container referrer
+        /// (M7b, design §5.1): `record:<key>`, `symbol:<usr>`,
+        /// `type:<module>|<typePath>|<typeFile>` or `file:<path>`.
+        var description: String {
+            switch self {
+            case .record(let key):
+                "record:" + key
+
+            case .symbol(let usr):
+                "symbol:" + usr
+
+            case .type(let identity):
+                "type:" + [identity.module, identity.typePath, identity.typeFile].joined(separator: "|")
+
+            case .file(let path):
+                "file:" + path
+            }
+        }
     }
 
     /// The container.

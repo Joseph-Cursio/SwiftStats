@@ -73,6 +73,9 @@ enum IndexAdapter {
         /// The modules each target's parsed files re-export
         /// (`@_exported import`), by target name.
         var exportedImports: [String: Set<String>] = [:]
+        /// The scan's parsed files, by path, which the type edges' sites
+        /// are classed from (M7b, design §5.3).
+        var parsed: [String: ParsedFile] = [:]
     }
 
     /// A read that can't go on.
