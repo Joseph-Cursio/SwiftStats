@@ -123,6 +123,12 @@ struct CrossCheck {
     var syntaxEdges: [EdgeKey: [CrossCheckFacts.SyntaxEdge]] = [:]
     /// Each one-sided edge item's side and kind, by key.
     var edgeKinds: [EdgeKey: (side: CrossCheckSide, kind: CrossCheckKind)] = [:]
+    /// Each nominal local syntax type's owner, the type M7 credits with
+    /// its stored properties' mentions (rule 13, `CrossCheck+LocalTypes`).
+    var localOwners: [SyntaxTypeIdentity: CrossCheckKey] = [:]
+    /// The index edges `localTypePlacement` explains: (A, B) where a local
+    /// type owned by A has a production syntax edge to B (rule 13).
+    var localPlacements: Set<EdgeKey> = []
     /// The syntax edges of each test target.
     var testEdges: [String: Int] = [:]
 
@@ -210,7 +216,7 @@ struct CrossCheck {
     /// The primary type record of `holder`: the leftmost record at its file
     /// and line that isn't an extension and whose name's last component is
     /// its key's path's.
-    private static func primaryRecord(
+    static func primaryRecord(
         of holder: CrossCheckFacts.SyntaxType,
         key: CrossCheckKey,
         starts: [RecordPlace: [CrossCheckFacts.TypeRecord]]

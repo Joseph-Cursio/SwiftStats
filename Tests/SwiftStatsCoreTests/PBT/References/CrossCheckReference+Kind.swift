@@ -22,6 +22,7 @@ extension CrossCheckReference {
         case inferredReceiver
         case labels
         case localTypeConstructor
+        case localTypePlacement
         case nestedFunctionCall
         case nestingFamily
         case noIndexValue
@@ -39,11 +40,12 @@ extension CrossCheckReference {
         case unclassified
         case unindexedSymbol
 
-        /// Design §6.3's order: rows 1–26, then `unclassified`.
+        /// Design §6.3's order: rows 1–27, then `unclassified`.
         static let listOrder: [Self] = [
             .buildConfiguration, .pluginTarget, .noIndexValue, .noSyntaxValue, .identityShared,
             .crossModuleCycle, .crossModule, .systemModule, .reexport, .testScope,
-            .extensionPlacement, .nestingFamily, .qualifierReference, .signatureExpression, .ownerlessReferrer,
+            .extensionPlacement, .nestingFamily, .localTypePlacement, .qualifierReference, .signatureExpression,
+            .ownerlessReferrer,
             .nestedFunctionCall, .localTypeConstructor, .labels,
             .inferredReceiver, .implicitMemberCase, .overloadMerge, .receiverSplit, .typealiasExpansion,
             .callableValue, .implicitOnly, .unindexedSymbol,

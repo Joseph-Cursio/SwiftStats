@@ -42,7 +42,8 @@ extension CrossCheckFacts {
             functionTypes[record.key] = FunctionType(
                 module: record.module,
                 typePath: record.typePath,
-                typeFile: record.typeFile
+                typeFile: record.typeFile,
+                parentKey: record.parentKey
             )
         }
     }

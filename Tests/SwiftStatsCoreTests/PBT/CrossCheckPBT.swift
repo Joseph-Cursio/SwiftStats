@@ -15,34 +15,43 @@ import Testing
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about a millisecond. The rarest required antecedent, a test module
-    /// item, comes in 157 of `CrossCheckFactsGenTests`' 1,000 draws, so 300
-    /// runs miss it with chance `(1 - 0.157)^300`, about 10⁻²² (design
-    /// D14's 10⁻⁶); a cycle item comes in 161 and a pair, edge, referrer
-    /// and module value item in over 900.
+    /// item, comes in 141 of `CrossCheckFactsGenTests`' 1,000 draws, so
+    /// 300 runs miss it with chance `(1 - 0.141)^300`, about 2 × 10⁻²⁰
+    /// (design D14's 10⁻⁶); a cycle item comes in 158 and a pair, edge,
+    /// referrer and module value item in over 900.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required kinds,
-    /// `implicitOnly` and `implicitMemberCase`, come in 37 of the census'
-    /// 1,000 draws, so 1,000 runs miss one with chance
-    /// `(1 - 0.037)^1000`, about 4 × 10⁻¹⁷; `crossModuleCycle` comes in 45
-    /// and every other kind in 56 or more, and the review's cases in 95
-    /// (an enclosing alias) or more.
+    /// The reference's base runs: the rarest required antecedent, a free
+    /// function's local pair whose index edge takes a kind after rule 13's
+    /// (step 11's review), comes in 38 of the census' 1,000 draws, so 1,000
+    /// runs miss it with chance `(1 - 0.038)^1000`, about 1.5 × 10⁻¹⁷
+    /// (design D14's 10⁻⁶, which asks for 357); the rarest kinds,
+    /// `crossModuleCycle` and `implicitMemberCase`, come in 40 and 76,
+    /// every other kind in 103 or more, and the other added cases in 81
+    /// (the `parentKey` chain's and a local method's local placements,
+    /// each counted only when its own owner step gave the owner) or more.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each.
     static let modelAntecedents = ["modulePairs", "edges", "referrers", "cycles", "testModules"].map { "a \($0) item" }
 
     /// The antecedents the reference comparison must reach: every kind
-    /// M7b produces, and the cases step 7's review added (design erratum
-    /// E8; `implicit` beside a plain mention, which rule 25 must not take).
+    /// M7b produces, the cases step 7's review added (design erratum E8;
+    /// `implicit` beside a plain mention, which rule 26 must not take),
+    /// rule 13's syntax-side twin and a free function's local type, which
+    /// must explain nothing (step 11, design erratum E5), and each of rule
+    /// 13's owner steps, each label counted only when its step gave the
+    /// owner (step 11's review; the audit's findings 1, 3 and 5), and rule
+    /// 11 before rule 13 (step 11's review).
     static let referenceAntecedents = [
         "buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", "identityShared", "crossModuleCycle",
         "crossModule",
-        "systemModule", "reexport", "testScope", "extensionPlacement", "nestingFamily", "qualifierReference",
-        "signatureExpression", "ownerlessReferrer", "inferredReceiver", "implicitMemberCase", "typealiasExpansion",
-        "implicitOnly", "unclassified"
+        "systemModule", "reexport", "testScope", "extensionPlacement", "nestingFamily", "localTypePlacement",
+        "qualifierReference", "signatureExpression", "ownerlessReferrer", "inferredReceiver", "implicitMemberCase",
+        "typealiasExpansion", "implicitOnly", "unclassified"
     ].map { "a \($0) item" } + [
-        "an implicit edge with a plain mention", "a file-scoped type", "an enclosing alias", "a toolchain import"
-    ]
+        "an implicit edge with a plain mention", "a file-scoped type", "an enclosing alias", "a toolchain import",
+        "a local twin", "a free function's local pair", "a local placement under extensionPlacement"
+    ] + CrossCheckFactsGen.ownerLabels.values.sorted()
 
     /// Invariant: the edge, referrer, pair, cycle and test module items
     /// are exactly the one-sided members of each family's two sets: module

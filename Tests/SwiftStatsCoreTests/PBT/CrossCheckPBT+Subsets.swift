@@ -9,8 +9,10 @@
 //  `ReachabilityModel` (the syntax side's over the kept stored edges, the
 //  index side's over the kept `edge` rows with a referrer, numbered by size
 //  and then first member), classify every
-//  item into a kind of §9.1's table, unclassified only for
-//  erratum E5's two items; a meta-test checks the dropping keeps the two
+//  item into a kind of §9.1's table, unclassified only for the two items
+//  rule 13 (`localTypePlacement`, step 11) classes, `Locals → Ledger` and
+//  its referrer, and only once the local `Collector`s that explain them
+//  are dropped while their ends stay; a meta-test checks the dropping keeps the two
 //  sides' keys aligned, and that dropping nothing reproduces the stored
 //  cycles; planted defects feed misaligned subsets to the checks.
 //
@@ -21,19 +23,27 @@ import PropertyBased
 import Testing
 
 extension CrossCheckPBT {
-    /// The base runs of `fixtureSubsetsStayClassified`, the engine's 100:
-    /// the fixture is scanned once per test (a few seconds), each run is
-    /// one cross-check over its facts (a millisecond or two). Its required
-    /// classes fired at step 9 in 93 (a stored cycle broken by a drop) and
-    /// 53 (erratum E5's edge dropped) of 100 runs, so 100 runs miss the
-    /// rarer with chance about `0.47^100`, under 10⁻³² (its shares drop a
-    /// tenth to six tenths of the keys).
-    static let subsetRuns = 100
+    /// The base runs of `fixtureSubsetsStayClassified`, over the engine's
+    /// 100: the fixture is scanned once per test (a few seconds), each run
+    /// is one cross-check over its facts (a millisecond or two). Its
+    /// rarest required class drops the local `Collector`s' key and keeps
+    /// `Locals` and `Ledger`: three keys each dropped when its own draw is
+    /// under the share (a tenth, three tenths or six tenths, equally
+    /// likely), so it comes with chance `(0.1 · 0.9² + 0.3 · 0.7² + 0.6 ·
+    /// 0.4²) / 3 = 0.108`, and 130 runs miss it with chance `0.892^130`,
+    /// about 3.5 × 10⁻⁷ (design D14's 10⁻⁶ asks for 121). The placement
+    /// kept whole comes with chance `(0.9³ + 0.7³ + 0.4³) / 3`, about 0.38,
+    /// and a broken stored cycle fired in 93 of step 9's 100 runs.
+    static let subsetRuns = 130
     /// What the tally counts when a drop breaks a stored cycle: a member
     /// dropped, another kept.
     static let brokenCycle = "a stored cycle broken"
-    /// What it counts when erratum E5's edge is dropped with an endpoint.
-    static let erratumDropped = "erratum E5's edge dropped"
+    /// What it counts when `Locals`, `Ledger` and the local `Collector`s
+    /// are all kept, so rule 13 classes `Locals → Ledger`.
+    static let placementKept = "the local placement kept"
+    /// What it counts when the `Collector`s are dropped and `Locals` and
+    /// `Ledger` kept, so nothing explains `Locals → Ledger`.
+    static let localsDropped = "the local types dropped, the placement's ends kept"
 
     /// The Coupling fixture's T1 facts, from a fresh indexed scan.
     static func fixtureFacts() async throws -> CrossCheckFacts {
@@ -144,17 +154,38 @@ extension CrossCheckPBT {
         return kept
     }
 
+    /// The keys of the local types whose syntax edges explain
+    /// `Locals → Ledger` (rule 13): the two `Collector`s' one key.
+    static func localKeys(_ facts: CrossCheckFacts) -> Set<CrossCheckKey> {
+        let placed = CrossCheckTests.localPlacements[0].key
+        let width = placed.count / SyntaxCouplingPBT.pairSize
+        let owner = Array(placed.prefix(width))
+        let target = Array(placed.suffix(width))
+        return Set(facts.syntaxEdges.filter { edge in
+            guard let function = facts.functionTypes[edge.source.localTo] else {
+                return false
+            }
+            let ownerParts = [function.module, function.typePath ?? "", function.typeFile ?? "", "nominal"]
+            return ownerParts == owner && FixtureSubset.parts(CrossCheckKey(edge.target)) == target
+        }
+        .map { CrossCheckKey($0.source) })
+    }
+
     /// Whether every item of `block` has a kind of §9.1's table (as
     /// `CrossCheckTests.fixtureKinds` reads it, kinds alone: the table's
-    /// places are those each kind must reach, not all it may), unclassified
-    /// only for erratum E5's items. Records an issue listing the items
-    /// that don't.
-    static func checkClassified(_ block: CrossCheckReport) -> Bool {
-        let kinds = Set(CrossCheckTests.fixtureRows.map(\.kind))
-        let erratum = Set(CrossCheckTests.erratumFive)
+    /// places are those each kind must reach, not all it may). With
+    /// `localsDropped`, the local types rule 13 reads are gone: no item may
+    /// be `localTypePlacement`, and the two it classed, `Locals → Ledger`
+    /// and its referrer, may be unclassified; otherwise none may. Records
+    /// an issue listing the items that don't.
+    static func checkClassified(_ block: CrossCheckReport, localsDropped: Bool) -> Bool {
+        let kinds = Set(CrossCheckTests.fixtureRows.map(\.kind)).subtracting(localsDropped ? [.localTypePlacement] : [])
+        let unexplained = Set(CrossCheckTests.localPlacements.map { listing in
+            CrossCheckListing(family: listing.family, side: listing.side, kind: "unclassified", key: listing.key)
+        })
         let stray = block.items.filter { item in
             item.kind == .unclassified
-                ? erratum.contains(CrossCheckListing(item)) == false
+                ? (localsDropped && unexplained.contains(CrossCheckListing(item))) == false
                 : kinds.contains(item.kind) == false
         }
         return FunctionIdentityPBT.holds(
@@ -196,25 +227,31 @@ extension CrossCheckPBT {
         let broken = stored.syntax.union(stored.index).contains { cycle in
             cycle.isDisjoint(with: dropped) == false && cycle.isSubset(of: dropped) == false
         }
-        let erratum = CrossCheckTests.erratumFive[0].key
-        let width = erratum.count / SyntaxCouplingPBT.pairSize
-        let ends = [Array(erratum.prefix(width)), Array(erratum.suffix(width))]
-        let gone = dropped.contains { ends.contains(FixtureSubset.parts($0)) }
-        return (broken ? [brokenCycle] : []) + (gone ? [erratumDropped] : [])
+        let placed = CrossCheckTests.localPlacements[0].key
+        let width = placed.count / SyntaxCouplingPBT.pairSize
+        let ends = [Array(placed.prefix(width)), Array(placed.suffix(width))]
+        let endsKept = dropped.contains { ends.contains(FixtureSubset.parts($0)) } == false
+        let locals = dropped.isDisjoint(with: localKeys(facts)) == false
+        return (broken ? [brokenCycle] : []) + (endsKept && locals == false ? [placementKept] : [])
+            + (endsKept && locals ? [localsDropped] : [])
     }
 
     /// Invariant: dropping a random set of M7 identities on both sides of
     /// the Coupling fixture's T1 facts, cycles recomputed, leaves every
-    /// item's kind in §9.1's table, and no item unclassified but
-    /// erratum E5's two.
+    /// item's kind in §9.1's table and no item unclassified, except that
+    /// once the local `Collector`s are dropped `Locals → Ledger` and its
+    /// referrer may be, and no item is `localTypePlacement`.
     /// Why it holds: §6.3's rules are local to an item's endpoints and
     /// their places; dropping an identity on both sides drops its items
-    /// with it, and what stays keeps the facts its rule read.
+    /// with it, and what stays keeps the facts its rule read. Rule 13 is
+    /// the one rule that reads a third identity, the local type whose
+    /// syntax edge explains an index edge of its function's type; M7
+    /// credits that edge to `Locals` whether the local types stay or not,
+    /// so dropping them alone leaves it unexplained.
     /// Why it might not: a cycle broken by a drop is compared anew; a rule
     /// that read a dropped identity's facts (a nesting family's parent, a
-    /// shared key's twin) could leave an item unclassified. Erratum E5
-    /// (`Locals → Ledger`) has no rule yet, so it is allowed, by its
-    /// listings, until it does (step 9's departure).
+    /// shared key's twin, a local type's edge) could leave an item
+    /// unclassified, or keep a kind whose facts are gone.
     /// Oracle: postconditions; planted defects: one side dropped alone
     /// (meta-test).
     /// Tier: Strict (stop-ship).
@@ -225,19 +262,25 @@ extension CrossCheckPBT {
     func fixtureSubsetsStayClassified() async throws {
         let facts = try await Self.fixtureFacts()
         let keys = Self.keys(facts)
+        let locals = Self.localKeys(facts)
+        #expect(locals.count == 1)
         let latch = FirstFailureLatch()
         let tally = AntecedentTally()
         await propertyCheck(count: PBTBudget.runs(Self.subsetRuns), input: FixtureSubset.drawn) { drawn in
             PBTTrace.note(drawn)
             let dropped = drawn.dropped(from: keys)
             Self.subsetLabels(facts, dropped: dropped).forEach(tally.fire)
-            if Self.checkClassified(CrossCheck.make(Self.subset(facts, dropping: dropped))) == false {
+            let goneLocals = dropped.isDisjoint(with: locals) == false
+            if Self.checkClassified(
+                CrossCheck.make(Self.subset(facts, dropping: dropped)),
+                localsDropped: goneLocals
+            ) == false {
                 PBTTrace.firstFailure(drawn, latch: latch)
             }
         }
         tally.report()
         tally.requireFired(
-            [Self.brokenCycle, Self.erratumDropped],
+            [Self.brokenCycle, Self.placementKept, Self.localsDropped],
             unlessFailed: latch,
             sourceLocation: #_sourceLocation
         )
@@ -252,7 +295,7 @@ extension CrossCheckPBT {
         let whole = Self.subset(facts, dropping: [])
 
         #expect(Self.storedCycles(whole) == Self.storedCycles(facts))
-        #expect(Self.checkClassified(CrossCheck.make(whole)))
+        #expect(Self.checkClassified(CrossCheck.make(whole), localsDropped: false))
         #expect(Self.checkAligned(facts, kept: Self.subset(facts, dropping: dropped), dropped: dropped))
         let syntaxOnly = Self.subset(facts, dropping: dropped, syntaxSide: true, indexSide: false)
 
@@ -261,7 +304,10 @@ extension CrossCheckPBT {
             Self.checkAligned(facts, kept: syntaxOnly, dropped: dropped)
         }
         PlantedDefect.expectDetected("the syntax side dropped alone", sourceLocation: #_sourceLocation) {
-            Self.checkClassified(CrossCheck.make(syntaxOnly))
+            Self.checkClassified(
+                CrossCheck.make(syntaxOnly),
+                localsDropped: dropped.isDisjoint(with: Self.localKeys(facts)) == false
+            )
         }
     }
 }

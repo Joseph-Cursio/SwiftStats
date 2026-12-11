@@ -97,7 +97,8 @@ Modes (each is written in its plan step, before that step's real run):
       Without --store they come from the scan JSON. --write-items writes
       the re-derived block as JSON. Also checks the block's shape (6.6) and
       that its counts tally its own items, and tallies the kinds with
-      examples and every unclassified item.
+      examples and every unclassified item. Step 11 adds the 27th listed
+      kind, localTypePlacement (decisions.md, 2026-12-10; design 9.1 E5).
   diff <store> <older> <newer> <diff.json> [--write-expected <file>] [--all]
       Step 8a (design 8.1-8.4, 10.3): re-derives from the two snapshots'
       rows (<older> and <newer> are snapshot ids, or commits naming one
@@ -3319,30 +3320,37 @@ def mode_edges(args):
 #   (tallied only: reading 76);
 # - the scan's own facts: the type records (module, name, kind, file,
 #   range, ifConfig) and targets (name, type, isTest) from the stored
-#   report blob, the function records' key, module, typePath and typeFile
-#   (to find a local type's `localTo` record, rule 12), and the report's
-#   schema version.
+#   report blob, the function records' key, module, typePath, typeFile and
+#   parentKey (to find a local type's `localTo` record and its owner, rules
+#   12 and 13), and the report's schema version.
 # Nothing of SwiftStats' cross-check is read: every item, kind, count and
 # order below is written from design 6.2-6.7's words. Readings are marked
-# "Reading" and listed in m7b-notes/m7b-07-checker.md (71 onwards).
+# "Reading" and listed in m7b-notes/m7b-07-checker.md (71 onwards); 89,
+# 90 and 103 (rule 13) are in m7b-notes/m7b-11-checker.md. 91-102 are the
+# diff mode's (m7b-notes/m7b-08a-checker.md).
 
-# Design 6.3: the fixed kind list (row number, raw value, group), with
-# `unclassified` last; rows marked "fan-out only" are never produced.
-CROSS_KINDS = [
-    (1, "buildConfiguration", "A"), (2, "pluginTarget", "A"), (3, "noIndexValue", "A"),
-    (4, "noSyntaxValue", "A"), (5, "identityShared", "A"), (6, "crossModuleCycle", "B"),
-    (7, "crossModule", "B"), (8, "systemModule", "B"), (9, "reexport", "B"), (10, "testScope", "B"),
-    (11, "extensionPlacement", "C"), (12, "nestingFamily", "C"), (13, "qualifierReference", "C"),
-    (14, "signatureExpression", "C"), (15, "ownerlessReferrer", "C"), (16, "nestedFunctionCall", "C"),
-    (17, "localTypeConstructor", "C"), (18, "labels", "C"), (19, "inferredReceiver", "D"),
-    (20, "implicitMemberCase", "D"), (21, "overloadMerge", "D"), (22, "receiverSplit", "D"),
-    (23, "typealiasExpansion", "D"), (24, "callableValue", "D"), (25, "implicitOnly", "D"),
-    (26, "unindexedSymbol", "D"), (27, "unclassified", "-"),
-]
+# Design 6.3: the fixed kind list (raw value, group) in list order, with
+# `unclassified` last; rows marked "fan-out only" are never produced. A
+# kind's row number is its place in this list, and the rules below name
+# kinds, never row numbers, so the list can grow without renumbering them.
+# Step 11 (decisions.md, 2026-12-10; design 9.1 erratum E5) adds the 27th
+# listed kind, `localTypePlacement`, as row 13 of group C, after
+# `nestingFamily` (reading 89): "a local type's stored properties:
+# SwiftCodeMetrics credits the local type, M7 its enclosing type".
+CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
+    ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
+    ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
+    ("reexport", "B"), ("testScope", "B"), ("extensionPlacement", "C"), ("nestingFamily", "C"),
+    ("localTypePlacement", "C"), ("qualifierReference", "C"), ("signatureExpression", "C"),
+    ("ownerlessReferrer", "C"), ("nestedFunctionCall", "C"), ("localTypeConstructor", "C"), ("labels", "C"),
+    ("inferredReceiver", "D"), ("implicitMemberCase", "D"), ("overloadMerge", "D"), ("receiverSplit", "D"),
+    ("typealiasExpansion", "D"), ("callableValue", "D"), ("implicitOnly", "D"), ("unindexedSymbol", "D"),
+    ("unclassified", "-"),
+], start=1)]
 KIND_NAME = {number: name for number, name, _ in CROSS_KINDS}
 KIND_NUMBER = {name: number for number, name, _ in CROSS_KINDS}
 KIND_GROUP = {name: group for _, name, group in CROSS_KINDS}
-UNCLASSIFIED = 27
+UNCLASSIFIED = KIND_NUMBER["unclassified"]
 # Design 6.6: the kinds no M7b rule produces, in list order.
 NOT_PRODUCED = ["nestedFunctionCall", "localTypeConstructor", "labels", "overloadMerge", "receiverSplit",
                 "callableValue", "unindexedSymbol"]
@@ -3442,7 +3450,8 @@ def facts_from_scan(scan):
         facts.index_run = {"state": run.get("state"), "reason": run.get("reason"), "options": run.get("options", [])}
     facts.read_targets(scan)
     for record in scan.get("records", []):
-        facts.function_records[record["key"]] = (record.get("module"), record.get("typePath"), record.get("typeFile"))
+        facts.function_records[record["key"]] = (record.get("module"), record.get("typePath"), record.get("typeFile"),
+                                                 record.get("parentKey"))
     block = scan.get("syntaxCoupling") or {}
     for item in block.get("types", []):
         facts.syntax_types.append({"identity": CrossFacts.identity(item), "isTest": bool(item.get("isTest")),
@@ -3505,9 +3514,10 @@ def facts_from_store(database, snapshot):
             options = []
             facts.problems.append("collectorRun.options of index isn't JSON")
         facts.index_run = {"state": row[0], "reason": row[1], "options": options}
-    for key, module, type_path, type_file, reason in database.execute(
-            "SELECT key, module, typePath, typeFile, usrReason FROM function WHERE snapshotId = ?", (snapshot,)):
-        facts.function_records[key] = (module, type_path, type_file)
+    for key, module, type_path, type_file, reason, parent in database.execute(
+            "SELECT key, module, typePath, typeFile, usrReason, parentKey FROM function WHERE snapshotId = ?",
+            (snapshot,)):
+        facts.function_records[key] = (module, type_path, type_file, parent)
         if reason:
             facts.usr_reasons[reason] += 1
     by_ordinal = {}
@@ -3746,15 +3756,15 @@ class CrossModel:
         found = []
         indexed = key in self.index_holders
         if not indexed and self.under_if_config(key):
-            found.append(1)
+            found.append(KIND_NUMBER["buildConfiguration"])
         if self.is_plugin(key[0]):
-            found.append(2)
+            found.append(KIND_NUMBER["pluginTarget"])
         if not indexed:
-            found.append(3)  # Reading 73
+            found.append(KIND_NUMBER["noIndexValue"])  # Reading 73
         if key not in self.syntax_holders:
-            found.append(4)
+            found.append(KIND_NUMBER["noSyntaxValue"])
         if self.shared(key):
-            found.append(5)
+            found.append(KIND_NUMBER["identityShared"])
         return found
 
     def families(self, key):
@@ -3813,7 +3823,8 @@ class CrossModel:
         for (source, target), edge in index.items():
             if (source, target) in syntax:
                 continue
-            kind = 2 if self.is_plugin(source) or self.is_plugin(target) else 9 if edge["files"] == 0 else UNCLASSIFIED
+            plugin = self.is_plugin(source) or self.is_plugin(target)
+            kind = KIND_NUMBER["pluginTarget"] if plugin else KIND_NUMBER["reexport"] if edge["files"] == 0 else UNCLASSIFIED
             fields = {"fromModule": source, "toModule": target, "edgeKind": edge["kind"],
                       "references": edge["references"], "files": edge["files"]}
             self.pair_items.append(self.add("modulePairs", "index", kind, fields, self.texts([source, target])))
@@ -3825,11 +3836,11 @@ class CrossModel:
             # no branch, so rule 1 leaves such a pair to rule 8.
             implied = target in TOOLCHAIN_MODULES and target not in facts.targets
             if pair["conditionalFacts"] == pair["facts"] and not system and not implied:
-                kind = 1
+                kind = KIND_NUMBER["buildConfiguration"]
             elif self.is_plugin(source) or self.is_plugin(target):
-                kind = 2
+                kind = KIND_NUMBER["pluginTarget"]
             elif system or implied:
-                kind = 8
+                kind = KIND_NUMBER["systemModule"]
             else:
                 kind = UNCLASSIFIED
             fields = {"fromModule": source, "toModule": target, "facts": pair["facts"],
@@ -3948,6 +3959,8 @@ class CrossModel:
             merged.append(edge)
         self.index_edges = index
         self.syntax_edges = syntax
+        self.local_owners = self.local_type_owners()
+        self.local_placements = self.local_type_placements(syntax)
         self.agreements["edges"] = len(set(index) & set(syntax))
         for (source, target), merged in index.items():
             if (source, target) in syntax:
@@ -3977,30 +3990,169 @@ class CrossModel:
     def index_edge_kind(self, source, target, mask):
         found = self.member_rules(source) + self.member_rules(target)
         if source[0] != target[0]:
-            found.append(7)
+            found.append(KIND_NUMBER["crossModule"])
         if mask & MASK_BIT["foreignTarget"] and not mask & MASK_BIT["ownerTarget"]:
-            found.append(11)
+            found.append(KIND_NUMBER["extensionPlacement"])
         if self.one_family(source, target) or mask & MASK_BIT["nested"]:
-            found.append(12)
+            found.append(KIND_NUMBER["nestingFamily"])
+        if (source, target) in self.local_placements:
+            found.append(KIND_NUMBER["localTypePlacement"])  # Member bits don't matter (reading 89)
         mention = mask & MASK_BIT["typeMention"]
         sites = mask & SITE_BITS
         if mention and sites == QUALIFIER:
-            found.append(13)
+            found.append(KIND_NUMBER["qualifierReference"])
         if mention and sites and not sites & ~(QUALIFIER | SIGNATURE | EXTENSION_HEAD) and sites & (
                 SIGNATURE | EXTENSION_HEAD):
-            found.append(14)
+            found.append(KIND_NUMBER["signatureExpression"])
         member, member_case = mask & MASK_BIT["member"], mask & MASK_BIT["memberCase"]
         if not mention and member:
-            found.append(19)
+            found.append(KIND_NUMBER["inferredReceiver"])
         if not mention and not member and member_case:
-            found.append(20)
+            found.append(KIND_NUMBER["implicitMemberCase"])
         if mask & REFERENCE_CLASSES == MASK_BIT["implicit"]:
-            found.append(25)
+            found.append(KIND_NUMBER["implicitOnly"])
         return min(found) if found else UNCLASSIFIED
 
     @staticmethod
+    def record_type(record):
+        """The nominal key of the type a function record sits in, or None
+        when it has no type path."""
+        if not record or not record[1]:
+            return None
+        return (record[0], record[1], record[2] or "", "nominal")
+
+    @staticmethod
+    def record_value(record):
+        """A type record by value, as the product's and the reference's
+        records compare (reading 103, the audit's finding 4): its module,
+        name, file, whether it is an extension, range and whether it has an
+        ifConfig. Two records equal in these are one record."""
+        start, end = record["range"]["start"], record["range"]["end"]
+        return (record["module"], record["name"], record["file"], record.get("kind") == "extension",
+                (start["line"], start["column"]), (end["line"], end["column"]), record.get("ifConfig") is not None)
+
+    def local_type_owners(self):
+        """Each local nominal syntax identity's owner, the type M7 credits
+        with its stored properties' mentions (reading 90, step 11's review,
+        finding 1; reading 103, the audit's findings 1, 4 and 5); holders of
+        one identity that disagree give it none. Records are compared by
+        value, not by object."""
+        records_in = defaultdict(set)
+        for record in self.facts.type_records:
+            records_in[(record["module"], record["file"])].add(self.record_value(record))
+        primaries, standing, scopes = {}, defaultdict(set), defaultdict(list)
+        nominals = set()
+        for holder in self.facts.syntax_types:
+            if holder["key"][3] != "nominal":
+                continue
+            if not holder["localTo"]:
+                nominals.add(holder["key"])
+            primary = self.primary_record(holder)
+            if primary is not None:
+                primaries[id(holder)] = self.record_value(primary)
+                standing[self.record_value(primary)].add(holder["key"])
+            if holder["localTo"]:
+                scopes[holder["localTo"]].append(holder)
+        places = (records_in, primaries, standing, scopes, nominals)
+        answers = defaultdict(set)
+        for holders in scopes.values():
+            for holder in holders:
+                answers[holder["identity"]].add(self.local_owner(holder, places))
+        return {identity: next(iter(found)) for identity, found in answers.items()
+                if len(found) == 1 and None not in found}
+
+    @staticmethod
+    def extended_type(value, nominals):
+        """Reading 103's step 4: the type the extension record `value` (a
+        record_value) names in its own module: the non-local nominal key
+        with its module, its name as path and its file as type file, else
+        with type file ''; None when neither is a syntax type's key."""
+        module, name, file = value[0], value[1], value[2]
+        for type_file in (file, ""):
+            if (module, name, type_file, "nominal") in nominals:
+                return (module, name, type_file, "nominal")
+        return None
+
+    def local_owner(self, holder, places):
+        """Readings 90 and 103: the owner of the local syntax type `holder`.
+        (1) Its `localTo` record's type, when the record has a type path.
+        (2) Else the innermost type records (one range) of its module and
+        file that hold its primary type record, leaving out the primary
+        records of the syntax types with its `localTo` (its own path): when
+        a type's record is among them, the one key whose holders stand on
+        those records, or None. (3) Else (an extension's record, or none)
+        the first record up the `localTo` record's parentKey chain with a
+        type path. (4) Else, when those innermost records are an
+        extension's, the one type they name in the module (extended_type),
+        as M7 credits an extension's head; None when they name none or two
+        (another module's type, an external type). (5) Else None, as for a
+        free function. Records are compared by value (reading 103)."""
+        records_in, primaries, standing, scopes, nominals = places
+        scope = holder["localTo"]
+        record = self.facts.function_records.get(scope)
+        owner = self.record_type(record)
+        if owner is not None:
+            return owner
+        innermost = []
+        primary = primaries.get(id(holder))
+        if primary is not None:
+            module = holder["identity"][0]
+            path = {primaries[id(other)] for other in scopes[scope]
+                    if other["identity"][0] == module and id(other) in primaries}
+            low, high = primary[4], primary[5]
+            around = [item for item in records_in[(module, primary[2])]
+                      if item not in path and item[4] <= low and high <= item[5]]
+            if around:
+                first = max(item[4] for item in around)
+                last = min(item[5] for item in around if item[4] == first)
+                innermost = [item for item in around if (item[4], item[5]) == (first, last)]
+        types = [item for item in innermost if not item[3]]
+        if types:
+            keys = set().union(*(standing.get(item, set()) for item in types))
+            return next(iter(keys)) if len(keys) == 1 else None
+        seen = {scope}
+        parent = record[3] if record else None
+        while parent is not None and parent not in seen:
+            seen.add(parent)
+            outer = self.facts.function_records.get(parent)
+            if outer is None:
+                break
+            owner = self.record_type(outer)
+            if owner is not None:
+                return owner
+            parent = outer[3]
+        named = {self.extended_type(item, nominals) for item in innermost} - {None}
+        return next(iter(named)) if len(named) == 1 else None
+
+    def local_type_placements(self, syntax):
+        """The pairs (A, B) for which a production syntax edge L -> B exists,
+        by full identity before design 6.2's merge, from a local type L whose
+        owner is A (readings 90, 103): the index-only edges A -> B that
+        `localTypePlacement` explains (decisions.md, 2026-12-10; design 9.1
+        erratum E5; reading 89)."""
+        found = set()
+        for edges in syntax.values():
+            for edge in edges:
+                if edge["from"][3] != "nominal":
+                    continue
+                owner = self.local_owners.get(edge["from"])
+                if owner is not None:
+                    found.add((owner, self.key_of(edge["to"])))
+        return found
+
+    def local_twin(self, source, target):
+        """The syntax-side twin of `localTypePlacement`: the source key isn't
+        shared, its one holder is a local type L, and an index edge to the
+        same target exists from L's owner (readings 89, 90, 103)."""
+        holders = self.syntax_holders.get(source, [])
+        if self.shared(source) or len(holders) != 1:
+            return False
+        owner = self.local_owners.get(holders[0]["identity"])
+        return owner is not None and (owner, target) in self.index_edges
+
+    @staticmethod
     def encloses(outer, inner):
-        """Whether the nominal key `outer` strictly encloses `inner` (rule 23,
+        """Whether the nominal key `outer` strictly encloses `inner` (rule 24,
         as amended by design erratum E8)."""
         return (outer[3] == "nominal" and outer[0] == inner[0] and inner[1].startswith(outer[1] + ".")
                 and (not outer[2] or outer[2] == inner[2]))
@@ -4008,12 +4160,14 @@ class CrossModel:
     def syntax_edge_kind(self, source, target, kinds, alias_only):
         found = self.member_rules(source) + self.member_rules(target)
         if source[3] == "extensionGroup":
-            found.append(11)
+            found.append(KIND_NUMBER["extensionPlacement"])
+        if self.local_twin(source, target):
+            found.append(KIND_NUMBER["localTypePlacement"])
         enclosing_alias = any(pair[1] == target and self.encloses(pair[0], source)
                               and any("typealias" in edge["kinds"] for edge in edges)
                               for pair, edges in self.syntax_edges.items())
         if "typealias" in kinds or alias_only or enclosing_alias:
-            found.append(23)
+            found.append(KIND_NUMBER["typealiasExpansion"])
         return min(found) if found else UNCLASSIFIED
 
     # -- design 6.2.4 and 6.3.1: caWithinModule referrers
@@ -4061,16 +4215,16 @@ class CrossModel:
             source = referrer[1]
             found += self.member_rules(source)
             if source[0] != target[0]:
-                found.append(7)
+                found.append(KIND_NUMBER["crossModule"])
             if self.one_family(source, target):
-                found.append(12)
+                found.append(KIND_NUMBER["nestingFamily"])
             edge = self.edge_items.get((source, target))
             if edge is not None:
                 found.append(KIND_NUMBER[edge["kind"]])
         else:
-            found.append(15)
+            found.append(KIND_NUMBER["ownerlessReferrer"])
         if mask & MASK_BIT["nested"]:
-            found.append(12)
+            found.append(KIND_NUMBER["nestingFamily"])
         return min(found) if found else UNCLASSIFIED
 
     def syntax_referrer_kind(self, target, source):
@@ -4078,7 +4232,7 @@ class CrossModel:
         if found:
             return min(found)
         if source[3] == "extensionGroup":
-            return 11
+            return KIND_NUMBER["extensionPlacement"]
         edge = self.edge_items.get((source, target))
         if edge is not None and edge["side"] == "syntax":
             return KIND_NUMBER[edge["kind"]]
@@ -4150,7 +4304,7 @@ class CrossModel:
     def cycle_kind(self, side, members, everyone, inside, sets):
         found = []
         if side == "index" and len({key[0] for key in members}) > 1:
-            found.append(6)
+            found.append(KIND_NUMBER["crossModuleCycle"])
         for key in everyone:
             rules = self.member_rules(key)
             found += rules
@@ -4176,7 +4330,7 @@ class CrossModel:
 
     def test_modules(self):
         for module, count in self.test_edges.items():
-            self.add("testModules", "syntax", 10, {"module": module, "syntaxEdges": count}, self.texts([module]))
+            self.add("testModules", "syntax", KIND_NUMBER["testScope"], {"module": module, "syntaxEdges": count}, self.texts([module]))
 
     # -- the block
 

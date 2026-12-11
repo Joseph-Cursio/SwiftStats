@@ -186,6 +186,8 @@ extension CrossCheckReference {
         let typePath: String?
         /// The record's type file, "" when not file-scoped.
         let typeFile: String
+        /// The key of the record this one is nested in, if any.
+        let parentKey: String?
     }
 
     /// Design §6.1's inputs.

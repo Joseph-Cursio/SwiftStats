@@ -95,7 +95,7 @@ extension MarkdownCouplingTests {
             let examples = IndexReportHarness.part(crossCheck, from: "Examples:", to: "Unclassified")
             let rows = examples.filter { $0.hasPrefix("| ") }.dropFirst(2)
 
-            #expect(kinds.count == 19)
+            #expect(kinds.count == 20)
             #expect(rows.count == 3 * kinds.count)
             #expect(rows.count > MarkdownList.limit)
             for kind in kinds {

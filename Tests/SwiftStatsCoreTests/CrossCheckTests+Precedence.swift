@@ -69,7 +69,7 @@ extension CrossCheckTests {
         #expect(block.agreements.map(\.count) == [0, 20, 0, 0, 0])
     }
 
-    @Test("nestingFamily (12) before qualifierReference (13): a qualifier edge inside one family")
+    @Test("nestingFamily (12) before qualifierReference (14): a qualifier edge inside one family")
     func familyBeforeQualifier() {
         let inner = CrossCheckSamples.nominal("Core", "Outer.InnerA")
         let other = CrossCheckSamples.nominal("Core", "Outer.InnerB")

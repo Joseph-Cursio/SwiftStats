@@ -26,6 +26,8 @@ enum CrossCheckMeanings {
             "an extension's members: SwiftCodeMetrics credits the extension group, the index the extended type",
         .nestingFamily:
             "one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant",
+        .localTypePlacement:
+            "a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type",
         .qualifierReference: "named only as a qualifier (`A` in `A.B`)",
         .signatureExpression: "named in a default argument, an attribute argument or an extension's generic "
             + "arguments, which SwiftCodeMetrics doesn't walk",

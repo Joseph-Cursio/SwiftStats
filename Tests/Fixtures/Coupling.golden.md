@@ -94,6 +94,8 @@ Agreements: modulePairs 5, moduleValues 29, edges 37, referrers 37, cycles 3.
 | nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | edges | 2 |
 | nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | referrers | 2 |
 | nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | cycles | 1 |
+| localTypePlacement | index | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | edges | 1 |
+| localTypePlacement | index | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | referrers | 1 |
 | qualifierReference | index | C | named only as a qualifier (`A` in `A.B`) | edges | 4 |
 | qualifierReference | index | C | named only as a qualifier (`A` in `A.B`) | referrers | 4 |
 | signatureExpression | index | C | named in a default argument, an attribute argument or an extension's generic arguments, which SwiftCodeMetrics doesn't walk | edges | 2 |
@@ -107,8 +109,6 @@ Agreements: modulePairs 5, moduleValues 29, edges 37, referrers 37, cycles 3.
 | typealiasExpansion | syntax | D | spelled through a typealias: SwiftCodeMetrics expands it, the index stops at the alias | referrers | 1 |
 | implicitOnly | index | D | only implicit references (literal initialisers, `for … in` iterators) | edges | 1 |
 | implicitOnly | index | D | only implicit references (literal initialisers, `for … in` iterators) | referrers | 1 |
-| unclassified | index | — | no rule explains it | edges | 1 |
-| unclassified | index | — | no rule explains it | referrers | 1 |
 
 Groups A–C are differences of definition; group D (resolution and visibility) is where the two readings disagree about the code.
 
@@ -142,6 +142,8 @@ Examples:
 | nestingFamily | edges | index | `CouplingCore::Outer.InnerA` → `CouplingCore::Outer.InnerB` at Sources/CouplingCore/Edges.swift:6 |
 | nestingFamily | edges | index | `CouplingCore::Outer.InnerB` → `CouplingCore::Outer.InnerA` at Sources/CouplingCore/Edges.swift:12 |
 | nestingFamily | referrers | index | `CouplingCore::Outer.InnerB` → `CouplingCore::Outer.InnerA` at Sources/CouplingCore/Edges.swift:12 |
+| localTypePlacement | edges | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
+| localTypePlacement | referrers | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
 | qualifierReference | edges | index | `CouplingCore::Archive` → `CouplingCore::Registry` at Sources/CouplingCore/Edges.swift:98 |
 | qualifierReference | edges | index | `CouplingCore::BOMType` → `CouplingCore::Shop` at Sources/CouplingCore/Bom.swift:1 |
 | qualifierReference | edges | index | `CouplingCore::Checkout` → `CouplingCore::Shop` at Sources/CouplingCore/Edges.swift:19 |
@@ -162,9 +164,6 @@ Examples:
 
 Unclassified:
 
-| Family | Side | Item |
-| --- | --- | --- |
-| edges | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
-| referrers | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
+No difference is unclassified.
 
 Values with no index counterpart: fanOut, fanOutImplicitMember, fanOutChained, byReceiver, distinctBaseNames, macroExpansions, defaultedParameters, variadicParameters, inoutParameters, closureParameters, escapingClosureParameters, globalRefs, mutableGlobalRefs, staticRefs, mutableStaticRefs, singletonRefs, nom, instanceMembers, staticMembers, initialisers, computedProperties, subscripts, noa, caseCount, wmcCognitive, wmcDecisions, wmcIsDefaults, lcom4, lcom4NullReason, ceConcrete, ceProtocol, ceView, ceNamespace, ceFamily, internalRefs, externalNameCount, platformNameCount, unresolvedTypeRefs, ambiguousTypeRefs, hasKnownAttachedMacro, ceWithReexports, caWithReexports, conditions.

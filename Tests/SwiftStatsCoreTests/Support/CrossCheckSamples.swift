@@ -40,8 +40,9 @@ enum CrossCheckSamples {
     /// The column a type record ends at, on its last line.
     static let recordEndColumn = 2
 
-    /// A plain type mention by an owner in its own target: no rule 6–25
-    /// explains an index-only edge with this mask.
+    /// A plain type mention by an owner in its own target: no rule 6–27
+    /// explains an index-only edge with this mask, unless a local type of
+    /// its owner names its target (rule 13).
     static let plainMention: TypeEdgeMask = [.edge, .sameTarget, .ownerTarget, .typeMention, .sitePlain]
 
     /// The package's facts, compared: one type, `Core.Anchor`, on both

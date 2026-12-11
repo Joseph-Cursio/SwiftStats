@@ -4,7 +4,9 @@
 //
 //  `fixtureSubsetsStayClassified`'s named examples (M7b, design §9.4),
 //  each calling its checks: a fixed drop that breaks a stored cycle and
-//  takes erratum E5's edge with its source; a drop of every key of one
+//  takes the local placement `Locals → Ledger` with its source; a drop of
+//  the local `Collector`s alone, which leaves exactly that edge and its
+//  referrer unclassified; a drop of every key of one
 //  target; and the subsets' index cycles numbered by size and then first
 //  member whatever order a set gives them in, which reproduces the stored
 //  numbers when nothing is dropped.
@@ -23,12 +25,12 @@ extension CrossCheckPBT {
         CrossCheckKey(module: "M", typePath: name, typeFile: "", kindClass: .nominal)
     }
 
-    @Test("dropping a stored cycle's first member and erratum E5's source keeps every item in §9.1's table")
-    func cycleAndErratumDropExample() async throws {
+    @Test("dropping a stored cycle's first member and the local placement's source keeps every item in §9.1's table")
+    func cycleAndPlacementDropExample() async throws {
         let facts = try await Self.fixtureFacts()
         let keys = Self.keys(facts)
-        let erratum = CrossCheckTests.erratumFive[0].key
-        let source = try #require(keys.first { FixtureSubset.parts($0) == Array(erratum.prefix(erratum.count / 2)) })
+        let placed = CrossCheckTests.localPlacements[0].key
+        let source = try #require(keys.first { FixtureSubset.parts($0) == Array(placed.prefix(placed.count / 2)) })
         let stored = Self.storedCycles(facts)
         let firsts = stored.syntax.union(stored.index)
             .filter { $0.contains(source) == false }
@@ -38,10 +40,32 @@ extension CrossCheckPBT {
         let kept = Self.subset(facts, dropping: dropped)
         let block = CrossCheck.make(kept)
 
-        #expect(Self.subsetLabels(facts, dropped: dropped) == [Self.brokenCycle, Self.erratumDropped])
+        #expect(Self.subsetLabels(facts, dropped: dropped) == [Self.brokenCycle])
         #expect(Self.checkAligned(facts, kept: kept, dropped: dropped))
-        #expect(Self.checkClassified(block))
+        #expect(Self.checkClassified(block, localsDropped: false))
         #expect(block.items.contains { $0.kind == .unclassified } == false)
+        #expect(block.items.contains { $0.kind == .localTypePlacement } == false)
+    }
+
+    @Test("""
+        dropping only the local Collectors leaves Locals → Ledger and its referrer unclassified, every other item \
+        classified
+        """)
+    func localsDropExample() async throws {
+        let facts = try await Self.fixtureFacts()
+        let dropped = Self.localKeys(facts)
+        let block = CrossCheck.make(Self.subset(facts, dropping: dropped))
+        let unexplained = CrossCheckTests.localPlacements.map { listing in
+            CrossCheckListing(family: listing.family, side: listing.side, kind: "unclassified", key: listing.key)
+        }
+
+        #expect(dropped.map(FixtureSubset.parts) == [["CouplingCore", "Collector", "", "nominal"]])
+        #expect(Self.subsetLabels(facts, dropped: dropped) == [Self.localsDropped])
+        #expect(block.items.filter { $0.kind == .unclassified }.map(CrossCheckListing.init) == unexplained)
+        #expect(Self.checkClassified(block, localsDropped: true))
+        PlantedDefect.expectDetected("the local types dropped, read as kept", sourceLocation: #_sourceLocation) {
+            Self.checkClassified(block, localsDropped: false)
+        }
     }
 
     @Test("dropping every key of the first target keeps the sides aligned and every item in §9.1's table")
@@ -55,7 +79,7 @@ extension CrossCheckPBT {
 
         #expect(dropped.count < keys.count)
         #expect(Self.checkAligned(facts, kept: kept, dropped: dropped))
-        #expect(Self.checkClassified(block))
+        #expect(Self.checkClassified(block, localsDropped: false))
         #expect(block.items.isEmpty == false)
     }
 

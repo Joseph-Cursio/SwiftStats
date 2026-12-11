@@ -55,7 +55,7 @@ extension CrossCheckTests {
         ])
         #expect(object["notCompared"] is NSNull)
         #expect(counts.compactMap { $0["kind"] as? String } == CrossCheckKind.produced.map(\.rawValue))
-        #expect(counts.count == 20 && counts.last?["kind"] as? String == "unclassified")
+        #expect(counts.count == 21 && counts.last?["kind"] as? String == "unclassified")
         #expect(counts.allSatisfy { Set($0.keys) == ["count", "kind"] })
         for count in block.counts {
             #expect(count.count == tallied[count.kind] ?? 0)

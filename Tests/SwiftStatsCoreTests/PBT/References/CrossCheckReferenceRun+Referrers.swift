@@ -9,8 +9,8 @@
 //  with bit `sameTarget`: owner rows by the owner's key, container rows by
 //  the container's description, masks OR-ed per referrer (reading 85).
 //  - An index-only referrer takes the first kind among rules 1–5 (on T and
-//    the owner), 7, 12 and 15 that apply to it, and its owner pair's edge
-//    item's kind.
+//    the owner), 7, 12 and 16 that apply to it, and its owner pair's edge
+//    item's kind (rule 13's among them).
 //  - A syntax-only referrer takes rules 1–5 on T, then rule 11 for a group
 //    source, then its syntax-only edge's kind.
 //

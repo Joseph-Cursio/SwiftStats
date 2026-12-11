@@ -2,14 +2,14 @@
 //  CrossCheckTests+Edges.swift
 //  SwiftStatsCoreTests
 //
-//  The cross-check's edge and referrer rules 7 and 11–25 on hand-built
+//  The cross-check's edge and referrer rules 7 and 11–26 on hand-built
 //  facts (M7b, design §6.3, §9.2 "per-kind rules").
 //
 
 @testable import SwiftStatsCore
 import Testing
 
-/// Rules 7 and 11–25 (M7b design §6.3) on hand-built facts: an index-only
+/// Rules 7 and 11–26 (M7b design §6.3) on hand-built facts: an index-only
 /// edge between two types of `Core` with distinct outermost names, both on
 /// both sides, takes the kind its mask's bits decide, and the referrer it
 /// implies the same; an edge across modules is `crossModule`; one only
@@ -19,7 +19,7 @@ import Testing
 /// `nestingFamily`; a container row `ownerlessReferrer`; and a syntax-only
 /// edge spelled through a typealias, its own or an enclosing type's,
 /// `typealiasExpansion` (design erratum E8). `implicit` beside a plain type
-/// mention is not rule 25's "only implicit" (review finding 2).
+/// mention is not rule 26's "only implicit" (review finding 2).
 extension CrossCheckTests {
     /// Index-only edge masks, as bit names added to `edge`, `sameTarget`
     /// and `ownerTarget`, with the kind each decides.
@@ -171,7 +171,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 15: a container row of a type's own target is an ownerlessReferrer, and no edge")
+    @Test("rule 16: a container row of a type's own target is an ownerlessReferrer, and no edge")
     func ownerlessReferrer() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
         let container = "record:Core::func makeLedger() -> Ledger"
@@ -192,7 +192,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 23: a syntax-only edge with a typealias kind, or spelled only through one, is typealiasExpansion")
+    @Test("rule 24: a syntax-only edge with a typealias kind, or spelled only through one, is typealiasExpansion")
     func typealiasExpansion() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
         let archive = CrossCheckSamples.nominal("Core", "Archive")
@@ -218,7 +218,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 23: a syntax-only edge into a type an enclosing type's typealias edge reaches is typealiasExpansion")
+    @Test("rule 24: a syntax-only edge into a type an enclosing type's typealias edge reaches is typealiasExpansion")
     func typealiasThroughEnclosing() {
         let seed = CrossCheckSamples.nominal("Core", "Stub.Seed")
         let emitter = CrossCheckSamples.nominal("Core", "Emitter")

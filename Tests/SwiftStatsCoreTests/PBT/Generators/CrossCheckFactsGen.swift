@@ -8,7 +8,9 @@
 //  every rule has something to read: `Core.Outer`, `Core.Outer.Inner` and
 //  the private, so file-scoped, `Core.Outer.Hidden` share a nesting
 //  family; two local `Core.Collector`s in functions of
-//  `Alpha` and `Beta` share a key; `Core.Array` is an extension group;
+//  `Alpha` and `Beta` share a key, and a local `Core.Scratch` sits in a
+//  free function; five more local types reach rule 13's owner steps
+//  (`CrossCheckFactsGen+Pairs`); `Core.Array` is an extension group;
 //  `Plug.Probe` is a plugin type and `CoreTests.Helper` a test type. Each
 //  type is drawn on the syntax side or not and with zero, one or two USRs
 //  (never for a test type or a group); syntax edges, `typeEdge` rows with
@@ -16,13 +18,18 @@
 //  and scope bits, syntax import pairs, index module edges and system
 //  modules are drawn from small pools, so both sides often hold the same
 //  member; sometimes `Outer` names a type through a `typealias` edge and
-//  `Outer.Inner` names the same type (rule 23's enclosing alias), and
+//  `Outer.Inner` names the same type (rule 24's enclosing alias), and
 //  sometimes `Core.Alpha` and `Ext.Delta` name each other in the index
 //  (a cross-module index cycle, so `crossModuleCycle` comes often enough
-//  for 1,000 runs beside the cases above). Imports
+//  for 1,000 runs beside the cases above); and sometimes a local type has a
+//  syntax edge to a drawn type while its owner, or `Alpha` for `Scratch`,
+//  has an index row to it with a drawn reference class and drawn target
+//  bits (rule 13, `localTypePlacement`, on either side, rule 11 before
+//  it, and the free function's local that explains nothing). Imports
 //  include `SwiftShims`, a module the toolchain implies. The module values are
 //  the syntax pairs' counts, `ceAll` sometimes one more; type records sit
-//  at each syntax type's line, sometimes under an `#if`; syntax cycles are
+//  at each syntax type's line, sometimes under an `#if`, and an extension
+//  record of `Beta` holds `Spark`'s; syntax cycles are
 //  the syntax edges' SCCs and index cycles the `edge` rows' SCCs by key, as
 //  the builders compute them. The engine has no `flatMap`, so everything,
 //  the shuffle's keys included, is drawn up front and the draw built in
@@ -146,7 +153,11 @@ enum CrossCheckFactsGen {
         CrossCheckFacts.Target(name: "Plug", isTest: false, isPlugin: true)
     ]
 
-    /// The type pool. The two `Collector`s share a key; `Array` is a group.
+    /// The type pool. The two `Collector`s share a key; `Array` is a group;
+    /// `Scratch` is local to a free function; `Nest`, `Leaf`, `Tucked`,
+    /// `Seed` and `Spark` are local to a nested function, a local type's
+    /// method, a file-scoped type's method, a stored property's initial
+    /// value and an extension's static stored property's initial value.
     static let pool = [
         CrossCheckSamples.nominal("Core", "Alpha"),
         CrossCheckSamples.nominal("Core", "Beta"),
@@ -159,13 +170,13 @@ enum CrossCheckFactsGen {
         CrossCheckSamples.nominal("CoreTests", "Helper"),
         CrossCheckSamples.local("Core", "Collector", in: "Core.Alpha.make()"),
         CrossCheckSamples.local("Core", "Collector", in: "Core.Beta.make()"),
-        CrossCheckSamples.group("Core", "Array")
-    ]
-
-    /// Each local type's function record's enclosing type.
-    static let functionTypes = [
-        "Core.Alpha.make()": CrossCheckFacts.FunctionType(module: "Core", typePath: "Alpha", typeFile: nil),
-        "Core.Beta.make()": CrossCheckFacts.FunctionType(module: "Core", typePath: "Beta", typeFile: nil)
+        CrossCheckSamples.group("Core", "Array"),
+        CrossCheckSamples.local("Core", "Scratch", in: "Core.helper()"),
+        CrossCheckSamples.local("Ext", "Nest", in: nestRecord),
+        CrossCheckSamples.local("Core", "Leaf", in: leafRecord),
+        CrossCheckSamples.local("Core", "Tucked", in: tuckedRecord),
+        CrossCheckSamples.local("Core", "Seed", in: seedContext),
+        CrossCheckSamples.local("Core", "Spark", in: sparkContext)
     ]
 
     /// Two USRs, which makes a key shared.
@@ -191,6 +202,12 @@ enum CrossCheckFactsGen {
     static let cyclePair = (core: 0, ext: 5)
     /// How often `Alpha` and `Delta` have index rows naming each other.
     static let cyclePairRate: Float = 0.06
+    /// `Beta`'s place in the pool.
+    static let betaPlace = 1
+    /// The first `Collector`'s place in the pool.
+    static let firstCollector = 9
+    /// `Scratch`'s place in the pool.
+    static let scratchPlace = 12
     /// The syntax edges' kinds.
     static let edgeKinds = ["stored_property", "body", "constraint", "typealias"]
     /// How often a syntax edge is spelled only through a typealias.
@@ -276,9 +293,15 @@ enum CrossCheckFactsGen {
     }
 
     /// Whether `Outer` and `Outer.Inner` both name a drawn type, `Outer`
-    /// through a `typealias` edge, and which type; and whether `Alpha` and
-    /// `Delta` have index rows naming each other.
-    static let pairsDraw = zip(Gen.bool(aliasPairRate), Gen<Int>.value(in: pool.indices), Gen.bool(cyclePairRate))
+    /// through a `typealias` edge, and which type; whether `Alpha` and
+    /// `Delta` have index rows naming each other; and each local pair's
+    /// draw (`localPairDraws`).
+    static let pairsDraw = zip(
+        Gen.bool(aliasPairRate),
+        Gen<Int>.value(in: pool.indices),
+        Gen.bool(cyclePairRate),
+        localPairDraws
+    )
 
     /// A drawn syntax pair or module edge.
     static let pairDraw = zip(
@@ -316,37 +339,13 @@ enum CrossCheckFactsGen {
                 let kept = place != secondCollector || second
                 return TypeDraw(onSyntax: draw.0 && kept, usrs: kept ? draw.1 : 0, underIf: draw.2)
             },
-            edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + edges,
-            rows: (extra.2 ? Self.cycleRows : []) + rows,
+            edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + Self.localEdges(extra.3) + edges,
+            rows: (extra.2 ? Self.cycleRows : []) + Self.localRows(extra.3) + rows,
             pairs: pairs,
             moduleEdges: moduleEdges,
             systems: systems,
             deltas: deltas,
             keys: keys(seed: seed)
         )
-    }
-
-    /// `Alpha` and `Delta` naming each other, each as a plain type mention
-    /// from its own target.
-    static let cycleRows = [(cyclePair.core, cyclePair.ext), (cyclePair.ext, cyclePair.core)].map { source, target in
-        RowDraw(
-            target: target,
-            source: source,
-            reference: .plain,
-            sameTarget: false,
-            ownerTarget: true,
-            foreignTarget: false,
-            nested: false,
-            alsoImplicit: false
-        )
-    }
-
-    /// The enclosing alias's two edges into the pool's type `target`:
-    /// `Outer` through a `typealias`, `Outer.Inner` as a stored property.
-    static func aliasPair(into target: Int) -> [EdgeDraw] {
-        [
-            EdgeDraw(source: aliasSources.outer, target: target, kind: "typealias", aliasOnly: false),
-            EdgeDraw(source: aliasSources.inner, target: target, kind: "stored_property", aliasOnly: false)
-        ]
     }
 }

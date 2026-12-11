@@ -99,5 +99,8 @@ extension CrossCheckFacts {
         let typePath: String?
         /// Its enclosing type's file when file-scoped.
         let typeFile: String?
+        /// The key of the record it is nested in, for a nested function, a
+        /// local type's method or a subscript's accessor; nil otherwise.
+        var parentKey: String?
     }
 }

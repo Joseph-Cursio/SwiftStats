@@ -144,7 +144,8 @@ struct TypeEdgeMaskTests {
             first: "Sources/coupling-tool/main.swift:10:14"
         ),
         // Erratum E5's edge: the local types' stored properties, counted
-        // from the enclosing functions.
+        // from the enclosing functions (`localTypePlacement` in the
+        // cross-check, step 11).
         Expected(
             referenced: "CouplingCore.Ledger",
             from: "CouplingCore.Locals",

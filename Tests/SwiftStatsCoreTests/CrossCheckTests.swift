@@ -16,9 +16,9 @@ import Testing
 /// The cross-check (M7b design §6, §9.2): on the Coupling fixture's T1
 /// scan the kinds are §9.1's table, every row's family and side reached,
 /// with the exact tallies the independent checker agrees with
-/// (`coupling-check.py crosscheck`, step 7); the two items erratum E5
-/// leaves unclassified are named, and the fixture's zero-unclassified
-/// expectation is a known issue until E5 is decided. Each production
+/// (`coupling-check.py crosscheck`, steps 7 and 11); the two items erratum
+/// E5 named, the index-only edge `Locals → Ledger` and its referrer, are
+/// `localTypePlacement` (step 11), and no item is unclassified. Each production
 /// type's syntax referrers number its `caWithinModule` wherever no key
 /// involved is shared (§6.2.4 as amended: `Ledger`'s two local
 /// `Collector` sources share one key). Each "not compared" reason applies
@@ -40,6 +40,7 @@ struct CrossCheckTests {
         (.extensionPlacement, "edges syntax"), (.extensionPlacement, "referrers syntax"),
         (.extensionPlacement, "edges index"),
         (.nestingFamily, "edges index"),
+        (.localTypePlacement, "edges index"), (.localTypePlacement, "referrers index"),
         (.qualifierReference, "edges index"),
         (.signatureExpression, "edges index"),
         (.ownerlessReferrer, "referrers index"),
@@ -61,28 +62,30 @@ struct CrossCheckTests {
         systemModule moduleValues - 2, reexport modulePairs index 1, reexport moduleValues - 2, \
         testScope testModules syntax 1, extensionPlacement edges index 1, extensionPlacement edges syntax 3, \
         extensionPlacement referrers syntax 3, nestingFamily edges index 2, nestingFamily referrers index 2, \
-        nestingFamily cycles index 1, qualifierReference edges index 4, qualifierReference referrers index 4, \
+        nestingFamily cycles index 1, localTypePlacement edges index 1, localTypePlacement referrers index 1, \
+        qualifierReference edges index 4, qualifierReference referrers index 4, \
         signatureExpression edges index 2, signatureExpression referrers index 2, \
         ownerlessReferrer referrers index 6, inferredReceiver edges index 1, inferredReceiver referrers index 1, \
         implicitMemberCase edges index 1, implicitMemberCase referrers index 1, \
         typealiasExpansion edges syntax 1, typealiasExpansion referrers syntax 1, \
-        implicitOnly edges index 1, implicitOnly referrers index 1, unclassified edges index 1, \
-        unclassified referrers index 1
+        implicitOnly edges index 1, implicitOnly referrers index 1
         """
 
-    /// The two items erratum E5 leaves unclassified: the index-only edge
-    /// `Locals → Ledger` and the referrer it implies.
-    static let erratumFive = [
+    /// The two items erratum E5 named and step 11's rule 13 classes: the
+    /// index-only edge `Locals → Ledger`, whose mentions are the local
+    /// `Collector`s' stored properties (`Locals.swift:7:25`, `:15:27`), and
+    /// the referrer it implies.
+    static let localPlacements = [
         CrossCheckListing(
             family: "edges",
             side: "index",
-            kind: "unclassified",
+            kind: "localTypePlacement",
             key: ["CouplingCore", "Locals", "", "nominal", "CouplingCore", "Ledger", "", "nominal"]
         ),
         CrossCheckListing(
             family: "referrers",
             side: "index",
-            kind: "unclassified",
+            kind: "localTypePlacement",
             key: ["CouplingCore", "Ledger", "", "nominal", "CouplingCore", "Locals", "", "nominal"]
         )
     ]
@@ -141,7 +144,7 @@ struct CrossCheckTests {
     @Test("the Coupling fixture's T1 cross-check holds §9.1's kinds, each row's family and side, the checker's tallies")
     func fixtureKinds() async throws {
         let block = try await Self.fixtureBlock()
-        let kinds = Set(block.items.map(\.kind)).subtracting([.unclassified])
+        let kinds = Set(block.items.map(\.kind))
         let reached = Set(block.items.map { "\($0.kind.rawValue) \($0.family.rawValue) \($0.side?.rawValue ?? "-")" })
 
         #expect(block.notCompared == nil)
@@ -153,15 +156,18 @@ struct CrossCheckTests {
         #expect(block.items.count == 73)
         #expect(block.agreements.map(\.count) == [5, 29, 37, 37, 3])
         #expect(block.excluded == CrossCheckReport.Excluded(selfPairs: 0, implicitModulePairs: 0))
-        #expect(block.items.filter { $0.kind == .unclassified }.map(CrossCheckListing.init) == Self.erratumFive)
+        let placed = block.items.filter { $0.kind == .localTypePlacement }
+        #expect(placed.map(CrossCheckListing.init) == Self.localPlacements)
+        #expect(block.items.contains { $0.kind == .unclassified } == false)
     }
 
-    @Test("the Coupling fixture's T1 cross-check leaves no item unclassified (known issue: erratum E5)")
+    @Test("the Coupling fixture's T1 cross-check leaves no item unclassified, its counts ending in unclassified 0")
     func fixtureClassified() async throws {
         let block = try await Self.fixtureBlock()
-        withKnownIssue("erratum E5: no rule of design §6.3 classes the index-only edge Locals → Ledger") {
-            #expect(block.items.contains { $0.kind == .unclassified } == false)
-        }
+
+        #expect(block.items.contains { $0.kind == .unclassified } == false)
+        #expect(block.counts.last == CrossCheckCount(kind: .unclassified, family: nil, side: nil, count: 0))
+        #expect(block.counts.first { $0.kind == .localTypePlacement }?.count == 2)
     }
 
     @Test("""

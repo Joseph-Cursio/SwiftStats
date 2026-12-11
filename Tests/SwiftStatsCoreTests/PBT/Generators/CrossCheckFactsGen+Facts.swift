@@ -118,9 +118,10 @@ extension CrossCheckFactsGen {
                 guard draw.onSyntax else {
                     continue
                 }
-                let nested = Self.nestedRecords[identity.typePath]
-                let file = nested == nil ? identity.typePath + ".swift" : "Outer.swift"
-                let lines = nested ?? Self.typeRecord
+                let nested = Self.nestedRecords[identity.typePath].map { (file: "Outer.swift", lines: $0) }
+                let placed = nested ?? CrossCheckFactsGen.localRecords[identity.typePath]
+                let file = placed?.file ?? identity.typePath + ".swift"
+                let lines = placed?.lines ?? Self.typeRecord
                 facts.syntaxTypes.append(CrossCheckFacts.SyntaxType(
                     identity: identity,
                     isTest: identity.module == "CoreTests",
@@ -135,6 +136,9 @@ extension CrossCheckFactsGen {
                         lines: lines,
                         ifConfig: draw.underIf
                     ))
+                }
+                if place == CrossCheckFactsGen.sparkPlace {
+                    facts.typeRecords.append(CrossCheckFactsGen.sparkExtension)
                 }
             }
             return usrs

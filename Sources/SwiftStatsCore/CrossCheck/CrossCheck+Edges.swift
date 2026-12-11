@@ -11,10 +11,12 @@
 //  An edge on one side is an item. An edge with a test endpoint is no
 //  item: each test target's are counted for its `testModules` item
 //  (`testScope`). An index-only edge's kind reads its endpoints (rules
-//  1–5, 7, 12) and its mask (rules 11–14, 19, 20, 25); a syntax-only
-//  edge's reads its endpoints, an extension group source (rule 11) and
-//  its kinds and alias flag (rule 23), or a `typealias` edge into its
-//  target from a type enclosing its source (rule 23, design erratum
+//  1–5, 7, 12), a local type's syntax edge to its target (rule 13,
+//  `CrossCheck+LocalTypes`) and its mask (rules 11, 12, 14, 15, 20, 21,
+//  26); a syntax-only edge's reads its endpoints, an extension group
+//  source (rule 11), a local source's owner's index edge (rule 13) and
+//  its kinds and alias flag (rule 24), or a `typealias` edge into its
+//  target from a type enclosing its source (rule 24, design erratum
 //  E8: a member spelled through an enclosing type's same-name
 //  alias).
 //
@@ -41,7 +43,7 @@ extension CrossCheck {
         }
     }
 
-    /// The type-mention site bits rule 14 allows.
+    /// The type-mention site bits rule 15 allows.
     private static let signatureSites: TypeEdgeMask = [.siteQualifier, .siteSignature, .siteExtensionHead]
 
     /// The reference-class bits.
@@ -58,7 +60,7 @@ extension CrossCheck {
         return (row.line ?? 0, row.column ?? 0) < (other.line ?? 0, other.column ?? 0)
     }
 
-    /// Rules 13, 14, 19, 20 and 25 on `mask`.
+    /// Rules 14, 15, 20, 21 and 26 on `mask`.
     private static func referenceKinds(_ mask: TypeEdgeMask) -> [CrossCheckKind] {
         let mention = mask.contains(.typeMention)
         let sites = mask.intersection(.sites)
@@ -115,6 +117,8 @@ extension CrossCheck {
             syntaxEdges[EdgeKey(source: source.key, target: target.key), default: []].append(edge)
         }
         agreements[.edges] = indexEdges.keys.filter { syntaxEdges[$0] != nil }.count
+        localOwners = localTypeOwners()
+        localPlacements = localTypePlacements()
         for (key, merged) in indexEdges where syntaxEdges[key] == nil {
             listIndexEdge(key, merged)
         }
@@ -201,8 +205,9 @@ extension CrossCheck {
     /// The kind of an index-only edge with merged mask `mask`: rules 1–5
     /// on both ends, 7 across modules, 11 for references all from a
     /// foreign extension, 12 for one nesting family or bit `nested`, 13
-    /// for a qualifier the only site, 14 for signature and extension-head
-    /// sites, 19, 20 and 25 by reference class.
+    /// for a local type of the source naming the target, 14 for a
+    /// qualifier the only site, 15 for signature and extension-head sites,
+    /// 20, 21 and 26 by reference class.
     private func indexEdgeKind(_ key: EdgeKey, mask: TypeEdgeMask) -> CrossCheckKind {
         var found = memberKinds(key.source) + memberKinds(key.target)
         if key.source.module != key.target.module {
@@ -214,18 +219,25 @@ extension CrossCheck {
         if shareFamily(key.source, key.target) || mask.contains(.nested) {
             found.append(.nestingFamily)
         }
+        if localPlacements.contains(key) {
+            found.append(.localTypePlacement)
+        }
         found += Self.referenceKinds(mask)
         return CrossCheckKind.first(of: found) ?? .unclassified
     }
 
     /// The kind of a syntax-only edge: rules 1–5 on both ends, 11 for an
-    /// extension group source, 23 for a `typealias` kind or alias-only
-    /// references, or an enclosing type's `typealias` edge into the target
-    /// (`aliased` covers the last two).
+    /// extension group source, 13 for an unshared local source whose
+    /// owner's index edge reaches the target, 24 for a `typealias` kind or
+    /// alias-only references, or an enclosing type's `typealias` edge into
+    /// the target (`aliased` covers the last two).
     private func syntaxEdgeKind(_ key: EdgeKey, kinds: [String], aliased: Bool) -> CrossCheckKind {
         var found = memberKinds(key.source) + memberKinds(key.target)
         if key.source.isGroup {
             found.append(.extensionPlacement)
+        }
+        if isLocalTwin(key) {
+            found.append(.localTypePlacement)
         }
         if kinds.contains(SyntaxTypeEdge.Kind.typeAlias.rawValue) || aliased {
             found.append(.typealiasExpansion)

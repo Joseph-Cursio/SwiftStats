@@ -3,10 +3,11 @@
 //  SwiftStatsCore
 //
 //  What explains one difference between the syntax side and the index side
-//  (M7b, design §6.3, D6): a fixed, ordered list. Rows 1–26 are
+//  (M7b, design §6.3, D6): a fixed, ordered list. Rows 1–27 are
 //  compare.md's 22 kinds (its item 13 split in two), `pluginTarget`,
-//  `crossModuleCycle` and `noSyntaxValue` (decided 2026-12-09); the last is
-//  `unclassified`. An item takes the first kind in this order whose rule
+//  `crossModuleCycle`, `noSyntaxValue` (decided 2026-12-09) and
+//  `localTypePlacement` (row 13, decided 2026-12-10, design erratum E5);
+//  the last is `unclassified`. An item takes the first kind in this order whose rule
 //  applies (`CrossCheck`). The group is compare.md's: A not comparable,
 //  B scope, C placement and counting rules, D resolution and visibility;
 //  A–C are differences of definition, D where the two readings disagree
@@ -21,7 +22,7 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
     /// Under an `#if`: SwiftCodeMetrics reads every branch, the index only
     /// the active one (row 1).
     case buildConfiguration
-    /// Fan-out only (row 24).
+    /// Fan-out only (row 25).
     case callableValue
     /// Across modules; SwiftCodeMetrics' `ce` is module-local (row 7).
     case crossModule
@@ -34,17 +35,20 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
     /// Several syntax types or USRs share M7's identity (row 5).
     case identityShared
     /// An enum case reached as `.case` or in a pattern, the type never
-    /// named (row 20).
+    /// named (row 21).
     case implicitMemberCase
-    /// Only implicit references (row 25).
+    /// Only implicit references (row 26).
     case implicitOnly
-    /// A member of a value whose type is never named (row 19).
+    /// A member of a value whose type is never named (row 20).
     case inferredReceiver
-    /// Fan-out only (row 18).
+    /// Fan-out only (row 19).
     case labels
-    /// Fan-out only (row 17).
+    /// Fan-out only (row 18).
     case localTypeConstructor
-    /// Fan-out only (row 16).
+    /// A local type's stored properties: SwiftCodeMetrics credits the
+    /// local type, M7 its enclosing type (row 13).
+    case localTypePlacement
+    /// Fan-out only (row 17).
     case nestedFunctionCall
     /// One nesting family (row 12).
     case nestingFamily
@@ -52,38 +56,38 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
     case noIndexValue
     /// The type has no SwiftCodeMetrics value (row 4).
     case noSyntaxValue
-    /// Fan-out only (row 21).
+    /// Fan-out only (row 22).
     case overloadMerge
     /// A free function, global or file that M7 counts as a referrer
-    /// (row 15).
+    /// (row 16).
     case ownerlessReferrer
     /// In a plugin target, whose units the index doesn't read (row 2).
     case pluginTarget
-    /// Named only as a qualifier (row 13).
+    /// Named only as a qualifier (row 14).
     case qualifierReference
-    /// Fan-out only (row 22).
+    /// Fan-out only (row 23).
     case receiverSplit
     /// Reached through `@_exported import`, with no importing file (row 9).
     case reexport
     /// Named in a default argument, an attribute argument or an
-    /// extension's generic arguments (row 14).
+    /// extension's generic arguments (row 15).
     case signatureExpression
     /// An import of a system module, which the index keeps no edge for
     /// (row 8).
     case systemModule
     /// A test target's type edges (row 10).
     case testScope
-    /// Spelled through a typealias (row 23).
+    /// Spelled through a typealias (row 24).
     case typealiasExpansion
     /// No rule explains it (last).
     case unclassified
-    /// Fan-out only (row 26).
+    /// Fan-out only (row 27).
     case unindexedSymbol
 
     /// Every kind in the list's order, `unclassified` last.
     public static let listed: [Self] = [
         .buildConfiguration, .pluginTarget, .noIndexValue, .noSyntaxValue, .identityShared, .crossModuleCycle,
-        .crossModule, .systemModule, .reexport, .testScope, .extensionPlacement, .nestingFamily,
+        .crossModule, .systemModule, .reexport, .testScope, .extensionPlacement, .nestingFamily, .localTypePlacement,
         .qualifierReference, .signatureExpression, .ownerlessReferrer, .nestedFunctionCall, .localTypeConstructor,
         .labels, .inferredReceiver, .implicitMemberCase, .overloadMerge, .receiverSplit, .typealiasExpansion,
         .callableValue, .implicitOnly, .unindexedSymbol, .unclassified
@@ -112,7 +116,9 @@ public enum CrossCheckKind: String, CaseIterable, Sendable {
             "A"
         case .crossModuleCycle, .crossModule, .systemModule, .reexport, .testScope:
             "B"
-        case .extensionPlacement, .nestingFamily, .qualifierReference, .signatureExpression, .ownerlessReferrer:
+        case .extensionPlacement, .nestingFamily, .localTypePlacement, .qualifierReference, .signatureExpression:
+            "C"
+        case .ownerlessReferrer:
             "C"
         case .nestedFunctionCall, .localTypeConstructor, .labels:
             "C"
