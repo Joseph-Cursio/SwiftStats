@@ -1,6 +1,6 @@
 # M7b: the user's decisions (2026-12-09)
 
-> **Kept as written during the M7b build** (PR 34, merged 2026-12-10). The design it refers to is `Docs/m7b-design-v2.md`. The research files it names (`decisions-needed.md`, which held the evidence and alternatives behind each decision, `compare.md` and `critic.md`) were working files and were not kept.
+> **Kept as written during the M7b build** (PR 34, merged 2026-12-10), with the last section added after the merge. The design it refers to is `Docs/m7b-design-v2.md`. The research files it names (`decisions-needed.md`, which held the evidence and alternatives behind each decision, `compare.md` and `critic.md`) were working files and were not kept.
 
 All taken on the recommended option. Evidence and alternatives: decisions-needed.md beside this file.
 
@@ -28,3 +28,8 @@ All taken on the recommended option. Evidence and alternatives: decisions-needed
 
 - **E5 → localTypePlacement.** The user chose a 27th listed kind, `localTypePlacement` (group C, "a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type"), using design §9.1 E5's recommended rule: an index-only edge A → B is explained when a syntax edge L → B exists (full identity, before §6.2's merge) from a local type L whose `localTo` record belongs to A; member bits don't matter, as in rule 13. The syntax-side twin (a syntax-only edge from a local type whose key isn't shared, explained by an index edge from L's owner) gets the same kind. No mask bit, no storage change.
 - **Not implemented in steps 9 and 10, the audits or the final review of the running build.** A dedicated step after the build adds it as its own commit (model, rules, checker, reference, tests, `fixtureClassified` no longer a known issue, docs and PRD counts 26 → 27). Until then the fixture's 2 unclassified items are expected; reviewers and auditors should note them as pending under this decision, not as a defect.
+
+## Decided 2026-12-10, after the merge
+
+- **Rule 13's owner is confirmed as built.** The user keeps the wider owner that step 11's review and the audit gave `localTypePlacement`, in place of the narrower "a local type whose `localTo` record belongs to A" above: the type M7 credits, through the four steps of design §6.3 row 13 that give an owner: the `localTo` record's type; else, when the innermost record holding the local type is a type's, the one key that stands on it, and none if no key or two do; else (an extension's record, or none) the first type up the `parentKey` chain; else, under an extension, the type the extension names in the local type's own target. A local type in a free function has no owner. No code changes.
+- **The design and this file are kept** under `Docs/`, as `m7b-design-v2.md` and `m7b-decisions.md`.
