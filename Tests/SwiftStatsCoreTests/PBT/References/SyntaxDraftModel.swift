@@ -153,21 +153,44 @@ enum SyntaxDraftModel {
             guard let line = lines[.local(index)] else {
                 return nil
             }
-            let host = held[local.host].flatMap { $0.kind == .protocolType ? nil : $0 }
-            let module = SyntaxModuleDraft.targetNames[line.target]
-            let privateFamily = host.map { held[$0.root]?.fileScoped == true } ?? false
+            let privateFamily = host(of: local, held: held).map { held[$0.root]?.fileScoped == true } ?? false
             return StoredType(
-                module: module,
+                module: SyntaxModuleDraft.targetNames[line.target],
                 typePath: "Local\(local.name)",
                 typeFile: privateFamily ? .unspecified : .specified(""),
                 kindClass: .nominal,
-                localTo: Enclosing(module: module, host: host?.path, function: "local\(index)"),
+                localTo: enclosing(of: local, index: index, target: line.target, held: held),
                 kind: structKind,
                 isTest: draft.isTest(line.target),
                 file: draft.path(of: line),
                 line: line.line
             )
         }
+    }
+
+    /// The slot whose method holds the placed `local`: its host when held
+    /// and no protocol; nil when it sits in a free function.
+    static func host(
+        of local: SyntaxModuleDraft.Local,
+        held: [Int: SyntaxModuleDraft.Resolved]
+    ) -> SyntaxModuleDraft.Resolved? {
+        held[local.host].flatMap { $0.kind == .protocolType ? nil : $0 }
+    }
+
+    /// The function the placed local numbered `index` is declared in, in
+    /// the target at `target`: its `localTo` (§3.4), named by where the
+    /// draft put it.
+    static func enclosing(
+        of local: SyntaxModuleDraft.Local,
+        index: Int,
+        target: Int,
+        held: [Int: SyntaxModuleDraft.Resolved]
+    ) -> Enclosing {
+        Enclosing(
+            module: SyntaxModuleDraft.targetNames[target],
+            host: host(of: local, held: held)?.path,
+            function: "local\(index)"
+        )
     }
 
     /// The structs placed groups declare nested in their extended type.
@@ -244,7 +267,7 @@ enum SyntaxDraftModel {
     /// The slot an extension block's head extends, by the mark the block
     /// holds: a slot's parent, a reference's source (a conformance, an
     /// extension member, a protocol's method), the `Shadow` user's slot.
-    private static func extendedSlot(
+    static func extendedSlot(
         of inner: SyntaxModuleRendering.Mark,
         draft: SyntaxModuleDraft,
         held: [Int: SyntaxModuleDraft.Resolved]
