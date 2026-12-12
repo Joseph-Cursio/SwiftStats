@@ -5,15 +5,16 @@
 //  The drafted package as source text (M7b, design §9.4): which slots it
 //  holds (a target past `targetCount` holds none), each held slot's name,
 //  dotted path, parent, family root and file, the references between held
-//  slots, the local types as placed (a sibling takes the host and name of
-//  the local before it, and most name a slot of their placed target), and
-//  each file's text: the targets it names imported by their C99 names,
-//  its extra import, its top-level declarations with their nested ones
-//  inside them, the nested ones declared in an extension of their parent,
-//  then the extensions, typealiases and free functions the references,
-//  local types and groups place at file scope. Members and extensions
-//  are numbered by their decision's place, so a reference keeps its name
-//  when another is added. Every name is unique in its target.
+//  slots (none from another target into a test target's), the local types
+//  as placed (a sibling takes the host and name of the local before it,
+//  and most name a slot of their placed target), and each file's text:
+//  the targets it names imported by their C99 names, its extra import,
+//  its top-level declarations with their nested ones inside them, the
+//  nested ones declared in an extension of their parent, then the
+//  extensions, typealiases and free functions the references, local types
+//  and groups place at file scope. Members and extensions are numbered by
+//  their decision's place, so a reference keeps its name when another is
+//  added. Every name is unique in its target.
 //
 
 @testable import SwiftStatsCore
@@ -74,12 +75,14 @@ extension SyntaxModuleDraft {
         return held
     }
 
-    /// The references whose two ends are held and differ, each with its
-    /// place among the decisions.
+    /// The references whose two ends are held and differ, and whose
+    /// target its source may name, each with its place among the
+    /// decisions.
     var keptReferences: [(index: Int, reference: Reference)] {
         let held = resolved
         return references.enumerated().compactMap { index, reference in
-            held[reference.source] != nil && held[reference.target] != nil && reference.source != reference.target
+            held[reference.source] != nil && reference.source != reference.target
+                && named(reference.target, from: Self.target(of: reference.source), held: held) != nil
                 ? (index, reference) : nil
         }
     }
@@ -127,12 +130,19 @@ extension SyntaxModuleDraft {
             let name = Self.targetNames[target]
             return DescribedTarget(
                 name: name,
-                type: "library",
+                type: isTest(target) ? "test" : "library",
                 moduleType: "SwiftTarget",
-                path: "Sources/\(name)",
+                path: (isTest(target) ? "Tests/" : "Sources/") + name,
                 sources: Array(Self.fileNames.prefix(fileCounts[target])).sorted()
             )
         }
+    }
+
+    /// The held slot at `place` as a file of target `module` may name it:
+    /// none when the slot is a test target's and `module` isn't one
+    /// (SwiftPM lets no other target depend on a test target).
+    func named(_ place: Int, from module: Int, held: [Int: Resolved]) -> Resolved? {
+        held[place].flatMap { isTest($0.target) && isTest(module) == false ? nil : $0 }
     }
 
     /// The target whose file holds `local`'s function, given the held

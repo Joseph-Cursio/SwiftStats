@@ -11,9 +11,9 @@
 //  another target; a 2-cycle and a cycle of three or more among the kept
 //  references inside one target outside a nesting family (a family's own
 //  references are no edges, Spec §9.4), by `ReachabilityModel`; several
-//  targets, a target of several files, the dashed target, a conditional
-//  import, two cycles of one size (the numbering's tie-break), and a twin
-//  declaration.
+//  targets, a target of several files, the dashed target, a test target
+//  holding a type, a conditional import, two cycles of one size (the
+//  numbering's tie-break), and a twin declaration.
 //
 
 extension SyntaxModuleDraft {
@@ -24,6 +24,8 @@ extension SyntaxModuleDraft {
     static let severalFiles = "a target with several files"
     /// When the dashed target is held.
     static let dashedTarget = "the dashed target"
+    /// When the third target is a test target holding a type.
+    static let testTarget = "a test target"
     /// When a file imports under `#if`.
     static let conditionalImport = "a conditional import"
     /// When a type is nested.
@@ -94,6 +96,7 @@ extension SyntaxModuleDraft {
             (targetCount > 1, Self.severalTargets),
             (fileCounts.prefix(targetCount).contains { $0 > 1 }, Self.severalFiles),
             (targetCount > Self.dashedPlace, Self.dashedTarget),
+            (types.contains { isTest($0.target) }, Self.testTarget),
             (usedImports.contains(.conditional), Self.conditionalImport),
             (types.contains { $0.parent != nil }, Self.nestedType),
             (types.contains(where: \.inExtension), Self.extensionNested),

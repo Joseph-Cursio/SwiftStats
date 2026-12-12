@@ -8,15 +8,18 @@ import Testing
 /// from a fixed seed, a thousand drafts reach each kind, nested, local and
 /// extension types, two local types sharing a name, a local type's method
 /// naming a type it gives an edge to, a struct nested in an extension
-/// group, each reference form, cycles of two and of three or more, twins
-/// and the other classes `SyntaxModuleDraft+Labels` names an exact number
-/// of times, read from the drafts alone; a thousand pairs reach an added,
-/// a removed and a changed type and an added reference; every draft's
-/// files parse with no error, declare each held slot once outside twins,
-/// declare each drawn group struct once, one level inside its group's
-/// extension of `Array` or `String`, in its group's target, and declare
-/// each placed local type's member once, of its form, inside its local
-/// type and function, in its placed target. The counts hold under this
+/// group, a test target, each reference form, cycles of two and of three
+/// or more, twins and the other classes `SyntaxModuleDraft+Labels` names
+/// an exact number of times, read from the drafts alone; a thousand pairs
+/// reach an added, a removed and a changed type and an added reference;
+/// every draft's files parse with no error, declare each held slot once
+/// outside twins, declare each drawn group struct once, one level inside
+/// its group's extension of `Array` or `String`, in its group's target,
+/// and declare each placed local type's member once, of its form, inside
+/// its local type and function, in its placed target; and every draft
+/// describes its third target as a test target exactly when drawn, which
+/// no other target's file imports or names a type of; and a test target
+/// is labelled only when it holds a type. The counts hold under this
 /// engine's generator code; a change to a rate or pool in
 /// `SyntaxModuleGen`, or to the interpreter, redraws them.
 @Suite("Drafted package generator")
@@ -31,43 +34,44 @@ struct SyntaxModuleGenTests {
 
     /// The census of drafts: how many of the thousand reach each label.
     static let census: [String: Int] = [
-        "a 2-cycle": 388,
-        "a conditional import": 617,
-        "a cycle of three or more": 172,
-        "a file-scoped type": 472,
-        "a local member of form signature": 270,
-        "a local type": 648,
+        "a 2-cycle": 409,
+        "a conditional import": 631,
+        "a cycle of three or more": 156,
+        "a file-scoped type": 450,
+        "a local member of form signature": 248,
+        "a local type": 665,
         "a nested type": 865,
-        "a reference into another target": 270,
-        "a reference of form alias": 430,
+        "a reference into another target": 240,
+        "a reference of form alias": 461,
         "a reference of form body": 469,
-        "a reference of form conformance": 441,
+        "a reference of form conformance": 463,
         "a reference of form extensionMember": 477,
-        "a reference of form inherit": 447,
-        "a reference of form signature": 466,
-        "a reference of form stored": 459,
-        "a struct nested in an extension group": 180,
-        "a target with several files": 841,
-        "a twin declaration": 185,
-        "a type nested through an extension": 394,
-        "a type of kind actor": 579,
-        "a type of kind class": 808,
-        "a type of kind enum": 790,
-        "a type of kind protocol": 787,
-        "a type of kind struct": 904,
-        "an extension group": 477,
-        "several targets": 654,
-        "the dashed target": 354,
-        "two cycles of one size": 88,
-        "two local types sharing a name": 182
+        "a reference of form inherit": 484,
+        "a reference of form signature": 479,
+        "a reference of form stored": 478,
+        "a struct nested in an extension group": 173,
+        "a target with several files": 839,
+        "a test target": 158,
+        "a twin declaration": 187,
+        "a type nested through an extension": 418,
+        "a type of kind actor": 564,
+        "a type of kind class": 780,
+        "a type of kind enum": 791,
+        "a type of kind protocol": 781,
+        "a type of kind struct": 899,
+        "an extension group": 502,
+        "several targets": 642,
+        "the dashed target": 318,
+        "two cycles of one size": 95,
+        "two local types sharing a name": 202
     ]
 
     /// The census of pairs.
     static let pairCensus: [String: Int] = [
-        "a kind changed": 286,
-        "a reference added": 326,
-        "a type added": 197,
-        "a type removed": 396
+        "a kind changed": 320,
+        "a reference added": 320,
+        "a type added": 205,
+        "a type removed": 426
     ]
 
     /// How many times `source`, a file of `target`, declares each group
@@ -126,16 +130,75 @@ struct SyntaxModuleGenTests {
     /// Each placed local type's member as `localMembers(in:target:)` keys
     /// it, once: in its placed target, a method taking its held target
     /// when its form is `signature`, else a stored property of it, `Int`
-    /// when the target isn't held.
+    /// when the target isn't held or is the slot of a test third target
+    /// and the local is placed in another target. The drop is worked out
+    /// here, not read from the interpreter's `named(_:from:held:)`.
     static func expectedLocalMembers(_ draft: SyntaxModuleDraft) -> [String: Int] {
         let held = draft.resolved
+        let third = SyntaxModuleDraft.dashedPlace
+        let hasTest = draft.thirdIsTest && draft.targetCount > third
         let keys = draft.placedLocals.enumerated().map { index, local in
-            let path = held[local.target]?.path ?? "Int"
+            let module = draft.placedTarget(of: local, held: held)
+            let dropped = hasTest && local.target / SyntaxModuleDraft.slotsPerTarget == third && module != third
+            let path = dropped ? "Int" : held[local.target]?.path ?? "Int"
             let member = local.form == .signature ? "func sig(_ value: \(path)) {}" : "let ref: \(path)"
-            let target = SyntaxModuleDraft.targetNames[draft.placedTarget(of: local, held: held)]
+            let target = SyntaxModuleDraft.targetNames[module]
             return "\(target) func local\(index)() struct Local\(local.name) \(member)"
         }
         return Dictionary(keys.map { ($0, 1) }) { lhs, _ in lhs }
+    }
+
+    /// Whether `draft` describes its third target as a test target under
+    /// `Tests/` exactly when it drew one, every other target as a library
+    /// under `Sources/`, and no file of another target imports a test
+    /// target or names one of its types as a whole word, given its
+    /// `files`.
+    static func testTargetHolds(_ draft: SyntaxModuleDraft, files: [String: [(name: String, source: String)]]) -> Bool {
+        let third = SyntaxModuleDraft.dashedPlace
+        let isTest = draft.thirdIsTest && draft.targetCount > third
+        let expected = (0..<draft.targetCount).map { target in
+            let name = SyntaxModuleDraft.targetNames[target]
+            return target == third && isTest ? "test Tests/\(name)" : "library Sources/\(name)"
+        }
+        let imported = "import \(SyntaxModuleDraft.c99Names[third])"
+        let testNames = Set(draft.resolved.values.filter { $0.target == third }.map(\.name))
+        let leaks = files.filter { target, texts in
+            target != SyntaxModuleDraft.targetNames[third] && texts.contains { text in
+                text.source.split(separator: "\n").contains { $0 == imported }
+                    || text.source.split { $0.isLetter == false && $0.isNumber == false && $0 != "_" }
+                        .contains { testNames.contains(String($0)) }
+            }
+        }
+        let described = draft.describedTargets.map { "\($0.type) \($0.path)" }
+        return described == expected && (isTest == false || leaks.isEmpty)
+    }
+
+    /// A draft of three targets, the third a test target, one struct in
+    /// each of the first two and, when `heldInThird`, one in the third:
+    /// nothing else.
+    static func testTargetDraft(heldInThird: Bool) -> SyntaxModuleDraft {
+        let width = SyntaxModuleDraft.slotsPerTarget
+        let slots = (0..<(3 * width)).map { place in
+            SyntaxModuleDraft.Slot(
+                present: place.isMultiple(of: width) && (place < 2 * width || heldInThird),
+                kind: .structType,
+                file: 0,
+                parent: 0,
+                inExtension: false,
+                fileScoped: false
+            )
+        }
+        return SyntaxModuleDraft(
+            targetCount: 3,
+            thirdIsTest: true,
+            fileCounts: [1, 1, 1],
+            slots: slots,
+            references: [],
+            locals: [],
+            groups: [],
+            imports: Array(repeating: .bare, count: 3 * SyntaxModuleDraft.fileNames.count),
+            twins: []
+        )
     }
 
     @Test("a thousand drafts reach each kind, form, nesting, cycle and package shape exactly so often")
@@ -203,7 +266,14 @@ struct SyntaxModuleGenTests {
             }
             #expect(inner == Dictionary(drawn.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
             #expect(localMembers == Self.expectedLocalMembers(draft), "\(draft.testDescription)")
+            #expect(Self.testTargetHolds(draft, files: files), "\(draft.testDescription)")
         }
+    }
+
+    @Test("a test third target is labelled only when it holds a type")
+    func testTargetNeedsAType() {
+        #expect(Self.testTargetDraft(heldInThird: false).labels.contains(SyntaxModuleDraft.testTarget) == false)
+        #expect(Self.testTargetDraft(heldInThird: true).labels.contains(SyntaxModuleDraft.testTarget))
     }
 
     @Test("a twin goes in another file of its target when it has two or more, and takes another kind than its type")

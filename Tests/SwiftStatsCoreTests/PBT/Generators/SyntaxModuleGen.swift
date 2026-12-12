@@ -10,9 +10,10 @@
 //  edges and cycles form inside a module (SwiftCodeMetrics' edges never
 //  cross one, Spec §9.4); the first few references may be answered by one
 //  back; a local type may take the host and name of the one before it,
-//  and mostly names a slot of its own target. Pairs for `TypeDiffPBT` are
-//  a draft and a few edits of it (`SyntaxModulePair`): a slot held or
-//  dropped, a kind changed, a reference added.
+//  and mostly names a slot of its own target; the third target is a test
+//  target half the time. Pairs for `TypeDiffPBT` are a draft and a few
+//  edits of it (`SyntaxModulePair`): a slot held or dropped, a kind
+//  changed, a reference added.
 //
 
 import PropertyBased
@@ -21,6 +22,11 @@ import PropertyBased
 enum SyntaxModuleGen {
     /// How many targets a package has.
     static let targetCounts = 1...SyntaxModuleDraft.targetNames.count
+    /// How often the third target is a test target: often enough that a
+    /// draft has one holding a type in at least 125 of the census' 1,000,
+    /// D14's count for 160 runs with a 1.5× margin (the third target comes
+    /// in about a third of drafts, so 0.3 gave 101).
+    static let testTargetRate: Float = 0.5
     /// How many files a target has.
     static let fileCounts = 1...SyntaxModuleDraft.fileNames.count
     /// The pool's size: every target's slots.
@@ -166,9 +172,13 @@ enum SyntaxModuleGen {
         SyntaxModuleDraft.Twin(place: place, file: file, kind: kind)
     }
 
+    /// A package's targets: how many, and whether the third is a test
+    /// target (shrinking to a library).
+    static let targets = zip(Gen<Int>.value(in: targetCounts), Gen.bool(testTargetRate))
+
     /// A drafted package.
     static let drafted = zip(
-        Gen<Int>.value(in: targetCounts),
+        targets,
         Gen<Int>.value(in: fileCounts).array(of: SyntaxModuleDraft.targetNames.count),
         slot.array(of: poolSize),
         reference.array(of: referenceCount),
@@ -183,7 +193,8 @@ enum SyntaxModuleGen {
             SyntaxModuleDraft.Reference(source: reference.target, target: reference.source, form: reference.form)
         }
         return SyntaxModuleDraft(
-            targetCount: targets,
+            targetCount: targets.0,
+            thirdIsTest: targets.1,
             fileCounts: files,
             slots: slots,
             references: references + answers,

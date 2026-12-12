@@ -14,9 +14,9 @@ import Testing
 @Suite("Type diff: properties", .tags(.pbt))
 struct TypeDiffPBT {
     /// The base runs, the engine's 100: each run measures two packages.
-    /// Its rarest required class, a type added, comes in 197 of
+    /// Its rarest required class, a type added, comes in 205 of
     /// `SyntaxModuleGenTests`' 1,000 pairs, so 100 runs miss it with
-    /// chance `(1 - 0.197)^100`, about 3 × 10⁻¹⁰ (design D14's 10⁻⁶).
+    /// chance `(1 - 0.205)^100`, about 1 × 10⁻¹⁰ (design D14's 10⁻⁶).
     static let runs = 100
     /// The classes the property must reach: the pair census's four.
     static let antecedents = [

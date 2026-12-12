@@ -3,9 +3,10 @@
 //  SwiftStatsCoreTests
 //
 //  The decisions behind one small drafted package (M7b, design §9.4,
-//  `SyntaxModuleGen`): up to three library targets (`Alpha`, `Beta` and
-//  the dashed `gamma-kit`, C99 `gamma_kit`), each of one to three files,
-//  over a fixed pool of five type slots per target. A slot is a struct,
+//  `SyntaxModuleGen`): up to three targets (`Alpha`, `Beta` and the
+//  dashed `gamma-kit`, C99 `gamma_kit`, sometimes a test target that no
+//  other target's file names), each of one to three files, over a
+//  fixed pool of five type slots per target. A slot is a struct,
 //  class, enum, protocol or actor, top level or nested in an earlier slot
 //  of its target (textually, or through an extension of its parent, in
 //  its own file), top-level ones sometimes `private`. References run from
@@ -175,6 +176,12 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
 
     /// How many targets the package has.
     let targetCount: Int
+    /// Whether the third target, `gamma-kit`, is a test target, under
+    /// `Tests/`: SwiftPM lets no other target depend on one, so the
+    /// interpreter drops another target's references to its slots, and a
+    /// local's or group's member that names one takes `Int` instead
+    /// (`named(_:from:held:)`).
+    let thirdIsTest: Bool
     /// Each target's file count.
     let fileCounts: [Int]
     /// Every slot, target by target.
@@ -191,12 +198,13 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     /// The second declarations.
     let twins: [Twin]
 
-    /// The package's files, readable.
+    /// The package's files, readable, each under its target's folder.
     var testDescription: String {
         files.keys
             .sorted()
             .flatMap { target in
-                (files[target] ?? []).map { "// \(target)/\($0.name)\n\($0.source)" }
+                let folder = isTest(Self.targetNames.firstIndex(of: target) ?? 0) ? "Tests" : "Sources"
+                return (files[target] ?? []).map { "// \(folder)/\(target)/\($0.name)\n\($0.source)" }
             }
             .joined(separator: "\n")
     }
@@ -206,10 +214,16 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         place / slotsPerTarget
     }
 
+    /// Whether the target at `target` is a test target.
+    func isTest(_ target: Int) -> Bool {
+        thirdIsTest && target == Self.dashedPlace
+    }
+
     /// The draft with `slots` instead of its own.
     func with(slots replaced: [Slot]) -> Self {
         Self(
             targetCount: targetCount,
+            thirdIsTest: thirdIsTest,
             fileCounts: fileCounts,
             slots: replaced,
             references: references,
@@ -224,6 +238,7 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     func adding(_ added: [Reference]) -> Self {
         Self(
             targetCount: targetCount,
+            thirdIsTest: thirdIsTest,
             fileCounts: fileCounts,
             slots: slots,
             references: references + added,
