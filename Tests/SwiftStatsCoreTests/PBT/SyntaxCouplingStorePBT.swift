@@ -26,8 +26,10 @@ struct SyntaxCouplingStorePBT {
     }
 
     /// The base runs, the engine's 100: a round trip is total, so one
-    /// failing input is enough, and every class is common (a cycle in 40
-    /// of the census' 100 drafts or so, rows in 12 of 13 draws).
+    /// failing input is enough, and every class is common (a cycle in at
+    /// least 454 of the census seed's 1,000 drafts, the model's 2-cycles
+    /// in `SyntaxDraftCycleCensusTests.census`, which a passing run's
+    /// stored cycles equal; rows in 12 of 13 draws).
     static let runs = 100
     /// What the tally counts when a draft's block holds a cycle.
     static let withCycle = "a block with a cycle"

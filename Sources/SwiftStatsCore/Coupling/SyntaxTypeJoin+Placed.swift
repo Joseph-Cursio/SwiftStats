@@ -52,13 +52,18 @@ extension SyntaxTypeJoin {
         }
 
         /// Whether the record at `lhs` comes before the one at `rhs` as a
-        /// primary record does: by file in code point order, then start
-        /// line and column.
+        /// primary record does (design §3.2): by file in the walk's order,
+        /// `NFC.precedes` with code point order breaking a tie (§1.3), so
+        /// the primary record is the declaration SwiftCodeMetrics reads
+        /// first; then start line and column.
         func primaryPrecedes(_ lhs: Int, _ rhs: Int) -> Bool {
             let left = types[lhs]
             let right = types[rhs]
             if left.file.unicodeScalars.elementsEqual(right.file.unicodeScalars) == false {
-                return CodePointOrder.precedes(left.file, right.file)
+                if NFC.precedes(left.file, right.file) {
+                    return true
+                }
+                return NFC.precedes(right.file, left.file) == false && CodePointOrder.precedes(left.file, right.file)
             }
             return (left.range.start.line, left.range.start.column) < (right.range.start.line, right.range.start.column)
         }

@@ -5,14 +5,16 @@
 //  SwiftCodeMetrics' types joined to the type records (M7b, design §3.2–
 //  §3.9, §9.2; step 4), on the Coupling fixture: every nominal type joins,
 //  `Probe`'s two same-key records are one type with a primary and no
-//  warning, extension facts join their records by position, `String` and
-//  `Swift.String` are one group, `String.Tag` and `Ledger.Note` join by
-//  their expected paths, local types take their function's SwiftStats key,
-//  the two `Collector`s keep distinct identities, and every joined
-//  record's SwiftCodeMetrics key equals SwiftStats' but the `where`-comma
-//  member's. Also the offsets of positions in trees with each line break
-//  and a byte order mark, against swift-syntax's converter. The warnings
-//  are in `SyntaxTypeJoinTests+Warnings.swift`.
+//  warning, extension facts join their records by position (one made to
+//  start inside its record, a synthetic shape, by the innermost holding
+//  it), `String` and `Swift.String` are one group, `String.Tag` and
+//  `Ledger.Note` join by their expected paths, local types take their
+//  function's SwiftStats key, the two `Collector`s keep distinct
+//  identities, and every joined record's SwiftCodeMetrics key equals
+//  SwiftStats' but the `where`-comma member's. Also the offsets of
+//  positions in trees with each line break and a byte order mark, against
+//  swift-syntax's converter. The warnings are in
+//  `SyntaxTypeJoinTests+Warnings.swift`.
 //
 
 import Foundation
@@ -98,6 +100,35 @@ struct SyntaxTypeJoinTests {
         // The unresolved extension of Ledger.Missing joins its record too.
         #expect(joined.facts.allSatisfy { $0.record != nil })
         #expect(joined.facts.count { $0.holder == nil } == 1)
+    }
+
+    @Test("a fact that starts inside its record, not at its first byte, joins the innermost record holding it")
+    func extensionFactInsideItsRecord() throws {
+        let source = "struct Aa {}\nstruct Bb {}\n\nextension Aa {\n    func one() -> Bb { Bb() }\n}\n\n"
+            + "extension Bb {\n    func two() -> Int { 1 }\n}\n"
+        var harness = try SyntaxCouplingHarness.single(source)
+        let types = harness.syntax.modules[0].analysis.types
+        let host = try #require(types.firstIndex { $0.key.path == ["Aa"] })
+        let fact = try #require(types[host].extensions.first)
+        // A synthetic shape SwiftCodeMetrics never emits: its starts and
+        // SwiftStats' agree (§3.3), so only a moved start reaches the
+        // innermost fallback. `ByteRange` has no public memberwise init.
+        let shifted = try JSONDecoder().decode(
+            ByteRange.self,
+            from: Data("{\"start\": \(fact.range.start + 1), \"end\": \(fact.range.end)}".utf8)
+        )
+        harness.editAnalysis(of: "Lib") { $0.types[host].extensions[0].range = shifted }
+        let joined = harness.typeJoin()
+        let built = harness.built()
+        let records = harness.collected.types
+        let joinedNames = joined.factOfRecord.keys.sorted().map { records[$0].name }
+
+        #expect(joinedNames == ["Aa", "Bb"])
+        #expect(joined.factOfRecord.allSatisfy { record, fact in
+            joined.facts[fact].extendedType == records[record].name
+        })
+        #expect(built.report.typeEdges.map { $0.source.parts[1] + " -> " + $0.target.parts[1] } == ["Aa -> Bb"])
+        #expect(built.warnings.isEmpty)
     }
 
     @Test("String and Swift.String are one group, the four groups each stored once")

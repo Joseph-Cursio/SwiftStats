@@ -23,7 +23,7 @@ Paths are relative to `Sources/SwiftStatsCore/` unless they start with `Sources/
 - **placeholders:** `<C99>` = a target's C99 module name, `<target>` = its target name.
 
 **Two orders, used as the repository already uses them** (`Index/CodePointOrder.swift:3-14`, `Scan/NFC.swift:50-58`):
-- **`CodePointOrder`** (Unicode scalars) wherever an order decides a result: ordinals, numbering, "the first" of anything, a primary record, a tie-break.
+- **`CodePointOrder`** (Unicode scalars) wherever an order decides a result: ordinals, numbering, "the first" of anything, a tie-break; except §3.2's primary record, which follows the walk's file order.
 - **`NFC.precedes`** (NFC bytes) for lists that only list: warnings, Markdown lists, JSON item lists. Where two texts are canonically equal, `CodePointOrder` breaks the tie, so no list order depends on `Set` order.
 
 JSON is encoded with `.sortedKeys` (`Scan/ScanReportEncoder.swift:17`). Key order inside a JSON object therefore carries no meaning. Every ordered collection in this design is an array.
@@ -352,7 +352,7 @@ The join is between SCM `TypeResult`s with kind ≠ `extension_group`, and Swift
 - If no extension record encloses it (by range, in its file), the expected path is `record.name`.
 - Otherwise let `E` be the outermost enclosing extension record and `F` the `ExtensionFact` it joins (§3.3). The expected path is the path of the `TypeResult` that holds `F` (the extended module type's `key.path`, or the group's `key.path`), followed by the components of `record.name` after `E`'s rendered name.
 
-`#if` variants and same-key declarations: SCM merges every declaration that shares a `TypeKey` into one `TypeResult` (`SCM/Coupling/Module/SymbolTable.swift:131-151`; `TypeEntry.declarations`, "one per `#if` variant"). SwiftStats keeps one record per declaration. One SCM type may therefore join several records. The **primary** record is the first in (file in `CodePointOrder`, start line, start column) order, and the others are its variants, with no warning.
+`#if` variants and same-key declarations: SCM merges every declaration that shares a `TypeKey` into one `TypeResult` (`SCM/Coupling/Module/SymbolTable.swift:131-151`; `TypeEntry.declarations`, "one per `#if` variant"). SwiftStats keeps one record per declaration. One SCM type may therefore join several records. The **primary** record is the first in (file in the walk's order: `NFC.precedes`, with `CodePointOrder` breaking ties; start line; start column) order, the declaration SwiftCodeMetrics reads first (§1.3), and the others are its variants, with no warning.
 
 The kinds must agree, with SwiftStats' `classType` matching SCM's `class` and so on. A mismatch warns: `SwiftCodeMetrics reads <module>.<path> as <scmKind> and SwiftStats as <kind>`. None is expected, since both read the same first declaration in the canonical order.
 
@@ -388,6 +388,7 @@ M7's `TypeIdentity` is (module, typePath, typeFile). Several syntax types can sh
 
 - `typePath`: SCM's `key.path` joined with `.`. For nominal types this equals the primary record's expected path (§3.2), which for types not nested in an extension is `record.name`, M7's `TypeIdentity.typePath` (`Index/TypeIdentity.swift:32-37`).
 - `typeFile`: the file when the type is file-scoped, else `''`. For nominal types it is computed with `TypeIdentity(record, fileScopedTypes:)` on the primary record, so for types not nested in an extension it is M7's `typeIndex` key exactly. SCM's `key.file` must agree. When it doesn't, the scan warns `SwiftCodeMetrics and SwiftStats disagree on whether <path> is file-scoped` and the SwiftStats reading is kept.
+  A local type's `typeFile` is set only when the local type itself is `private` or `fileprivate`, as SCM's `key.file` (Spec §2.2); a local in a `private` family's method has `typeFile` `''`, so rule 12 matches it by 'one is empty'.
 - `kindClass`: separates `SwiftInferCLI.Evidence` (a group) from `SwiftInferCore.Evidence` (critic §2.4).
 - `localTo`: `''` for non-local types; §3.4's SwiftStats key otherwise.
 

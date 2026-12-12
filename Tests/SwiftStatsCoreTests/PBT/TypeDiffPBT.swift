@@ -13,11 +13,14 @@ import Testing
 /// follow the property.
 @Suite("Type diff: properties", .tags(.pbt))
 struct TypeDiffPBT {
-    /// The base runs, the engine's 100: each run measures two packages.
-    /// Its rarest required class, a type added, comes in 192 of
-    /// `SyntaxModuleGenTests`' 1,000 pairs, so 100 runs miss it with
-    /// chance `(1 - 0.192)^100`, about 6 × 10⁻¹⁰ (design D14's 10⁻⁶).
-    static let runs = 100
+    /// The base runs, over the engine's 100: each run measures two
+    /// packages. Its rarest required class, a type added, comes in 178 of
+    /// `SyntaxModuleGenTests`' 1,000 pairs. Design D14's 10⁻⁶ asks for 71
+    /// runs; with M7b PBT round 2's 1.5× margin (design-v2 §2.3) it asks
+    /// ln(10⁻⁶)/ln(1 − 0.178/1.5) = 109.4, so 110 (100 until round 2's
+    /// PR 1). 110 runs miss it with chance `(1 - 0.178)^110`, about
+    /// 4.3 × 10⁻¹⁰.
+    static let runs = 110
     /// The classes the property must reach: the pair census's four.
     static let antecedents = [
         SyntaxModulePair.added, SyntaxModulePair.removed, SyntaxModulePair.kindChanged, SyntaxModulePair.referenceAdded

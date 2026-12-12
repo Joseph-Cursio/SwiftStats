@@ -8,8 +8,9 @@
 //  the walk gave (`LegacyComplexityJoin`, `functionMetrics` file by file),
 //  and the module-pass record each one joined has the same scores; the
 //  byte order mark's record joins; a package's `.swiftlint.yml` setting
-//  of ignores_case_statements reaches the scores and the metrics; and the
-//  warnings' texts and order are unchanged.
+//  of ignores_case_statements reaches the scores and the metrics; the
+//  warnings' texts and order are unchanged; and a subscript with no score
+//  warns unless it's scored through its accessors.
 //
 
 import Foundation
@@ -151,6 +152,22 @@ struct SyntaxRecordJoinTests {
         #expect(extra.warnings == [
             ScanWarning(file: file, message: "complexity of delta() at line 10" + tail),
             ScanWarning(file: file, message: "complexity of gamma() at line 2" + tail)
+        ])
+    }
+
+    @Test("a subscript with no score warns unless it's scored through its accessors")
+    func unscoredSubscripts() {
+        let accessors = "struct Aa {\n    subscript(name: String) -> Int {\n        get { 1 }\n        set {}\n    }\n"
+        let joined = Self.join(
+            records: accessors + "    subscript(index: Int) -> Int { index }\n}\n",
+            walked: accessors + "\n}\n"
+        )
+
+        #expect(joined.warnings == [
+            ScanWarning(
+                file: "Sources/Lib/File.swift",
+                message: "no complexity score for Lib::Aa::subscript(_: Int) -> Int"
+            )
         ])
     }
 }

@@ -14,10 +14,11 @@
 //  the records of its path inside the SwiftStats record that its
 //  enclosing SwiftCodeMetrics function joined. SwiftCodeMetrics merges
 //  every declaration of one key, so one type may join several records:
-//  the first by file in code point order, then start, is the primary, the
-//  rest its variants. Whatever joins nothing is a warning. The file
-//  imports SwiftCodeMetrics, so it never spells the four names both
-//  modules declare (design §1.5).
+//  the first by file in the walk's order (`NFC.precedes`, code point order
+//  breaking a tie), then start, is the primary, the declaration
+//  SwiftCodeMetrics reads first, and the rest its variants. Whatever
+//  joins nothing is a warning. The file imports SwiftCodeMetrics, so it
+//  never spells the four names both modules declare (design §1.5).
 //
 
 import SwiftCodeMetrics

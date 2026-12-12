@@ -3,15 +3,20 @@
 //  SwiftStatsCoreTests
 //
 //  The drafted package as source text (M7b, design §9.4): which slots it
-//  holds (a target past `targetCount` holds none), each held slot's name,
-//  dotted path, parent, family root and file, the references between held
-//  slots, and each file's text: the targets it names imported by their
-//  C99 names, its extra import, its top-level declarations with their
-//  nested ones inside them, the nested ones declared in an extension of
-//  their parent, then the extensions, typealiases and free functions the
-//  references, local types and groups place at file scope. Members and
-//  extensions are numbered by their decision's place, so a reference keeps
-//  its name when another is added. Every name is unique in its target.
+//  holds (a target past `targetCount` holds none), each held slot's name
+//  (`Bool` for a `Shadow`'s, else its target's prefix and offset), dotted
+//  path, parent, family root and file, the references between held slots
+//  (none from another target into a test target's), the local types as
+//  placed (a sibling takes the host, name and named slot of the local
+//  before it, and most name a slot of their placed target), and each file's
+//  name, as `fileNames(of:)` gives it, and text: the targets it names
+//  imported by their C99 names, its extra import, its top-level
+//  declarations with their nested ones inside them, the nested ones
+//  declared in an extension of their parent, then the extensions,
+//  typealiases and free functions the references, local types and groups
+//  place at file scope. Members and extensions are numbered by their
+//  decision's place, so a reference keeps its name when another is added.
+//  Every name is unique in its target.
 //
 
 @testable import SwiftStatsCore
@@ -53,7 +58,7 @@ extension SyntaxModuleDraft {
             let offset = place % Self.slotsPerTarget
             let candidate = target * Self.slotsPerTarget + slot.parent % Self.slotsPerTarget
             let parent = held[candidate].flatMap { $0.kind == .protocolType || candidate >= place ? nil : $0 }
-            let name = Self.prefixes[target] + "\(offset)"
+            let name = place == shadowedPlace ? Self.platformName : Self.prefixes[target] + "\(offset)"
             let inExtension = parent != nil && slot.inExtension && held[parent?.root ?? place]?.fileScoped != true
             let ownFile = slot.file % fileCounts[target]
             held[place] = Resolved(
@@ -72,14 +77,62 @@ extension SyntaxModuleDraft {
         return held
     }
 
-    /// The references whose two ends are held and differ, each with its
-    /// place among the decisions.
+    /// The place of the slot named `platformName`, when the package has
+    /// a `Shadow` and its target.
+    var shadowedPlace: Int? {
+        shadow.present && shadow.module < targetCount
+            ? shadow.module * Self.slotsPerTarget + shadow.place % Self.slotsPerTarget
+            : nil
+    }
+
+    /// The place of the slot that names the platform type spelled
+    /// `Swift.<Name>`: another slot of the shadowed slot's target, when
+    /// the package has a `Shadow` and its target. The use is placed only
+    /// when that slot is held, whether or not the shadowed slot is.
+    var shadowUser: Int? {
+        shadowedPlace.map { shadowed in
+            let width = Self.slotsPerTarget
+            let offset = shadowed % width
+            return shadowed - offset + (offset + 1 + shadow.source % (width - 1)) % width
+        }
+    }
+
+    /// The references whose two ends are held and differ, and whose
+    /// target its source may name, each with its place among the
+    /// decisions.
     var keptReferences: [(index: Int, reference: Reference)] {
         let held = resolved
         return references.enumerated().compactMap { index, reference in
-            held[reference.source] != nil && held[reference.target] != nil && reference.source != reference.target
+            held[reference.source] != nil && reference.source != reference.target
+                && named(reference.target, from: Self.target(of: reference.source), held: held) != nil
                 ? (index, reference) : nil
         }
+    }
+
+    /// The local types as placed: a sibling after the first takes the
+    /// host, name, named slot and `sameTarget` of the placed local before
+    /// it, keeping its own form, so the two are two in-edge sources of one
+    /// type that share a three-part key (design §3.5); any other local
+    /// whose target is in its own target names the slot of its drawn
+    /// offset in its placed target.
+    var placedLocals: [Local] {
+        let held = resolved
+        let width = Self.slotsPerTarget
+        var placed: [Local] = []
+        for local in locals {
+            let before = local.sibling ? placed.last : nil
+            let host = before?.host ?? local.host
+            let module = placedTarget(ofHost: host, held: held)
+            placed.append(Local(
+                host: host,
+                name: before?.name ?? local.name,
+                target: before?.target ?? (local.sameTarget ? module * width + local.target % width : local.target),
+                form: local.form,
+                sibling: local.sibling,
+                sameTarget: before?.sameTarget ?? local.sameTarget
+            ))
+        }
+        return placed
     }
 
     /// Each target's files, by target name: its file names and texts.
@@ -88,8 +141,8 @@ extension SyntaxModuleDraft {
         rendering.place()
         var texts: [String: [(name: String, source: String)]] = [:]
         for target in 0..<targetCount {
-            texts[Self.targetNames[target]] = (0..<fileCounts[target]).map { file in
-                (name: Self.fileNames[file], source: rendering.text(target: target, file: file))
+            texts[Self.targetNames[target]] = fileNames(of: target).enumerated().map { file, name in
+                (name: name, source: rendering.text(target: target, file: file))
             }
         }
         return texts
@@ -101,11 +154,40 @@ extension SyntaxModuleDraft {
             let name = Self.targetNames[target]
             return DescribedTarget(
                 name: name,
-                type: "library",
+                type: isTest(target) ? "test" : "library",
                 moduleType: "SwiftTarget",
-                path: "Sources/\(name)",
-                sources: Array(Self.fileNames.prefix(fileCounts[target])).sorted()
+                path: (isTest(target) ? "Tests/" : "Sources/") + name,
+                sources: fileNames(of: target).sorted()
             )
         }
+    }
+
+    /// The held slot at `place` as a file of target `module` may name it:
+    /// none when the slot is a test target's and `module` isn't one
+    /// (SwiftPM lets no other target depend on a test target).
+    func named(_ place: Int, from module: Int, held: [Int: Resolved]) -> Resolved? {
+        held[place].flatMap { isTest($0.target) && isTest(module) == false ? nil : $0 }
+    }
+
+    /// The file and kind `twin` of the held `type` is declared with:
+    /// another file of its target when it has two or more, and another
+    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`).
+    func twinDeclaration(_ twin: Twin, of type: Resolved) -> (file: Int, kind: Kind) {
+        let file = SyntaxModuleRendering.twinFile(twin.file, of: type, files: fileCounts[type.target])
+        return (file, SyntaxModuleRendering.twinKind(twin.kind, of: type))
+    }
+
+    /// The target whose file holds `local`'s function, given the held
+    /// slots: its host's when that is held and no protocol, else the
+    /// host's place's target when the package has it, else the first.
+    func placedTarget(of local: Local, held: [Int: Resolved]) -> Int {
+        placedTarget(ofHost: local.host, held: held)
+    }
+
+    /// The target whose file holds a local's function in a function of
+    /// the slot at `host`, as `placedTarget(of:held:)` says.
+    func placedTarget(ofHost host: Int, held: [Int: Resolved]) -> Int {
+        held[host].flatMap { $0.kind == .protocolType ? nil : $0.target }
+            ?? (Self.target(of: host) < targetCount ? Self.target(of: host) : 0)
     }
 }
