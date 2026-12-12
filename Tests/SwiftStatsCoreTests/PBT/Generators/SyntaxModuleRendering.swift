@@ -4,7 +4,8 @@
 //
 //  Renders a `SyntaxModuleDraft` (M7b, design §9.4): each kept reference,
 //  local type, group and twin is placed as a member, an inheritance clause entry
-//  or a file-scope block, as `SyntaxModuleDraft.Form` says for the
+//  or a file-scope block (a group's struct, `Inner<number>`, nested in its
+//  extension beside its member), as `SyntaxModuleDraft.Form` says for the
 //  source's kind (an enum takes a stored reference as a case payload, a
 //  protocol takes requirements, and its bodies and typealiases go to file
 //  scope); then each file's text is assembled. Indentation is four spaces
@@ -80,7 +81,8 @@ struct SyntaxModuleRendering {
             }
             let extended = SyntaxModuleDraft.groupTypes[group.extended % SyntaxModuleDraft.groupTypes.count]
             let member = "func group\(index)(_ value: \(target?.path ?? "Int")) {}"
-            let block = "extension \(extended) {\n\(Self.indent)\(member)\n}"
+            let inner = group.nested ? "\n\(Self.indent)struct Inner\(index) {}" : ""
+            let block = "extension \(extended) {\n\(Self.indent)\(member)\(inner)\n}"
             add(block, target: group.module, file: group.file % draft.fileCounts[group.module])
         }
         for twin in draft.twins {

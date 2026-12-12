@@ -13,7 +13,8 @@
 //  payload, a signature, a body, a typealias, an inheritance clause, a
 //  conformance through an extension, a member of an extension), local
 //  types sit in a function of a slot (or a free function), extension
-//  groups extend `Array` or `String`, and each file may import
+//  groups extend `Array` or `String` (some declaring a struct nested in
+//  the extended type), and each file may import
 //  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
 //  slot may be declared again under `#if TWIN`. Decisions that
 //  name a slot the package doesn't hold are dropped by the interpreter
@@ -119,6 +120,10 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         let file: Int
         /// The slot its member's parameter names.
         let target: Int
+        /// Whether it also declares a struct, `Inner<number>`, nested in
+        /// the extended type: a module type whose path is the group's, then
+        /// its own name, `Array.Inner0` (design §3.2's expected path).
+        let nested: Bool
     }
 
     /// A second declaration of a top-level slot, under `#if TWIN`, in

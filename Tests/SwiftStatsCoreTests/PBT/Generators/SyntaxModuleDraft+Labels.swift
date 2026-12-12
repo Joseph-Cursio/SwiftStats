@@ -6,13 +6,13 @@
 //  from the draft alone, so a thousand draws cost no scan: each kind held;
 //  a nested type, one nested through an extension, a file-scoped type, a
 //  local type, two local types sharing a name in one target, an extension
-//  group; each form among the kept references, and a reference into
-//  another target; a 2-cycle and a cycle of three or more among the kept
-//  references inside one target outside a nesting family (a family's own
-//  references are no edges, Spec §9.4), by `ReachabilityModel`; several
-//  targets, a target of several files, the dashed target, a conditional
-//  import, two cycles of one size (the numbering's tie-break),
-//  and a twin declaration.
+//  group, a struct nested in one; each form among the kept references, and
+//  a reference into another target; a 2-cycle and a cycle of three or more
+//  among the kept references inside one target outside a nesting family (a
+//  family's own references are no edges, Spec §9.4), by
+//  `ReachabilityModel`; several targets, a target of several files, the
+//  dashed target, a conditional import, two cycles of one size (the
+//  numbering's tie-break), and a twin declaration.
 //
 
 extension SyntaxModuleDraft {
@@ -37,6 +37,9 @@ extension SyntaxModuleDraft {
     static let sharedLocal = "two local types sharing a name"
     /// When an extension group is declared.
     static let groupType = "an extension group"
+    /// When a group extension declares a struct nested in the extended
+    /// type.
+    static let groupNested = "a struct nested in an extension group"
     /// When a reference names a type of another target.
     static let crossTarget = "a reference into another target"
     /// When a top-level slot is declared again under `#if`.
@@ -96,6 +99,7 @@ extension SyntaxModuleDraft {
             (locals.isEmpty == false, Self.localType),
             (Set(localNames).count < localNames.count, Self.sharedLocal),
             (groups.contains { $0.module < targetCount }, Self.groupType),
+            (groups.contains { $0.module < targetCount && $0.nested }, Self.groupNested),
             (kept.contains { Self.target(of: $0.source) != Self.target(of: $0.target) }, Self.crossTarget),
             (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
             (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),

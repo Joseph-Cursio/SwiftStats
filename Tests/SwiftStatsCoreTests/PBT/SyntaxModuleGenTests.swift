@@ -6,14 +6,16 @@ import Testing
 
 /// What the drafted package generator draws (M7b design §9.4, census):
 /// from a fixed seed, a thousand drafts reach each kind, nested, local and
-/// extension types, each reference form, cycles of two and of three or
-/// more, twins and the other classes `SyntaxModuleDraft+Labels` names an
-/// exact number of times, read from the drafts alone; a thousand pairs
-/// reach an added, a removed and a changed type and an added reference;
-/// every draft's files parse with no error, and declare each held slot
-/// once outside twins. The counts hold under this engine's generator code;
-/// a change to a rate or pool in `SyntaxModuleGen`, or to the interpreter,
-/// redraws them.
+/// extension types, a struct nested in an extension group, each reference
+/// form, cycles of two and of three or more, twins and the other classes
+/// `SyntaxModuleDraft+Labels` names an exact number of times, read from the
+/// drafts alone; a thousand pairs reach an added, a removed and a changed
+/// type and an added reference; every draft's files parse with no error,
+/// declare each held slot once outside twins, and declare each drawn
+/// group struct once, one level inside its group's extension of `Array`
+/// or `String`, in its group's target. The counts hold under this engine's
+/// generator code; a change to a rate or pool in `SyntaxModuleGen`, or to
+/// the interpreter, redraws them.
 @Suite("Drafted package generator")
 struct SyntaxModuleGenTests {
     /// The draws each meta-test makes.
@@ -26,42 +28,68 @@ struct SyntaxModuleGenTests {
 
     /// The census of drafts: how many of the thousand reach each label.
     static let census: [String: Int] = [
-        "a 2-cycle": 406,
+        "a 2-cycle": 385,
         "a conditional import": 641,
-        "a cycle of three or more": 164,
-        "a file-scoped type": 471,
-        "a local type": 666,
-        "a nested type": 880,
-        "a reference into another target": 268,
-        "a reference of form alias": 461,
-        "a reference of form body": 452,
-        "a reference of form conformance": 456,
-        "a reference of form extensionMember": 474,
-        "a reference of form inherit": 471,
-        "a reference of form signature": 467,
-        "a reference of form stored": 462,
-        "a target with several files": 842,
-        "a twin declaration": 183,
-        "a type nested through an extension": 397,
-        "a type of kind actor": 572,
-        "a type of kind class": 801,
-        "a type of kind enum": 807,
-        "a type of kind protocol": 796,
-        "a type of kind struct": 901,
-        "an extension group": 497,
-        "several targets": 673,
-        "the dashed target": 353,
-        "two cycles of one size": 93,
-        "two local types sharing a name": 83
+        "a cycle of three or more": 181,
+        "a file-scoped type": 460,
+        "a local type": 652,
+        "a nested type": 856,
+        "a reference into another target": 277,
+        "a reference of form alias": 468,
+        "a reference of form body": 470,
+        "a reference of form conformance": 455,
+        "a reference of form extensionMember": 463,
+        "a reference of form inherit": 455,
+        "a reference of form signature": 450,
+        "a reference of form stored": 500,
+        "a struct nested in an extension group": 129,
+        "a target with several files": 832,
+        "a twin declaration": 179,
+        "a type nested through an extension": 392,
+        "a type of kind actor": 566,
+        "a type of kind class": 791,
+        "a type of kind enum": 803,
+        "a type of kind protocol": 791,
+        "a type of kind struct": 896,
+        "an extension group": 483,
+        "several targets": 639,
+        "the dashed target": 322,
+        "two cycles of one size": 80,
+        "two local types sharing a name": 108
     ]
 
     /// The census of pairs.
     static let pairCensus: [String: Int] = [
         "a kind changed": 299,
-        "a reference added": 337,
-        "a type added": 192,
-        "a type removed": 428
+        "a reference added": 316,
+        "a type added": 200,
+        "a type removed": 400
     ]
+
+    /// How many times `source`, a file of `target`, declares each group
+    /// struct, keyed `"<target> <extended type>.Inner<number>"`. A
+    /// `struct Inner` line counts under its extended type only when it sits
+    /// one level inside an unindented `extension <Type> {` block; any other
+    /// counts under `?`, so a struct rendered at file scope, deeper, or
+    /// outside its extension never matches a drawn one.
+    static func groupStructs(in source: String, target: String) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        var extended: Substring?
+        for line in source.split(separator: "\n") {
+            if line.hasPrefix("extension "), line.hasSuffix(" {") {
+                extended = line.dropFirst("extension ".count).dropLast(" {".count)
+            } else if line == "}" {
+                extended = nil
+            }
+            let words = line.split(separator: " ")
+            guard words.first == "struct", words.count > 1, words[1].hasPrefix("Inner") else {
+                continue
+            }
+            let inside = line.hasPrefix(SyntaxModuleRendering.indent + "struct") ? extended : nil
+            counts["\(target) \(inside ?? "?").\(words[1])", default: 0] += 1
+        }
+        return counts
+    }
 
     @Test("a thousand drafts reach each kind, form, nesting, cycle and package shape exactly so often")
     func classes() throws {
@@ -91,16 +119,18 @@ struct SyntaxModuleGenTests {
         #expect(counts == Self.pairCensus)
     }
 
-    @Test("every draft's files parse with no error and declare each held slot once outside twins")
+    @Test("every draft's files parse with no error, declare each held slot once outside twins, and each group struct")
     func draftsParse() throws {
         var random = Self.seeded
         for _ in 0..<Self.draws {
             let draft = try SyntaxModuleGen.drafted.run(using: &random, limit: Self.attempts)
             let files = draft.files
             var declared: [String: Int] = [:]
+            var inner: [String: Int] = [:]
             for (target, texts) in files {
                 for (name, source) in texts {
                     #expect(Parser.parse(source: source).hasError == false, "\(target)/\(name)")
+                    inner.merge(Self.groupStructs(in: source, target: target)) { $0 + $1 }
                     let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
                     var inTwin = false
                     for line in lines {
@@ -117,6 +147,12 @@ struct SyntaxModuleGenTests {
             }
             let held = draft.resolved.values.map { "\(SyntaxModuleDraft.targetNames[$0.target]) \($0.name)" }
             #expect(declared == Dictionary(held.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
+            let nested = draft.groups.enumerated().filter { $1.module < draft.targetCount && $1.nested }
+            let drawn = nested.map { index, group in
+                let extended = SyntaxModuleDraft.groupTypes[group.extended % SyntaxModuleDraft.groupTypes.count]
+                return "\(SyntaxModuleDraft.targetNames[group.module]) \(extended).Inner\(index)"
+            }
+            #expect(inner == Dictionary(drawn.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
         }
     }
 

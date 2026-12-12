@@ -56,6 +56,9 @@ enum SyntaxModuleGen {
     static let localNames = 0...1
     /// How many group extensions are drawn.
     static let groupCount = 0...2
+    /// How often a group extension declares a struct nested in the
+    /// extended type.
+    static let groupNestedRate: Float = 0.2
     /// A file's extra imports, mostly none.
     static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .bare, .foundation, .conditional]
     /// Every target's file slots, each with its imports.
@@ -120,10 +123,11 @@ enum SyntaxModuleGen {
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.targetNames.count),
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.groupTypes.count),
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.fileNames.count),
-        Gen<Int>.value(in: 0..<poolSize)
+        Gen<Int>.value(in: 0..<poolSize),
+        Gen.bool(groupNestedRate)
     )
-    .map { module, extended, file, target in
-        SyntaxModuleDraft.Group(module: module, extended: extended, file: file, target: target)
+    .map { module, extended, file, target, nested in
+        SyntaxModuleDraft.Group(module: module, extended: extended, file: file, target: target, nested: nested)
     }
 
     /// A second declaration's decisions.
