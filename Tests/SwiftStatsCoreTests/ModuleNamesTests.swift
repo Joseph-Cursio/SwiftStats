@@ -7,7 +7,8 @@
 //  computed one, names that aren't a package target's C99 name kept as
 //  they are, and a C99 name two targets share warned about, the first
 //  target in code point order keeping it, several such warnings in NFC
-//  order, in the scan's warnings too.
+//  order (also where NFC and code point order disagree), in the scan's
+//  warnings too.
 //
 
 @testable import SwiftStatsCore
@@ -102,6 +103,26 @@ struct ModuleNamesTests {
         ])
         #expect(names.target(of: "first") == "a")
         #expect(names.target(of: "second") == "b")
+    }
+
+    @Test("clashes whose messages NFC and code points order apart are listed in NFC order")
+    func clashesInNFCOrder() {
+        // "Ze\u{301}" comes before "Zf" by code points (U+0065 < U+0066)
+        // and after it by NFC ("Z\u{E9}", U+00E9 > U+0066), so the clash
+        // naming Zf comes first though Ze\u{301}'s is found first.
+        let accented = "Ze\u{301}"
+        let names = ModuleNames(targets: [
+            Self.target("Zf", c99name: "one"),
+            Self.target("Zf2", c99name: "one"),
+            Self.target(accented, c99name: "two"),
+            Self.target("\(accented)2", c99name: "two")
+        ])
+        let expected = [
+            "targets Zf and Zf2 share the C99 name one; coupling uses Zf",
+            "targets \(accented) and \(accented)2 share the C99 name two; coupling uses \(accented)"
+        ]
+
+        #expect(names.warnings.map { Array($0.message.unicodeScalars) } == expected.map { Array($0.unicodeScalars) })
     }
 
     @Test("a scan lists the clash among its warnings")
