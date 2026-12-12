@@ -9,17 +9,17 @@
 //  mostly, so a package of one target still keeps most references, and
 //  edges and cycles form inside a module (SwiftCodeMetrics' edges never
 //  cross one, Spec §9.4); the first few references may be answered by one
-//  back; a local type may take the host and name of the one before it, and
-//  mostly names a slot of its own target; the third target is a test target
-//  half the time; a quarter of drafts name their files `Ze\u{301}ro.swift`
-//  (NFD), `Zf.swift` and `Zed.swift`; three in five draw a `Shadow`, a
-//  slot to name `Bool` and another slot of its target to spell
-//  `Swift.Bool`, and about two in five hold the slot so named; three in
-//  ten group extensions extend an external type, `Double`, and six in ten
-//  after the first take the target and extended type of the one before
-//  them and another of that target's files. Pairs for
-//  `TypeDiffPBT` are a draft and a few edits of it (`SyntaxModulePair`): a
-//  slot held or dropped, a kind changed, a reference added.
+//  back; a local type mostly takes the host, name and named slot of the one
+//  before it, and mostly names a slot of its own target; the third target
+//  is a test target half the time; a quarter of drafts name their files
+//  `Ze\u{301}ro.swift` (NFD), `Zf.swift` and `Zed.swift`; three in five
+//  draw a `Shadow`, a slot to name `Bool` and another slot of its target to
+//  spell `Swift.Bool`, and about two in five hold the slot so named; three
+//  in ten group extensions extend an external type, `Double`, and six in
+//  ten after the first take the target and extended type of the one before
+//  them and another of that target's files. Pairs for `TypeDiffPBT` are a
+//  draft and a few edits of it (`SyntaxModulePair`): a slot held or
+//  dropped, a kind changed, a reference added.
 //
 
 import PropertyBased
@@ -88,10 +88,16 @@ enum SyntaxModuleGen {
     /// How a local type's member names its target, each as often: the
     /// stored property first, so a draw shrinks to it.
     static let localForms: [SyntaxModuleDraft.Form] = [.stored, .signature]
-    /// How often a local type takes the host and name of the one before
-    /// it, so two local types sharing a name come in at least 125 of the
-    /// census' 1,000 drafts: D14's count for 160 runs with a 1.5× margin.
-    static let siblingLocalRate: Float = 0.3
+    /// How often a local type takes the host, name and named slot of the
+    /// one before it, so a type with two in-edge sources sharing a
+    /// three-part key (two locals of one name naming it, design §3.5, a
+    /// class read off `SyntaxDraftModel.edges(of:)`) comes in at least 125
+    /// of the census seed's 1,000 drafts, D14's count for 160 runs with a
+    /// 1.5× margin: 162. A sibling that kept its own drawn slot gave 17 at
+    /// 0.3, since its slot is the one before's only one time in five;
+    /// taking the slot at 0.3 gave 63, at 0.6 123, at 0.7 142. Two local
+    /// types sharing a name come in 292 (166 at 0.3).
+    static let siblingLocalRate: Float = 0.8
     /// How often a local type's member names a slot of its own placed
     /// target, so a local member of form signature that gives an edge
     /// comes in at least 140 of the census' 1,000 drafts: D14's count for

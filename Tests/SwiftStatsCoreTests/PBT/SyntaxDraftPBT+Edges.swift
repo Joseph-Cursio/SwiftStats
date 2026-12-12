@@ -26,11 +26,11 @@ extension SyntaxDraftPBT {
     /// counted 4 draws whose model has no such pair), since a count is
     /// never lowered. Unmargined, 253 runs miss it with chance
     /// `(1 - 0.098)^253`, about 4.6 × 10⁻¹² (D14 asks 134). The 1.5× row for
-    /// 253 runs is a count of 80; the next rarest, two local types sharing
-    /// a name (166), a twin declaration (180) and a cycle of three or more
-    /// among the model's (194), clear it, as do the card's two new
-    /// classes, a platform name spelled `Swift.<Name>` (206) and a local
-    /// member of form signature (256), each over its row for 142 (140).
+    /// 253 runs is a count of 80; the next rarest, a twin declaration
+    /// (180) and a cycle of three or more among the model's (194), clear
+    /// it, as do the card's two new classes, a platform name spelled
+    /// `Swift.<Name>` (206) and a local member of form signature (250),
+    /// each over its row for 142 (140).
     static let edgeRuns = 253
 
     /// When the model's cycles hold a 2-cycle.

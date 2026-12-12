@@ -57,7 +57,7 @@ struct SyntaxModuleGenTests {
         "a file-scoped type": 474,
         "a group extended in two files": 168,
         "a group extending an unknown external type": 195,
-        "a local member of form signature": 256,
+        "a local member of form signature": 250,
         "a local type": 686,
         "a nested type": 872,
         "a platform name spelled Swift.<Name>": 206,
@@ -83,7 +83,7 @@ struct SyntaxModuleGenTests {
         "several targets": 653,
         "the dashed target": 318,
         "two cycles of one size": 80,
-        "two local types sharing a name": 166
+        "two local types sharing a name": 292
     ]
 
     /// The census of pairs.

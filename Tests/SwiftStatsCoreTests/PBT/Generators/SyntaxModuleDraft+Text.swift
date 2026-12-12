@@ -5,17 +5,18 @@
 //  The drafted package as source text (M7b, design §9.4): which slots it
 //  holds (a target past `targetCount` holds none), each held slot's name
 //  (`Bool` for a `Shadow`'s, else its target's prefix and offset), dotted
-//  path, parent, family root and file, the references between held
-//  slots (none from another target into a test target's), the local types
-//  as placed (a sibling takes the host and name of the local before it, and
-//  most name a slot of their placed target), and each file's name, as
-//  `fileNames(of:)` gives it, and text: the targets it names imported by
-//  their C99 names, its extra import, its top-level declarations with their
-//  nested ones inside them, the nested ones declared in an extension of
-//  their parent, then the extensions, typealiases and free functions the
-//  references, local types and groups place at file scope. Members and
-//  extensions are numbered by their decision's place, so a reference keeps
-//  its name when another is added. Every name is unique in its target.
+//  path, parent, family root and file, the references between held slots
+//  (none from another target into a test target's), the local types as
+//  placed (a sibling takes the host, name and named slot of the local
+//  before it, and most name a slot of their placed target), and each file's
+//  name, as `fileNames(of:)` gives it, and text: the targets it names
+//  imported by their C99 names, its extra import, its top-level
+//  declarations with their nested ones inside them, the nested ones
+//  declared in an extension of their parent, then the extensions,
+//  typealiases and free functions the references, local types and groups
+//  place at file scope. Members and extensions are numbered by their
+//  decision's place, so a reference keeps its name when another is added.
+//  Every name is unique in its target.
 //
 
 @testable import SwiftStatsCore
@@ -109,9 +110,11 @@ extension SyntaxModuleDraft {
     }
 
     /// The local types as placed: a sibling after the first takes the
-    /// host and name of the placed local before it, keeping its own
-    /// target and form; a local whose target is in its own target names
-    /// the slot of its drawn offset in its placed target.
+    /// host, name, named slot and `sameTarget` of the placed local before
+    /// it, keeping its own form, so the two are two in-edge sources of one
+    /// type that share a three-part key (design §3.5); any other local
+    /// whose target is in its own target names the slot of its drawn
+    /// offset in its placed target.
     var placedLocals: [Local] {
         let held = resolved
         let width = Self.slotsPerTarget
@@ -123,10 +126,10 @@ extension SyntaxModuleDraft {
             placed.append(Local(
                 host: host,
                 name: before?.name ?? local.name,
-                target: local.sameTarget ? module * width + local.target % width : local.target,
+                target: before?.target ?? (local.sameTarget ? module * width + local.target % width : local.target),
                 form: local.form,
                 sibling: local.sibling,
-                sameTarget: local.sameTarget
+                sameTarget: before?.sameTarget ?? local.sameTarget
             ))
         }
         return placed

@@ -16,16 +16,16 @@
 //  inheritance clause, a conformance through an extension, a member of an
 //  extension), local types sit in a function of a slot (or a free function)
 //  and name a slot, mostly of their own target, by a stored property or a
-//  method's parameter, some taking the host and name of the local before
-//  them, extension groups extend `Array` or `String`, or `Double`, a type
-//  the fixture platform table leaves out (some declaring a struct nested
-//  in the extended type, some extending the type of the group before them
-//  in another file of its target), and each file may import
+//  method's parameter, some taking the host, name and named slot of the
+//  local before them, extension groups extend `Array` or `String`, or
+//  `Double`, a type the fixture platform table leaves out (some declaring a
+//  struct nested in the extended type, some extending the type of the group
+//  before them in another file of its target), and each file may import
 //  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
 //  slot may be declared again under `#if TWIN`; and a slot may be named
-//  like a platform type, `Bool`, while another slot of its target names
-//  the platform type, spelled `Swift.Bool`. Decisions that name a slot
-//  the package doesn't hold are dropped by the interpreter
+//  like a platform type, `Bool`, while another slot of its target names the
+//  platform type, spelled `Swift.Bool`. Decisions that name a slot the
+//  package doesn't hold are dropped by the interpreter
 //  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft stays
 //  a valid package. The text never has to compile: SwiftStats and
 //  SwiftCodeMetrics read syntax only.
@@ -116,22 +116,25 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         /// Its name's number; a sibling's is the local's before it.
         let name: Int
         /// The slot its member names: as drawn, or, when `sameTarget`, the
-        /// slot of that offset in the local's placed target
-        /// (`placedLocals`).
+        /// slot of that offset in the local's placed target; a sibling's is
+        /// the local's before it (`placedLocals`).
         let target: Int
         /// How its member names `target`: `stored`, a stored property, or
         /// `signature`, a method's parameter (the only two drawn; any other
         /// renders as `stored`).
         let form: Form
-        /// Whether it takes the host and name of the local before it, so
-        /// two locals of one name sit in two functions of one host, or two
-        /// free functions of its target when the host isn't held or is a
-        /// protocol: one three-part key, two `localTo`s (design §3.4,
+        /// Whether it takes the host, name and named slot of the local
+        /// before it, so two locals of one name sit in two functions of one
+        /// host, or two free functions of its target when the host isn't
+        /// held or is a protocol, and name one type: one three-part key,
+        /// two `localTo`s, two in-edge sources of that type (design §3.4,
         /// §3.5). Ignored on the first local.
         let sibling: Bool
         /// Whether its member names a slot of its own placed target, so
         /// it can give an edge (SwiftCodeMetrics' edges never cross a
-        /// module, Spec §9.4).
+        /// module, Spec §9.4). A drawn sibling's is ignored: placed, it
+        /// carries the local's before it, whose slot it takes
+        /// (`placedLocals`).
         let sameTarget: Bool
     }
 

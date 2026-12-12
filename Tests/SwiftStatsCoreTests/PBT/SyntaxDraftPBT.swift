@@ -19,13 +19,16 @@ struct SyntaxDraftPBT {
     /// SDK.
     static let table = SyntaxWalkHarness.fixtureTable
     /// The base runs of `storedTypesAreTheDraftsTypes` (design-v2 R2.1): a
-    /// measure costs about 11 ms. Its rarest required class, two local
-    /// types sharing a name, comes in 166 of `SyntaxModuleGenTests`' 1,000
-    /// draws, so 160 runs miss it with chance `(1 - 0.166)^160`, about
-    /// 2.4 × 10⁻¹³ (design D14's 10⁻⁶ asks for 77; the card's 160, with
-    /// its 1.5× margin, asks for a count of 125). The next rarest, two
-    /// facts of one group in two files (168), a test target (175) and a
-    /// twin declaration (180), clear 125 too.
+    /// measure costs about 11 ms. Its rarest required class, two facts of
+    /// one group in two files, comes in 168 of `SyntaxModuleGenTests`'
+    /// 1,000 draws, so 160 runs miss it with chance `(1 - 0.168)^160`,
+    /// about 1.7 × 10⁻¹³ (design D14's 10⁻⁶ asks for 76; the card's 160,
+    /// with its 1.5× margin, asks for a count of 125). The next rarest, a
+    /// test target (175), a twin declaration (180) and NFC order differing
+    /// from raw-byte order (222), clear 125 too. Two local types sharing a
+    /// name, the rarest at 166 before sibling locals took the named slot
+    /// of the one before them (`SyntaxModuleGen.siblingLocalRate`), come
+    /// in 292.
     static let typeRuns = 160
 
     /// The classes `storedTypesAreTheDraftsTypes` must reach: each kind of
