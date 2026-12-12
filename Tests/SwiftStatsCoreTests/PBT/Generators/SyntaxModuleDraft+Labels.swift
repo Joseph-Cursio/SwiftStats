@@ -15,7 +15,8 @@
 //  holding a type, a file named in NFD, two files of a target whose NFC
 //  order and raw-byte order disagree (both read from the files' names), a
 //  conditional import, two cycles of one size (the numbering's tie-break),
-//  and a twin declaration of another kind than its type's.
+//  a twin declaration of another kind than its type's, and a platform name
+//  spelled `Swift.<Name>` where the module declares `<Name>`.
 //
 
 import Foundation
@@ -61,6 +62,11 @@ extension SyntaxModuleDraft {
     /// When a top-level slot is declared again under `#if`, of another
     /// kind (`holdsTwinOfAnotherKind`).
     static let twinType = "a twin declaration"
+    /// When a slot names the platform type spelled `Swift.<Name>` where
+    /// its module declares a type `<Name>` that the plain name would
+    /// resolve to, outside the slot's family: top level, or nested in a
+    /// class of a superclass chain around the use (`holdsShadowedUse`).
+    static let platformSpelled = "a platform name spelled Swift.<Name>"
     /// When two cycles of one size are closed (the numbering's
     /// tie-break, by first member).
     static let sameSizeCycles = "two cycles of one size"
@@ -124,7 +130,8 @@ extension SyntaxModuleDraft {
             (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
             (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),
             (Set(cycles.map(\.count)).count < cycles.count, Self.sameSizeCycles),
-            (holdsTwinOfAnotherKind(held), Self.twinType)
+            (holdsTwinOfAnotherKind(held), Self.twinType),
+            (holdsShadowedUse(held), Self.platformSpelled)
         ]
         found.formUnion(checks.filter(\.0).map(\.1))
         return found.sorted()
@@ -179,6 +186,67 @@ extension SyntaxModuleDraft {
         twins.contains { twin in
             held[twin.place].map { Self.isTwinnable($0) && twinDeclaration(twin, of: $0).kind != $0.kind } ?? false
         }
+    }
+
+    /// Whether the `Shadow`'s use is placed and its module declares
+    /// `platformName` where the plain name would reach it (Spec §7.3 step
+    /// 3): the use's slot is held, outside the shadowed slot's family (a
+    /// family's own references are no edges, Spec §9.4); the shadowed slot
+    /// is held and, in a `private` family, declared in the use's file
+    /// (SwiftCodeMetrics resolves a `private` type only there); and it is
+    /// top level, or nested in a class of the in-module superclass chain
+    /// of a type around the use, the use's slot or one enclosing it
+    /// (SwiftCodeMetrics' `SymbolTable.chainType` looks through each).
+    func holdsShadowedUse(_ held: [Int: Resolved]) -> Bool {
+        guard let shadowed = shadowedPlace.flatMap({ held[$0] }), let user = shadowUser.flatMap({ held[$0] }),
+              user.root != shadowed.root, held[shadowed.root]?.fileScoped != true || shadowed.file == user.file else {
+            return false
+        }
+        guard let parent = shadowed.parent else {
+            return true
+        }
+        let around = sequence(first: user) { $0.parent.flatMap { held[$0] } }
+        return around.contains { superclasses(of: $0, held: held).contains(parent) }
+    }
+
+    /// The in-module superclass chain of the held `type`, nearest first,
+    /// as SwiftCodeMetrics reads it (Spec §7.3, `SymbolTable.superclasses`):
+    /// while a type's merged kind is class, its first inheritance entry
+    /// (its first kept `inherit` reference) names a held class of its own
+    /// target, seen from its file; a class met again ends the chain.
+    func superclasses(of type: Resolved, held: [Int: Resolved]) -> [Int] {
+        let inherits = keptReferences.map(\.reference).filter { $0.form == .inherit }
+        var chain: [Int] = []
+        var current = type
+        while mergedKind(of: current) == .classType,
+              let first = inherits.first(where: { $0.source == current.place }),
+              let parent = held[first.target], parent.target == current.target,
+              held[parent.root]?.fileScoped != true || parent.file == current.file,
+              mergedKind(of: parent) == .classType,
+              parent.place != type.place, chain.contains(parent.place) == false {
+            chain.append(parent.place)
+            current = parent
+        }
+        return chain
+    }
+
+    /// The kind SwiftCodeMetrics merges `type`'s declarations to: the
+    /// first one's in the walk's order (files in NFC order, M7b design
+    /// §1.3; a twin follows the declarations of its file), so a twin in
+    /// an earlier file gives its own kind.
+    func mergedKind(of type: Resolved) -> Kind {
+        guard Self.isTwinnable(type) else {
+            return type.kind
+        }
+        let names = fileNames(of: type.target)
+        let precedes = { (first: Int, second: Int) in
+            Self.nfcBytes(names[first]).lexicographicallyPrecedes(Self.nfcBytes(names[second]))
+        }
+        let earlier = twins
+            .filter { $0.place == type.place }
+            .map { twinDeclaration($0, of: type) }
+            .filter { precedes($0.file, type.file) }
+        return earlier.min { precedes($0.file, $1.file) }?.kind ?? type.kind
     }
 
     /// Whether the placed `local`'s member gives an edge from it: its

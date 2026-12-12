@@ -20,7 +20,9 @@
 //  them, extension groups extend `Array` or `String` (some declaring a
 //  struct nested in the extended type), and each file may import
 //  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
-//  slot may be declared again under `#if TWIN`. Decisions that name a slot
+//  slot may be declared again under `#if TWIN`; and a slot may be named
+//  like a platform type, `Bool`, while another slot of its target names
+//  the platform type, spelled `Swift.Bool`. Decisions that name a slot
 //  the package doesn't hold are dropped by the interpreter
 //  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft stays
 //  a valid package. The text never has to compile: SwiftStats and
@@ -162,6 +164,30 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         let kind: Kind
     }
 
+    /// A slot named like a platform type, `platformName`, and a use of
+    /// the platform type spelled `Swift.<Name>` by another slot of its
+    /// target (`shadowedPlace`, `shadowUser`): SwiftCodeMetrics resolves a
+    /// name qualified by a platform module from the platform table, so the
+    /// use names the module's type in no edge, though its plain name would
+    /// (Spec §7.3, "Module qualification" and "Outcome buckets").
+    struct Shadow: Sendable {
+        /// No such slot or use, as a hand-built draft takes.
+        static let absent = Self(present: false, module: 0, place: 0, source: 0, form: .stored)
+
+        /// Whether the package has one.
+        let present: Bool
+        /// The target of both slots.
+        let module: Int
+        /// The offset in its target of the slot named `platformName`.
+        let place: Int
+        /// Picks the use's slot, another offset of the same target:
+        /// `place + 1 + source % (slotsPerTarget - 1)`, wrapped.
+        let source: Int
+        /// How the use names the platform type: `stored`, `signature` or
+        /// `body` (any other renders as `stored`).
+        let form: Form
+    }
+
     /// The targets' names, the third dashed so its C99 name differs.
     static let targetNames = ["Alpha", "Beta", "gamma-kit"]
     /// Each target's type name prefix.
@@ -183,6 +209,10 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     static let nfdPair: Set<Int> = [0, 1]
     /// The platform types an extension group extends.
     static let groupTypes = ["Array", "String"]
+    /// The platform type a `Shadow`'s slot is named like: in the fixture
+    /// platform table, not generic, so `Swift.Bool` compiles bare, and
+    /// named by no other text of a draft (`Int` and `String` are).
+    static let platformName = "Bool"
 
     /// How many targets the package has.
     let targetCount: Int
@@ -210,6 +240,8 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     let imports: [Imports]
     /// The second declarations.
     let twins: [Twin]
+    /// The slot named like a platform type, and the platform type's use.
+    let shadow: Shadow
 
     /// The package's files, readable, each under its target's folder.
     var testDescription: String {
@@ -249,7 +281,8 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             locals: locals,
             groups: groups,
             imports: imports,
-            twins: twins
+            twins: twins,
+            shadow: shadow
         )
     }
 
@@ -265,7 +298,8 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             locals: locals,
             groups: groups,
             imports: imports,
-            twins: twins
+            twins: twins,
+            shadow: shadow
         )
     }
 }

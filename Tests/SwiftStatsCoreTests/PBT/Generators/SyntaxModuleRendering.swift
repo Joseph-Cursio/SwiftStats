@@ -10,8 +10,10 @@
 //  struct, `Inner<number>`, nested in its extension beside its member), as
 //  `SyntaxModuleDraft.Form` says for the source's kind (an enum takes a
 //  stored reference as a case payload, a protocol takes requirements, and
-//  its bodies and typealiases go to file scope); then each file's text is
-//  assembled. Indentation is four spaces a level.
+//  its bodies and typealiases go to file scope), and a `Shadow`'s use of
+//  the platform type, spelled `Swift.Bool`, as a member `plat` of its
+//  slot; then each file's text is assembled. Indentation is four spaces a
+//  level.
 //
 
 /// The placed members and blocks of one draft, and its files' texts.
@@ -94,6 +96,35 @@ struct SyntaxModuleRendering {
             let declared = draft.twinDeclaration(twin, of: type)
             let block = "#if TWIN\n\(declared.kind.rawValue) \(type.name) {\n}\n#endif"
             add(block, target: type.target, file: declared.file)
+        }
+        if let user = draft.shadowUser, let source = held[user] {
+            placeShadowUse(from: source)
+        }
+    }
+
+    /// Places the `Shadow`'s use of the platform type, spelled
+    /// `Swift.<Name>`, in `source` as its form says: a stored property (a
+    /// case payload, a requirement), a method's parameter, or a local
+    /// variable's type in a method's body (in an extension of a protocol).
+    private mutating func placeShadowUse(from source: SyntaxModuleDraft.Resolved) {
+        let spelled = "Swift." + SyntaxModuleDraft.platformName
+        let isProtocol = source.kind == .protocolType
+        let pad = Self.indent
+        switch draft.shadow.form {
+        case .signature:
+            members[source.place, default: []].append("func plat(_ value: \(spelled))" + (isProtocol ? "" : " {}"))
+
+        case .body:
+            let body = "func plat() {\n\(pad)let local: \(spelled)? = nil\n\(pad)_ = local\n}"
+            if isProtocol {
+                let lines = Self.indented(body, levels: 1).joined(separator: "\n")
+                add("extension \(source.path) {\n\(lines)\n}", target: source.target, file: source.file)
+            } else {
+                members[source.place, default: []].append(body)
+            }
+
+        case .alias, .conformance, .extensionMember, .inherit, .stored:
+            members[source.place, default: []].append(stored("plat", spelled, in: source.kind))
         }
     }
 

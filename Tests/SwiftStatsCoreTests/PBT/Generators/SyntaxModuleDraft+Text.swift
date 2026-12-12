@@ -3,8 +3,9 @@
 //  SwiftStatsCoreTests
 //
 //  The drafted package as source text (M7b, design §9.4): which slots it
-//  holds (a target past `targetCount` holds none), each held slot's name,
-//  dotted path, parent, family root and file, the references between held
+//  holds (a target past `targetCount` holds none), each held slot's name
+//  (`Bool` for a `Shadow`'s, else its target's prefix and offset), dotted
+//  path, parent, family root and file, the references between held
 //  slots (none from another target into a test target's), the local types
 //  as placed (a sibling takes the host and name of the local before it, and
 //  most name a slot of their placed target), and each file's name, as
@@ -56,7 +57,7 @@ extension SyntaxModuleDraft {
             let offset = place % Self.slotsPerTarget
             let candidate = target * Self.slotsPerTarget + slot.parent % Self.slotsPerTarget
             let parent = held[candidate].flatMap { $0.kind == .protocolType || candidate >= place ? nil : $0 }
-            let name = Self.prefixes[target] + "\(offset)"
+            let name = place == shadowedPlace ? Self.platformName : Self.prefixes[target] + "\(offset)"
             let inExtension = parent != nil && slot.inExtension && held[parent?.root ?? place]?.fileScoped != true
             let ownFile = slot.file % fileCounts[target]
             held[place] = Resolved(
@@ -73,6 +74,26 @@ extension SyntaxModuleDraft {
             )
         }
         return held
+    }
+
+    /// The place of the slot named `platformName`, when the package has
+    /// a `Shadow` and its target.
+    var shadowedPlace: Int? {
+        shadow.present && shadow.module < targetCount
+            ? shadow.module * Self.slotsPerTarget + shadow.place % Self.slotsPerTarget
+            : nil
+    }
+
+    /// The place of the slot that names the platform type spelled
+    /// `Swift.<Name>`: another slot of the shadowed slot's target, when
+    /// the package has a `Shadow` and its target. The use is placed only
+    /// when that slot is held, whether or not the shadowed slot is.
+    var shadowUser: Int? {
+        shadowedPlace.map { shadowed in
+            let width = Self.slotsPerTarget
+            let offset = shadowed % width
+            return shadowed - offset + (offset + 1 + shadow.source % (width - 1)) % width
+        }
     }
 
     /// The references whose two ends are held and differ, and whose

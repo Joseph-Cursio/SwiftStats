@@ -55,7 +55,8 @@ extension SyntaxModuleGenTests {
             locals: [],
             groups: [],
             imports: Array(repeating: .bare, count: SyntaxModuleGen.fileSlots),
-            twins: twins
+            twins: twins,
+            shadow: .absent
         )
     }
 

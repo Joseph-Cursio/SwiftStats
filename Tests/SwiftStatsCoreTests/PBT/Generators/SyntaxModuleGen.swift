@@ -12,9 +12,11 @@
 //  back; a local type may take the host and name of the one before it, and
 //  mostly names a slot of its own target; the third target is a test target
 //  half the time; a quarter of drafts name their files `Ze\u{301}ro.swift`
-//  (NFD), `Zf.swift` and `Zed.swift`. Pairs for `TypeDiffPBT` are a draft
-//  and a few edits of it (`SyntaxModulePair`): a slot held or dropped, a
-//  kind changed, a reference added.
+//  (NFD), `Zf.swift` and `Zed.swift`; three in five draw a `Shadow`, a
+//  slot to name `Bool` and another slot of its target to spell
+//  `Swift.Bool`, and about two in five hold the slot so named. Pairs for
+//  `TypeDiffPBT` are a draft and a few edits of it (`SyntaxModulePair`): a
+//  slot held or dropped, a kind changed, a reference added.
 //
 
 import PropertyBased
@@ -97,6 +99,19 @@ enum SyntaxModuleGen {
     static let fileSlots = SyntaxModuleDraft.targetNames.count * SyntaxModuleDraft.fileNames.count
     /// How many second declarations are drawn.
     static let twinCount = 0...1
+    /// How often a package names a slot like a platform type and has
+    /// another slot of its target spell the platform type `Swift.<Name>`:
+    /// often enough that the use is placed where the plain name would
+    /// reach the module's type in at least 140 of the census' 1,000
+    /// drafts, D14's count for R2.2's 142 runs with a 1.5× margin. That
+    /// needs the target, both slots held, the shadowed one top level (or,
+    /// rarely, nested in a class of a superclass chain around the use), in
+    /// the use's file when `private`, and the use outside its family:
+    /// about three in ten drafts drawing one, so the design's 0.2 gave 60.
+    static let shadowRate: Float = 0.6
+    /// How a `Shadow`'s use names the platform type, the stored property
+    /// first, so a draw shrinks to it.
+    static let shadowForms: [SyntaxModuleDraft.Form] = [.stored, .signature, .body]
 
     /// How many edits a pair's second draft makes.
     static let editCount = 1...4
@@ -182,6 +197,23 @@ enum SyntaxModuleGen {
         SyntaxModuleDraft.Twin(place: place, file: file, kind: kind)
     }
 
+    /// A slot named like a platform type, and the platform type's use
+    /// (shrinking to none).
+    static let shadow = zip(
+        Gen.bool(shadowRate),
+        Pick.element(of: sourceTargets),
+        Gen<Int>.value(in: 0..<SyntaxModuleDraft.slotsPerTarget),
+        Gen<Int>.value(in: 0..<(SyntaxModuleDraft.slotsPerTarget - 1)),
+        Pick.element(of: shadowForms)
+    )
+    .map { present, module, place, source, form in
+        SyntaxModuleDraft.Shadow(present: present, module: module, place: place, source: source, form: form)
+    }
+
+    /// A package's names declared twice: its second declarations, and a
+    /// slot named like a platform type.
+    static let renamings = zip(twin.array(of: twinCount), shadow)
+
     /// A package's targets: how many, and whether the third is a test
     /// target (shrinking to a library).
     static let targets = zip(Gen<Int>.value(in: targetCounts), Gen.bool(testTargetRate))
@@ -202,10 +234,10 @@ enum SyntaxModuleGen {
         local.array(of: localCount),
         group.array(of: groupCount),
         Pick.element(of: importChoices).array(of: fileSlots),
-        twin.array(of: twinCount),
+        renamings,
         Gen<Int>.value(in: echoCount)
     )
-    .map { targets, files, slots, references, locals, groups, imports, twins, echoes in
+    .map { targets, files, slots, references, locals, groups, imports, renamings, echoes in
         let answers = references.prefix(echoes).map { reference in
             SyntaxModuleDraft.Reference(source: reference.target, target: reference.source, form: reference.form)
         }
@@ -219,7 +251,8 @@ enum SyntaxModuleGen {
             locals: locals,
             groups: groups,
             imports: imports,
-            twins: twins
+            twins: renamings.0,
+            shadow: renamings.1
         )
     }
 
