@@ -25,7 +25,7 @@ struct SyntaxDraftPBT {
     /// about 1.7 × 10⁻¹³ (design D14's 10⁻⁶ asks for 76; the card's 160,
     /// with its 1.5× margin, asks for a count of 125). The next rarest, a
     /// test target (175), a twin declaration (180) and NFC order differing
-    /// from raw-byte order (222), clear 125 too. Two local types sharing a
+    /// from raw-byte order (339), clear 125 too. Two local types sharing a
     /// name, the rarest at 166 before sibling locals took the named slot
     /// of the one before them (`SyntaxModuleGen.siblingLocalRate`), come
     /// in 292.

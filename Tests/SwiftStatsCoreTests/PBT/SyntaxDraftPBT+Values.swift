@@ -29,7 +29,7 @@ extension SyntaxDraftPBT {
     /// runs miss it with chance `(1 - 0.162)^160`, about 5.2 × 10⁻¹³ (D14
     /// asks 79). The next rarest, a test target (175), a twin declaration
     /// (180), a reference into another target (237) and a namespace target
-    /// among the model's (245), clear 125 too.
+    /// among the model's (244), clear 125 too.
     static let valueRuns = 160
 
     /// When a type's model in-edge sources, by full identity, outnumber

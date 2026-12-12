@@ -16,7 +16,7 @@ struct SyntaxDraftValueCensusTests {
     /// How many of the thousand drafts reach each class.
     static let census: [String: Int] = [
         SyntaxDraftPBT.modelSharedSources: 162,
-        SyntaxDraftPBT.modelNamespaceTarget: 245,
+        SyntaxDraftPBT.modelNamespaceTarget: 244,
         SyntaxDraftPBT.modelProtocolTarget: 502,
         SyntaxDraftPBT.modelConcreteTarget: 853,
         SyntaxDraftPBT.modelTestImporter: 60,

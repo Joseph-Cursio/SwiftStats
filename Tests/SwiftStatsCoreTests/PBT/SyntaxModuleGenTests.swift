@@ -25,7 +25,7 @@ import Testing
 /// its third target as a test target exactly when drawn, which no other
 /// target's file imports or names a type of, and names its files, byte for
 /// byte, from the table drawn (`Ze\u{301}ro.swift`, spelled in NFD, then
-/// `Zf.swift`, in a quarter of drafts), and declares a slot named `Bool`
+/// `Zf.swift`, in two drafts of five), and declares a slot named `Bool`
 /// once and spells `Swift.Bool` once, in its target, exactly as its
 /// `Shadow` says; a test target is labelled only when it holds a type, an
 /// NFD name and an order disagreement are labelled from the names, a
@@ -49,11 +49,11 @@ struct SyntaxModuleGenTests {
 
     /// The census of drafts: how many of the thousand reach each label.
     static let census: [String: Int] = [
-        "NFC order differs from raw-byte order": 222,
+        "NFC order differs from raw-byte order": 339,
         "a 2-cycle": 424,
         "a conditional import": 613,
         "a cycle of three or more": 156,
-        "a file name in NFD": 261,
+        "a file name in NFD": 405,
         "a file-scoped type": 474,
         "a group extended in two files": 168,
         "a group extending an unknown external type": 195,
