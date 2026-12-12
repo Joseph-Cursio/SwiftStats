@@ -167,10 +167,10 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
 
     /// A second declaration of a top-level slot, under `#if TWIN`, in
     /// another file of its target when it has two or more, and of another
-    /// kind (`twinDeclaration`), except across `Ze\u{301}ro.swift` and
-    /// `Zf.swift` (`spansNFDPair`'s assumed bound):
-    /// SwiftCodeMetrics merges the two as variants of one type whose kind
-    /// is its first declaration's in walk order.
+    /// kind (`twinDeclaration`): SwiftCodeMetrics merges the two as
+    /// variants of one type whose kind is its first declaration's in walk
+    /// order, and SwiftStats' primary record is that declaration (M7b
+    /// design §3.2).
     struct Twin: Sendable {
         /// The slot declared again.
         let place: Int
@@ -221,8 +221,6 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     /// `Zf`, `Z\u{E9}ro` (`f` < `\u{E9}`); `Zed.swift` comes first either
     /// way.
     static let nfdFileNames = ["Ze\u{301}ro.swift", "Zf.swift", "Zed.swift"]
-    /// The places of `nfdFileNames`' two names whose orders disagree.
-    static let nfdPair: Set<Int> = [0, 1]
     /// The platform types an extension group extends.
     static let groupTypes = ["Array", "String"]
     /// The type an `external` group extends: a standard library type, so

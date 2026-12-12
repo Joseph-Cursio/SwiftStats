@@ -166,28 +166,12 @@ extension SyntaxModuleDraft {
         held[place].flatMap { isTest($0.target) && isTest(module) == false ? nil : $0 }
     }
 
-    /// Whether `type` and its twin in file `twinFile` are declared in
-    /// `Ze\u{301}ro.swift` and `Zf.swift`, the two names whose NFC order
-    /// (the walk's, so SwiftCodeMetrics' first declaration, M7b design
-    /// §1.3) and code point order (the primary type record's, §3.2)
-    /// disagree. Assumed bound, naming the defect "a twin's kinds read from
-    /// two first declarations" (r2p1-04, on the owner's list): such a twin
-    /// takes its type's own kind, since the scan warns that SwiftCodeMetrics
-    /// and SwiftStats read the type as two kinds when they differ. The
-    /// bound comes off with the owner's ruling.
-    func spansNFDPair(_ type: Resolved, twinFile: Int) -> Bool {
-        nfdFiles && Set([type.file, twinFile]) == Self.nfdPair
-    }
-
     /// The file and kind `twin` of the held `type` is declared with:
     /// another file of its target when it has two or more, and another
-    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`), except that
-    /// across `Ze\u{301}ro.swift` and `Zf.swift` it takes its type's own
-    /// kind (`spansNFDPair`'s assumed bound).
+    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`).
     func twinDeclaration(_ twin: Twin, of type: Resolved) -> (file: Int, kind: Kind) {
         let file = SyntaxModuleRendering.twinFile(twin.file, of: type, files: fileCounts[type.target])
-        let bound = spansNFDPair(type, twinFile: file)
-        return (file, bound ? type.kind : SyntaxModuleRendering.twinKind(twin.kind, of: type))
+        return (file, SyntaxModuleRendering.twinKind(twin.kind, of: type))
     }
 
     /// The target whose file holds `local`'s function, given the held

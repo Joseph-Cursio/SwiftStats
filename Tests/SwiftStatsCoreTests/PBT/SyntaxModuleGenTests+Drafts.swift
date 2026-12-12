@@ -5,7 +5,8 @@
 //  The drafted package generator's meta-tests' check on a draft's file
 //  names (M7b, design §9.4): each target's files named, byte for byte,
 //  from the table drawn; the hand-built draft the NFD examples take; and
-//  the example guarding `SyntaxModuleDraft.spansNFDPair`'s assumed bound.
+//  an example that a twin across the NFD pair of files takes another kind
+//  and is labelled, like any other twin.
 //
 
 @testable import SwiftStatsCore
@@ -60,14 +61,14 @@ extension SyntaxModuleGenTests {
         )
     }
 
-    @Test("a twin across the NFD pair of files takes its type's kind and isn't labelled a twin (an assumed bound)")
-    func nfdTwinTakesItsTypesKind() {
+    @Test("a twin across the NFD pair of files takes another kind and is labelled, like any other twin")
+    func nfdTwinTakesAnotherKind() {
         let twin = SyntaxModuleDraft.Twin(place: 0, file: 0, kind: .structType)
-        let bound = Self.namedDraft(nfd: true, files: 2, twins: [twin])
+        let spanning = Self.namedDraft(nfd: true, files: 2, twins: [twin])
         let plain = Self.namedDraft(nfd: false, files: 2, twins: [twin])
 
-        #expect(bound.files["Alpha"]?.last?.source.contains("#if TWIN\nstruct A0 {") == true)
-        #expect(bound.labels.contains(SyntaxModuleDraft.twinType) == false)
+        #expect(spanning.files["Alpha"]?.last?.source.contains("#if TWIN\nactor A0 {") == true)
+        #expect(spanning.labels.contains(SyntaxModuleDraft.twinType))
         #expect(plain.files["Alpha"]?.last?.source.contains("#if TWIN\nactor A0 {") == true)
         #expect(plain.labels.contains(SyntaxModuleDraft.twinType))
     }

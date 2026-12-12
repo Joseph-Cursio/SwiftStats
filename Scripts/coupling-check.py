@@ -852,7 +852,8 @@ class TypeRecord:
         return self.start_offset <= other.start_offset and other.end_offset <= self.end_offset
 
     def order(self):
-        """Design 3.2's primary order: file in code point order, start."""
+        """Design 3.2's primary order: file in the walk's order (code point
+        order on the NFC names, so NFC order), start."""
         return (self.file, self.start)
 
 

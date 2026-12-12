@@ -16,8 +16,8 @@
 //  holding a type, a file named in NFD, two files of a target whose NFC
 //  order and raw-byte order disagree (both read from the files' names), a
 //  conditional import, two cycles of one size (the numbering's tie-break),
-//  a twin declaration of another kind than its type's, and a platform name
-//  spelled `Swift.<Name>` where the module declares `<Name>`.
+//  a twin declaration (always of another kind than its type's), and a
+//  platform name spelled `Swift.<Name>` where the module declares `<Name>`.
 //
 
 import Foundation
@@ -67,8 +67,8 @@ extension SyntaxModuleDraft {
     static let groupTwoFiles = "a group extended in two files"
     /// When a reference names a type of another target.
     static let crossTarget = "a reference into another target"
-    /// When a top-level slot is declared again under `#if`, of another
-    /// kind (`holdsTwinOfAnotherKind`).
+    /// When a top-level slot is declared again under `#if` (always of
+    /// another kind, `twinDeclaration`).
     static let twinType = "a twin declaration"
     /// When a slot names the platform type spelled `Swift.<Name>` where
     /// its module declares a type `<Name>` that the plain name would
@@ -140,7 +140,7 @@ extension SyntaxModuleDraft {
             (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
             (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),
             (Set(cycles.map(\.count)).count < cycles.count, Self.sameSizeCycles),
-            (holdsTwinOfAnotherKind(held), Self.twinType),
+            (twins.contains { held[$0.place].map(Self.isTwinnable) ?? false }, Self.twinType),
             (holdsShadowedUse(held), Self.platformSpelled)
         ]
         found.formUnion(checks.filter(\.0).map(\.1))
@@ -202,16 +202,6 @@ extension SyntaxModuleDraft {
     /// Whether `type` may be declared again: top level, not `private`.
     static func isTwinnable(_ type: Resolved) -> Bool {
         type.parent == nil && type.fileScoped == false
-    }
-
-    /// Whether a held top-level slot that isn't `private` is declared
-    /// again with another kind than its own, so its merged kind shows the
-    /// walk's order: a twin that `spansNFDPair`'s assumed bound gives its
-    /// type's own kind is no such twin.
-    func holdsTwinOfAnotherKind(_ held: [Int: Resolved]) -> Bool {
-        twins.contains { twin in
-            held[twin.place].map { Self.isTwinnable($0) && twinDeclaration(twin, of: $0).kind != $0.kind } ?? false
-        }
     }
 
     /// Whether the `Shadow`'s use is placed and its module declares

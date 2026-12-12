@@ -70,7 +70,7 @@ struct SyntaxModuleGenTests {
         "a struct nested in an extension group": 241,
         "a target with several files": 833,
         "a test target": 175,
-        "a twin declaration": 154,
+        "a twin declaration": 180,
         "a type nested through an extension": 388,
         "a type of kind actor": 561,
         "a type of kind class": 795,
