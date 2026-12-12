@@ -8,15 +8,18 @@ import Testing
 /// a fixed seed, a thousand drafts reach each kind, nested, local and
 /// extension types, two local types sharing a name, a local type's method
 /// naming a type it gives an edge to, a struct nested in an extension
-/// group, a test target, a file name in NFD and two whose NFC and raw-byte
+/// group, a group extending an external type and one extended in two
+/// files, a test target, a file name in NFD and two whose NFC and raw-byte
 /// orders disagree, a platform name spelled `Swift.<Name>` where the
 /// module declares `<Name>`, each reference form, cycles of two and of
 /// three or more, twins and the other classes `SyntaxModuleDraft+Labels`
 /// names an exact number of times, read from the drafts alone; a thousand pairs
 /// reach an added, a removed and a changed type and an added reference;
 /// every draft's files parse with no error, declare each held slot once
-/// outside twins, declare each drawn group struct once, one level inside
-/// its group's extension of `Array` or `String`, in its group's target, and
+/// outside twins, declare each placed group's member once, one level inside
+/// its extension of `Array`, `String` or `Double`, in its group's target and
+/// file, and each drawn group struct once after that member in the same
+/// extension block, and
 /// declare each placed local type's member once, of its form, inside its
 /// local type and function, in its placed target; and every draft describes
 /// its third target as a test target exactly when drawn, which no other
@@ -25,9 +28,11 @@ import Testing
 /// `Zf.swift`, in a quarter of drafts), and declares a slot named `Bool`
 /// once and spells `Swift.Bool` once, in its target, exactly as its
 /// `Shadow` says; a test target is labelled only when it holds a type, an
-/// NFD name and an order disagreement are labelled from the names, and a
+/// NFD name and an order disagreement are labelled from the names, a
 /// `Swift.Bool` spelling only where the plain name would reach the
-/// module's `Bool`. The counts hold under this engine's generator code; a
+/// module's `Bool`, and a group in two files only when one target extends
+/// one type in two of its files; and a sibling group takes the target,
+/// type and another file of the group before it. The counts hold under this engine's generator code; a
 /// change to a rate or pool in `SyntaxModuleGen`, or to the interpreter,
 /// redraws them.
 @Suite("Drafted package generator")
@@ -42,73 +47,50 @@ struct SyntaxModuleGenTests {
 
     /// The census of drafts: how many of the thousand reach each label.
     static let census: [String: Int] = [
-        "NFC order differs from raw-byte order": 198,
-        "a 2-cycle": 379,
-        "a conditional import": 620,
-        "a cycle of three or more": 167,
-        "a file name in NFD": 243,
-        "a file-scoped type": 452,
-        "a local member of form signature": 239,
-        "a local type": 704,
-        "a nested type": 876,
-        "a platform name spelled Swift.<Name>": 182,
-        "a reference into another target": 267,
-        "a reference of form alias": 464,
-        "a reference of form body": 470,
-        "a reference of form conformance": 453,
-        "a reference of form extensionMember": 475,
-        "a reference of form inherit": 462,
-        "a reference of form signature": 451,
-        "a reference of form stored": 468,
-        "a struct nested in an extension group": 177,
-        "a target with several files": 847,
-        "a test target": 173,
-        "a twin declaration": 165,
+        "NFC order differs from raw-byte order": 222,
+        "a 2-cycle": 424,
+        "a conditional import": 613,
+        "a cycle of three or more": 156,
+        "a file name in NFD": 261,
+        "a file-scoped type": 474,
+        "a group extended in two files": 168,
+        "a group extending an unknown external type": 195,
+        "a local member of form signature": 256,
+        "a local type": 686,
+        "a nested type": 872,
+        "a platform name spelled Swift.<Name>": 206,
+        "a reference into another target": 237,
+        "a reference of form alias": 468,
+        "a reference of form body": 478,
+        "a reference of form conformance": 473,
+        "a reference of form extensionMember": 492,
+        "a reference of form inherit": 475,
+        "a reference of form signature": 458,
+        "a reference of form stored": 462,
+        "a struct nested in an extension group": 241,
+        "a target with several files": 833,
+        "a test target": 175,
+        "a twin declaration": 154,
         "a type nested through an extension": 388,
-        "a type of kind actor": 562,
-        "a type of kind class": 810,
-        "a type of kind enum": 810,
-        "a type of kind protocol": 805,
-        "a type of kind struct": 911,
-        "an extension group": 494,
-        "several targets": 677,
-        "the dashed target": 333,
-        "two cycles of one size": 86,
-        "two local types sharing a name": 180
+        "a type of kind actor": 561,
+        "a type of kind class": 795,
+        "a type of kind enum": 782,
+        "a type of kind protocol": 786,
+        "a type of kind struct": 887,
+        "an extension group": 526,
+        "several targets": 653,
+        "the dashed target": 318,
+        "two cycles of one size": 80,
+        "two local types sharing a name": 166
     ]
 
     /// The census of pairs.
     static let pairCensus: [String: Int] = [
-        "a kind changed": 308,
-        "a reference added": 310,
-        "a type added": 198,
-        "a type removed": 406
+        "a kind changed": 265,
+        "a reference added": 303,
+        "a type added": 178,
+        "a type removed": 380
     ]
-
-    /// How many times `source`, a file of `target`, declares each group
-    /// struct, keyed `"<target> <extended type>.Inner<number>"`. A
-    /// `struct Inner` line counts under its extended type only when it sits
-    /// one level inside an unindented `extension <Type> {` block; any other
-    /// counts under `?`, so a struct rendered at file scope, deeper, or
-    /// outside its extension never matches a drawn one.
-    static func groupStructs(in source: String, target: String) -> [String: Int] {
-        var counts: [String: Int] = [:]
-        var extended: Substring?
-        for line in source.split(separator: "\n") {
-            if line.hasPrefix("extension "), line.hasSuffix(" {") {
-                extended = line.dropFirst("extension ".count).dropLast(" {".count)
-            } else if line == "}" {
-                extended = nil
-            }
-            let words = line.split(separator: " ")
-            guard words.first == "struct", words.count > 1, words[1].hasPrefix("Inner") else {
-                continue
-            }
-            let inside = line.hasPrefix(SyntaxModuleRendering.indent + "struct") ? extended : nil
-            counts["\(target) \(inside ?? "?").\(words[1])", default: 0] += 1
-        }
-        return counts
-    }
 
     /// How many times `source`, a file of `target`, declares each local
     /// type's member, keyed `"<target> <function> <struct> <member>"`: a
@@ -251,10 +233,12 @@ struct SyntaxModuleGenTests {
             var declared: [String: Int] = [:]
             var inner: [String: Int] = [:]
             var localMembers: [String: Int] = [:]
+            var groupMembers: [String: Int] = [:]
             for (target, texts) in files {
                 for (name, source) in texts {
                     #expect(Parser.parse(source: source).hasError == false, "\(target)/\(name)")
-                    inner.merge(Self.groupStructs(in: source, target: target)) { $0 + $1 }
+                    inner.merge(Self.groupStructs(in: source, file: "\(target)/\(name)")) { $0 + $1 }
+                    groupMembers.merge(Self.groupMembers(in: source, file: "\(target)/\(name)")) { $0 + $1 }
                     localMembers.merge(Self.localMembers(in: source, target: target)) { $0 + $1 }
                     let lines = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
                     var inTwin = false
@@ -272,12 +256,8 @@ struct SyntaxModuleGenTests {
             }
             let held = draft.resolved.values.map { "\(SyntaxModuleDraft.targetNames[$0.target]) \($0.name)" }
             #expect(declared == Dictionary(held.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
-            let nested = draft.groups.enumerated().filter { $1.module < draft.targetCount && $1.nested }
-            let drawn = nested.map { index, group in
-                let extended = SyntaxModuleDraft.groupTypes[group.extended % SyntaxModuleDraft.groupTypes.count]
-                return "\(SyntaxModuleDraft.targetNames[group.module]) \(extended).Inner\(index)"
-            }
-            #expect(inner == Dictionary(drawn.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
+            #expect(inner == Self.expectedGroupStructs(draft), "\(draft.testDescription)")
+            #expect(groupMembers == Self.expectedGroupMembers(draft), "\(draft.testDescription)")
             #expect(localMembers == Self.expectedLocalMembers(draft), "\(draft.testDescription)")
             #expect(Self.testTargetHolds(draft, files: files), "\(draft.testDescription)")
             #expect(Self.namesHold(draft, files: files), "\(draft.testDescription)")

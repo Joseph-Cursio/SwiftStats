@@ -5,9 +5,10 @@
 //  Renders a `SyntaxModuleDraft` (M7b, design §9.4): each kept reference,
 //  placed local type (its member a stored property or a method's
 //  parameter, naming `Int` when its target is a test target's slot its
-//  own target may not name), group (likewise) and twin is placed as a
-//  member, an inheritance clause entry or a file-scope block (a group's
-//  struct, `Inner<number>`, nested in its extension beside its member), as
+//  own target may not name), group (likewise; an extension of `Array`,
+//  `String` or the external `Double`) and twin is placed as a member, an
+//  inheritance clause entry or a file-scope block (a group's struct,
+//  `Inner<number>`, nested in its extension beside its member), as
 //  `SyntaxModuleDraft.Form` says for the source's kind (an enum takes a
 //  stored reference as a case payload, a protocol takes requirements, and
 //  its bodies and typealiases go to file scope), and a `Shadow`'s use of
@@ -83,10 +84,9 @@ struct SyntaxModuleRendering {
             if let target {
                 name(target.target, from: group.module)
             }
-            let extended = SyntaxModuleDraft.groupTypes[group.extended % SyntaxModuleDraft.groupTypes.count]
             let member = "func group\(index)(_ value: \(target?.path ?? "Int")) {}"
             let inner = group.nested ? "\n\(Self.indent)struct Inner\(index) {}" : ""
-            let block = "extension \(extended) {\n\(Self.indent)\(member)\(inner)\n}"
+            let block = "extension \(group.extendedType) {\n\(Self.indent)\(member)\(inner)\n}"
             add(block, target: group.module, file: group.file % draft.fileCounts[group.module])
         }
         for twin in draft.twins {

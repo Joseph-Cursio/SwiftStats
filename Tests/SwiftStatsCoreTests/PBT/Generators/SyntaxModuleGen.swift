@@ -14,7 +14,10 @@
 //  half the time; a quarter of drafts name their files `Ze\u{301}ro.swift`
 //  (NFD), `Zf.swift` and `Zed.swift`; three in five draw a `Shadow`, a
 //  slot to name `Bool` and another slot of its target to spell
-//  `Swift.Bool`, and about two in five hold the slot so named. Pairs for
+//  `Swift.Bool`, and about two in five hold the slot so named; three in
+//  ten group extensions extend an external type, `Double`, and six in ten
+//  after the first take the target and extended type of the one before
+//  them and another of that target's files. Pairs for
 //  `TypeDiffPBT` are a draft and a few edits of it (`SyntaxModulePair`): a
 //  slot held or dropped, a kind changed, a reference added.
 //
@@ -23,6 +26,15 @@ import PropertyBased
 
 /// Generators of drafted packages.
 enum SyntaxModuleGen {
+    /// A group extension as drawn, before `siblingGroups(_:fileCounts:)`.
+    struct GroupDraw: Sendable {
+        /// Its own decisions.
+        let group: SyntaxModuleDraft.Group
+        /// Whether it takes the target and extended type of the group
+        /// before it, and another of that target's files.
+        let sibling: Bool
+    }
+
     /// How many targets a package has.
     static let targetCounts = 1...SyntaxModuleDraft.targetNames.count
     /// How often the third target is a test target: often enough that a
@@ -86,13 +98,29 @@ enum SyntaxModuleGen {
     /// R2.2's 142 runs with a 1.5× margin (drawn over the whole pool,
     /// about one in three names its own target, and 105 drafts had one).
     static let localSameTargetRate: Float = 0.75
-    /// How many group extensions are drawn.
-    static let groupCount = 0...2
+    /// How many group extensions are drawn: up to three, since with up to
+    /// two even a sibling at every second group (`groupSiblingRate`) gives
+    /// a group extended in two files in only about 149 of 1,000 drafts,
+    /// too near the 125 it must reach.
+    static let groupCount = 0...3
     /// How often a group extension declares a struct nested in the
     /// extended type: often enough that a draft has one in at least 125 of
     /// the census' 1,000, D14's count for 160 runs with a 1.5× margin (0.2
     /// gave about 127 on average, too near it).
     static let groupNestedRate: Float = 0.3
+    /// How often a group extension extends `SyntaxModuleDraft.externalName`,
+    /// a type the fixture platform table leaves out, instead of `Array` or
+    /// `String`: the design's 0.3.
+    static let groupExternalRate: Float = 0.3
+    /// How often a group extension after the first takes the target and
+    /// extended type of the one before it, and another of that target's
+    /// files when it has two or more (`siblingGroups(_:fileCounts:)`), so
+    /// one target extends one type in two of its files, one group whose
+    /// place is its first file's, in at least 125 of the census' 1,000
+    /// drafts: D14's count for R2.1's 160 runs with a 1.5× margin. With
+    /// up to two groups and no siblings, two groups so met in about 9
+    /// drafts of 1,000.
+    static let groupSiblingRate: Float = 0.6
     /// A file's extra imports, mostly none.
     static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .bare, .foundation, .conditional]
     /// Every target's file slots, each with its imports.
@@ -175,16 +203,27 @@ enum SyntaxModuleGen {
         )
     }
 
-    /// A group extension's decisions.
+    /// A group extension's decisions, and whether it takes the target and
+    /// extended type of the one before it (shrinking to its own).
     static let group = zip(
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.targetNames.count),
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.groupTypes.count),
         Gen<Int>.value(in: 0..<SyntaxModuleDraft.fileNames.count),
         Gen<Int>.value(in: 0..<poolSize),
-        Gen.bool(groupNestedRate)
+        Gen.bool(groupNestedRate),
+        Gen.bool(groupExternalRate),
+        Gen.bool(groupSiblingRate)
     )
-    .map { module, extended, file, target, nested in
-        SyntaxModuleDraft.Group(module: module, extended: extended, file: file, target: target, nested: nested)
+    .map { module, extended, file, target, nested, external, sibling in
+        let drawnGroup = SyntaxModuleDraft.Group(
+            module: module,
+            extended: extended,
+            external: external,
+            file: file,
+            target: target,
+            nested: nested
+        )
+        return GroupDraw(group: drawnGroup, sibling: sibling)
     }
 
     /// A second declaration's decisions.
@@ -249,7 +288,7 @@ enum SyntaxModuleGen {
             slots: slots,
             references: references + answers,
             locals: locals,
-            groups: groups,
+            groups: siblingGroups(groups, fileCounts: files.0),
             imports: imports,
             twins: renamings.0,
             shadow: renamings.1
@@ -275,5 +314,32 @@ enum SyntaxModuleGen {
     /// A draft and a few edits of it.
     static let pair = zip(drafted, edit.array(of: editCount)).map { first, edits in
         SyntaxModulePair(first: first, edits: edits)
+    }
+
+    /// The groups of `drawn`, each sibling after the first taking the
+    /// target, extended type and `external` of the group before it (as
+    /// taken), and its file another of that target's `fileCounts` when it
+    /// has two or more, picked by its own drawn file: the group before's
+    /// file, wrapped, plus one plus the drawn file modulo one less than
+    /// the count, wrapped. Its member's target and struct stay its own.
+    static func siblingGroups(_ drawn: [GroupDraw], fileCounts: [Int]) -> [SyntaxModuleDraft.Group] {
+        var groups: [SyntaxModuleDraft.Group] = []
+        for draw in drawn {
+            guard draw.sibling, let before = groups.last else {
+                groups.append(draw.group)
+                continue
+            }
+            let count = fileCounts[before.module]
+            let file = count > 1 ? (before.file % count + 1 + draw.group.file % (count - 1)) % count : draw.group.file
+            groups.append(SyntaxModuleDraft.Group(
+                module: before.module,
+                extended: before.extended,
+                external: before.external,
+                file: file,
+                target: draw.group.target,
+                nested: draw.group.nested
+            ))
+        }
+        return groups
     }
 }

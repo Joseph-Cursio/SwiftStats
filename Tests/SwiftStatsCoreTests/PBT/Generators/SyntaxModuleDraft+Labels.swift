@@ -7,7 +7,8 @@
 //  a nested type, one nested through an extension, a file-scoped type, a
 //  local type, two local types sharing a name in one target, a local type's
 //  method naming a type it gives an edge to, an extension group, a struct
-//  nested in one; each form among the kept references, and a reference into
+//  nested in one, one extending an external type, one extended in two
+//  files; each form among the kept references, and a reference into
 //  another target; a 2-cycle and a cycle of three or more among the kept
 //  references inside one target outside a nesting family (a family's own
 //  references are no edges, Spec §9.4), by `ReachabilityModel`; several
@@ -57,6 +58,13 @@ extension SyntaxModuleDraft {
     /// When a group extension declares a struct nested in the extended
     /// type.
     static let groupNested = "a struct nested in an extension group"
+    /// When a group extension extends `externalName`, a type neither its
+    /// module nor the platform table declares.
+    static let groupExternal = "a group extending an unknown external type"
+    /// When two group extensions of one target extend one type in two of
+    /// its files: one group, whose place is its first file's
+    /// (`holdsGroupInTwoFiles`).
+    static let groupTwoFiles = "a group extended in two files"
     /// When a reference names a type of another target.
     static let crossTarget = "a reference into another target"
     /// When a top-level slot is declared again under `#if`, of another
@@ -126,6 +134,8 @@ extension SyntaxModuleDraft {
             (placed.contains { $0.form == .signature && givesEdge($0, held: held) }, Self.localSignature),
             (groups.contains { $0.module < targetCount }, Self.groupType),
             (groups.contains { $0.module < targetCount && $0.nested }, Self.groupNested),
+            (groups.contains { $0.module < targetCount && $0.external }, Self.groupExternal),
+            (holdsGroupInTwoFiles, Self.groupTwoFiles),
             (kept.contains { Self.target(of: $0.source) != Self.target(of: $0.target) }, Self.crossTarget),
             (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
             (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),
@@ -141,6 +151,22 @@ extension SyntaxModuleDraft {
     var usedImports: [Imports] {
         (0..<targetCount).flatMap { target in
             (0..<fileCounts[target]).map { imports[target * Self.fileNames.count + $0] }
+        }
+    }
+
+    /// Whether two group extensions of one held target extend one type,
+    /// as written (SwiftCodeMetrics keys a group by the module and the
+    /// resolved extended type, M7b design §3.3), from two of its files.
+    var holdsGroupInTwoFiles: Bool {
+        let placed = groups.filter { $0.module < targetCount }
+        return placed.indices.contains { first in
+            placed.indices.dropFirst(first + 1).contains { second in
+                let one = placed[first]
+                let other = placed[second]
+                let files = fileCounts[one.module]
+                return one.module == other.module && one.extendedType == other.extendedType
+                    && one.file % files != other.file % files
+            }
         }
     }
 

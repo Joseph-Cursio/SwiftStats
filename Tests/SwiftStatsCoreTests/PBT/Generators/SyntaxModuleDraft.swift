@@ -17,8 +17,10 @@
 //  extension), local types sit in a function of a slot (or a free function)
 //  and name a slot, mostly of their own target, by a stored property or a
 //  method's parameter, some taking the host and name of the local before
-//  them, extension groups extend `Array` or `String` (some declaring a
-//  struct nested in the extended type), and each file may import
+//  them, extension groups extend `Array` or `String`, or `Double`, a type
+//  the fixture platform table leaves out (some declaring a struct nested
+//  in the extended type, some extending the type of the group before them
+//  in another file of its target), and each file may import
 //  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
 //  slot may be declared again under `#if TWIN`; and a slot may be named
 //  like a platform type, `Bool`, while another slot of its target names
@@ -133,12 +135,19 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         let sameTarget: Bool
     }
 
-    /// One extension of a platform type: an extension group.
+    /// One extension of a type its module doesn't declare: an extension
+    /// group (Spec §2.2). A drawn sibling's target, extended type and file
+    /// are already taken from the group before it
+    /// (`SyntaxModuleGen.siblingGroups(_:fileCounts:)`).
     struct Group: Sendable {
         /// The target declaring it.
         let module: Int
-        /// The extended type, an index into `groupTypes`.
+        /// The extended type, an index into `groupTypes`, when not
+        /// `external`.
         let extended: Int
+        /// Whether it extends `externalName`, a type neither its module
+        /// nor the platform table declares, instead.
+        let external: Bool
         /// The file holding it.
         let file: Int
         /// The slot its member's parameter names.
@@ -147,6 +156,13 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         /// the extended type: a module type whose path is the group's, then
         /// its own name, `Array.Inner0` (design §3.2's expected path).
         let nested: Bool
+
+        /// The type it extends, as written: SwiftCodeMetrics keys its
+        /// group by that name, external and platform alike.
+        var extendedType: String {
+            let platform = SyntaxModuleDraft.groupTypes
+            return external ? SyntaxModuleDraft.externalName : platform[extended % platform.count]
+        }
     }
 
     /// A second declaration of a top-level slot, under `#if TWIN`, in
@@ -209,6 +225,13 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     static let nfdPair: Set<Int> = [0, 1]
     /// The platform types an extension group extends.
     static let groupTypes = ["Array", "String"]
+    /// The type an `external` group extends: a standard library type, so
+    /// the text compiles, that the fixture platform table every drafted
+    /// property measures with leaves out, so SwiftCodeMetrics reads it as
+    /// an external name of unknown module (Spec §7.3, "Outcome buckets").
+    /// Not generic, and named by no other text of a draft or as a nested
+    /// type (a nested name makes it unresolved, not external).
+    static let externalName = "Double"
     /// The platform type a `Shadow`'s slot is named like: in the fixture
     /// platform table, not generic, so `Swift.Bool` compiles bare, and
     /// named by no other text of a draft (`Int` and `String` are).
