@@ -6,8 +6,9 @@
 //  coupling values, and the per-module values and import pairs, a scan of
 //  a drafted package stores are the ones `SyntaxDraftModel` reads off the
 //  draft's edges and imports. Its shared check is in `+ValueChecks`, its
-//  named examples in `+ValueExamples`, and the census of the model's
-//  classes it fires in `SyntaxDraftValueCensusTests`.
+//  named examples in `+ValueExamples`, its planted defect meta-tests in
+//  `+EdgeValueDefects`, and the census of the model's classes it fires in
+//  `SyntaxDraftValueCensusTests`.
 //
 
 import PropertyBased
@@ -127,9 +128,10 @@ extension SyntaxDraftPBT {
     /// locals naming one slot); shares: the Spec's and the design's words,
     /// `NFC.normalized` (pinned by `NFCTests`) through the model's orders,
     /// and the model's edges, which R2.2 checks; planted defects: `ceAll`
-    /// keeping `_Concurrency`, conditional facts counted as plain,
-    /// `caWithinModule` taken from `ceTotal` or from the type before, and
-    /// in-edge sources counted by three-part key.
+    /// keeping `_Concurrency` (meta-test), conditional facts counted as
+    /// plain (meta-test), `caWithinModule` taken from `ceTotal`
+    /// (meta-test) or from the type before, and in-edge sources counted
+    /// by three-part key.
     /// Tier: Strict (stop-ship).
     @Test(
         "the stored coupling values, module values and import pairs are the draft model's",

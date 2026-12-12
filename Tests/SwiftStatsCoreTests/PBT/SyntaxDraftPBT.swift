@@ -8,8 +8,9 @@ import Testing
 /// SwiftCodeMetrics Spec and the M7b design, `SyntaxDraftModel`, says the
 /// draft's text should give. Here, the stored types: each identity, kind,
 /// `isTest` and place, and no join warning. Each property has named
-/// examples calling its shared check (`+TypeExamples`), and more examples
-/// live in `SyntaxDraftExampleTests`.
+/// examples calling its shared check (`+TypeExamples`), and meta-tests
+/// feeding planted defects' output to it (`+Defects`); more examples live
+/// in `SyntaxDraftExampleTests`.
 @Suite("Syntax draft: properties", .tags(.pbt))
 struct SyntaxDraftPBT {
     /// The configuration every measure takes: the package's defaults.
@@ -77,10 +78,11 @@ struct SyntaxDraftPBT {
     /// `NFCTests`), and, for a group of a `private` type extended from
     /// another file, SwiftCodeMetrics' behaviour seen at the r2p1-07
     /// bring-up; planted defects: the path ignoring the outermost
-    /// extension, the twin's kind from the last declaration, `localTo`
-    /// from the host type, the dashed target under its C99 name, a group at
-    /// its last file, a group's facts in two files ordered by offset (round
-    /// 1's OL29, OL30), a local given its `private` family's file.
+    /// extension, the twin's kind from the last declaration (meta-test),
+    /// `localTo` from the host type (meta-test), the dashed target under
+    /// its C99 name (meta-test), a group at its last file (meta-test), a
+    /// group's facts in two files ordered by offset (round 1's OL29,
+    /// OL30), a local given its `private` family's file.
     /// Tier: Strict (stop-ship).
     @Test(
         "the stored syntax types are the draft model's, identities, kinds, isTest and places, with no join warning",

@@ -8,7 +8,9 @@
 //  gives one edge of two kinds; a reference into another target gives no
 //  edge (edges are module-local, Spec §9.4); and a reference into a
 //  `private` family from another file gives none, while one from the
-//  family's own file does (Spec §2.2, §7.3).
+//  family's own file does (Spec §2.2, §7.3). The typealias draft
+//  (`aliasDraft`) also feeds two planted defect meta-tests in
+//  `+EdgeValueDefects`.
 //
 
 @testable import SwiftStatsCore
@@ -60,13 +62,19 @@ extension SyntaxDraftPBT {
         )
     }
 
+    /// `aliasGivesTypealiasAndStored`'s draft, which two planted defect
+    /// meta-tests in `+EdgeValueDefects` share: `Main.swift` holds `struct
+    /// A0`, with `typealias Alias0 = A1` and `let via0: Alias0`, then
+    /// `struct A1`.
+    static func aliasDraft() -> SyntaxModuleDraft {
+        let held = [0, 1].map { Self.topStruct(at: $0, file: 0, fileScoped: false) }
+        return Self.alphaDraft(files: (1, false), held: held, locals: [], groups: [], twins: [])
+            .adding([Self.refer(0, 1, .alias)])
+    }
+
     @Test("a member typed through the source's typealias gives one edge, typealias and stored_property")
     func aliasGivesTypealiasAndStored() throws {
-        // `Main.swift`: `struct A0` holding `typealias Alias0 = A1` and
-        // `let via0: Alias0`, then `struct A1`.
-        let held = [0, 1].map { Self.topStruct(at: $0, file: 0, fileScoped: false) }
-        let draft = Self.alphaDraft(files: (1, false), held: held, locals: [], groups: [], twins: [])
-            .adding([Self.refer(0, 1, .alias)])
+        let draft = Self.aliasDraft()
         let report = try Self.measured(draft).coupling.report
 
         #expect(Self.checkEdges(of: draft, report: report))

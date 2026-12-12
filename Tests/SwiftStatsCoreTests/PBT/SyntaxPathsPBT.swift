@@ -9,8 +9,9 @@
 //  SwiftCodeMetrics' own one-call path gives (`analyzeModule(_:)` over a
 //  `ModuleInput`, then `analyzePackage`), the path the checker's probe was
 //  built on (design §10.2). Its shared check is in `+WalkChecks`, its named
-//  examples in `+WalkExamples`, and the census of its cases in
-//  `SyntaxPathsCensusTests`. And the scan's reduced walk gives what one
+//  examples in `+WalkExamples`, the census of its cases in
+//  `SyntaxPathsCensusTests`, and the planted defect meta-tests of R2.4 and
+//  R2.5 in `+Defects`. And the scan's reduced walk gives what one
 //  join and one build over the whole walk give (R2.5, `+Reduction`).
 //
 
@@ -150,8 +151,9 @@ struct SyntaxPathsPBT {
     /// the walk's order, table source, options, `ModuleNames` or
     /// `CodePointOrder` (it decodes the table itself, sets the option
     /// itself and breaks ties by code points itself); planted defects:
-    /// files ordered by raw bytes, files or targets left in the order
-    /// given, `ignoresCaseStatements` not passed, `isTest` not passed.
+    /// files ordered by raw bytes (meta-test), files or targets left in
+    /// the order given, `ignoresCaseStatements` not passed (meta-test),
+    /// `isTest` not passed (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "the walk's module and package analyses are SwiftCodeMetrics' one-call path's, byte for byte",

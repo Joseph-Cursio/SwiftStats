@@ -9,7 +9,9 @@
 //  `Beta` with records of a target no walk knows (`Ghost`) and of a file
 //  no walk reads (`Alpha/Z.swift`) among them; and a clash, `Beta`
 //  described with `Alpha`'s C99 name, where both targets extend `Array`
-//  and the second group isn't stored.
+//  and the second group isn't stored. The `Ghost` inputs
+//  (`ghostAndStrayInputs`) also feed the planted defect meta-test in
+//  `+Defects`.
 //
 
 @testable import SwiftStatsCore
@@ -36,6 +38,29 @@ extension SyntaxPathsPBT {
         )
     }
 
+    /// The inputs of `SyntaxReductionTests.mergedEqualsOneJoin`: targets
+    /// `Alpha` and `Beta` walked, `two()` and `three()` left out of the
+    /// records, and among them a record of a target no walk knows
+    /// (`Ghost`) and one of a file no walk reads (`Alpha/Z.swift`).
+    static func ghostAndStrayInputs() throws -> ReductionInputs {
+        let alpha = "func one() -> Int {\n    1\n}\n\nfunc two() {}\n\n"
+            + "struct Box {}\n\nstruct Crate {\n    let box: Box\n}\n"
+        let harness = try SyntaxCouplingHarness.targets([
+            "Alpha": [(name: "A.swift", source: alpha)],
+            "Beta": [(name: "B.swift", source: "func three() {}\n\nfunc four() {}\n")]
+        ])
+        let ghost = try SyntaxCouplingHarness.targets(["Ghost": [(name: "G.swift", source: "func ghost() {}\n")]])
+            .measured.records
+        let stray = try SyntaxCouplingHarness.targets(["Alpha": [(name: "Z.swift", source: "func stray() {}\n")]])
+            .measured.records
+        return Self.reductionInputs(of: harness) { measured in
+            let kept = measured.filter { record in
+                record.key.hasSuffix("two()") == false && record.key.hasSuffix("three()") == false
+            }
+            return Array(kept.prefix(1)) + ghost + Array(kept.dropFirst()) + stray
+        }
+    }
+
     @Test("the Coupling fixture, its records handed over in reverse, reduces to one join and one build")
     func couplingFixtureReducesAsTheWholeWalk() throws {
         let inputs = Self.reductionInputs(of: try SyntaxCouplingHarness.coupling()) { $0.reversed() }
@@ -51,22 +76,7 @@ extension SyntaxPathsPBT {
 
     @Test("records of no walked target and of no walked file reduce to one join's, warnings in its order")
     func ghostAndStrayRecordsReduceAsOneJoin() throws {
-        let alpha = "func one() -> Int {\n    1\n}\n\nfunc two() {}\n\n"
-            + "struct Box {}\n\nstruct Crate {\n    let box: Box\n}\n"
-        let harness = try SyntaxCouplingHarness.targets([
-            "Alpha": [(name: "A.swift", source: alpha)],
-            "Beta": [(name: "B.swift", source: "func three() {}\n\nfunc four() {}\n")]
-        ])
-        let ghost = try SyntaxCouplingHarness.targets(["Ghost": [(name: "G.swift", source: "func ghost() {}\n")]])
-            .measured.records
-        let stray = try SyntaxCouplingHarness.targets(["Alpha": [(name: "Z.swift", source: "func stray() {}\n")]])
-            .measured.records
-        let inputs = Self.reductionInputs(of: harness) { measured in
-            let kept = measured.filter { record in
-                record.key.hasSuffix("two()") == false && record.key.hasSuffix("three()") == false
-            }
-            return Array(kept.prefix(1)) + ghost + Array(kept.dropFirst()) + stray
-        }
+        let inputs = try Self.ghostAndStrayInputs()
         let whole = Self.wholeWalk(inputs)
 
         #expect(Self.checkReduction(Self.reducedWalk(inputs), against: whole))

@@ -6,7 +6,8 @@
 //  type edges and cycles a scan of a drafted package stores are the ones
 //  `SyntaxDraftModel` reads off the draft's references, each with its
 //  kinds and its first credited reference's place. Its shared check is in
-//  `+EdgeChecks`, its named examples in `+EdgeExamples`.
+//  `+EdgeChecks`, its named examples in `+EdgeExamples`, and its planted
+//  defect meta-tests in `+EdgeValueDefects`.
 //
 
 import PropertyBased
@@ -104,9 +105,9 @@ extension SyntaxDraftPBT {
     /// `NFC.normalized` (pinned by `NFCTests`) through `types(of:)`'s
     /// orders, and `ReachabilityModel` for the components; planted
     /// defects: kinds replaced by the last credited reference's,
-    /// `stored_property` and `case_payload` swapped, a group's edges
-    /// dropped, the first reference taken from the last, kinds stored
-    /// in descending order or one twice.
+    /// `stored_property` and `case_payload` swapped (meta-test), a
+    /// group's edges dropped (meta-test), the first reference taken from
+    /// the last, kinds stored in descending order or one twice.
     /// Tier: Strict (stop-ship).
     @Test(
         "the stored syntax edges and cycles are the draft model's, with their kinds and first references",

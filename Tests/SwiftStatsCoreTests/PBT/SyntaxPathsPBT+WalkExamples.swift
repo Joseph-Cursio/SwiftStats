@@ -10,7 +10,9 @@
 //  target holding `Ze\u{301}ro.swift` (NFD) beside `Zf.swift`, which the
 //  walk takes in NFC order, `Zf.swift` first, though their raw bytes order
 //  them the other way. The fixtures' texts are the ones the scan decoded
-//  (`SyntaxWalkHarness`), which the one-call path parses again.
+//  (`SyntaxWalkHarness`), which the one-call path parses again. The NFD
+//  target (`nfdPair`) and the Coupling fixture (`couplingFixture`) also
+//  feed the planted defect meta-tests in `+Defects`.
 //
 
 import Foundation
@@ -18,6 +20,9 @@ import Foundation
 import Testing
 
 extension SyntaxPathsPBT {
+    /// The NFD file name `Ze\u{301}ro.swift`.
+    static let nfdZero = "Ze\u{301}ro.swift"
+
     /// The one-call targets of a fixture's walk inputs: each target's name,
     /// the C99 name `c99` gives it, its test flag as described, and the
     /// texts the scan decoded.
@@ -41,16 +46,49 @@ extension SyntaxPathsPBT {
         WalkInputs(targets: Array(zip(inputs.targets, inputs.parsedByTarget)), names: inputs.names)
     }
 
-    @Test("the Coupling fixture's walk is the one-call path's, its C99 names from its description")
-    func couplingFixtureIsTheOneCallPath() throws {
+    /// One target, `Lib`, holding `Ze\u{301}ro.swift` (NFD) and `Zf.swift`,
+    /// and its description. `Ze\u{301}ro` comes before `Zf` by raw bytes
+    /// (`e` < `f`), after it by NFC (`f` < `\u{E9}`); each file imports a
+    /// module and declares a function, so both orders show in the
+    /// analysis; `Zf.swift`'s import sorts after the other by name, so
+    /// only file order puts it first.
+    static func nfdPair() -> (target: OneCallTarget, described: DescribedTarget) {
+        let target = OneCallTarget(
+            name: "Lib",
+            c99: "Lib",
+            isTest: false,
+            files: [
+                OneCallFile(path: "Sources/Lib/\(nfdZero)", source: "import Darwin\n\nfunc zero() {}\n"),
+                OneCallFile(path: "Sources/Lib/Zf.swift", source: "import Foundation\n\nfunc zf() {}\n")
+            ]
+        )
+        let described = DescribedTarget(
+            name: "Lib",
+            type: "library",
+            moduleType: "SwiftTarget",
+            path: "Sources/Lib",
+            sources: [nfdZero, "Zf.swift"]
+        )
+        return (target, described)
+    }
+
+    /// The Coupling fixture's walk inputs and its one-call targets, their
+    /// C99 names from its recorded description, which two planted defect
+    /// meta-tests in `+Defects` share.
+    static func couplingFixture() throws -> (inputs: WalkInputs, targets: [OneCallTarget]) {
         let inputs = try SyntaxWalkHarness.coupling()
         let described = try JSONDecoder().decode(
             DescribedPackage.self,
             from: try RecordedFixture.coupling.data("describe.json")
         )
         let c99s = Dictionary(uniqueKeysWithValues: described.targets.map { ($0.name, $0.c99name) })
-        let targets = Self.oneCallTargets(of: inputs) { c99s[$0] ?? $0 }
-        let walked = Self.walked(Self.walkInputs(of: inputs), ignoresCaseStatements: true)
+        return (Self.walkInputs(of: inputs), Self.oneCallTargets(of: inputs) { c99s[$0] ?? $0 })
+    }
+
+    @Test("the Coupling fixture's walk is the one-call path's, its C99 names from its description")
+    func couplingFixtureIsTheOneCallPath() throws {
+        let (inputs, targets) = try Self.couplingFixture()
+        let walked = Self.walked(inputs, ignoresCaseStatements: true)
         let settings = walked.handed.map(\.analysis.options.complexity.swiftLintIgnoresCaseStatements)
 
         #expect(Self.checkWalk(walked, against: targets, ignoresCaseStatements: true))
@@ -76,28 +114,8 @@ extension SyntaxPathsPBT {
 
     @Test("a file named in NFD is walked in NFC order, after a sibling its raw bytes put it before")
     func nfdFileNameWalksInNFCOrder() {
-        // `Ze\u{301}ro` before `Zf` by raw bytes (`e` < `f`), after it by
-        // NFC (`f` < `\u{E9}`); each file imports a module and declares a
-        // function, so both orders show in the analysis; `Zf.swift`'s
-        // import sorts after the other by name, so only file order puts
-        // it first.
-        let zero = "Ze\u{301}ro.swift"
-        let target = OneCallTarget(
-            name: "Lib",
-            c99: "Lib",
-            isTest: false,
-            files: [
-                OneCallFile(path: "Sources/Lib/\(zero)", source: "import Darwin\n\nfunc zero() {}\n"),
-                OneCallFile(path: "Sources/Lib/Zf.swift", source: "import Foundation\n\nfunc zf() {}\n")
-            ]
-        )
-        let described = DescribedTarget(
-            name: "Lib",
-            type: "library",
-            moduleType: "SwiftTarget",
-            path: "Sources/Lib",
-            sources: [zero, "Zf.swift"]
-        )
+        let (target, described) = Self.nfdPair()
+        let zero = Self.nfdZero
         let walked = Self.walked(
             Self.walkInputs(described: [described], targets: [target]),
             ignoresCaseStatements: false

@@ -14,8 +14,9 @@
 //  map to one identity and the second isn't stored (design §3.6, the
 //  `taken` identities threaded from part to part); and may hand the
 //  records over in reverse. Its subject, oracle and shared check are in
-//  `+ReductionChecks`, its named examples in `+ReductionExamples`, and the
-//  census of its cases in `SyntaxPathsCensusTests`.
+//  `+ReductionChecks`, its named examples in `+ReductionExamples`, its
+//  planted defect meta-test in `+Defects`, and the census of its cases in
+//  `SyntaxPathsCensusTests`.
 //
 
 import PropertyBased
@@ -289,10 +290,10 @@ extension SyntaxPathsPBT {
     /// doesn't share the `SyntaxReduction` under test, its per-target
     /// slicing, its `taken` threading or its merge of the records of no
     /// walked target; planted defects: `taken` not threaded between parts,
-    /// the reduction's merge dropping its last part's warnings, the
-    /// records of no walked target dropped, each target's records placed
-    /// in part order, every part's matches naming the first target,
-    /// `SyntaxRecordJoin.merged` dropping its last part's warnings.
+    /// the reduction's merge dropping its last part's warnings
+    /// (meta-test), the records of no walked target dropped, each target's
+    /// records placed in part order, every part's matches naming the first
+    /// target, `SyntaxRecordJoin.merged` dropping its last part's warnings.
     /// Tier: Strict (stop-ship).
     @Test(
         "the reduced walk's records, warnings, block and module values are one join and one build's",
