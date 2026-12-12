@@ -33,9 +33,11 @@
 //    *unspecified* by these sections (§3.4 says only that it is the
 //    function record's key), so the model names the function by where the
 //    draft put it, and a property compares how locals are partitioned by
-//    it. Its `typeFile` is '' outside a `private` family and *unspecified*
-//    inside one (the Spec adds a file only for a `private` type, R2.1's card
-//    speaks of slots only, and §3.6 defers to M7's rule).
+//    it. Its `typeFile` is '', inside a `private` family too: the Spec adds
+//    a file "only when the type is `private` or `fileprivate`" (§2.2, Key),
+//    a local type is file-scoped only when it is itself declared so (the
+//    owner's ruling of 2026-12-11; design §3.6), and a draft never declares
+//    a local `private`.
 //  - A struct nested in a group's extension is a nominal struct whose path
 //    is the group's, then its own name (§3.2, J2).
 //  - An extension group is one type per (target, extended type as written):
@@ -153,11 +155,13 @@ enum SyntaxDraftModel {
             guard let line = lines[.local(index)] else {
                 return nil
             }
-            let privateFamily = host(of: local, held: held).map { held[$0.root]?.fileScoped == true } ?? false
+            // '' in a `private` family too: Spec §2.2's Key adds the file
+            // only for a type declared `private` or `fileprivate`, and the
+            // draft declares every local plainly (ruled 2026-12-11, §3.6).
             return StoredType(
                 module: SyntaxModuleDraft.targetNames[line.target],
                 typePath: "Local\(local.name)",
-                typeFile: privateFamily ? .unspecified : .specified(""),
+                typeFile: .specified(""),
                 kindClass: .nominal,
                 localTo: enclosing(of: local, index: index, target: line.target, held: held),
                 kind: structKind,

@@ -153,14 +153,9 @@ struct SyntaxDraftModelTests {
             Self.type("Alpha", "Array.Inner0", "struct", at: (alphaZf, 20)),
             Self.type("Alpha", "Local1", "struct", at: (alphaZero, 4), localTo: function("Alpha", "A0", "local0")),
             Self.type("Alpha", "Local1", "struct", at: (alphaZero, 9), localTo: function("Alpha", "A0", "local1")),
-            Self.type(
-                "Alpha",
-                "Local3",
-                "struct",
-                at: (alphaZf, 4),
-                typeFile: .unspecified,
-                localTo: function("Alpha", "A2", "local3")
-            ),
+            // In `private` `A2`'s method, but not itself `private`: no
+            // `typeFile` (Spec §2.2's Key; ruled 2026-12-11).
+            Self.type("Alpha", "Local3", "struct", at: (alphaZf, 4), localTo: function("Alpha", "A2", "local3")),
             // `A2` is private in `Zf`, so `Zéro`'s extensions of it and of
             // `A2.A3` are groups.
             Self.type("Alpha", "A2", group, at: (alphaZero, 15)),

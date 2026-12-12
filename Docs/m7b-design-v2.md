@@ -388,6 +388,7 @@ M7's `TypeIdentity` is (module, typePath, typeFile). Several syntax types can sh
 
 - `typePath`: SCM's `key.path` joined with `.`. For nominal types this equals the primary record's expected path (§3.2), which for types not nested in an extension is `record.name`, M7's `TypeIdentity.typePath` (`Index/TypeIdentity.swift:32-37`).
 - `typeFile`: the file when the type is file-scoped, else `''`. For nominal types it is computed with `TypeIdentity(record, fileScopedTypes:)` on the primary record, so for types not nested in an extension it is M7's `typeIndex` key exactly. SCM's `key.file` must agree. When it doesn't, the scan warns `SwiftCodeMetrics and SwiftStats disagree on whether <path> is file-scoped` and the SwiftStats reading is kept.
+  A local type's `typeFile` is set only when the local type itself is `private` or `fileprivate`, as SCM's `key.file` (Spec §2.2); a local in a `private` family's method has `typeFile` `''`, so rule 12 matches it by 'one is empty'.
 - `kindClass`: separates `SwiftInferCLI.Evidence` (a group) from `SwiftInferCore.Evidence` (critic §2.4).
 - `localTo`: `''` for non-local types; §3.4's SwiftStats key otherwise.
 
