@@ -6,15 +6,15 @@
 //  holds (a target past `targetCount` holds none), each held slot's name,
 //  dotted path, parent, family root and file, the references between held
 //  slots (none from another target into a test target's), the local types
-//  as placed (a sibling takes the host and name of the local before it,
-//  and most name a slot of their placed target), and each file's text:
-//  the targets it names imported by their C99 names, its extra import,
-//  its top-level declarations with their nested ones inside them, the
-//  nested ones declared in an extension of their parent, then the
-//  extensions, typealiases and free functions the references, local types
-//  and groups place at file scope. Members and extensions are numbered by
-//  their decision's place, so a reference keeps its name when another is
-//  added. Every name is unique in its target.
+//  as placed (a sibling takes the host and name of the local before it, and
+//  most name a slot of their placed target), and each file's name, as
+//  `fileNames(of:)` gives it, and text: the targets it names imported by
+//  their C99 names, its extra import, its top-level declarations with their
+//  nested ones inside them, the nested ones declared in an extension of
+//  their parent, then the extensions, typealiases and free functions the
+//  references, local types and groups place at file scope. Members and
+//  extensions are numbered by their decision's place, so a reference keeps
+//  its name when another is added. Every name is unique in its target.
 //
 
 @testable import SwiftStatsCore
@@ -117,8 +117,8 @@ extension SyntaxModuleDraft {
         rendering.place()
         var texts: [String: [(name: String, source: String)]] = [:]
         for target in 0..<targetCount {
-            texts[Self.targetNames[target]] = (0..<fileCounts[target]).map { file in
-                (name: Self.fileNames[file], source: rendering.text(target: target, file: file))
+            texts[Self.targetNames[target]] = fileNames(of: target).enumerated().map { file, name in
+                (name: name, source: rendering.text(target: target, file: file))
             }
         }
         return texts
@@ -133,7 +133,7 @@ extension SyntaxModuleDraft {
                 type: isTest(target) ? "test" : "library",
                 moduleType: "SwiftTarget",
                 path: (isTest(target) ? "Tests/" : "Sources/") + name,
-                sources: Array(Self.fileNames.prefix(fileCounts[target])).sorted()
+                sources: fileNames(of: target).sorted()
             )
         }
     }
@@ -143,6 +143,30 @@ extension SyntaxModuleDraft {
     /// (SwiftPM lets no other target depend on a test target).
     func named(_ place: Int, from module: Int, held: [Int: Resolved]) -> Resolved? {
         held[place].flatMap { isTest($0.target) && isTest(module) == false ? nil : $0 }
+    }
+
+    /// Whether `type` and its twin in file `twinFile` are declared in
+    /// `Ze\u{301}ro.swift` and `Zf.swift`, the two names whose NFC order
+    /// (the walk's, so SwiftCodeMetrics' first declaration, M7b design
+    /// §1.3) and code point order (the primary type record's, §3.2)
+    /// disagree. Assumed bound, naming the defect "a twin's kinds read from
+    /// two first declarations" (r2p1-04, on the owner's list): such a twin
+    /// takes its type's own kind, since the scan warns that SwiftCodeMetrics
+    /// and SwiftStats read the type as two kinds when they differ. The
+    /// bound comes off with the owner's ruling.
+    func spansNFDPair(_ type: Resolved, twinFile: Int) -> Bool {
+        nfdFiles && Set([type.file, twinFile]) == Self.nfdPair
+    }
+
+    /// The file and kind `twin` of the held `type` is declared with:
+    /// another file of its target when it has two or more, and another
+    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`), except that
+    /// across `Ze\u{301}ro.swift` and `Zf.swift` it takes its type's own
+    /// kind (`spansNFDPair`'s assumed bound).
+    func twinDeclaration(_ twin: Twin, of type: Resolved) -> (file: Int, kind: Kind) {
+        let file = SyntaxModuleRendering.twinFile(twin.file, of: type, files: fileCounts[type.target])
+        let bound = spansNFDPair(type, twinFile: file)
+        return (file, bound ? type.kind : SyntaxModuleRendering.twinKind(twin.kind, of: type))
     }
 
     /// The target whose file holds `local`'s function, given the held

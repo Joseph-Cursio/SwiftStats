@@ -5,16 +5,20 @@
 //  The classes a drafted package falls in (M7b, design §9.4, census), read
 //  from the draft alone, so a thousand draws cost no scan: each kind held;
 //  a nested type, one nested through an extension, a file-scoped type, a
-//  local type, two local types sharing a name in one target, a local
-//  type's method naming a type it gives an edge to, an extension group, a
-//  struct nested in one; each form among the kept references, and a reference into
+//  local type, two local types sharing a name in one target, a local type's
+//  method naming a type it gives an edge to, an extension group, a struct
+//  nested in one; each form among the kept references, and a reference into
 //  another target; a 2-cycle and a cycle of three or more among the kept
 //  references inside one target outside a nesting family (a family's own
 //  references are no edges, Spec §9.4), by `ReachabilityModel`; several
 //  targets, a target of several files, the dashed target, a test target
-//  holding a type, a conditional import, two cycles of one size (the
-//  numbering's tie-break), and a twin declaration.
+//  holding a type, a file named in NFD, two files of a target whose NFC
+//  order and raw-byte order disagree (both read from the files' names), a
+//  conditional import, two cycles of one size (the numbering's tie-break),
+//  and a twin declaration of another kind than its type's.
 //
+
+import Foundation
 
 extension SyntaxModuleDraft {
     /// What the census and the properties count when several targets are
@@ -26,6 +30,12 @@ extension SyntaxModuleDraft {
     static let dashedTarget = "the dashed target"
     /// When the third target is a test target holding a type.
     static let testTarget = "a test target"
+    /// When a held target's file is named in NFD: its name's bytes aren't
+    /// its NFC's.
+    static let nfdFileName = "a file name in NFD"
+    /// When a held target has two files whose names order one way by
+    /// their raw UTF-8 bytes and the other by their NFC's.
+    static let nfcOrderDiffers = "NFC order differs from raw-byte order"
     /// When a file imports under `#if`.
     static let conditionalImport = "a conditional import"
     /// When a type is nested.
@@ -48,7 +58,8 @@ extension SyntaxModuleDraft {
     static let groupNested = "a struct nested in an extension group"
     /// When a reference names a type of another target.
     static let crossTarget = "a reference into another target"
-    /// When a top-level slot is declared again under `#if`.
+    /// When a top-level slot is declared again under `#if`, of another
+    /// kind (`holdsTwinOfAnotherKind`).
     static let twinType = "a twin declaration"
     /// When two cycles of one size are closed (the numbering's
     /// tie-break, by first member).
@@ -92,11 +103,14 @@ extension SyntaxModuleDraft {
         let placed = placedLocals
         let localTargets = placed.map { placedTarget(of: $0, held: held) }
         let localNames = zip(localTargets, placed.map(\.name)).map { "\($0)-\($1)" }
+        let names = (0..<targetCount).map(fileNames(of:))
         let checks: [(Bool, String)] = [
             (targetCount > 1, Self.severalTargets),
             (fileCounts.prefix(targetCount).contains { $0 > 1 }, Self.severalFiles),
             (targetCount > Self.dashedPlace, Self.dashedTarget),
             (types.contains { isTest($0.target) }, Self.testTarget),
+            (names.joined().contains { Array($0.utf8) != Self.nfcBytes($0) }, Self.nfdFileName),
+            (names.contains(where: Self.holdsOrderDisagreement), Self.nfcOrderDiffers),
             (usedImports.contains(.conditional), Self.conditionalImport),
             (types.contains { $0.parent != nil }, Self.nestedType),
             (types.contains(where: \.inExtension), Self.extensionNested),
@@ -110,7 +124,7 @@ extension SyntaxModuleDraft {
             (cycles.contains { $0.count == Self.pairCycle }, Self.twoCycle),
             (cycles.contains { $0.count > Self.pairCycle }, Self.longCycle),
             (Set(cycles.map(\.count)).count < cycles.count, Self.sameSizeCycles),
-            (twins.contains { held[$0.place].map(Self.isTwinnable) ?? false }, Self.twinType)
+            (holdsTwinOfAnotherKind(held), Self.twinType)
         ]
         found.formUnion(checks.filter(\.0).map(\.1))
         return found.sorted()
@@ -120,6 +134,25 @@ extension SyntaxModuleDraft {
     var usedImports: [Imports] {
         (0..<targetCount).flatMap { target in
             (0..<fileCounts[target]).map { imports[target * Self.fileNames.count + $0] }
+        }
+    }
+
+    /// The UTF-8 bytes of `name`'s NFC, by Foundation's canonical
+    /// composition, not SwiftStats' `NFC`, which the properties check
+    /// (Foundation's misses Hangul syllables with a final jamo and some
+    /// Unicode 16 letters, and no file name here holds one).
+    static func nfcBytes(_ name: String) -> [UInt8] {
+        Array(name.precomposedStringWithCanonicalMapping.utf8)
+    }
+
+    /// Whether two of `names` order one way by their raw UTF-8 bytes and
+    /// the other by their NFC's.
+    static func holdsOrderDisagreement(_ names: [String]) -> Bool {
+        names.indices.contains { first in
+            names.indices.dropFirst(first + 1).contains { second in
+                Array(names[first].utf8).lexicographicallyPrecedes(Array(names[second].utf8))
+                    != nfcBytes(names[first]).lexicographicallyPrecedes(nfcBytes(names[second]))
+            }
         }
     }
 
@@ -136,6 +169,16 @@ extension SyntaxModuleDraft {
     /// Whether `type` may be declared again: top level, not `private`.
     static func isTwinnable(_ type: Resolved) -> Bool {
         type.parent == nil && type.fileScoped == false
+    }
+
+    /// Whether a held top-level slot that isn't `private` is declared
+    /// again with another kind than its own, so its merged kind shows the
+    /// walk's order: a twin that `spansNFDPair`'s assumed bound gives its
+    /// type's own kind is no such twin.
+    func holdsTwinOfAnotherKind(_ held: [Int: Resolved]) -> Bool {
+        twins.contains { twin in
+            held[twin.place].map { Self.isTwinnable($0) && twinDeclaration(twin, of: $0).kind != $0.kind } ?? false
+        }
     }
 
     /// Whether the placed `local`'s member gives an edge from it: its

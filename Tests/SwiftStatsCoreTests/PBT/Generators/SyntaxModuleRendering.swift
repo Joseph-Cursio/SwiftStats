@@ -91,9 +91,9 @@ struct SyntaxModuleRendering {
             guard let type = held[twin.place], type.parent == nil, type.fileScoped == false else {
                 continue
             }
-            let kind = Self.twinKind(twin.kind, of: type)
-            let file = Self.twinFile(twin.file, of: type, files: draft.fileCounts[type.target])
-            add("#if TWIN\n\(kind.rawValue) \(type.name) {\n}\n#endif", target: type.target, file: file)
+            let declared = draft.twinDeclaration(twin, of: type)
+            let block = "#if TWIN\n\(declared.kind.rawValue) \(type.name) {\n}\n#endif"
+            add(block, target: type.target, file: declared.file)
         }
     }
 

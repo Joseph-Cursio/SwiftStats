@@ -3,11 +3,13 @@
 //  SwiftStatsCoreTests
 //
 //  More named examples of the syntax coupling properties (M7b, design
-//  §9.4), each calling its property's shared check: a hand-written
-//  package of two targets, one dashed, whose type has a twin under `#if`
-//  in another file, measured in reverse; a file of cycles and edges given
-//  a byte order mark and CR LF line ends; and a hand-written file of every
-//  receiver kind and a placed subscript, under the corpus walks' laws.
+//  §9.4), each calling its property's shared check: a hand-written package
+//  of two targets, one dashed, whose type has a twin under `#if` in another
+//  file, measured in reverse; a twin across an NFD-named file and its
+//  sibling, whose kind warning is pinned as a known issue for the owner; a
+//  file of cycles and edges given a byte order mark and CR LF line ends;
+//  and a hand-written file of every receiver kind and a placed subscript,
+//  under the corpus walks' laws.
 //
 
 import Foundation
@@ -32,6 +34,19 @@ extension SyntaxCouplingPBT {
                 name: "Use.swift",
                 source: "import Core\n\nstruct User {\n    let holder: Holder\n    let shape: any Shape\n}\n"
             )
+        ]
+    ]
+
+    /// A hand-written library's files: `Twin` is a struct in
+    /// `Ze\u{301}ro.swift`, spelled in NFD, and, under `#if TWIN`, an enum
+    /// in `Zf.swift`. The walk's NFC order reads `Zf.swift` first, so
+    /// SwiftCodeMetrics merges `Twin` as an enum (M7b design §1.3), while
+    /// the primary type record, first in code point order (§3.2), is the
+    /// struct.
+    static let nfdTwinFiles: [String: [(name: String, source: String)]] = [
+        "Lib": [
+            (name: "Ze\u{301}ro.swift", source: "struct Twin {\n}\n"),
+            (name: "Zf.swift", source: "#if TWIN\nenum Twin {\n}\n#endif\n")
         ]
     ]
 
@@ -113,6 +128,50 @@ extension SyntaxCouplingPBT {
         #expect(original.coupling.report.typeEdges.contains { edge in
             edge.source.typePath == "Holder" && edge.target.typePath == "Twin"
         })
+    }
+
+    /// Pinned, not fixed: the M7b design's §3.2 expects no kind warning,
+    /// "since both read the same first declaration in the canonical order",
+    /// but takes the primary record in code point order, while §1.3 walks
+    /// files in NFC order, and the two orders disagree on `Ze\u{301}ro.swift`
+    /// and `Zf.swift`. Which one gives way is the owner's ruling (r2p1-04's
+    /// owner list, item 1); `SyntaxModuleDraft.spansNFDPair` keeps the
+    /// drafts off this shape until then. Today's behaviour is pinned outside
+    /// `withKnownIssue`: one warning, and `Twin` stored as SwiftCodeMetrics'
+    /// `enum`, at the struct's file (its NFD bytes kept) and line. Inside it
+    /// is the item's option (a), no warning; option (b) would keep the
+    /// warning, and this expectation would go.
+    @Test("a twin in an NFD-named file and its sibling joins with no kind warning (a known issue for the owner)")
+    func nfdTwinKindsAgree() throws {
+        let described = [
+            DescribedTarget(
+                name: "Lib",
+                type: "library",
+                moduleType: "SwiftTarget",
+                path: "Sources/Lib",
+                sources: (Self.nfdTwinFiles["Lib"] ?? []).map(\.name)
+            )
+        ]
+        let made = try CouplingPackage(files: Self.nfdTwinFiles, described: described)
+        defer { made.remove() }
+        let measured = PackageScanner.measure(
+            made.targets,
+            root: made.root,
+            configuration: Self.configuration,
+            moduleNames: made.names,
+            platformTable: Self.table
+        )
+        let kinds = measured.warnings.map(\.message).filter { $0.hasPrefix("SwiftCodeMetrics reads") }
+
+        let twin = try #require(measured.coupling.report.types.first { $0.typePath == "Twin" })
+
+        #expect(kinds == ["SwiftCodeMetrics reads Lib.Twin as enum and SwiftStats as struct"])
+        #expect(twin.kind == .enumType)
+        #expect(Array(twin.file.utf8) == Array("Sources/Lib/Ze\u{301}ro.swift".utf8))
+        #expect(twin.line == 1)
+        withKnownIssue("option (a): the primary record, in code point order, isn't SwiftCodeMetrics' first") {
+            #expect(kinds.isEmpty, "\(kinds)")
+        }
     }
 
     @Test("a byte order mark and CR LF line ends on a file of cycles and edges change no coupling value, edge or cycle")

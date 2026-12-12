@@ -4,24 +4,28 @@ import SwiftParser
 @testable import SwiftStatsCore
 import Testing
 
-/// What the drafted package generator draws (M7b design §9.4, census):
-/// from a fixed seed, a thousand drafts reach each kind, nested, local and
+/// What the drafted package generator draws (M7b design §9.4, census): from
+/// a fixed seed, a thousand drafts reach each kind, nested, local and
 /// extension types, two local types sharing a name, a local type's method
 /// naming a type it gives an edge to, a struct nested in an extension
-/// group, a test target, each reference form, cycles of two and of three
-/// or more, twins and the other classes `SyntaxModuleDraft+Labels` names
-/// an exact number of times, read from the drafts alone; a thousand pairs
+/// group, a test target, a file name in NFD and two whose NFC and raw-byte
+/// orders disagree, each reference form, cycles of two and of three or
+/// more, twins and the other classes `SyntaxModuleDraft+Labels` names an
+/// exact number of times, read from the drafts alone; a thousand pairs
 /// reach an added, a removed and a changed type and an added reference;
 /// every draft's files parse with no error, declare each held slot once
 /// outside twins, declare each drawn group struct once, one level inside
-/// its group's extension of `Array` or `String`, in its group's target,
-/// and declare each placed local type's member once, of its form, inside
-/// its local type and function, in its placed target; and every draft
-/// describes its third target as a test target exactly when drawn, which
-/// no other target's file imports or names a type of; and a test target
-/// is labelled only when it holds a type. The counts hold under this
-/// engine's generator code; a change to a rate or pool in
-/// `SyntaxModuleGen`, or to the interpreter, redraws them.
+/// its group's extension of `Array` or `String`, in its group's target, and
+/// declare each placed local type's member once, of its form, inside its
+/// local type and function, in its placed target; and every draft describes
+/// its third target as a test target exactly when drawn, which no other
+/// target's file imports or names a type of, and names its files, byte for
+/// byte, from the table drawn (`Ze\u{301}ro.swift`, spelled in NFD, then
+/// `Zf.swift`, in a quarter of drafts); a test target is labelled only when
+/// it holds a type, and an NFD name and an order disagreement are labelled
+/// from the names. The counts hold under this engine's generator code; a
+/// change to a rate or pool in `SyntaxModuleGen`, or to the interpreter,
+/// redraws them.
 @Suite("Drafted package generator")
 struct SyntaxModuleGenTests {
     /// The draws each meta-test makes.
@@ -34,44 +38,46 @@ struct SyntaxModuleGenTests {
 
     /// The census of drafts: how many of the thousand reach each label.
     static let census: [String: Int] = [
-        "a 2-cycle": 409,
-        "a conditional import": 631,
-        "a cycle of three or more": 156,
-        "a file-scoped type": 450,
-        "a local member of form signature": 248,
-        "a local type": 665,
-        "a nested type": 865,
-        "a reference into another target": 240,
-        "a reference of form alias": 461,
-        "a reference of form body": 469,
-        "a reference of form conformance": 463,
-        "a reference of form extensionMember": 477,
-        "a reference of form inherit": 484,
-        "a reference of form signature": 479,
-        "a reference of form stored": 478,
-        "a struct nested in an extension group": 173,
-        "a target with several files": 839,
-        "a test target": 158,
-        "a twin declaration": 187,
-        "a type nested through an extension": 418,
-        "a type of kind actor": 564,
-        "a type of kind class": 780,
-        "a type of kind enum": 791,
-        "a type of kind protocol": 781,
-        "a type of kind struct": 899,
-        "an extension group": 502,
-        "several targets": 642,
-        "the dashed target": 318,
-        "two cycles of one size": 95,
-        "two local types sharing a name": 202
+        "NFC order differs from raw-byte order": 210,
+        "a 2-cycle": 421,
+        "a conditional import": 616,
+        "a cycle of three or more": 176,
+        "a file name in NFD": 253,
+        "a file-scoped type": 471,
+        "a local member of form signature": 256,
+        "a local type": 689,
+        "a nested type": 867,
+        "a reference into another target": 286,
+        "a reference of form alias": 453,
+        "a reference of form body": 482,
+        "a reference of form conformance": 458,
+        "a reference of form extensionMember": 449,
+        "a reference of form inherit": 456,
+        "a reference of form signature": 466,
+        "a reference of form stored": 451,
+        "a struct nested in an extension group": 206,
+        "a target with several files": 818,
+        "a test target": 173,
+        "a twin declaration": 172,
+        "a type nested through an extension": 382,
+        "a type of kind actor": 566,
+        "a type of kind class": 797,
+        "a type of kind enum": 795,
+        "a type of kind protocol": 807,
+        "a type of kind struct": 915,
+        "an extension group": 524,
+        "several targets": 672,
+        "the dashed target": 329,
+        "two cycles of one size": 89,
+        "two local types sharing a name": 148
     ]
 
     /// The census of pairs.
     static let pairCensus: [String: Int] = [
-        "a kind changed": 320,
-        "a reference added": 320,
-        "a type added": 205,
-        "a type removed": 426
+        "a kind changed": 326,
+        "a reference added": 309,
+        "a type added": 196,
+        "a type removed": 399
     ]
 
     /// How many times `source`, a file of `target`, declares each group
@@ -192,6 +198,7 @@ struct SyntaxModuleGenTests {
             targetCount: 3,
             thirdIsTest: true,
             fileCounts: [1, 1, 1],
+            nfdFiles: false,
             slots: slots,
             references: [],
             locals: [],
@@ -267,6 +274,7 @@ struct SyntaxModuleGenTests {
             #expect(inner == Dictionary(drawn.map { ($0, 1) }) { lhs, _ in lhs }, "\(draft.testDescription)")
             #expect(localMembers == Self.expectedLocalMembers(draft), "\(draft.testDescription)")
             #expect(Self.testTargetHolds(draft, files: files), "\(draft.testDescription)")
+            #expect(Self.namesHold(draft, files: files), "\(draft.testDescription)")
         }
     }
 
@@ -274,6 +282,22 @@ struct SyntaxModuleGenTests {
     func testTargetNeedsAType() {
         #expect(Self.testTargetDraft(heldInThird: false).labels.contains(SyntaxModuleDraft.testTarget) == false)
         #expect(Self.testTargetDraft(heldInThird: true).labels.contains(SyntaxModuleDraft.testTarget))
+    }
+
+    @Test("an NFD file name, and two names whose NFC and raw-byte orders disagree, are labelled from the names")
+    func nfdNamesAreLabelled() {
+        let alone = Self.namedDraft(nfd: true, files: 1, twins: []).labels
+        #expect(alone.contains(SyntaxModuleDraft.nfdFileName))
+        #expect(alone.contains(SyntaxModuleDraft.nfcOrderDiffers) == false)
+        let beside = Self.namedDraft(nfd: true, files: 2, twins: []).labels
+        #expect(beside.contains(SyntaxModuleDraft.nfdFileName))
+        #expect(beside.contains(SyntaxModuleDraft.nfcOrderDiffers))
+        let plain = Self.namedDraft(nfd: false, files: 3, twins: []).labels
+        #expect(plain.contains(SyntaxModuleDraft.nfdFileName) == false)
+        #expect(plain.contains(SyntaxModuleDraft.nfcOrderDiffers) == false)
+        let names = Self.namedDraft(nfd: true, files: 2, twins: []).fileNames(of: 0).map { Array($0.utf8) }
+        #expect(names == [Array("Ze\u{301}ro.swift".utf8), Array("Zf.swift".utf8)])
+        #expect(names.first?.contains(0xCC) == true)
     }
 
     @Test("a twin goes in another file of its target when it has two or more, and takes another kind than its type")

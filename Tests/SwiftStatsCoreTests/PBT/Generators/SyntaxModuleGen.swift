@@ -9,11 +9,12 @@
 //  mostly, so a package of one target still keeps most references, and
 //  edges and cycles form inside a module (SwiftCodeMetrics' edges never
 //  cross one, Spec §9.4); the first few references may be answered by one
-//  back; a local type may take the host and name of the one before it,
-//  and mostly names a slot of its own target; the third target is a test
-//  target half the time. Pairs for `TypeDiffPBT` are a draft and a few
-//  edits of it (`SyntaxModulePair`): a slot held or dropped, a kind
-//  changed, a reference added.
+//  back; a local type may take the host and name of the one before it, and
+//  mostly names a slot of its own target; the third target is a test target
+//  half the time; a quarter of drafts name their files `Ze\u{301}ro.swift`
+//  (NFD), `Zf.swift` and `Zed.swift`. Pairs for `TypeDiffPBT` are a draft
+//  and a few edits of it (`SyntaxModulePair`): a slot held or dropped, a
+//  kind changed, a reference added.
 //
 
 import PropertyBased
@@ -29,6 +30,15 @@ enum SyntaxModuleGen {
     static let testTargetRate: Float = 0.5
     /// How many files a target has.
     static let fileCounts = 1...SyntaxModuleDraft.fileNames.count
+    /// How often the files are named from `SyntaxModuleDraft.nfdFileNames`,
+    /// so a target of two or more files holds `Ze\u{301}ro.swift` beside
+    /// `Zf.swift`, whose NFC order and raw-byte order disagree: in at least
+    /// 194 of the census' 1,000 drafts, D14's count for 100 runs with a
+    /// 1.5× margin (a target of several files comes in about five drafts
+    /// of six). The label counts names only: a file order shows in
+    /// SwiftCodeMetrics' output only when both files hold something it
+    /// orders, a narrower class that R2.4 must count and size itself.
+    static let nfdFileRate: Float = 0.25
     /// The pool's size: every target's slots.
     static let poolSize = SyntaxModuleDraft.targetNames.count * SyntaxModuleDraft.slotsPerTarget
     /// How often a slot is held.
@@ -176,10 +186,17 @@ enum SyntaxModuleGen {
     /// target (shrinking to a library).
     static let targets = zip(Gen<Int>.value(in: targetCounts), Gen.bool(testTargetRate))
 
+    /// A package's files: each target's count, and whether they are named
+    /// from `SyntaxModuleDraft.nfdFileNames` (shrinking to `fileNames`).
+    static let files = zip(
+        Gen<Int>.value(in: fileCounts).array(of: SyntaxModuleDraft.targetNames.count),
+        Gen.bool(nfdFileRate)
+    )
+
     /// A drafted package.
     static let drafted = zip(
         targets,
-        Gen<Int>.value(in: fileCounts).array(of: SyntaxModuleDraft.targetNames.count),
+        files,
         slot.array(of: poolSize),
         reference.array(of: referenceCount),
         local.array(of: localCount),
@@ -195,7 +212,8 @@ enum SyntaxModuleGen {
         return SyntaxModuleDraft(
             targetCount: targets.0,
             thirdIsTest: targets.1,
-            fileCounts: files,
+            fileCounts: files.0,
+            nfdFiles: files.1,
             slots: slots,
             references: references + answers,
             locals: locals,

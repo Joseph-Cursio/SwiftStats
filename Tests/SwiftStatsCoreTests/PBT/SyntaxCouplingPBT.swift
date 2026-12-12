@@ -27,22 +27,22 @@ struct SyntaxCouplingPBT {
     /// trimmed one, so no value depends on the SDK.
     static let table = SyntaxWalkHarness.fixtureTable
     /// The base runs of `ceIsTheEdgeCount`, the engine's 100: a measure
-    /// costs about 10 ms. Its rarest required class, a twin declaration,
-    /// comes in 187 of `SyntaxModuleGenTests`' 1,000 draws, so 100 runs
-    /// miss it with chance `(1 - 0.187)^100`, about 1 × 10⁻⁹ (design D14's
-    /// 10⁻⁶).
+    /// costs about 10 ms. Its rarest required class, a twin declaration
+    /// of another kind, comes in 172 of `SyntaxModuleGenTests`' 1,000
+    /// draws, so 100 runs miss it with chance `(1 - 0.172)^100`, about
+    /// 6 × 10⁻⁹ (design D14's 10⁻⁶; it asks for 74).
     static let edgeRuns = 100
     /// The base runs of `cyclesAreSCCs`, over the engine's 100: its rarest
     /// required class, two stored cycles of one size (the numbering's
-    /// tie-break), comes in 95 of the census' 1,000 drafts (by the drafts'
-    /// own cycles), so 200 runs miss it with chance `(1 - 0.095)^200`,
-    /// about 2 × 10⁻⁹ (D14 asks for 139); a cycle of three or more comes in
-    /// 156.
+    /// tie-break), comes in 89 of the census' 1,000 drafts (by the drafts'
+    /// own cycles), so 200 runs miss it with chance `(1 - 0.089)^200`,
+    /// about 8 × 10⁻⁹ (D14 asks for 149); a cycle of three or more comes in
+    /// 176.
     static let cycleRuns = 200
     /// The base runs of `walkIsOrderFree`, the engine's 100: each run
-    /// measures twice. Its rarest required class, a twin declaration,
-    /// comes in 187 of the census' 1,000 draws: `(1 - 0.187)^100`, about
-    /// 1 × 10⁻⁹.
+    /// measures twice. Its rarest required class, a twin declaration of
+    /// another kind, comes in 172 of the census' 1,000 draws:
+    /// `(1 - 0.172)^100`, about 6 × 10⁻⁹.
     static let orderRuns = 100
     /// The base runs of `triviaLeavesCouplingAlone`, the engine's 100, as
     /// P4.1's: each run measures a corpus file twice.

@@ -3,26 +3,27 @@
 //  SwiftStatsCoreTests
 //
 //  The decisions behind one small drafted package (M7b, design §9.4,
-//  `SyntaxModuleGen`): up to three targets (`Alpha`, `Beta` and the
-//  dashed `gamma-kit`, C99 `gamma_kit`, sometimes a test target that no
-//  other target's file names), each of one to three files, over a
-//  fixed pool of five type slots per target. A slot is a struct,
-//  class, enum, protocol or actor, top level or nested in an earlier slot
-//  of its target (textually, or through an extension of its parent, in
-//  its own file), top-level ones sometimes `private`. References run from
-//  one slot to another in one of seven forms (a stored property or case
-//  payload, a signature, a body, a typealias, an inheritance clause, a
-//  conformance through an extension, a member of an extension), local
-//  types sit in a function of a slot (or a free function) and name a slot,
-//  mostly of their own target, by a stored property or a method's
-//  parameter, some taking the host and name of the local before them,
-//  extension groups extend `Array` or `String` (some declaring a struct
-//  nested in the extended type), and each file may import `Foundation`,
-//  or `Darwin` under `#if canImport(Darwin)`; a top-level slot may be
-//  declared again under `#if TWIN`. Decisions that name a slot the
-//  package doesn't hold are dropped by the interpreter
-//  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft
-//  stays a valid package. The text never has to compile: SwiftStats and
+//  `SyntaxModuleGen`): up to three targets (`Alpha`, `Beta` and the dashed
+//  `gamma-kit`, C99 `gamma_kit`, sometimes a test target that no other
+//  target's file names), each of one to three files (sometimes
+//  `Ze\u{301}ro.swift`, spelled in NFD, then `Zf.swift`, so NFC order and
+//  raw-byte order disagree), over a fixed pool of five type slots per
+//  target. A slot is a struct, class, enum, protocol or actor, top level or
+//  nested in an earlier slot of its target (textually, or through an
+//  extension of its parent, in its own file), top-level ones sometimes
+//  `private`. References run from one slot to another in one of seven forms
+//  (a stored property or case payload, a signature, a body, a typealias, an
+//  inheritance clause, a conformance through an extension, a member of an
+//  extension), local types sit in a function of a slot (or a free function)
+//  and name a slot, mostly of their own target, by a stored property or a
+//  method's parameter, some taking the host and name of the local before
+//  them, extension groups extend `Array` or `String` (some declaring a
+//  struct nested in the extended type), and each file may import
+//  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
+//  slot may be declared again under `#if TWIN`. Decisions that name a slot
+//  the package doesn't hold are dropped by the interpreter
+//  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft stays
+//  a valid package. The text never has to compile: SwiftStats and
 //  SwiftCodeMetrics read syntax only.
 //
 
@@ -148,7 +149,8 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
 
     /// A second declaration of a top-level slot, under `#if TWIN`, in
     /// another file of its target when it has two or more, and of another
-    /// kind (`SyntaxModuleRendering.twinFile`, `twinKind`):
+    /// kind (`twinDeclaration`), except across `Ze\u{301}ro.swift` and
+    /// `Zf.swift` (`spansNFDPair`'s assumed bound):
     /// SwiftCodeMetrics merges the two as variants of one type whose kind
     /// is its first declaration's in walk order.
     struct Twin: Sendable {
@@ -171,6 +173,14 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     /// Each target's file names, in no sorted order, so the walk's own
     /// order shows.
     static let fileNames = ["Main.swift", "extra.swift", "Zed.swift"]
+    /// Each target's file names when `nfdFiles`: the first spelled in NFD,
+    /// `e` then U+0301, and the second its sibling, so their raw bytes
+    /// order them `Ze\u{301}ro`, `Zf` (`e` < `f`) and their NFC orders them
+    /// `Zf`, `Z\u{E9}ro` (`f` < `\u{E9}`); `Zed.swift` comes first either
+    /// way.
+    static let nfdFileNames = ["Ze\u{301}ro.swift", "Zf.swift", "Zed.swift"]
+    /// The places of `nfdFileNames`' two names whose orders disagree.
+    static let nfdPair: Set<Int> = [0, 1]
     /// The platform types an extension group extends.
     static let groupTypes = ["Array", "String"]
 
@@ -184,6 +194,9 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     let thirdIsTest: Bool
     /// Each target's file count.
     let fileCounts: [Int]
+    /// Whether every target's files are named from `nfdFileNames`, not
+    /// `fileNames`.
+    let nfdFiles: Bool
     /// Every slot, target by target.
     let slots: [Slot]
     /// The references.
@@ -214,6 +227,11 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         place / slotsPerTarget
     }
 
+    /// The names of the files of the target at `target`, in file order.
+    func fileNames(of target: Int) -> [String] {
+        Array((nfdFiles ? Self.nfdFileNames : Self.fileNames).prefix(fileCounts[target]))
+    }
+
     /// Whether the target at `target` is a test target.
     func isTest(_ target: Int) -> Bool {
         thirdIsTest && target == Self.dashedPlace
@@ -225,6 +243,7 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             targetCount: targetCount,
             thirdIsTest: thirdIsTest,
             fileCounts: fileCounts,
+            nfdFiles: nfdFiles,
             slots: replaced,
             references: references,
             locals: locals,
@@ -240,6 +259,7 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             targetCount: targetCount,
             thirdIsTest: thirdIsTest,
             fileCounts: fileCounts,
+            nfdFiles: nfdFiles,
             slots: slots,
             references: references + added,
             locals: locals,
