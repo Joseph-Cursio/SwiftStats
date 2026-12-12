@@ -92,7 +92,8 @@ extension SyntaxModuleDraft {
     /// nesting family, by `ReachabilityModel`, references into a `private`
     /// family left out: SwiftCodeMetrics resolves those only in their own
     /// file, so a draft's cycle through one may not be a stored cycle
-    /// (the properties fire their cycle classes from what was stored).
+    /// (the properties fire their cycle classes from what was stored, or
+    /// from the model's cycles, which a passing run's stored ones equal).
     var draftCycles: [Set<Int>] {
         let held = resolved
         let edges = keptReferences.compactMap { _, reference -> (Int, Int)? in

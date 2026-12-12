@@ -7,7 +7,8 @@
 //  judges the product): hand-built drafts whose every edge, with its
 //  kinds and its first credited reference's place, and every cycle, is
 //  worked out by hand from the draft's text and the sections the model's
-//  header names.
+//  header names. The census of the model's cycle classes is
+//  `SyntaxDraftCycleCensusTests`.
 //
 
 @testable import SwiftStatsCore
