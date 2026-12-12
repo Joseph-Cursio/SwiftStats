@@ -10,14 +10,16 @@
 //  `ModuleInput`, then `analyzePackage`), the path the checker's probe was
 //  built on (design §10.2). Its shared check is in `+WalkChecks`, its named
 //  examples in `+WalkExamples`, and the census of its cases in
-//  `SyntaxPathsCensusTests`.
+//  `SyntaxPathsCensusTests`. And the scan's reduced walk gives what one
+//  join and one build over the whole walk give (R2.5, `+Reduction`).
 //
 
 import PropertyBased
 @testable import SwiftStatsCore
 import Testing
 
-/// Properties of the syntax walk against SwiftCodeMetrics' one-call path.
+/// Properties of the syntax walk against SwiftCodeMetrics' one-call path,
+/// and of its reduction against the whole walk.
 @Suite("Syntax paths: properties", .tags(.pbt))
 struct SyntaxPathsPBT {
     /// A drafted package, and whether its `.swiftlint.yml` sets

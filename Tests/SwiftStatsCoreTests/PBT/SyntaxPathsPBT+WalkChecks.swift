@@ -270,6 +270,12 @@ extension SyntaxPathsPBT {
     /// Whether `walk`'s bytes are `oneCall`'s, recording an issue showing
     /// where they part when not.
     static func checkBytes(_ walk: Data, _ oneCall: Data, what: String) -> Bool {
+        checkBytes(walk, oneCall, what: what, oracle: "the one-call path's")
+    }
+
+    /// Whether `walk`'s bytes are `oneCall`'s, recording an issue showing
+    /// where they part from `oracle`'s when not.
+    static func checkBytes(_ walk: Data, _ oneCall: Data, what: String, oracle: String) -> Bool {
         guard walk != oneCall else {
             return true
         }
@@ -282,8 +288,8 @@ extension SyntaxPathsPBT {
                 ?? "(not UTF-8 here)"
         }
         Issue.record("""
-        \(what) differs from the one-call path's at byte \(common) of \(walkBytes.count) / \(oneCallBytes.count): \
-        walk …\(excerpt(walkBytes))…, one-call …\(excerpt(oneCallBytes))…
+        \(what) differs from \(oracle) at byte \(common) of \(walkBytes.count) / \(oneCallBytes.count): \
+        this …\(excerpt(walkBytes))…, \(oracle) …\(excerpt(oneCallBytes))…
         """)
         return false
     }
