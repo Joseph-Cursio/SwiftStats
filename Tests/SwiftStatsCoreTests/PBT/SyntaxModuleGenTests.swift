@@ -31,8 +31,10 @@ import Testing
 /// NFD name and an order disagreement are labelled from the names, a
 /// `Swift.Bool` spelling only where the plain name would reach the
 /// module's `Bool`, and a group in two files only when one target extends
-/// one type in two of its files; and a sibling group takes the target,
-/// type and another file of the group before it. The counts hold under this engine's generator code; a
+/// one type in two of its files; a sibling group takes the target,
+/// type and another file of the group before it; and every draft reports
+/// exactly the declarations and references its decisions place, each on a
+/// line that reads as its mark says (`+Lines`). The counts hold under this engine's generator code; a
 /// change to a rate or pool in `SyntaxModuleGen`, or to the interpreter,
 /// redraws them.
 @Suite("Drafted package generator")

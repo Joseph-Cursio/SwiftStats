@@ -14,7 +14,8 @@
 //  its bodies and typealiases go to file scope), and a `Shadow`'s use of
 //  the platform type, spelled `Swift.Bool`, as a member `plat` of its
 //  slot; then each file's text is assembled. Indentation is four spaces a
-//  level.
+//  level. Each placed text carries marks on its lines, so the rendering
+//  also reports where each declaration and reference went (`+Lines`).
 //
 
 /// The placed members and blocks of one draft, and its files' texts.
@@ -27,11 +28,14 @@ struct SyntaxModuleRendering {
     /// Its held slots.
     let held: [Int: SyntaxModuleDraft.Resolved]
     /// Each slot's members, by place, in placing order.
-    private(set) var members: [Int: [String]] = [:]
+    private(set) var members: [Int: [Piece]] = [:]
     /// Each slot's inheritance clause entries, by place.
     private(set) var inherited: [Int: [String]] = [:]
+    /// The marks on each slot's declaration line beside its own: its
+    /// inheritance clause's references, by place.
+    private(set) var clauseMarks: [Int: [Mark]] = [:]
     /// Each file's file-scope blocks, by target, then file.
-    private(set) var blocks: [Int: [Int: [String]]] = [:]
+    private(set) var blocks: [Int: [Int: [Piece]]] = [:]
     /// The other targets each target names, by target.
     private(set) var named: [Int: Set<Int>] = [:]
 
@@ -87,15 +91,17 @@ struct SyntaxModuleRendering {
             let member = "func group\(index)(_ value: \(target?.path ?? "Int")) {}"
             let inner = group.nested ? "\n\(Self.indent)struct Inner\(index) {}" : ""
             let block = "extension \(group.extendedType) {\n\(Self.indent)\(member)\(inner)\n}"
-            add(block, target: group.module, file: group.file % draft.fileCounts[group.module])
+            var marks: [Mark: Int] = [.group(index): 0, .groupMember(index): 1]
+            marks[.groupInner(index)] = group.nested ? Self.thirdLine : nil
+            add(Piece(block, marks: marks), target: group.module, file: group.file % draft.fileCounts[group.module])
         }
-        for twin in draft.twins {
+        for (index, twin) in draft.twins.enumerated() {
             guard let type = held[twin.place], type.parent == nil, type.fileScoped == false else {
                 continue
             }
             let declared = draft.twinDeclaration(twin, of: type)
             let block = "#if TWIN\n\(declared.kind.rawValue) \(type.name) {\n}\n#endif"
-            add(block, target: type.target, file: declared.file)
+            add(Piece(block, marks: [.twin(index): 1]), target: type.target, file: declared.file)
         }
         if let user = draft.shadowUser, let source = held[user] {
             placeShadowUse(from: source)
@@ -112,19 +118,16 @@ struct SyntaxModuleRendering {
         let pad = Self.indent
         switch draft.shadow.form {
         case .signature:
-            members[source.place, default: []].append("func plat(_ value: \(spelled))" + (isProtocol ? "" : " {}"))
+            let member = "func plat(_ value: \(spelled))" + (isProtocol ? "" : " {}")
+            members[source.place, default: []].append(Piece(member, marks: [.shadowUse: 0]))
 
         case .body:
             let body = "func plat() {\n\(pad)let local: \(spelled)? = nil\n\(pad)_ = local\n}"
-            if isProtocol {
-                let lines = Self.indented(body, levels: 1).joined(separator: "\n")
-                add("extension \(source.path) {\n\(lines)\n}", target: source.target, file: source.file)
-            } else {
-                members[source.place, default: []].append(body)
-            }
+            placeBody(body, mark: .shadowUse, in: source)
 
         case .alias, .conformance, .extensionMember, .inherit, .stored:
-            members[source.place, default: []].append(stored("plat", spelled, in: source.kind))
+            let member = stored("plat", spelled, in: source.kind)
+            members[source.place, default: []].append(Piece(member, marks: [.shadowUse: 0]))
         }
     }
 
@@ -136,8 +139,21 @@ struct SyntaxModuleRendering {
     }
 
     /// Adds `block` at file scope of `file` of `target`.
-    private mutating func add(_ block: String, target: Int, file: Int) {
+    private mutating func add(_ block: Piece, target: Int, file: Int) {
         blocks[target, default: [:]][file, default: []].append(block)
+    }
+
+    /// Places `body`, a method whose second line spells a type, marked
+    /// `mark` there: as a member of `source`, or, in a protocol, in an
+    /// extension of it in its file.
+    private mutating func placeBody(_ body: String, mark: Mark, in source: SyntaxModuleDraft.Resolved) {
+        guard source.kind == .protocolType else {
+            members[source.place, default: []].append(Piece(body, marks: [mark: 1]))
+            return
+        }
+        let lines = Self.indented(body, levels: 1).joined(separator: "\n")
+        let block = Piece("extension \(source.path) {\n\(lines)\n}", marks: [mark: Self.thirdLine, .head(mark): 0])
+        add(block, target: source.target, file: source.file)
     }
 
     /// Places the reference numbered `index`, of `form`, from `source` to
@@ -150,39 +166,41 @@ struct SyntaxModuleRendering {
     ) {
         let isProtocol = source.kind == .protocolType
         let pad = Self.indent
+        let mark = Mark.reference(index)
         switch form {
         case .stored:
-            members[source.place, default: []].append(stored("ref\(index)", path, in: source.kind))
+            let member = stored("ref\(index)", path, in: source.kind)
+            members[source.place, default: []].append(Piece(member, marks: [mark: 0]))
 
         case .signature:
-            members[source.place, default: []].append("func sig\(index)(_ value: \(path))" + (isProtocol ? "" : " {}"))
+            let member = "func sig\(index)(_ value: \(path))" + (isProtocol ? "" : " {}")
+            members[source.place, default: []].append(Piece(member, marks: [mark: 0]))
 
         case .body:
             let body = "func body\(index)() {\n\(pad)let local: \(path)? = nil\n\(pad)_ = local\n}"
-            if isProtocol {
-                let lines = Self.indented(body, levels: 1).joined(separator: "\n")
-                add("extension \(source.path) {\n\(lines)\n}", target: source.target, file: source.file)
-            } else {
-                members[source.place, default: []].append(body)
-            }
+            placeBody(body, mark: mark, in: source)
 
         case .alias:
-            let alias = "typealias Alias\(index) = \(path)"
+            let alias = Piece("typealias Alias\(index) = \(path)", marks: [mark: 0])
             if isProtocol {
                 add(alias, target: source.target, file: source.file)
             } else {
                 members[source.place, default: []].append(alias)
             }
-            members[source.place, default: []].append(stored("via\(index)", "Alias\(index)", in: source.kind))
+            let via = stored("via\(index)", "Alias\(index)", in: source.kind)
+            members[source.place, default: []].append(Piece(via, marks: [.aliased(index): 0]))
 
         case .inherit:
             inherited[source.place, default: []].append(path)
+            clauseMarks[source.place, default: []].append(mark)
 
         case .conformance:
-            add("extension \(source.path): \(path) {}", target: source.target, file: source.file)
+            let block = Piece("extension \(source.path): \(path) {}", marks: [mark: 0, .head(mark): 0])
+            add(block, target: source.target, file: source.file)
 
         case .extensionMember:
-            let block = "extension \(source.path) {\n\(pad)var ext\(index): \(path)? { nil }\n}"
+            let text = "extension \(source.path) {\n\(pad)var ext\(index): \(path)? { nil }\n}"
+            let block = Piece(text, marks: [mark: 1, .head(mark): 0])
             add(block, target: source.target, file: index % draft.fileCounts[source.target])
         }
     }
@@ -212,8 +230,9 @@ struct SyntaxModuleRendering {
         let pad = Self.indent
         let path = target?.path ?? "Int"
         let member = local.form == .signature ? "func sig(_ value: \(path)) {}" : "let ref: \(path)"
-        let function = "func local\(index)() {\n\(pad)struct Local\(local.name) {\n\(pad)\(pad)\(member)\n"
+        let text = "func local\(index)() {\n\(pad)struct Local\(local.name) {\n\(pad)\(pad)\(member)\n"
             + "\(pad)}\n}"
+        let function = Piece(text, marks: [.local(index): 1, .localMember(index): Self.thirdLine])
         target.map { name($0.target, from: module) }
         if let host = held[local.host], host.kind != .protocolType {
             members[host.place, default: []].append(function)
@@ -223,48 +242,63 @@ struct SyntaxModuleRendering {
     }
 
     /// The declaration of the slot at `place`, `levels` deep, with its
-    /// members and the nested slots declared inside it.
-    func declaration(_ place: Int, levels: Int) -> [String] {
+    /// members and the nested slots declared inside it, and their marks.
+    func declaration(_ place: Int, levels: Int) -> Assembled {
+        var assembled = Assembled()
         guard let type = held[place] else {
-            return []
+            return assembled
         }
         let pad = String(repeating: Self.indent, count: levels)
         let access = type.fileScoped ? "private " : ""
         let clause = inherited[place].map { ": " + $0.joined(separator: ", ") } ?? ""
-        var lines = ["\(pad)\(access)\(type.kind.rawValue) \(type.name)\(clause) {"]
+        let head = "\(pad)\(access)\(type.kind.rawValue) \(type.name)\(clause) {"
+        assembled.append(head, marked: [.slot(place)] + (clauseMarks[place] ?? []))
         for member in members[place] ?? [] {
-            lines += Self.indented(member, levels: levels + 1)
+            assembled.append(member, levels: levels + 1)
         }
         let children = held.values.filter { $0.parent == place && $0.inExtension == false }.map(\.place).sorted()
         for child in children {
-            lines += declaration(child, levels: levels + 1)
+            assembled.append(declaration(child, levels: levels + 1))
         }
-        lines.append(pad + "}")
-        return lines
+        assembled.append(pad + "}")
+        return assembled
     }
 
-    /// The text of file `file` of target `target`.
-    func text(target: Int, file: Int) -> String {
-        var lines = (named[target] ?? []).sorted().map { "import \(SyntaxModuleDraft.c99Names[$0])" }
+    /// The lines of file `file` of target `target`, and their marks.
+    func assembled(target: Int, file: Int) -> Assembled {
+        var assembled = Assembled()
+        for imported in (named[target] ?? []).sorted() {
+            assembled.append("import \(SyntaxModuleDraft.c99Names[imported])")
+        }
         switch draft.imports[target * SyntaxModuleDraft.fileNames.count + file] {
         case .conditional:
-            lines += ["#if canImport(Darwin)", "import Darwin", "#endif"]
+            ["#if canImport(Darwin)", "import Darwin", "#endif"].forEach { assembled.append($0) }
         case .foundation:
-            lines.append("import Foundation")
+            assembled.append("import Foundation")
         case .bare:
             break
         }
         let types = held.values.filter { $0.target == target && $0.file == file }.sorted { $0.place < $1.place }
         for type in types where type.parent == nil {
-            lines += [""] + declaration(type.place, levels: 0)
+            assembled.append("")
+            assembled.append(declaration(type.place, levels: 0))
         }
         for type in types where type.inExtension {
             let parent = type.parent.flatMap { held[$0]?.path } ?? ""
-            lines += ["", "extension \(parent) {"] + declaration(type.place, levels: 1) + ["}"]
+            assembled.append("")
+            assembled.append("extension \(parent) {", marked: [.head(.slot(type.place))])
+            assembled.append(declaration(type.place, levels: 1))
+            assembled.append("}")
         }
         for block in blocks[target]?[file] ?? [] {
-            lines += ["", block]
+            assembled.append("")
+            assembled.append(block, levels: 0)
         }
-        return lines.joined(separator: "\n") + "\n"
+        return assembled
+    }
+
+    /// The text of file `file` of target `target`.
+    func text(target: Int, file: Int) -> String {
+        assembled(target: target, file: file).lines.joined(separator: "\n") + "\n"
     }
 }
