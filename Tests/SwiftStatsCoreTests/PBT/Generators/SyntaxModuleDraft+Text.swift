@@ -5,13 +5,15 @@
 //  The drafted package as source text (M7b, design §9.4): which slots it
 //  holds (a target past `targetCount` holds none), each held slot's name,
 //  dotted path, parent, family root and file, the references between held
-//  slots, and each file's text: the targets it names imported by their
-//  C99 names, its extra import, its top-level declarations with their
-//  nested ones inside them, the nested ones declared in an extension of
-//  their parent, then the extensions, typealiases and free functions the
-//  references, local types and groups place at file scope. Members and
-//  extensions are numbered by their decision's place, so a reference keeps
-//  its name when another is added. Every name is unique in its target.
+//  slots, the local types as placed (a sibling takes the host and name of
+//  the local before it, and most name a slot of their placed target), and
+//  each file's text: the targets it names imported by their C99 names,
+//  its extra import, its top-level declarations with their nested ones
+//  inside them, the nested ones declared in an extension of their parent,
+//  then the extensions, typealiases and free functions the references,
+//  local types and groups place at file scope. Members and extensions
+//  are numbered by their decision's place, so a reference keeps its name
+//  when another is added. Every name is unique in its target.
 //
 
 @testable import SwiftStatsCore
@@ -82,6 +84,30 @@ extension SyntaxModuleDraft {
         }
     }
 
+    /// The local types as placed: a sibling after the first takes the
+    /// host and name of the placed local before it, keeping its own
+    /// target and form; a local whose target is in its own target names
+    /// the slot of its drawn offset in its placed target.
+    var placedLocals: [Local] {
+        let held = resolved
+        let width = Self.slotsPerTarget
+        var placed: [Local] = []
+        for local in locals {
+            let before = local.sibling ? placed.last : nil
+            let host = before?.host ?? local.host
+            let module = placedTarget(ofHost: host, held: held)
+            placed.append(Local(
+                host: host,
+                name: before?.name ?? local.name,
+                target: local.sameTarget ? module * width + local.target % width : local.target,
+                form: local.form,
+                sibling: local.sibling,
+                sameTarget: local.sameTarget
+            ))
+        }
+        return placed
+    }
+
     /// Each target's files, by target name: its file names and texts.
     var files: [String: [(name: String, source: String)]] {
         var rendering = SyntaxModuleRendering(self)
@@ -107,5 +133,19 @@ extension SyntaxModuleDraft {
                 sources: Array(Self.fileNames.prefix(fileCounts[target])).sorted()
             )
         }
+    }
+
+    /// The target whose file holds `local`'s function, given the held
+    /// slots: its host's when that is held and no protocol, else the
+    /// host's place's target when the package has it, else the first.
+    func placedTarget(of local: Local, held: [Int: Resolved]) -> Int {
+        placedTarget(ofHost: local.host, held: held)
+    }
+
+    /// The target whose file holds a local's function in a function of
+    /// the slot at `host`, as `placedTarget(of:held:)` says.
+    func placedTarget(ofHost host: Int, held: [Int: Resolved]) -> Int {
+        held[host].flatMap { $0.kind == .protocolType ? nil : $0.target }
+            ?? (Self.target(of: host) < targetCount ? Self.target(of: host) : 0)
     }
 }

@@ -3,13 +3,14 @@
 //  SwiftStatsCoreTests
 //
 //  Renders a `SyntaxModuleDraft` (M7b, design §9.4): each kept reference,
-//  local type, group and twin is placed as a member, an inheritance clause entry
-//  or a file-scope block (a group's struct, `Inner<number>`, nested in its
-//  extension beside its member), as `SyntaxModuleDraft.Form` says for the
-//  source's kind (an enum takes a stored reference as a case payload, a
-//  protocol takes requirements, and its bodies and typealiases go to file
-//  scope); then each file's text is assembled. Indentation is four spaces
-//  a level.
+//  placed local type (its member a stored property or a method's
+//  parameter), group and twin is placed as a member, an inheritance clause
+//  entry or a file-scope block (a group's struct, `Inner<number>`, nested
+//  in its extension beside its member), as `SyntaxModuleDraft.Form` says
+//  for the source's kind (an enum takes a stored reference as a case
+//  payload, a protocol takes requirements, and its bodies and typealiases
+//  go to file scope); then each file's text is assembled. Indentation is
+//  four spaces a level.
 //
 
 /// The placed members and blocks of one draft, and its files' texts.
@@ -71,7 +72,7 @@ struct SyntaxModuleRendering {
             name(target.target, from: source.target)
             place(reference.form, index: index, from: source, naming: target.path)
         }
-        for (index, local) in draft.locals.enumerated() {
+        for (index, local) in draft.placedLocals.enumerated() {
             placeLocal(local, index: index)
         }
         for (index, group) in draft.groups.enumerated() where group.module < draft.targetCount {
@@ -169,12 +170,16 @@ struct SyntaxModuleRendering {
     }
 
     /// Places the local type numbered `index`: in a function of its host,
-    /// or in a free function of its host's target's first file.
+    /// or in a free function of its host's target's first file. Its member
+    /// is a method taking its target when its form is `signature`, else a
+    /// stored property of it.
     private mutating func placeLocal(_ local: SyntaxModuleDraft.Local, index: Int) {
         let target = held[local.target]
         let pad = Self.indent
-        let function = "func local\(index)() {\n\(pad)struct Local\(local.name) {\n\(pad)\(pad)let ref: "
-            + "\(target?.path ?? "Int")\n\(pad)}\n}"
+        let path = target?.path ?? "Int"
+        let member = local.form == .signature ? "func sig(_ value: \(path)) {}" : "let ref: \(path)"
+        let function = "func local\(index)() {\n\(pad)struct Local\(local.name) {\n\(pad)\(pad)\(member)\n"
+            + "\(pad)}\n}"
         if let host = held[local.host], host.kind != .protocolType {
             target.map { name($0.target, from: host.target) }
             members[host.place, default: []].append(function)

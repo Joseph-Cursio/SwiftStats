@@ -9,9 +9,10 @@
 //  mostly, so a package of one target still keeps most references, and
 //  edges and cycles form inside a module (SwiftCodeMetrics' edges never
 //  cross one, Spec §9.4); the first few references may be answered by one
-//  back. Pairs for `TypeDiffPBT` are a draft and a few
-//  edits of it (`SyntaxModulePair`): a slot held or dropped, a kind
-//  changed, a reference added.
+//  back; a local type may take the host and name of the one before it,
+//  and mostly names a slot of its own target. Pairs for `TypeDiffPBT` are
+//  a draft and a few edits of it (`SyntaxModulePair`): a slot held or
+//  dropped, a kind changed, a reference added.
 //
 
 import PropertyBased
@@ -54,11 +55,26 @@ enum SyntaxModuleGen {
     static let localCount = 0...2
     /// A local type's name numbers: two, so two can share one.
     static let localNames = 0...1
+    /// How a local type's member names its target, each as often: the
+    /// stored property first, so a draw shrinks to it.
+    static let localForms: [SyntaxModuleDraft.Form] = [.stored, .signature]
+    /// How often a local type takes the host and name of the one before
+    /// it, so two local types sharing a name come in at least 125 of the
+    /// census' 1,000 drafts: D14's count for 160 runs with a 1.5× margin.
+    static let siblingLocalRate: Float = 0.3
+    /// How often a local type's member names a slot of its own placed
+    /// target, so a local member of form signature that gives an edge
+    /// comes in at least 140 of the census' 1,000 drafts: D14's count for
+    /// R2.2's 142 runs with a 1.5× margin (drawn over the whole pool,
+    /// about one in three names its own target, and 105 drafts had one).
+    static let localSameTargetRate: Float = 0.75
     /// How many group extensions are drawn.
     static let groupCount = 0...2
     /// How often a group extension declares a struct nested in the
-    /// extended type.
-    static let groupNestedRate: Float = 0.2
+    /// extended type: often enough that a draft has one in at least 125 of
+    /// the census' 1,000, D14's count for 160 runs with a 1.5× margin (0.2
+    /// gave about 127 on average, too near it).
+    static let groupNestedRate: Float = 0.3
     /// A file's extra imports, mostly none.
     static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .bare, .foundation, .conditional]
     /// Every target's file slots, each with its imports.
@@ -112,10 +128,20 @@ enum SyntaxModuleGen {
     static let local = zip(
         Gen<Int>.value(in: 0..<poolSize),
         Gen<Int>.value(in: localNames),
-        Gen<Int>.value(in: 0..<poolSize)
+        Gen<Int>.value(in: 0..<poolSize),
+        Pick.element(of: localForms),
+        Gen.bool(siblingLocalRate),
+        Gen.bool(localSameTargetRate)
     )
-    .map { host, name, target in
-        SyntaxModuleDraft.Local(host: host, name: name, target: target)
+    .map { host, name, target, form, sibling, sameTarget in
+        SyntaxModuleDraft.Local(
+            host: host,
+            name: name,
+            target: target,
+            form: form,
+            sibling: sibling,
+            sameTarget: sameTarget
+        )
     }
 
     /// A group extension's decisions.

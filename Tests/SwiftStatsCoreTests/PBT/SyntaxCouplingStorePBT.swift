@@ -27,7 +27,7 @@ struct SyntaxCouplingStorePBT {
 
     /// The base runs, the engine's 100: a round trip is total, so one
     /// failing input is enough, and every class is common (a cycle in at
-    /// least 385 of `SyntaxModuleGenTests`' 1,000 drafts, its pinned count
+    /// least 388 of `SyntaxModuleGenTests`' 1,000 drafts, its pinned count
     /// of "a 2-cycle"; rows in 12 of 13 draws).
     static let runs = 100
     /// What the tally counts when a draft's block holds a cycle.

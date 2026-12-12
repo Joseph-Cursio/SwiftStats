@@ -5,14 +5,15 @@
 //  The classes a drafted package falls in (M7b, design §9.4, census), read
 //  from the draft alone, so a thousand draws cost no scan: each kind held;
 //  a nested type, one nested through an extension, a file-scoped type, a
-//  local type, two local types sharing a name in one target, an extension
-//  group, a struct nested in one; each form among the kept references, and
-//  a reference into another target; a 2-cycle and a cycle of three or more
-//  among the kept references inside one target outside a nesting family (a
-//  family's own references are no edges, Spec §9.4), by
-//  `ReachabilityModel`; several targets, a target of several files, the
-//  dashed target, a conditional import, two cycles of one size (the
-//  numbering's tie-break), and a twin declaration.
+//  local type, two local types sharing a name in one target, a local
+//  type's method naming a type it gives an edge to, an extension group, a
+//  struct nested in one; each form among the kept references, and a reference into
+//  another target; a 2-cycle and a cycle of three or more among the kept
+//  references inside one target outside a nesting family (a family's own
+//  references are no edges, Spec §9.4), by `ReachabilityModel`; several
+//  targets, a target of several files, the dashed target, a conditional
+//  import, two cycles of one size (the numbering's tie-break), and a twin
+//  declaration.
 //
 
 extension SyntaxModuleDraft {
@@ -35,6 +36,9 @@ extension SyntaxModuleDraft {
     static let localType = "a local type"
     /// When two local types of one target share a name.
     static let sharedLocal = "two local types sharing a name"
+    /// When a local type's member is a method whose parameter names a
+    /// type it gives an edge to (`givesEdge(_:held:)`).
+    static let localSignature = "a local member of form signature"
     /// When an extension group is declared.
     static let groupType = "an extension group"
     /// When a group extension declares a struct nested in the extended
@@ -83,11 +87,9 @@ extension SyntaxModuleDraft {
         let kept = keptReferences.map(\.reference)
         found.formUnion(kept.map { Self.label($0.form) })
         let cycles = draftCycles
-        let localTargets = locals.map { local in
-            held[local.host].flatMap { $0.kind == .protocolType ? nil : $0.target }
-                ?? (Self.target(of: local.host) < targetCount ? Self.target(of: local.host) : 0)
-        }
-        let localNames = zip(localTargets, locals.map(\.name)).map { "\($0)-\($1)" }
+        let placed = placedLocals
+        let localTargets = placed.map { placedTarget(of: $0, held: held) }
+        let localNames = zip(localTargets, placed.map(\.name)).map { "\($0)-\($1)" }
         let checks: [(Bool, String)] = [
             (targetCount > 1, Self.severalTargets),
             (fileCounts.prefix(targetCount).contains { $0 > 1 }, Self.severalFiles),
@@ -98,6 +100,7 @@ extension SyntaxModuleDraft {
             (types.contains(where: \.fileScoped), Self.fileScopedType),
             (locals.isEmpty == false, Self.localType),
             (Set(localNames).count < localNames.count, Self.sharedLocal),
+            (placed.contains { $0.form == .signature && givesEdge($0, held: held) }, Self.localSignature),
             (groups.contains { $0.module < targetCount }, Self.groupType),
             (groups.contains { $0.module < targetCount && $0.nested }, Self.groupNested),
             (kept.contains { Self.target(of: $0.source) != Self.target(of: $0.target) }, Self.crossTarget),
@@ -130,5 +133,22 @@ extension SyntaxModuleDraft {
     /// Whether `type` may be declared again: top level, not `private`.
     static func isTwinnable(_ type: Resolved) -> Bool {
         type.parent == nil && type.fileScoped == false
+    }
+
+    /// Whether the placed `local`'s member gives an edge from it: its
+    /// target is held, in the local's placed target (SwiftCodeMetrics'
+    /// edges never cross a module), outside its host's nesting family
+    /// (a family's own references are no edges, Spec §9.4; M7b design
+    /// §6.3 rule 12), and, when in a `private` family, in the local's own
+    /// file (SwiftCodeMetrics resolves a `private` type only there).
+    func givesEdge(_ local: Local, held: [Int: Resolved]) -> Bool {
+        guard let target = held[local.target], target.target == placedTarget(of: local, held: held) else {
+            return false
+        }
+        let host = held[local.host].flatMap { $0.kind == .protocolType ? nil : $0 }
+        guard host?.root != target.root else {
+            return false
+        }
+        return held[target.root]?.fileScoped != true || target.file == (host?.file ?? 0)
     }
 }
