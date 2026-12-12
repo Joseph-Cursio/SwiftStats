@@ -26,24 +26,33 @@ struct SyntaxCouplingPBT {
     /// The platform table every measure takes: the Coupling fixture's
     /// trimmed one, so no value depends on the SDK.
     static let table = SyntaxWalkHarness.fixtureTable
-    /// The base runs of `ceIsTheEdgeCount`, the engine's 100: a measure
-    /// costs about 10 ms. Its rarest required class, a twin declaration
-    /// (always of another kind), comes in 180 of `SyntaxModuleGenTests`'
-    /// 1,000 draws, so 100 runs miss it with chance `(1 - 0.180)^100`,
-    /// about 2.4 × 10⁻⁹ (design D14's 10⁻⁶; it asks for 70).
-    static let edgeRuns = 100
+    /// The base runs of `ceIsTheEdgeCount`, over the engine's 100: a
+    /// measure costs about 10 ms. Its rarest required class, a twin
+    /// declaration (always of another kind), comes in 180 of
+    /// `SyntaxModuleGenTests`' 1,000 draws. Design D14's 10⁻⁶ asks for 70
+    /// runs; with M7b PBT round 2's 1.5× margin (design-v2 §2.3) it asks
+    /// ln(10⁻⁶)/ln(1 − 0.180/1.5) = 108.1, so 109 (100 until round 2's
+    /// PR 1). 109 runs miss it with chance `(1 - 0.180)^109`, about
+    /// 4.0 × 10⁻¹⁰.
+    static let edgeRuns = 109
     /// The base runs of `cyclesAreSCCs`, over the engine's 100: its rarest
     /// required class, two stored cycles of one size (the numbering's
-    /// tie-break), comes in 80 of the census' 1,000 drafts (by the drafts'
-    /// own cycles), so 200 runs miss it with chance `(1 - 0.080)^200`,
-    /// about 5.7 × 10⁻⁸ (D14 asks for 166); a cycle of three or more comes
-    /// in 156.
-    static let cycleRuns = 200
-    /// The base runs of `walkIsOrderFree`, the engine's 100: each run
+    /// tie-break), is fired from the stored cycles, which a passing run's
+    /// equal the model's (`storedEdgesAreTheDraftsReferences`), so it
+    /// comes in 98 of the census seed's 1,000 drafts, the model's count
+    /// (`SyntaxDraftCycleCensusTests.census`; the drafts' own label, 80,
+    /// misreads the cycles of a few). D14 asks for 134 runs; with the 1.5×
+    /// margin, ln(10⁻⁶)/ln(1 − 0.098/1.5) = 204.5, so 205 (200 until
+    /// round 2's PR 1). 205 runs miss it with chance `(1 - 0.098)^205`,
+    /// about 6.6 × 10⁻¹⁰; a cycle of three or more comes in 194, a 2-cycle
+    /// in 454.
+    static let cycleRuns = 205
+    /// The base runs of `walkIsOrderFree`, over the engine's 100: each run
     /// measures twice. Its rarest required class, a twin declaration
-    /// (always of another kind), comes in 180 of the census' 1,000 draws:
-    /// `(1 - 0.180)^100`, about 2.4 × 10⁻⁹.
-    static let orderRuns = 100
+    /// (always of another kind), comes in 180 of the census' 1,000 draws;
+    /// as `edgeRuns`, D14 with the 1.5× margin asks for 109 (100 until
+    /// round 2's PR 1): `(1 - 0.180)^109`, about 4.0 × 10⁻¹⁰.
+    static let orderRuns = 109
     /// The base runs of `triviaLeavesCouplingAlone`, the engine's 100, as
     /// P4.1's: each run measures a corpus file twice.
     static let triviaRuns = 100
