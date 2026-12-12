@@ -16,17 +16,25 @@
 //  draft's own decisions (`SyntaxModuleDraft`, `+Text`) and the targets its
 //  rendering has each target name (`SyntaxModuleRendering.named`). Written
 //  apart from the product's module mapper and name map, which its author
-//  did not read. Orders share only the repository's normaliser, through
-//  `+Types`' `nfcBytes` and `codePointPrecedes`.
+//  did not read, but for one case: the `implicit` import's fact, one
+//  `_Concurrency` fact per declaration as Spec §10.1 gives every import,
+//  was added with the generator's `implicit` import (for R2.3) by R2.3's
+//  implementer, who had read `ModuleCouplingMapper`. The `ceAll` exclusion
+//  it meets, `implicitModules` (§10.2's list), is the first author's; the
+//  case's self-test is `SyntaxDraftModuleModelTests.implicitDraftModules`.
+//  Orders share only the repository's normaliser, through `+Types`'
+//  `nfcBytes` and `codePointPrecedes`.
 //
 //  - Every file of a target imports, by C99 name, each other target its
 //    rendering names (one declaration a file, outside any `#if`), then its
-//    drawn extra import: `Foundation`, or `Darwin` under
+//    drawn extra import: `_Concurrency`, `Foundation`, or `Darwin` under
 //    `#if canImport(Darwin)`, whose condition text is `canImport(Darwin)`
 //    (Spec §10.1 keeps `IfConfigClauseSyntax.condition`, the expression
-//    after `#if`). No draft text writes `@_exported`, a self-import or an
-//    implicit module, and a `Swift.<Name>` spelling is no import (§10.1
-//    reads `ImportDeclSyntax` only).
+//    after `#if`). `_Concurrency` is an implicit module, a pair like any
+//    other but left out of `ceAll` (§10.2). No draft text writes
+//    `@_exported`, a self-import, `Swift` or `_StringProcessing`, and a
+//    `Swift.<Name>` spelling is no import (§10.1 reads `ImportDeclSyntax`
+//    only).
 //  - A pair is (from, to): from is the importing target's name; to is the
 //    imported target's name when the name is a C99 name of one of the
 //    package's targets, else the module as imported (design §1.2). Its
@@ -265,6 +273,8 @@ extension SyntaxDraftModel {
                     facts.append(ImportFact(target: target, module: "Darwin", file: file, condition: darwinCondition))
                 case .foundation:
                     facts.append(ImportFact(target: target, module: "Foundation", file: file, condition: nil))
+                case .implicit:
+                    facts.append(ImportFact(target: target, module: "_Concurrency", file: file, condition: nil))
                 case .bare:
                     break
                 }

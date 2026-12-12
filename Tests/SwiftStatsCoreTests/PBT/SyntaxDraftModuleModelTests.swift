@@ -19,7 +19,7 @@ import Testing
 @Suite("Syntax draft module model")
 struct SyntaxDraftModuleModelTests {
     /// A target's hand-worked values.
-    private struct Expected {
+    struct Expected {
         /// `ceAll`.
         let ceAll: Int
         /// `cePackage`, and `ceWithReexports`.
@@ -37,7 +37,7 @@ struct SyntaxDraftModuleModelTests {
     /// `0.5`'s bit pattern.
     private static let half: UInt64 = 0x3FE0_0000_0000_0000
     /// `1.0`'s bit pattern.
-    private static let one: UInt64 = 0x3FF0_0000_0000_0000
+    static let one: UInt64 = 0x3FF0_0000_0000_0000
     /// The bit pattern of the double nearest 1/3.
     private static let third: UInt64 = 0x3FD5_5555_5555_5555
     /// The bit pattern of the double nearest 2/3.
@@ -161,6 +161,21 @@ struct SyntaxDraftModuleModelTests {
         )
     }
 
+    /// Three production targets, one file each but Alpha's two: Alpha
+    /// imports `_Concurrency` in `Main.swift` and `Foundation` in
+    /// `extra.swift`, and Beta → Alpha (a signature). `_Concurrency` is a
+    /// pair of Alpha's but no `ceAll` (Spec §10.2 leaves it out), so
+    /// Alpha's `ceAll` is 1, `Foundation`'s.
+    static func implicit() -> SyntaxModuleDraft {
+        let first = [slot(.structType, file: 0, offset: 0)] + Array(repeating: absent, count: 4)
+        return draft(
+            fileCounts: [2, 1, 1],
+            slots: first + first + Array(repeating: absent, count: 5),
+            references: [refer(5, 0, .signature)],
+            imports: [0: .implicit, 1: .foundation]
+        )
+    }
+
     /// A pair of `facts` import declarations in `files` files, the
     /// `conditional` of them under `#if canImport(Darwin)`, whose condition
     /// text is the expression after `#if` (Spec §10.1, `Spec.md:1747`:
@@ -186,7 +201,7 @@ struct SyntaxDraftModuleModelTests {
 
     /// A target's hand-worked values: `counts` are `ceAll`, `cePackage`,
     /// `caDirect` and `caTests`.
-    private static func values(_ counts: [Int], bits: UInt64?, pairs: Int) -> Expected {
+    static func values(_ counts: [Int], bits: UInt64?, pairs: Int) -> Expected {
         Expected(
             ceAll: counts[0], cePackage: counts[1], caDirect: counts[2], caTests: counts[3], bits: bits, pairs: pairs
         )
@@ -194,7 +209,7 @@ struct SyntaxDraftModuleModelTests {
 
     /// Checks `model`'s values against `rows`, one per target in order,
     /// and that each re-export count equals its direct one.
-    private static func expectValues(_ model: SyntaxDraftModel.ModuleModel, _ rows: [Expected]) {
+    static func expectValues(_ model: SyntaxDraftModel.ModuleModel, _ rows: [Expected]) {
         #expect(model.modules.map(\.module) == SyntaxModuleDraft.targetNames)
         for (values, row) in zip(model.modules, rows) {
             #expect(values.ceAll == row.ceAll, "\(values)")
@@ -286,11 +301,11 @@ struct SyntaxDraftModuleModelTests {
     }
 
     /// The model's pairs are the import declarations of the rendered text:
-    /// the three hand-built drafts, and a thousand drawn ones from the
+    /// the four hand-built drafts, and a thousand drawn ones from the
     /// census's seed, read line by line (`SyntaxDraftImportText`).
     @Test
     func pairsReadTheText() throws {
-        for draft in [Self.imported(), Self.thirds(), Self.lone()] {
+        for draft in [Self.imported(), Self.thirds(), Self.lone(), Self.implicit()] {
             #expect(SyntaxDraftModel.modules(of: draft).pairs == SyntaxDraftImportText.pairs(of: draft))
         }
         var random = SyntaxModuleGenTests.seeded

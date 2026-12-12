@@ -21,11 +21,11 @@
 //  `Double`, a type the fixture platform table leaves out (some declaring a
 //  struct nested in the extended type, some extending the type of the group
 //  before them in another file of its target), and each file may import
-//  `Foundation`, or `Darwin` under `#if canImport(Darwin)`; a top-level
-//  slot may be declared again under `#if TWIN`; and a slot may be named
-//  like a platform type, `Bool`, while another slot of its target names the
-//  platform type, spelled `Swift.Bool`. Decisions that name a slot the
-//  package doesn't hold are dropped by the interpreter
+//  `_Concurrency`, `Foundation`, or `Darwin` under `#if canImport(Darwin)`;
+//  a top-level slot may be declared again under `#if TWIN`; and a slot may
+//  be named like a platform type, `Bool`, while another slot of its target
+//  names the platform type, spelled `Swift.Bool`. Decisions that name a
+//  slot the package doesn't hold are dropped by the interpreter
 //  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft stays
 //  a valid package. The text never has to compile: SwiftStats and
 //  SwiftCodeMetrics read syntax only.
@@ -76,6 +76,9 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         case conditional
         /// `Foundation`.
         case foundation
+        /// `_Concurrency`, a module Spec §10.2 leaves out of `ceAll` (as it
+        /// does `Swift` and `_StringProcessing`).
+        case implicit
         /// Nothing more.
         case bare
     }

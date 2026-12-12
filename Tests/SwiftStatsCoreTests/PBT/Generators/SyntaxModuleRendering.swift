@@ -275,6 +275,8 @@ struct SyntaxModuleRendering {
             ["#if canImport(Darwin)", "import Darwin", "#endif"].forEach { assembled.append($0) }
         case .foundation:
             assembled.append("import Foundation")
+        case .implicit:
+            assembled.append("import _Concurrency")
         case .bare:
             break
         }

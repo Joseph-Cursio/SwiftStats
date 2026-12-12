@@ -80,6 +80,7 @@ struct SyntaxModuleGenTests {
         "a type of kind protocol": 786,
         "a type of kind struct": 887,
         "an extension group": 526,
+        "an import of an implicit module": 634,
         "several targets": 653,
         "the dashed target": 318,
         "two cycles of one size": 80,

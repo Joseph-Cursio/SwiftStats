@@ -10,16 +10,17 @@
 //  edges and cycles form inside a module (SwiftCodeMetrics' edges never
 //  cross one, Spec §9.4); the first few references may be answered by one
 //  back; a local type mostly takes the host, name and named slot of the one
-//  before it, and mostly names a slot of its own target; the third target
-//  is a test target half the time; a quarter of drafts name their files
-//  `Ze\u{301}ro.swift` (NFD), `Zf.swift` and `Zed.swift`; three in five
-//  draw a `Shadow`, a slot to name `Bool` and another slot of its target to
-//  spell `Swift.Bool`, and about two in five hold the slot so named; three
-//  in ten group extensions extend an external type, `Double`, and six in
-//  ten after the first take the target and extended type of the one before
-//  them and another of that target's files. Pairs for `TypeDiffPBT` are a
-//  draft and a few edits of it (`SyntaxModulePair`): a slot held or
-//  dropped, a kind changed, a reference added.
+//  before it, and mostly names a slot of its own target; a quarter of a
+//  target's files import `_Concurrency`; the third target is a test target
+//  half the time; a quarter of drafts name their files `Ze\u{301}ro.swift`
+//  (NFD), `Zf.swift` and `Zed.swift`; three in five draw a `Shadow`, a slot
+//  to name `Bool` and another slot of its target to spell `Swift.Bool`, and
+//  about two in five hold the slot so named; three in ten group extensions
+//  extend an external type, `Double`, and six in ten after the first take
+//  the target and extended type of the one before them and another of that
+//  target's files. Pairs for `TypeDiffPBT` are a draft and a few edits of
+//  it (`SyntaxModulePair`): a slot held or dropped, a kind changed, a
+//  reference added.
 //
 
 import PropertyBased
@@ -127,8 +128,12 @@ enum SyntaxModuleGen {
     /// up to two groups and no siblings, two groups so met in about 9
     /// drafts of 1,000.
     static let groupSiblingRate: Float = 0.6
-    /// A file's extra imports, mostly none.
-    static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .bare, .foundation, .conditional]
+    /// A file's extra imports, each a quarter of the time: none,
+    /// `_Concurrency` (an implicit module, so a target's `ceAll` leaving
+    /// it out is checked: in 634 of the census' 1,000 drafts), `Foundation`
+    /// or a conditional `Darwin`. It took the place of a second `.bare`,
+    /// so every draw, and every other import, is as before.
+    static let importChoices: [SyntaxModuleDraft.Imports] = [.bare, .implicit, .foundation, .conditional]
     /// Every target's file slots, each with its imports.
     static let fileSlots = SyntaxModuleDraft.targetNames.count * SyntaxModuleDraft.fileNames.count
     /// How many second declarations are drawn.

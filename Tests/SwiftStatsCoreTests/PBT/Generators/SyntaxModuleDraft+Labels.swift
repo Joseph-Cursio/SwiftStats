@@ -15,9 +15,10 @@
 //  targets, a target of several files, the dashed target, a test target
 //  holding a type, a file named in NFD, two files of a target whose NFC
 //  order and raw-byte order disagree (both read from the files' names), a
-//  conditional import, two cycles of one size (the numbering's tie-break),
-//  a twin declaration (always of another kind than its type's), and a
-//  platform name spelled `Swift.<Name>` where the module declares `<Name>`.
+//  conditional import, an import of an implicit module, two cycles of one
+//  size (the numbering's tie-break), a twin declaration (always of another
+//  kind than its type's), and a platform name spelled `Swift.<Name>` where
+//  the module declares `<Name>`.
 //
 
 import Foundation
@@ -40,6 +41,8 @@ extension SyntaxModuleDraft {
     static let nfcOrderDiffers = "NFC order differs from raw-byte order"
     /// When a file imports under `#if`.
     static let conditionalImport = "a conditional import"
+    /// When a file imports `_Concurrency`, which `ceAll` leaves out.
+    static let implicitImport = "an import of an implicit module"
     /// When a type is nested.
     static let nestedType = "a nested type"
     /// When a type is nested through an extension of its parent.
@@ -127,6 +130,7 @@ extension SyntaxModuleDraft {
             (names.joined().contains { Array($0.utf8) != Self.nfcBytes($0) }, Self.nfdFileName),
             (names.contains(where: Self.holdsOrderDisagreement), Self.nfcOrderDiffers),
             (usedImports.contains(.conditional), Self.conditionalImport),
+            (usedImports.contains(.implicit), Self.implicitImport),
             (types.contains { $0.parent != nil }, Self.nestedType),
             (types.contains(where: \.inExtension), Self.extensionNested),
             (types.contains(where: \.fileScoped), Self.fileScopedType),
