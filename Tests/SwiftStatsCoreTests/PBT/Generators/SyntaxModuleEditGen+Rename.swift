@@ -37,21 +37,20 @@ extension SyntaxModuleEditGen {
         let target: Pick
         /// The "simple name under two parents" sub-branch: whether, which
         /// pair, and which name of `sharedNames`.
-        let shared: Pick
+        var shared: Pick
         /// The "name re-spelled in NFD" sub-branch: whether, which held
         /// slot, and which name of `nfdNames`.
         let nfd: Pick
+        /// The reordering step (`steerReorder`): whether, which member and
+        /// name among those that swap two cycles of one size.
+        var reorder: Pick = .unfired
 
         /// The draw with the "simple name under two parents" sub-branch
         /// fired, its picks kept.
         var firingShared: Self {
-            Self(
-                renamed: renamed,
-                candidates: candidates,
-                target: target,
-                shared: Pick(fires: true, pick: shared.pick, name: shared.name),
-                nfd: nfd
-            )
+            var fired = self
+            fired.shared = Pick(fires: true, pick: shared.pick, name: shared.name)
+            return fired
         }
     }
 
@@ -160,10 +159,10 @@ extension SyntaxModuleEditGen {
     /// the block shows" in 30 and "a shared name on an extended type" in
     /// 79: no weight reaches 194 for either on drafts as drawn, so a
     /// draft is sometimes chosen for a pair, which fires this sub-branch
-    /// (`renameDrafts`): 430, 259 and 321 of the census' renames.
+    /// (`renameDrafts`): 444, 263 and 331 of the census' renames.
     static let sharedRate: Float = 0.85
     /// How often the "name re-spelled in NFD" sub-branch fires:
-    /// design-v2's 0.25, giving the label in 272 of the census' 1,000
+    /// design-v2's 0.25, giving the label in 246 of the census' 1,000
     /// renames, over R2.6's 194.
     static let nfdRate: Float = 0.25
     /// The range a `Pick`'s pick is drawn from: more than any eligible
@@ -203,10 +202,13 @@ extension SyntaxModuleEditGen {
         Gen<Int>.value(in: 0..<slotNames.count).array(of: SyntaxModuleGen.poolSize),
         targetPick,
         sharedPick,
-        nfdPick
+        nfdPick,
+        reorderPick
     )
-    .map { renamed, candidates, target, shared, nfd in
-        RenameDraw(renamed: renamed, candidates: candidates, target: target, shared: shared, nfd: nfd)
+    .map { renamed, candidates, target, shared, nfd, reorder in
+        RenameDraw(
+            renamed: renamed, candidates: candidates, target: target, shared: shared, nfd: nfd, reorder: reorder
+        )
     }
 
     /// A drafted package, sometimes chosen for a class R2.6 needs
@@ -251,6 +253,7 @@ extension SyntaxModuleEditGen {
             labels: labels
         )
         giveSubBranches(draw, draft: draft, held: held, to: &renaming)
+        let fixed = Set(renaming.slots.keys)
         for place in held.keys.sorted() where renaming.slots[place] == nil && draw.renamed[place] {
             if renamable(place, held: held) == false {
                 renaming.labels.insert(slotRefused + platformNamed)
@@ -260,6 +263,8 @@ extension SyntaxModuleEditGen {
             let name = slotNames[draw.candidates[place] % slotNames.count]
             renaming.give(name, to: [place], spelledBefore: nil, label: label, refused: slotRefused)
         }
+        let tables = SyntaxModuleNames(targets: targets, c99Names: c99Names, slots: [:])
+        steerReorder(draw.reorder, draft: draft, tables: tables, fixed: fixed, renaming: &renaming)
         let before = SyntaxModuleNames(targets: standard.targets, c99Names: standard.c99Names, slots: renaming.before)
         let names = SyntaxModuleNames(targets: targets, c99Names: c99Names, slots: renaming.slots)
         let found = renaming.labels.union(renameLabels(draft, before: before, after: names))

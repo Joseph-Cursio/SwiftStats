@@ -7,7 +7,8 @@
 //  `SyntaxModuleGen.drafted` draws it, or one chosen for a class R2.6's
 //  planted defects need and the drafts hold too rarely, each the first of
 //  several drafted ones that holds it. Aimed at two cycles of one size
-//  (where a rename can swap two cycles' numbers), the first holding two;
+//  (where a rename can swap two cycles' numbers), the first holding two
+//  with members in one target, else the first holding two;
 //  aimed at a shared pair (where a join of extension facts by last path
 //  component shows), the first holding two nested types of one target
 //  under different parents, with an extension member added to each of the
@@ -83,7 +84,7 @@ extension SyntaxModuleEditGen {
         case .asDrawn:
             return AimedDraft(draft: first, aim: .asDrawn, labels: [])
         case .sameSizeCycles:
-            let holding = drafts.first { draft in
+            let holding = drafts.first(where: holdsCyclesSharingATarget) ?? drafts.first { draft in
                 let sizes = draft.edgeCycles.map(\.count)
                 return Set(sizes).count < sizes.count
             }
@@ -100,6 +101,23 @@ extension SyntaxModuleEditGen {
                 }
             }
             return AimedDraft(draft: first, aim: aim, labels: [aimMissed])
+        }
+    }
+
+    /// Whether `draft` holds two cycles of one size with members in one
+    /// target, which the reordering step (`steerReorder`) can swap with an
+    /// early name in that target: cycles in different targets keep their
+    /// targets' order whatever their types are named.
+    static func holdsCyclesSharingATarget(_ draft: SyntaxModuleDraft) -> Bool {
+        let held = draft.resolved
+        let cycles = draft.edgeCycles.map { cycle in
+            (size: cycle.count, targets: Set(cycle.compactMap { held[$0]?.target }))
+        }
+        return cycles.indices.contains { one in
+            cycles.indices.dropFirst(one + 1).contains { other in
+                cycles[one].size == cycles[other].size
+                    && cycles[one].targets.isDisjoint(with: cycles[other].targets) == false
+            }
         }
     }
 
