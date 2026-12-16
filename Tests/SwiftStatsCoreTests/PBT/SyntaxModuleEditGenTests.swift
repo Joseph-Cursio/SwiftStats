@@ -120,13 +120,17 @@ struct SyntaxModuleEditGenTests {
         "a move with an in-file conformance": 72
     ]
 
-    /// The census of unrelated additions. R2.8 (100 runs) needs "a fresh
-    /// target", "a fresh file" and "a fresh cycle" in at least 194 each,
-    /// D14's count for 100 runs with design-v2's 1.5× margin, and so does
-    /// its planted reading of cycle members by number, which only "a fresh
-    /// cycle renumbers an old one" can show: 203, with three fresh types
-    /// drawn three times in five and a cycle at 0.7
-    /// (`SyntaxModuleEditGen.freshCycleRate`).
+    /// The census of unrelated additions. R2.8 needs "a fresh target", "a
+    /// fresh file" and "a fresh cycle" in at least 194 each, D14's count
+    /// for 100 runs with design-v2's 1.5× margin, and so does its planted
+    /// reading of cycle members by the number they had before, which only
+    /// "a fresh cycle renumbers an old one" can show: 203, with three fresh
+    /// types drawn three times in five and a cycle at 0.7
+    /// (`SyntaxModuleEditGen.freshCycleRate`). Reading them by number from
+    /// the list before it is ordered shows on fewer (175 of these 1,000,
+    /// and 168 for the lowest of three seeds, planted in scratch), so
+    /// R2.8's runs rise to D14's count for 168
+    /// (`SyntaxMetamorphicPBT.additionRuns`).
     static let freshCensus: [String: Int] = [
         "a fresh cycle": 573,
         "a fresh cycle renumbers an old one": 203,

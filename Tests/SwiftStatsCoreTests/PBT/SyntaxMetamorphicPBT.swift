@@ -13,6 +13,10 @@
 //  `movingADeclarationKeepsTheBlock` (`+Move`): a move of a declaration to
 //  another file of its target keeps the block; its named examples are in
 //  `+MoveExamples` and its in-tree planted defects in `+MoveDefects`.
+//  R2.8, `unrelatedAdditionsChangeNothingOld` (`+Additions`): fresh types
+//  naming only each other change nothing that was there; its named
+//  examples are in `+AdditionExamples` and its in-tree planted defects in
+//  `+AdditionDefects`.
 //
 
 import PropertyBased
@@ -66,6 +70,28 @@ struct SyntaxMetamorphicPBT {
     /// count with design-v2's 1.5× margin for 183 is 107. Its rarest
     /// required class, 248 of 1,000, needs 77.
     static let moveRuns = 107
+
+    /// The classes `unrelatedAdditionsChangeNothingOld` must reach: the
+    /// card's three, a fresh target (the only class where `cePackage`
+    /// counting every package target changes an old value), a fresh file
+    /// and a fresh cycle; and a fresh cycle that renumbers an old one (the
+    /// only class where reading a cycle's members by the number it had
+    /// before changes anything). The census (`SyntaxModuleEditGenTests`)
+    /// gives them 317, 683, 573 and 203 of 1,000.
+    static let additionAntecedents = [
+        SyntaxModuleEditGen.freshTarget,
+        SyntaxModuleEditGen.freshFile,
+        SyntaxModuleEditGen.freshCycle,
+        SyntaxModuleEditGen.freshRenumbers
+    ]
+
+    /// The base runs of `unrelatedAdditionsChangeNothingOld`, the R2.8
+    /// card's 100 raised: its planted reading of cycle members by number
+    /// from the list before it is ordered fails the law on as few as 168
+    /// of 1,000 additions (175, 168 and 193 for three seeds, planted in
+    /// scratch), and D14's count with design-v2's 1.5× margin for 168 is
+    /// 117. Its rarest required class, 203 of 1,000, needs 96.
+    static let additionRuns = 117
 
     /// The measure of `draft` rendered with `names`, as a scan measures
     /// it; nil when the package couldn't be written.
