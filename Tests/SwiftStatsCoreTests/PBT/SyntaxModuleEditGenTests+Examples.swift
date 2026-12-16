@@ -12,7 +12,8 @@
 //  in NFD" sub-branch spells a name in NFC before and in NFD after, and
 //  the pool's NFC spelling of it is refused; a rename reorders two cycles
 //  of one size, or doesn't, as its new names say, compared by their
-//  scalars.
+//  scalars; and a rename's cycle classes read the edge model, so a cycle
+//  through a `private` type from its own file counts.
 //
 
 @testable import SwiftStatsCore
@@ -216,7 +217,34 @@ extension SyntaxModuleEditGenTests {
         #expect(edit.names.slots.mapValues { Array($0.unicodeScalars) } == [
             0: Array("Ze\u{301}ro".unicodeScalars), 1: Array("Zf".unicodeScalars)
         ])
-        #expect(Set(draft.draftCycles) == [[0, 2], [1, 3]])
+        #expect(Set(draft.edgeCycles) == [[0, 2], [1, 3]])
         #expect(edit.labels.contains(SyntaxModuleEditGen.cyclesReordered))
+    }
+
+    /// Slots 0 (`private`) and 1 in the first file name each other, and
+    /// slot 2 in the second names 0, which its file can't see, and is
+    /// named by it: SwiftCodeMetrics stores the cycle {0, 1} alone, which
+    /// `draftCycles`, leaving out every reference into a `private` family,
+    /// misses.
+    @Test("a rename's cycle classes read the edge model: a cycle through a private type from its file counts")
+    func renameCycleClassesReadTheEdgeModel() {
+        let draft = Self.movable(
+            files: 2,
+            slots: [
+                0: Self.top(file: 0, fileScoped: true), 1: Self.top(file: 0, fileScoped: false),
+                2: Self.top(file: 1, fileScoped: false)
+            ],
+            references: [
+                Self.ref(1, 0, .stored), Self.ref(0, 1, .stored), Self.ref(2, 0, .stored), Self.ref(0, 2, .stored)
+            ]
+        )
+
+        let inCycle = SyntaxModuleEditGen.rename(draft, Self.draw(pool: [1: "Wing"], shared: .unfired, nfd: .unfired))
+        let outside = SyntaxModuleEditGen.rename(draft, Self.draw(pool: [2: "Wing"], shared: .unfired, nfd: .unfired))
+
+        #expect(draft.draftCycles.isEmpty)
+        #expect(draft.edgeCycles == [[0, 1]])
+        #expect(inCycle.labels == [SyntaxModuleEditGen.cycleRenamed, SyntaxModuleEditGen.slotRenamed].sorted())
+        #expect(outside.labels == [SyntaxModuleEditGen.slotRenamed])
     }
 }

@@ -10,12 +10,13 @@
 //  type with an extension, nothing renamed, and the cycle classes R2.6's
 //  cycle law needs. Identities compare as Swift's `String` does, by
 //  canonical equivalence, so a name re-spelled in NFD keeps its type's
-//  identity (M7b design §3.6). Cycles are the draft's
-//  (`SyntaxModuleDraft.draftCycles`), numbered largest first, then by
-//  their first member, each member's identity compared as its target's
-//  name, then its path, in code point order (M7b design §2.4's numbering),
-//  under the old names and under the new: a rename reorders two cycles of
-//  one size when the two orders differ.
+//  identity (M7b design §3.6). Cycles are those of the draft's edges
+//  (`SyntaxModuleDraft.edgeCycles`, the stored ones; `draftCycles` misses
+//  one through a `private` family in its own file), numbered largest
+//  first, then by their first member, each member's identity compared as
+//  its target's name, then its path, in code point order (M7b design
+//  §2.4's numbering), under the old names and under the new: a rename
+//  reorders two cycles of one size when the two orders differ.
 //
 
 extension SyntaxModuleEditGen {
@@ -80,7 +81,7 @@ extension SyntaxModuleEditGen {
         }
         let oldIdentity = { identity(old, before.targets, $0) }
         let newIdentity = { identity(new, after.targets, $0) }
-        let cycles = draft.draftCycles
+        let cycles = draft.edgeCycles
         let sizes = cycles.map(\.count)
         let renamed = { (place: Int) in oldIdentity(place) != newIdentity(place) }
         let throughParent = old.contains { place, type in after.slots[place] == nil && new[place]?.path != type.path }

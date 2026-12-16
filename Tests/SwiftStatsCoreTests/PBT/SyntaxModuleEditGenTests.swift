@@ -37,13 +37,17 @@ struct SyntaxModuleEditGenTests {
     /// parents" and "a name re-spelled in NFD", in at least 194 each, D14's
     /// count for 100 runs with design-v2's 1.5× margin. Its planted join of
     /// extension facts by last path component needs "a shared name on an
-    /// extended type", which the drafts cap below that (79: 256 runs).
+    /// extended type", which the drafts cap below that (79: 256 runs). The
+    /// cycle classes read the cycles SwiftCodeMetrics stores
+    /// (`SyntaxModuleDraft.edgeCycles`): "two cycles of one size reordered
+    /// by the rename", the class of R2.6's example
+    /// `renameSwapsEqualCycleNumbers`, is 12.
     static let census: [String: Int] = [
         "a name re-spelled in NFD": 229,
         "a nested slot renamed": 411,
         "a path renamed through its parent": 294,
         "a renamed target's C99 name differs from its name": 53,
-        "a renamed type in a cycle": 371,
+        "a renamed type in a cycle": 411,
         "a shared name on an extended type": 79,
         "a simple name under two parents": 212,
         "a slot rename refused: a Swift keyword": 380,
@@ -60,8 +64,8 @@ struct SyntaxModuleEditGenTests {
         "a target renamed": 226,
         "a top-level slot renamed": 824,
         "nothing renamed": 39,
-        "two cycles of one size": 91,
-        "two cycles of one size reordered by the rename": 9,
+        "two cycles of one size": 103,
+        "two cycles of one size reordered by the rename": 12,
         "two parents refused: no two nested types of one target under different parents": 618
     ]
 
