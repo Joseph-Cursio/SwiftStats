@@ -46,7 +46,7 @@ struct SyntaxTypeJoinTests {
         #expect(built.report == harness.measured.coupling.report)
         #expect(built.moduleValues == harness.measured.coupling.moduleValues)
         #expect(built.warnings.isEmpty)
-        #expect(built.report.types.count == 85)
+        #expect(built.report.types.count == 92)
         #expect(built.report.crossCheck == .notCompared(.indexAbsent))
     }
 
@@ -189,7 +189,7 @@ struct SyntaxTypeJoinTests {
             }
         }
 
-        #expect(functions.matches.count { $0 != nil } == 98)
+        #expect(functions.matches.count { $0 != nil } == 102)
         #expect(differing.count == 1)
         #expect(differing.first?.hasPrefix("CouplingCore::Box where Element: Equatable") == true)
     }

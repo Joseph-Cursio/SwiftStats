@@ -20,16 +20,19 @@
 //  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`), and likewise for a
 //  chain's middle part (`B` in `A.B.C`, erratum E6); a signature, under a
 //  function or enum case parameter's default value or an attribute's
-//  arguments; an extension head, under the generic arguments of an
-//  extension's extended type or in its `where` clause (the extended type's
-//  own name is its `extendedBy` container, never a counted mention); plain
-//  otherwise.
+//  arguments; an attribute's name, under the name of an attribute, its
+//  generic arguments included (`@Lines`, `@Boxed<Tag>`); an extension head,
+//  under the generic arguments of an extension's extended type or in its
+//  `where` clause (the extended type's own name is its `extendedBy`
+//  container, never a counted mention); plain otherwise.
 //
 
 import SwiftSyntax
 
 /// The site class of an explicit type mention.
 enum ReferenceSite: CaseIterable, Sendable {
+    /// In an attribute's name, or the name's generic arguments.
+    case attributeName
     /// Among an extension's extended type's generic arguments, or in its
     /// `where` clause.
     case extensionHead
@@ -118,6 +121,19 @@ enum ReferenceSite: CaseIterable, Sendable {
             return false
         }
 
+        /// Whether `token` lies under an attribute's name, its generic
+        /// arguments included.
+        private static func isAttributeName(_ token: TokenSyntax) -> Bool {
+            var node = Syntax(token)
+            while let parent = node.parent {
+                if parent.as(AttributeSyntax.self)?.attributeName.id == node.id {
+                    return true
+                }
+                node = parent
+            }
+            return false
+        }
+
         /// Whether `token` lies under the generic arguments of an
         /// extension's extended type, or in the extension's `where`
         /// clause.
@@ -156,6 +172,9 @@ enum ReferenceSite: CaseIterable, Sendable {
             }
             if Self.isSignature(token) {
                 return .signature
+            }
+            if Self.isAttributeName(token) {
+                return .attributeName
             }
             if Self.isExtensionHead(token) {
                 return .extensionHead
@@ -215,6 +234,9 @@ enum ReferenceSite: CaseIterable, Sendable {
     /// The site class's bit in a `typeEdge` mask.
     var bit: TypeEdgeMask {
         switch self {
+        case .attributeName:
+            .siteAttributeName
+
         case .extensionHead:
             .siteExtensionHead
 

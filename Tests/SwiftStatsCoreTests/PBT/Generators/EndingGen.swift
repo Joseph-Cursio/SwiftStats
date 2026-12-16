@@ -61,7 +61,7 @@ enum EndingGen {
     /// pair enclosing exactly `HistoryParser.minimumSimilarLines` distinct
     /// lines (assumed: one in four, so a run reaches a body of exactly
     /// that many, as calibration needed for `HistoryParser` 77:29). The
-    /// class fires in 283 of `EndingGenTests`' 1,000 cases, enough for
+    /// class fires in 282 of `EndingGenTests`' 1,000 cases, enough for
     /// P4.8 to require it in its 100 runs (design D14), not in 25.
     static let leanDraws = 3...3
     /// The draws a branch is chosen from: 0 takes any file.

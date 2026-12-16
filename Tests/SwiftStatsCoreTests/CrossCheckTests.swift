@@ -43,6 +43,7 @@ struct CrossCheckTests {
         (.localTypePlacement, "edges index"), (.localTypePlacement, "referrers index"),
         (.qualifierReference, "edges index"),
         (.signatureExpression, "edges index"),
+        (.attributeName, "edges index"), (.attributeName, "referrers index"),
         (.ownerlessReferrer, "referrers index"),
         (.inferredReceiver, "edges index"),
         (.implicitMemberCase, "edges index"),
@@ -65,6 +66,7 @@ struct CrossCheckTests {
         nestingFamily cycles index 1, localTypePlacement edges index 1, localTypePlacement referrers index 1, \
         qualifierReference edges index 4, qualifierReference referrers index 4, \
         signatureExpression edges index 2, signatureExpression referrers index 2, \
+        attributeName edges index 3, attributeName referrers index 3, \
         ownerlessReferrer referrers index 6, inferredReceiver edges index 1, inferredReceiver referrers index 1, \
         implicitMemberCase edges index 1, implicitMemberCase referrers index 1, \
         typealiasExpansion edges syntax 1, typealiasExpansion referrers syntax 1, \
@@ -93,7 +95,7 @@ struct CrossCheckTests {
     /// How many of the fixture's production nominal types the referrer
     /// count check compares: those whose key and whose sources' keys no
     /// other syntax type or USR shares.
-    static let referrerTypesCompared = 74
+    static let referrerTypesCompared = 81
 
     /// Index runs that didn't run, each with the text its block reads.
     static let unrun: [(run: CollectorStatus, text: String)] = [
@@ -153,8 +155,8 @@ struct CrossCheckTests {
             #expect(reached.contains("\(row.kind.rawValue) \(row.place)"))
         }
         #expect(Self.tallies(block) == Self.fixtureTallies)
-        #expect(block.items.count == 73)
-        #expect(block.agreements.map(\.count) == [5, 29, 37, 37, 3])
+        #expect(block.items.count == 79)
+        #expect(block.agreements.map(\.count) == [5, 29, 38, 38, 3])
         #expect(block.excluded == CrossCheckReport.Excluded(selfPairs: 0, implicitModulePairs: 0))
         let placed = block.items.filter { $0.kind == .localTypePlacement }
         #expect(placed.map(CrossCheckListing.init) == Self.localPlacements)

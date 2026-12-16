@@ -31,6 +31,8 @@ enum CrossCheckMeanings {
         .qualifierReference: "named only as a qualifier (`A` in `A.B`)",
         .signatureExpression: "named in a default argument, an attribute argument or an extension's generic "
             + "arguments, which SwiftCodeMetrics doesn't walk",
+        .attributeName: "named as an attribute (a result builder, a global actor, a property wrapper on a local "
+            + "variable or parameter), for which SwiftCodeMetrics makes no type edge",
         .ownerlessReferrer: "a free function, global or file that M7 counts as a referrer",
         .inferredReceiver: "a member of a value whose type is never named: the index resolves it, syntax can't",
         .implicitMemberCase: "an enum case reached as `.case` or in a pattern, the type never named",

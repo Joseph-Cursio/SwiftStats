@@ -172,21 +172,22 @@ extension CrossCheckPBT {
     }
 
     /// Whether every item of `block` has a kind of §9.1's table (as
-    /// `CrossCheckTests.fixtureKinds` reads it, kinds alone: the table's
-    /// places are those each kind must reach, not all it may). With
+    /// `CrossCheckReference.Kind.fixtureTable` reads it, kinds alone: the
+    /// table's places are those each kind must reach, not all it may). With
     /// `localsDropped`, the local types rule 13 reads are gone: no item may
     /// be `localTypePlacement`, and the two it classed, `Locals → Ledger`
     /// and its referrer, may be unclassified; otherwise none may. Records
     /// an issue listing the items that don't.
     static func checkClassified(_ block: CrossCheckReport, localsDropped: Bool) -> Bool {
-        let kinds = Set(CrossCheckTests.fixtureRows.map(\.kind)).subtracting(localsDropped ? [.localTypePlacement] : [])
+        let table = CrossCheckReference.Kind.fixtureTable.subtracting(localsDropped ? [.localTypePlacement] : [])
+        let kinds = Set(table.map(\.rawValue))
         let unexplained = Set(CrossCheckTests.localPlacements.map { listing in
             CrossCheckListing(family: listing.family, side: listing.side, kind: "unclassified", key: listing.key)
         })
         let stray = block.items.filter { item in
             item.kind == .unclassified
                 ? (localsDropped && unexplained.contains(CrossCheckListing(item))) == false
-                : kinds.contains(item.kind) == false
+                : kinds.contains(item.kind.rawValue) == false
         }
         return FunctionIdentityPBT.holds(
             [

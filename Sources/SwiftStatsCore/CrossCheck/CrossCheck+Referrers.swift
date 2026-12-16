@@ -10,7 +10,7 @@
 //  (masks OR-ed, the first reference kept). A referrer on one side is an
 //  item. An index-only referrer takes the first of rules 1–5 on both ends,
 //  7 for an owner in another module, 12 for one nesting family or bit
-//  `nested`, 16 for a container, and its owner pair's edge item's kind
+//  `nested`, 17 for a container, and its owner pair's edge item's kind
 //  (so `localTypePlacement`, rule 13, through its edge item); a
 //  syntax-only one takes rules 1–5 on the type, then 11 for a group
 //  source, then its syntax-only edge's kind.

@@ -81,7 +81,7 @@ struct SyntaxTypeValuesTests {
             #expect(type.ceTotal == outEdges.count)
             #expect(type.caWithinModule == sources.count)
         }
-        #expect(report.typeEdges.count == 51)
+        #expect(report.typeEdges.count == 52)
         #expect(built.warnings.allSatisfy { $0.message.contains("type edges in") == false })
     }
 

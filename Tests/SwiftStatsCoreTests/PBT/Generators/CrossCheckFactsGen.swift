@@ -18,10 +18,12 @@
 //  and scope bits, syntax import pairs, index module edges and system
 //  modules are drawn from small pools, so both sides often hold the same
 //  member; sometimes `Outer` names a type through a `typealias` edge and
-//  `Outer.Inner` names the same type (rule 24's enclosing alias), and
+//  `Outer.Inner` names the same type (rule 25's enclosing alias), and
 //  sometimes `Core.Alpha` and `Ext.Delta` name each other in the index
 //  (a cross-module index cycle, so `crossModuleCycle` comes often enough
-//  for 1,000 runs beside the cases above); and sometimes a local type has a
+//  for 1,000 runs beside the cases above); sometimes `Ext.Echo` names
+//  `Ext.Delta` only as an attribute while `Delta` names `Echo` on both
+//  sides (rule 16 in a cycle); and sometimes a local type has a
 //  syntax edge to a drawn type while its owner, or `Alpha` for `Scratch`,
 //  has an index row to it with a drawn reference class and drawn target
 //  bits (rule 13, `localTypePlacement`, on either side, rule 11 before
@@ -47,6 +49,20 @@ enum CrossCheckFactsGen {
     /// A `typeEdge` row's reference class: its type-mention, site and
     /// member bits.
     enum MaskClass: String, CaseIterable, Sendable {
+        /// A type mention as an attribute's name and in an extension's
+        /// head.
+        case attributeExtensionHead
+        /// A type mention only as an attribute's name, with `implicit` and
+        /// `member`, as a property wrapper's.
+        case attributeMember
+        /// A type mention only as an attribute's name.
+        case attributeName
+        /// A type mention as an attribute's name and at a plain site.
+        case attributePlain
+        /// A type mention as an attribute's name and as a qualifier.
+        case attributeQualifier
+        /// A type mention as an attribute's name and in a signature.
+        case attributeSignature
         /// No reference-class bit.
         case bare
         /// A type mention only in an extension's head.
@@ -73,6 +89,18 @@ enum CrossCheckFactsGen {
         /// The class's bits.
         var mask: TypeEdgeMask {
             switch self {
+            case .attributeExtensionHead:
+                [.typeMention, .siteExtensionHead, .siteAttributeName]
+            case .attributeMember:
+                [.implicit, .typeMention, .member, .siteAttributeName]
+            case .attributeName:
+                [.typeMention, .siteAttributeName]
+            case .attributePlain:
+                [.typeMention, .sitePlain, .siteAttributeName]
+            case .attributeQualifier:
+                [.typeMention, .siteQualifier, .siteAttributeName]
+            case .attributeSignature:
+                [.typeMention, .siteSignature, .siteAttributeName]
             case .implicitOnly:
                 [.implicit]
             case .implicitMember:
@@ -202,6 +230,9 @@ enum CrossCheckFactsGen {
     static let cyclePair = (core: 0, ext: 5)
     /// How often `Alpha` and `Delta` have index rows naming each other.
     static let cyclePairRate: Float = 0.06
+    /// How often `Delta` and `Echo` close an attribute's cycle
+    /// (`attributeCycleEdge`, `attributeCycleRows`).
+    static let attributeCycleRate: Float = 0.1
     /// `Beta`'s place in the pool.
     static let betaPlace = 1
     /// The first `Collector`'s place in the pool.
@@ -294,13 +325,15 @@ enum CrossCheckFactsGen {
 
     /// Whether `Outer` and `Outer.Inner` both name a drawn type, `Outer`
     /// through a `typealias` edge, and which type; whether `Alpha` and
-    /// `Delta` have index rows naming each other; and each local pair's
-    /// draw (`localPairDraws`).
+    /// `Delta` have index rows naming each other; each local pair's
+    /// draw (`localPairDraws`); and whether `Delta` and `Echo` close an
+    /// attribute's cycle.
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
         Gen<Int>.value(in: pool.indices),
         Gen.bool(cyclePairRate),
-        localPairDraws
+        localPairDraws,
+        Gen.bool(attributeCycleRate)
     )
 
     /// A drawn syntax pair or module edge.
@@ -339,8 +372,10 @@ enum CrossCheckFactsGen {
                 let kept = place != secondCollector || second
                 return TypeDraw(onSyntax: draw.0 && kept, usrs: kept ? draw.1 : 0, underIf: draw.2)
             },
-            edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + Self.localEdges(extra.3) + edges,
-            rows: (extra.2 ? Self.cycleRows : []) + Self.localRows(extra.3) + rows,
+            edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + (extra.4 ? [Self.attributeCycleEdge] : [])
+                + Self.localEdges(extra.3) + edges,
+            rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
+                + Self.localRows(extra.3) + rows,
             pairs: pairs,
             moduleEdges: moduleEdges,
             systems: systems,

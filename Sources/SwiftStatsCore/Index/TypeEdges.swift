@@ -70,11 +70,12 @@ struct TypeEdges {
     /// What the `index` collector's option naming `rule` starts with.
     static let optionLead = "edges: "
     /// The rule the rows are kept by, as the `index` collector's `edges:`
-    /// option names it (design §5.5), versioned.
-    static let rule = "v1: every non-test referrer of a production type by USR, with the OR of: edge, same or "
-        + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, extension "
-        + "head, plain site, from SwiftStats' parse), enum case member, other member; and each target's "
-        + "system-module dependencies"
+    /// option names it (design §5.5), versioned: v2 added the attribute-name
+    /// site, which v1 rows call plain.
+    static let rule = "v2: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+        + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
+        + "attribute name, extension head, plain site, from SwiftStats' parse), enum case member, other member; "
+        + "and each target's system-module dependencies"
 
     /// The rows, in order.
     let rows: [Row]

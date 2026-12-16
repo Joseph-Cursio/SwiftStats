@@ -136,8 +136,8 @@ extension CrossCheckPBT {
     }
 
     /// Whether `block`'s items and kinds are the reference's `items`, each
-    /// kind one M7b produces, with `counts` tallying them; records an issue
-    /// when they aren't.
+    /// kind one M7b produces, with `counts` tallying them, in the order
+    /// `checkOrder` asks; records an issue when they aren't.
     static func checkReference(_ items: [CrossCheckReference.Item], _ block: CrossCheckReport) -> Bool {
         let listed = CrossCheckListing.listings(block)
         let referenced = items.map(CrossCheckListing.init)
@@ -150,7 +150,31 @@ extension CrossCheckPBT {
         if produced == false || tallied == false {
             Issue.record("an item's kind isn't produced in M7b, or counts don't tally the items")
         }
-        return compare(found, expected, what: "items and kinds against the reference") && produced && tallied
+        let ordered = checkOrder(listed)
+        return compare(found, expected, what: "items and kinds against the reference") && produced && tallied && ordered
+    }
+
+    /// Whether `listed`, a block's items, come by family, then by kind in
+    /// the reference's list order, then by side, none last (§6.7, whose
+    /// order within those is the product's own tests'); records an issue
+    /// naming the first pair that doesn't.
+    static func checkOrder(_ listed: [CrossCheckListing]) -> Bool {
+        let places = listed.map { item in
+            [
+                CrossCheckReference.Family(rawValue: item.family)?.rank ?? CrossCheckReference.Family.allCases.count,
+                CrossCheckReference.Kind(rawValue: item.kind)?.rank ?? CrossCheckReference.Kind.allCases.count,
+                item.side.flatMap(CrossCheckReference.Side.init)?.rank ?? CrossCheckReference.Side.allCases.count
+            ]
+        }
+        let stray = places.indices.dropFirst().first { place in
+            places[place].lexicographicallyPrecedes(places[place - 1])
+        }
+        guard let stray else {
+            return true
+        }
+        let pair = listed[(stray - 1)...stray].map(\.description)
+        Issue.record(Comment(rawValue: PBTTrace.ascii("items out of family, kind and side order: \(pair)")))
+        return false
     }
 
     /// Whether `moved`, the block of the shuffled facts, is `block`;

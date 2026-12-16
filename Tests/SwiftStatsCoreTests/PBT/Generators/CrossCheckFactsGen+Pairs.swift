@@ -4,8 +4,10 @@
 //
 //  The edges and rows `CrossCheckFactsGen` sometimes adds before its drawn
 //  ones (M7b, design §9.4): `Alpha` and `Delta` naming each other in the
-//  index (a cross-module cycle); the enclosing alias's two syntax edges
-//  (rule 24, design erratum E8); and a local pair, a local type's syntax
+//  index (a cross-module cycle); `Delta` naming `Echo` on both sides and
+//  `Echo` naming `Delta` in the index only as an attribute (a cycle rule 16
+//  explains, design erratum E10); the enclosing alias's two syntax edges
+//  (rule 25, design erratum E8); and a local pair, a local type's syntax
 //  edge and an index row from its owner to the same type (rule 13, design
 //  erratum E5), the row's reference class and its owner-target and
 //  third-target bits drawn, so that rule 11 sometimes comes first. The
@@ -163,11 +165,33 @@ extension CrossCheckFactsGen {
     /// `Alpha` and `Delta` naming each other, each as a plain type mention
     /// from its own target.
     static let cycleRows = [(cyclePair.core, cyclePair.ext), (cyclePair.ext, cyclePair.core)].map { source, target in
+        ownRow(from: source, to: target, reference: .plain, sameTarget: false)
+    }
+
+    /// `Delta` naming `Echo` as a stored property, the attribute cycle's
+    /// edge on the syntax side.
+    static let attributeCycleEdge = EdgeDraw(
+        source: cyclePair.ext,
+        target: echoPlace,
+        kind: "stored_property",
+        aliasOnly: false
+    )
+
+    /// The attribute cycle's index rows: `Delta` naming `Echo` plainly,
+    /// and `Echo` naming `Delta` only as an attribute.
+    static let attributeCycleRows = [
+        ownRow(from: cyclePair.ext, to: echoPlace, reference: .plain, sameTarget: true),
+        ownRow(from: echoPlace, to: cyclePair.ext, reference: .attributeName, sameTarget: true)
+    ]
+
+    /// A row from the pool's type `source`, in its own target, to
+    /// `target`, with `reference`'s bits and no other.
+    static func ownRow(from source: Int, to target: Int, reference: MaskClass, sameTarget: Bool) -> RowDraw {
         RowDraw(
             target: target,
             source: source,
-            reference: .plain,
-            sameTarget: false,
+            reference: reference,
+            sameTarget: sameTarget,
             ownerTarget: true,
             foreignTarget: false,
             nested: false,

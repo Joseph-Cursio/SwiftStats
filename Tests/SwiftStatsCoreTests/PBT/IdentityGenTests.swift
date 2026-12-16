@@ -190,10 +190,10 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept beside a range's end": 314,
-            "an edit kept in a file with records": 842,
-            "an edit kept inside a key part": 469,
-            "an edit kept inside an #if condition or extension header": 232
+            "an edit kept beside a range's end": 317,
+            "an edit kept in a file with records": 841,
+            "an edit kept inside a key part": 468,
+            "an edit kept inside an #if condition or extension header": 225
         ])
     }
 }

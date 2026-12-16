@@ -15,20 +15,22 @@ import Testing
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about a millisecond. The rarest required antecedent, a test module
-    /// item, comes in 141 of `CrossCheckFactsGenTests`' 1,000 draws, so
-    /// 300 runs miss it with chance `(1 - 0.141)^300`, about 2 × 10⁻²⁰
-    /// (design D14's 10⁻⁶); a cycle item comes in 158 and a pair, edge,
+    /// item, comes in 133 of `CrossCheckFactsGenTests`' 1,000 draws, so
+    /// 300 runs miss it with chance `(1 - 0.133)^300`, about 3 × 10⁻¹⁹
+    /// (design D14's 10⁻⁶); a cycle item comes in 225 and a pair, edge,
     /// referrer and module value item in over 900.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, a free
-    /// function's local pair whose index edge takes a kind after rule 13's
-    /// (step 11's review), comes in 38 of the census' 1,000 draws, so 1,000
-    /// runs miss it with chance `(1 - 0.038)^1000`, about 1.5 × 10⁻¹⁷
-    /// (design D14's 10⁻⁶, which asks for 357); the rarest kinds,
-    /// `crossModuleCycle` and `implicitMemberCase`, come in 40 and 76,
-    /// every other kind in 103 or more, and the other added cases in 81
-    /// (the `parentKey` chain's and a local method's local placements,
-    /// each counted only when its own owner step gave the owner) or more.
+    /// The reference's base runs: the rarest required antecedent, a type
+    /// named as an attribute and at a plain site too, which rule 16 must
+    /// leave unclassified (design erratum E10), comes in 43 of the census'
+    /// 1,000 draws, so 1,000 runs miss it with chance `(1 - 0.043)^1000`,
+    /// about 8 × 10⁻²⁰ (design D14's 10⁻⁶, which asks for 315); an
+    /// `attributeName` cycle comes in 45, the rarest kinds,
+    /// `crossModuleCycle`, `implicitMemberCase` and `implicitOnly`, in 48,
+    /// 54 and 55, every other kind in 78 or more, a free function's local
+    /// pair whose index edge takes a kind after rule 13's (step 11's
+    /// review) in 48, and the local placements in 85 or more, an owner
+    /// step's counted only when that step gave the owner.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each.
@@ -36,22 +38,25 @@ struct CrossCheckPBT {
 
     /// The antecedents the reference comparison must reach: every kind
     /// M7b produces, the cases step 7's review added (design erratum E8;
-    /// `implicit` beside a plain mention, which rule 26 must not take),
+    /// `implicit` beside a plain mention, which rule 27 must not take),
     /// rule 13's syntax-side twin and a free function's local type, which
     /// must explain nothing (step 11, design erratum E5), and each of rule
     /// 13's owner steps, each label counted only when its step gave the
     /// owner (step 11's review; the audit's findings 1, 3 and 5), and rule
-    /// 11 before rule 13 (step 11's review).
+    /// 11 before rule 13 (step 11's review); and rule 16 in each family it
+    /// reaches and beside each other site and reference, with the plain
+    /// mention that stops it (design erratum E10).
     static let referenceAntecedents = [
         "buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", "identityShared", "crossModuleCycle",
         "crossModule",
         "systemModule", "reexport", "testScope", "extensionPlacement", "nestingFamily", "localTypePlacement",
-        "qualifierReference", "signatureExpression", "ownerlessReferrer", "inferredReceiver", "implicitMemberCase",
+        "qualifierReference", "signatureExpression", "attributeName", "ownerlessReferrer", "inferredReceiver",
+        "implicitMemberCase",
         "typealiasExpansion", "implicitOnly", "unclassified"
     ].map { "a \($0) item" } + [
         "an implicit edge with a plain mention", "a file-scoped type", "an enclosing alias", "a toolchain import",
         "a local twin", "a free function's local pair", "a local placement under extensionPlacement"
-    ] + CrossCheckFactsGen.ownerLabels.values.sorted()
+    ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels
 
     /// Invariant: the edge, referrer, pair, cycle and test module items
     /// are exactly the one-sided members of each family's two sets: module

@@ -26,7 +26,7 @@ import Testing
 extension CrossCheckTests {
     /// The masks rule 13 wins over, as bit names added to `edge`,
     /// `sameTarget` and `ownerTarget`, with the kind each gives without a
-    /// local type (rules 14, 15, 20, 21, 26, and none for the fixture's
+    /// local type (rules 14, 15, 21, 22, 27, and none for the fixture's
     /// own mask).
     static let localMasks: [(names: [String], alone: CrossCheckKind)] = [
         (["typeMention", "siteQualifier"], .qualifierReference),
@@ -153,7 +153,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 13's twin comes before typealiasExpansion (24): a local type's edge spelled through an alias")
+    @Test("rule 13's twin comes before typealiasExpansion (25): a local type's edge spelled through an alias")
     func twinBeforeAlias() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
         let collector = CrossCheckSamples.local("Core", "Collector", in: "Core.Host.make()")

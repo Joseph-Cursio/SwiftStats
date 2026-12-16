@@ -236,12 +236,13 @@ extension CrossCheckFactsGen {
         }
         labels.formUnion(reviewLabels(of: drawn.facts))
         labels.formUnion(localLabels(of: drawn, items: items))
+        labels.formUnion(attributeLabels(of: drawn.reference, items: items))
         return labels
     }
 
     /// The cases step 7's review added (design erratum E8, review finding
     /// 2): an index edge whose rows' masks OR to `implicit` beside a plain
-    /// type mention (rule 26 is then not the only class); a file-scoped
+    /// type mention (rule 27 is then not the only class); a file-scoped
     /// type; a syntax edge into a type an enclosing type's `typealias`
     /// edge reaches; and an import of a module the toolchain implies.
     static func reviewLabels(of facts: CrossCheckFacts) -> Set<String> {

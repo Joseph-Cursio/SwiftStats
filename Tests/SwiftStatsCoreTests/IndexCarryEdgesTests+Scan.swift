@@ -18,7 +18,7 @@ import Testing
 /// no file, led by `index: ` so a carry keeps it.
 extension IndexCarryEdgesTests {
     @Test("""
-        the Coupling fixture's T1 scan holds the recording's 64 type edges and 16 system modules under the \
+        the Coupling fixture's T1 scan holds the recording's 68 type edges and 16 system modules under the \
         edges: option, as the rows give them and the store reads them back
         """)
     func fixtureBlock() async throws {
@@ -35,15 +35,15 @@ extension IndexCarryEdgesTests {
             let lists = try #require(index.edgeLists)
             #expect(lists == edges.lists)
             #expect(lists.typeEdges == edges.report && lists.systemModules == edges.systemModuleReport)
-            #expect(lists.typeEdges.count == 64 && lists.systemModules.count == 16)
-            #expect(lists.typeEdges.map(\.ordinal) == Array(0..<64))
+            #expect(lists.typeEdges.count == 68 && lists.systemModules.count == 16)
+            #expect(lists.typeEdges.map(\.ordinal) == Array(0..<68))
             #expect(lists.typeEdges.map(\.mask) == edges.rows.map(\.mask.names))
             #expect(IndexRows.normalized(index) == index)
             #expect(outcome.statuses[IndexAdapter.name]?.options.last == "edges: " + TypeEdges.rule)
             #expect(outcome.report.warnings.isEmpty)
             #expect(try made.store.load(id: id).index?.report == index)
             let counts = "SELECT count(*) FROM typeEdge; SELECT count(*) FROM indexSystemModule"
-            #expect(try made.query(counts) == "64\n16\n")
+            #expect(try made.query(counts) == "68\n16\n")
         }
     }
 

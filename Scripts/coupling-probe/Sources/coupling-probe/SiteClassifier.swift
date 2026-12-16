@@ -2,8 +2,8 @@
 //  SiteClassifier.swift
 //  coupling-probe
 //
-//  The checker's own reading of M7b design §5.3, with errata E6 and E7,
-//  over one parsed file. Step 1 finds the mention's token: the position,
+//  The checker's own reading of M7b design §5.3, with errata E6, E7
+//  and E10, over one parsed file. Step 1 finds the mention's token: the position,
 //  with a byte order mark's 3 bytes taken off line 1's column, becomes a
 //  tree offset, `token(at:)` names the token, and its name (backticks
 //  stripped) must be the mention's; or, by E7, the token is the case name
@@ -11,9 +11,10 @@
 //  class that applies: a qualifier (step 2: `A` in `A.B` in a type, or in
 //  `A.B(…)` and `A.B.self` where the index files a package type or its
 //  constructor at `B`; a chain's middle part by E6), a signature (step 3: a
-//  default value or an attribute's arguments), an extension head (step 4:
-//  the extended type's generic arguments, or the extension's `where`
-//  clause), else plain.
+//  default value or an attribute's arguments), an attribute's name (E10's
+//  step, between 3 and 4: `Boxed` and `Tag` in `@Boxed<Tag>`, `Inner` in
+//  `@Space.Inner`), an extension head (step 4: the extended type's generic
+//  arguments, or the extension's `where` clause), else plain.
 //
 
 import SwiftSyntax
@@ -67,6 +68,9 @@ struct SiteClassifier {
         }
         if isSignature(token) {
             return .signature
+        }
+        if isAttributeName(token) {
+            return .attributeName
         }
         if isExtensionHead(token) {
             return .extensionHead
@@ -146,6 +150,19 @@ struct SiteClassifier {
             if Self.isChild(current, at: \FunctionParameterSyntax.defaultValue)
                 || Self.isChild(current, at: \EnumCaseParameterSyntax.defaultValue)
                 || Self.isChild(current, at: \AttributeSyntax.arguments) {
+                return true
+            }
+            node = current.parent
+        }
+        return false
+    }
+
+    /// Erratum E10's step: an ancestor, the token's own type node included,
+    /// is an attribute's name.
+    private func isAttributeName(_ token: TokenSyntax) -> Bool {
+        var node: Syntax? = Syntax(token)
+        while let current = node {
+            if Self.isChild(current, at: \AttributeSyntax.attributeName) {
                 return true
             }
             node = current.parent

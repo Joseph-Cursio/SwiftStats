@@ -25,8 +25,8 @@ extension FunctionIdentityPBT {
     typealias BodyLines = [String: [UInt64]]
 
     /// What P4.8's tally counts when, by `BodyLineModel`, the file has
-    /// body lines: in 815 of `EndingGenTests`'s 1,000 cases (design D14:
-    /// `(1 - 0.815)^100`, about 5 * 10^-74, is the chance a run of 100
+    /// body lines: in 813 of `EndingGenTests`'s 1,000 cases (design D14:
+    /// `(1 - 0.813)^100`, about 2 * 10^-73, is the chance a run of 100
     /// misses it). Several hunks of the file, which P4.8 also requires,
     /// come in 642 (`(1 - 0.642)^100`, about 2 * 10^-45).
     static let withBodyLines = "a file with body lines"
@@ -46,10 +46,10 @@ extension FunctionIdentityPBT {
     static let commentInBody = "a line comment in a body"
     /// What P4.8's tally counts when, by `BodyLineModel`, a record has
     /// exactly `BodyLineModel.fewestLines` body lines, the case a parser
-    /// that asks for more than the fewest gets wrong: in 283 of
+    /// that asks for more than the fewest gets wrong: in 282 of
     /// `EndingGenTests`'s 1,000 cases, which P4.8 requires (design D14:
-    /// `(1 - 0.283)^100`, about 4 * 10^-15, is the chance a run of 100
-    /// misses it; a run of 42 would do, and 25 runs, at about 2 * 10^-4, left
+    /// `(1 - 0.282)^100`, about 4 * 10^-15, is the chance a run of 100
+    /// misses it; a run of 42 would do, and 25 runs, at about 3 * 10^-4, left
     /// it printed only). `EndingGenTests.endingClasses` pins the count, and
     /// the example
     /// `crlfKeepsLinesAndHunks` pins such a body (`total()`'s 3 lines),

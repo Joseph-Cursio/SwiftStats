@@ -97,3 +97,56 @@ struct Archive {
     /// The store.
     let store: Registry.Store
 }
+
+/// A result builder.
+@resultBuilder
+enum LineBuilder {
+    /// Joins the lines.
+    static func buildBlock(_ lines: String...) -> [String] {
+        lines
+    }
+}
+
+/// Names `LineBuilder` only as an attribute.
+struct Receipt {
+    /// The lines.
+    @LineBuilder var lines: [String] {
+        "one"
+    }
+}
+
+/// A global actor.
+@globalActor
+actor DeskActor {
+    /// The shared desk.
+    static let shared = DeskActor()
+}
+
+/// Names `DeskActor` only as an attribute.
+struct Teller {
+    /// Serves.
+    @DeskActor
+    func serve() {}
+}
+
+/// A property wrapper.
+@propertyWrapper
+struct Clamped {
+    /// The value.
+    var wrappedValue: Int
+}
+
+/// Names `Clamped` on a stored property, which both sides count.
+struct Gauge {
+    /// The level.
+    @Clamped var level = 1
+}
+
+/// Names `Clamped` only on a local variable.
+struct Dial {
+    /// Reads the level.
+    func read() -> Int {
+        @Clamped var level = 1
+        return level
+    }
+}

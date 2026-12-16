@@ -26,8 +26,8 @@ extension FunctionIdentityPBT {
     static let othersKept = "other records kept"
     /// What it counts when some other record's text lies after the
     /// insertion, so its range moves, the antecedent of P4.11's range
-    /// clause: in 323 of the 1,000 cases (design D14: `(1 - 0.323)^100`,
-    /// about 10^-17; 25 runs, at about 6 * 10^-5, left it counted and
+    /// clause: in 321 of the 1,000 cases (design D14: `(1 - 0.321)^100`,
+    /// about 2 * 10^-17; 25 runs, at about 6 * 10^-5, left it counted and
     /// printed only).
     static let othersMoved = "other records moved"
 

@@ -29,7 +29,7 @@ extension FunctionIdentityPBT {
     /// lets a property that parses files take up to 5 s serially (75
     /// before, past design D4's 25). Each class it requires is met (design
     /// D14): the rarest, a record stretched over the blank lines, fires in
-    /// 223 of `StructuralGenTests`'s 1,000 cases: `(1 - 0.223)^100`, about
+    /// 222 of `StructuralGenTests`'s 1,000 cases: `(1 - 0.222)^100`, about
     /// 10^-11, is the chance a run of 100 misses it, where 25 runs would
     /// miss it with about 2 * 10^-3. A run costs about 7 ms:
     /// 100 runs take 0.72 s serially (`--no-parallel --filter 'PBT$'`,
@@ -37,13 +37,13 @@ extension FunctionIdentityPBT {
     /// from 0.56 s at 75.
     static let blankLineRuns = 100
     /// What P4.2's tally counts when a record starts on or below the blank
-    /// lines, the antecedent P4.2 needs: it fires in 596 of
-    /// `StructuralGenTests`'s 1,000 cases (design D14: `(1 - 0.596)^100`,
-    /// about 4 * 10^-40, is the chance a run of 100 misses it).
+    /// lines, the antecedent P4.2 needs: it fires in 598 of
+    /// `StructuralGenTests`'s 1,000 cases (design D14: `(1 - 0.598)^100`,
+    /// about 3 * 10^-40, is the chance a run of 100 misses it).
     static let recordMoved = "a record moved down"
     /// What it counts when a record starts above the blank lines and ends
-    /// on or below them, so its end moves and its start doesn't: in 223 of
-    /// the 1,000 cases (`(1 - 0.223)^100`, about 10^-11).
+    /// on or below them, so its end moves and its start doesn't: in 222 of
+    /// the 1,000 cases (`(1 - 0.222)^100`, about 10^-11).
     static let recordStretched = "a record stretched"
     /// What it counts when a record starts above the blank lines.
     static let recordInPlace = "a record left in place"
