@@ -3,8 +3,8 @@
 //  SwiftStatsCore
 //
 //  Which collectors' results two snapshots can compare (PRD §6.6): those
-//  SwiftStats' own code reads or maps also need SwiftStats' build to
-//  match, and the index and the dead code (M7) need the T1 build's too.
+//  SwiftStats' own code reads or maps also need `swiftstats` to compare,
+//  and the index and the dead code (M7) need the T1 build to as well.
 //  Two different snapshots compare a collector only when both its build
 //  identities are known and equal (§6.2). Within one stored snapshot, a
 //  run is the same build as itself, so it compares even when its identity
@@ -12,11 +12,13 @@
 //  their ids in one store. Identities, versions and options compare by
 //  their UTF-8 bytes, since Swift's `==` on strings is canonical
 //  equivalence: two pattern lists spelled with different normal forms
-//  match different text, so they are different options. When `swiftstats`
-//  doesn't compare and a snapshot holds no syntax coupling, its reason
-//  says that snapshot predates M7b (design §8.2): every pre-M7b snapshot is
-//  another build, so this is where an old snapshot's missing coupling
-//  shows.
+//  match different text, so they are different options. A collector that
+//  doesn't compare because `swiftstats` doesn't says so with `swiftstats`'
+//  own cause, naming SwiftStats' build only when the builds differ. When
+//  `swiftstats` doesn't compare and a snapshot holds no syntax coupling,
+//  its reason says that snapshot predates M7b (design §8.2): every pre-M7b
+//  snapshot is another build, so this is where an old snapshot's missing
+//  coupling shows.
 //
 
 import Foundation
@@ -24,17 +26,19 @@ import Foundation
 /// Decides each collector's comparability.
 enum Comparability {
     /// Collectors whose results SwiftStats' own code reads or maps, so they
-    /// compare only when `swiftstats` does, with the reason they don't.
+    /// compare only when `swiftstats` does, with what that code does.
     private static let needingOwnBuild = [
-        BuildAdapter.name: "SwiftStats' build differs, and its own code maps the timings and warnings",
-        CoverageAdapter.name: "SwiftStats' build differs, and its own code maps the coverage",
-        DependencyGraphAdapter.name: "SwiftStats' build differs, and its own code reads the graph",
-        HistoryCollector.name: "SwiftStats' build differs, and its own code reads the history",
-        EffectCollector.name: "SwiftStats' build differs, and its own code maps the side effects",
-        IndexAdapter.name: "SwiftStats' build differs, and its own code reads the index",
-        MutationAdapter.name: "SwiftStats' build differs, and its own code maps the mutants",
-        PeripheryAdapter.name: "SwiftStats' build differs, and its own code maps the dead code"
+        BuildAdapter.name: "maps the timings and warnings",
+        CoverageAdapter.name: "maps the coverage",
+        DependencyGraphAdapter.name: "reads the graph",
+        HistoryCollector.name: "reads the history",
+        EffectCollector.name: "maps the side effects",
+        IndexAdapter.name: "reads the index",
+        MutationAdapter.name: "maps the mutants",
+        PeripheryAdapter.name: "maps the dead code"
     ]
+    /// The reason two runs with different build identities don't compare.
+    private static let differentBuilds = "different builds"
     /// Collectors whose results come from the T1 build's output, so they
     /// compare only when `build` does too.
     private static let needingBuild: Set<String> = [IndexAdapter.name, PeripheryAdapter.name]
@@ -65,8 +69,8 @@ enum Comparability {
         // One collector's outcome, given SwiftStats' own.
         func compared(_ name: String) -> (outcome: ComparisonOutcome, reason: String?) {
             let result = outcome(oldRuns[name], newRuns[name], oneRun: oneRun)
-            if let reason = needingOwnBuild[name], result.outcome == .compared, ownOutcome.outcome != .compared {
-                return (.notComparable, reason)
+            if let work = needingOwnBuild[name], result.outcome == .compared, ownOutcome.outcome != .compared {
+                return (.notComparable, ownReason(ownOutcome.reason, work: work))
             }
             return result
         }
@@ -112,6 +116,16 @@ enum Comparability {
         }
     }
 
+    /// Why a collector SwiftStats' own code reads or maps doesn't compare
+    /// when `swiftstats` doesn't for `cause`; `work` is what that code does.
+    private static func ownReason(_ cause: String?, work: String) -> String {
+        guard cause != differentBuilds else {
+            return "SwiftStats' build differs, and its own code \(work)"
+        }
+        let detail = cause.map { " (\($0))" } ?? ""
+        return "SwiftStats' own results don't compare\(detail), and its own code \(work)"
+    }
+
     /// Whether two runs of one collector compare, and why not; `oneRun`
     /// when they are one snapshot's run, which is its own build whether
     /// or not its identity is known.
@@ -131,7 +145,7 @@ enum Comparability {
             return (.notComparable, "a build identity is unknown")
         }
         if sameBytes(oldIdentity, newIdentity) == false {
-            return (.notComparable, "different builds")
+            return (.notComparable, differentBuilds)
         }
         if sameBytes(old.version, new.version) == false {
             return (.notComparable, "different versions")

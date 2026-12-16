@@ -181,10 +181,15 @@ struct SnapshotDiffTests {
 
         let first = try Self.stored(plain, build: SnapshotHarness.build, store: "a.sqlite", in: directory)
         let second = try Self.stored(excluding, build: SnapshotHarness.build, store: "b.sqlite", in: directory)
-        let own = SnapshotDiff.diff(first, second).collectors.first { $0.name == SwiftStatsCollector.name }
+        let diff = SnapshotDiff.diff(first, second)
+        let own = diff.collectors.first { $0.name == SwiftStatsCollector.name }
 
         #expect(own?.outcome == .notComparable)
         #expect(own?.reason == "different options")
+        let cause = "SwiftStats' own results don't compare (different options)"
+        #expect(MarkdownDiff.render(diff).contains(
+            "| swifteffectinference | not-comparable | \(cause), and its own code maps the side effects |"
+        ))
     }
 
     @Test("an external tool compares when its binary and options match, and the graph needs SwiftStats to match too")
