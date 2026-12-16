@@ -41,17 +41,12 @@ extension SyntaxModuleEditGen {
         /// The "name re-spelled in NFD" sub-branch: whether, which held
         /// slot, and which name of `nfdNames`.
         let nfd: Pick
+        /// The NFD sub-branch's partner (`giveApart`): whether, and which
+        /// sibling.
+        var apart: Pick = .unfired
         /// The reordering step (`steerReorder`): whether, which member and
         /// name among those that swap two cycles of one size.
         var reorder: Pick = .unfired
-
-        /// The draw with the "simple name under two parents" sub-branch
-        /// fired, its picks kept.
-        var firingShared: Self {
-            var fired = self
-            fired.shared = Pick(fires: true, pick: shared.pick, name: shared.name)
-            return fired
-        }
     }
 
     /// One drawn choice: whether it fires, what it picks and which name.
@@ -159,12 +154,14 @@ extension SyntaxModuleEditGen {
     /// the block shows" in 30 and "a shared name on an extended type" in
     /// 79: no weight reaches 194 for either on drafts as drawn, so a
     /// draft is sometimes chosen for a pair, which fires this sub-branch
-    /// (`renameDrafts`): 444, 263 and 331 of the census' renames.
+    /// (`renameDrafts`): 414, 234 and 306 of the census' renames.
     static let sharedRate: Float = 0.85
     /// How often the "name re-spelled in NFD" sub-branch fires:
-    /// design-v2's 0.25, giving the label in 246 of the census' 1,000
-    /// renames, over R2.6's 194.
-    static let nfdRate: Float = 0.25
+    /// design-v2's 0.25 gave the label in 228 of the census' 1,000
+    /// renames, over R2.6's 194, but its partner (`giveApart`), which
+    /// gives R2.6's planted NFC order its antecedent, "two identities
+    /// ordered apart by NFC", in 157: 0.4 gives 379 and 270.
+    static let nfdRate: Float = 0.4
     /// The range a `Pick`'s pick is drawn from: more than any eligible
     /// count.
     static let picks = 0...59
@@ -202,12 +199,18 @@ extension SyntaxModuleEditGen {
         Gen<Int>.value(in: 0..<slotNames.count).array(of: SyntaxModuleGen.poolSize),
         targetPick,
         sharedPick,
-        nfdPick,
+        zip(nfdPick, apartPick),
         reorderPick
     )
     .map { renamed, candidates, target, shared, nfd, reorder in
         RenameDraw(
-            renamed: renamed, candidates: candidates, target: target, shared: shared, nfd: nfd, reorder: reorder
+            renamed: renamed,
+            candidates: candidates,
+            target: target,
+            shared: shared,
+            nfd: nfd.0,
+            apart: nfd.1,
+            reorder: reorder
         )
     }
 
@@ -322,6 +325,9 @@ extension SyntaxModuleEditGen {
                 let name = nfdNames[draw.nfd.name % nfdNames.count]
                 let place = open[draw.nfd.pick % open.count]
                 renaming.give(name.nfd, to: [place], spelledBefore: name.nfc, label: nfdName, refused: nfdRefused)
+                if renaming.slots[place] == name.nfd {
+                    giveApart(draw.apart, index: draw.nfd.name, beside: place, held: held, to: &renaming)
+                }
             }
         }
     }

@@ -98,7 +98,8 @@ extension SyntaxModuleEditGen {
             (after.slots.isEmpty && after.targets == SyntaxModuleNames.standard.targets, nothingRenamed),
             (cycles.contains { $0.contains(where: renamed) }, cycleRenamed),
             (Set(sizes).count < sizes.count, SyntaxModuleDraft.sameSizeCycles),
-            (reorders(cycles, old: oldIdentity, new: newIdentity), cyclesReordered)
+            (reorders(cycles, old: oldIdentity, new: newIdentity), cyclesReordered),
+            (ordersApart(new.keys.sorted().map(newIdentity)), orderedApart)
         ]
         return Set(checks.filter(\.0).map(\.1))
     }

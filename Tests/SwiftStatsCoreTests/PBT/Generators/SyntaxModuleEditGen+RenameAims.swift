@@ -145,3 +145,13 @@ extension SyntaxModuleEditGen {
         return AimedDraft(draft: edited, aim: .sharedPair, labels: labels)
     }
 }
+
+extension SyntaxModuleEditGen.RenameDraw {
+    /// The draw with the "simple name under two parents" sub-branch fired,
+    /// its picks kept, for a draft chosen for a shared pair.
+    var firingShared: Self {
+        var fired = self
+        fired.shared = SyntaxModuleEditGen.Pick(fires: true, pick: shared.pick, name: shared.name)
+        return fired
+    }
+}
