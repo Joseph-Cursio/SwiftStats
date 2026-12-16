@@ -17,9 +17,11 @@ import Testing
 /// keyword, a name the text spells, a module's name, or a platform type,
 /// two held types share a simple name only under two parents of one
 /// target, as the sub-branch gives, and no two targets' folders fold to
-/// one. The counts hold under this engine's generator code; a change to a
-/// rate or pool in `SyntaxModuleGen` or `SyntaxModuleEditGen`, or to the
-/// interpreter, redraws them.
+/// one. A thousand moves likewise reach each class
+/// `SyntaxModuleEditGen+Move` names, and every move is checked against its
+/// text (`+Move`, `+MoveText`). The counts hold under this engine's
+/// generator code; a change to a rate or pool in `SyntaxModuleGen` or
+/// `SyntaxModuleEditGen`, or to the interpreter, redraws them.
 @Suite("Drafted package edit generator")
 struct SyntaxModuleEditGenTests {
     /// The draws each meta-test makes.
@@ -61,6 +63,32 @@ struct SyntaxModuleEditGenTests {
         "two cycles of one size": 91,
         "two cycles of one size reordered by the rename": 9,
         "two parents refused: no two nested types of one target under different parents": 618
+    ]
+
+    /// The census of moves: how many of the thousand reach each label.
+    /// R2.7 needs "a move kept" in at least 194, D14's count for 100 runs
+    /// with design-v2's 1.5× margin. Its planted join of extension facts
+    /// only within the type's file needs "a move parts a type from, or
+    /// brings it to, an extension member's extension", here 248 with the
+    /// steering at its ceiling (`SyntaxModuleEditGen.extendedMoveRate`),
+    /// but changes the block on fewer (183 of these 1,000, planted in
+    /// scratch), so R2.7's runs rise to D14's count for that rate. "A
+    /// move of a nesting parent" and "a move with an in-file conformance"
+    /// are the classes of R2.7's examples. No draft of the thousand holds
+    /// no top-level type, so that refusal has no count
+    /// (`moveRefusesEachReason` has one).
+    static let moveCensus: [String: Int] = [
+        "a move brings a type to its extension member's extension": 154,
+        "a move kept": 603,
+        "a move leaves an extension member's extension in its old file": 102,
+        "a move of a nesting parent": 187,
+        "a move parts a type from, or brings it to, an extension member's extension": 248,
+        "a move refused: a private family names its family": 12,
+        "a move refused: a private type": 56,
+        "a move refused: a target with one file": 279,
+        "a move refused: a twin": 13,
+        "a move refused: its family names a private family": 37,
+        "a move with an in-file conformance": 72
     ]
 
     /// The held types of `draft` declared in `files` outside twins, each

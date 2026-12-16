@@ -22,10 +22,12 @@ struct SyntaxModuleEdit: Sendable, CustomTestStringConvertible {
     /// `SyntaxModuleNames.standard`, but for a slot whose name a rename
     /// re-spells in NFD, which is spelled in NFC here.
     let before: SyntaxModuleNames
-    /// The draft after the edit: a rename's is `draft` itself.
+    /// The draft after the edit: a rename's is `draft` itself, a move's
+    /// is `draft` with one top-level slot's file changed, a refused
+    /// move's is `draft`.
     let edited: SyntaxModuleDraft
-    /// The names `edited` is rendered with: a rename's table, else
-    /// `SyntaxModuleNames.standard`.
+    /// The names `edited` is rendered with: a rename's table, else (a
+    /// move's) `SyntaxModuleNames.standard`.
     let names: SyntaxModuleNames
     /// The classes the edit's own branches produced, refusals included,
     /// each once, sorted.
