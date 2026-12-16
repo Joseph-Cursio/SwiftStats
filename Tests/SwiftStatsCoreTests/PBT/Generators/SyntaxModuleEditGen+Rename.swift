@@ -41,6 +41,18 @@ extension SyntaxModuleEditGen {
         /// The "name re-spelled in NFD" sub-branch: whether, which held
         /// slot, and which name of `nfdNames`.
         let nfd: Pick
+
+        /// The draw with the "simple name under two parents" sub-branch
+        /// fired, its picks kept.
+        var firingShared: Self {
+            Self(
+                renamed: renamed,
+                candidates: candidates,
+                target: target,
+                shared: Pick(fires: true, pick: shared.pick, name: shared.name),
+                nfd: nfd
+            )
+        }
     }
 
     /// One drawn choice: whether it fires, what it picks and which name.
@@ -142,15 +154,16 @@ extension SyntaxModuleEditGen {
     /// neither named like a platform type, in only about a quarter, so
     /// design-v2's 0.25 gave the label in 65 of the census' 1,000 renames
     /// and 0.75 in 188; R2.6 needs at least 194, D14's count for its 100
-    /// runs with a 1.5× margin: 212 at 0.85. Its pair is one whose
-    /// extensions the block shows when the draft holds one, else an
-    /// extended one, which gives "a shared name on a type whose extension
+    /// runs with a 1.5× margin: 212 at 0.85 on drafts as drawn. Its pair is
+    /// one whose extensions the block shows when the draft holds one, else
+    /// an extended one, which gave "a shared name on a type whose extension
     /// the block shows" in 30 and "a shared name on an extended type" in
-    /// 79: no weight reaches 194 for either, the drafts holding too few
-    /// such pairs.
+    /// 79: no weight reaches 194 for either on drafts as drawn, so a
+    /// draft is sometimes chosen for a pair, which fires this sub-branch
+    /// (`renameDrafts`): 430, 259 and 321 of the census' renames.
     static let sharedRate: Float = 0.85
     /// How often the "name re-spelled in NFD" sub-branch fires:
-    /// design-v2's 0.25, giving the label in 229 of the census' 1,000
+    /// design-v2's 0.25, giving the label in 272 of the census' 1,000
     /// renames, over R2.6's 194.
     static let nfdRate: Float = 0.25
     /// The range a `Pick`'s pick is drawn from: more than any eligible
@@ -196,9 +209,19 @@ extension SyntaxModuleEditGen {
         RenameDraw(renamed: renamed, candidates: candidates, target: target, shared: shared, nfd: nfd)
     }
 
-    /// A drafted package and a rename of it.
-    static let renamed = zip(SyntaxModuleGen.drafted, renameDraw).map { draft, draw in
-        rename(draft, draw)
+    /// A drafted package, sometimes chosen for a class R2.6 needs
+    /// (`renameDrafts`), and a rename of it; one chosen for a shared pair
+    /// fires the two-parents sub-branch.
+    static let renamed = zip(renameDrafts, renameDraw).map { aimed, draw in
+        let fired = aimed.aim == .sharedPair ? draw.firingShared : draw
+        let edit = rename(aimed.draft, fired)
+        return SyntaxModuleEdit(
+            draft: edit.draft,
+            before: edit.before,
+            edited: edit.edited,
+            names: edit.names,
+            labels: Set(edit.labels).union(aimed.labels).sorted()
+        )
     }
 
     /// `draft` and the rename `draw` decides, vetted.

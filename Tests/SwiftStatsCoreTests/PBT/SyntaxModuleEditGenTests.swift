@@ -40,39 +40,46 @@ struct SyntaxModuleEditGenTests {
     /// parents" and "a name re-spelled in NFD", in at least 194 each, D14's
     /// count for 100 runs with design-v2's 1.5× margin. Its planted join of
     /// extension facts by last path component changes the block only on "a
-    /// shared name on a type whose extension the block shows" (30), the
-    /// subset of "a shared name on an extended type" (79) its calibration
-    /// found, which the drafts cap far below that. The
-    /// cycle classes read the cycles SwiftCodeMetrics stores
-    /// (`SyntaxModuleDraft.edgeCycles`): "two cycles of one size reordered
-    /// by the rename", the class of R2.6's example
-    /// `renameSwapsEqualCycleNumbers`, is 12.
+    /// shared name on a type whose extension the block shows", a subset of
+    /// "a shared name on an extended type" its calibration found, which the
+    /// drafts hold too rarely (30 of 1,000 drawn as drafted), so a rename's
+    /// draft is sometimes chosen for it, its pair given extension members
+    /// (`SyntaxModuleEditGen+RenameAims`): 259. The cycle classes read the
+    /// cycles SwiftCodeMetrics stores (`SyntaxModuleDraft.edgeCycles`); a
+    /// draft is chosen for two cycles of one size likewise, so "two cycles
+    /// of one size reordered by the rename", the class of R2.6's planted
+    /// cycle numbers kept from the old names and of its example
+    /// `renameSwapsEqualCycleNumbers`, is 68 (12 as drafted).
     static let census: [String: Int] = [
-        "a name re-spelled in NFD": 229,
-        "a nested slot renamed": 412,
-        "a path renamed through its parent": 294,
-        "a renamed target's C99 name differs from its name": 53,
-        "a renamed type in a cycle": 411,
-        "a shared name on a type whose extension the block shows": 30,
-        "a shared name on an extended type": 79,
-        "a simple name under two parents": 212,
-        "a slot rename refused: a Swift keyword": 379,
-        "a slot rename refused: a module name": 295,
-        "a slot rename refused: a name already taken": 290,
-        "a slot rename refused: a name taken in another normal form": 4,
-        "a slot rename refused: a name the text spells": 467,
-        "a slot rename refused: a platform type": 298,
-        "a slot rename refused: a slot named like a platform type": 223,
-        "a target rename refused: a module name": 63,
-        "a target rename refused: a type's name": 29,
-        "a target rename refused: another target's name": 70,
-        "a target rename refused: the name it has": 20,
-        "a target renamed": 226,
-        "a top-level slot renamed": 824,
-        "nothing renamed": 39,
-        "two cycles of one size": 103,
-        "two cycles of one size reordered by the rename": 12,
-        "two parents refused: no two nested types of one target under different parents": 618
+        "a draft chosen for a pair under two parents": 255,
+        "a draft chosen for two cycles of one size": 374,
+        "a name re-spelled in NFD": 272,
+        "a nested slot renamed": 424,
+        "a path renamed through its parent": 342,
+        "a renamed target's C99 name differs from its name": 66,
+        "a renamed type in a cycle": 631,
+        "a shared name on a type whose extension the block shows": 259,
+        "a shared name on an extended type": 321,
+        "a simple name under two parents": 430,
+        "a slot rename refused: a Swift keyword": 375,
+        "a slot rename refused: a module name": 321,
+        "a slot rename refused: a name already taken": 331,
+        "a slot rename refused: a name taken in another normal form": 6,
+        "a slot rename refused: a name the text spells": 460,
+        "a slot rename refused: a platform type": 330,
+        "a slot rename refused: a slot named like a platform type": 249,
+        "a target rename refused: a module name": 62,
+        "a target rename refused: a type's name": 31,
+        "a target rename refused: another target's name": 68,
+        "a target rename refused: the name it has": 26,
+        "a target renamed": 220,
+        "a top-level slot renamed": 861,
+        "an aimed draft not found": 70,
+        "an extension member added to a pair under two parents": 210,
+        "nothing renamed": 18,
+        "two cycles of one size": 446,
+        "two cycles of one size reordered by the rename": 68,
+        "two parents refused: no two nested types of one target under different parents": 456
     ]
 
     /// The census of moves: how many of the thousand reach each label.

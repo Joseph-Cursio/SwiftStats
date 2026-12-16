@@ -5,8 +5,13 @@
 //  Edits of drafted packages, for round 2's source metamorphics
 //  (`SyntaxMetamorphicPBT`, design-v2 §4.2 and the R2.6–R2.9 cards), each
 //  a `SyntaxModuleEdit`: a draft as `SyntaxModuleGen.drafted` draws it,
-//  wrapped with one edit, so how drafts are drawn never changes and
-//  `SyntaxModuleGenTests` doesn't move: a rename (`+Rename`), a move of a
+//  wrapped with one edit, so `SyntaxModuleGen.drafted` itself never
+//  changes and `SyntaxModuleGenTests` doesn't move. A rename's draft may
+//  differ (`+RenameAims`): it is sometimes the first of several drafted
+//  ones holding a class R2.6 needs, and one chosen for two nested types
+//  under different parents gains an extension member on each of the pair
+//  whose extension the block wouldn't show, so it can be a draft
+//  `drafted` never draws. The edits: a rename (`+Rename`), a move of a
 //  declaration to another file of its target (`+Move`), or an addition
 //  of fresh types, an import or a reference (`+Additions`). A name an edit
 //  gives is vetted first: not a Swift keyword, not a name the rendered
