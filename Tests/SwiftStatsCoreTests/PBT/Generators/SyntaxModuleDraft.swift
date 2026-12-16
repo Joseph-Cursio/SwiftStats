@@ -272,13 +272,7 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
 
     /// The package's files, readable, each under its target's folder.
     var testDescription: String {
-        files.keys
-            .sorted()
-            .flatMap { target in
-                let folder = isTest(Self.targetNames.firstIndex(of: target) ?? 0) ? "Tests" : "Sources"
-                return (files[target] ?? []).map { "// \(folder)/\(target)/\($0.name)\n\($0.source)" }
-            }
-            .joined(separator: "\n")
+        listing(names: .standard)
     }
 
     /// The target of the slot at `place`.

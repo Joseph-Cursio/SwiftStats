@@ -16,6 +16,8 @@
 //  slot; then each file's text is assembled. Indentation is four spaces a
 //  level. Each placed text carries marks on its lines, so the rendering
 //  also reports where each declaration and reference went (`+Lines`).
+//  Slots' names and the C99 names imports spell come from a
+//  `SyntaxModuleNames` table, today's unless a rename gives another.
 //
 
 /// The placed members and blocks of one draft, and its files' texts.
@@ -25,7 +27,9 @@ struct SyntaxModuleRendering {
 
     /// The draft.
     let draft: SyntaxModuleDraft
-    /// Its held slots.
+    /// The slot, target and C99 names it spells.
+    let names: SyntaxModuleNames
+    /// Its held slots, named from `names`.
     let held: [Int: SyntaxModuleDraft.Resolved]
     /// Each slot's members, by place, in placing order.
     private(set) var members: [Int: [Piece]] = [:]
@@ -39,10 +43,16 @@ struct SyntaxModuleRendering {
     /// The other targets each target names, by target.
     private(set) var named: [Int: Set<Int>] = [:]
 
-    /// A rendering of `draft`, nothing placed yet.
+    /// A rendering of `draft` with today's names, nothing placed yet.
     init(_ draft: SyntaxModuleDraft) {
+        self.init(draft, names: .standard)
+    }
+
+    /// A rendering of `draft` spelling `names`, nothing placed yet.
+    init(_ draft: SyntaxModuleDraft, names: SyntaxModuleNames) {
         self.draft = draft
-        held = draft.resolved
+        self.names = names
+        held = draft.resolved(names: names)
     }
 
     /// `text`'s lines, each prefixed by `levels` indentations.
@@ -268,7 +278,7 @@ struct SyntaxModuleRendering {
     func assembled(target: Int, file: Int) -> Assembled {
         var assembled = Assembled()
         for imported in (named[target] ?? []).sorted() {
-            assembled.append("import \(SyntaxModuleDraft.c99Names[imported])")
+            assembled.append("import \(names.c99Names[imported])")
         }
         switch draft.imports[target * SyntaxModuleDraft.fileNames.count + file] {
         case .conditional:

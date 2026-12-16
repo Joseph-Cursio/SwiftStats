@@ -4,19 +4,24 @@
 //
 //  The drafted package as source text (M7b, design §9.4): which slots it
 //  holds (a target past `targetCount` holds none), each held slot's name
-//  (`Bool` for a `Shadow`'s, else its target's prefix and offset), dotted
-//  path, parent, family root and file, the references between held slots
-//  (none from another target into a test target's), the local types as
-//  placed (a sibling takes the host, name and named slot of the local
-//  before it, and most name a slot of their placed target), and each file's
-//  name, as `fileNames(of:)` gives it, and text: the targets it names
-//  imported by their C99 names, its extra import, its top-level
+//  (`Bool` for a `Shadow`'s, else its target's prefix and offset, unless a
+//  `SyntaxModuleNames` table renames it), dotted path, parent, family root
+//  and file, the references between held slots (none from another target
+//  into a test target's), the local types as placed (a sibling takes the
+//  host, name and named slot of the local before it, and most name a slot
+//  of their placed target), and each file's name, as `fileNames(of:)` gives
+//  it, and text: the targets it names imported by their C99 names (the
+//  table's, as the description gives them), its extra import, its top-level
 //  declarations with their nested ones inside them, the nested ones
 //  declared in an extension of their parent, then the extensions,
 //  typealiases and free functions the references, local types and groups
 //  place at file scope. Members and extensions are numbered by their
 //  decision's place, so a reference keeps its name when another is added.
-//  Every name is unique in its target.
+//  Under the standard table every name is unique in its target. Nothing
+//  here checks a renaming table: it must keep the names unique where the
+//  standard table's are, and clear of the names the text also spells
+//  (`Int`, `Array`, `String`, `Double`, `Bool`, the targets'), which
+//  design-v2 §4.2's rename vetting does (`SyntaxModuleEditGen`).
 //
 
 @testable import SwiftStatsCore
@@ -49,32 +54,21 @@ extension SyntaxModuleDraft {
     /// The targets' C99 module names, as imports spell them.
     static let c99Names = ["Alpha", "Beta", "gamma_kit"]
 
-    /// Every held slot, by place.
+    /// Every held slot, by place, named as today (`SyntaxModuleNames.standard`).
     var resolved: [Int: Resolved] {
-        var held: [Int: Resolved] = [:]
-        for place in slots.indices where Self.target(of: place) < targetCount && slots[place].present {
-            let slot = slots[place]
-            let target = Self.target(of: place)
-            let offset = place % Self.slotsPerTarget
-            let candidate = target * Self.slotsPerTarget + slot.parent % Self.slotsPerTarget
-            let parent = held[candidate].flatMap { $0.kind == .protocolType || candidate >= place ? nil : $0 }
-            let name = place == shadowedPlace ? Self.platformName : Self.prefixes[target] + "\(offset)"
-            let inExtension = parent != nil && slot.inExtension && held[parent?.root ?? place]?.fileScoped != true
-            let ownFile = slot.file % fileCounts[target]
-            held[place] = Resolved(
-                place: place,
-                target: target,
-                name: name,
-                path: parent.map { $0.path + "." + name } ?? name,
-                kind: slot.kind,
-                parent: parent?.place,
-                root: parent?.root ?? place,
-                file: parent.map { inExtension ? ownFile : $0.file } ?? ownFile,
-                inExtension: inExtension,
-                fileScoped: parent == nil && slot.fileScoped
-            )
-        }
-        return held
+        resolved(names: .standard)
+    }
+
+    /// Each target's files, by target name, named as today: its file names
+    /// and texts.
+    var files: [String: [(name: String, source: String)]] {
+        files(names: .standard)
+    }
+
+    /// The package's targets as `swift package describe` lists them, named
+    /// as today.
+    var describedTargets: [DescribedTarget] {
+        describedTargets(names: .standard)
     }
 
     /// The place of the slot named `platformName`, when the package has
@@ -135,31 +129,74 @@ extension SyntaxModuleDraft {
         return placed
     }
 
-    /// Each target's files, by target name: its file names and texts.
-    var files: [String: [(name: String, source: String)]] {
-        var rendering = SyntaxModuleRendering(self)
+    /// Every held slot, by place, its name and path spelled from `names`.
+    func resolved(names: SyntaxModuleNames) -> [Int: Resolved] {
+        var held: [Int: Resolved] = [:]
+        for place in slots.indices where Self.target(of: place) < targetCount && slots[place].present {
+            let slot = slots[place]
+            let target = Self.target(of: place)
+            let candidate = target * Self.slotsPerTarget + slot.parent % Self.slotsPerTarget
+            let parent = held[candidate].flatMap { $0.kind == .protocolType || candidate >= place ? nil : $0 }
+            let name = names.slot(place, shadowed: place == shadowedPlace)
+            let inExtension = parent != nil && slot.inExtension && held[parent?.root ?? place]?.fileScoped != true
+            let ownFile = slot.file % fileCounts[target]
+            held[place] = Resolved(
+                place: place,
+                target: target,
+                name: name,
+                path: parent.map { $0.path + "." + name } ?? name,
+                kind: slot.kind,
+                parent: parent?.place,
+                root: parent?.root ?? place,
+                file: parent.map { inExtension ? ownFile : $0.file } ?? ownFile,
+                inExtension: inExtension,
+                fileScoped: parent == nil && slot.fileScoped
+            )
+        }
+        return held
+    }
+
+    /// Each target's files, by its name in `names`: its file names and
+    /// texts, rendered through `names`.
+    func files(names: SyntaxModuleNames) -> [String: [(name: String, source: String)]] {
+        var rendering = SyntaxModuleRendering(self, names: names)
         rendering.place()
         var texts: [String: [(name: String, source: String)]] = [:]
         for target in 0..<targetCount {
-            texts[Self.targetNames[target]] = fileNames(of: target).enumerated().map { file, name in
+            texts[names.targets[target]] = fileNames(of: target).enumerated().map { file, name in
                 (name: name, source: rendering.text(target: target, file: file))
             }
         }
         return texts
     }
 
-    /// The package's targets as `swift package describe` lists them.
-    var describedTargets: [DescribedTarget] {
+    /// The package's targets as `swift package describe` lists them, each
+    /// with its name and C99 name from `names`.
+    func describedTargets(names: SyntaxModuleNames) -> [DescribedTarget] {
         (0..<targetCount).map { target in
-            let name = Self.targetNames[target]
+            let name = names.targets[target]
             return DescribedTarget(
                 name: name,
                 type: isTest(target) ? "test" : "library",
                 moduleType: "SwiftTarget",
                 path: (isTest(target) ? "Tests/" : "Sources/") + name,
-                sources: fileNames(of: target).sorted()
+                sources: fileNames(of: target).sorted(),
+                c99name: names.c99Names[target]
             )
         }
+    }
+
+    /// The package's files, readable, each under its target's folder, as
+    /// rendered through `names`.
+    func listing(names: SyntaxModuleNames) -> String {
+        let rendered = files(names: names)
+        return rendered.keys
+            .sorted()
+            .flatMap { target in
+                let folder = isTest(names.targets.firstIndex(of: target) ?? 0) ? "Tests" : "Sources"
+                return (rendered[target] ?? []).map { "// \(folder)/\(target)/\($0.name)\n\($0.source)" }
+            }
+            .joined(separator: "\n")
     }
 
     /// The held slot at `place` as a file of target `module` may name it:

@@ -29,9 +29,15 @@ struct CouplingPackage {
         package.root
     }
 
-    /// The package of `draft`.
+    /// The package of `draft`, with today's names.
     init(_ draft: SyntaxModuleDraft) throws {
-        try self.init(files: draft.files, described: draft.describedTargets)
+        try self.init(draft, names: .standard)
+    }
+
+    /// The package of `draft`, its slots, targets and C99 names spelled
+    /// from `names`.
+    init(_ draft: SyntaxModuleDraft, names: SyntaxModuleNames) throws {
+        try self.init(files: draft.files(names: names), described: draft.describedTargets(names: names))
     }
 
     /// The package whose only file holds `bytes` as they are (a byte

@@ -14,7 +14,8 @@
 //  other extension block (of a slot's parent, around a conformance, an
 //  extension member or a protocol's method), since an extension of a type
 //  its file can't see, `private` in another file, joins a group, placed at
-//  its first head; each by target, file and line, counted from 1.
+//  its first head; each by target, file and line, counted from 1. A
+//  `SyntaxModuleNames` table changes no line, only the paths' target names.
 //
 
 extension SyntaxModuleRendering {
@@ -133,18 +134,30 @@ extension SyntaxModuleRendering {
 }
 
 extension SyntaxModuleDraft {
-    /// Where the rendering puts each declaration and reference
-    /// (`SyntaxModuleRendering.Mark`), by target, file and line.
+    /// Where the rendering with today's names puts each declaration and
+    /// reference (`SyntaxModuleRendering.Mark`), by target, file and line.
     var lines: [SyntaxModuleRendering.Mark: SyntaxModuleRendering.Line] {
-        var rendering = SyntaxModuleRendering(self)
+        lines(names: .standard)
+    }
+
+    /// Where the rendering spelling `names` puts each declaration and
+    /// reference, by target, file and line.
+    func lines(names: SyntaxModuleNames) -> [SyntaxModuleRendering.Mark: SyntaxModuleRendering.Line] {
+        var rendering = SyntaxModuleRendering(self, names: names)
         rendering.place()
         return rendering.lines()
     }
 
     /// The package-relative path of the file `line` is in, as the scan
-    /// reads it: its target's folder, then its name.
+    /// reads it, with today's names.
     func path(of line: SyntaxModuleRendering.Line) -> String {
+        path(of: line, names: .standard)
+    }
+
+    /// The package-relative path of the file `line` is in, as the scan
+    /// reads it: its target's folder, then its name in `names`.
+    func path(of line: SyntaxModuleRendering.Line, names: SyntaxModuleNames) -> String {
         let folder = isTest(line.target) ? "Tests" : "Sources"
-        return "\(folder)/\(Self.targetNames[line.target])/\(fileNames(of: line.target)[line.file])"
+        return "\(folder)/\(names.targets[line.target])/\(fileNames(of: line.target)[line.file])"
     }
 }
