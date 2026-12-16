@@ -18,10 +18,11 @@
 //  place at file scope. Members and extensions are numbered by their
 //  decision's place, so a reference keeps its name when another is added.
 //  Under the standard table every name is unique in its target. Nothing
-//  here checks a renaming table: it must keep the names unique where the
-//  standard table's are, and clear of the names the text also spells
-//  (`Int`, `Array`, `String`, `Double`, `Bool`, the targets'), which
-//  design-v2 §4.2's rename vetting does (`SyntaxModuleEditGen`).
+//  here checks a renaming table: it must keep every path unique, and every
+//  name but two nested ones under different parents, and clear of the
+//  names the text also spells (`Int`, `Array`, `String`, `Double`, `Bool`,
+//  the targets'), which design-v2 §4.2's rename vetting does
+//  (`SyntaxModuleEditGen.refusal(of:modules:taken:)`).
 //
 
 @testable import SwiftStatsCore

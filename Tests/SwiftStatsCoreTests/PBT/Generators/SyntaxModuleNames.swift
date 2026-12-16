@@ -37,9 +37,9 @@ struct SyntaxModuleNames: Sendable {
     let c99Names: [String]
     /// Each renamed slot's simple name, by place; a slot not here keeps
     /// its standard name. Nothing here checks the names: a renaming table
-    /// must keep every name unique where the draft's are, and clear of the
-    /// names the rendering also spells (design-v2 §4.2's rename vetting,
-    /// `SyntaxModuleEditGen`'s).
+    /// must keep every path unique, and every name but two nested ones
+    /// under different parents, and clear of the names the rendering also
+    /// spells (design-v2 §4.2's rename vetting, `SyntaxModuleEditGen`'s).
     let slots: [Int: String]
 
     /// Whether each target's C99 name is the one SwiftPM derives from its

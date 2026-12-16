@@ -1,0 +1,304 @@
+import Foundation
+import PropertyBased
+import SwiftParser
+@testable import SwiftStatsCore
+import Testing
+
+/// What the drafted package edit generator draws (round 2, design-v2 §4.2,
+/// census): from a fixed seed, a thousand renames reach each class
+/// `SyntaxModuleEditGen+RenameLabels` names an exact number of times, each
+/// counted by the branch that produced it, refusals and their reasons
+/// among them; and every rename leaves the draft as drawn, gives each
+/// target the C99 name SwiftPM derives from its name, renders files that
+/// parse with no error and are today's with each renamed name replaced as
+/// a whole word, describes the new names and reports today's lines, and
+/// declares each held slot once under its new name in its new target,
+/// byte for byte; and its names are vetted: no new name is a Swift
+/// keyword, a name the text spells, a module's name, or a platform type,
+/// two held types share a simple name only under two parents of one
+/// target, as the sub-branch gives, and no two targets' folders fold to
+/// one. The counts hold under this engine's generator code; a change to a
+/// rate or pool in `SyntaxModuleGen` or `SyntaxModuleEditGen`, or to the
+/// interpreter, redraws them.
+@Suite("Drafted package edit generator")
+struct SyntaxModuleEditGenTests {
+    /// The draws each meta-test makes.
+    static let draws = 1_000
+    /// The attempts allowed per draw: nothing rejects a value, so one is
+    /// always enough.
+    static let attempts = 10
+    /// The fixed seed the meta-tests draw from.
+    static let seeded = Xoshiro(seed: (1, 2, 3, 4))
+
+    /// The census of renames: how many of the thousand reach each label.
+    /// R2.6 (100 runs) needs its two sub-branches, "a simple name under two
+    /// parents" and "a name re-spelled in NFD", in at least 194 each, D14's
+    /// count for 100 runs with design-v2's 1.5× margin. Its planted join of
+    /// extension facts by last path component needs "a shared name on an
+    /// extended type", which the drafts cap below that (79: 256 runs).
+    static let census: [String: Int] = [
+        "a name re-spelled in NFD": 229,
+        "a nested slot renamed": 411,
+        "a path renamed through its parent": 294,
+        "a renamed target's C99 name differs from its name": 53,
+        "a renamed type in a cycle": 371,
+        "a shared name on an extended type": 79,
+        "a simple name under two parents": 212,
+        "a slot rename refused: a Swift keyword": 380,
+        "a slot rename refused: a module name": 295,
+        "a slot rename refused: a name already taken": 291,
+        "a slot rename refused: a name taken in another normal form": 4,
+        "a slot rename refused: a name the text spells": 467,
+        "a slot rename refused: a platform type": 298,
+        "a slot rename refused: a slot named like a platform type": 223,
+        "a target rename refused: a module name": 63,
+        "a target rename refused: a type's name": 29,
+        "a target rename refused: another target's name": 70,
+        "a target rename refused: the name it has": 20,
+        "a target renamed": 226,
+        "a top-level slot renamed": 824,
+        "nothing renamed": 39,
+        "two cycles of one size": 91,
+        "two cycles of one size reordered by the rename": 9,
+        "two parents refused: no two nested types of one target under different parents": 618
+    ]
+
+    /// The held types of `draft` declared in `files` outside twins, each
+    /// as its target's name and its simple name's scalars in hex, with
+    /// how many times: a line holding a kind's keyword, then a name, and
+    /// ending `{`, a local type's left out.
+    static func declarations(in files: [String: [(name: String, source: String)]]) -> [String: Int] {
+        var declared: [String: Int] = [:]
+        for (target, texts) in files {
+            for (_, source) in texts {
+                var inTwin = false
+                for line in source.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+                    inTwin = line == "#if TWIN" ? true : (line == "#endif" ? false : inTwin)
+                    let words = line.split(separator: " ")
+                    for kind in SyntaxModuleDraft.Kind.allCases where inTwin == false {
+                        if let place = words.firstIndex(of: Substring(kind.rawValue)), place + 1 < words.count,
+                           words.last == "{", words[place + 1].hasPrefix("Local") == false {
+                            declared[key(target, String(words[place + 1].prefix { $0 != ":" })), default: 0] += 1
+                        }
+                    }
+                }
+            }
+        }
+        return declared
+    }
+
+    /// `target` and `name`'s scalars, in hex, so two spellings of one NFC
+    /// stay apart.
+    static func key(_ target: String, _ name: String) -> String {
+        "\(target) " + name.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: ",")
+    }
+
+    /// What is wrong with `edit`'s rendering after the rename against its
+    /// rendering before it: a target's files not the files before, under
+    /// its new name, each text the text before with each held slot's name
+    /// and each C99 name replaced as a whole word, byte for byte; a
+    /// described target not the one before with the new name, path and C99
+    /// name; a line moved; or a line's path not the one before with its
+    /// target's new name.
+    static func renameFindings(_ edit: SyntaxModuleEdit) -> [String] {
+        let draft = edit.draft
+        let (before, after) = (edit.before, edit.names)
+        let newNames = edit.edited.resolved(names: after)
+        var words: [String: String] = [:]
+        for (place, type) in draft.resolved(names: before) {
+            words[type.name] = newNames[place]?.name
+        }
+        for (target, c99Name) in before.c99Names.enumerated() {
+            words[c99Name] = after.c99Names[target]
+        }
+        var findings: [String] = []
+        let old = draft.files(names: before)
+        let new = edit.edited.files(names: after)
+        for target in 0..<draft.targetCount {
+            let expected = (old[before.targets[target]] ?? []).map { file in
+                Array("\(file.name)\n\(SyntaxModuleGenTests.replacingWords(in: file.source, words))".utf8)
+            }
+            if (new[after.targets[target]] ?? []).map({ Array("\($0.name)\n\($0.source)".utf8) }) != expected {
+                findings.append("target \(target): files differ")
+            }
+        }
+        if new.count != draft.targetCount {
+            findings.append("\(new.count) targets' files")
+        }
+        let described = zip(draft.describedTargets(names: before), edit.edited.describedTargets(names: after))
+        for (target, (was, now)) in described.enumerated() {
+            let folder = was.path.prefix { $0 != "/" }
+            let same = was.type == now.type && was.moduleType == now.moduleType && was.sources == now.sources
+            if same == false || now.name != after.targets[target] || now.path != "\(folder)/\(now.name)"
+                || now.c99name != after.c99Names[target] {
+                findings.append("target \(target): described \(now.name) \(now.path) \(now.c99name)")
+            }
+        }
+        let lines = edit.edited.lines(names: after)
+        if lines != draft.lines(names: before) {
+            findings.append("lines moved")
+        }
+        for line in Set(lines.values) {
+            let spelled = draft.path(of: line, names: before)
+            var parts = spelled.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            parts[1] = after.targets[line.target]
+            if edit.edited.path(of: line, names: after) != parts.joined(separator: "/") {
+                findings.append("path of \(line): \(edit.edited.path(of: line, names: after))")
+            }
+        }
+        return findings
+    }
+
+    /// What is wrong with the names `edit`'s draft is rendered with before
+    /// the rename: targets and C99 names not today's, or a slot named
+    /// other than as today unless the rename re-spells it in NFD, its name
+    /// before in NFC and after in NFD, one name by canonical equivalence
+    /// and two spellings by their scalars; such a slot exactly when the
+    /// rename counts "a name re-spelled in NFD".
+    static func beforeFindings(_ edit: SyntaxModuleEdit) -> [String] {
+        let standard = SyntaxModuleNames.standard
+        var findings: [String] = []
+        if edit.before.targets != standard.targets || edit.before.c99Names != standard.c99Names {
+            findings.append("targets before \(edit.before.targets) \(edit.before.c99Names)")
+        }
+        for (place, nfc) in edit.before.slots {
+            let nfd = edit.names.slots[place] ?? ""
+            let spelled = nfc.precomposedStringWithCanonicalMapping.unicodeScalars.elementsEqual(nfc.unicodeScalars)
+                && nfd.decomposedStringWithCanonicalMapping.unicodeScalars.elementsEqual(nfd.unicodeScalars)
+                && nfc.unicodeScalars.elementsEqual(nfd.unicodeScalars) == false && nfc == nfd
+            if spelled == false {
+                findings.append("slot \(place) before \(nfc), after \(nfd)")
+            }
+        }
+        if edit.before.slots.isEmpty == edit.labels.contains(SyntaxModuleEditGen.nfdName) {
+            findings.append("\(edit.before.slots.count) names re-spelled")
+        }
+        return findings
+    }
+
+    /// Whether `name` is a keyword, a name the text spells (one of its
+    /// spelled names, or a local type's, a group's struct's or an alias's:
+    /// `Local`, `Inner` or `Alias` then a number), a module's name of
+    /// `modules` or a platform type.
+    static func hazardous(_ name: String, modules: Set<String>) -> Bool {
+        let numbered = ["Alias", "Inner", "Local"].contains { prefix in
+            name.hasPrefix(prefix) && Int(name.dropFirst(prefix.count)) != nil
+        }
+        return SyntaxModuleEditGen.keywords.contains(name) || SyntaxModuleEditGen.spelledNames.contains(name)
+            || numbered || modules.contains(name) || SyntaxModuleEditGen.platformNames.contains(name)
+    }
+
+    /// What is wrong with `edit`'s names as the vetting promises them: a
+    /// held type named like a platform type renamed; a held type's new
+    /// name, or a renamed target's name or C99 name, that is a keyword, a
+    /// name the text spells, a module's name (a target's, for a slot) or a
+    /// platform type; two held types sharing a simple name (by NFC) other
+    /// than one pair of nested types of one target under different
+    /// parents; two targets whose names fold to one.
+    static func vettingFindings(_ edit: SyntaxModuleEdit) -> [String] {
+        let names = edit.names
+        let held = edit.draft.resolved(names: names)
+        let standard = SyntaxModuleNames.standard
+        let modules = Set(standard.targets + standard.c99Names + names.targets + names.c99Names)
+            .union(SyntaxModuleEditGen.importedModules)
+        var findings: [String] = []
+        let standardNames = edit.draft.resolved
+        for (place, name) in names.slots where held[place] != nil {
+            if let was = standardNames[place]?.name, SyntaxModuleEditGen.platformNames.contains(was)
+                || SyntaxModuleEditGen.spelledNames.contains(was) {
+                findings.append("slot \(place), named like a platform type, renamed \(name)")
+            }
+            if hazardous(name, modules: modules) {
+                findings.append("slot \(place) named \(name)")
+            }
+        }
+        for target in 0..<edit.draft.targetCount where names.targets[target] != standard.targets[target] {
+            for name in [names.targets[target], names.c99Names[target]]
+            where hazardous(name, modules: SyntaxModuleEditGen.importedModules) {
+                findings.append("target \(target) named \(name)")
+            }
+        }
+        let byName = Dictionary(grouping: held.values) { $0.name.precomposedStringWithCanonicalMapping }
+        for (name, types) in byName where types.count > 1 {
+            let apart = types.count == 2 && types.allSatisfy { $0.parent != nil } && types[0].target == types[1].target
+                && types[0].parent != types[1].parent
+            let given = names.slots[types[0].place] != nil && edit.labels.contains(SyntaxModuleEditGen.sharedName)
+            if apart == false || given == false {
+                findings.append("\(types.count) types named \(name)")
+            }
+        }
+        let folders = names.targets.prefix(edit.draft.targetCount).map { $0.lowercased() }
+        if Set(folders).count < folders.count {
+            findings.append("targets \(names.targets) fold")
+        }
+        return findings
+    }
+
+    /// What is wrong with `edit`'s shared-name classes against its
+    /// rendering after the rename, `files`: "a simple name under two
+    /// parents" counted, or not, as two held types share a simple name (by
+    /// NFC); "a shared name on an extended type" counted, or not, as a file
+    /// of their target opens an extension of either (its head `extension`,
+    /// then the type's path, then `{` or `:`).
+    static func sharedFindings(
+        _ edit: SyntaxModuleEdit,
+        files: [String: [(name: String, source: String)]]
+    ) -> [String] {
+        let held = edit.edited.resolved(names: edit.names)
+        let byName = Dictionary(grouping: held.values) { $0.name.precomposedStringWithCanonicalMapping }
+        let pair = byName.values.first { $0.count == 2 } ?? []
+        let lines = pair.first.map { type in
+            (files[edit.names.targets[type.target]] ?? []).flatMap { $0.source.split(separator: "\n") }
+        } ?? []
+        let extended = pair.contains { type in
+            lines.contains { $0.hasPrefix("extension \(type.path) {") || $0.hasPrefix("extension \(type.path):") }
+        }
+        var findings: [String] = []
+        if edit.labels.contains(SyntaxModuleEditGen.sharedName) == pair.isEmpty {
+            findings.append("\(pair.count) types share a name")
+        }
+        if edit.labels.contains(SyntaxModuleEditGen.sharedExtended) != extended {
+            findings.append("an extension of \(pair.map(\.path)): \(extended)")
+        }
+        return findings
+    }
+
+    @Test("a thousand renames reach each rename, sub-branch, refusal and cycle class exactly so often")
+    func classes() throws {
+        var random = Self.seeded
+        var counts: [String: Int] = [:]
+        for _ in 0..<Self.draws {
+            let edit = try SyntaxModuleEditGen.renamed.run(using: &random, limit: Self.attempts)
+            for label in edit.labels {
+                counts[label, default: 0] += 1
+            }
+        }
+
+        #expect(counts == Self.census)
+    }
+
+    @Test("every rename leaves its draft, parses, renders its names through and passes its own vetting")
+    func renamesRenderAsDrawn() throws {
+        var random = Self.seeded
+        for _ in 0..<Self.draws {
+            let edit = try SyntaxModuleEditGen.renamed.run(using: &random, limit: Self.attempts)
+            let files = edit.edited.files(names: edit.names)
+            var parsed = true
+            for texts in files.values {
+                parsed = parsed && texts.allSatisfy { Parser.parse(source: $0.source).hasError == false }
+            }
+            let held = edit.edited.resolved(names: edit.names).values
+            let expected = Dictionary(held.map { (Self.key(edit.names.targets[$0.target], $0.name), 1) }) { $0 + $1 }
+
+            #expect(edit.edited.testDescription == edit.draft.testDescription)
+            #expect(Self.beforeFindings(edit).isEmpty, "\(Self.beforeFindings(edit))\n\(edit.testDescription)")
+            #expect(edit.names.c99NamesFollowTargets, "\(edit.testDescription)")
+            #expect(parsed, "\(edit.testDescription)")
+            #expect(Self.renameFindings(edit).isEmpty, "\(Self.renameFindings(edit))\n\(edit.testDescription)")
+            #expect(Self.declarations(in: files) == expected, "\(edit.testDescription)")
+            #expect(Self.vettingFindings(edit).isEmpty, "\(Self.vettingFindings(edit))\n\(edit.testDescription)")
+            let shared = Self.sharedFindings(edit, files: files)
+            #expect(shared.isEmpty, "\(shared)\n\(edit.testDescription)")
+        }
+    }
+}
