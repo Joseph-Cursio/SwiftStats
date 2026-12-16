@@ -13,12 +13,12 @@
 //  their UTF-8 bytes, since Swift's `==` on strings is canonical
 //  equivalence: two pattern lists spelled with different normal forms
 //  match different text, so they are different options. A collector that
-//  doesn't compare because `swiftstats` doesn't says so with `swiftstats`'
-//  own cause, naming SwiftStats' build only when the builds differ. When
-//  `swiftstats` doesn't compare and a snapshot holds no syntax coupling,
-//  its reason says that snapshot predates M7b (design §8.2): every pre-M7b
-//  snapshot is another build, so this is where an old snapshot's missing
-//  coupling shows.
+//  doesn't compare because `swiftstats` or the T1 build doesn't says so
+//  with that collector's own cause, naming a different build only when the
+//  builds differ. When `swiftstats` doesn't compare and a snapshot holds
+//  no syntax coupling, its reason says that snapshot predates M7b (design
+//  §8.2): every pre-M7b snapshot is another build, so this is where an old
+//  snapshot's missing coupling shows.
 //
 
 import Foundation
@@ -42,9 +42,6 @@ enum Comparability {
     /// Collectors whose results come from the T1 build's output, so they
     /// compare only when `build` does too.
     private static let needingBuild: Set<String> = [IndexAdapter.name, PeripheryAdapter.name]
-    /// Why a collector of `needingBuild` doesn't compare when `build`
-    /// doesn't.
-    private static let buildDiffers = "the build differs: the index and the dead code come from it"
 
     /// Each collector in either of two different snapshots, sorted by
     /// name.
@@ -78,7 +75,7 @@ enum Comparability {
         return names.map { name in
             var result = compared(name)
             if needingBuild.contains(name), result.outcome == .compared, buildOutcome.outcome != .compared {
-                result = (.notComparable, buildDiffers)
+                result = (.notComparable, buildReason(buildOutcome.reason))
             }
             return CollectorComparison(name: name, outcome: result.outcome, reason: result.reason)
         }
@@ -124,6 +121,16 @@ enum Comparability {
         }
         let detail = cause.map { " (\($0))" } ?? ""
         return "SwiftStats' own results don't compare\(detail), and its own code \(work)"
+    }
+
+    /// Why a collector of `needingBuild` doesn't compare when `build`
+    /// doesn't for `cause`.
+    private static func buildReason(_ cause: String?) -> String {
+        guard cause != differentBuilds else {
+            return "the build differs: the index and the dead code come from it"
+        }
+        let detail = cause.map { " (\($0))" } ?? ""
+        return "the build's results don't compare\(detail): the index and the dead code come from the same build"
     }
 
     /// Whether two runs of one collector compare, and why not; `oneRun`

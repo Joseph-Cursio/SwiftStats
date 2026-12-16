@@ -2,11 +2,13 @@
 //  ComparabilityReasonTests.swift
 //  SwiftStatsCoreTests
 //
-//  The reason given for a collector SwiftStats' own code reads or maps
-//  when `swiftstats` doesn't compare (PRD §6.6): a build difference only
-//  when SwiftStats' builds differ, and otherwise what kept its own results
-//  from comparing. Saying "build" for an option sends the reader looking
-//  for a rebuild when a rescan with matching options is the fix.
+//  The reason given for a collector that needs another to compare, when
+//  that one doesn't (PRD §6.6): those SwiftStats' own code reads or maps
+//  need `swiftstats`, and the index and the dead code also need the T1
+//  build. The reason is a build difference only when the builds differ,
+//  and otherwise what kept the other's results from comparing. Saying
+//  "build" for an option sends the reader looking for a rebuild when a
+//  rescan with matching options is the fix.
 //
 
 import Foundation
@@ -47,20 +49,20 @@ struct ComparabilityReasonTests {
         )
     }
 
-    /// Each collector's reason between a snapshot whose `swiftstats` run is
-    /// the default one and a snapshot where it is `own`. Every other
-    /// collector runs alike in both.
-    private static func reasons(_ own: CollectorRunInfo) -> [String: String] {
-        let info = { (swiftstats: CollectorRunInfo) in
+    /// Each collector's reason between a snapshot of default runs and one
+    /// where `changed` replaces the run of its name.
+    private static func reasons(_ changed: CollectorRunInfo) -> [String: String] {
+        let runs = (["swiftstats", "swiftlint"] + ownWork.keys.sorted()).map { run($0) }
+        let info = { (collectors: [CollectorRunInfo]) in
             SnapshotInfo(
                 package: "P",
                 git: .outsideGit,
                 date: "d",
                 toolchain: SnapshotHarness.toolchain,
-                collectors: [swiftstats, run("swiftlint")] + ownWork.keys.sorted().map { run($0) }
+                collectors: collectors
             )
         }
-        let comparisons = Comparability.compare(info(run("swiftstats")), info(own))
+        let comparisons = Comparability.compare(info(runs), info(runs.map { $0.name == changed.name ? changed : $0 }))
         return Dictionary(uniqueKeysWithValues: comparisons.compactMap { comparison in
             comparison.reason.map { reason in (comparison.name, reason) }
         })
@@ -91,7 +93,34 @@ struct ComparabilityReasonTests {
         #expect(Self.reasons(own) == expected.merging(["swiftstats": cause]) { $1 })
     }
 
-    @Test("nothing has a reason when SwiftStats' own results compare")
+    @Test("the index and the dead code say the T1 build differs when it does")
+    func differentT1Builds() {
+        let reason = "the build differs: the index and the dead code come from it"
+
+        #expect(Self.reasons(Self.run("build", identity: "swift:other"))
+            == ["build": "different builds", "index": reason, "periphery": reason])
+    }
+
+    @Test(
+        """
+        when the T1 builds aren't known to differ, the index and the dead code say what kept the build's results \
+        from comparing
+        """,
+        arguments: [
+            (run("build", options: [".swift-version: 6.4.1"]), "different options"),
+            (run("build", version: "2"), "different versions"),
+            (run("build", identity: nil), "a build identity is unknown"),
+            (run("build", state: .skipped), "skipped in the newer snapshot: not found")
+        ]
+    )
+    func sameT1Build(build: CollectorRunInfo, cause: String) {
+        let reason = "the build's results don't compare (\(cause)): "
+            + "the index and the dead code come from the same build"
+
+        #expect(Self.reasons(build) == ["build": cause, "index": reason, "periphery": reason])
+    }
+
+    @Test("nothing has a reason when every run matches")
     func compared() {
         #expect(Self.reasons(Self.run("swiftstats")).isEmpty)
     }
