@@ -9,7 +9,10 @@
 //  `renamingMapsTheBlock`: an injective rename maps the block. Its shared
 //  check is in `+RenameChecks` and `+RenameOrder`, its identity map in
 //  `SyntaxRenameMap`, its named examples in `+RenameExamples`, and the
-//  census of its cases in `SyntaxModuleEditGenTests`.
+//  census of its cases in `SyntaxModuleEditGenTests`. R2.7,
+//  `movingADeclarationKeepsTheBlock` (`+Move`): a move of a declaration to
+//  another file of its target keeps the block; its named examples are in
+//  `+MoveExamples` and its in-tree planted defects in `+MoveDefects`.
 //
 
 import PropertyBased
@@ -45,6 +48,24 @@ struct SyntaxMetamorphicPBT {
     /// count with the 1.5× margin for its rarest class, 226 of 1,000, is
     /// 85, so the card's 100 stand.
     static let renameRuns = 100
+
+    /// The classes `movingADeclarationKeepsTheBlock` must reach: a move
+    /// kept (where `typeFile` set for every top-level type changes the
+    /// block), and a move that parts a type from, or brings it to, an
+    /// extension member's extension (the only class where extension facts
+    /// joined only within the type's file can change the block's values;
+    /// on any other they change only its warnings). The census
+    /// (`SyntaxModuleEditGenTests`) gives them 603 and 248 of 1,000.
+    static let moveAntecedents = [SyntaxModuleEditGen.moveKept, SyntaxModuleEditGen.extensionCrossed]
+
+    /// The base runs of `movingADeclarationKeepsTheBlock`, the R2.7
+    /// card's 100 raised: its planted join of extension facts only within
+    /// the type's file changes the block's values on as few as 183 of
+    /// 1,000 moves (183, 190 and 190 for three seeds, planted in scratch;
+    /// 245 to 285 counting the warnings its unjoined facts give), and D14's
+    /// count with design-v2's 1.5× margin for 183 is 107. Its rarest
+    /// required class, 248 of 1,000, needs 77.
+    static let moveRuns = 107
 
     /// The measure of `draft` rendered with `names`, as a scan measures
     /// it; nil when the package couldn't be written.

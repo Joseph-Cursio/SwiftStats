@@ -64,10 +64,11 @@ extension SyntaxMetamorphicPBT {
     }
 
     /// The rows of the module-level lists after `map`, in NFC: import
-    /// pairs, module values by target, unresolved extensions without their
-    /// positions, and the builder's warnings' messages, each list sorted
-    /// by its rows' scalars.
-    static func moduleRows(_ built: SyntaxCouplingBuilder.Built, map: SyntaxRenameMap?) -> [String: [String]] {
+    /// pairs, unresolved extensions without their positions, and the
+    /// builder's warnings' messages, each list in its stored order; and
+    /// module values by target, stored in no order (a dictionary), sorted
+    /// by their rows' scalars.
+    static func moduleLists(_ built: SyntaxCouplingBuilder.Built, map: SyntaxRenameMap?) -> [String: [String]] {
         let module = { (name: String) in SyntaxRenameMap.nfc(map?.module(name) ?? name) }
         let pairs = built.report.moduleEdges.map { edge in
             let counts = [edge.facts, edge.conditionalFacts, edge.exportedFacts, edge.files].map(String.init)
@@ -80,10 +81,16 @@ extension SyntaxMetamorphicPBT {
                 ?? unresolved.extendedType)
         }
         let warnings = built.warnings.map { SyntaxRenameMap.nfc(map?.words($0.message) ?? $0.message) }
-        let lists = [
-            "import pairs": pairs, "module values": values, "unresolved extensions": extensions, "warnings": warnings
+        return [
+            "import pairs": pairs, "module values": values.sorted(by: scalarsPrecede),
+            "unresolved extensions": extensions, "warnings": warnings
         ]
-        return lists.mapValues { $0.sorted(by: scalarsPrecede) }
+    }
+
+    /// The rows of `moduleLists`, each list sorted by its rows' scalars,
+    /// so lists compare whatever order each side stores them in.
+    static func moduleRows(_ built: SyntaxCouplingBuilder.Built, map: SyntaxRenameMap?) -> [String: [String]] {
+        moduleLists(built, map: map).mapValues { $0.sorted(by: scalarsPrecede) }
     }
 
     /// Whether `lhs`'s scalars come before `rhs`'s.
