@@ -115,8 +115,9 @@ public struct SignalItem: Codable, Hashable, Sendable {
         /// Its copies: for divergent clones, those with a production family
         /// outside generated files now.
         public let copies: Int
-        /// Distinct commits in the window that changed its families; nil
-        /// when the signal doesn't count them.
+        /// Distinct non-sweep commits in the window that edited its
+        /// families, the ones creating them aside; nil when the signal
+        /// doesn't count them.
         public let churn: Int?
         /// How its copies changed since an earlier snapshot; nil when the
         /// signal doesn't compare one. Nested, not flat, so that a signal

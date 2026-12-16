@@ -68,7 +68,8 @@ extension MarkdownSignals {
         ]
     }
 
-    /// Clone hotspot: the class and how often its copies changed.
+    /// Clone hotspot: the class and how many commits edited its copies,
+    /// not those creating them.
     static var cloneHotspotColumns: [Column] {
         [
             ("Kind", clone(kind)),

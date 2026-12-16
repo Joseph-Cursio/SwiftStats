@@ -48,4 +48,19 @@ struct FamilyCommits {
             .compactMap { $0 < log.count ? log[$0] : nil }
             .filter { $0.sweep == false }
     }
+
+    /// The commits that changed `family` after the one that created it,
+    /// sweeps left out, newest first. The creating commit is the oldest of
+    /// the family's changes, made when the family was first seen. All count
+    /// when the history doesn't hold it, as for a family added in a merge
+    /// commit, which the walk leaves out.
+    func edits(of family: FamilyRef) -> [HistoryLogEntry] {
+        let changes = (ordinals[family] ?? [])
+            .sorted()
+            .compactMap { $0 < log.count ? log[$0] : nil }
+        let holdsCreation = changes.last.map { $0.date == rows[family]?.firstSeen } ?? false
+        return changes
+            .dropLast(holdsCreation ? 1 : 0)
+            .filter { $0.sweep == false }
+    }
 }
