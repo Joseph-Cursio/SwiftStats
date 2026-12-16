@@ -142,10 +142,12 @@ extension SyntaxModuleEditGen {
     /// neither named like a platform type, in only about a quarter, so
     /// design-v2's 0.25 gave the label in 65 of the census' 1,000 renames
     /// and 0.75 in 188; R2.6 needs at least 194, D14's count for its 100
-    /// runs with a 1.5× margin: 212 at 0.85. Its pair is an extended one
-    /// when the draft holds one, which gives "a shared name on an extended
-    /// type" in 79 (97 at 1.0): no weight reaches 194 for it, so R2.6
-    /// needs 256 runs for it by D14 with the margin (207 at 1.0).
+    /// runs with a 1.5× margin: 212 at 0.85. Its pair is one whose
+    /// extensions the block shows when the draft holds one, else an
+    /// extended one, which gives "a shared name on a type whose extension
+    /// the block shows" in 30 and "a shared name on an extended type" in
+    /// 79: no weight reaches 194 for either, the drafts holding too few
+    /// such pairs.
     static let sharedRate: Float = 0.85
     /// How often the "name re-spelled in NFD" sub-branch fires:
     /// design-v2's 0.25, giving the label in 229 of the census' 1,000
@@ -243,10 +245,12 @@ extension SyntaxModuleEditGen {
 
     /// Gives the names the two sub-branches of `draw` decide, as fired, to
     /// the slots of `held`, `draft`'s, they pick: first one name to a pair
-    /// under two parents, one of them extended when any such pair is
-    /// (`isExtended(_:in:held:kept:)`, so R2.6's planted join of extension
-    /// facts by last path component has its antecedent as often as the
-    /// drafts allow), then a name re-spelled in NFD to another slot;
+    /// under two parents, preferring a pair both of whose extensions the
+    /// block shows, then one of whose does
+    /// (`showsExtension(_:held:edges:)`), then one with an extension at
+    /// all (`isExtended(_:in:held:kept:)`), so R2.6's planted join of
+    /// extension facts by last path component has its antecedent as often
+    /// as the drafts allow, then a name re-spelled in NFD to another slot;
     /// never to a slot named like a platform type (`keepsName(_:)`).
     static func giveSubBranches(
         _ draw: RenameDraw,
@@ -257,10 +261,17 @@ extension SyntaxModuleEditGen {
         if draw.shared.fires {
             let pairs = sharedPairs(held).filter { renamable($0.first, held: held) && renamable($0.second, held: held) }
             let kept = draft.keptReferences.map(\.reference)
-            let extended = pairs.filter { pair in
-                [pair.first, pair.second].contains { isExtended($0, in: draft, held: held, kept: kept) }
-            }
-            let eligible = extended.isEmpty ? pairs : extended
+            let edges = draft.edgeReferences.map(\.reference)
+            let shown = { (place: Int) in showsExtension(place, held: held, edges: edges) }
+            let tiers = [
+                pairs.filter { shown($0.first) && shown($0.second) },
+                pairs.filter { shown($0.first) || shown($0.second) },
+                pairs.filter { pair in
+                    [pair.first, pair.second].contains { isExtended($0, in: draft, held: held, kept: kept) }
+                },
+                pairs
+            ]
+            let eligible = tiers.first { $0.isEmpty == false } ?? []
             if eligible.isEmpty {
                 renaming.labels.insert(sharedRefused + noPair)
             } else {

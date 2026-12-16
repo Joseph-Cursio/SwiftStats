@@ -7,7 +7,8 @@
 //  renamed, the two sub-branches, each refusal and its reason), and those
 //  read from the draft and the rename's tables alone, so a thousand draws
 //  cost no scan: a path renamed through its parent, a shared name on a
-//  type with an extension, nothing renamed, and the cycle classes R2.6's
+//  type with an extension (and on one whose extension the block shows),
+//  nothing renamed, and the cycle classes R2.6's
 //  cycle law needs. Identities compare as Swift's `String` does, by
 //  canonical equivalence, so a name re-spelled in NFD keeps its type's
 //  identity (M7b design §3.6). Cycles are those of the draft's edges
@@ -40,6 +41,11 @@ extension SyntaxModuleEditGen {
     /// type declared in an extension of it, or a conformance or member
     /// added by one, or, as a protocol, a body placed in one.
     static let sharedExtended = "a shared name on an extended type"
+    /// When a type sharing a name with another holds an extension the
+    /// measured block shows (`showsExtension(_:held:edges:)`): the class
+    /// where R2.6's planted join of extension facts by last path component
+    /// changes the block, so a subset of `sharedExtended`.
+    static let sharedShown = "a shared name on a type whose extension the block shows"
     /// When nothing is renamed.
     static let nothingRenamed = "nothing renamed"
     /// When a cycle's member takes another identity.
@@ -88,6 +94,7 @@ extension SyntaxModuleEditGen {
         let checks: [(Bool, String)] = [
             (throughParent, pathThroughParent),
             (sharedExtended(draft, names: after), sharedExtended),
+            (sharedShown(draft, names: after), sharedShown),
             (after.slots.isEmpty && after.targets == SyntaxModuleNames.standard.targets, nothingRenamed),
             (cycles.contains { $0.contains(where: renamed) }, cycleRenamed),
             (Set(sizes).count < sizes.count, SyntaxModuleDraft.sameSizeCycles),
@@ -117,13 +124,49 @@ extension SyntaxModuleEditGen {
         lhs.lexicographicallyPrecedes(rhs) { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) }
     }
 
+    /// The renamed slots sharing their new name with another, by place.
+    static func sharedPlaces(_ names: SyntaxModuleNames) -> Set<Int> {
+        Set(names.slots.filter { entry in names.slots.values.filter { $0 == entry.value }.count > 1 }.keys)
+    }
+
     /// Whether a slot sharing its new name with another is extended
     /// (`isExtended(_:in:held:kept:)`).
     static func sharedExtended(_ draft: SyntaxModuleDraft, names: SyntaxModuleNames) -> Bool {
         let held = draft.resolved
         let kept = draft.keptReferences.map(\.reference)
-        let shared = Set(names.slots.filter { entry in names.slots.values.filter { $0 == entry.value }.count > 1 }.keys)
-        return shared.contains { isExtended($0, in: draft, held: held, kept: kept) }
+        return sharedPlaces(names).contains { isExtended($0, in: draft, held: held, kept: kept) }
+    }
+
+    /// Whether a slot sharing its new name with another holds an
+    /// extension the block shows (`showsExtension(_:held:edges:)`).
+    static func sharedShown(_ draft: SyntaxModuleDraft, names: SyntaxModuleNames) -> Bool {
+        let held = draft.resolved
+        let edges = draft.edgeReferences.map(\.reference)
+        return sharedPlaces(names).contains { showsExtension($0, held: held, edges: edges) }
+    }
+
+    /// Whether the slot at `place`, among the held slots `held`, holds an
+    /// extension whose contents the measured block shows through the
+    /// extension's holder, given the references that give edges, `edges`:
+    /// a type declared in an extension of it (its path is read through
+    /// the holder's), or an edge-giving extension member or, as a
+    /// protocol, an edge-giving body (a function's reference placed in the
+    /// extension, credited to the edge from the holder). Round 2's R2.6
+    /// calibration found the wider `isExtended` class changes nothing
+    /// otherwise: a conformance's or a typealias's reference is the
+    /// type's own declaration reference, placed by no extension, and a
+    /// body naming its own family or a platform type gives no edge.
+    static func showsExtension(
+        _ place: Int,
+        held: [Int: SyntaxModuleDraft.Resolved],
+        edges: [SyntaxModuleDraft.Reference]
+    ) -> Bool {
+        let isProtocol = held[place]?.kind == .protocolType
+        return held.values.contains { $0.parent == place && $0.inExtension }
+            || edges.contains { reference in
+                reference.source == place
+                    && (reference.form == .extensionMember || reference.form == .body && isProtocol)
+            }
     }
 
     /// Whether the slot at `place` of `draft` is extended, among its held
