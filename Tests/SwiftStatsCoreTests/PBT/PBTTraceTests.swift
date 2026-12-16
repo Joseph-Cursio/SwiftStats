@@ -48,6 +48,23 @@ struct PBTTraceTests {
         #expect(second == nil)
     }
 
+    @Test("a first failing input's clauses follow it, one line each, and print once")
+    func firstFailureClauses() {
+        // R2.6's review: a time limit that ran out while shrinking left
+        // the input and none of the clauses its check found failing.
+        let latch = FirstFailureLatch()
+
+        let first = PBTTrace.firstFailureText(1, test: nil, latch: latch, clauses: ["one", "caf\u{E9}"])
+        let second = PBTTrace.firstFailureText(2, test: nil, latch: latch, clauses: ["two"])
+
+        #expect(
+            first == "PBT first failing input, before shrinking [no test]: 1\n"
+                + "PBT first failing input's failed clause [no test]: one\n"
+                + "PBT first failing input's failed clause [no test]: caf\\u{E9}"
+        )
+        #expect(second == nil)
+    }
+
     @Test("a printed input is ASCII, each scalar past it written as a Swift escape")
     func asciiOnly() {
         // `swift test` lost a whole first-failure line holding emoji and

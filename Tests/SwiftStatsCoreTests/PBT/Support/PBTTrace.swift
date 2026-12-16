@@ -8,6 +8,10 @@
 //  runs out while shrinking reports neither. So the first time a property's
 //  check fails, `firstFailure(_:latch:)` prints that input, always, once per
 //  check: the property makes a `FirstFailureLatch` outside `propertyCheck`.
+//  The engine suppresses the issues a run records until shrinking ends,
+//  so a check whose issues name the clauses that failed can pass those
+//  clauses too, printed after the input, one line each: a time limit that
+//  runs out while shrinking then still leaves the law's own diagnosis.
 //  And a subject that traps kills the process before the engine prints
 //  anything, so under `SWIFTSTATS_PBT_TRACE=1` `note(_:)` prints every input
 //  a property draws: run the one test with `--no-parallel`, and the last
@@ -49,7 +53,15 @@ enum PBTTrace {
     /// belongs to, naming the running test, unless that check has printed
     /// one already.
     static func firstFailure(_ input: some Any, latch: FirstFailureLatch) {
-        if let text = firstFailureText(input, test: Test.current, latch: latch) {
+        firstFailure(input, latch: latch, clauses: [])
+    }
+
+    /// Prints `input` as the first failing input of the check `latch`
+    /// belongs to, naming the running test, then each of `clauses`, what
+    /// the check found wrong with it, unless that check has printed one
+    /// already.
+    static func firstFailure(_ input: some Any, latch: FirstFailureLatch, clauses: [String]) {
+        if let text = firstFailureText(input, test: Test.current, latch: latch, clauses: clauses) {
             write(text)
         }
     }
@@ -63,11 +75,26 @@ enum PBTTrace {
     /// `test`, in ASCII, or nil when `latch` shows its check has printed one
     /// already.
     static func firstFailureText(_ input: some Any, test: Test?, latch: FirstFailureLatch) -> String? {
+        firstFailureText(input, test: test, latch: latch, clauses: [])
+    }
+
+    /// The lines `firstFailure(_:latch:clauses:)` prints for `input`
+    /// failing in `test` with `clauses`, in ASCII: the input's, then one
+    /// for each clause; nil when `latch` shows its check has printed one
+    /// already.
+    static func firstFailureText(
+        _ input: some Any,
+        test: Test?,
+        latch: FirstFailureLatch,
+        clauses: [String]
+    ) -> String? {
         guard latch.claim() else {
             return nil
         }
         let description = String(describingForTest: input)
-        return ascii("PBT first failing input, before shrinking [\(name(of: test))]: " + description)
+        let lines = ["PBT first failing input, before shrinking [\(name(of: test))]: " + description]
+            + clauses.map { "PBT first failing input's failed clause [\(name(of: test))]: " + $0 }
+        return ascii(lines.joined(separator: "\n"))
     }
 
     /// `text` with every scalar past ASCII written as a Swift escape,

@@ -1,0 +1,124 @@
+//
+//  SyntaxMetamorphicPBT.swift
+//  SwiftStatsCoreTests
+//
+//  Source metamorphics of the syntax side (M7b PBT round 2, PR 2,
+//  design-v2 §6's R2.6–R2.9): a drafted package and the same package after
+//  one edit (`SyntaxModuleEditGen`), each measured as a scan measures it,
+//  and the two blocks compared, positions left out (K15). R2.6,
+//  `renamingMapsTheBlock`: an injective rename maps the block. Its shared
+//  check is in `+RenameChecks` and `+RenameOrder`, its identity map in
+//  `SyntaxRenameMap`, its named examples in `+RenameExamples`, and the
+//  census of its cases in `SyntaxModuleEditGenTests`.
+//
+
+import PropertyBased
+@testable import SwiftStatsCore
+import Testing
+
+/// Properties of the syntax side under edits of a drafted package.
+@Suite("Syntax metamorphics: properties", .tags(.pbt))
+struct SyntaxMetamorphicPBT {
+    /// The configuration every measure takes: the package's defaults.
+    static let configuration = SwiftStatsConfiguration()
+    /// The platform table every measure takes: the Coupling fixture's
+    /// trimmed one, as every drafted property takes it.
+    static let table = SyntaxWalkHarness.fixtureTable
+
+    /// The classes `renamingMapsTheBlock` must reach: the card's two
+    /// sub-branches, a simple name under two parents and a name re-spelled
+    /// in NFD, and the classes where its planted defects change the block:
+    /// a shared name on a type whose extension the block shows (the join
+    /// by last path component), two identities ordered apart by NFC (the
+    /// NFC order) and two cycles of one size reordered by the rename (the
+    /// old cycle numbers). The census (`SyntaxModuleEditGenTests`) gives
+    /// them 414, 379, 234, 270 and 226 of 1,000.
+    static let renameAntecedents = [
+        SyntaxModuleEditGen.sharedName,
+        SyntaxModuleEditGen.nfdName,
+        SyntaxModuleEditGen.sharedShown,
+        SyntaxModuleEditGen.orderedApart,
+        SyntaxModuleEditGen.cyclesReordered
+    ]
+
+    /// The base runs of `renamingMapsTheBlock` (design-v2 R2.6): D14's
+    /// count with the 1.5× margin for its rarest class, 226 of 1,000, is
+    /// 85, so the card's 100 stand.
+    static let renameRuns = 100
+
+    /// The measure of `draft` rendered with `names`, as a scan measures
+    /// it; nil when the package couldn't be written.
+    static func measured(_ draft: SyntaxModuleDraft, names: SyntaxModuleNames) -> ScanMeasurements? {
+        guard let made = try? CouplingPackage(draft, names: names) else {
+            return nil
+        }
+        defer { made.remove() }
+        return PackageScanner.measure(
+            made.targets,
+            root: made.root,
+            configuration: configuration,
+            moduleNames: made.names,
+            platformTable: table
+        )
+    }
+
+    /// Invariant: renaming a drafted package's types, and sometimes a
+    /// target with its C99 name, injectively, every declaration and use
+    /// renamed alike, maps its `syntaxCoupling` block: the renamed block's
+    /// types, values, edges, import pairs, module values, unresolved
+    /// extensions and warnings are the original's with every name mapped
+    /// (texts compared in NFC, positions left out); its cycles' member
+    /// sets are the mapped member sets, each type's `cycle` mapped through
+    /// that correspondence; and its stored lists and cycle numbers follow
+    /// the stated orders under the new names.
+    /// Why it holds: M7b design §3.6 (a type is its target, path, file,
+    /// kind class and `localTo`, nothing else of its name; spellings that
+    /// differ only in normal form are one identity), §2.3–§2.5 (every value
+    /// is read from the syntax, none from a name's text; the stated orders)
+    /// and Spec §2.2 (SwiftCodeMetrics keys a type by its full path, so two
+    /// nested types of one simple name under two parents are two types).
+    /// Why it might not: the rename's vetting (`SyntaxModuleEditGen`)
+    /// keeps every name clear of keywords, platform types, modules and the
+    /// names the text spells, so a rename that changes what a name
+    /// resolves to is out of the domain; a slot named like a platform type
+    /// keeps its name; shared simple names come only from the sub-branch,
+    /// two nested types of one target; cycle numbers may move between two
+    /// cycles of one size, which the law allows.
+    /// Oracle: metamorphic (the same package measured before and after
+    /// the rename, identities mapped by the edit's own names tables,
+    /// `SyntaxRenameMap`); shares: only the block's stored fields, a type
+    /// identity's five among them (no comparator, normaliser or identity
+    /// rule of SwiftStats': the orders, NFC by Foundation and the reading
+    /// of the five fields are this suite's own); planted defects:
+    /// extension facts joined to the type of their holder's last path
+    /// component, identities ordered by NFC (Swift's `<`) rather than code
+    /// points, cycle numbers kept from the old names.
+    /// Tier: Strict (stop-ship).
+    @Test(
+        "a rename maps the block: types, values, edges and cycles by mapped identity, in order under the new names",
+        .timeLimit(PBTBudget.timeLimit)
+    )
+    func renamingMapsTheBlock() async {
+        let latch = FirstFailureLatch()
+        let tally = AntecedentTally()
+        await propertyCheck(count: PBTBudget.runs(Self.renameRuns), input: SyntaxModuleEditGen.renamed) { edit in
+            PBTTrace.note(edit)
+            edit.labels.forEach(tally.fire)
+            guard let original = Self.measured(edit.draft, names: edit.before),
+                  let renamed = Self.measured(edit.edited, names: edit.names) else {
+                Issue.record("the drafted package couldn't be written")
+                return
+            }
+            let map = SyntaxRenameMap(edit)
+            let failures = Self.renameFailures(renamed.coupling, original: original.coupling, map: map)
+            failures.forEach { Issue.record(Comment(rawValue: $0)) }
+            if failures.isEmpty == false {
+                // The clauses too: a time limit that runs out while
+                // shrinking suppresses these issues (`PBTTrace`).
+                PBTTrace.firstFailure(edit, latch: latch, clauses: failures)
+            }
+        }
+        tally.report()
+        tally.requireFired(Self.renameAntecedents, unlessFailed: latch, sourceLocation: #_sourceLocation)
+    }
+}
