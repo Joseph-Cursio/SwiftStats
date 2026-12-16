@@ -127,7 +127,8 @@ struct CloneHotspotTests {
         #expect(signal.items.contains { $0.subject.contains("host") } == false)
         #expect(signal.items.contains { $0.subject == "Lib::func iota(_: Int) -> Int" })
         #expect(signal.rule == "top 10% of 5 classes by distinct non-sweep commits in the window editing their "
-            + "copies, not those creating them; 1 classes with a copy covering under 80% of its function are left out")
+            + "copies, not those creating them; 0 classes nested in another are folded into it; "
+            + "1 classes with a copy covering under 80% of its function are left out")
     }
 
     @Test("ties at the cut are kept, and the threshold is read from the configuration")

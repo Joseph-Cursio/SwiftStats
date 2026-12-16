@@ -2,15 +2,17 @@
 //  CloneFolding.swift
 //  SwiftStatsCore
 //
-//  Folding nested clone classes (PRD §8), shared by divergent clones (M4)
-//  and uneven clone testing (M5): a listed class that another listed class
-//  holds folds into one maximal class, so one finding is listed once. What
-//  "holds" means is the signal's; it must be transitive. Classes holding
-//  each other stand as one: the most specific class (subtree, sequence,
-//  near-miss), then the larger mass, then the lowest ordinal. A class held
-//  by several maximal ones that don't hold each other folds into the one
-//  with the largest mass, then the stronger kind (exact, renamed, sequence,
-//  near-miss), then the lowest ordinal.
+//  Folding nested clone classes (PRD §8), shared by the clone signals:
+//  divergent clones, clone hotspot and uneven clone testing. A class that
+//  another one holds folds into one maximal class, so one finding is listed
+//  once. Clone hotspot folds every class in its pool, before ranking; the
+//  others fold the classes they list. What "holds" means is the signal's;
+//  it must be transitive. Classes holding each other stand as one: the most
+//  specific class (subtree, sequence, near-miss), then the larger mass,
+//  then the lowest ordinal. A class held by several maximal ones that don't
+//  hold each other folds into the one with the largest mass, then the
+//  stronger kind (exact, renamed, sequence, near-miss), then the lowest
+//  ordinal.
 //
 
 /// Folds nested clone classes into the classes holding them.
