@@ -8,8 +8,9 @@
 //  and the two blocks compared, positions left out (K15). R2.6,
 //  `renamingMapsTheBlock`: an injective rename maps the block. Its shared
 //  check is in `+RenameChecks` and `+RenameOrder`, its identity map in
-//  `SyntaxRenameMap`, its named examples in `+RenameExamples`, and the
-//  census of its cases in `SyntaxModuleEditGenTests`. R2.7,
+//  `SyntaxRenameMap`, its named examples in `+RenameExamples`, its
+//  in-tree planted defects in `+RenameDefects`, and the census of its cases
+//  in `SyntaxModuleEditGenTests`. R2.7,
 //  `movingADeclarationKeepsTheBlock` (`+Move`): a move of a declaration to
 //  another file of its target keeps the block; its named examples are in
 //  `+MoveExamples` and its in-tree planted defects in `+MoveDefects`.
@@ -169,8 +170,9 @@ struct SyntaxMetamorphicPBT {
     /// rule of SwiftStats': the orders, NFC by Foundation and the reading
     /// of the five fields are this suite's own); planted defects:
     /// extension facts joined to the type of their holder's last path
-    /// component, identities ordered by NFC (Swift's `<`) rather than code
-    /// points, cycle numbers kept from the old names.
+    /// component (meta-test), identities ordered by NFC (Swift's `<`)
+    /// rather than code points (meta-test), cycle numbers kept from the old
+    /// names (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "a rename maps the block: types, values, edges and cycles by mapped identity, in order under the new names",

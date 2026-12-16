@@ -202,10 +202,11 @@ extension SyntaxMetamorphicPBT {
     /// reports, `SyntaxModuleDraft.lines`); shares: only the block's
     /// stored fields, a type identity's five among them, as R2.6's rows
     /// read them (no comparator or identity rule of SwiftStats'); planted
-    /// defects: `typeFile` set for every top-level type, extension facts
-    /// joined only within the type's file, round 1's walk file order
-    /// dropped (equivalent here: `TargetResolver` already sorts each
-    /// target's files by NFC, and R2.7 never reorders them).
+    /// defects: `typeFile` set for every top-level type (meta-test),
+    /// extension facts joined only within the type's file (meta-test),
+    /// round 1's walk file order dropped (equivalent here:
+    /// `TargetResolver` already sorts each target's files by NFC, and R2.7
+    /// never reorders them).
     /// Tier: Strict (stop-ship).
     @Test(
         "a move of a declaration to another file of its target keeps the block, positions aside",

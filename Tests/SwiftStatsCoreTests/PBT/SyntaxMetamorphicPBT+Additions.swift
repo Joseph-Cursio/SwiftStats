@@ -193,8 +193,9 @@ extension SyntaxMetamorphicPBT {
     /// the block's stored fields, a type identity's five among them, as
     /// R2.6's rows read them (no comparator or identity rule of
     /// SwiftStats'); planted defects: cycle members read by number (each
-    /// type numbered from the list before it was ordered, or by its number
-    /// before the addition), `cePackage` counting every package target.
+    /// type numbered from the list before it was ordered (meta-test), or
+    /// by its number before the addition), `cePackage` counting every
+    /// package target (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "an unrelated addition changes no old type, edge, cycle, pair or module value, and adds only its own types",

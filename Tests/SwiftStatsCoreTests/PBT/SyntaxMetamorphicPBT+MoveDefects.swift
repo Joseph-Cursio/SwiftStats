@@ -3,17 +3,18 @@
 //  SwiftStatsCoreTests
 //
 //  Meta-tests feeding planted defects' output to R2.7's shared check
-//  (`checkMove`; design D15, design-v2 §9): `typeFile` set for every
-//  top-level type; each type's file kept from before the move; a local
-//  type's file kept though its host moves, or changed though its host
-//  stays; and the import pairs or unresolved extensions stored backwards.
-//  Each defect is a change to the measured block giving the planted
-//  product's output on `moveOfANestingParent`'s measures
-//  (`nestingParentEdit`), or, for the local types, on
-//  `moveTakesItsLocalType`'s (`localHostsEdit`), and the check must fail
-//  on it. The other planted defects, extension facts joined only within
-//  the type's file and the walk's file order dropped, need the product's
-//  join and walk and are calibrated in scratch only.
+//  (`checkMove`; design D15, design-v2 §9). Of its card's, `typeFile` set
+//  for every top-level type and extension facts joined only within the
+//  type's file are each a function of what a scan measures, applied to both
+//  measures of a named example's move and giving the planted product's
+//  output there (checked against it in scratch); the card's third, the
+//  walk's file order dropped, changes nothing a move measures and has no
+//  meta-test. For the clauses those leave alone, blocks changed by hand:
+//  each type's file kept from before the move; a local type's file kept
+//  though its host moves (the output there of a product giving each local
+//  type its target's first file), or changed though its host stays; and
+//  the import pairs or unresolved extensions stored backwards. The check
+//  must fail on each.
 //
 
 import Foundation
@@ -72,6 +73,64 @@ extension SyntaxMetamorphicPBT {
             changed["typeFile"] = file
             return changed
         }
+    }
+
+    /// `built` with `typeFile` set for every top-level type
+    /// (`typeFileForEveryTopLevelType`) and, after its own warnings, one
+    /// for each type that gained one, on its file, since SwiftCodeMetrics
+    /// keys no such type by its file; nil when the block doesn't read
+    /// back: on `nestingParentEdit()`'s measures (and only shown there),
+    /// the output of a product setting it. It is no general copy of that
+    /// product, which orders its warnings rather than appending these.
+    static func typeFilesSet(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built? {
+        guard let planted = adjusted(built, by: typeFileForEveryTopLevelType) else {
+            return nil
+        }
+        let gained = zip(built.report.types, planted.report.types).filter { $0.typeFile != $1.typeFile }
+        let warnings = gained.map { type, _ in
+            let message = "SwiftCodeMetrics and SwiftStats disagree on whether \(type.typePath) is file-scoped"
+            return ScanWarning(file: type.file, message: message)
+        }
+        return SyntaxCouplingBuilder.Built(
+            report: planted.report,
+            moduleValues: planted.moduleValues,
+            warnings: planted.warnings + warnings
+        )
+    }
+
+    /// `measured`'s block with no extension outside its type's file
+    /// joined: each edge whose first reference is in one loses that
+    /// reference and its position, and each such extension warns twice, as
+    /// the fact and the record that join nothing: on
+    /// `inFileConformanceEdit()`'s measures (and only shown there), the
+    /// output of a product joining extension facts only within the type's
+    /// file. It is no general copy of that product: an edge may have more
+    /// references in such an extension, or a later one with a position.
+    static func joinedWithinFile(_ measured: ScanMeasurements) -> SyntaxCouplingBuilder.Built {
+        let built = measured.coupling
+        let apart = measured.types.filter { record in
+            record.kind == .extensionDeclaration && built.report.types.contains { type in
+                type.module == record.module && type.typePath == record.name && type.file != record.file
+            }
+        }
+        let edges = built.report.typeEdges.map { edge in
+            let isApart = apart.contains { record in
+                let lines = record.range.start.line...record.range.end.line
+                return record.file == edge.file && edge.line.map(lines.contains) == true
+            }
+            return isApart ? unplaced(edge, references: edge.references - 1) : edge
+        }
+        let warnings = apart.flatMap { record in
+            let place = "extension of \(record.name) at \(record.file):\(record.range.start.line) joins no"
+            return ["SwiftCodeMetrics \(place) extension record", "\(place) SwiftCodeMetrics extension"]
+                .map { ScanWarning(file: record.file, message: $0) }
+        }
+        let block = rebuilt(built, types: built.report.types, edges: edges, cycles: built.report.typeCycles)
+        return SyntaxCouplingBuilder.Built(
+            report: block.report,
+            moduleValues: built.moduleValues,
+            warnings: built.warnings + warnings
+        )
     }
 
     /// The block JSON `object` as a product keeping each type's file from
@@ -146,15 +205,35 @@ extension SyntaxMetamorphicPBT {
     func typeFileDefectDetected() {
         let edit = Self.nestingParentEdit()
         guard let (original, moved) = Self.moveMeasures(edit),
-              let plantedOriginal = Self.adjusted(original, by: Self.typeFileForEveryTopLevelType),
-              let plantedMoved = Self.adjusted(moved, by: Self.typeFileForEveryTopLevelType) else {
+              let plantedOriginal = Self.typeFilesSet(original),
+              let plantedMoved = Self.typeFilesSet(moved) else {
             Issue.record("the drafted package couldn't be written or its block read back")
             return
         }
 
         #expect(Self.checkMove(moved, original: original, edit: edit))
         #expect(plantedMoved.report.types.map(\.typeFile) == ["Sources/Alpha/extra.swift", "", ""])
+        #expect(plantedMoved.warnings.count == moved.warnings.count + 1)
         PlantedDefect.expectDetected("typeFile set for every top-level type", sourceLocation: #_sourceLocation) {
+            Self.checkMove(plantedMoved, original: plantedOriginal, edit: edit)
+        }
+    }
+
+    @Test("a planted defect's block fails movingADeclarationKeepsTheBlock's law: facts joined only in the type's file")
+    func joinWithinFileDefectDetected() {
+        let edit = Self.inFileConformanceEdit()
+        guard let original = Self.measured(edit.draft, names: edit.before),
+              let moved = Self.measured(edit.edited, names: edit.names) else {
+            Issue.record("the drafted package couldn't be written")
+            return
+        }
+        let (plantedOriginal, plantedMoved) = (Self.joinedWithinFile(original), Self.joinedWithinFile(moved))
+
+        #expect(Self.checkMove(moved.coupling, original: original.coupling, edit: edit))
+        #expect(Self.edges(plantedOriginal) == [#"A0>A1 ["conformance", "signature"]:1"#])
+        #expect(plantedOriginal.warnings.count == original.coupling.warnings.count + 2)
+        #expect(Self.edges(plantedMoved) == [#"A0>A1 ["conformance", "signature"]:2"#])
+        PlantedDefect.expectDetected("facts joined only within the type's file", sourceLocation: #_sourceLocation) {
             Self.checkMove(plantedMoved, original: plantedOriginal, edit: edit)
         }
     }

@@ -3,15 +3,18 @@
 //  SwiftStatsCoreTests
 //
 //  Meta-tests feeding planted defects' output to R2.9's shared check
-//  (`checkGrowth`; design D15, design-v2 §9): the card's three, an edge's
-//  kinds replaced by the added reference's, not united; cycles computed
-//  without the newest edge; and an import counted per file rather than per
-//  pair; and, for the clauses those leave alone, a block that drops a type,
-//  an edge or another target's pair, lowers a count, parts an old cycle,
-//  numbers a type by another cycle, misses a bump, or moves a module value
-//  the edit doesn't name. Each defect is a change to a named example's
-//  measures giving the planted product's output, and the check must fail on
-//  it.
+//  (`checkGrowth`; design D15, design-v2 §9). Its card's three, an edge's
+//  kinds replaced by its last reference's, not united, cycles computed
+//  without the newest edge, and an import counted per file rather than per
+//  pair, are each applied to both measures of an addition and give the
+//  planted product's output there (checked against it in scratch); the
+//  import's addition is a named example's, the other two's are built here,
+//  since no example adds an edge's last reference or a target's last edge.
+//  For the clauses those leave alone, blocks changed by hand: one that
+//  keeps the cycles of before the addition, drops a type, an edge or
+//  another target's pair, lowers a count, parts an old cycle, numbers a
+//  type by another cycle, misses a bump, or moves a module value the edit
+//  doesn't name. The check must fail on each.
 //
 
 @testable import SwiftStatsCore
@@ -80,39 +83,104 @@ extension SyntaxMetamorphicPBT {
         )
     }
 
-    /// `built` with each import pair listed once for each of its files: the
-    /// output of a product that counts imports per file, not per pair, on
-    /// a package where each file imports a module once.
+    /// `A0` storing an `A1` in `Alpha`, and the addition of a method's
+    /// parameter: of `A0` naming `A1`, beside that edge, or, when `closes`,
+    /// of `A1` naming `A0`, closing a cycle. Either way the added reference
+    /// is the last in the target's one file.
+    static func lastReferenceEdit(closes: Bool) -> SyntaxModuleEdit {
+        let draft = SyntaxModuleEditGenTests.handBuilt(parents: [0: 0, 1: 1], references: [(0, 1)])
+        let draw = SyntaxModuleEditGenTests.growthDraw(
+            imports: false,
+            closes: closes,
+            beside: closes == false,
+            form: .signature
+        )
+        return SyntaxModuleEditGen.grow(draft, draw)
+    }
+
+    /// `built` with the signature alone as the kind of each edge having
+    /// it: on `lastReferenceEdit(closes: false)`'s measures (and only shown
+    /// there), the output of a product whose edge keeps its last
+    /// reference's kind, the added signature's.
+    static func keepingLastKind(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built {
+        let edges = built.report.typeEdges.map { listed in
+            listed.kinds.contains(.signature) ? edge(listed, kinds: [.signature]) : listed
+        }
+        return rebuilt(built, types: built.report.types, edges: edges, cycles: built.report.typeCycles)
+    }
+
+    /// `built`, a block of one target, with the cycles of its edges but
+    /// the one first spelled last, by file, then line, then its place in
+    /// the list: the output of a product computing cycles without the
+    /// newest edge.
+    static func withoutNewestEdge(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built {
+        let edges = built.report.typeEdges
+        let newest = edges.indices.max { lhs, rhs in
+            (edges[lhs].file ?? "", edges[lhs].line ?? 0, lhs) < (edges[rhs].file ?? "", edges[rhs].line ?? 0, rhs)
+        }
+        let cycles = ReachabilityModel.components(
+            nodes: built.report.types.map(\.identity),
+            edges: edges.indices.filter { $0 != newest }.map { (edges[$0].source, edges[$0].target) }
+        )
+        return cycled(built, by: cycles.map(Array.init), order: identityPrecedes)
+    }
+
+    /// `built` with each import pair listed once for each of its files,
+    /// and each target's `importPairs` counting those rows: the output of a
+    /// product that counts imports per file, not per pair, on a package
+    /// where each file imports a module once, no import under an `#if` or
+    /// `@_exported` (each row keeps the whole pair's `conditionalFacts`,
+    /// `conditions` and `exportedFacts`).
     static func pairsPerFile(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built {
         let rows = built.report.moduleEdges.flatMap { edge in
             Array(repeating: pair(edge, facts: 1, files: 1), count: edge.files)
         }
-        return listing(rows, in: built)
+        let values = built.moduleValues.map { name, values in
+            let importPairs = rows.count { $0.fromModule == name }
+            return (name, moduleValues(values, cePackage: values.cePackage, importPairs: importPairs))
+        }
+        return SyntaxCouplingBuilder.Built(
+            report: listing(rows, in: built).report,
+            moduleValues: Dictionary(uniqueKeysWithValues: values),
+            warnings: built.warnings
+        )
     }
 
     @Test("a planted defect's block fails addingAReferenceOnlyGrows' law: an edge's kinds replaced, not united")
     func replacedKindsDefectDetected() {
-        let draft = SyntaxModuleEditGenTests.handBuilt(parents: [0: 0, 1: 1], references: [(0, 1)])
-        let draw = SyntaxModuleEditGenTests.growthDraw(imports: false, closes: false, beside: true, form: .signature)
-        let edit = SyntaxModuleEditGen.grow(draft, draw)
+        let edit = Self.lastReferenceEdit(closes: false)
         guard let (original, grown) = Self.additionMeasures(edit) else {
             Issue.record("the drafted package couldn't be written")
             return
         }
-        let (types, edges) = (grown.report.types, grown.report.typeEdges)
-        let planted = Self.rebuilt(
-            grown,
-            types: types,
-            edges: edges.map { Self.edge($0, kinds: [.signature]) },
-            cycles: []
-        )
+        let (plantedOriginal, planted) = (Self.keepingLastKind(original), Self.keepingLastKind(grown))
 
         #expect(edit.labels.contains(SyntaxModuleEditGen.besideEdge))
         #expect(Self.edges(original) == [#"A0>A1 ["stored_property"]:1"#])
         #expect(Self.edges(grown) == [#"A0>A1 ["signature", "stored_property"]:2"#])
         #expect(Self.checkGrowth(grown, original: original, edit: edit))
+        #expect(Self.edges(planted) == [#"A0>A1 ["signature"]:2"#])
         PlantedDefect.expectDetected("an edge's kinds replaced, not united", sourceLocation: #_sourceLocation) {
-            Self.checkGrowth(planted, original: original, edit: edit)
+            Self.checkGrowth(planted, original: plantedOriginal, edit: edit)
+        }
+    }
+
+    @Test("a planted defect's block fails addingAReferenceOnlyGrows' law: cycles computed without the newest edge")
+    func newestEdgeDefectDetected() {
+        let edit = Self.lastReferenceEdit(closes: true)
+        guard let (original, grown) = Self.additionMeasures(edit) else {
+            Issue.record("the drafted package couldn't be written")
+            return
+        }
+        let (plantedOriginal, planted) = (Self.withoutNewestEdge(original), Self.withoutNewestEdge(grown))
+
+        #expect(edit.labels.contains(SyntaxModuleEditGen.closesCycle))
+        #expect(Self.cycles(grown) == ["1: A0 A1"])
+        #expect(Self.checkGrowth(grown, original: original, edit: edit))
+        #expect(Self.cycles(planted).isEmpty)
+        #expect(Self.cycleNumbers(planted) == ["A0 0", "A1 0"])
+        PlantedDefect.expectDetected("cycles computed without the newest edge", sourceLocation: #_sourceLocation) {
+            Self.checkGrowth(planted, original: plantedOriginal, edit: edit)
         }
     }
 
@@ -126,11 +194,10 @@ extension SyntaxMetamorphicPBT {
         let (types, edges, cycles) = (grown.report.types, grown.report.typeEdges, grown.report.typeCycles)
         let parted = SyntaxCouplingReport.TypeCycle(number: 1, members: Array(types.dropLast().map(\.identity)))
         let planted = [
-            "cycles computed without the newest edge": Self.rebuilt(
+            "the cycles of before the addition kept": Self.cycled(
                 grown,
-                types: original.report.types,
-                edges: edges,
-                cycles: original.report.typeCycles
+                by: original.report.typeCycles.map(\.members),
+                order: Self.identityPrecedes
             ),
             "an old cycle parted": Self.rebuilt(grown, types: types, edges: edges, cycles: [parted]),
             "an old edge lost": Self.rebuilt(grown, types: types, edges: Array(edges.dropFirst()), cycles: cycles),
@@ -174,11 +241,13 @@ extension SyntaxMetamorphicPBT {
             files: 1
         )
         let listed = Self.listing(original.report.moduleEdges + [other], in: original)
+        let (plantedOriginal, planted) = (Self.pairsPerFile(original), Self.pairsPerFile(grown))
 
         #expect(Self.checkGrowth(grown, original: original, edit: edit))
-        #expect(Self.pairs(Self.pairsPerFile(grown)) == Array(repeating: "Alpha>Beta 1 in 1", count: 3))
+        #expect(Self.pairs(planted) == Array(repeating: "Alpha>Beta 1 in 1", count: 3))
+        #expect(Self.moduleCounts("Alpha", in: planted) == "ce 1 pairs 3 ca 0 tests 0 instability 1.0")
         PlantedDefect.expectDetected("an import counted per file", sourceLocation: #_sourceLocation) {
-            Self.checkGrowth(Self.pairsPerFile(grown), original: Self.pairsPerFile(original), edit: edit)
+            Self.checkGrowth(planted, original: plantedOriginal, edit: edit)
         }
         PlantedDefect.expectDetected("the added import not counted", sourceLocation: #_sourceLocation) {
             Self.checkGrowth(

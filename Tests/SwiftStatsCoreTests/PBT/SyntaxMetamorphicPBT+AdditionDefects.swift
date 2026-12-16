@@ -3,53 +3,61 @@
 //  SwiftStatsCoreTests
 //
 //  Meta-tests feeding planted defects' output to R2.8's shared check
-//  (`checkAddition`; design D15, design-v2 §9): cycle members read by
-//  number, each old type keeping the number its cycle had before the
-//  addition, where another cycle now stands; `cePackage` counting every
-//  package target; and, for the clauses those two leave alone, a block
-//  that drops a fresh type, an old edge or a fresh one, joins the fresh
-//  cycle to the old, or stores its import pairs, unresolved extensions or
-//  warnings backwards. Each defect is a change to a named example's measures
-//  giving the planted product's output, and the check must fail on it.
+//  (`checkAddition`; design D15, design-v2 §9). Its card's two, cycle
+//  members read by number, from the list before it was ordered, and
+//  `cePackage` counting every package target, are each a function of a
+//  measured block, applied to both measures of a named example's addition
+//  and giving the planted product's output there (checked against it in
+//  scratch). For the clauses those two leave alone, blocks changed by
+//  hand: one that drops a fresh type, an old edge or a fresh one, joins the
+//  fresh cycle to the old, or stores its import pairs, unresolved
+//  extensions or warnings backwards. The check must fail on each.
 //
 
 @testable import SwiftStatsCore
 import Testing
 
 extension SyntaxMetamorphicPBT {
-    /// `added` with each type `original` stores numbered as `original`
-    /// numbered it, the cycles listed as `added` lists them: the output of
-    /// a product that reads a cycle's members by a number it had before
-    /// the addition.
-    static func readingByOldNumber(
-        _ added: SyntaxCouplingBuilder.Built,
-        original: SyntaxCouplingBuilder.Built
-    ) -> SyntaxCouplingBuilder.Built {
-        let oldNumber = Dictionary(original.report.types.map { (row($0.identity, map: nil), $0.cycle) }) { first, _ in
-            first
+    /// `built` with each type's `cycle` its cycle's place among the
+    /// cycles by first member, the cycles listed as they were: on
+    /// `largerCycleEdit()`'s measures (and only shown there), the output of
+    /// a product reading each number's members from the list before it is
+    /// ordered, largest first, which there is by first member.
+    static func readingByNumber(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built {
+        let unordered = built.report.typeCycles.map(\.members).sorted { lhs, rhs in
+            guard let left = lhs.first, let right = rhs.first else {
+                return false
+            }
+            return identityPrecedes(left, right)
         }
-        let types = added.report.types.map { type in
-            var kept = type
-            kept.cycle = oldNumber[row(type.identity, map: nil)] ?? type.cycle
-            return kept
+        let types = built.report.types.map { type in
+            var read = type
+            read.cycle = unordered.firstIndex { $0.contains(type.identity) }.map { $0 + 1 }
+            return read
         }
-        return rebuilt(added, types: types, edges: added.report.typeEdges, cycles: added.report.typeCycles)
+        return rebuilt(built, types: types, edges: built.report.typeEdges, cycles: built.report.typeCycles)
+    }
+
+    /// `values` with `cePackage` and `importPairs` in place of its own.
+    static func moduleValues(_ values: SyntaxModuleValues, cePackage: Int, importPairs: Int) -> SyntaxModuleValues {
+        SyntaxModuleValues(
+            ceAll: values.ceAll,
+            cePackage: cePackage,
+            ceWithReexports: values.ceWithReexports,
+            caDirect: values.caDirect,
+            caWithReexports: values.caWithReexports,
+            caTests: values.caTests,
+            instability: values.instability,
+            importPairs: importPairs
+        )
     }
 
     /// `built` with each target's `cePackage` the number of the package's
-    /// other targets, whether it imports them or not.
+    /// other targets, whether it imports them or not: the output of a
+    /// product whose `cePackage` counts every package target.
     static func countingEveryTarget(_ built: SyntaxCouplingBuilder.Built) -> SyntaxCouplingBuilder.Built {
         let values = built.moduleValues.mapValues { values in
-            SyntaxModuleValues(
-                ceAll: values.ceAll,
-                cePackage: built.moduleValues.count - 1,
-                ceWithReexports: values.ceWithReexports,
-                caDirect: values.caDirect,
-                caWithReexports: values.caWithReexports,
-                caTests: values.caTests,
-                instability: values.instability,
-                importPairs: values.importPairs
-            )
+            moduleValues(values, cePackage: built.moduleValues.count - 1, importPairs: values.importPairs)
         }
         return SyntaxCouplingBuilder.Built(report: built.report, moduleValues: values, warnings: built.warnings)
     }
@@ -61,13 +69,13 @@ extension SyntaxMetamorphicPBT {
             Issue.record("the drafted package couldn't be written")
             return
         }
-        let planted = Self.readingByOldNumber(added, original: original)
+        let (plantedOriginal, planted) = (Self.readingByNumber(original), Self.readingByNumber(added))
 
         #expect(Self.checkAddition(added, original: original, edit: edit))
         #expect(Self.cycles(planted) == ["1: Fresh0 Fresh1 Fresh2", "2: A0 A1"])
-        #expect(Self.cycleNumbers(planted) == ["A0 1", "A1 1", "Fresh0 1", "Fresh1 1", "Fresh2 1"])
+        #expect(Self.cycleNumbers(planted) == ["A0 1", "A1 1", "Fresh0 2", "Fresh1 2", "Fresh2 2"])
         PlantedDefect.expectDetected("cycle members read by number", sourceLocation: #_sourceLocation) {
-            Self.checkAddition(planted, original: original, edit: edit)
+            Self.checkAddition(planted, original: plantedOriginal, edit: edit)
         }
     }
 

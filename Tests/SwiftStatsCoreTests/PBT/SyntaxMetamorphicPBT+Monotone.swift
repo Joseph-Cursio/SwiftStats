@@ -292,9 +292,9 @@ extension SyntaxMetamorphicPBT {
     /// rows read them, and the Spec's words for instability and test
     /// importers (no comparator, identity rule or cycle walk of
     /// SwiftStats' or SwiftCodeMetrics'); planted defects: an edge's kinds
-    /// replaced by the last reference's, not united, cycles computed
-    /// without the newest edge, an import counted per file rather than per
-    /// pair.
+    /// replaced by the last reference's, not united (meta-test), cycles
+    /// computed without the newest edge (meta-test), an import counted per
+    /// file rather than per pair (meta-test).
     /// Tier: Strict (stop-ship).
     @Test(
         "an added reference or import loses no type, edge, kind, cycle or pair, and changes only the targets it names",

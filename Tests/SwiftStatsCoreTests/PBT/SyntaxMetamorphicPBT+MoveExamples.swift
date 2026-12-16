@@ -8,7 +8,8 @@
 //  file to the file of its extension member's extension; a nesting
 //  parent moves with the type declared inside it, leaving the one declared
 //  in an extension of it behind; and a type moves with the local type in
-//  its method, leaving the one in the method of a type that stays.
+//  its method, leaving the one in the method of a type that stays. The
+//  moves are shared with the planted defects' meta-tests (`+MoveDefects`).
 //
 
 @testable import SwiftStatsCore
@@ -38,6 +39,26 @@ extension SyntaxMetamorphicPBT {
         built.report.typeEdges.map { edge in
             "\(edge.source.typePath)>\(edge.target.typePath) \(edge.kinds.map(\.rawValue)):\(edge.references)"
         }
+    }
+
+    /// `moveWithInFileConformance`'s move, in a target of two files: `A0`
+    /// in `Main.swift` conforms to the protocol `A1` of `extra.swift` by an
+    /// extension in its own file and has a member typed `A1` in an
+    /// extension in `A1`'s, `A0` moving to `extra.swift`.
+    static func inFileConformanceEdit() -> SyntaxModuleEdit {
+        let files = 2
+        let draft = SyntaxModuleEditGenTests.movable(
+            files: files,
+            slots: [
+                0: SyntaxModuleEditGenTests.top(file: 0, fileScoped: false),
+                1: SyntaxModuleEditGenTests.protocolTop(file: 1)
+            ],
+            references: [
+                SyntaxModuleEditGenTests.ref(0, 1, .conformance),
+                SyntaxModuleEditGenTests.ref(0, 1, .extensionMember)
+            ]
+        )
+        return SyntaxModuleEditGen.move(draft, SyntaxModuleEditGenTests.firstMove)
     }
 
     /// `moveOfANestingParent`'s move, in a target of three files (every
@@ -92,18 +113,7 @@ extension SyntaxMetamorphicPBT {
     /// file.
     @Test("a type moves with its in-file conformance to its extension member's file and keeps the block")
     func moveWithInFileConformance() {
-        let draft = SyntaxModuleEditGenTests.movable(
-            files: 2,
-            slots: [
-                0: SyntaxModuleEditGenTests.top(file: 0, fileScoped: false),
-                1: SyntaxModuleEditGenTests.protocolTop(file: 1)
-            ],
-            references: [
-                SyntaxModuleEditGenTests.ref(0, 1, .conformance),
-                SyntaxModuleEditGenTests.ref(0, 1, .extensionMember)
-            ]
-        )
-        let edit = SyntaxModuleEditGen.move(draft, SyntaxModuleEditGenTests.firstMove)
+        let edit = Self.inFileConformanceEdit()
         guard let (original, moved) = Self.moveMeasures(edit) else {
             Issue.record("the drafted package couldn't be written")
             return

@@ -7,7 +7,8 @@
 //  own check: two nested types under two parents, each extended, take one
 //  simple name and stay two types; a name re-spelled in NFD keeps its
 //  type's identity and orders by its scalars beside `Zf`; and a rename
-//  swaps the numbers of two cycles of one size.
+//  swaps the numbers of two cycles of one size. The renames are shared
+//  with the planted defects' meta-tests (`+RenameDefects`).
 //
 
 @testable import SwiftStatsCore
@@ -26,6 +27,56 @@ extension SyntaxMetamorphicPBT {
         return (original.coupling, renamed.coupling)
     }
 
+    /// `sharedNestedNameUnderTwoParents`' rename: `A0 { A1 }` and
+    /// `A2 { A3 }`, each nested type extended by a member typed with the
+    /// other's parent, `A1` and `A3` both renamed `Core`.
+    static func sharedNestedEdit() -> SyntaxModuleEdit {
+        let top = SyntaxModuleEditGenTests.top(file: 0, fileScoped: false)
+        let (nested, otherTop) = (1, 2)
+        let otherNested = otherTop + nested
+        let draft = SyntaxModuleEditGenTests.movable(
+            files: 1,
+            slots: [
+                0: top,
+                nested: SyntaxModuleEditGenTests.nested(under: 0, inExtension: false),
+                otherTop: top,
+                otherNested: SyntaxModuleEditGenTests.nested(under: otherTop, inExtension: false)
+            ],
+            references: [
+                SyntaxModuleEditGenTests.ref(nested, otherTop, .extensionMember),
+                SyntaxModuleEditGenTests.ref(otherNested, 0, .extensionMember)
+            ]
+        )
+        let shared = SyntaxModuleEditGen.Pick(fires: true, pick: 0, name: 0)
+        return SyntaxModuleEditGen.rename(
+            draft,
+            SyntaxModuleEditGenTests.draw(pool: [:], shared: shared, nfd: .unfired)
+        )
+    }
+
+    /// `nfdTypeNameKeepsIdentity`'s rename: `A0` and `A1`, naming each
+    /// other, `A0` re-spelled from NFC to NFD and `A1` renamed `Zf`.
+    static func nfdNameEdit() -> SyntaxModuleEdit {
+        let draft = SyntaxModuleEditGenTests.handBuilt(parents: [0: 0, 1: 1], references: [(0, 1), (1, 0)])
+        let nfd = SyntaxModuleEditGen.Pick(fires: true, pick: 0, name: 1)
+        return SyntaxModuleEditGen.rename(
+            draft,
+            SyntaxModuleEditGenTests.draw(pool: [1: "Zf"], shared: .unfired, nfd: nfd)
+        )
+    }
+
+    /// `renameSwapsEqualCycleNumbers`' rename: two cycles of two, `A0`
+    /// and `A1`, renamed `Wing` and `Zf`, and `A2` and `A3`.
+    static func equalCyclesEdit() -> SyntaxModuleEdit {
+        let size = 2
+        let references = [0, size].flatMap { [($0, $0 + 1), ($0 + 1, $0)] }
+        let parents = Dictionary(uniqueKeysWithValues: (0..<size + size).map { ($0, $0) })
+        return SyntaxModuleEditGen.rename(
+            SyntaxModuleEditGenTests.handBuilt(parents: parents, references: references),
+            SyntaxModuleEditGenTests.draw(pool: [0: "Wing", 1: "Zf"], shared: .unfired, nfd: .unfired)
+        )
+    }
+
     /// The scalars of each stored type's path in `built`, in list order.
     static func paths(_ built: SyntaxCouplingBuilder.Built) -> [[UInt32]] {
         built.report.types.map { SyntaxRenameMap.key($0.typePath) }
@@ -41,24 +92,7 @@ extension SyntaxMetamorphicPBT {
     /// extension's member to its own holder.
     @Test("two nested types under two parents take one simple name and stay two types, each with its extension")
     func sharedNestedNameUnderTwoParents() {
-        let draft = SyntaxModuleEditGenTests.movable(
-            files: 1,
-            slots: [
-                0: SyntaxModuleEditGenTests.top(file: 0, fileScoped: false),
-                1: SyntaxModuleEditGenTests.nested(under: 0, inExtension: false),
-                2: SyntaxModuleEditGenTests.top(file: 0, fileScoped: false),
-                3: SyntaxModuleEditGenTests.nested(under: 2, inExtension: false)
-            ],
-            references: [
-                SyntaxModuleEditGenTests.ref(1, 2, .extensionMember),
-                SyntaxModuleEditGenTests.ref(3, 0, .extensionMember)
-            ]
-        )
-        let shared = SyntaxModuleEditGen.Pick(fires: true, pick: 0, name: 0)
-        let edit = SyntaxModuleEditGen.rename(
-            draft,
-            SyntaxModuleEditGenTests.draw(pool: [:], shared: shared, nfd: .unfired)
-        )
+        let edit = Self.sharedNestedEdit()
         guard let (original, renamed) = Self.renameMeasures(edit) else {
             Issue.record("the drafted package couldn't be written")
             return
@@ -83,12 +117,7 @@ extension SyntaxMetamorphicPBT {
     /// (`\u{E9}` after `f`) and Swift's `<` would put it after.
     @Test("a type name re-spelled in NFD keeps its identity and orders by its scalars")
     func nfdTypeNameKeepsIdentity() {
-        let draft = SyntaxModuleEditGenTests.handBuilt(parents: [0: 0, 1: 1], references: [(0, 1), (1, 0)])
-        let nfd = SyntaxModuleEditGen.Pick(fires: true, pick: 0, name: 1)
-        let edit = SyntaxModuleEditGen.rename(
-            draft,
-            SyntaxModuleEditGenTests.draw(pool: [1: "Zf"], shared: .unfired, nfd: nfd)
-        )
+        let edit = Self.nfdNameEdit()
         guard let (original, renamed) = Self.renameMeasures(edit) else {
             Issue.record("the drafted package couldn't be written")
             return
@@ -106,14 +135,7 @@ extension SyntaxMetamorphicPBT {
     /// two cycles swap numbers, and each type's `cycle` follows its cycle.
     @Test("a rename swaps two equal cycles' numbers, each type's cycle following its member set")
     func renameSwapsEqualCycleNumbers() {
-        let draft = SyntaxModuleEditGenTests.handBuilt(
-            parents: [0: 0, 1: 1, 2: 2, 3: 3],
-            references: [(0, 1), (1, 0), (2, 3), (3, 2)]
-        )
-        let edit = SyntaxModuleEditGen.rename(
-            draft,
-            SyntaxModuleEditGenTests.draw(pool: [0: "Wing", 1: "Zf"], shared: .unfired, nfd: .unfired)
-        )
+        let edit = Self.equalCyclesEdit()
         guard let (original, renamed) = Self.renameMeasures(edit) else {
             Issue.record("the drafted package couldn't be written")
             return
