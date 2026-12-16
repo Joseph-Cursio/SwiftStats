@@ -108,8 +108,8 @@ struct CouplingRollupTests {
             #expect(outcome.report.index != nil)
             #expect(outcome.report.syntaxCoupling?.with(crossCheck: block.crossCheck) == block)
         }
-        #expect(block.types.count == 85)
-        #expect(block.typeEdges.count == 51)
+        #expect(block.types.count == 92)
+        #expect(block.typeEdges.count == 52)
         #expect(block.crossCheck.notCompared?.text == "needs index: skipped, not requested; scan --index runs it")
     }
 }

@@ -9,9 +9,10 @@
 //  referrer, against the owner's, and whether owner and referenced type
 //  are nested), its reference class (implicit; a type mention, with its
 //  site class from SwiftStats' parse, `ReferenceSite`; an enum case
-//  member; another member). Bits 6, 7 and 16 onwards are reserved: a
+//  member; another member). Bits 6, 7 and 17 onwards are reserved: a
 //  stored mask holding one is damaged. Bits are named, in bit order, as
-//  the scan JSON spells a mask.
+//  the scan JSON spells a mask, so the site class bit 16 (added for issue
+//  40) comes last.
 //
 
 /// The reference classes, site classes and placement bits of one referrer
@@ -52,6 +53,9 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
     static let memberCase = Self(rawValue: 1 << 14)
     /// A non-implicit occurrence of any other member of the type.
     static let member = Self(rawValue: 1 << 15)
+    /// A type mention in an attribute's name (`@Lines`), its generic
+    /// arguments included.
+    static let siteAttributeName = Self(rawValue: 1 << 16)
 
     /// Every bit with its name, in bit order.
     static let named: [(bit: Self, name: String)] = [
@@ -68,12 +72,13 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
         (.siteExtensionHead, "siteExtensionHead"),
         (.sitePlain, "sitePlain"),
         (.memberCase, "memberCase"),
-        (.member, "member")
+        (.member, "member"),
+        (.siteAttributeName, "siteAttributeName")
     ]
     /// Every defined bit.
     static let defined = Self(named.map(\.bit))
-    /// The four site classes.
-    static let sites: Self = [.siteQualifier, .siteSignature, .siteExtensionHead, .sitePlain]
+    /// The five site classes.
+    static let sites: Self = [.siteQualifier, .siteSignature, .siteExtensionHead, .sitePlain, .siteAttributeName]
 
     /// The bits, raw.
     let rawValue: Int
@@ -83,7 +88,7 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
         Self.named.filter { contains($0.bit) }.map(\.name)
     }
 
-    /// Whether a reserved bit (6, 7, 16 onwards, or a negative value's
+    /// Whether a reserved bit (6, 7, 17 onwards, or a negative value's
     /// sign) is set.
     var hasReservedBits: Bool {
         rawValue & ~Self.defined.rawValue != 0

@@ -9,8 +9,8 @@
 //  with SwiftParser, runs SwiftCodeMetrics' one-call module path and the
 //  package pass, and prints one JSON document with sorted keys.
 //  `coupling-probe sites <positions.json> [--output <file>]` classifies the
-//  index's type mentions by their syntax (§5.3, with errata E6 and E7). It
-//  shares no code with SwiftStats.
+//  index's type mentions by their syntax (§5.3, with errata E6, E7 and
+//  E10). It shares no code with SwiftStats.
 //
 
 import Foundation

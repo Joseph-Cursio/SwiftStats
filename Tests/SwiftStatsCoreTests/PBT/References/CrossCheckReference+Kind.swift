@@ -11,6 +11,7 @@
 extension CrossCheckReference {
     /// A kind of design §6.3's list; the raw value is its JSON name.
     enum Kind: String, CaseIterable, Sendable {
+        case attributeName
         case buildConfiguration
         case callableValue
         case crossModule
@@ -40,12 +41,12 @@ extension CrossCheckReference {
         case unclassified
         case unindexedSymbol
 
-        /// Design §6.3's order: rows 1–27, then `unclassified`.
+        /// Design §6.3's order: rows 1–28, then `unclassified`.
         static let listOrder: [Self] = [
             .buildConfiguration, .pluginTarget, .noIndexValue, .noSyntaxValue, .identityShared,
             .crossModuleCycle, .crossModule, .systemModule, .reexport, .testScope,
             .extensionPlacement, .nestingFamily, .localTypePlacement, .qualifierReference, .signatureExpression,
-            .ownerlessReferrer,
+            .attributeName, .ownerlessReferrer,
             .nestedFunctionCall, .localTypeConstructor, .labels,
             .inferredReceiver, .implicitMemberCase, .overloadMerge, .receiverSplit, .typealiasExpansion,
             .callableValue, .implicitOnly, .unindexedSymbol,
@@ -57,6 +58,16 @@ extension CrossCheckReference {
         static let notProduced: [Self] = [
             .nestedFunctionCall, .localTypeConstructor, .labels, .overloadMerge, .receiverSplit, .callableValue,
             .unindexedSymbol
+        ]
+
+        /// The kinds of design §9.1's table that the Coupling fixture
+        /// reaches: every row but `noIndexValue` and `noSyntaxValue`, which
+        /// hand-built facts reach.
+        static let fixtureTable: Set<Self> = [
+            .buildConfiguration, .pluginTarget, .identityShared, .crossModuleCycle, .crossModule, .systemModule,
+            .reexport, .testScope, .extensionPlacement, .nestingFamily, .localTypePlacement, .qualifierReference,
+            .signatureExpression, .attributeName, .ownerlessReferrer, .inferredReceiver, .implicitMemberCase,
+            .typealiasExpansion, .implicitOnly
         ]
 
         /// Its place in the list, from 0.

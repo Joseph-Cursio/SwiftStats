@@ -66,6 +66,7 @@ extension TypeEdgeMaskPBT {
         #expect(Self.checkMasks(rows: Self.keyed(rows), model: TypeEdgeMaskModel.masks(run.input)))
         #expect(rows.contains { $0.mask.contains(fixture == 0 ? .nested : .foreignTarget) })
         #expect(rows.contains { $0.mask.contains(.edge) })
+        #expect(rows.contains { $0.mask.contains(.siteAttributeName) } == (fixture == 1))
     }
 
     @Test("the Coupling recording with a symbol's references dropped and a role toggled keeps both laws")

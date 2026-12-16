@@ -38,3 +38,7 @@ All taken on the recommended option. Evidence and alternatives: decisions-needed
 
 - **A merged type's primary record follows the walk's file order** (option (a) of the NFD twin found by the M7b property tests, round 2): design §3.2's primary record is the first by file in `NFC.precedes` order, `CodePointOrder` breaking ties, then start line and column, so its kind, file and line come from the declaration SwiftCodeMetrics reads first, and the kind warning never fires on a twin across `Ze\u{301}ro.swift` and `Zf.swift`. Every other "first" keeps `CodePointOrder`.
 - **A local type's `typeFile` is `''` unless the local type itself is `private` or `fileprivate`** (option (a) of the question the M7b property tests, round 2, raised): as SwiftCodeMetrics' `key.file` (Spec §2.2, "The file path is added only when the type is `private` or `fileprivate`"), a local declared in a method of a `private` family has `typeFile` `''`, today's behaviour, and design §3.6 says so. No code changes.
+
+## Decided 2026-12-16
+
+- **D6's list gains `attributeName`, a 28th listed kind** (issue 40): group C, row 16, for a type named as an attribute, which SwiftCodeMetrics makes no type edge for except on a stored property. The user chose a kind of its own over widening `signatureExpression` to cover an attribute's name as well as its arguments. The index records where the mention sits (a new mask bit), so the `edges:` rule is `v2` and a stored T1 snapshot needs one `scan --index` (D5's consequence again). Design erratum E10 has the rule.

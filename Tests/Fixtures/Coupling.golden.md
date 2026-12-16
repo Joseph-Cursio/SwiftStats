@@ -42,7 +42,7 @@ Most coupled types:
 | `CouplingCore::Collector` (local to `CouplingCore::Locals::func first() -> Int`) | 1 | 1 / 0 / 0 / 0 | 0 |
 | `CouplingCore::Collector` (local to `CouplingCore::Locals::func second() -> Int`) | 1 | 1 / 0 / 0 / 0 | 0 |
 
-(first 10 of 27; the JSON lists all)
+(first 10 of 28; the JSON lists all)
 
 Heaviest types:
 
@@ -58,13 +58,13 @@ Types with LCOM4 > 1:
 | --- | --- | --- | --- |
 | `CouplingCore::Split` | 2 | 4 | 2 |
 
-LCOM4 not defined: 11 not_applicable_kind, 29 no_stored_properties, 33 fewer_than_two_members, 1 no_state_use.
+LCOM4 not defined: 12 not_applicable_kind, 33 no_stored_properties, 35 fewer_than_two_members, 1 no_state_use.
 
-Totals over production types: type edges 44, unresolved type names (distinct) 0, ambiguous names (distinct) 0, unresolved extensions 1.
+Totals over production types: type edges 45, unresolved type names (distinct) 0, ambiguous names (distinct) 0, unresolved extensions 1.
 
 ### Syntax and index
 
-Agreements: modulePairs 5, moduleValues 29, edges 37, referrers 37, cycles 3.
+Agreements: modulePairs 5, moduleValues 29, edges 38, referrers 38, cycles 3.
 
 | Kind | Side | Group | Meaning | Family | Count |
 | --- | --- | --- | --- | --- | --- |
@@ -100,6 +100,8 @@ Agreements: modulePairs 5, moduleValues 29, edges 37, referrers 37, cycles 3.
 | qualifierReference | index | C | named only as a qualifier (`A` in `A.B`) | referrers | 4 |
 | signatureExpression | index | C | named in a default argument, an attribute argument or an extension's generic arguments, which SwiftCodeMetrics doesn't walk | edges | 2 |
 | signatureExpression | index | C | named in a default argument, an attribute argument or an extension's generic arguments, which SwiftCodeMetrics doesn't walk | referrers | 2 |
+| attributeName | index | C | named as an attribute (a result builder, a global actor, a property wrapper on a local variable or parameter), for which SwiftCodeMetrics makes no type edge | edges | 3 |
+| attributeName | index | C | named as an attribute (a result builder, a global actor, a property wrapper on a local variable or parameter), for which SwiftCodeMetrics makes no type edge | referrers | 3 |
 | ownerlessReferrer | index | C | a free function, global or file that M7 counts as a referrer | referrers | 6 |
 | inferredReceiver | index | D | a member of a value whose type is never named: the index resolves it, syntax can't | edges | 1 |
 | inferredReceiver | index | D | a member of a value whose type is never named: the index resolves it, syntax can't | referrers | 1 |
@@ -150,6 +152,9 @@ Examples:
 | signatureExpression | edges | index | `CouplingCore::Gate` → `CouplingCore::Defaults` at Sources/CouplingCore/Edges.swift:50 |
 | signatureExpression | edges | index | `CouplingCore::Holder` → `CouplingCore::Badge` at Sources/CouplingCore/Edges.swift:82 |
 | signatureExpression | referrers | index | `CouplingCore::Holder` → `CouplingCore::Badge` at Sources/CouplingCore/Edges.swift:82 |
+| attributeName | edges | index | `CouplingCore::Dial` → `CouplingCore::Clamped` at Sources/CouplingCore/Edges.swift:149 |
+| attributeName | edges | index | `CouplingCore::Receipt` → `CouplingCore::LineBuilder` at Sources/CouplingCore/Edges.swift:113 |
+| attributeName | edges | index | `CouplingCore::Teller` → `CouplingCore::DeskActor` at Sources/CouplingCore/Edges.swift:128 |
 | ownerlessReferrer | referrers | index | `record:CouplingCore::func hiddenSize() -> Int` → `CouplingCore::Hidden` (Sources/CouplingCore/Extensions.swift) at Sources/CouplingCore/Extensions.swift:50 |
 | ownerlessReferrer | referrers | index | `record:CouplingCore::Array where Element == Ledger::func totals() -> Int` → `CouplingCore::Ledger` at Sources/CouplingCore/Extensions.swift:38 |
 | ownerlessReferrer | referrers | index | `record:CouplingCore::func makeLedger() -> Ledger` → `CouplingCore::Ledger` at Sources/CouplingCore/Ledger.swift:13 |

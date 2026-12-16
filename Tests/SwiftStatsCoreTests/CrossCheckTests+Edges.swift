@@ -2,14 +2,14 @@
 //  CrossCheckTests+Edges.swift
 //  SwiftStatsCoreTests
 //
-//  The cross-check's edge and referrer rules 7 and 11–26 on hand-built
+//  The cross-check's edge and referrer rules 7 and 11–27 on hand-built
 //  facts (M7b, design §6.3, §9.2 "per-kind rules").
 //
 
 @testable import SwiftStatsCore
 import Testing
 
-/// Rules 7 and 11–26 (M7b design §6.3) on hand-built facts: an index-only
+/// Rules 7 and 11–27 (M7b design §6.3) on hand-built facts: an index-only
 /// edge between two types of `Core` with distinct outermost names, both on
 /// both sides, takes the kind its mask's bits decide, and the referrer it
 /// implies the same; an edge across modules is `crossModule`; one only
@@ -19,7 +19,7 @@ import Testing
 /// `nestingFamily`; a container row `ownerlessReferrer`; and a syntax-only
 /// edge spelled through a typealias, its own or an enclosing type's,
 /// `typealiasExpansion` (design erratum E8). `implicit` beside a plain type
-/// mention is not rule 26's "only implicit" (review finding 2).
+/// mention is not rule 27's "only implicit" (review finding 2).
 extension CrossCheckTests {
     /// Index-only edge masks, as bit names added to `edge`, `sameTarget`
     /// and `ownerTarget`, with the kind each decides.
@@ -30,6 +30,13 @@ extension CrossCheckTests {
         (["typeMention", "siteExtensionHead"], .signatureExpression),
         (["typeMention", "siteSignature", "siteQualifier"], .signatureExpression),
         (["typeMention", "siteExtensionHead", "siteSignature", "siteQualifier"], .signatureExpression),
+        (["typeMention", "siteAttributeName"], .attributeName),
+        (["typeMention", "siteAttributeName", "implicit", "member"], .attributeName),
+        (["typeMention", "siteAttributeName", "siteSignature"], .attributeName),
+        (["typeMention", "siteAttributeName", "siteQualifier"], .attributeName),
+        (["typeMention", "siteAttributeName", "siteExtensionHead"], .attributeName),
+        (["typeMention", "siteAttributeName", "sitePlain"], .unclassified),
+        (["typeMention", "siteAttributeName", "siteSignature", "sitePlain"], .unclassified),
         (["typeMention", "siteQualifier", "sitePlain"], .unclassified),
         (["typeMention", "siteSignature", "sitePlain"], .unclassified),
         (["typeMention"], .unclassified),
@@ -45,7 +52,8 @@ extension CrossCheckTests {
         (["implicit", "typeMention", "siteQualifier"], .qualifierReference),
         ([], .unclassified),
         (["foreignTarget", "typeMention", "sitePlain"], .unclassified),
-        (["nested", "typeMention", "sitePlain"], .nestingFamily)
+        (["nested", "typeMention", "sitePlain"], .nestingFamily),
+        (["nested", "typeMention", "siteAttributeName"], .nestingFamily)
     ]
 
     /// Facts holding `Core.Alpha` and `Core.Beta` on both sides, the index
@@ -171,7 +179,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 16: a container row of a type's own target is an ownerlessReferrer, and no edge")
+    @Test("rule 17: a container row of a type's own target is an ownerlessReferrer, and no edge")
     func ownerlessReferrer() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
         let container = "record:Core::func makeLedger() -> Ledger"
@@ -192,7 +200,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 24: a syntax-only edge with a typealias kind, or spelled only through one, is typealiasExpansion")
+    @Test("rule 25: a syntax-only edge with a typealias kind, or spelled only through one, is typealiasExpansion")
     func typealiasExpansion() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
         let archive = CrossCheckSamples.nominal("Core", "Archive")
@@ -218,7 +226,7 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 24: a syntax-only edge into a type an enclosing type's typealias edge reaches is typealiasExpansion")
+    @Test("rule 25: a syntax-only edge into a type an enclosing type's typealias edge reaches is typealiasExpansion")
     func typealiasThroughEnclosing() {
         let seed = CrossCheckSamples.nominal("Core", "Stub.Seed")
         let emitter = CrossCheckSamples.nominal("Core", "Emitter")

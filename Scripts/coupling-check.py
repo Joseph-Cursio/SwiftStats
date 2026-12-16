@@ -64,7 +64,7 @@ Modes (each is written in its plan step, before that step's real run):
         [--index-store <dir>] [--reader <dump.json> --root-spelling <token>
         --build-spelling <token>] [--sites-json <file>]
         [--keep-sites-json <file>] [--write-rows <file>] [--own-only] [--all]
-      Step 6b (design 5.1-5.5, with 5.3's errata E6 and E7): re-derives
+      Step 6b (design 5.1-5.5, with 5.3's errata E6, E7 and E10): re-derives
       every `typeEdge` row (USRs, identities, mask, first reference) and
       every `indexSystemModule` row from the index store of <clone>'s T1
       build (`.swiftstats/index-build/out`), read by Scripts/index-check.py's
@@ -99,7 +99,8 @@ Modes (each is written in its plan step, before that step's real run):
       that its counts tally its own items, and tallies the kinds with
       examples and every unclassified item. Step 11 adds the 27th listed
       kind, localTypePlacement (Docs/m7b-decisions.md, 2026-12-10;
-      design 9.1 E5).
+      design 9.1 E5), and issue 40 the 28th, attributeName
+      (Docs/m7b-decisions.md, 2026-12-16; design 6.3 E10).
   diff <store> <older> <newer> <diff.json> [--write-expected <file>] [--all]
       Step 8a (design 8.1-8.4, 10.3): re-derives from the two snapshots'
       rows (<older> and <newer> are snapshot ids, or commits naming one
@@ -1936,9 +1937,10 @@ KIND_CLASSES = {"nominal", "extensionGroup"}
 # reserved, and a stored mask with one is damaged.
 MASK_BITS = [(0, "edge"), (1, "sameTarget"), (2, "otherTarget"), (3, "ownerTarget"), (4, "foreignTarget"),
              (5, "nested"), (8, "implicit"), (9, "typeMention"), (10, "siteQualifier"), (11, "siteSignature"),
-             (12, "siteExtensionHead"), (13, "sitePlain"), (14, "memberCase"), (15, "member")]
+             (12, "siteExtensionHead"), (13, "sitePlain"), (14, "memberCase"), (15, "member"),
+             (16, "siteAttributeName")]
 NAMED_MASK = sum(1 << bit for bit, _ in MASK_BITS)
-SITE_BITS = (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13)
+SITE_BITS = (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 16)
 # Design 5.1: a container referrer's description starts with one of these.
 CONTAINER_PREFIXES = ("record:", "symbol:", "type:", "file:")
 TYPE_EDGE_FROM = ["fromUsr", "fromModule", "fromTypePath", "fromTypeFile"]
@@ -2695,7 +2697,7 @@ def mode_rows(args):
 
 
 # --------------------------------------------------------------------------
-# Step 6b: the edges mode (design 5.1-5.5 with errata E6 and E7, 10.2-10.3)
+# Step 6b: the edges mode (design 5.1-5.5 with errata E6, E7 and E10, 10.2-10.3)
 #
 # Inputs the edges mode trusts: the index store, read through
 # Scripts/index-check.py's own ctypes reader (`UnitReader`, `UsrJoin`) and
@@ -2713,15 +2715,18 @@ def mode_rows(args):
 # where the design's words leave a choice are in m7b-notes/m7b-06b-checker.md
 # and marked "Reading <n>" below (54 onwards).
 
-# Design 5.5: the `edges:` option's text, verbatim (reading 54).
-EDGES_RULE = ("v1: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
-              "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, extension "
-              "head, plain site, from SwiftStats' parse), enum case member, other member; and each target's "
-              "system-module dependencies")
+# Design 5.5: the `edges:` option's text, verbatim (reading 54), as erratum
+# E10 amends it: token v2, and the attribute name among the sites.
+EDGES_RULE = ("v2: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+              "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
+              "name, extension head, plain site, from SwiftStats' parse), enum case member, other member; and "
+              "each target's system-module dependencies")
 MASK_BIT = {name: 1 << bit for bit, name in MASK_BITS}
-# Design 5.3's site classes as the probe's `sites` mode spells them.
+# Design 5.3's site classes as the probe's `sites` mode spells them, in the
+# order its steps are tried (attributeName's between 3 and 4, erratum E10).
 SITE_MASK = {"qualifier": MASK_BIT["siteQualifier"], "signature": MASK_BIT["siteSignature"],
-             "extensionHead": MASK_BIT["siteExtensionHead"], "plain": MASK_BIT["sitePlain"]}
+             "attributeName": MASK_BIT["siteAttributeName"], "extensionHead": MASK_BIT["siteExtensionHead"],
+             "plain": MASK_BIT["sitePlain"]}
 # libIndexStore numbers (indexstore_functions.h): the implicit role, and the
 # enum constant and constructor symbol kinds (design 5.2 bit 8 and 14; 5.3).
 INDEX_ROLE_IMPLICIT = 1 << 8
@@ -3339,12 +3344,17 @@ def mode_edges(args):
 # the 27th listed kind, `localTypePlacement`, as row 13 of group C, after
 # `nestingFamily` (reading 89): "a local type's stored properties:
 # SwiftCodeMetrics credits the local type, M7 its enclosing type".
+# Issue 40 (Docs/m7b-decisions.md, 2026-12-16; design 6.3 erratum E10) adds
+# the 28th, `attributeName`, as row 16 of group C, after
+# `signatureExpression`: a type named as an attribute, for which
+# SwiftCodeMetrics makes no type edge.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
     ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
     ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
     ("reexport", "B"), ("testScope", "B"), ("extensionPlacement", "C"), ("nestingFamily", "C"),
     ("localTypePlacement", "C"), ("qualifierReference", "C"), ("signatureExpression", "C"),
-    ("ownerlessReferrer", "C"), ("nestedFunctionCall", "C"), ("localTypeConstructor", "C"), ("labels", "C"),
+    ("attributeName", "C"), ("ownerlessReferrer", "C"), ("nestedFunctionCall", "C"),
+    ("localTypeConstructor", "C"), ("labels", "C"),
     ("inferredReceiver", "D"), ("implicitMemberCase", "D"), ("overloadMerge", "D"), ("receiverSplit", "D"),
     ("typealiasExpansion", "D"), ("callableValue", "D"), ("implicitOnly", "D"), ("unindexedSymbol", "D"),
     ("unclassified", "-"),
@@ -4006,6 +4016,8 @@ class CrossModel:
         if mention and sites and not sites & ~(QUALIFIER | SIGNATURE | EXTENSION_HEAD) and sites & (
                 SIGNATURE | EXTENSION_HEAD):
             found.append(KIND_NUMBER["signatureExpression"])
+        if mention and sites & MASK_BIT["siteAttributeName"] and not sites & MASK_BIT["sitePlain"]:
+            found.append(KIND_NUMBER["attributeName"])  # The other sites and members don't matter (erratum E10)
         member, member_case = mask & MASK_BIT["member"], mask & MASK_BIT["memberCase"]
         if not mention and member:
             found.append(KIND_NUMBER["inferredReceiver"])
@@ -4154,8 +4166,8 @@ class CrossModel:
 
     @staticmethod
     def encloses(outer, inner):
-        """Whether the nominal key `outer` strictly encloses `inner` (rule 24,
-        as amended by design erratum E8)."""
+        """Whether the nominal key `outer` strictly encloses `inner`
+        (`typealiasExpansion`'s rule, as amended by design erratum E8)."""
         return (outer[3] == "nominal" and outer[0] == inner[0] and inner[1].startswith(outer[1] + ".")
                 and (not outer[2] or outer[2] == inner[2]))
 

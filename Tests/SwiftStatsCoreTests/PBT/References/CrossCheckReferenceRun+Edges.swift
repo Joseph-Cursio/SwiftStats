@@ -8,7 +8,7 @@
 //  types, kinds united and `aliasOnly` AND-ed per key pair. An edge with a
 //  test-target endpoint counts toward its test target's `testModules`
 //  item, one per stored row (reading 84). Each one-sided edge is classed
-//  by the predicate tables below, in list order. Rule 24 also holds for a
+//  by the predicate tables below, in list order. Rule 25 also holds for a
 //  syntax-only edge A → T when the syntax side has an edge E → T with kind
 //  `typealias` and E strictly encloses A: same module, A's path starts
 //  with E's path and a dot, E is nominal and E's type file is empty or
@@ -21,6 +21,9 @@
 //  a syntax-only edge L → B whose key one syntax type alone holds, that
 //  type local, no second USR on the key, and an index edge from L's owner
 //  to B.
+//  Rule 16, `attributeName` (design erratum E10): the type is named as an
+//  attribute, at any site beside it that SwiftCodeMetrics doesn't walk, but
+//  nowhere at a plain site, which SwiftCodeMetrics should have seen.
 //
 
 /// Type edges and test modules.
@@ -56,7 +59,7 @@ extension CrossCheckReferenceRun {
         var localPairs: Set<EdgeKey> = []
     }
 
-    /// Whether `outer` strictly encloses `inner` (rule 24's extension).
+    /// Whether `outer` strictly encloses `inner` (rule 25's extension).
     static func encloses(_ outer: Key, _ inner: Key) -> Bool {
         !outer.isGroup && outer.module == inner.module && inner.typePath.hasPrefix(outer.typePath + ".")
             && (outer.typeFile.isEmpty || outer.typeFile == inner.typeFile)
@@ -111,6 +114,7 @@ extension CrossCheckReferenceRun {
         let signatureSites = Mask.siteSignature | Mask.siteExtensionHead
         let member = mask & Mask.member != 0
         let signatureOnly = sites & ~(Mask.siteQualifier | signatureSites) == 0 && sites & signatureSites != 0
+        let attribute = sites & Mask.siteAttributeName != 0 && sites & Mask.sitePlain == 0
         let rules: [(applies: Bool, kind: Kind)] = [
             (key.source.module != key.target.module, .crossModule),
             (mask & Mask.foreignTarget != 0 && mask & Mask.ownerTarget == 0, .extensionPlacement),
@@ -118,6 +122,7 @@ extension CrossCheckReferenceRun {
             (local, .localTypePlacement),
             (mention && sites == Mask.siteQualifier, .qualifierReference),
             (mention && signatureOnly, .signatureExpression),
+            (mention && attribute, .attributeName),
             (!mention && member, .inferredReceiver),
             (!mention && !member && mask & Mask.memberCase != 0, .implicitMemberCase),
             (mask & Mask.referenceClasses == Mask.implicit, .implicitOnly)

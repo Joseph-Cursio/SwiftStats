@@ -81,7 +81,7 @@ struct TriviaEditGenTests {
         let corpus = SourceCorpus.fixtures
 
         #expect(corpus.count == 150)
-        #expect(corpus.map(\.bytes.count).reduce(0, +) == 94_013)
+        #expect(corpus.map(\.bytes.count).reduce(0, +) == 94_958)
         #expect(corpus.map(\.bytes.count) == corpus.map(\.bytes.count).sorted())
         #expect(corpus.allSatisfy { source in
             let components = source.path.split(separator: "/")
@@ -254,20 +254,20 @@ struct TriviaEditGenTests {
 
         #expect(counts == [
             "a file starting with a byte order mark": 9,
-            "a line break refused": 24,
-            "an edit kept inside a key part": 469,
-            "an edit kept inside an #if condition or extension header": 232,
-            "an edit refused": 82,
-            "every edit refused": 8,
+            "a line break refused": 25,
+            "an edit kept inside a key part": 468,
+            "an edit kept inside an #if condition or extension header": 225,
+            "an edit refused": 81,
+            "every edit refused": 9,
             "kept: blankLines": 254,
             "kept: blockComment": 249,
             "kept: byteOrderMark": 266,
             "kept: crlfFile": 243,
             "kept: crlfLines": 273,
             "kept: indent": 292,
-            "kept: lineBreak": 258,
+            "kept: lineBreak": 257,
             "kept: lineComment": 248,
-            "kept: spaces": 249,
+            "kept: spaces": 248,
             "kept: tabs": 260
         ])
     }

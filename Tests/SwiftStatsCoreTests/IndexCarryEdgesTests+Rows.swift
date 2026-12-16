@@ -33,8 +33,8 @@ extension IndexCarryEdgesTests {
             statements: "UPDATE typeEdge SET mask = mask | 64 WHERE snapshotId = %@ AND ordinal = 0"
         ),
         EdgeDamage(
-            testDescription: "a mask bit past 15",
-            statements: "UPDATE typeEdge SET mask = mask | 65536 WHERE snapshotId = %@ AND ordinal = 1"
+            testDescription: "a mask bit past 16",
+            statements: "UPDATE typeEdge SET mask = mask | 131072 WHERE snapshotId = %@ AND ordinal = 1"
         ),
         EdgeDamage(
             testDescription: "ordinals that don't run from 0",

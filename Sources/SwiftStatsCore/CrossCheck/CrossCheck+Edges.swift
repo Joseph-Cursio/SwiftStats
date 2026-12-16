@@ -12,11 +12,11 @@
 //  item: each test target's are counted for its `testModules` item
 //  (`testScope`). An index-only edge's kind reads its endpoints (rules
 //  1–5, 7, 12), a local type's syntax edge to its target (rule 13,
-//  `CrossCheck+LocalTypes`) and its mask (rules 11, 12, 14, 15, 20, 21,
-//  26); a syntax-only edge's reads its endpoints, an extension group
+//  `CrossCheck+LocalTypes`) and its mask (rules 11, 12, 14–16, 21, 22,
+//  27); a syntax-only edge's reads its endpoints, an extension group
 //  source (rule 11), a local source's owner's index edge (rule 13) and
-//  its kinds and alias flag (rule 24), or a `typealias` edge into its
-//  target from a type enclosing its source (rule 24, design erratum
+//  its kinds and alias flag (rule 25), or a `typealias` edge into its
+//  target from a type enclosing its source (rule 25, design erratum
 //  E8: a member spelled through an enclosing type's same-name
 //  alias).
 //
@@ -46,6 +46,10 @@ extension CrossCheck {
     /// The type-mention site bits rule 15 allows.
     private static let signatureSites: TypeEdgeMask = [.siteQualifier, .siteSignature, .siteExtensionHead]
 
+    /// The type-mention site bits rule 16 allows: rule 15's, and the one it
+    /// needs. A plain mention leaves something else to explain.
+    private static let attributeSites = signatureSites.union(.siteAttributeName)
+
     /// The reference-class bits.
     private static let referenceClasses: TypeEdgeMask = [.implicit, .typeMention, .memberCase, .member]
 
@@ -60,7 +64,7 @@ extension CrossCheck {
         return (row.line ?? 0, row.column ?? 0) < (other.line ?? 0, other.column ?? 0)
     }
 
-    /// Rules 14, 15, 20, 21 and 26 on `mask`.
+    /// Rules 14, 15, 16, 21, 22 and 27 on `mask`.
     private static func referenceKinds(_ mask: TypeEdgeMask) -> [CrossCheckKind] {
         let mention = mask.contains(.typeMention)
         let sites = mask.intersection(.sites)
@@ -71,6 +75,9 @@ extension CrossCheck {
         if mention, sites.isEmpty == false, signatureSites.isSuperset(of: sites),
            sites.isDisjoint(with: [.siteSignature, .siteExtensionHead]) == false {
             found.append(.signatureExpression)
+        }
+        if mention, sites.contains(.siteAttributeName), attributeSites.isSuperset(of: sites) {
+            found.append(.attributeName)
         }
         if mention == false, mask.contains(.member) {
             found.append(.inferredReceiver)
@@ -207,7 +214,8 @@ extension CrossCheck {
     /// foreign extension, 12 for one nesting family or bit `nested`, 13
     /// for a local type of the source naming the target, 14 for a
     /// qualifier the only site, 15 for signature and extension-head sites,
-    /// 20, 21 and 26 by reference class.
+    /// 16 for an attribute's name with no plain site, 21, 22 and 27 by
+    /// reference class.
     private func indexEdgeKind(_ key: EdgeKey, mask: TypeEdgeMask) -> CrossCheckKind {
         var found = memberKinds(key.source) + memberKinds(key.target)
         if key.source.module != key.target.module {
@@ -228,7 +236,7 @@ extension CrossCheck {
 
     /// The kind of a syntax-only edge: rules 1–5 on both ends, 11 for an
     /// extension group source, 13 for an unshared local source whose
-    /// owner's index edge reaches the target, 24 for a `typealias` kind or
+    /// owner's index edge reaches the target, 25 for a `typealias` kind or
     /// alias-only references, or an enclosing type's `typealias` edge into
     /// the target (`aliased` covers the last two).
     private func syntaxEdgeKind(_ key: EdgeKey, kinds: [String], aliased: Bool) -> CrossCheckKind {

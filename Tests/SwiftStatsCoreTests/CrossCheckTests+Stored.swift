@@ -34,7 +34,7 @@ extension CrossCheckTests {
 
         #expect(try ScanReportEncoder.encode(reprint) == ScanReportEncoder.encode(report))
         #expect(CrossCheck.make(CrossCheckFacts(report: reprint)) == block)
-        #expect(block.items.count == 73)
+        #expect(block.items.count == 79)
 
         let held = try #require(try made.store.heldIndex(id: id))
         var carried: CrossCheckReport?

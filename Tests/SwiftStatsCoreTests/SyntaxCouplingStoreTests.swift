@@ -97,14 +97,14 @@ struct SyntaxCouplingStoreTests {
             }
             let statuses = stored.functions.map { $0.coupling?.status }
             #expect(statuses.contains(.computed) && statuses.contains(.placed))
-            #expect(try made.query(Self.rowCounts(id: id)) == "85|51|11|1|0|0\n")
-            #expect(try made.query("SELECT min(ordinal) || '|' || max(ordinal) FROM syntaxType") == "0|84\n")
+            #expect(try made.query(Self.rowCounts(id: id)) == "92|52|11|1|0|0\n")
+            #expect(try made.query("SELECT min(ordinal) || '|' || max(ordinal) FROM syntaxType") == "0|91\n")
             #expect(block.typeCycles.count == 4 && stored.syntaxCoupling?.cycles == block.typeCycles)
 
             let replacing = try made.store.save(snapshot)
 
-            #expect(try made.query(Self.rowCounts(id: replacing)) == "85|51|11|1|0|0\n")
-            #expect(try made.query("SELECT count(*) FROM syntaxType") == "85\n")
+            #expect(try made.query(Self.rowCounts(id: replacing)) == "92|52|11|1|0|0\n")
+            #expect(try made.query("SELECT count(*) FROM syntaxType") == "92\n")
             #expect(try made.store.load(id: replacing).syntaxCoupling == stored.syntaxCoupling)
         }
     }

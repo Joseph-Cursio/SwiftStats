@@ -19,19 +19,22 @@ struct TypeEdgeEvidenceTests {
         )
     }
 
-    @Test("the bits are §5.2's, numbered and named in bit order; bits 6, 7 and 16 onwards are reserved")
+    @Test("the bits are §5.2's, numbered and named in bit order; bits 6, 7 and 17 onwards are reserved")
     func bits() {
         let numbers = TypeEdgeMask.named.map(\.bit.rawValue.trailingZeroBitCount)
-        #expect(numbers == [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15])
+        #expect(numbers == [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16])
         #expect(TypeEdgeMask.named.allSatisfy { $0.bit.rawValue.nonzeroBitCount == 1 })
         #expect(TypeEdgeMask.named.map(\.name) == [
             "edge", "sameTarget", "otherTarget", "ownerTarget", "foreignTarget", "nested", "implicit",
-            "typeMention", "siteQualifier", "siteSignature", "siteExtensionHead", "sitePlain", "memberCase", "member"
+            "typeMention", "siteQualifier", "siteSignature", "siteExtensionHead", "sitePlain", "memberCase", "member",
+            "siteAttributeName"
         ])
-        #expect(TypeEdgeMask.defined.rawValue == 0b1111_1111_0011_1111)
+        #expect(TypeEdgeMask.defined.rawValue == 0b1_1111_1111_0011_1111)
         #expect(TypeEdgeMask([.member, .edge, .sitePlain]).names == ["edge", "sitePlain", "member"])
-        #expect(TypeEdgeMask.sites.names == ["siteQualifier", "siteSignature", "siteExtensionHead", "sitePlain"])
-        for reserved in [1 << 6, 1 << 7, 1 << 16, 1 << 20, -1] {
+        #expect(TypeEdgeMask.sites.names == [
+            "siteQualifier", "siteSignature", "siteExtensionHead", "sitePlain", "siteAttributeName"
+        ])
+        for reserved in [1 << 6, 1 << 7, 1 << 17, 1 << 20, -1] {
             #expect(TypeEdgeMask(rawValue: reserved).hasReservedBits)
         }
         #expect(TypeEdgeMask.defined.hasReservedBits == false)
@@ -41,7 +44,7 @@ struct TypeEdgeEvidenceTests {
     @Test("each site class has its own site bit")
     func siteBits() {
         let bits = ReferenceSite.allCases.map(\.bit)
-        #expect(bits == [.siteExtensionHead, .sitePlain, .siteQualifier, .siteSignature])
+        #expect(bits == [.siteAttributeName, .siteExtensionHead, .sitePlain, .siteQualifier, .siteSignature])
         #expect(TypeEdgeMask(bits) == TypeEdgeMask.sites)
     }
 

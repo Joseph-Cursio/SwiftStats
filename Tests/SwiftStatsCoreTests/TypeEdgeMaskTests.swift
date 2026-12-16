@@ -151,6 +151,34 @@ struct TypeEdgeMaskTests {
             from: "CouplingCore.Locals",
             mask: "edge sameTarget ownerTarget implicit typeMention sitePlain member",
             first: core + "Locals.swift:7:25"
+        ),
+        // Erratum E10: a result builder on a property, whose `buildBlock`
+        // the body calls implicitly; a global actor on a function; a
+        // property wrapper on a local variable and on a stored property,
+        // each with its implicit initialiser and its `wrappedValue`.
+        Expected(
+            referenced: "CouplingCore.LineBuilder",
+            from: "CouplingCore.Receipt",
+            mask: "edge sameTarget ownerTarget implicit typeMention siteAttributeName",
+            first: core + "Edges.swift:113:6"
+        ),
+        Expected(
+            referenced: "CouplingCore.DeskActor",
+            from: "CouplingCore.Teller",
+            mask: "edge sameTarget ownerTarget typeMention siteAttributeName",
+            first: core + "Edges.swift:128:6"
+        ),
+        Expected(
+            referenced: "CouplingCore.Clamped",
+            from: "CouplingCore.Dial",
+            mask: "edge sameTarget ownerTarget implicit typeMention member siteAttributeName",
+            first: core + "Edges.swift:149:10"
+        ),
+        Expected(
+            referenced: "CouplingCore.Clamped",
+            from: "CouplingCore.Gauge",
+            mask: "edge sameTarget ownerTarget implicit typeMention member siteAttributeName",
+            first: core + "Edges.swift:142:6"
         )
     ]
 
@@ -168,8 +196,8 @@ struct TypeEdgeMaskTests {
 
     @Test("""
         each bit on its hand-picked pair of the Coupling fixture: qualifiers in types and on BOM line 1, not \
-        A.f() or A.case; default arguments and extension heads; implicit, enum case and member references; \
-        owner, foreign and other targets; containers with no owner
+        A.f() or A.case; default arguments, extension heads and attributes' names; implicit, enum case and \
+        member references; owner, foreign and other targets; containers with no owner
         """)
     func bits() throws {
         let harness = try CouplingHarness(.coupling)
@@ -180,7 +208,7 @@ struct TypeEdgeMaskTests {
             #expect(row.mask.names.joined(separator: " ") == want.mask, "\(want.from)")
             #expect("\(row.file):\(row.line):\(row.column)" == want.first, "\(want.from)")
         }
-        #expect(harness.coupling.typeEdges.rows.count == 64)
+        #expect(harness.coupling.typeEdges.rows.count == 68)
     }
 
     @Test("""
@@ -234,7 +262,7 @@ struct TypeEdgeMaskTests {
             return isTest == false && container.owner != occurrence.usr
         }
         #expect(mentions > 0 && graph.siteNotFound == mentions)
-        let others: TypeEdgeMask = [.siteQualifier, .siteSignature, .siteExtensionHead]
+        let others: TypeEdgeMask = [.siteQualifier, .siteSignature, .siteExtensionHead, .siteAttributeName]
         #expect(edges.rows.allSatisfy { $0.mask.isDisjoint(with: others) })
         #expect(edges.rows.map(\.from) == harness.coupling.typeEdges.rows.map(\.from))
     }

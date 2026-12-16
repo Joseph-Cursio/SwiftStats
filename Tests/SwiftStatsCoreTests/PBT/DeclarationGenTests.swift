@@ -152,16 +152,16 @@ struct DeclarationGenTests {
 
         #expect(counts == [
             "a file-scoped key wrapped": 578,
-            "a nested key wrapped": 21,
+            "a nested key wrapped": 22,
             "a record wrapped": 1_000,
-            "several records wrapped": 145,
+            "several records wrapped": 147,
             "wrapped: actor": 104,
             "wrapped: class": 9,
             "wrapped: deinit": 3,
-            "wrapped: enum": 2,
+            "wrapped: enum": 4,
             "wrapped: extension": 103,
-            "wrapped: func": 700,
-            "wrapped: init": 17,
+            "wrapped: func": 697,
+            "wrapped: init": 18,
             "wrapped: struct": 44,
             "wrapped: subscript": 2,
             "wrapped: var": 16
@@ -209,7 +209,7 @@ struct DeclarationGenTests {
             "appended at the file's end": 254,
             "appended to a type's members": 746,
             "other records kept": 879,
-            "other records moved": 323
+            "other records moved": 321
         ])
     }
 }

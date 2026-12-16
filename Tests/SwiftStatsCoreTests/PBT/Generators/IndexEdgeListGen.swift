@@ -7,7 +7,8 @@
 //  drawn over small pools of referenced types (one file-scoped, one
 //  nested, one in another module), owner referrers from the same pool and
 //  container referrers of each description kind, masks over the defined
-//  bits only (any subset, empty included), a first reference or none; a
+//  bits only (any subset, empty included), their names read from the
+//  reference's table of design §5.2, not from the product's, a first reference or none; a
 //  pair drawn twice keeps its first row, as the table's uniqueness asks.
 //  System modules are drawn pairs, distinct. Rows are numbered in draw
 //  order, not §5.4's: the rows keep the ordinals they are given, and the
@@ -61,7 +62,7 @@ enum IndexEdgeListGen {
         Gen.bool(ownerRate),
         Pick.element(of: endpoints),
         Pick.element(of: containers),
-        Gen.bool(bitRate).array(of: TypeEdgeMask.named.count),
+        Gen.bool(bitRate).array(of: CrossCheckReference.Mask.named.count),
         Gen.bool(placedRate),
         Gen<Int>.value(in: lines),
         Gen<Int>.value(in: columns)
@@ -72,7 +73,7 @@ enum IndexEdgeListGen {
             target: target,
             source: isOwner ? owner : nil,
             fromContainer: isOwner ? nil : container,
-            mask: zip(TypeEdgeMask.named, bits).filter(\.1).map(\.0.name),
+            mask: zip(CrossCheckReference.Mask.named, bits).filter(\.1).map(\.0.name),
             file: placed ? "Sources/Lib/Main.swift" : nil,
             line: placed ? line : nil,
             column: placed ? column : nil
