@@ -146,10 +146,11 @@ struct SyntaxModuleEditGenTests {
     /// kind beside an old edge" (156); counting an import per file rather
     /// than per pair, "an added import bumps a pair from a file of its
     /// own" (145), which no weights lift to 194 beside the other three
-    /// (a target names another in 391 drafts of the thousand), so R2.9's
-    /// runs rise to D14's count for it with the margin, 136
-    /// (`SyntaxModuleEditGen.importRate`, `ownFileRate`, `closeRate`,
-    /// `besideRate`).
+    /// (a target names another in 391 drafts of the thousand;
+    /// `SyntaxModuleEditGen.importRate`, `ownFileRate`, `closeRate`,
+    /// `besideRate`), so R2.9's runs rise to D14's count for it with the
+    /// margin, 136, and again to 285 for the planted defect that shows
+    /// least often (`SyntaxMetamorphicPBT.growthRuns`).
     static let growthCensus: [String: Int] = [
         "a closed cycle joins two old cycles": 3,
         "a closing reference refused: no path to close": 113,

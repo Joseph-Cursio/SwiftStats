@@ -16,7 +16,11 @@
 //  R2.8, `unrelatedAdditionsChangeNothingOld` (`+Additions`): fresh types
 //  naming only each other change nothing that was there; its named
 //  examples are in `+AdditionExamples` and its in-tree planted defects in
-//  `+AdditionDefects`.
+//  `+AdditionDefects`. R2.9, `addingAReferenceOnlyGrows` (`+Monotone`): one
+//  more reference or import loses nothing that was there and changes only
+//  the module values of the targets it names; its named examples are in
+//  `+MonotoneExamples` and its in-tree planted defects in
+//  `+MonotoneDefects`.
 //
 
 import PropertyBased
@@ -92,6 +96,33 @@ struct SyntaxMetamorphicPBT {
     /// scratch), and D14's count with design-v2's 1.5× margin for 168 is
     /// 117. Its rarest required class, 203 of 1,000, needs 96.
     static let additionRuns = 117
+
+    /// The classes `addingAReferenceOnlyGrows` must reach: the card's two,
+    /// a reference that closes a cycle (the class where cycles computed
+    /// without the newest edge miss one) and an added import; and the
+    /// classes of its other planted defects, a reference of a new kind
+    /// beside an old edge (kinds replaced, not united) and an import that
+    /// bumps a pair from a file of its own (an import counted per file).
+    /// The census (`SyntaxModuleEditGenTests`) gives them 202, 247, 156 and
+    /// 145 of 1,000.
+    static let growthAntecedents = [
+        SyntaxModuleEditGen.closesCycle,
+        SyntaxModuleEditGen.importAdded,
+        SyntaxModuleEditGen.besideEdge,
+        SyntaxModuleEditGen.importOwnFile
+    ]
+
+    /// The base runs of `addingAReferenceOnlyGrows`, the R2.9 card's 100
+    /// raised. Its rarest required class, 145 of 1,000, needs 136, D14's
+    /// count with design-v2's 1.5× margin, but the card's planted defects
+    /// show on fewer additions. Planted in scratch over three seeds, an
+    /// edge keeping one kind fails the law on as few as 99 of 1,000 (the
+    /// last in file order), 75 (the last in crediting order) and 71 (the
+    /// first only), and cycles computed without the last listed edge on as
+    /// few as 90: the added reference isn't always the one left out. The
+    /// count with the margin for the least of them, 71, is 285. That runs
+    /// past the 5 s cap, by the owner's choice (2026-12-15).
+    static let growthRuns = 285
 
     /// The measure of `draft` rendered with `names`, as a scan measures
     /// it; nil when the package couldn't be written.
