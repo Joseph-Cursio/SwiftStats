@@ -168,23 +168,38 @@ extension SyntaxModuleDraft {
                 (name: name, source: rendering.text(target: target, file: file))
             }
         }
+        if let fresh {
+            let file = (name: Self.freshFileName, source: Self.freshText(fresh))
+            texts[fresh.newTarget ? Self.freshTargetName : names.targets[fresh.module], default: []].append(file)
+        }
+        if let added = addedImport, added.ownFile {
+            let file = (name: Self.freshFileName, source: "import \(names.c99Names[added.named])\n")
+            texts[names.targets[added.module], default: []].append(file)
+        }
         return texts
     }
 
     /// The package's targets as `swift package describe` lists them, each
-    /// with its name and C99 name from `names`.
+    /// with its name and C99 name from `names`, and a fresh target, or a
+    /// target's fresh file, when an addition gives one (fresh types, or an
+    /// import in a file of its own).
     func describedTargets(names: SyntaxModuleNames) -> [DescribedTarget] {
-        (0..<targetCount).map { target in
+        let ownImport = addedImport.flatMap { $0.ownFile ? $0.module : nil }
+        let freshFile = fresh.flatMap { $0.newTarget ? nil : $0.module } ?? ownImport
+        let described = (0..<targetCount).map { target in
             let name = names.targets[target]
+            let added = freshFile == target ? [Self.freshFileName] : []
             return DescribedTarget(
                 name: name,
                 type: isTest(target) ? "test" : "library",
                 moduleType: "SwiftTarget",
                 path: (isTest(target) ? "Tests/" : "Sources/") + name,
-                sources: fileNames(of: target).sorted(),
+                sources: (fileNames(of: target) + added).sorted(),
                 c99name: names.c99Names[target]
             )
         }
+        let freshTarget = fresh.map { $0.newTarget ? [Self.freshDescribed] : [] } ?? []
+        return described + freshTarget
     }
 
     /// The package's files, readable, each under its target's folder, as

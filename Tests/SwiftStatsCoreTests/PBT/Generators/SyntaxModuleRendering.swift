@@ -17,7 +17,10 @@
 //  level. Each placed text carries marks on its lines, so the rendering
 //  also reports where each declaration and reference went (`+Lines`).
 //  Slots' names and the C99 names imports spell come from a
-//  `SyntaxModuleNames` table, today's unless a rename gives another.
+//  `SyntaxModuleNames` table, today's unless a rename gives another. An
+//  addition's `import` line follows a file's other imports; its fresh
+//  file, and an import in a file of its own, are rendered apart
+//  (`SyntaxModuleDraft+Text`).
 //
 
 /// The placed members and blocks of one draft, and its files' texts.
@@ -81,6 +84,20 @@ struct SyntaxModuleRendering {
         files > 1 ? (type.file + 1 + drawn % (files - 1)) % files : 0
     }
 
+    /// A member named `member` of type `type` in a type of `kind`: a case
+    /// payload in an enum, a requirement in a protocol, else a stored
+    /// property.
+    static func stored(_ member: String, _ type: String, in kind: SyntaxModuleDraft.Kind) -> String {
+        switch kind {
+        case .enumType:
+            "case \(member)(\(type))"
+        case .protocolType:
+            "var \(member): \(type) { get }"
+        case .actorType, .classType, .structType:
+            "let \(member): \(type)"
+        }
+    }
+
     /// Places every kept reference, local type and group.
     mutating func place() {
         for (index, reference) in draft.keptReferences {
@@ -136,7 +153,7 @@ struct SyntaxModuleRendering {
             placeBody(body, mark: .shadowUse, in: source)
 
         case .alias, .conformance, .extensionMember, .inherit, .stored:
-            let member = stored("plat", spelled, in: source.kind)
+            let member = Self.stored("plat", spelled, in: source.kind)
             members[source.place, default: []].append(Piece(member, marks: [.shadowUse: 0]))
         }
     }
@@ -179,7 +196,7 @@ struct SyntaxModuleRendering {
         let mark = Mark.reference(index)
         switch form {
         case .stored:
-            let member = stored("ref\(index)", path, in: source.kind)
+            let member = Self.stored("ref\(index)", path, in: source.kind)
             members[source.place, default: []].append(Piece(member, marks: [mark: 0]))
 
         case .signature:
@@ -197,7 +214,7 @@ struct SyntaxModuleRendering {
             } else {
                 members[source.place, default: []].append(alias)
             }
-            let via = stored("via\(index)", "Alias\(index)", in: source.kind)
+            let via = Self.stored("via\(index)", "Alias\(index)", in: source.kind)
             members[source.place, default: []].append(Piece(via, marks: [.aliased(index): 0]))
 
         case .inherit:
@@ -212,20 +229,6 @@ struct SyntaxModuleRendering {
             let text = "extension \(source.path) {\n\(pad)var ext\(index): \(path)? { nil }\n}"
             let block = Piece(text, marks: [mark: 1, .head(mark): 0])
             add(block, target: source.target, file: index % draft.fileCounts[source.target])
-        }
-    }
-
-    /// A member named `member` of type `type` in a type of `kind`: a case
-    /// payload in an enum, a requirement in a protocol, else a stored
-    /// property.
-    private func stored(_ member: String, _ type: String, in kind: SyntaxModuleDraft.Kind) -> String {
-        switch kind {
-        case .enumType:
-            "case \(member)(\(type))"
-        case .protocolType:
-            "var \(member): \(type) { get }"
-        case .actorType, .classType, .structType:
-            "let \(member): \(type)"
         }
     }
 
@@ -279,6 +282,9 @@ struct SyntaxModuleRendering {
         var assembled = Assembled()
         for imported in (named[target] ?? []).sorted() {
             assembled.append("import \(names.c99Names[imported])")
+        }
+        if let added = draft.addedImport, added.ownFile == false, added.module == target, added.file == file {
+            assembled.append("import \(names.c99Names[added.named])")
         }
         switch draft.imports[target * SyntaxModuleDraft.fileNames.count + file] {
         case .conditional:

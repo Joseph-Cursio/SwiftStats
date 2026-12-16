@@ -19,9 +19,12 @@ import Testing
 /// target, as the sub-branch gives, and no two targets' folders fold to
 /// one. A thousand moves likewise reach each class
 /// `SyntaxModuleEditGen+Move` names, and every move is checked against its
-/// text (`+Move`, `+MoveText`). The counts hold under this engine's
-/// generator code; a change to a rate or pool in `SyntaxModuleGen` or
-/// `SyntaxModuleEditGen`, or to the interpreter, redraws them.
+/// text (`+Move`, `+MoveText`). A thousand unrelated additions and a
+/// thousand growing ones reach each class `SyntaxModuleEditGen+Additions`
+/// names, and every addition is checked against its text (`+Additions`,
+/// `+AdditionText`). The counts hold under this engine's generator code; a
+/// change to a rate or pool in `SyntaxModuleGen` or `SyntaxModuleEditGen`,
+/// or to the interpreter, redraws them.
 @Suite("Drafted package edit generator")
 struct SyntaxModuleEditGenTests {
     /// The draws each meta-test makes.
@@ -95,29 +98,48 @@ struct SyntaxModuleEditGenTests {
         "a move with an in-file conformance": 72
     ]
 
-    /// The held types of `draft` declared in `files` outside twins, each
-    /// as its target's name and its simple name's scalars in hex, with
-    /// how many times: a line holding a kind's keyword, then a name, and
-    /// ending `{`, a local type's left out.
-    static func declarations(in files: [String: [(name: String, source: String)]]) -> [String: Int] {
-        var declared: [String: Int] = [:]
-        for (target, texts) in files {
-            for (_, source) in texts {
-                var inTwin = false
-                for line in source.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
-                    inTwin = line == "#if TWIN" ? true : (line == "#endif" ? false : inTwin)
-                    let words = line.split(separator: " ")
-                    for kind in SyntaxModuleDraft.Kind.allCases where inTwin == false {
-                        if let place = words.firstIndex(of: Substring(kind.rawValue)), place + 1 < words.count,
-                           words.last == "{", words[place + 1].hasPrefix("Local") == false {
-                            declared[key(target, String(words[place + 1].prefix { $0 != ":" })), default: 0] += 1
-                        }
-                    }
-                }
-            }
-        }
-        return declared
-    }
+    /// The census of unrelated additions. R2.8 (100 runs) needs "a fresh
+    /// target", "a fresh file" and "a fresh cycle" in at least 194 each,
+    /// D14's count for 100 runs with design-v2's 1.5× margin, and so does
+    /// its planted reading of cycle members by number, which only "a fresh
+    /// cycle renumbers an old one" can show: 203, with three fresh types
+    /// drawn three times in five and a cycle at 0.7
+    /// (`SyntaxModuleEditGen.freshCycleRate`).
+    static let freshCensus: [String: Int] = [
+        "a fresh cycle": 573,
+        "a fresh cycle renumbers an old one": 203,
+        "a fresh file": 683,
+        "a fresh target": 317,
+        "a lone fresh type": 188
+    ]
+
+    /// The census of growing additions. R2.9 needs "closes a cycle" and
+    /// "an added import" in at least 194 each, D14's count for 100 runs
+    /// with design-v2's 1.5× margin. Its planted defects need their own
+    /// classes: replacing an edge's kinds, "an added reference of a new
+    /// kind beside an old edge" (156); counting an import per file rather
+    /// than per pair, "an added import bumps a pair from a file of its
+    /// own" (145), which no weights lift to 194 beside the other three
+    /// (a target names another in 391 drafts of the thousand), so R2.9's
+    /// runs rise to D14's count for it with the margin, 136
+    /// (`SyntaxModuleEditGen.importRate`, `ownFileRate`, `closeRate`,
+    /// `besideRate`).
+    static let growthCensus: [String: Int] = [
+        "a closed cycle joins two old cycles": 3,
+        "a closing reference refused: no path to close": 113,
+        "a reference added": 461,
+        "a reference beside an edge refused: no edge it adds a kind to": 54,
+        "an added import": 247,
+        "an added import adds a pair": 98,
+        "an added import bumps a pair": 149,
+        "an added import bumps a pair from a file of its own": 145,
+        "an added reference adds a module pair": 27,
+        "an added reference into another target": 43,
+        "an added reference of a new kind beside an old edge": 156,
+        "an added reference within a family": 13,
+        "an import refused: no other target to import": 125,
+        "closes a cycle": 202
+    ]
 
     /// `target` and `name`'s scalars, in hex, so two spellings of one NFC
     /// stay apart.

@@ -6,8 +6,9 @@
 //  (`SyntaxMetamorphicPBT`, design-v2 §4.2 and the R2.6–R2.9 cards), each
 //  a `SyntaxModuleEdit`: a draft as `SyntaxModuleGen.drafted` draws it,
 //  wrapped with one edit, so how drafts are drawn never changes and
-//  `SyntaxModuleGenTests` doesn't move: a rename (`+Rename`) or a move of
-//  a declaration to another file of its target (`+Move`). A name an edit
+//  `SyntaxModuleGenTests` doesn't move: a rename (`+Rename`), a move of a
+//  declaration to another file of its target (`+Move`), or an addition
+//  of fresh types, an import or a reference (`+Additions`). A name an edit
 //  gives is vetted first: not a Swift keyword, not a name the rendered
 //  text spells (`Int`, `Array`, `String`, `Double`, `Bool`, `Swift`, a
 //  local type, a group's struct or an alias), not a module's name (a
