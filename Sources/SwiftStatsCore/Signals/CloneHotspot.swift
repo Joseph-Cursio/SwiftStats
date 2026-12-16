@@ -10,8 +10,11 @@
 //  whose families are production code outside generated files with known
 //  history. A class of smaller fragments says more about its host than
 //  about the copy, and is left out and counted. A class scores the distinct
-//  non-sweep commits in the window that changed any of its families, so a
-//  commit changing every copy counts once. The signal is ranked.
+//  non-sweep commits in the window that edited any of its families, so a
+//  commit changing every copy counts once. The commit that created a
+//  family is no edit to it, so copies nobody has edited score nothing; one
+//  that created a copy and edited another counts, for the edit. The signal
+//  is ranked.
 //
 
 /// The clone-hotspot signal.
@@ -23,7 +26,8 @@ enum CloneHotspot {
     static func rule(thresholds: SignalThresholds, count: Int?) -> String {
         let percent = MarkdownNumber.exact(thresholds.percent(for: SignalName.cloneHotspot.rawValue))
         let classes = count.map { "\($0) classes" } ?? "classes"
-        return "top \(percent)% of \(classes) by distinct non-sweep commits in the window changing their copies"
+        return "top \(percent)% of \(classes) by distinct non-sweep commits in the window editing their copies, "
+            + "not those creating them"
     }
 
     /// The signal over `snapshot`; nil when it has no history.
@@ -47,7 +51,7 @@ enum CloneHotspot {
                 continue
             }
             pool += 1
-            let commits = Set(families.flatMap { history.commits(of: FamilyRef($0)) }
+            let commits = Set(families.flatMap { history.edits(of: FamilyRef($0)) }
                 .filter { $0.date >= run.windowStart }
                 .map(\.hash))
             scored.append(item(cloneClass, first: families[0], churn: commits.count))

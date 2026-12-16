@@ -3,7 +3,8 @@
 //  SwiftStatsCoreTests
 //
 //  Clone hotspot (PRD §8) on a git fixture: classes ranked by the distinct
-//  non-sweep commits in the window that changed their copies' families.
+//  non-sweep commits in the window that edited their copies' families. What
+//  counts as creating a copy is in `CloneHotspotCreationTests`.
 //
 
 import Foundation
@@ -71,16 +72,17 @@ struct CloneHotspotTests {
     }
 
     /// A repository whose functions changed as the tests expect: every one
-    /// added on day 0, alpha, beta, eta and theta in one commit on day 1,
-    /// gamma on day 2 and delta on day 3; with the clone data of its scan.
+    /// added on day 0, alpha, beta, eta, theta and iota in one commit on day
+    /// 1, gamma on day 2 and delta on day 3, epsilon, zeta and kappa never
+    /// again; with the clone data of its scan.
     static func scanned() throws -> (repository: CloneRepository, id: Int64) {
         let repository = try CloneRepository()
         var tweaks: [String: Int] = [:]
         try repository.commit([file: source(tweaks: tweaks)], "Add copies", day: 0)
-        for name in ["alpha", "beta", "eta", "theta"] {
+        for name in ["alpha", "beta", "eta", "theta", "iota"] {
             tweaks[name] = 2
         }
-        try repository.commit([file: source(tweaks: tweaks)], "Change four together", day: 1)
+        try repository.commit([file: source(tweaks: tweaks)], "Change five together", day: 1)
         tweaks["gamma"] = 3
         try repository.commit([file: source(tweaks: tweaks)], "Change gamma", day: 2)
         tweaks["delta"] = 3
@@ -99,18 +101,19 @@ struct CloneHotspotTests {
         #expect(signal.leftOut == nil)
         #expect(signal.items.map(\.subject) == [
             "Lib::func gamma(_: Int) -> Int", "Lib::func alpha(_: Int) -> Int", "Lib::func eta(_: Int) -> Int",
-            "Lib::func epsilon(_: Int) -> Int", "Lib::func iota(_: Int) -> Int"
+            "Lib::func iota(_: Int) -> Int"
         ])
-        // Alpha and beta changed twice each, both times together.
-        #expect(signal.items.map(\.score) == [3, 2, 2, 1, 1])
-        #expect(signal.items.map { $0.clone?.churn } == [3, 2, 2, 1, 1])
+        // Alpha and beta were edited once each, together; epsilon and zeta
+        // were only ever added, so their class isn't listed.
+        #expect(signal.items.map(\.score) == [2, 1, 1, 1])
+        #expect(signal.items.map { $0.clone?.churn } == [2, 1, 1, 1])
         #expect(signal.items.first?.clone?.copies == 2)
         #expect(signal.items.first?.clone?.lines == 10)
         #expect(signal.items.first?.clone?.divergence == nil)
         // 10% of five classes is one member.
         #expect(signal.members.map(\.subject) == ["Lib::func gamma(_: Int) -> Int"])
         #expect(SignalHarness.rows(signal).dropFirst(2).first
-            == "| 1 | `func gamma(_: Int) -> Int` (Sources/Lib/Copies.swift:13) | 3 | renamed | 2 | 30 | 3 | yes |")
+            == "| 1 | `func gamma(_: Int) -> Int` (Sources/Lib/Copies.swift:13) | 2 | renamed | 2 | 30 | 2 | yes |")
     }
 
     @Test("a class of fragments under 80% of their functions is left out and counted")
@@ -123,8 +126,8 @@ struct CloneHotspotTests {
         #expect(signal.candidates == 5)
         #expect(signal.items.contains { $0.subject.contains("host") } == false)
         #expect(signal.items.contains { $0.subject == "Lib::func iota(_: Int) -> Int" })
-        #expect(signal.rule == "top 10% of 5 classes by distinct non-sweep commits in the window changing their "
-            + "copies; 1 classes with a copy covering under 80% of its function are left out")
+        #expect(signal.rule == "top 10% of 5 classes by distinct non-sweep commits in the window editing their "
+            + "copies, not those creating them; 1 classes with a copy covering under 80% of its function are left out")
     }
 
     @Test("ties at the cut are kept, and the threshold is read from the configuration")
@@ -140,8 +143,8 @@ struct CloneHotspotTests {
                 .count
         }
 
-        // 40% of five is two, and the tie at the cut makes three.
-        #expect(members(40) == 3)
+        // 40% of five is two, and the ties at the cut make four.
+        #expect(members(40) == 4)
         #expect(members(20) == 1)
         let configuration = try SwiftStatsConfiguration.parse(
             "signals:\n  clone-hotspot:\n    threshold: 40\n",
