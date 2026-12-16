@@ -27,8 +27,9 @@
 //  names the platform type, spelled `Swift.Bool`. Decisions that name a
 //  slot the package doesn't hold are dropped by the interpreter
 //  (`SyntaxModuleDraft+Text`), never by the engine, so a shrunk draft stays
-//  a valid package. The text never has to compile: SwiftStats and
-//  SwiftCodeMetrics read syntax only.
+//  a valid package. An addition edit may add fresh types or one more
+//  `import` line (`+Additions`); a drawn draft has neither. The text never
+//  has to compile: SwiftStats and SwiftCodeMetrics read syntax only.
 //
 
 import Testing
@@ -269,16 +270,16 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
     let twins: [Twin]
     /// The slot named like a platform type, and the platform type's use.
     let shadow: Shadow
+    /// One to three fresh types an addition declares, naming only each
+    /// other, in a fresh file or a fresh target: none as drawn (round 2's
+    /// `SyntaxModuleEditGen+Additions`).
+    var fresh: Fresh?
+    /// An import an addition adds to one file: none as drawn.
+    var addedImport: AddedImport?
 
     /// The package's files, readable, each under its target's folder.
     var testDescription: String {
-        files.keys
-            .sorted()
-            .flatMap { target in
-                let folder = isTest(Self.targetNames.firstIndex(of: target) ?? 0) ? "Tests" : "Sources"
-                return (files[target] ?? []).map { "// \(folder)/\(target)/\($0.name)\n\($0.source)" }
-            }
-            .joined(separator: "\n")
+        listing(names: .standard)
     }
 
     /// The target of the slot at `place`.
@@ -296,7 +297,7 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
         thirdIsTest && target == Self.dashedPlace
     }
 
-    /// The draft with `slots` instead of its own.
+    /// The draft with `slots` instead of its own, its additions kept.
     func with(slots replaced: [Slot]) -> Self {
         Self(
             targetCount: targetCount,
@@ -309,11 +310,13 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             groups: groups,
             imports: imports,
             twins: twins,
-            shadow: shadow
+            shadow: shadow,
+            fresh: fresh,
+            addedImport: addedImport
         )
     }
 
-    /// The draft with `added` after its references.
+    /// The draft with `added` after its references, its additions kept.
     func adding(_ added: [Reference]) -> Self {
         Self(
             targetCount: targetCount,
@@ -326,7 +329,9 @@ struct SyntaxModuleDraft: Sendable, CustomTestStringConvertible {
             groups: groups,
             imports: imports,
             twins: twins,
-            shadow: shadow
+            shadow: shadow,
+            fresh: fresh,
+            addedImport: addedImport
         )
     }
 }
