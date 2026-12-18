@@ -30,7 +30,8 @@ import Testing
 /// and a test target's edge between its own types an exact number of
 /// times; every draw's shuffle holds the same members;
 /// and the draws' cycles are the SCCs their edges give, but for the stale
-/// one. The counts hold under this engine's generator code and the
+/// one. The facts with an index run have a census of their own
+/// (`CrossCheckFactsGenTests+Run`). The counts hold under this engine's generator code and the
 /// reference as it stands; a change to either, or to a pool or rate in
 /// `CrossCheckFactsGen`, redraws them.
 @Suite("Cross-check facts generator")
@@ -158,6 +159,28 @@ struct CrossCheckFactsGenTests {
         "two local types of one path on one line": 47,
         "two same-side cycles of two sizes tied on the first member": 124,
         "two same-side cycles tied on the first member and size": 137
+    ]
+
+    /// How many of the thousand draws with an index run reach each label.
+    static let runCensus: [String: Int] = [
+        "a cycles item on the index side": 248,
+        "a cycles item on the syntax side": 306,
+        "a edges item on the index side": 720,
+        "a edges item on the syntax side": 724,
+        "a modulePairs item on the index side": 586,
+        "a modulePairs item on the syntax side": 567,
+        "a moduleValues item on no side": 724,
+        "a notCompared block": 274,
+        "a referrers item on the index side": 718,
+        "a referrers item on the syntax side": 724,
+        "a testModules item on the syntax side": 168,
+        "index run absent": 58,
+        "index run failed": 52,
+        "index run indexPredatesM7b": 36,
+        "index run noIndexRows": 36,
+        "index run predatesM7": 43,
+        "index run ran": 726,
+        "index run skipped": 49
     ]
 
     /// Expects `drawn`'s syntax cycles to be its syntax edges' SCCs, and the
