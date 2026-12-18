@@ -58,6 +58,12 @@ The owner took the recommended option on each question the M7b property tests, r
 
 ## Decided 2026-12-18, the questions the rulings above left
 
-The owner took the recommended option on each.
+The owner took the recommended option on each of the seven. The Known limits are in `Docs/m7b-results.md`.
 
-- **A container's description in two canonically equal spellings** is written in the one that comes first in code point order among the rows merged into the one referrer (option (a)), as a type's key is among its facts. Not taken: two referrers, and a Known limit. The product, the references and the checker change together; design erratum E14 has the rule.
+1. **M7's nesting when an extension leaves out its type's backticks** stays a Known limit: M7 reads `Loose.Pin` as not nested in `` `Loose` ``, and counts edges and a cycle it leaves out for plain names. Not taken: comparing the paths without backticks, and taking nesting from the index's `childOf`.
+2. **One type spelled with and without backticks** stays a Known limit. Not taken: comparing keys without backticks.
+3. **A local type in a method of such an extension**, which has no owner for rule 13, stays a Known limit. Not taken: looking the owner up without backticks.
+4. **A container's description in two canonically equal spellings** is written in the one that comes first in code point order among the rows merged into the one referrer (option (a)), as a type's key is among its facts. Not taken: two referrers, and a Known limit. The product, the references and the checker change together; design erratum E14 has the rule.
+5. **A module's name in two canonically equal spellings** becomes a Known limit (option (c)), with no change to the code. Not taken: the rule of 4, and the manifest's own spelling.
+6. **Another module's raw type name, which SwiftCodeMetrics splits at its dots**, stays a Known limit, to be fixed in SwiftCodeMetrics when it is next changed.
+7. **`coupling-check.py syntax` and a private type's extension** (option (a)): the checker takes a type declared in such an extension as file-scoped, as the scan and SwiftCodeMetrics do. No change to the product. Not taken: leaving it and noting it.
