@@ -9,6 +9,8 @@ import Testing
 /// `CrossCheckOrderKey`'s, written from §6.7's words. The property's check
 /// also runs on the Coupling fixture's T1 facts and on hand-built facts;
 /// `CrossCheckShapePBT+Kinds` has those that hold every kind.
+/// `CrossCheckShapePBT+Fields` has the items' fields, and
+/// `CrossCheckShapePBT+Summaries` the counts and lists beside the items.
 @Suite("Cross-check: the block's shape", .tags(.pbt))
 struct CrossCheckShapePBT {
     /// The order's base runs: the rarest required antecedent, an overlap

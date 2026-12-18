@@ -31,9 +31,6 @@ extension CrossCheckFactsGenTests {
         }
     }
 
-    /// The runs the property of the summaries makes, as the set model's does.
-    static let shapeRuns = CrossCheckPBT.modelRuns
-
     /// What each property must reach, by what it checks.
     static let required = [
         Requirement(
@@ -47,7 +44,11 @@ extension CrossCheckFactsGenTests {
             runs: CrossCheckShapePBT.fieldRuns
         ),
         Requirement(subject: "the sets", labels: CrossCheckPBT.modelAntecedents, runs: CrossCheckPBT.modelRuns),
-        Requirement(subject: "the summaries", labels: CrossCheckFactsGen.summaryLabels, runs: shapeRuns),
+        Requirement(
+            subject: "the summaries",
+            labels: CrossCheckShapePBT.summaryAntecedents,
+            runs: CrossCheckShapePBT.summaryRuns
+        ),
         Requirement(
             subject: "the kinds",
             labels: CrossCheckPBT.referenceAntecedents + census.keys.sorted(),

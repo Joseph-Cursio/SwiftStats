@@ -46,11 +46,12 @@ extension CrossCheckShape {
     }
 
     /// The syntax referrers of every production nominal type: the sources
-    /// of the edges into it, groups included, by key (§6.2.4).
+    /// of the edges into it, groups included, by key (§6.2.4). They are
+    /// "module-local", so no source is a test type: a test target's edges are
+    /// its `testModules` item (§6.2.3), though drawn facts have some
+    /// into production types, which no scan gives.
     static func syntaxReferrers(_ facts: CrossCheckReference.Facts) -> Set<KeyPair> {
-        let tests = testTargets(facts)
-        let edges = facts.syntaxEdges.map { KeyPair(source: $0.source.key, target: $0.target.key) }
-        return Set(edges.filter { $0.target.isGroup == false && tests.contains($0.target.module) == false })
+        syntaxEdges(facts).filter { $0.target.isGroup == false }
     }
 
     /// The index referrers that are types: the owner rows with bit
@@ -71,9 +72,13 @@ extension CrossCheckShape {
     /// "a cycle with an equal member set on the other side" of its overlap
     /// group. Two equal member sets share a member, so their cycles always
     /// overlap, and the matches are the member sets both sides have, one
-    /// agreement each.
+    /// agreement each. A cycle with a test type isn't compared: §6.2.5
+    /// doesn't say it, but §6.2.3 leaves out every edge such a cycle has,
+    /// and §9.1 lists the fixture's as a `testModules` item alone.
     static func syntaxCycles(_ facts: CrossCheckReference.Facts) -> Set<Set<CrossCheckReference.Key>> {
-        Set(facts.syntaxCycles.map { Set($0.map(\.key)) })
+        let tests = testTargets(facts)
+        let cycles = facts.syntaxCycles.map { Set($0.map(\.key)) }
+        return Set(cycles.filter { $0.contains { tests.contains($0.module) } == false })
     }
 
     /// The index cycles' member sets: the types of each cycle number, by
