@@ -801,6 +801,31 @@ TARGET_CLASSES = {"concrete", "protocol", "view", "namespace"}
 NULL_REASONS = ["not_applicable_kind", "no_stored_properties", "fewer_than_two_members", "no_state_use"]
 
 
+PATH_PIECE = re.compile(r"`[^`]*`|[^`.]|(\.)", re.DOTALL)
+
+
+def path_components(path):
+    """Erratum E12: a type path's components as written. A dot between
+    backticks belongs to the name they escape."""
+    components = [""]
+    for piece in PATH_PIECE.finditer(path):
+        if piece.group(1):
+            components.append("")
+        else:
+            components[-1] += piece.group(0)
+    return components
+
+
+def bare_name(component):
+    """Erratum E12: a component without the backticks that escape it."""
+    return component[1:-1] if re.fullmatch(r"`[^`]+`", component) else component
+
+
+def path_names(path):
+    """A type path's names, as a tuple: its components without backticks."""
+    return tuple(bare_name(component) for component in path_components(path))
+
+
 def key_tuple(key):
     """A SwiftCodeMetrics TypeKey as a hashable value."""
     local = key.get("localTo")
@@ -881,7 +906,9 @@ class Result:
         self.result = result
         self.key = result["key"]
         self.kind = result["kind"]
-        self.path = ".".join(self.key["path"])
+        self.names = tuple(self.key["path"])
+        self.path = ".".join(self.names)
+        self.stored_path = self.path  # spelled by its primary record (erratum E12)
         self.is_group = self.kind == "extension_group"
         self.records = []             # joined SwiftStats records (nominal)
         self.facts = []               # its ExtensionFacts
@@ -1083,25 +1110,64 @@ class TypeModel:
 
     # -- nominal types (design 3.2, 3.4)
 
-    def expected_path(self, record):
-        """Design 3.2's expected SwiftCodeMetrics path of a non-local record."""
+    def outermost_extension(self, record):
+        """The outermost extension record holding `record`, or None."""
         enclosing = [other for other in self.records_in[record.file]
                      if other.kind == "extension" and other is not record and other.contains(record)]
-        if not enclosing:
-            return record.name
-        outermost = min(enclosing, key=lambda other: (other.start_offset, -other.end_offset))
+        return min(enclosing, key=lambda other: (other.start_offset, -other.end_offset)) if enclosing else None
+
+    def expected_path(self, record):
+        """Design 3.2's expected SwiftCodeMetrics path of a non-local
+        record, as names without backticks (erratum E12)."""
+        outermost = self.outermost_extension(record)
+        if outermost is None:
+            return path_names(record.name)
         fact = self.fact_of.get(outermost.index)
         prefix = outermost.name + "."
         if fact is None or fact.holder is None:
             self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{record.start[0]}: "
                                   "its extension joins no extension of a SwiftCodeMetrics type, so design 3.2 "
                                   "gives it no expected path (its name is used)")
-            return record.name
+            return path_names(record.name)
         if not record.name.startswith(prefix):
             self.undecided.append(f"type record {record.module}.{record.name}: its name doesn't start with its "
                                   f"extension's rendered name {outermost.name!r} (its name is used)")
-            return record.name
-        return fact.holder.path + "." + record.name[len(prefix):]
+            return path_names(record.name)
+        return fact.holder.names + path_names(record.name[len(prefix):])
+
+    def spelled_path(self, entry):
+        """Erratum E12: the names of a type and the components its stored
+        path has, one for each. A group's are SwiftCodeMetrics' names. A
+        nominal type's names are spelled as its primary record's name
+        spells them, going back from the last while the two name the same;
+        the rest, when an extension holds the record, as the extended
+        type's stored path spells them. SwiftCodeMetrics splits the name of
+        another module's type at each dot, one inside backticks too, so a
+        group's split names are put together as the extension has them."""
+        names, spelled = list(entry.names), list(entry.names)
+        if entry.is_group or entry.primary is None:
+            return names, spelled
+        if not entry.primary.is_local:
+            extension = self.outermost_extension(entry.primary)
+            fact = self.fact_of.get(extension.index) if extension else None
+            if fact is not None and fact.holder is not None:
+                held = len(fact.holder.names)
+                outer_names, outer = self.spelled_path(fact.holder)
+                if fact.holder.is_group:
+                    given = list(path_names(extension.name))
+                    for start in range(len(given)):
+                        whole = given[start:]
+                        pieces = [piece for name in whole for piece in name.split(".") if piece]
+                        if len(whole) < held and pieces == outer_names:
+                            outer_names, outer = whole, whole
+                            break
+                names[:held], spelled[:held] = outer_names, outer
+        written = path_components(entry.primary.name)
+        for back in range(1, min(len(written), len(names)) + 1):
+            if bare_name(written[-back]) != names[-back]:
+                break
+            spelled[-back] = written[-back]
+        return names, spelled
 
     def join_nominals(self):
         nominal = [record for record in self.records if record.kind != "extension"]
@@ -1109,7 +1175,7 @@ class TypeModel:
         by_local_name = defaultdict(list)
         for record in nominal:
             if record.is_local:
-                by_local_name[(record.module, record.name)].append(record)
+                by_local_name[(record.module, path_names(record.name))].append(record)
             else:
                 by_expected[(record.module, self.expected_path(record))].append(record)
         claims = defaultdict(list)
@@ -1118,7 +1184,7 @@ class TypeModel:
                 continue
             target = self.target(entry.key["module"])
             if entry.key.get("localTo") is None:
-                for record in by_expected[(target, entry.path)]:
+                for record in by_expected[(target, entry.names)]:
                     if entry.key.get("file") is None or record.file == entry.key["file"]:
                         claims[record.index].append(entry)
                 continue
@@ -1128,13 +1194,13 @@ class TypeModel:
                 # (its `<context>` key of a property initialiser), so the type
                 # joins the module's local records of its path that lie in no
                 # SwiftStats function record.
-                for record in by_local_name[(target, entry.path)]:
+                for record in by_local_name[(target, entry.names)]:
                     if (entry.key.get("file") is None or record.file == entry.key["file"]) \
                             and self.in_no_function(record):
                         claims[record.index].append(entry)
                 continue
             area_file, area_start, area_end = entry.area
-            for record in by_local_name[(target, entry.path)]:
+            for record in by_local_name[(target, entry.names)]:
                 if record.file == area_file and area_start <= record.start_offset and record.end_offset <= area_end:
                     claims[record.index].append(entry)
         by_index = {record.index: record for record in nominal}
@@ -1160,6 +1226,8 @@ class TypeModel:
             if entry.primary.kind != entry.kind:
                 self.exact(f"SwiftCodeMetrics reads {self.target(entry.key['module'])}.{entry.path} as {entry.kind} "
                            f"and SwiftStats as {entry.primary.kind}")
+        for entry in self.results:
+            entry.stored_path = ".".join(self.spelled_path(entry)[1])
         joined = {record.index for entry in self.results for record in entry.records}
         for record in nominal:
             if record.index not in joined:
@@ -1212,7 +1280,7 @@ class TypeModel:
                 if not any(fact.record is not None for fact in entry.facts):
                     self.tallies["extension groups none of whose facts joins (not stored)"] += 1
                     continue
-                identity = (target, entry.path, "", "extensionGroup", "")
+                identity = (target, entry.stored_path, "", "extensionGroup", "")
             else:
                 if entry.primary is None:
                     continue
@@ -1221,7 +1289,7 @@ class TypeModel:
                 scm_file = entry.key.get("file")
                 if (scm_file is not None) != scoped or (scoped and scm_file != entry.primary.file):
                     self.exact(f"SwiftCodeMetrics and SwiftStats disagree on whether {entry.path} is file-scoped")
-                identity = (target, entry.path, type_file, "nominal", entry.local_to)
+                identity = (target, entry.stored_path, type_file, "nominal", entry.local_to)
             if identity in seen:
                 # Reading 21: the two descriptions are masked.
                 self.masked("SwiftCodeMetrics types ", " map to one identity; the second isn't stored")
@@ -1324,8 +1392,10 @@ class TypeModel:
             if (source, destination) not in self.edges:
                 self.tallies[f"{how} references: no stored edge for the pair"] += 1
                 return
-            last = reference["spelling"].split(".")[-1]
-            alias = last != reference["target"]["path"][-1] and last != "Self"
+            # Both are SwiftCodeMetrics' names without backticks, so a raw
+            # identifier's may hold dots (erratum E12).
+            spelling, last = reference["spelling"], reference["target"]["path"][-1]
+            alias = not any(("." + spelling).endswith("." + name) for name in (last, "Self"))
             credited[(source, destination)].append((alias, position))
             self.tallies[f"{how} references credited" + ("" if position else " without a position")] += 1
 
@@ -3732,11 +3802,11 @@ class CrossModel:
         stored file and line named as its path, or, when none is, whose last
         name component is its path's; the leftmost either way (design 2.3:
         `file`, `line` are the primary record's; 3.4: a local type joins
-        local records; 6.3's erratum E11)."""
+        local records; 6.3's errata E11 and E12)."""
         module, path = holder["identity"][0], holder["identity"][1]
-        last = path.split(".")[-1]
+        last = path_components(path)[-1]
         found = [record for record in self.records_at.get((module, holder["file"], holder["line"]), [])
-                 if record.get("kind") != "extension" and record["name"].split(".")[-1] == last
+                 if record.get("kind") != "extension" and path_components(record["name"])[-1] == last
                  and bool(record.get("isLocal")) == bool(holder["localTo"])]
         found.sort(key=lambda record: (record["name"] != path, record["range"]["start"]["column"]))
         return found[0] if found else None
@@ -3784,13 +3854,14 @@ class CrossModel:
         return found
 
     def families(self, key):
-        """Rule 12's syntax nesting families of a key (reading 79)."""
+        """Rule 12's syntax nesting families of a key (reading 79), by
+        outermost names without backticks (erratum E12)."""
         module, path, file, _ = key
-        found = {(module, file, path.split(".")[0])}
+        found = {(module, file, path_names(path)[0])}
         for holder in self.syntax_holders.get(key, []):
             record = self.facts.function_records.get(holder["localTo"]) if holder["localTo"] else None
             if record and record[1]:
-                found.add((record[0], record[2] or "", record[1].split(".")[0]))
+                found.add((record[0], record[2] or "", path_names(record[1])[0]))
         return found
 
     def one_family(self, first, second):
@@ -4173,9 +4244,11 @@ class CrossModel:
     @staticmethod
     def encloses(outer, inner):
         """Whether the nominal key `outer` strictly encloses `inner`
-        (`typealiasExpansion`'s rule, as amended by design erratum E8)."""
-        return (outer[3] == "nominal" and outer[0] == inner[0] and inner[1].startswith(outer[1] + ".")
-                and (not outer[2] or outer[2] == inner[2]))
+        (`typealiasExpansion`'s rule, as amended by design errata E8 and
+        E12: names compare without backticks)."""
+        names, inner_names = path_names(outer[1]), path_names(inner[1])
+        return (outer[3] == "nominal" and outer[0] == inner[0] and len(names) < len(inner_names)
+                and inner_names[:len(names)] == names and (not outer[2] or outer[2] == inner[2]))
 
     def syntax_edge_kind(self, source, target, kinds, alias_only):
         found = self.member_rules(source) + self.member_rules(target)

@@ -43,3 +43,9 @@ All taken on the recommended option. Evidence and alternatives: decisions-needed
 ## Decided 2026-12-16
 
 - **D6's list gains `attributeName`, a 28th listed kind** (issue 40): group C, row 16, for a type named as an attribute, which SwiftCodeMetrics makes no type edge for except on a stored property. The user chose a kind of its own over widening `signatureExpression` to cover an attribute's name as well as its arguments. The index records where the mention sits (a new mask bit), so the `edges:` rule is `v2` and a stored T1 snapshot needs one `scan --index` (D5's consequence again). Design erratum E10 has the rule.
+
+## Decided 2026-12-18
+
+The owner took the recommended option on each question the M7b property tests, round 2, left open.
+
+- **A type with an escaped name joins, and is stored in its record's spelling** (option (b)): the join compares names without backticks, and the stored `typePath` is SwiftCodeMetrics' path as the type record spells it (`` `Default` ``, and `` `Default`.Inner `` for a type nested in it), so both sides of the cross-check agree. No stored record name changes. The alternatives were to drop the backticks in the join only, which would have left the cross-check two spellings of one type, or in the type record's name, which would have changed stored names and M7's identity. Design erratum E12 has the rule.

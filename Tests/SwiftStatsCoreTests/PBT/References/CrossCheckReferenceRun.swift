@@ -149,14 +149,14 @@ struct CrossCheckReferenceRun {
     /// erratum E11: the type's own name before its last component alone).
     func primaryRecord(of holder: CrossCheckReference.SyntaxType) -> CrossCheckReference.TypeRecord? {
         let path = holder.identity.key.typePath
-        let last = path.split(separator: ".").last.map(String.init) ?? ""
+        let last = CrossCheckReference.components(of: path).last
         let isLocal = !holder.identity.localTo.isEmpty
         let onLine = (records[holder.file] ?? []).filter { record in
             record.module == holder.identity.key.module && record.start.line == holder.line
                 && !record.isExtension && record.isLocal == isLocal
         }
         let named = onLine.filter { $0.name == path }
-        let alike = onLine.filter { $0.name.split(separator: ".").last.map(String.init) == last }
+        let alike = onLine.filter { CrossCheckReference.components(of: $0.name).last == last }
         return (named.isEmpty ? alike : named).min { $0.start.column < $1.start.column }
     }
 
@@ -168,7 +168,7 @@ struct CrossCheckReferenceRun {
                   !path.isEmpty else {
                 continue
             }
-            let outermost = String(path.prefix { $0 != "." })
+            let outermost = CrossCheckReference.names(of: path)[0]
             found.insert(FamilyKey(module: function.module, typeFile: function.typeFile, outermost: outermost))
         }
         return found

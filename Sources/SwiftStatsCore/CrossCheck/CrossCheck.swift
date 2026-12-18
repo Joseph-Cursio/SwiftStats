@@ -230,8 +230,7 @@ struct CrossCheck {
         let candidates = (starts[place] ?? [])
             .filter { record in
                 record.isExtension == false && record.isLocal != holder.identity.localTo.isEmpty
-                    && record.name.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init)
-                        == key.innermost
+                    && CrossCheckKey.innermost(of: record.name) == key.innermost
             }
             .sorted { $0.range.start.column < $1.range.start.column }
         return candidates.first { $0.name == key.typePath } ?? candidates.first
@@ -323,7 +322,7 @@ struct CrossCheck {
                 found.insert(NestingFamily(
                     module: enclosing.module,
                     file: enclosing.typeFile ?? "",
-                    outermost: String(path.prefix { $0 != "." })
+                    outermost: CrossCheckKey.outermost(of: path)
                 ))
             }
         }

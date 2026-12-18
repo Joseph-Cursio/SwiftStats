@@ -26,13 +26,24 @@ struct CrossCheckKey: Hashable, Sendable {
         kindClass == .group
     }
 
-    /// Its type path's first component.
+    /// Its type path's first component, without backticks.
     var outermost: String {
-        String(typePath.prefix { $0 != "." })
+        Self.outermost(of: typePath)
     }
 
-    /// Its type path's last component.
+    /// Its type path's last component, as written.
     var innermost: String {
-        typePath.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init) ?? typePath
+        Self.innermost(of: typePath)
+    }
+
+    /// The first component of the type path `path`, without backticks
+    /// (erratum E12).
+    static func outermost(of path: String) -> String {
+        EscapedPath.bareComponents(of: path).first ?? path
+    }
+
+    /// The last component of the type path `path`, as written.
+    static func innermost(of path: String) -> String {
+        EscapedPath.components(of: path).last ?? path
     }
 }

@@ -64,10 +64,10 @@ enum TypeReferenceAttribution {
     }
 
     /// Whether a reference spelled `spelling` to a type whose last path
-    /// component is `name` spells it through a typealias.
+    /// component is `name` spells it through a typealias. Both are written
+    /// without backticks, so a raw identifier's `name` may hold dots.
     static func spellsThroughAlias(_ spelling: String, name: String) -> Bool {
-        let last = spelling.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init) ?? spelling
-        return last != name && last != "Self"
+        [name, "Self"].allSatisfy { spelling != $0 && spelling.hasSuffix("." + $0) == false }
     }
 
     /// The credits of the stored `edges`, from the references of

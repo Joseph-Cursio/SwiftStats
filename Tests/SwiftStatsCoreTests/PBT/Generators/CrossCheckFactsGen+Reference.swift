@@ -287,7 +287,7 @@ extension CrossCheckFactsGen {
         let enclosed = facts.syntaxEdges.contains { edge in
             aliased.contains { alias in
                 alias.target == edge.target
-                    && CrossCheck.encloses(CrossCheckKey(alias.source), CrossCheckKey(edge.source))
+                    && CrossCheck.encloses(.init(CrossCheckKey(alias.source)), .init(CrossCheckKey(edge.source)))
             }
         }
         if enclosed {
