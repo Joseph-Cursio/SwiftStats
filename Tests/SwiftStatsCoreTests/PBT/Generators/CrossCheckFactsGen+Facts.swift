@@ -172,8 +172,9 @@ extension CrossCheckFactsGen {
 
         /// Adds the `typeEdge` rows among `draws` whose referenced type and
         /// owner have USRs, each with its reference class's bits and
-        /// `implicit` when drawn, once at each of its places; returns those
-        /// classes.
+        /// `implicit` when drawn, once at each of its places, the last of
+        /// them with its second class's bits too; returns the classes of
+        /// the rows with no second one.
         private static func addRows(
             _ draws: [RowDraw],
             usrs: [[String]],
@@ -186,7 +187,9 @@ extension CrossCheckFactsGen {
                 if owner != nil, usrs[draw.source].isEmpty {
                     continue
                 }
-                var mask = draw.reference.mask.union(draw.alsoImplicit ? .implicit : [])
+                let own = draw.mix.own ?? draw.reference
+                var mask = own.mask.union(draw.alsoImplicit ? .implicit : [])
+                mask.formUnion(draw.mix.bothTargets ? [.sameTarget, .otherTarget] : [])
                 mask.insert(draw.sameTarget ? .sameTarget : .otherTarget)
                 if draw.ownerTarget {
                     mask.insert(.ownerTarget)
@@ -200,18 +203,22 @@ extension CrossCheckFactsGen {
                 if let owner, CrossCheckKey(owner) != CrossCheckKey(target) {
                     mask.insert(.edge)
                 }
-                facts.typeEdges += draw.places.all.map { place in
+                let places = draw.places.all
+                let mixed = mask.union(draw.mix.extra?.mask ?? [])
+                facts.typeEdges += places.enumerated().map { number, place in
                     CrossCheckFacts.TypeEdge(
                         target: CrossCheckKey(target),
                         source: owner.map(CrossCheckKey.init),
                         container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
-                        mask: mask,
+                        mask: number == places.count - 1 ? mixed : mask,
                         file: place.file,
                         line: place.line,
                         column: place.column
                     )
                 }
-                classes.insert(draw.reference)
+                if draw.mix.extra == nil {
+                    classes.insert(own)
+                }
             }
             return classes
         }

@@ -31,7 +31,8 @@
 //  sometimes the two `Collector`s name one type, so a syntax edge merges
 //  under their key. Rows and syntax edges are placed, and a row sometimes
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
-//  reference classes are in `CrossCheckFactsGen+Masks`. Imports include
+//  reference classes, and a second one sometimes OR-ed into a row's, are
+//  in `CrossCheckFactsGen+Masks`. Imports include
 //  `SwiftShims`, a module the toolchain implies. The module values are the
 //  syntax pairs' counts, `ceAll` sometimes one more; type records sit at
 //  each syntax type's line, sometimes under an `#if`, and an extension
@@ -70,6 +71,8 @@ enum CrossCheckFactsGen {
         /// Whether `implicit` is OR-ed into its class's bits, so that
         /// `implicit` sits beside another reference class.
         let alsoImplicit: Bool
+        /// What is OR-ed into its class's bits and its scope.
+        let mix: MaskMix
         /// Where its first reference is, and its twin's, if any.
         let places: RowPlaces
     }
@@ -237,9 +240,10 @@ enum CrossCheckFactsGen {
         Gen.bool(foreignTargetRate),
         Gen.bool(nestedRate),
         Gen.bool(alsoImplicitRate),
+        maskMix,
         rowPlaces
     )
-    .map { target, source, reference, same, owner, foreign, nested, alsoImplicit, places in
+    .map { target, source, reference, same, owner, foreign, nested, alsoImplicit, mix, places in
         RowDraw(
             target: target,
             source: source,
@@ -249,6 +253,7 @@ enum CrossCheckFactsGen {
             foreignTarget: foreign,
             nested: nested,
             alsoImplicit: alsoImplicit,
+            mix: mix,
             places: places
         )
     }

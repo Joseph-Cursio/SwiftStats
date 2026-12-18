@@ -198,6 +198,7 @@ extension CrossCheckFactsGen {
             foreignTarget: false,
             nested: false,
             alsoImplicit: false,
+            mix: .plain,
             places: .plain
         )
     }
@@ -235,6 +236,7 @@ extension CrossCheckFactsGen {
             foreignTarget: draw.foreignTarget,
             nested: false,
             alsoImplicit: false,
+            mix: .plain,
             places: .plain
         )
     }
