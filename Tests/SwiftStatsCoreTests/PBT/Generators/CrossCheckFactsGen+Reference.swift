@@ -191,11 +191,13 @@ extension CrossCheckFactsGen {
     /// The strongly connected components of two or more `nodes` under
     /// `edges`, by a reachability closure: two nodes share one when each
     /// reaches the other. A member of one has an edge in and an edge out,
-    /// so only such nodes are closed over.
+    /// so only such nodes are closed over, in the order of `nodes`: a seed
+    /// draws the same components in every process, whatever `Set`'s order.
     static func components<Node: Hashable>(nodes: [Node], edges: [(Node, Node)]) -> [[Node]] {
         let sources = Set(edges.map(\.0))
         let targets = Set(edges.map(\.1))
-        let distinct = Array(Set(nodes).intersection(sources).intersection(targets))
+        var seen: Set<Node> = []
+        let distinct = nodes.filter { sources.contains($0) && targets.contains($0) && seen.insert($0).inserted }
         let place = Dictionary(uniqueKeysWithValues: distinct.enumerated().map { ($1, $0) })
         var reaches = Array(repeating: Array(repeating: false, count: distinct.count), count: distinct.count)
         for (source, target) in edges {

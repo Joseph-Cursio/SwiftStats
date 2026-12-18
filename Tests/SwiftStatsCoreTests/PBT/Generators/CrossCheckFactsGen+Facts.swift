@@ -243,14 +243,16 @@ extension CrossCheckFactsGen {
         }
 
         /// Sets the syntax cycles, the syntax edges' SCCs, and each USR's
-        /// index cycle, the `edge` rows' SCCs by key.
+        /// index cycle, the `edge` rows' SCCs by key, numbered in the order of
+        /// the USRs' first rows.
         private static func addCycles(to facts: inout CrossCheckFacts) {
             facts.syntaxCycles = CrossCheckFactsGen.components(
                 nodes: facts.syntaxTypes.map(\.identity),
                 edges: facts.syntaxEdges.map { ($0.source, $0.target) }
             )
             let rows = facts.typeEdges.filter { $0.mask.contains(.edge) }
-            let keys = Array(Set(facts.indexTypes.map(CrossCheckKey.init)))
+            var seen: Set<CrossCheckKey> = []
+            let keys = facts.indexTypes.map(CrossCheckKey.init).filter { seen.insert($0).inserted }
             let cycles = CrossCheckFactsGen.components(
                 nodes: keys,
                 edges: rows.compactMap { row in row.source.map { ($0, row.target) } }
