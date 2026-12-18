@@ -665,7 +665,16 @@ Endpoint keys. A nominal syntax type is compared through its three-part key (mod
 
 The first spelling is neither form as such. It is mostly the NFD one, whose plain letter comes before the accented one, but `Kelvin` with a `K` comes before the same name with the Kelvin sign (U+212A), and `Å` (U+00C5) before the Angstrom sign (U+212B) where nothing spells it in NFD. No item is added or lost by the rule, and no kind or count changes: the keys merged already. The stored tables keep every spelling as it is. The code (`CrossCheck.spellings`), the references and the checker change together. The checker's `syntax` mode compared names by their scalars too, so it looked for a second SwiftCodeMetrics type where SwiftCodeMetrics and the join have one; it compares them in NFC now, and each stored spelling, §3.6's, by its scalars as before.
 
-This is the rule for type keys. A module's name in the module families and a container's description are other texts, which E14 doesn't settle.
+**A container's description (2026-12-18, the owner's ruling on what this erratum first left open)** follows the rule too. The cross-check merges the container rows that make one referrer by `String`'s `==`, and wrote the description the first of them read had, so it followed the facts' order.
+
+- **One spelling.** The item's `fromContainer` is the spelling that comes first in `CodePointOrder` among the rows merged into that one referrer, and §6.7's key uses it. The masks and the first place are merged as before, so the place shown can be another row's than the spelling's.
+- **Whose rows count:** the container rows into the referenced type's key with bit `sameTarget`, which are the referrer's own. A row into another type, or one from another target, doesn't count, so one container can be written one way as the referrer of one type and another way as that of another.
+- **Where a scan gives it:** `type:<module>|<typePath>|<typeFile>`, the description of an extension of another package's type, keeps the name as the source spells it. With `extension Écho` in NFC and in NFD, of two types of a dependency, each naming one of two types that share a key, the one referrer has both. Two `record:` descriptions aren't equal so: records whose keys are canonically equal get their places added to their keys (`KeyCollisions`), which tells them apart.
+- **Where the rule can't reach:** when both extensions name one and the same type, M7 stores one `typeEdge` row for the two, with the spelling it read first, and the cross-check writes that one. There the item still follows the order of the files. How M7 spells its own row isn't settled here.
+
+The product, the three models the tests compare it with and the checker change together. The checker compared descriptions by their scalars and kept two referrers. No kind or count of the product's changes, and the stored rows keep their spellings.
+
+A module's name in the module families is another text, and stays a Known limit (`Docs/m7b-results.md`).
 
 ### 6.3 The kind list (`Model/CrossCheckKind.swift`)
 

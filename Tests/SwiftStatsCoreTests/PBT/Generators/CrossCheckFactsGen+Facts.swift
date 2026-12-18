@@ -39,9 +39,6 @@ extension CrossCheckFactsGen {
         /// Where each nested type's record is.
         static let nestedRecords = ["Outer.Inner": innerRecord, "Outer.Hidden": hiddenRecord]
 
-        /// How many free functions hold the ownerless rows.
-        static let freeFunctions = 2
-
         /// The product's facts.
         let facts: CrossCheckFacts
         /// The same facts, as the reference reads them.
@@ -193,7 +190,8 @@ extension CrossCheckFactsGen {
         /// owner have USRs, each with its reference class's bits and
         /// `implicit` when drawn, once at each of its places, the first of
         /// them, when its owner is the earlier type in the pool, or the last
-        /// with its second class's bits too; returns the classes of the rows
+        /// with its second class's bits too, and once for each spelling of its
+        /// container, when it has no owner; returns the classes of the rows
         /// with no second one.
         private static func addRows(
             _ draws: [RowDraw],
@@ -226,16 +224,20 @@ extension CrossCheckFactsGen {
                 let places = draw.places.all
                 let mixed = mask.union(draw.mix.extra?.mask ?? [])
                 let mixedPlace = draw.source < draw.target ? 0 : places.count - 1
-                facts.typeEdges += places.enumerated().map { number, place in
-                    CrossCheckFacts.TypeEdge(
-                        target: CrossCheckKey(target),
-                        source: owner.map(CrossCheckKey.init),
-                        container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
-                        mask: number == mixedPlace ? mixed : mask,
-                        file: place.file,
-                        line: place.line,
-                        column: place.column
-                    )
+                let number = draw.target % CrossCheckFactsGen.outsideNames.count
+                let containers = owner == nil ? CrossCheckFactsGen.containerSpellings(number: number) : [nil]
+                facts.typeEdges += places.enumerated().flatMap { index, place in
+                    containers.map { container in
+                        CrossCheckFacts.TypeEdge(
+                            target: CrossCheckKey(target),
+                            source: owner.map(CrossCheckKey.init),
+                            container: container,
+                            mask: index == mixedPlace ? mixed : mask,
+                            file: place.file,
+                            line: place.line,
+                            column: place.column
+                        )
+                    }
                 }
                 if draw.mix.extra == nil {
                     classes.insert(own)

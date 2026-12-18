@@ -3440,8 +3440,9 @@ def mode_edges(args):
 # Design 6.2's erratum E14 (Docs/m7b-decisions.md, 2026-12-18): two texts that
 # are canonically equal name one type, as Swift's String compares them, so this
 # mode compares every text of a type in NFC, and it writes a key its facts hold
-# in several spellings in the one that comes first by code points. Module pairs
-# and container descriptions aren't type keys: they compare as they are.
+# in several spellings in the one that comes first by code points. A container's
+# description follows the same rule among the rows of its one referrer. Module
+# pairs compare as they are.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
     ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
     ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
@@ -4337,10 +4338,13 @@ class CrossModel:
         for row in self.edge_rows:
             if not row["mask"] & MASK_BIT["sameTarget"]:
                 continue
-            referrer = ("owner", row["from"]) if row["from"] is not None else ("container", row["fromContainer"])
-            merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": []})
+            container = row["fromContainer"]
+            referrer = ("owner", row["from"]) if row["from"] is not None else ("container", nfc(container))
+            merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": [], "spelled": container})
             merged["mask"] |= row["mask"]
             merged["positions"].append(row["position"])
+            if container is not None:  # Erratum E14: the first spelling by code points
+                merged["spelled"] = min(merged["spelled"], container)
         types = {holder["key"] for holder in self.syntax_types
                  if holder["key"][3] == "nominal" and not holder["isTest"]} | set(self.index_holders)
         for target in types:
@@ -4357,8 +4361,8 @@ class CrossModel:
                     fields["from"] = self.endpoint(referrer[1])
                     key = self.parts(target) + self.parts(referrer[1])
                 else:
-                    fields["fromContainer"] = referrer[1]
-                    key = self.parts(target) + [referrer[1]]
+                    fields["fromContainer"] = merged["spelled"]
+                    key = self.parts(target) + [merged["spelled"]]
                 kind = self.index_referrer_kind(target, referrer, merged["mask"])
                 self.add("referrers", "index", kind, fields, self.texts(key), first or ())
             for source in syntax.get(target, set()) - owners:

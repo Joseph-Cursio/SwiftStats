@@ -55,3 +55,9 @@ The owner took the recommended option on each question the M7b property tests, r
 - **Three Known limits** (`Docs/m7b-results.md`), with no change to the code: a type record stored twice from code that doesn't parse in a skipped `#if` block; the second of two local types of one name in stored properties' initial values, which joins no type record; and files left out by `excluded:`, whose module pairs and values are `unclassified`. Not taken: skipping a declaration whose keyword is missing; taking only records inside the type the key names, or handing records out in source order; leaving excluded files' units out of the cross-check, or a listed kind for them.
 - **The primary record's fallback to a type's last name component** stays the Known limit erratum E11 made it. Not taken: skipping records another type on the line names, taking only records inside an extension's, and storing each record's column.
 - **Three points of wording:** an `unclassified` value's `explainedBy` is empty (design §6.3.1), a syntax cycle with a member in a test target isn't compared (§6.2.5), and in an item's sort key a text listed in NFC comes before one in code point order (`CrossCheckOrder`). The code already did all three.
+
+## Decided 2026-12-18, the questions the rulings above left
+
+The owner took the recommended option on each.
+
+- **A container's description in two canonically equal spellings** is written in the one that comes first in code point order among the rows merged into the one referrer (option (a)), as a type's key is among its facts. Not taken: two referrers, and a Known limit. The product, the references and the checker change together; design erratum E14 has the rule.

@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.28 (2026-12-18). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.29 (2026-12-18). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1111,6 +1111,10 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.29 (2026-12-18, a container's description in two spellings)
+
+- **§7.6:** a referrer that no type owns is shown by its container's description, which can be spelled in two canonically equal ways, as a type's name can: `extension Écho` of two types of another package, one with one scalar for `É` and one with an `E` and a combining accent. The cross-check merges the two into one referrer when they refer to types that share an identity, and now writes the description that comes first in code point order among the rows merged, the rule v0.2.28 gave a type's name (the owner's ruling; `Docs/m7b-decisions.md`, design erratum E14). It wrote the one read first. No item, kind or count changes, nor any table row; a stored snapshot shows the new spelling after a rescan.
 
 ### v0.2.28 (2026-12-18, the owner's rulings on the type join and the cross-check)
 

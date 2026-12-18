@@ -11,6 +11,16 @@
 //  spelling, so the order of the facts doesn't show in them. Sometimes both
 //  USRs therefore name one drawn type, and one item merges the two rows.
 //
+//  A container's description has two spellings too. Every row without an
+//  owner comes twice, from extensions of two outside types whose names
+//  differ in their spelling alone, so one referrer merges them. The first
+//  spelling in code point order is the NFD one of `Écho`, read last, and
+//  the NFC one of `Ång`, read first: neither a form nor a place in the
+//  facts gives it. The second row has the first one's place and mask, which
+//  is synthetic: the two extensions of a scan don't share a place. They are
+//  alike so that no draw is spent on them and nothing but the spelling
+//  tells the two apart.
+//
 
 import PropertyBased
 @testable import SwiftStatsCore
@@ -31,8 +41,11 @@ extension CrossCheckFactsGen {
     /// The label of an index-only edge merged from rows that spell its key
     /// in two ways, so that their order could choose the spelling.
     static let mergedSpellings = "an edge merged from rows of two spellings"
+    /// The label of an index-only referrer merged from rows that spell its
+    /// container in two ways.
+    static let mergedContainers = "a referrer merged from containers of two spellings"
     /// Every label of this file.
-    static let spellingLabels = [twoSpellings, mergedSpellings]
+    static let spellingLabels = [twoSpellings, mergedSpellings, mergedContainers]
 
     /// A row from each spelling to one drawn type, or none.
     static let spelledRows = zip(Gen.bool(mergedSpellingsRate), Gen<Int>.value(in: drawnTypes.indices))
@@ -43,6 +56,16 @@ extension CrossCheckFactsGen {
             }
         }
 
+    /// The outside types `Core` extends, each in two spellings: `Écho` in NFC
+    /// and in NFD, and `Ång` in NFC and with the Angstrom sign.
+    static let outsideNames = [["\u{C9}cho", "E\u{301}cho"], ["\u{C5}ng", "\u{212B}ng"]]
+
+    /// The descriptions of `Core`'s extensions of the outside type numbered
+    /// `number`, one for each spelling of its name.
+    static func containerSpellings(number: Int) -> [String?] {
+        outsideNames[number].map { "type:Core|\($0)|" }
+    }
+
     /// The spelling labels `facts` reach, given the reference's `items`.
     static func spellingLabels(of facts: CrossCheckReference.Facts, items: [CrossCheckReference.Item]) -> Set<String> {
         let held = Dictionary(grouping: CrossCheckReference.holders(facts).map(\.parts), by: \.self)
@@ -51,9 +74,16 @@ extension CrossCheckFactsGen {
             .compactMap { row in row.source.map { $0.parts + row.target.parts } }
         let merged = Set(Dictionary(grouping: rows, by: \.self).filter { areSpelledAlike($0.value) == false }.keys)
         let listed = items.filter { $0.family == .edges && $0.side == .index }.map(\.key)
+        let containers = facts.typeEdges.filter { $0.mask & CrossCheckReference.Mask.sameTarget != 0 }
+            .compactMap { row in row.container.map { row.target.parts + [$0] } }
+        let respelledContainers = Set(
+            Dictionary(grouping: containers, by: \.self).filter { areSpelledAlike($0.value) == false }.keys
+        )
+        let referrers = items.filter { $0.family == .referrers && $0.side == .index }.map(\.key)
         return Set([
             respelled.isDisjoint(with: items.flatMap(endpoints)) ? nil : twoSpellings,
-            merged.isDisjoint(with: listed) ? nil : mergedSpellings
+            merged.isDisjoint(with: listed) ? nil : mergedSpellings,
+            respelledContainers.isDisjoint(with: referrers) ? nil : mergedContainers
         ].compactMap(\.self))
     }
 

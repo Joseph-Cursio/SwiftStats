@@ -7,7 +7,8 @@
 //  `typeIndex` row). The syntax referrers are the sources of the merged
 //  syntax edges into T. The index referrers are the `typeEdge` rows to T
 //  with bit `sameTarget`: owner rows by the owner's key, container rows by
-//  the container's description, masks OR-ed per referrer (reading 85).
+//  the container's description, masks OR-ed per referrer (reading 85), and
+//  a description in two spellings written as erratum E14 says.
 //  - An index-only referrer takes the first kind among rules 1–5 (on T and
 //    the owner), 7, 12 and 17 that apply to it, and its owner pair's edge
 //    item's kind (rules 13's and 16's among them).
@@ -25,11 +26,11 @@ extension CrossCheckReferenceRun {
         case owner(Key)
     }
 
-    /// How an item's key spells `referrer`.
-    func parts(_ referrer: Referrer) -> [String] {
+    /// How an item's key spells `referrer`, whose rows are `rows`.
+    func parts(_ referrer: Referrer, rows: [CrossCheckReference.TypeEdgeRow]) -> [String] {
         switch referrer {
-        case .container(let description):
-            [description]
+        case .container:
+            [CrossCheckReference.container(of: rows)]
 
         case .owner(let key):
             parts(key)
@@ -42,25 +43,26 @@ extension CrossCheckReferenceRun {
         for key in edges.syntax.keys {
             sources[key.target, default: []].insert(key.source)
         }
-        var referrers: [Key: [Referrer: Int]] = [:]
+        var referrers: [Key: [Referrer: [CrossCheckReference.TypeEdgeRow]]] = [:]
         for row in facts.typeEdges where row.mask & CrossCheckReference.Mask.sameTarget != 0 {
             let referrer = row.source.map(Referrer.owner) ?? .container(row.container ?? "")
-            referrers[row.target, default: [:]][referrer, default: 0] |= row.mask
+            referrers[row.target, default: [:]][referrer, default: []].append(row)
         }
         let nominal = facts.syntaxTypes.filter { !$0.identity.key.isGroup && !$0.isTest }.map(\.identity.key)
         var found: [Item] = []
         for target in Set(nominal).union(indexHolders.keys) {
             let syntax = sources[target] ?? []
             var owners: Set<Key> = []
-            for (referrer, mask) in referrers[target] ?? [:] {
+            for (referrer, rows) in referrers[target] ?? [:] {
                 if case .owner(let owner) = referrer {
                     owners.insert(owner)
                     if syntax.contains(owner) {
                         continue
                     }
                 }
+                let mask = rows.reduce(0) { $0 | $1.mask }
                 let kind = indexReferrerKind(target, referrer: referrer, mask: mask, edges: edges)
-                found.append(item(.referrers, .index, kind, parts(target) + parts(referrer)))
+                found.append(item(.referrers, .index, kind, parts(target) + parts(referrer, rows: rows)))
             }
             for source in syntax.subtracting(owners) {
                 let kind = syntaxReferrerKind(target, source: source, edges: edges)

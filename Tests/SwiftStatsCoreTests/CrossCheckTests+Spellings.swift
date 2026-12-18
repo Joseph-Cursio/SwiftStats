@@ -20,6 +20,9 @@ import Testing
 extension CrossCheckTests {
     /// How many other orders of the facts are read.
     private static let orders = 8
+    /// The samples of a key in two spellings, and of a container's
+    /// description.
+    private static let everySample = SpelledFacts.all + SpelledFacts.containers
 
     /// Every type `block`'s items name, an item's ends or its members and
     /// the cycles beside it.
@@ -64,7 +67,7 @@ extension CrossCheckTests {
         #expect(Self.agreed(.cycles, block) == sample.agreed.cycles)
     }
 
-    @Test("such a key is written alike whatever the facts' order", arguments: SpelledFacts.all)
+    @Test("such a key, or a container, is written alike whatever the facts' order", arguments: everySample)
     func spellingsInAnyOrder(sample: SpelledFacts) {
         let written = Array("\(CrossCheck.make(sample.facts))".unicodeScalars)
         for seed in 0..<Self.orders {
@@ -74,7 +77,7 @@ extension CrossCheckTests {
         }
     }
 
-    @Test("the reference, the set model and the fields model write such a key alike", arguments: SpelledFacts.all)
+    @Test("the reference, the set model and the fields model write them alike", arguments: everySample)
     func spellingsInTheReferences(sample: SpelledFacts) {
         let reference = CrossCheckFactsGen.reference(sample.facts)
         let block = CrossCheck.make(sample.facts)

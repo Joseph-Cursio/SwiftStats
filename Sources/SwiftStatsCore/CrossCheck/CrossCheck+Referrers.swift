@@ -7,7 +7,9 @@
 //  of its production edges into the type, extension groups included; the
 //  index's are the `typeEdge` rows to its USRs with bit `sameTarget`,
 //  owners by key and containers by description, merged per referrer
-//  (masks OR-ed, the first reference kept). A referrer on one side is an
+//  (masks OR-ed, the first reference kept, and a description its rows
+//  spell in two canonically equal ways written in the first of them in
+//  code point order, erratum E14). A referrer on one side is an
 //  item. An index-only referrer takes the first of rules 1–5 on both ends,
 //  7 for an owner in another module, 12 for one nesting family or bit
 //  `nested`, 17 for a container, and its owner pair's edge item's kind
@@ -19,7 +21,7 @@
 extension CrossCheck {
     /// An index referrer: an owning type by key, or a container.
     private enum Referrer: Hashable {
-        /// A container no type owns, by its description.
+        /// A container no type owns, by its description in any spelling.
         case container(String)
         /// An owning type.
         case owner(CrossCheckKey)
@@ -31,10 +33,13 @@ extension CrossCheck {
         var mask: TypeEdgeMask = []
         /// Their first reference.
         var first: CrossCheckFacts.TypeEdge?
+        /// A container's description, in the first of their spellings.
+        var container: String?
 
         /// The merge with `row` added.
         mutating func add(_ row: CrossCheckFacts.TypeEdge) {
             mask.formUnion(row.mask)
+            container = [container, row.container].compactMap(\.self).min(by: CodePointOrder.precedes)
             if row.file != nil, first.map({ CrossCheck.isEarlier(row, than: $0) }) ?? true {
                 first = row
             }
@@ -96,7 +101,8 @@ extension CrossCheck {
             (source, container) = (endpoint(owner), nil)
             key = order(of: target) + order(of: owner)
 
-        case .container(let description):
+        case .container:
+            let description = merged.container ?? ""
             found.append(.ownerlessReferrer)
             (source, container) = (nil, description)
             key = order(of: target) + [.listed(description)]
