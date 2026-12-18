@@ -63,6 +63,9 @@ extension CrossCheckFactsGen {
     /// The label of a syntax-only edge merged from one spelled only through
     /// a typealias and one that isn't.
     static let mixedAliases = "a merged syntax edge with mixed `aliasOnly`"
+    /// Every label of this file.
+    static let positionLabels = [edgeRowLabels, referrerRowLabels].flatMap { [$0.files, $0.line, $0.unplaced] }
+        + [sharedMerge, twoPositions, laterLineFirst, laterFileFirst, agreedMerge, mixedAliases]
 
     /// The position labels `facts` reach, given the reference's `items`.
     static func positionLabels(of facts: CrossCheckFacts, items: [CrossCheckReference.Item]) -> Set<String> {

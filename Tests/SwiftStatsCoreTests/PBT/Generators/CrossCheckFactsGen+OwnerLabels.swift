@@ -27,6 +27,8 @@ extension CrossCheckFactsGen {
     ]
     /// The label of `Leaf` in the second `Collector`'s record.
     static let unheldLabel = "a local type in a record no key stands on"
+    /// Every label of this file.
+    static let ownerShapeLabels = ownerFormLabels.values.sorted() + [unheldLabel]
 
     /// The owner labels `drawn` reaches, given the reference's `items`.
     static func ownerLabels(of drawn: Drawn, items: [CrossCheckReference.Item]) -> Set<String> {

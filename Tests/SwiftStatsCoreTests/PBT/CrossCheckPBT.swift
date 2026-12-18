@@ -20,17 +20,15 @@ struct CrossCheckPBT {
     /// (design D14's 10⁻⁶); a cycle item comes in 642 and a pair, edge,
     /// referrer and module value item in over 900.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, an
-    /// `attributeName` cycle, comes in 40 of the census' 1,000 draws, so
-    /// 1,000 runs miss it with chance `(1 - 0.040)^1000`, about 2 × 10⁻¹⁸
-    /// (design D14's 10⁻⁶, which asks for 339); a `crossModuleCycle` item,
-    /// a free function's local pair whose index edge takes a kind after rule
-    /// 13's (step 11's review), `implicitMemberCase` and `implicitOnly`
-    /// come in 42, 44, 52 and 50, every other kind in 78 or more; an
-    /// attribute's name beside each other site comes in 53 or more, and
-    /// beside a plain mention, which rule 16 must leave unclassified (design
-    /// erratum E10), in 64; and the local placements come in 95 or more, an
-    /// owner step's counted only when that step gave the owner.
+    /// The reference's base runs: the rarest required antecedent, a
+    /// `typealias` edge from another target's type of the enclosing type's
+    /// name, which must explain nothing, comes in 33 of the census' 1,000
+    /// draws, so 1,000 runs miss it with chance `(1 - 0.033)^1000`, about
+    /// 3 × 10⁻¹⁵ (design D14's 10⁻⁶, which asks for 412). Every other one
+    /// comes in 37 or more. Of the kinds, `crossModuleCycle`,
+    /// `implicitOnly` and `implicitMemberCase` come in 42, 50 and 52, and an
+    /// `attributeName` cycle in 40; of the local types whose owner is easily
+    /// mistaken, the rarest, one in a record no key stands on, comes in 42.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each.
@@ -45,7 +43,7 @@ struct CrossCheckPBT {
     /// owner (step 11's review; the audit's findings 1, 3 and 5), and rule
     /// 11 before rule 13 (step 11's review); and rule 16 in each family it
     /// reaches and beside each other site and reference, with the plain
-    /// mention that stops it (design erratum E10).
+    /// mention that stops it (design erratum E10); and `drawnAntecedents`.
     static let referenceAntecedents = [
         "buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", "identityShared", "crossModuleCycle",
         "crossModule",
@@ -56,7 +54,20 @@ struct CrossCheckPBT {
     ].map { "a \($0) item" } + [
         "an implicit edge with a plain mention", "a file-scoped type", "an enclosing alias", "a toolchain import",
         "a local twin", "a free function's local pair", "a local placement under extensionPlacement"
-    ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels
+    ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels + drawnAntecedents
+
+    /// The shapes the generator draws on purpose beyond the kinds: rows and
+    /// stored edges that merge, mixed masks, names that nearly match, type
+    /// records on one line, cycles drawn whole, module values off by one,
+    /// and local types whose owner is easily mistaken. Requiring them shows
+    /// that they were compared, not that each decides a kind. Where a merged
+    /// item is, and the order of keys that nearly tie, show here only in the
+    /// shuffle. A merged edge that both sides hold shows in no item. And an
+    /// earlier rule takes a merged edge with mixed `aliasOnly` (rule 5
+    /// before 25) and one outermost name in two modules (rule 7 before 12).
+    static let drawnAntecedents = CrossCheckFactsGen.positionLabels + CrossCheckFactsGen.maskLabels
+        + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.crowdingLabels + CrossCheckFactsGen.cycleLabels
+        + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
 
     /// Invariant: the edge, referrer, pair, cycle and test module items
     /// are exactly the one-sided members of each family's two sets: module
@@ -124,12 +135,17 @@ struct CrossCheckPBT {
     /// rule applies, with §6.3.1's derivations, from facts it reads by key
     /// and sorts its items by family, kind, side and key (§6.7).
     /// Why it might not: a rule read in another order, a derivation's
-    /// condition missed, a first position taken from a list's order, or a
-    /// dictionary's order reaching the items; the pool reaches every kind
-    /// M7b produces, and the tally requires each.
+    /// condition missed, a local type given another's owner, a first
+    /// position taken from a list's order, or a dictionary's order reaching
+    /// the items; the pool reaches every kind M7b produces and each of
+    /// `drawnAntecedents`' shapes, and the tally requires them. Some ways
+    /// to misread a cycle's derivation show in too few draws, or none:
+    /// `CrossCheckPBT+CycleExamples` has those.
     /// Oracle: reference (a table of predicates and the three
-    /// derivations), and metamorphic (the shuffle); planted defects: step
-    /// 9.
+    /// derivations), which shares with the product §6.3's words as the
+    /// independent checker reads them, none of its code, so a shared
+    /// misreading passes; and metamorphic (the shuffle), which shares all
+    /// but the lists' order; planted defects: `CrossCheckPBT+Defects`.
     /// Tier: Strict (stop-ship).
     @Test(
         "every item's kind equals the reference's, and a shuffle of every input list changes nothing",

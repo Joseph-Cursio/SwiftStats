@@ -83,6 +83,8 @@ extension CrossCheckFactsGen {
     /// The label of two items of one family, kind and side whose keys first
     /// differ at a part that NFC and code points order differently.
     static let orderedByNFC = "a key decided at a non-ASCII part where NFC and code-point order disagree"
+    /// Every label of this file.
+    static let nameLabels = [groupAlias, foreignAlias, sharedOutermost, orderedByNFC]
 
     /// The two pairs' drawn edges.
     static let nameEdges = zip(

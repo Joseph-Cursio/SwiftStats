@@ -136,6 +136,8 @@ extension CrossCheckFactsGen {
     static let bothTargets = "a row in both targets"
     /// The label of an index-only edge whose rows' masks differ.
     static let twoMasks = "rows of two masks merged"
+    /// Every label of this file.
+    static let maskLabels = [caseBesideMention, signatureBesideQualifier, bothTargets, twoMasks]
 
     /// How often a second class is OR-ed into a row's.
     static let extraClassRate: Float = 0.25
