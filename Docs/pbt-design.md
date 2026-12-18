@@ -41,8 +41,8 @@ What the engine lacks, and what the suites do instead:
 ## Layout and selection
 
 - Everything lives in `Tests/SwiftStatsCoreTests/PBT/`: `Support/`, `Generators/`, `References/`, the property suites, their generator meta-tests and the differential exporter. One test target, so the properties reuse the existing test harnesses.
-- A property suite is named `<Subject>PBT`, and only property suites end in `PBT`. Its display name is `"<Subject>: properties"`, and it carries `.tags(.pbt)`.
-- `swift test --filter 'PBT$'` runs the property suites alone, and `--skip 'PBT$'` leaves them out. `swift test` can't filter by tag (`--filter tag:pbt` matches nothing), so the tag serves Xcode test plans only.
+- A property suite is named `<Subject>PBT`, and only property suites end in `PBT`. Its display name is `"<Subject>: properties"`, and it carries `.tags(.pbt)`. Two of M7b's differ: `CrossCheckShapePBT` is "Cross-check: the block's shape", and the comparators' walk is in `ComparatorLawTests` ("Comparators"), which carries the tag but not the suffix.
+- `swift test --filter 'PBT$'` runs the property suites alone, and `--skip 'PBT$'` leaves them out; `ComparatorLawTests` has to be named beside it. `swift test` can't filter by tag (`--filter tag:pbt` matches nothing), so the tag serves Xcode test plans only.
 - Generator meta-tests live in `*GenTests` suites (for example "Build output generator"). Examples past a property's two or three live in `*ExampleTests` suites (`"<Subject>: more examples"`). Neither ends in `PBT`.
 
 ## Writing a property
@@ -242,7 +242,7 @@ Never pin a seed, retry, or raise a time limit to make a failure go away.
 
 ## Where the build differs from the plan
 
-- **Selection by name.** The plan selected suites with `--filter tag:pbt`, which matches nothing in `swift test`. The `PBT` suffix does the job, and only property suites carry it.
+- **Selection by name.** The plan selected suites with `--filter tag:pbt`, which matches nothing in `swift test`. The `PBT` suffix does the job, and only property suites carry it; `ComparatorLawTests` is the one property suite without it.
 - **The scale has a ceiling** of 10,000, so `runs(_:)` and the time limit can't overflow.
 - **The first failing input is latched per check,** not per test (`FirstFailureLatch`), so a test run again in one process prints again.
 - **Time.** D4's budget (5 s of wall time over the suite's median, and no property over 1 s) was replaced twice: by an A/B with a 10 s figure for the whole plan (2026-11-28), then by per-test caps of 1, 5 and 20 s with the A/B reported, not gated (2026-11-30 and 2026-12-01).
