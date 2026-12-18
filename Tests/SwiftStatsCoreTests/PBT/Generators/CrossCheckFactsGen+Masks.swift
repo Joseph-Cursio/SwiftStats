@@ -6,8 +6,8 @@
 //  masks from (M7b, design §5.2, §9.4): each class is the bits one kind of
 //  reference gives, its type-mention, site, member and `implicit` bits. A
 //  real row's mask is the OR over all its references, so a second class is
-//  sometimes OR-ed in, into the row's twin alone when it has one, so that
-//  two rows' masks merge too; half of these mixes put an enum case beside a
+//  sometimes OR-ed in, into the row or its twin alone when it has one, so
+//  that two rows' masks merge too; half of these mixes put an enum case beside a
 //  plain mention, which rule 22 must leave unclassified, or a signature
 //  beside a qualifier, which is rule 15's and not rule 14's. And a row is
 //  sometimes in the referenced type's target and another. Each label counts

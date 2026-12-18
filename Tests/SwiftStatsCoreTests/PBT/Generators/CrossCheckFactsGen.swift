@@ -29,9 +29,9 @@
 //  bits (rule 13, `localTypePlacement`, on either side, rule 11 before
 //  it, and the free function's local that explains nothing); and
 //  sometimes the two `Collector`s name one type, so a syntax edge merges
-//  under their key. Some types are there for their names
-//  (`CrossCheckFactsGen+Names`), and the records of some start on one line
-//  (`CrossCheckFactsGen+Crowding`). Some cycles are drawn whole, over types
+//  under their key, sometimes on both sides. Some types are there for their
+//  names (`CrossCheckFactsGen+Names`), and the records of some start on one
+//  line (`CrossCheckFactsGen+Crowding`). Some cycles are drawn whole, over types
 //  of their own (`CrossCheckFactsGen+Cycles`), and so are the local types
 //  whose owner is easily mistaken (`CrossCheckFactsGen+Owners`). Sometimes
 //  `CoreTests.Helper` names a second test type
@@ -97,7 +97,7 @@ enum CrossCheckFactsGen {
         let kind: String
         /// Whether it is spelled only through a typealias.
         let aliasOnly: Bool
-        /// Its target class, references and first position.
+        /// Its references and first position.
         let detail: EdgeDetail
     }
 
@@ -341,7 +341,7 @@ enum CrossCheckFactsGen {
                 + extra.5.edges + extra.6 + extra.7.edges + extra.8.edges + extra.9.edges
                 + Self.localEdges(extra.3) + edges,
             rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
-                + extra.7.rows + extra.8.rows + extra.9.rows + Self.localRows(extra.3) + rows,
+                + extra.5.rows + extra.7.rows + extra.8.rows + extra.9.rows + Self.localRows(extra.3) + rows,
             pairs: pairs,
             moduleEdges: moduleEdges,
             systems: systems,

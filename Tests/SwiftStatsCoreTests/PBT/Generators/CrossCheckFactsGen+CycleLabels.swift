@@ -7,7 +7,8 @@
 //  the reference's cycle items show it: two items whose keys tie on the
 //  first member, with one size or with two; a cycle that matches in an
 //  overlap group holding another one; an index cycle that lists two such
-//  syntax cycles; and the three derivations of a kind, the one a shared key
+//  syntax cycles; two ends of a chain, in one group with no member in
+//  common; and the three derivations of a kind, the one a shared key
 //  waives and the two that leave a cycle unclassified although each member
 //  has a rule.
 //
@@ -51,6 +52,11 @@ extension CrossCheckFactsGen {
     /// The label of an index cycle item listing two syntax cycles whose keys
     /// tie on the first member.
     static let overlapOfTwo = "an index cycle over two syntax cycles"
+    /// The label of an index cycle in one overlap group with a syntax cycle
+    /// it shares no member with, the two cycles between them listed too.
+    static let overlapChain = "an overlap group whose ends share no member"
+    /// The sides a chain's cycles are on in turn, the index first.
+    private static let chainSides = 2
     /// The label of a classed cycle whose overlap group's edges, merged
     /// under a shared key, make other components than its cycles.
     static let mergedComponents = "a shared-key cycle whose components differ"
@@ -62,7 +68,8 @@ extension CrossCheckFactsGen {
     static let oneSidedMember = "a one-sided member whose components differ"
     /// Every label of this file.
     static let cycleLabels = [
-        tiedCycles, tiedFirstMembers, matchedInGroup, overlapOfTwo, mergedComponents, staleCycle, oneSidedMember
+        tiedCycles, tiedFirstMembers, matchedInGroup, overlapOfTwo, overlapChain, mergedComponents,
+        staleCycle, oneSidedMember
     ]
 
     /// The parts of the key of the pool's type `place`.
@@ -76,6 +83,15 @@ extension CrossCheckFactsGen {
         switch drawn.added.form {
         case .absent:
             return []
+        case .chain:
+            let links = [boltPlace, nutPlace, cogPlace, framePlace, eclatPlace].map(cyclePart)
+            let found = zip(links, links.dropFirst()).enumerated().allSatisfy { number, link in
+                listed.contains { cycle in
+                    cycle.side == (number.isMultiple(of: chainSides) ? .index : .syntax)
+                        && cycle.meets([link.0]) && cycle.meets([link.1])
+                }
+            }
+            return found ? [overlapChain] : []
         case .sharedKey:
             return sharedKeyLabels(drawn.added, listed: listed)
         case .stale:

@@ -7,8 +7,9 @@
 //  an index-only edge, or an index-only referrer, whose rows lie in two
 //  files, at two columns of one line, or partly nowhere; and a syntax-only
 //  edge merged from two stored ones, whose types share a key, from two
-//  places, or from an edge spelled only through a typealias and one that
-//  isn't.
+//  places, the first of which is the later one, or from an edge spelled only
+//  through a typealias and one that isn't. A merged edge that both sides
+//  hold shows in no item, only in the agreements.
 //
 
 @testable import SwiftStatsCore
@@ -51,6 +52,14 @@ extension CrossCheckFactsGen {
     static let sharedMerge = "a merge under a shared key"
     /// The label of a syntax-only edge merged from two places.
     static let twoPositions = "a merged syntax edge with two positions"
+    /// The label of a syntax-only edge whose first stored edge, by its ends,
+    /// is on a later line of the file that its earliest place is in.
+    static let laterLineFirst = "a merged syntax edge whose first edge is on a later line of one file"
+    /// The label of one whose first stored edge is in a later file.
+    static let laterFileFirst = "a merged syntax edge whose first edge is in a later file"
+    /// The label of an edge merged from two stored ones and from two rows,
+    /// which both sides hold.
+    static let agreedMerge = "a merged edge both sides hold"
     /// The label of a syntax-only edge merged from one spelled only through
     /// a typealias and one that isn't.
     static let mixedAliases = "a merged syntax edge with mixed `aliasOnly`"
@@ -77,9 +86,12 @@ extension CrossCheckFactsGen {
         }
         for (pair, merged) in merges where merged.count > 1 {
             guard listed.contains(["edges", "syntax"] + parts(pair.source) + parts(pair.target)) else {
+                let rows = edges[Referrer(target: pair.target, owner: pair.source, container: nil), default: []]
+                labels.formUnion(rows.count > 1 ? [agreedMerge] : [])
                 continue
             }
             labels.insert(sharedMerge)
+            labels.formUnion(firstPlaceLabels(merged))
             if Set(merged.map(Place.init).filter { $0.file != nil }).count > 1 {
                 labels.insert(twoPositions)
             }
@@ -88,6 +100,25 @@ extension CrossCheckFactsGen {
             }
         }
         return labels
+    }
+
+    /// Which place decides where the edge merged from `merged` is, when it
+    /// isn't the one of the first of them: an earlier line of its file, or an
+    /// earlier file.
+    private static func firstPlaceLabels(_ merged: [CrossCheckFacts.SyntaxEdge]) -> Set<String> {
+        let ordered = merged.sorted { first, second in
+            let ends = [first, second].map { [$0.source.localTo, $0.target.localTo] }
+            return ends[0].lexicographicallyPrecedes(ends[1], by: CodePointOrder.precedes)
+        }
+        guard let file = ordered[0].file, let line = ordered[0].line else {
+            return []
+        }
+        let others = ordered.dropFirst().map(Place.init)
+        let files = others.compactMap(\.file)
+        if files.contains(where: { CodePointOrder.precedes($0, file) }) {
+            return [laterFileFirst]
+        }
+        return others.contains { $0.file == file && ($0.line ?? line) < line } ? [laterLineFirst] : []
     }
 
     /// `key`'s parts, as the reference's items spell them.

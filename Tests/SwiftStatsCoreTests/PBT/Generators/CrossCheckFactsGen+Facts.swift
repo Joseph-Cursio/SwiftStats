@@ -178,7 +178,7 @@ extension CrossCheckFactsGen {
                     source: source,
                     target: target,
                     kinds: [draw.kind],
-                    targetClass: draw.detail.targetClass,
+                    targetClass: CrossCheckFactsGen.targetClass(ofPlace: draw.target),
                     aliasOnly: draw.aliasOnly,
                     references: draw.detail.references,
                     file: draw.detail.place.file,
@@ -189,9 +189,10 @@ extension CrossCheckFactsGen {
 
         /// Adds the `typeEdge` rows among `draws` whose referenced type and
         /// owner have USRs, each with its reference class's bits and
-        /// `implicit` when drawn, once at each of its places, the last of
-        /// them with its second class's bits too; returns the classes of
-        /// the rows with no second one.
+        /// `implicit` when drawn, once at each of its places, the first of
+        /// them, when its owner is the earlier type in the pool, or the last
+        /// with its second class's bits too; returns the classes of the rows
+        /// with no second one.
         private static func addRows(
             _ draws: [RowDraw],
             usrs: [[String]],
@@ -222,12 +223,13 @@ extension CrossCheckFactsGen {
                 }
                 let places = draw.places.all
                 let mixed = mask.union(draw.mix.extra?.mask ?? [])
+                let mixedPlace = draw.source < draw.target ? 0 : places.count - 1
                 facts.typeEdges += places.enumerated().map { number, place in
                     CrossCheckFacts.TypeEdge(
                         target: CrossCheckKey(target),
                         source: owner.map(CrossCheckKey.init),
                         container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
-                        mask: number == places.count - 1 ? mixed : mask,
+                        mask: number == mixedPlace ? mixed : mask,
                         file: place.file,
                         line: place.line,
                         column: place.column
