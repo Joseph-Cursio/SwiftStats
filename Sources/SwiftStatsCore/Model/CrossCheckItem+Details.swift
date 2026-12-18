@@ -12,7 +12,8 @@
 //
 
 public extension CrossCheckItem {
-    /// A module pair only the index has.
+    /// A module pair only the index has; the JSON writes a missing
+    /// `references` as null.
     struct IndexPair: Codable, Hashable, Sendable {
         /// The importing target.
         public let fromModule: String
@@ -24,6 +25,17 @@ public extension CrossCheckItem {
         public let references: Int?
         /// The importing files.
         public let files: Int
+
+        /// Writes every field, a missing value as null (by `JSONKey`, as a
+        /// module value does).
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: JSONKey.self)
+            try container.encode(fromModule, forKey: "fromModule")
+            try container.encode(toModule, forKey: "toModule")
+            try container.encode(edgeKind, forKey: "edgeKind")
+            try container.encode(references, forKey: "references")
+            try container.encode(files, forKey: "files")
+        }
     }
 
     /// A module pair only the syntax side has.

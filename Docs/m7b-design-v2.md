@@ -791,7 +791,7 @@ When the cross-check didn't run, `agreements`, `counts`, `countsBySide` and `ite
 
 | Family | Side | Fields |
 |---|---|---|
-| `modulePairs` | `index` | `fromModule`, `toModule`, `edgeKind` (`package` / `dependency`), `references`, `files` |
+| `modulePairs` | `index` | `fromModule`, `toModule`, `edgeKind` (`package` / `dependency`), `references` (null for a `dependency` edge; spelled out 2026-12-17: the key was left out), `files` |
 | `modulePairs` | `syntax` | `fromModule`, `toModule`, `facts`, `conditionalFacts`, `exportedFacts`, `conditions` (array), `files` |
 | `moduleValues` | `null` | `module`, `value` (`ceAll`, `cePackage`, `caDirect`, `caTests`, `instability`, in that order), `syntax`, `index` (numbers; `instability` a number or null), `explainedBy` (array of `{fromModule, toModule, side}`) |
 | `edges` | `index` | `from`, `to` (endpoints), `rows` (USR rows merged), `mask` (bit names), `file`, `line`, `column` (first reference) |

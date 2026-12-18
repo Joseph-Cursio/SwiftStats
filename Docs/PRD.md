@@ -1112,9 +1112,10 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
 
-### v0.2.27 (2026-12-16, two types starting on one line)
+### v0.2.27 (2026-12-16, two types starting on one line, and a null written)
 
 - **§7.6:** when two types of one last name start on one line (`enum One { struct Pair {} }; enum Two { struct Pair { … } }`), the cross-check read the first one's type record for both. A local type in the second then had no owner, and its items were `unclassified` where they are `localTypePlacement`. The record named as the type's path now wins, and the last name component decides only when no record has that name; a local type reads only local types' records, and any other type none of them, so two types of one path are told apart too (design erratum E11). The block is computed at scan time, so a stored snapshot shows the new kinds after a rescan. No index rule, schema or table row changes.
+- **§7.6:** the cross-check's item for a module pair that only the index has writes `references` as null when the pair goes to another package's module, whose references M7 doesn't count. The key was left out, against §6.5's "A missing value is stored as null" and the block's own rule that every key is written. Reading an older snapshot gives the same item.
 
 ### v0.2.26 (2026-12-16, `attributeName`)
 

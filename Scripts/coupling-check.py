@@ -4478,10 +4478,16 @@ def check_cross_shape(verdict, theirs):
         extra = set(item) - allowed - {"family", "kind", "side"}
         if extra:
             loose.append(f"items[{number}] ({family}/{side}): fields {sorted(extra)} outside design 6.6's table")
+        missing = allowed - set(item)
+        if (family, side) == ("referrers", "index"):  # One of the two, never both
+            referrer = {"from", "fromContainer"} & set(item)
+            missing = missing - {"from", "fromContainer"} if len(referrer) == 1 else missing | {"from", "fromContainer"}
+        if missing:
+            loose.append(f"items[{number}] ({family}/{side}): fields {sorted(missing)} of design 6.6's table missing")
         for name in ("from", "to"):
             if isinstance(item.get(name), dict) and set(item[name]) - ENDPOINT_FIELDS:
                 loose.append(f"items[{number}].{name}: endpoint fields {sorted(set(item[name]) - ENDPOINT_FIELDS)}")
-    verdict.result("every item has a (family, side) of design 6.6, a produced kind and only its table's fields",
+    verdict.result("every item has a (family, side) of design 6.6, a produced kind and its table's fields alone",
                    not loose, f"{len(loose)} problems" if loose else f"{len(items)} items")
     verdict.listing(loose)
     if theirs.get("notCompared") is None:
