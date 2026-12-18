@@ -121,6 +121,7 @@ extension CrossCheckFactsGen {
                 }
                 let nested = Self.nestedRecords[identity.typePath].map { (file: "Outer.swift", lines: $0) }
                 let placed = nested ?? CrossCheckFactsGen.localRecords[identity.typePath]
+                    ?? CrossCheckFactsGen.namedRecords[place]
                 let file = placed?.file ?? identity.typePath + ".swift"
                 let lines = placed?.lines ?? Self.typeRecord
                 facts.syntaxTypes.append(CrossCheckFacts.SyntaxType(

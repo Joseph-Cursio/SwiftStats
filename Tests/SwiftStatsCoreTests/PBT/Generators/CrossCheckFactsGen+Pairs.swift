@@ -241,13 +241,14 @@ extension CrossCheckFactsGen {
         )
     }
 
-    /// The enclosing alias's two edges into the pool's type `target`:
-    /// `Outer` through a `typealias`, `Outer.Inner` as a stored property.
-    static func aliasPair(into target: Int) -> [EdgeDraw] {
+    /// An enclosing alias's two edges into the pool's type `target`, from
+    /// the places `sources`: the outer one's through a `typealias`, the
+    /// inner one's as a stored property.
+    static func aliasPair(_ sources: (outer: Int, inner: Int), into target: Int) -> [EdgeDraw] {
         [
-            EdgeDraw(source: aliasSources.outer, target: target, kind: "typealias", aliasOnly: false, detail: .plain),
+            EdgeDraw(source: sources.outer, target: target, kind: "typealias", aliasOnly: false, detail: .plain),
             EdgeDraw(
-                source: aliasSources.inner,
+                source: sources.inner,
                 target: target,
                 kind: "stored_property",
                 aliasOnly: false,

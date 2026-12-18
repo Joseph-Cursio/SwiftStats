@@ -29,7 +29,8 @@
 //  bits (rule 13, `localTypePlacement`, on either side, rule 11 before
 //  it, and the free function's local that explains nothing); and
 //  sometimes the two `Collector`s name one type, so a syntax edge merges
-//  under their key. Rows and syntax edges are placed, and a row sometimes
+//  under their key. Some types are there for their names
+//  (`CrossCheckFactsGen+Names`). Rows and syntax edges are placed, and a row sometimes
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
 //  reference classes, and a second one sometimes OR-ed into a row's, are
 //  in `CrossCheckFactsGen+Masks`. Imports include
@@ -115,7 +116,8 @@ enum CrossCheckFactsGen {
     /// `Scratch` is local to a free function; `Nest`, `Leaf`, `Tucked`,
     /// `Seed` and `Spark` are local to a nested function, a local type's
     /// method, a file-scoped type's method, a stored property's initial
-    /// value and an extension's static stored property's initial value.
+    /// value and an extension's static stored property's initial value. The
+    /// last ones are there for their names (`namedTypes`).
     static let pool = [
         CrossCheckSamples.nominal("Core", "Alpha"),
         CrossCheckSamples.nominal("Core", "Beta"),
@@ -135,7 +137,7 @@ enum CrossCheckFactsGen {
         CrossCheckSamples.local("Core", "Tucked", in: tuckedRecord),
         CrossCheckSamples.local("Core", "Seed", in: seedContext),
         CrossCheckSamples.local("Core", "Spark", in: sparkContext)
-    ]
+    ] + namedTypes
 
     /// Two USRs, which makes a key shared.
     static let sharedUSRs = 2
@@ -262,14 +264,16 @@ enum CrossCheckFactsGen {
     /// through a `typealias` edge, and which type; whether `Alpha` and
     /// `Delta` have index rows naming each other; each local pair's
     /// draw (`localPairDraws`); whether `Delta` and `Echo` close an
-    /// attribute's cycle; and the shared pair (`sharedPair`).
+    /// attribute's cycle; the shared pair (`sharedPair`); and the edges of
+    /// the types drawn for their names (`nameEdges`).
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
         Gen<Int>.value(in: pool.indices),
         Gen.bool(cyclePairRate),
         localPairDraws,
         Gen.bool(attributeCycleRate),
-        sharedPair
+        sharedPair,
+        nameEdges
     )
 
     /// A drawn syntax pair or module edge.
@@ -308,8 +312,9 @@ enum CrossCheckFactsGen {
     .map { types, edges, rows, pairs, moduleEdges, systems, deltas, seed, second, extra in
         Drawn(
             types: paired(types, second: second, shared: extra.5),
-            edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + (extra.4 ? [Self.attributeCycleEdge] : [])
-                + extra.5.edges + Self.localEdges(extra.3) + edges,
+            edges: (extra.0 ? Self.aliasPair(aliasSources, into: extra.1) : [])
+                + (extra.4 ? [Self.attributeCycleEdge] : [])
+                + extra.5.edges + extra.6 + Self.localEdges(extra.3) + edges,
             rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
                 + Self.localRows(extra.3) + rows,
             pairs: pairs,
