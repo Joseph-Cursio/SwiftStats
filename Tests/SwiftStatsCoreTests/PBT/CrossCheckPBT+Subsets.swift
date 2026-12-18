@@ -255,10 +255,11 @@ extension CrossCheckPBT {
     /// unclassified, or keep a kind whose facts are gone.
     /// Oracle: postconditions; planted defects: one side dropped alone
     /// (meta-test).
+    /// Time limit: `scanTimeLimit`, since it awaits the fixture's scan.
     /// Tier: Strict (stop-ship).
     @Test(
         "dropping random M7 identities on both sides of the fixture's facts keeps every item in §9.1's table",
-        .timeLimit(PBTBudget.timeLimit)
+        .timeLimit(PBTBudget.scanTimeLimit)
     )
     func fixtureSubsetsStayClassified() async throws {
         let facts = try await Self.fixtureFacts()

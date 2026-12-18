@@ -5,7 +5,8 @@
 //  How much each property test checks and how long it may take. Every
 //  property draws `runs(base)` inputs, where `base` is its own count (the
 //  engine's 100 unless a comment justifies another), and carries
-//  `.timeLimit(PBTBudget.timeLimit)`. `SWIFTSTATS_PBT_SCALE=<n>` multiplies
+//  `.timeLimit(PBTBudget.timeLimit)`, or `scanTimeLimit` when it awaits a
+//  fixture's scan before it draws. `SWIFTSTATS_PBT_SCALE=<n>` multiplies
 //  every base count, so a long run keeps the counts' proportions, and the
 //  time limit grows with it so a long run doesn't time out on scale alone.
 //  The variable changes how much is checked, never what a property means
@@ -31,6 +32,19 @@ enum PBTBudget {
 
     /// The time limit of every property test at this process's scale.
     static let timeLimit = timeLimit(scale: scale)
+
+    /// The least minutes a property that awaits a fixture's scan gets.
+    /// Assumed: a full `swift test` ends well within it, since such a
+    /// property can wait as long as the run lasts (3.5 to 8 minutes on 8
+    /// cores in December 2026, the longest beside other builds).
+    static let scanMinimumMinutes = 30
+
+    /// The time limit, at this process's scale, of a property whose body
+    /// awaits a fixture's scan. A property that never suspends holds its
+    /// thread from its first draw to its last, so its clock measures its
+    /// own work. One that awaits a scan gives its thread up, and goes on
+    /// only after the tests queued before it, with its clock running.
+    static let scanTimeLimit = scanTimeLimit(scale: scale)
 
     /// The scale `environment` sets: its `SWIFTSTATS_PBT_SCALE` as a whole
     /// number, at most `maximumScale`, including one too large for an `Int`;
@@ -68,5 +82,11 @@ enum PBTBudget {
     /// less than a minute, the shortest limit Swift Testing takes.
     static func timeLimit(scale: Int) -> TimeLimitTrait.Duration {
         .minutes(max(1, scale))
+    }
+
+    /// The scan time limit at `scale`: one minute per unit of scale, and
+    /// never less than `scanMinimumMinutes`.
+    static func scanTimeLimit(scale: Int) -> TimeLimitTrait.Duration {
+        .minutes(max(scanMinimumMinutes, scale))
     }
 }
