@@ -41,6 +41,8 @@ extension CrossCheckFactsGen {
     static let foreignOuterPlace = 18
     /// `Core.Array.Element`'s place in the pool.
     static let elementPlace = 19
+    /// The place in the pool of the file-scoped `Core.Quill`.
+    static let scopedQuillPlace = 20
     /// The place in the pool of the `Core.Quill` that isn't file-scoped.
     static let plainQuillPlace = 23
 

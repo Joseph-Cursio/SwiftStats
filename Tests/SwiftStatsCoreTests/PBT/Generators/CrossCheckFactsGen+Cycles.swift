@@ -144,9 +144,8 @@ extension CrossCheckFactsGen {
 
     /// The first function holding a `Bolt`, and the second.
     static let ringFunctions = (first: "Core.ring()", second: "Core.rung()")
-    /// The cycles' types, at the pool's end: `Bolt` and `Num.Nut`, the first
-    /// function's `Bolt` and `Zed`, and the second's `Bolt`, `Text.Yak` and
-    /// `Zoo`.
+    /// The cycles' types: `Bolt` and `Num.Nut`, the first function's `Bolt`
+    /// and `Zed`, and the second's `Bolt`, `Text.Yak` and `Zoo`.
     static let cycleTypes = [
         CrossCheckSamples.nominal("Core", "Bolt"),
         CrossCheckSamples.nominal("Core", "Num.Nut"),
@@ -156,7 +155,7 @@ extension CrossCheckFactsGen {
         CrossCheckSamples.local("Core", "Text.Yak", in: ringFunctions.second),
         CrossCheckSamples.local("Core", "Zoo", in: ringFunctions.second)
     ]
-    /// Their places in the pool, after every type drawn into an edge.
+    /// Their places in the pool, after `drawnTypes`.
     static let boltPlace = drawnTypes.count
     static let nutPlace = boltPlace + 1
     static let firstBoltPlace = nutPlace + 1

@@ -32,8 +32,9 @@
 //  under their key. Some types are there for their names
 //  (`CrossCheckFactsGen+Names`), and the records of some start on one line
 //  (`CrossCheckFactsGen+Crowding`). Some cycles are drawn whole, over types
-//  of their own (`CrossCheckFactsGen+Cycles`). Rows and syntax edges are
-//  placed, and a row sometimes
+//  of their own (`CrossCheckFactsGen+Cycles`), and so are the local types
+//  whose owner is easily mistaken (`CrossCheckFactsGen+Owners`). Rows and
+//  syntax edges are placed, and a row sometimes
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
 //  reference classes, and a second one sometimes OR-ed into a row's, are
 //  in `CrossCheckFactsGen+Masks`. Imports include
@@ -144,9 +145,10 @@ enum CrossCheckFactsGen {
         CrossCheckSamples.local("Core", "Seed", in: seedContext),
         CrossCheckSamples.local("Core", "Spark", in: sparkContext)
     ] + namedTypes + crowdedTypes
-    /// Every type: those drawn into edges and rows, then the cycles' own,
-    /// which only their shapes name (`CrossCheckFactsGen+Cycles`).
-    static let pool = drawnTypes + cycleTypes
+    /// Every type: those drawn into edges and rows, then the cycles' own and
+    /// the owners', which only their shapes name (`CrossCheckFactsGen+Cycles`,
+    /// `CrossCheckFactsGen+Owners`).
+    static let pool = drawnTypes + cycleTypes + ownerTypes
 
     /// Two USRs, which makes a key shared.
     static let sharedUSRs = 2
@@ -271,8 +273,9 @@ enum CrossCheckFactsGen {
     /// draw (`localPairDraws`); whether `Delta` and `Echo` close an
     /// attribute's cycle; the shared pair (`sharedPair`); the edges of the
     /// types drawn for their names (`nameEdges`); what stands on the
-    /// lines several records share (`crowding`); and the added cycles
-    /// (`cycleShape`).
+    /// lines several records share (`crowding`); the added cycles
+    /// (`cycleShape`); and the local type added where its owner is easily
+    /// mistaken (`ownerShape`).
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
         Gen<Int>.value(in: drawnTypes.indices),
@@ -282,7 +285,8 @@ enum CrossCheckFactsGen {
         sharedPair,
         nameEdges,
         crowding,
-        cycleShape
+        cycleShape,
+        ownerShape
     )
 
     /// A drawn syntax pair or module edge.
@@ -320,18 +324,22 @@ enum CrossCheckFactsGen {
     )
     .map { types, edges, rows, pairs, moduleEdges, systems, deltas, seed, second, extra in
         Drawn(
-            types: extra.7.types(paired(types, second: second || extra.7.apart, shared: extra.5)) + extra.8.types,
+            types: extra.9.types(
+                extra.7.types(paired(types, second: second || extra.7.apart, shared: extra.5))
+            ) + extra.8.types + extra.9.added,
             edges: (extra.0 ? Self.aliasPair(aliasSources, into: extra.1) : [])
                 + (extra.4 ? [Self.attributeCycleEdge] : [])
-                + extra.5.edges + extra.6 + extra.7.edges + extra.8.edges + Self.localEdges(extra.3) + edges,
+                + extra.5.edges + extra.6 + extra.7.edges + extra.8.edges + extra.9.edges
+                + Self.localEdges(extra.3) + edges,
             rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
-                + extra.7.rows + extra.8.rows + Self.localRows(extra.3) + rows,
+                + extra.7.rows + extra.8.rows + extra.9.rows + Self.localRows(extra.3) + rows,
             pairs: pairs,
             moduleEdges: moduleEdges,
             systems: systems,
             deltas: deltas,
             crowding: extra.7,
             added: extra.8,
+            owners: extra.9,
             keys: keys(seed: seed)
         )
     }

@@ -54,6 +54,8 @@ extension CrossCheckFactsGen {
         let crowding: Crowding
         /// The cycles added whole.
         let added: CycleShape
+        /// The local type added where its owner is easily mistaken.
+        let owners: OwnerShape
         /// What is added to the module values.
         let deltas: ValueDeltas
 
@@ -76,7 +78,7 @@ extension CrossCheckFactsGen {
                 + facts.moduleEdges.map { "module \($0.fromModule) -> \($0.toModule) files \($0.files)" }
                 + facts.systemModules.map { "system \($0.module) \($0.systemModule)" }
                 + facts.typeRecords.filter(\.hasIfConfig).map { "under #if \($0.file)" }
-            let shapes = [crowding.description, added.description, deltas.description]
+            let shapes = [crowding.description, added.description, owners.description, deltas.description]
             return PBTTrace.ascii((types + edges + rows + pairs + shapes).joined(separator: "\n"))
         }
 
@@ -91,10 +93,12 @@ extension CrossCheckFactsGen {
             deltas: ValueDeltas,
             crowding: Crowding,
             added: CycleShape,
+            owners: OwnerShape,
             keys: [Int]
         ) {
             self.crowding = crowding
             self.added = added
+            self.owners = owners
             self.deltas = deltas
             var built = CrossCheckFacts()
             built.indexRun = CrossCheckSamples.ranIndex
@@ -102,6 +106,7 @@ extension CrossCheckFactsGen {
             built.functionTypes = CrossCheckFactsGen.functionTypes
             let held = Self.addTypes(types, to: &built)
             CrossCheckFactsGen.place(crowding, in: &built)
+            CrossCheckFactsGen.place(owners, in: &built)
             Self.addEdges(edges, to: &built)
             rowClasses = Self.addRows(rows, usrs: held, to: &built)
             Self.addCycles(to: &built)
@@ -317,6 +322,6 @@ extension CrossCheckFactsGen {
         let path = pool[place].typePath
         let nested = Drawn.nestedRecords[path].map { (file: "Outer.swift", lines: $0) }
         return nested ?? localRecords[path] ?? namedRecords[place] ?? crowdedRecords[place] ?? cycleRecords[place]
-            ?? (file: path + ".swift", lines: Drawn.typeRecord)
+            ?? ownerRecords[place] ?? (file: path + ".swift", lines: Drawn.typeRecord)
     }
 }

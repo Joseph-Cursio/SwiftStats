@@ -52,8 +52,10 @@ extension CrossCheckFactsGen {
     /// which no record has.
     static let seedContext = "Core::<context> Core::Outer::var value: Int = <initializer>"
     /// `Spark`'s key, the initial value of a static stored property of an
-    /// extension of `Beta`, which no record has. Unlike an instance
-    /// property's (`seedContext`), it has no `<context>` token.
+    /// extension of `Beta`, which no record has. It has no `<context>` token,
+    /// as when the value's closure branches: SwiftCodeMetrics then scores the
+    /// value, static or not, as a function of its own. Otherwise the key has
+    /// the token (`seedContext`). No rule reads it.
     static let sparkContext = "Core::Beta::static let value: Int = <initializer>"
 
     /// Each local type's function record's enclosing type, and the records

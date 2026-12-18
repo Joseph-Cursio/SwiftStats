@@ -21,8 +21,9 @@ import Testing
 /// chain isn't walked.
 extension CrossCheckTests {
     /// The SwiftCodeMetrics key of a static stored property's initial value
-    /// in an extension of `Core.Host`, which no record has. A static
-    /// property's key has no `<context>` token; an instance property's has.
+    /// in an extension of `Core.Host`, which no record has. It has no
+    /// `<context>` token, as when the value's closure branches; with one that
+    /// doesn't, the key has the token. No rule reads it.
     static let staticContext = "Core::Host::static let value: Int = <initializer>"
     /// Where `Host`'s record is, in `Host.swift`.
     static let hostLines = 1...3

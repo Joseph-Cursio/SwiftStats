@@ -47,11 +47,11 @@ extension CrossCheckFactsGen {
         facts.typeRecords = facts.typeRecords.map { record in
             switch record.name {
             case pool[fablePlace].typePath:
-                lineRecord(record.name, fableColumns, like: record)
+                lineRecord(record.name, fableColumns, file: fableRecord.file, like: record)
             case pool[motePlace].typePath:
-                lineRecord(record.name, moteColumns, like: record)
+                lineRecord(record.name, moteColumns, file: fableRecord.file, like: record)
             case pool[elementPlace].typePath where neighbour == .respelledAfter:
-                lineRecord(respelledElement, afterColumns, like: record)
+                lineRecord(respelledElement, afterColumns, file: fableRecord.file, like: record)
             default:
                 record
             }
@@ -106,16 +106,17 @@ extension CrossCheckFactsGen {
         }
     }
 
-    /// `record`, named `name`, at `columns` of `Fable`'s line.
-    private static func lineRecord(
+    /// `record`, named `name`, at `columns` of `file`'s first line.
+    static func lineRecord(
         _ name: String,
         _ columns: ClosedRange<Int>,
+        file: String,
         like record: CrossCheckFacts.TypeRecord
     ) -> CrossCheckFacts.TypeRecord {
         CrossCheckFacts.TypeRecord(
             module: record.module,
             name: name,
-            file: fableRecord.file,
+            file: file,
             isExtension: record.isExtension,
             isLocal: record.isLocal,
             range: lineRange(columns),

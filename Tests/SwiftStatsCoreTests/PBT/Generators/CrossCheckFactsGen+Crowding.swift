@@ -17,11 +17,14 @@
 //  - The two `Collector`s': the first ends before the second starts, and the
 //    second holds `Leaf`. Both are local and of one path, so both read the
 //    first one's record, in whatever order the records come, and `Leaf` has
-//    no owner (a known limit, erratum E11).
+//    no owner (a known limit, erratum E11): neither a `Collector` nor
+//    `Beta`, whose method the second one is local to.
 //  Each comes with its local type's edge to a drawn type and an index row
-//  from the type that holds it, so that an edge item shows the owner. The
-//  records are put in their places in `CrossCheckFactsGen+CrowdedRecords`,
-//  and the labels are in `CrossCheckFactsGen+CrowdingLabels`.
+//  from the type that holds it, and for `Leaf` one from `Beta` too, so that
+//  an edge item shows the owner. The records are put in their places in
+//  `CrossCheckFactsGen+CrowdedRecords`, and the labels are in
+//  `CrossCheckFactsGen+CrowdingLabels` and, for `Beta`'s row,
+//  `CrossCheckFactsGen+OwnerLabels`.
 //
 //  Source that parses gives the records of each of these lines. They share
 //  one `#if`, since a directive takes a line of its own. When `Fable` is off
@@ -87,10 +90,14 @@ extension CrossCheckFactsGen {
                 + (apart ? [localEdge(leafPair, into: apartTarget)] : [])
         }
 
-        /// The rows of the types that hold them, plain mentions.
+        /// The rows of the types that hold them, plain mentions, and one of
+        /// `Beta`, which uses a member.
         var rows: [RowDraw] {
             (neighbour == .absent ? [] : [plainRow(from: motePair.owner, into: target)])
-                + (apart ? [plainRow(from: leafPair.owner, into: apartTarget)] : [])
+                + (apart ? [
+                    plainRow(from: leafPair.owner, into: apartTarget),
+                    ownRow(from: betaPlace, to: apartTarget, reference: .member, sameTarget: true)
+                ] : [])
         }
 
         /// The types' draws from `drawn`: the records on `Fable`'s line are
