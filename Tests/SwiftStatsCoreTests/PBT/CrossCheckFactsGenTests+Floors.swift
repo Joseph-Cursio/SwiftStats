@@ -31,13 +31,17 @@ extension CrossCheckFactsGenTests {
         }
     }
 
-    /// The runs each property of the block's shape makes, as the set model's
-    /// does.
+    /// The runs each property of the items' fields and of the summaries
+    /// makes, as the set model's does.
     static let shapeRuns = CrossCheckPBT.modelRuns
 
     /// What each property must reach, by what it checks.
     static let required = [
-        Requirement(subject: "the items' order", labels: CrossCheckFactsGen.itemOrderLabels, runs: shapeRuns),
+        Requirement(
+            subject: "the items' order",
+            labels: CrossCheckShapePBT.orderAntecedents,
+            runs: CrossCheckShapePBT.orderRuns
+        ),
         Requirement(subject: "the items' fields", labels: CrossCheckFactsGen.itemFieldLabels, runs: shapeRuns),
         Requirement(
             subject: "the sets",

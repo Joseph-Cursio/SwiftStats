@@ -21,13 +21,23 @@ extension CrossCheckTests {
     }
 
     /// Facts whose syntax side has both functions' cycles.
-    private static func syntaxTwins() -> CrossCheckFacts {
+    static func syntaxTwins() -> CrossCheckFacts {
         var facts = CrossCheckSamples.facts()
         for pair in twins {
             pair.forEach { facts.addSyntax($0) }
             facts.syntaxEdges += [CrossCheckSamples.edge(pair[0], pair[1]), CrossCheckSamples.edge(pair[1], pair[0])]
             facts.syntaxCycles.append(pair)
         }
+        return facts
+    }
+
+    /// Facts whose index cycle of the two keys and `Reed` overlaps both
+    /// functions' cycles.
+    static func overlappedTwins() -> CrossCheckFacts {
+        let reed = CrossCheckSamples.nominal("Core", "Reed")
+        var facts = syntaxTwins()
+        facts.addSyntax(reed)
+        addIndexCycle(1, to: &facts, with: [reed])
         return facts
     }
 
@@ -81,10 +91,7 @@ extension CrossCheckTests {
 
     @Test("two syntax cycles with the same keys are listed once beside the index cycle that overlaps them")
     func overlappedTwinCycles() {
-        let reed = CrossCheckSamples.nominal("Core", "Reed")
-        var facts = Self.syntaxTwins()
-        facts.addSyntax(reed)
-        Self.addIndexCycle(1, to: &facts, with: [reed])
+        let facts = Self.overlappedTwins()
 
         #expect(Self.cycles(facts) == [
             #"index identityShared Pine,Quill,Reed overlapping ["Pine,Quill"]"#,
