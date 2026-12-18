@@ -15,9 +15,9 @@ import Testing
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about four milliseconds. The rarest required antecedent, a test module
-    /// item, comes in 109 of `CrossCheckFactsGenTests`' 1,000 draws, so
-    /// 300 runs miss it with chance `(1 - 0.109)^300`, about 9 × 10⁻¹⁶
-    /// (design D14's 10⁻⁶); a cycle item comes in 549 and a pair, edge,
+    /// item, comes in 214 of `CrossCheckFactsGenTests`' 1,000 draws, so
+    /// 300 runs miss it with chance `(1 - 0.214)^300`, about 4 × 10⁻³²
+    /// (design D14's 10⁻⁶); a cycle item comes in 520 and a pair, edge,
     /// referrer and module value item in over 900.
     static let modelRuns = 300
     /// The reference's base runs: the rarest required antecedent, a
@@ -26,10 +26,10 @@ struct CrossCheckPBT {
     /// (design D14's 10⁻⁶, which asks for 348); an `attributeName` cycle,
     /// a free function's local pair whose index edge takes a kind after rule
     /// 13's (step 11's review), `implicitMemberCase` and `implicitOnly`
-    /// come in 53, 47, 46 and 68, every other kind in 77 or more; an
-    /// attribute's name beside each other site comes in 70 or more, and
+    /// come in 47, 63, 46 and 68, every other kind in 82 or more; an
+    /// attribute's name beside each other site comes in 53 or more, and
     /// beside a plain mention, which rule 16 must leave unclassified (design
-    /// erratum E10), in 69; and the local placements come in 91 or more, an
+    /// erratum E10), in 82; and the local placements come in 89 or more, an
     /// owner step's counted only when that step gave the owner.
     static let referenceRuns = 1_000
 

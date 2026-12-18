@@ -33,7 +33,9 @@
 //  (`CrossCheckFactsGen+Names`), and the records of some start on one line
 //  (`CrossCheckFactsGen+Crowding`). Some cycles are drawn whole, over types
 //  of their own (`CrossCheckFactsGen+Cycles`), and so are the local types
-//  whose owner is easily mistaken (`CrossCheckFactsGen+Owners`). Rows and
+//  whose owner is easily mistaken (`CrossCheckFactsGen+Owners`). Sometimes
+//  `CoreTests.Helper` names a second test type
+//  (`CrossCheckFactsGen+TestEdges`). Rows and
 //  syntax edges are placed, and a row sometimes
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
 //  reference classes, and a second one sometimes OR-ed into a row's, are
@@ -147,8 +149,9 @@ enum CrossCheckFactsGen {
     ] + namedTypes + crowdedTypes
     /// Every type: those drawn into edges and rows, then the cycles' own and
     /// the owners', which only their shapes name (`CrossCheckFactsGen+Cycles`,
-    /// `CrossCheckFactsGen+Owners`).
-    static let pool = drawnTypes + cycleTypes + ownerTypes
+    /// `CrossCheckFactsGen+Owners`), and the second test type, which only the
+    /// test edge names (`CrossCheckFactsGen+TestEdges`).
+    static let pool = drawnTypes + cycleTypes + ownerTypes + testTypes
 
     /// Two USRs, which makes a key shared.
     static let sharedUSRs = 2
@@ -272,10 +275,10 @@ enum CrossCheckFactsGen {
     /// `Delta` have index rows naming each other; each local pair's
     /// draw (`localPairDraws`); whether `Delta` and `Echo` close an
     /// attribute's cycle; the shared pair (`sharedPair`); the edges of the
-    /// types drawn for their names (`nameEdges`); what stands on the
-    /// lines several records share (`crowding`); the added cycles
-    /// (`cycleShape`); and the local type added where its owner is easily
-    /// mistaken (`ownerShape`).
+    /// types drawn for their names, and the test edge (`singleEdges`); what
+    /// stands on the lines several records share (`crowding`); the added
+    /// cycles (`cycleShape`); and the local type added where its owner is
+    /// easily mistaken (`ownerShape`).
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
         Gen<Int>.value(in: drawnTypes.indices),
@@ -283,7 +286,7 @@ enum CrossCheckFactsGen {
         localPairDraws,
         Gen.bool(attributeCycleRate),
         sharedPair,
-        nameEdges,
+        singleEdges,
         crowding,
         cycleShape,
         ownerShape
@@ -326,7 +329,7 @@ enum CrossCheckFactsGen {
         Drawn(
             types: extra.9.types(
                 extra.7.types(paired(types, second: second || extra.7.apart, shared: extra.5))
-            ) + extra.8.types + extra.9.added,
+            ) + extra.8.types + extra.9.added + testTypeDraws,
             edges: (extra.0 ? Self.aliasPair(aliasSources, into: extra.1) : [])
                 + (extra.4 ? [Self.attributeCycleEdge] : [])
                 + extra.5.edges + extra.6 + extra.7.edges + extra.8.edges + extra.9.edges

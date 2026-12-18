@@ -167,7 +167,7 @@ extension CrossCheckFactsGen {
     /// The names of the `Spool`s' records, the first one's also the first
     /// one's in the index when the line is compiled.
     static let respelledSpools = (first: "Swift.String.Spool", second: "Swift.Int.Spool")
-    /// The shapes' types, at the pool's end.
+    /// The shapes' types, which no other draw names.
     static let ownerTypes = [
         CrossCheckSamples.local("Core", "Gust", in: initialValue(in: "Delta")),
         CrossCheckSamples.local("Core", "Wisp", in: initialValue(in: "Quill") + " @ Quill.swift"),
