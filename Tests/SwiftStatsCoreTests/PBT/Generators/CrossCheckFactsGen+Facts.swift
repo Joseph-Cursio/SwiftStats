@@ -50,6 +50,8 @@ extension CrossCheckFactsGen {
         let shuffled: CrossCheckFacts
         /// The reference classes of the rows kept.
         let rowClasses: Set<MaskClass>
+        /// What stands on the crowded lines.
+        let crowding: Crowding
 
         /// The facts' types, edges, rows, pairs and module edges, one per
         /// line, in ASCII (`PBTTrace.ascii`).
@@ -70,7 +72,7 @@ extension CrossCheckFactsGen {
                 + facts.moduleEdges.map { "module \($0.fromModule) -> \($0.toModule) files \($0.files)" }
                 + facts.systemModules.map { "system \($0.module) \($0.systemModule)" }
                 + facts.typeRecords.filter(\.hasIfConfig).map { "under #if \($0.file)" }
-            return PBTTrace.ascii((types + edges + rows + pairs).joined(separator: "\n"))
+            return PBTTrace.ascii((types + edges + rows + pairs + [crowding.description]).joined(separator: "\n"))
         }
 
         /// The draw built from its parts.
@@ -82,13 +84,16 @@ extension CrossCheckFactsGen {
             moduleEdges: [PairDraw],
             systems: [Bool],
             deltas: [Int],
+            crowding: Crowding,
             keys: [Int]
         ) {
+            self.crowding = crowding
             var built = CrossCheckFacts()
             built.indexRun = CrossCheckSamples.ranIndex
             built.targets = CrossCheckFactsGen.targets
             built.functionTypes = CrossCheckFactsGen.functionTypes
             let held = Self.addTypes(types, to: &built)
+            CrossCheckFactsGen.place(crowding, in: &built)
             Self.addEdges(edges, to: &built)
             rowClasses = Self.addRows(rows, usrs: held, to: &built)
             Self.addCycles(to: &built)
@@ -121,7 +126,7 @@ extension CrossCheckFactsGen {
                 }
                 let nested = Self.nestedRecords[identity.typePath].map { (file: "Outer.swift", lines: $0) }
                 let placed = nested ?? CrossCheckFactsGen.localRecords[identity.typePath]
-                    ?? CrossCheckFactsGen.namedRecords[place]
+                    ?? CrossCheckFactsGen.namedRecords[place] ?? CrossCheckFactsGen.crowdedRecords[place]
                 let file = placed?.file ?? identity.typePath + ".swift"
                 let lines = placed?.lines ?? Self.typeRecord
                 facts.syntaxTypes.append(CrossCheckFacts.SyntaxType(

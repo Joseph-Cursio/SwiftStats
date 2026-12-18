@@ -15,22 +15,22 @@ import Testing
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about a millisecond. The rarest required antecedent, a test module
-    /// item, comes in 120 of `CrossCheckFactsGenTests`' 1,000 draws, so
-    /// 300 runs miss it with chance `(1 - 0.12)^300`, about 2 × 10⁻¹⁷
-    /// (design D14's 10⁻⁶); a cycle item comes in 189 and a pair, edge,
+    /// item, comes in 118 of `CrossCheckFactsGenTests`' 1,000 draws, so
+    /// 300 runs miss it with chance `(1 - 0.118)^300`, about 4 × 10⁻¹⁷
+    /// (design D14's 10⁻⁶); a cycle item comes in 222 and a pair, edge,
     /// referrer and module value item in over 900.
     static let modelRuns = 300
     /// The reference's base runs: the rarest required antecedent, a
-    /// `crossModuleCycle` item, comes in 30 of the census' 1,000 draws, so
-    /// 1,000 runs miss it with chance `(1 - 0.03)^1000`, about 6 × 10⁻¹⁴
-    /// (design D14's 10⁻⁶, which asks for 454); an `attributeName` cycle,
-    /// `implicitOnly`, `implicitMemberCase` and a free function's local pair
-    /// whose index edge takes a kind after rule 13's (step 11's review) come
-    /// in 50, 51, 54 and 55, every other kind in 83 or more; an attribute's
-    /// name beside each other site comes in 53 or more, and beside a plain
-    /// mention, which rule 16 must leave unclassified (design erratum E10),
-    /// in 70; and the local placements come in 80 or more, an owner step's
-    /// counted only when that step gave the owner.
+    /// `crossModuleCycle` item, comes in 27 of the census' 1,000 draws, so
+    /// 1,000 runs miss it with chance `(1 - 0.027)^1000`, about 1 × 10⁻¹²
+    /// (design D14's 10⁻⁶, which asks for 505); an `attributeName` cycle,
+    /// `implicitMemberCase`, a free function's local pair whose index edge
+    /// takes a kind after rule 13's (step 11's review) and `implicitOnly`
+    /// come in 41, 43, 51 and 58, every other kind in 71 or more; an
+    /// attribute's name beside each other site comes in 60 or more, and
+    /// beside a plain mention, which rule 16 must leave unclassified (design
+    /// erratum E10), in 74; and the local placements come in 86 or more, an
+    /// owner step's counted only when that step gave the owner.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each.
