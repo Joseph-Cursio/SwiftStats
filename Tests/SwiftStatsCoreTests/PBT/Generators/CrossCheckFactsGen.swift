@@ -40,7 +40,8 @@
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
 //  reference classes, and a second one sometimes OR-ed into a row's, are
 //  in `CrossCheckFactsGen+Masks`. Imports include
-//  `SwiftShims`, a module the toolchain implies. The module values are the
+//  `SwiftShims`, a module the toolchain implies, and each module left out of
+//  the comparison (`CrossCheckFactsGen+PairLabels`). The module values are the
 //  syntax pairs' counts, each sometimes one more
 //  (`CrossCheckFactsGen+Values`); type records sit at
 //  each syntax type's line, sometimes under an `#if`, and an extension
@@ -218,8 +219,13 @@ enum CrossCheckFactsGen {
     /// past its facts reads as all of them.
     static let conditionalCounts = Array(repeating: 0, count: unconditionalWeight) + Array(1...countRange.upperBound)
     /// Imported modules: targets, system modules, an implicit module, a
-    /// module the toolchain implies and a re-exported library.
-    static let pairTargets = ["Core", "Ext", "Foundation", "Darwin", "Glibc", "Swift", "SwiftShims", "coupling_base"]
+    /// module the toolchain implies, a re-exported library and the other two
+    /// implicit modules. Index edges to the toolchain's modules are synthetic
+    /// (`CrossCheckFactsGen+PairLabels`).
+    static let pairTargets = [
+        "Core", "Ext", "Foundation", "Darwin", "Glibc", "Swift", "SwiftShims", "coupling_base", "_Concurrency",
+        "_StringProcessing"
+    ]
     /// The system modules a target may have an `indexSystemModule` row for.
     static let systemPairs = [
         ("Core", "Foundation"), ("Core", "Darwin"), ("Core", "Glibc"),
