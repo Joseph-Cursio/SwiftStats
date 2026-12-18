@@ -86,15 +86,15 @@ extension CrossCheckPBT {
         _ facts: CrossCheckReference.Facts,
         types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
     ) -> [String] {
-        let syntaxCycles = facts.syntaxCycles
+        let syntaxCycles = Set(facts.syntaxCycles
             .filter { members in
                 let held = members.compactMap { types[$0] }
                 return held.count == members.count && held.contains(where: \.isTest) == false
             }
-            .map { Set($0.map(\.key)) }
-        let indexCycles = Dictionary(grouping: facts.indexTypes.filter { $0.cycle != nil }) { $0.cycle ?? 0 }
+            .map { Set($0.map(\.key)) })
+        let indexCycles = Set(Dictionary(grouping: facts.indexTypes.filter { $0.cycle != nil }) { $0.cycle ?? 0 }
             .values
-            .map { Set($0.map(\.key)) }
+            .map { Set($0.map(\.key)) })
         var lines = indexCycles.filter { syntaxCycles.contains($0) == false }.map { cycle in
             line("cycles", "index", cycleKey(cycle))
         }

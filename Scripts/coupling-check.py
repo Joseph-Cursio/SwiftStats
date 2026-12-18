@@ -4274,6 +4274,7 @@ class CrossModel:
             if any(end["isTest"] for end in ends):
                 continue  # Reading 80
             cycles.append(("syntax", frozenset(self.key_of(identity) for identity in members)))
+        cycles = list(dict.fromkeys(cycles))  # Design 6.2: facts under one key are merged, so equal member sets are one
         parent = list(range(len(cycles)))
 
         def root(number):

@@ -4,17 +4,18 @@
 //
 //  Design §6.2.5 and §6.3.1: cycles, by member keys. Index cycles come from
 //  `typeIndex.cycle`. Syntax cycles are the stored ones, without those of
-//  test targets (reading 80). Cycles on opposite sides overlap when they
-//  share a member, and an overlap group is a connected set of them. In a
-//  group, a cycle whose member set the other side also has matches. Every
-//  other cycle is an item. Its candidates are rule 6, rules 1–5 on each
-//  member of the group's union U, and the kinds of the edge items inside
-//  U. It takes the first of them only when every member of U without a
-//  counterpart has a member rule, no edge item inside U is unclassified,
-//  and, unless a member of U is shared, the components of size 2 or more
-//  over the edges inside U give back the group's cycles on each side. The
-//  components here come from plain reachability, not the checker's Tarjan,
-//  so the two don't share a mistake.
+//  test targets (reading 80). Facts under one key are merged (§6.2), so
+//  cycles of one side with one member set are one. Cycles on opposite sides
+//  overlap when they share a member, and an overlap group is a connected
+//  set of them. In a group, a cycle whose member set the other side also
+//  has matches. Every other cycle is an item. Its candidates are rule 6,
+//  rules 1–5 on each member of the group's union U, and the kinds of the
+//  edge items inside U. It takes the first of them only when every member
+//  of U without a counterpart has a member rule, no edge item inside U is
+//  unclassified, and, unless a member of U is shared, the components of
+//  size 2 or more over the edges inside U give back the group's cycles on
+//  each side. The components here come from plain reachability, not the
+//  checker's Tarjan, so the two don't share a mistake.
 //
 
 /// Cycles.
@@ -73,7 +74,7 @@ extension CrossCheckReferenceRun {
                 cycles.append(Cycle(side: .syntax, members: Set(members.map(\.key))))
             }
         }
-        return overlapGroups(of: cycles).flatMap { groupItems($0, edges: edges) }
+        return overlapGroups(of: Array(Set(cycles))).flatMap { groupItems($0, edges: edges) }
     }
 
     /// The overlap groups of `cycles`.

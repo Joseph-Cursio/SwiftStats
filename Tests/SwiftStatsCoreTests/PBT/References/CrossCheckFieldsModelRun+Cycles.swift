@@ -3,7 +3,8 @@
 //  SwiftStatsCoreTests
 //
 //  The fields model's cycles: the M7b design's §6.2.5, with the fields
-//  §6.6 gives them, their members in §6.7's key order.
+//  §6.6 gives them, their members in §6.7's key order. Facts under one key
+//  are merged (§6.2), so cycles of one side with one member set are one.
 //
 //  A cycle with a member in a test target isn't compared. §6.2.5 doesn't
 //  say it, but the index holds production types only, so each would be an
@@ -14,7 +15,7 @@
 /// Cycles.
 extension CrossCheckFieldsModelRun {
     /// One side's cycle, by its members' keys.
-    private struct Cycle {
+    private struct Cycle: Hashable {
         /// Whether it is the index's.
         let isIndex: Bool
         /// The keys.
@@ -68,7 +69,7 @@ extension CrossCheckFieldsModelRun {
             Cycle(isIndex: true, members: Set(types.map(\.key)))
         }
         let onSyntax = facts.syntaxCycles.map { Cycle(isIndex: false, members: Set($0.map(\.key))) }
-        var waiting = (onIndex + onSyntax).filter { cycle in
+        var waiting = Array(Set(onIndex + onSyntax)).filter { cycle in
             cycle.members.contains { testTargets.contains($0.module) } == false
         }
         var groups: [[Cycle]] = []

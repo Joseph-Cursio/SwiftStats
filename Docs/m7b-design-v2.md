@@ -632,7 +632,7 @@ Endpoint keys. A nominal syntax type is compared through its three-part key (mod
    - **Index referrers:** the `typeEdge` rows to `T`'s USRs with bit `sameTarget`: owner rows by the owner's key, container rows by `fromContainer`.
    - A referrer on one side only is one item. A same-module edge item and the referrer item it implies are both listed, as two families; §8.5 never adds counts across families (O6).
 5. **Cycles.**
-   - Syntax cycles' member sets are taken by endpoint key; index cycles' member sets come from `typeIndex.cycle`, each USR by its key.
+   - Syntax cycles' member sets are taken by endpoint key; index cycles' member sets come from `typeIndex.cycle`, each USR by its key. Cycles of one side with the same member set are one cycle, as edges with the same keys are one edge (spelled out 2026-12-17: the code listed one item per stored cycle).
    - Two cycles on opposite sides **overlap** when they share a member. An **overlap group** is a connected set of cycles under that relation.
    - Within a group, a cycle with an equal member set on the other side matches. Every other cycle of the group is one item, whose `side` is the side that has the cycle, and whose `overlapping` lists the other side's cycles in the group (C1).
 

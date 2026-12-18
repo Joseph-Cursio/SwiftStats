@@ -4,8 +4,10 @@
 //
 //  The cycles of the cross-check (M7b, design §6.2.5, §6.3.1, C1): the
 //  index's from `typeIndex.cycle`, the syntax side's production cycles,
-//  each by its members' keys. Two cycles on opposite sides overlap when
-//  they share a member; an overlap group is a connected set of them.
+//  each by its members' keys, so two of one side with the same keys are one
+//  cycle, as edges with the same keys are one edge. Two cycles on opposite
+//  sides overlap when they share a member; an overlap group is a connected
+//  set of them.
 //  Within a group a cycle with an equal member set on the other side
 //  matches; every other one is an item, listing the other side's cycles in
 //  the group. An item is classed with the first of rule 6 (an index cycle
@@ -73,7 +75,8 @@ extension CrossCheck {
         return Set(TypeCycles.components(successors).filter { $0.count > 1 }.map { Set($0.map { listed[$0] }) })
     }
 
-    /// Compares the cycles (§6.2.5).
+    /// Compares the cycles (§6.2.5), those of one side with the same keys
+    /// merged into the first.
     mutating func compareCycles() {
         var numbered: [Int: Set<CrossCheckKey>] = [:]
         for row in facts.indexTypes {
@@ -88,7 +91,8 @@ extension CrossCheck {
                 cycles.append(Cycle(side: .syntax, members: Set(types.map(\.key))))
             }
         }
-        for group in Self.overlapGroups(cycles) {
+        var merged: Set<Cycle> = []
+        for group in Self.overlapGroups(cycles.filter { merged.insert($0).inserted }) {
             compareGroup(group)
         }
     }
