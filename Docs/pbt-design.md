@@ -86,7 +86,7 @@ A finite domain small enough to list is walked with `@Test(arguments:)` instead 
 ## Run counts, time limits and long runs
 
 - **Base counts.** Each property draws `PBTBudget.runs(base)` inputs. The base is the engine's 100 unless a comment justifies another: D14's bound for the property's rarest required antecedent, or a cheap domain where more runs reach more.
-- **Time limits.** Every property test carries `.timeLimit(PBTBudget.timeLimit)`, one minute per unit of scale and never under a minute. The one exception is the soak walk, whose limit is the scale's minutes but at least 10, since one walk over SwiftStats' own sources takes minutes under load.
+- **Time limits.** Every property test carries `.timeLimit(PBTBudget.timeLimit)`, one minute per unit of scale and never under a minute. Two kinds of test have a longer least limit: the soak walks 10 minutes, since one walk over SwiftStats' own sources takes minutes under load, and a property that awaits a fixture's scan before it draws 30 (`PBTBudget.scanTimeLimit`; `fixtureSubsetsStayClassified` is the only one), since it gives up its thread while its clock runs and then waits behind the rest of the run.
 - **Per-test caps** (decided 2026-11-28, 2026-11-30 and 2026-12-01), measured with `swift test --skip-build --no-parallel --filter 'PBT$'`:
   - 1 s for a property that parses nothing;
   - 5 s for one that parses files or snippets, places records, or saves to a store and reads it back;
@@ -116,7 +116,7 @@ A finite domain small enough to list is walked with `@Test(arguments:)` instead 
 
 | File | What it holds |
 |---|---|
-| `PBTBudget` | The scale, `runs(_:)` and `timeLimit` |
+| `PBTBudget` | The scale, `runs(_:)`, `timeLimit` and `scanTimeLimit` |
 | `PBTTrace` | `note(_:)` under `SWIFTSTATS_PBT_TRACE=1`, and `firstFailure(_:latch:)` |
 | `FirstFailureLatch` | Whether one check has printed its first failing input; also tells the body the check failed |
 | `AntecedentTally` | Labels fired per property, the printed tally, and `requireFired` |
@@ -228,7 +228,7 @@ The properties that meet the rule only in part are named in `Docs/pbt-results.md
 4. If the right behaviour needs the owner's decision, don't fix it: narrow the generator by a commented assumed bound naming the defect, and pin today's behaviour in a deterministic example under `withKnownIssue` (D17). The pin comes off when the decision lands.
 5. An inferred defect that an example shows to be correct closes as not reproduced, with that example.
 
-Never pin a seed, retry, or raise a time limit to make a failure go away.
+Never pin a seed, retry, or raise a time limit to make a failure go away. `PBTBudget.scanTimeLimit` isn't such a raise: the clock it loosens counted the wait behind other tests, not the property's work.
 
 ## Dropped and deferred
 
@@ -247,7 +247,7 @@ Never pin a seed, retry, or raise a time limit to make a failure go away.
 - **The first failing input is latched per check,** not per test (`FirstFailureLatch`), so a test run again in one process prints again.
 - **Time.** D4's budget (5 s of wall time over the suite's median, and no property over 1 s) was replaced twice: by an A/B with a 10 s figure for the whole plan (2026-11-28), then by per-test caps of 1, 5 and 20 s with the A/B reported, not gated (2026-11-30 and 2026-12-01).
 - **Run counts rose.** The corpus relations run 100, not 25, placement 200 and anchoring 100, after the owner raised the caps for parsing properties (2026-11-30). M1's chains run 50, not 25, since 25 runs would miss renumbering with chance about 6.3 × 10⁻⁴. Every count is justified in its comment.
-- **The soak has its own time limit,** at least 10 minutes, since a walk over SwiftStats' sources didn't fit in `PBTBudget.timeLimit` under load.
+- **The soak has its own time limit,** at least 10 minutes, since a walk over SwiftStats' sources didn't fit in `PBTBudget.timeLimit` under load. A property that awaits a fixture's scan has one too, at least 30 minutes (2026-12-18): `fixtureSubsetsStayClassified` takes about 1.5 s of its own, and waited up to the whole length of a full run, so it failed some of them.
 - **The D14 count meta-tests draw 1,000.** Eleven corpus and placement meta-tests first drew 45 to 400 to stay under 1 s; once the owner raised their cap to 20 s (2026-11-30), all draw 1,000. Three structural checks in `MergeGenTests` and `MergeChainGenTests` draw 100, and the differential's two generators have no meta-test. Some run counts were sized from a class's rate over 200 seeds, not one seed's count.
 - **Extra examples moved out, with exceptions.** Mutation-gap regressions took several properties past D9's three examples; the hardening PR moved the extras into `*ExampleTests` suites. Five properties still keep more named examples calling their check. P12.1's round trip keeps five (`emptyReportReadsBack`, `pageBoundaryReadsBack`, `zeroLengthRefused`, `wholePagesBelowRefused`, and `sliceReadsBack` from the 2026-12-04 decisions), and so does P12.7's mirror (`renameMirrors`, `reflowedRenameMirrors`, `usrRenameMirrors`, `grownMirrors`, and `newerOnlySharedKeyMirrors` from the decisions). P12.7's self-diff keeps four (`sharedKeySelfDiff`, `unknownIdentitySelfDiff`, and `sharedKeyLaterRules` and `sharedKeyCopiesSelfDiff` from the decisions). P4.12 (`FunctionIdentityPBT+Renames`) and P3.6 (`ResultsFilePBT+Refusal`) keep four. P14.1 keeps three and a walk over its corpus.
 - **Planted defects are kept as meta-tests, not patches in the docs.** The plan recorded each hand-planted diff in `Docs/pbt-results.md`. The patches stayed with each PR's working notes outside the repository. The tree keeps the `PlantedDefect` meta-tests, and each Oracle line names what its property detected, except P12.4's and P12.7's four, whose planted defects `Docs/pbt-results.md` lists.

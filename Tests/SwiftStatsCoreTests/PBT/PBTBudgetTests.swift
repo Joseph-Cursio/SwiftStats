@@ -5,7 +5,7 @@ import Testing
 /// D5): `SWIFTSTATS_PBT_SCALE` multiplies every base count, reads as 1 when
 /// unset, not a whole number or below 1, and is bounded above, even past
 /// what an `Int` holds; the time limit is a minute per unit of scale and
-/// never less than a minute.
+/// never less than a minute, or than 30 when the property awaits a scan.
 @Suite("Property test budget")
 struct PBTBudgetTests {
     @Test(
@@ -64,6 +64,22 @@ struct PBTBudgetTests {
     )
     func timeLimit(scale: Int, limit: Duration) {
         let trait: TimeLimitTrait = .timeLimit(PBTBudget.timeLimit(scale: scale))
+
+        #expect(trait.timeLimit == limit)
+    }
+
+    @Test(
+        "the time limit of a property that awaits a scan is a minute per unit of scale, and never less than 30",
+        arguments: [
+            (0, Duration.seconds(1_800)),
+            (1, Duration.seconds(1_800)),
+            (30, Duration.seconds(1_800)),
+            (31, Duration.seconds(1_860)),
+            (10_000, Duration.seconds(600_000))
+        ]
+    )
+    func scanTimeLimit(scale: Int, limit: Duration) {
+        let trait: TimeLimitTrait = .timeLimit(PBTBudget.scanTimeLimit(scale: scale))
 
         #expect(trait.timeLimit == limit)
     }
