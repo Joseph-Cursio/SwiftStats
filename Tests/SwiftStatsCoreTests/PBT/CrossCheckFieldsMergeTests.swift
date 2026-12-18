@@ -150,11 +150,12 @@ struct CrossCheckFieldsMergeTests {
         #expect(Samples.gives(facts, family: "edges", expected))
     }
 
-    /// Each function's `Collector` names that function's own `Bolt`, a struct
-    /// in `first` and a caseless enum in `second`.
-    @Test("an edge merged from two into local types of unlike classes has either's class, undecided")
+    /// Each function's `Collector` names that function's own `Bolt`, a
+    /// caseless enum in `first` and a struct in `second`, whose place is the
+    /// earlier one and whose class comes first by name.
+    @Test("an edge merged from two into local types of unlike classes has the class of the first in identity order")
     func targetClasses() {
-        let functions = [(name: "first", own: "concrete"), (name: "second", own: "namespace")]
+        let functions = [(name: "first", own: "namespace", line: 9), (name: "second", own: "concrete", line: 4)]
         let bolt = Samples.key("Core", "Bolt")
         var facts = Facts()
         facts.targets = Samples.targets
@@ -167,18 +168,21 @@ struct CrossCheckFieldsMergeTests {
                 Self.collector(function.name),
                 target,
                 alias: false,
-                at: nil,
+                at: .init("a.swift", function.line, nil),
                 targetClass: function.own
             )
         }
-
-        #expect(Samples.gives(facts, family: "edges", [
-            .init(family: "edges", side: "syntax", fields: [
+        let expected = [
+            Model.Item(family: "edges", side: "syntax", fields: [
                 "from": .endpoint(Samples.shared("Collector")), "to": .endpoint(Samples.shared("Bolt")),
-                "kinds": .texts(["body"]), "targetClass": .undecided(["concrete", "namespace"]),
-                "aliasOnly": .flag(false), "references": .number(2), "file": .null, "line": .null
+                "kinds": .texts(["body"]), "targetClass": .text("namespace"),
+                "aliasOnly": .flag(false), "references": .number(2), "file": .text("a.swift"), "line": .number(4)
             ])
-        ]))
+        ]
+
+        #expect(Samples.gives(facts, family: "edges", expected))
+        facts.syntaxEdges.reverse()
+        #expect(Samples.gives(facts, family: "edges", expected))
     }
 
     /// The test target's three edges: between its own types, and one each

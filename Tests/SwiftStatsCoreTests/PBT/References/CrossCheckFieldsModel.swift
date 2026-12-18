@@ -24,14 +24,7 @@
 //  out here. What each family lists is in `CrossCheckFieldsModelRun`, and a
 //  product item in the same form in `+Product`.
 //
-//  Three things the design leaves open, and how they are read:
-//  - **The `targetClass` of an edge merged from two into types of unlike
-//    classes.** A class is the target type's own (§2.3: "split by the
-//    **target's** class"), so edges into one type have one class. Two
-//    targets under one key, each local to a function, may differ, and §6.2
-//    says how every other fact of merged edges combines, not this one. The
-//    model names the classes, and a product item may show any one of them
-//    (`items(of:against:)`).
+//  Two things the design leaves open, and how they are read:
 //  - **`sharedBy`,** where both the syntax types and the USRs of a key are
 //    several: the larger number, since it counts the types that can't be
 //    told apart, and the same type is on both sides.
@@ -89,8 +82,6 @@ enum CrossCheckFieldsModel {
         case text(String)
         /// A list of texts.
         case texts([String])
-        /// One of several texts, nil for none: the design doesn't say which.
-        case undecided(Set<String?>)
 
         /// A count, or none.
         static func count(_ count: Int?) -> Self {

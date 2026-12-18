@@ -6,8 +6,9 @@
 //  §6.2.4, with the fields §6.6 gives them. Stored edges and rows whose
 //  endpoints share their keys are one edge or one referrer, and merge as
 //  §6.2's opening paragraph says: masks OR-ed, kinds united, references
-//  summed, `aliasOnly` AND-ed, and the first place of those that have one.
-//  A target class isn't merged there: the edges' one, or each of several.
+//  summed, `aliasOnly` AND-ed, the class of the first edge in identity
+//  order, and the first place of those that have one, which can be
+//  another's.
 //
 
 /// Edges and referrers.
@@ -33,18 +34,26 @@ extension CrossCheckFieldsModelRun {
         Pair(source: .type(edge.source.key), target: edge.target.key)
     }
 
+    /// The parts of `edge`'s two ends, its source's first, each by §3.6's
+    /// identity: the texts identity order compares.
+    private static func ends(_ edge: CrossCheckReference.SyntaxEdge) -> [String] {
+        [edge.source, edge.target].flatMap { $0.key.parts + [$0.localTo] }
+    }
+
     /// The fields `merged` syntax edges give together: the kinds united and
     /// sorted, the references summed, `aliasOnly` when every one is, the
-    /// first place, and the target class when they have one between them (the
-    /// model's header).
+    /// first place, and the target class of the first edge in identity
+    /// order, code points deciding.
     private static func evidence(
         _ merged: [CrossCheckReference.SyntaxEdge]
     ) -> [String: CrossCheckFieldsModel.Value] {
         let place = merged.compactMap(place).min(by: CrossCheckFieldsModel.Place.precedes)
-        let classes = Set(merged.map(\.targetClass))
+        let first = merged.min { lhs, rhs in
+            ends(lhs).lexicographicallyPrecedes(ends(rhs), by: CrossCheckFieldsModel.scalarsPrecede)
+        }
         return [
             "kinds": .texts(Set(merged.flatMap(\.kinds)).sorted(by: CrossCheckFieldsModel.scalarsPrecede)),
-            "targetClass": classes.count == 1 ? .optional(merged[0].targetClass) : .undecided(classes),
+            "targetClass": .optional(first?.targetClass),
             "aliasOnly": .flag(merged.allSatisfy(\.aliasOnly)),
             "references": .count(merged.reduce(0) { $0 + $1.references }),
             "file": .optional(place?.file),

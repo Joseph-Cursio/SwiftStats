@@ -186,8 +186,9 @@ extension CrossCheck {
         )
     }
 
-    /// The syntax-only edge `key`'s item, from its stored edges;
-    /// `aliasedOutside` when a type enclosing its source has a `typealias`
+    /// The syntax-only edge `key`'s item, from its stored edges, its target
+    /// class the first one's in identity order (design §6.2), whichever
+    /// edge's place it shows; `aliasedOutside` when a type enclosing its source has a `typealias`
     /// edge into its target.
     private mutating func listSyntaxEdge(
         _ key: EdgeKey,

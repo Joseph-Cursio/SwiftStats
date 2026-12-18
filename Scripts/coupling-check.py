@@ -4065,7 +4065,7 @@ class CrossModel:
         for (source, target), merged in syntax.items():
             if (source, target) in index:
                 continue
-            merged.sort(key=lambda edge: (edge["from"], edge["to"]))
+            merged.sort(key=lambda edge: (edge["from"], edge["to"]))  # Identity order: 6.2's targetClass is the first's
             kinds = sorted({kind for edge in merged for kind in edge["kinds"]})
             alias_only = all(edge["aliasOnly"] for edge in merged)
             first = first_position([(edge["file"], edge["line"]) for edge in merged])

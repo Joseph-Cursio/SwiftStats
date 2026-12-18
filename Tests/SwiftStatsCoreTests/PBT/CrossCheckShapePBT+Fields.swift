@@ -74,9 +74,8 @@ extension CrossCheckShapePBT {
     /// those it has and the model hasn't: empty when every item has the
     /// model's fields, each as often as the model lists it.
     static func fieldFailures(_ facts: CrossCheckReference.Facts, _ block: CrossCheckReport) -> [String] {
-        let modelled = CrossCheckFieldsModel.items(of: facts)
-        let expected = CrossCheckFieldsModel.tally(modelled)
-        let found = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: block, against: modelled))
+        let expected = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: facts))
+        let found = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: block))
         guard found != expected else {
             return []
         }
@@ -193,14 +192,14 @@ extension CrossCheckShapePBT {
     /// lists an item, and takes the first place by file, line and column.
     /// Why it might not: a field read from the first or the last of several
     /// facts looks right on an item made of one; a place may be taken in the
-    /// list's order, from a row that has none, or by line before file; an
+    /// list's order, from a row that has none, or by line before file; the
+    /// class of a merged edge may be taken from the edge whose place it
+    /// shows, or from the last; an
     /// edge between two test types has two ends in one target; and an
     /// overlap group must be followed past its direct neighbours.
     /// Oracle: reference (`CrossCheckFieldsModel`, from the words of §6.2 and
     /// §6.6); shares the adapter of the facts and the order `NFC.precedes`,
-    /// not the product's merges, and takes any of the classes of edges
-    /// merged from unlike ones, since the design names none; planted defect:
-    /// `lastPlaceDetected`.
+    /// not the product's merges; planted defect: `lastPlaceDetected`.
     /// Tier: Strict (stop-ship).
     @Test("every field of the cross-check's items is what the facts give", .timeLimit(PBTBudget.timeLimit))
     func itemFieldsFollowTheFacts() async {

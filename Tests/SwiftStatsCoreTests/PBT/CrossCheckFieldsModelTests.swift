@@ -127,7 +127,7 @@ struct CrossCheckFieldsModelTests {
         }
         let read = try #require(facts)
         let expected = Model.items(of: CrossCheckFactsGen.reference(read))
-        let listed = Model.items(of: try #require(block), against: expected)
+        let listed = Model.items(of: try #require(block))
 
         let differing = Set(expected).symmetricDifference(listed)
         #expect(differing.isEmpty, "\(differing.map(\.description).sorted().joined(separator: "\n"))")

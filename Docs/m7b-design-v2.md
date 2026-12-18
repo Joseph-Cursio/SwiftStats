@@ -621,7 +621,7 @@ Inputs (every one stored, §6.8):
 
 ### 6.2 What is compared
 
-Endpoint keys. A nominal syntax type is compared through its three-part key (module, typePath, typeFile), M7's `TypeIdentity`; an extension group through its full identity, which no index key equals. An index type is compared through its three-part key. Where several syntax types or several USRs share a three-part key, their facts are merged under it (edges OR-ed, kinds united, `references` summed, `aliasOnly` AND-ed), and the key is `identityShared` (rule 5).
+Endpoint keys. A nominal syntax type is compared through its three-part key (module, typePath, typeFile), M7's `TypeIdentity`; an extension group through its full identity, which no index key equals. An index type is compared through its three-part key. Where several syntax types or several USRs share a three-part key, their facts are merged under it (edges OR-ed, kinds united, `references` summed, `aliasOnly` AND-ed), and the key is `identityShared` (rule 5). A merged syntax edge's `targetClass` is the class of the first edge in identity order (§3.6; spelled out 2026-12-18: two functions' local types can share a key and be of unlike kinds, and the item's place can be the other's; the code and the checker already gave the first's class).
 
 1. **Module pairs** (every target, test targets included).
    - The syntax pairs are `syntaxModuleEdge`'s (from, to), **less** self pairs (from = to) and pairs to `Swift`, `_Concurrency` and `_StringProcessing`, the modules SCM's `ceAll` leaves out (`SCM/Coupling/Package/PackagePass.swift:13-23`). The left-out pairs are counted in `excluded`, not compared (K11).

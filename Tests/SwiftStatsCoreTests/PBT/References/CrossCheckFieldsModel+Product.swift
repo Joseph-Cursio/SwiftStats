@@ -4,10 +4,8 @@
 //
 //  A product item in the model's plain form, so that the two compare as
 //  values: each stored property under the name M7b's design §6.6 gives its
-//  field. It copies and decides nothing, but that a target class the
-//  model leaves undecided reads as undecided when it is one the model
-//  names. `kind` and a module value's `explainedBy` are left out, as the
-//  model doesn't give them.
+//  field. It copies and decides nothing. `kind` and a module value's
+//  `explainedBy` are left out, as the model doesn't give them.
 //
 
 @testable import SwiftStatsCore
@@ -17,32 +15,6 @@ extension CrossCheckFieldsModel {
     /// The items of `report`, in its order.
     static func items(of report: CrossCheckReport) -> [Item] {
         report.items.map(item)
-    }
-
-    /// The items of `report`, in its order, to compare with `expected`, the
-    /// model's. Where an expected edge has an undecided class, the edge with
-    /// its ends has it too, if its own class is among those; any other stays
-    /// as it is, and differs.
-    static func items(of report: CrossCheckReport, against expected: [Item]) -> [Item] {
-        var undecided: [[Value?]: Value] = [:]
-        for item in expected {
-            if case .undecided = item.fields["targetClass"] {
-                undecided[ends(of: item)] = item.fields["targetClass"]
-            }
-        }
-        return items(of: report).map { item in
-            guard let own = item.fields["targetClass"], case .undecided(let classes) = undecided[ends(of: item)],
-                  classes.contains(where: { Value.optional($0) == own }) else {
-                return item
-            }
-            let fields = item.fields.merging(["targetClass": .undecided(classes)]) { $1 }
-            return Item(family: item.family, side: item.side, fields: fields)
-        }
-    }
-
-    /// The two ends of an edge.
-    private static func ends(of item: Item) -> [Value?] {
-        [item.fields["from"], item.fields["to"]]
     }
 
     /// `item` in the model's form.

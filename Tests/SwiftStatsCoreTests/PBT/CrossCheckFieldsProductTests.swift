@@ -5,7 +5,7 @@
 //  The product's items in the form of `CrossCheckFieldsModel` (M7b PBT
 //  round 2, design §4.1): one item of each family and side, built by hand
 //  with every field unlike the others, and the fields M7b's design §6.6
-//  names for it; and an edge whose target class the design leaves open.
+//  names for it; and an edge merged from two into types of unlike classes.
 //
 
 @testable import SwiftStatsCore
@@ -61,28 +61,15 @@ struct CrossCheckFieldsProductTests {
         Model.item(CrossCheckItem(kind: .unclassified, detail: detail))
     }
 
-    /// The block of one syntax-only edge from `box` to `array`, of class
-    /// `targetClass`.
-    private static func block(_ targetClass: String?) -> CrossCheckReport {
-        let edge = CrossCheckSyntaxEdge(
-            source: box.given,
-            target: array.given,
-            kinds: ["body"],
-            targetClass: targetClass,
-            aliasOnly: false,
-            references: 2,
-            file: nil,
-            line: nil
-        )
-        let item = CrossCheckItem(kind: .identityShared, detail: .syntaxEdge(edge))
-        return CrossCheckReport(notCompared: nil, agreements: [], excluded: nil, items: [item])
-    }
-
     /// Two functions, each with a local `Zed` naming its own local `Bolt`, a
-    /// struct in the first and a caseless enum in the second.
+    /// caseless enum in the first and a struct in the second, so the first's
+    /// class is the later one by name. The second's edge is stored first, and
+    /// its place is the earlier one. The drawn facts merge unlike classes in
+    /// only 3 of `CrossCheckFactsGenTests`' 1,000 draws, too few to require,
+    /// so this example is what guards the class.
     private static func unlikeBolts() -> CrossCheckFacts {
         var facts = CrossCheckSamples.facts()
-        for (function, targetClass) in [("Core.first()", "concrete"), ("Core.second()", "namespace")] {
+        for (function, targetClass) in [("Core.second()", "concrete"), ("Core.first()", "namespace")] {
             let zed = CrossCheckSamples.local("Core", "Zed", in: function)
             let bolt = CrossCheckSamples.local("Core", "Bolt", in: function)
             facts.addSyntax(zed)
@@ -136,28 +123,22 @@ struct CrossCheckFieldsProductTests {
         ]))
     }
 
-    @Test("the cross-check's edge merged from two into local types of unlike classes has the model's fields")
+    @Test("""
+        an edge merged from two into types of unlike classes has the first's class, in identity order, though it \
+        shows the other's place
+        """)
     func localClasses() {
-        let facts = Self.unlikeBolts()
-        let expected = Model.items(of: CrossCheckFactsGen.reference(facts))
-        let edges = expected.filter { $0.family == "edges" }
+        var facts = Self.unlikeBolts()
+        for _ in 0..<2 {
+            let expected = Model.items(of: CrossCheckFactsGen.reference(facts))
+            let found = Model.items(of: CrossCheck.make(facts))
+            let edges = found.filter { $0.family == "edges" }
 
-        #expect(edges.map { $0.fields["targetClass"] } == [.undecided(["concrete", "namespace"])])
-        #expect(Model.tally(Model.items(of: CrossCheck.make(facts), against: expected)) == Model.tally(expected))
-    }
-
-    @Test("an edge whose class the model leaves undecided may have any of those it names, and no other")
-    func undecidedClass() {
-        let given = Model.items(of: Self.block("view"))
-        let fields = given[0].fields.merging(["targetClass": .undecided(["view", nil])]) { $1 }
-        let expected = [Model.Item(family: "edges", side: "syntax", fields: fields)]
-
-        #expect(Model.items(of: Self.block("view"), against: expected) == expected)
-        #expect(Model.items(of: Self.block(nil), against: expected) == expected)
-        let other = Model.items(of: Self.block("concrete"))
-        #expect(Model.items(of: Self.block("concrete"), against: expected) == other)
-        #expect(Model.items(of: Self.block("view"), against: given) == given)
-        #expect(Model.items(of: Self.block("view"), against: other) == given)
+            #expect(edges.map { $0.fields["targetClass"] } == [.text("namespace")])
+            #expect(edges.map { $0.fields["line"] } == [.number(1)])
+            #expect(Model.tally(found) == Model.tally(expected))
+            facts.syntaxEdges.reverse()
+        }
     }
 
     @Test("edge items")
