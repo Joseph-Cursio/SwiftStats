@@ -3728,13 +3728,17 @@ class CrossModel:
 
     def primary_record(self, holder):
         """The syntax type's primary type record: the record (not an
-        extension) at its stored file and line whose last name component is
-        its path's (design 2.3: `file`, `line` are the primary record's)."""
+        extension, and isLocal exactly when the type has a localTo) at its
+        stored file and line named as its path, or, when none is, whose last
+        name component is its path's; the leftmost either way (design 2.3:
+        `file`, `line` are the primary record's; 3.4: a local type joins
+        local records; 6.3's erratum E11)."""
         module, path = holder["identity"][0], holder["identity"][1]
         last = path.split(".")[-1]
         found = [record for record in self.records_at.get((module, holder["file"], holder["line"]), [])
-                 if record.get("kind") != "extension" and record["name"].split(".")[-1] == last]
-        found.sort(key=lambda record: record["range"]["start"]["column"])
+                 if record.get("kind") != "extension" and record["name"].split(".")[-1] == last
+                 and bool(record.get("isLocal")) == bool(holder["localTo"])]
+        found.sort(key=lambda record: (record["name"] != path, record["range"]["start"]["column"]))
         return found[0] if found else None
 
     def under_if_config(self, key):
@@ -4039,11 +4043,13 @@ class CrossModel:
     def record_value(record):
         """A type record by value, as the product's and the reference's
         records compare (reading 103, the audit's finding 4): its module,
-        name, file, whether it is an extension, range and whether it has an
-        ifConfig. Two records equal in these are one record."""
+        name, file, whether it is an extension, range, whether it has an
+        ifConfig and whether it is local. Two records equal in these are one
+        record."""
         start, end = record["range"]["start"], record["range"]["end"]
         return (record["module"], record["name"], record["file"], record.get("kind") == "extension",
-                (start["line"], start["column"]), (end["line"], end["column"]), record.get("ifConfig") is not None)
+                (start["line"], start["column"]), (end["line"], end["column"]), record.get("ifConfig") is not None,
+                bool(record.get("isLocal")))
 
     def local_type_owners(self):
         """Each local nominal syntax identity's owner, the type M7 credits

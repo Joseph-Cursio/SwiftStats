@@ -9,9 +9,12 @@
 //
 //  Readings shared with the checker (m7b-07-checker.md):
 //  - rule 1's "primary type record" is the type record, not an extension,
-//    at the syntax type's stored file and line whose name ends in the
-//    path's last component; "an enclosing type record" is any type record
-//    of that file whose range holds it (reading 82);
+//    at the syntax type's stored file and line, `isLocal` when the type
+//    has a `localTo` and not when it has none, whose name is the type's
+//    path, or, when none has it, whose name ends in the path's last
+//    component, the leftmost of them either way (design erratum E11);
+//    "an enclosing type record" is any type record of that file whose
+//    range holds it (reading 82);
 //  - rule 3 applies to every nominal endpoint with no `typeIndex` row that
 //    rules 1 and 2 leave (reading 73);
 //  - a key's nesting families are (module, typeFile, the path's first
@@ -141,15 +144,20 @@ struct CrossCheckReferenceRun {
         }
     }
 
-    /// `holder`'s primary type record (design §2.3: its file and line).
+    /// `holder`'s primary type record (design §2.3: its file and line;
+    /// §3.4: only a local type has local records, and it has no others;
+    /// erratum E11: the type's own name before its last component alone).
     func primaryRecord(of holder: CrossCheckReference.SyntaxType) -> CrossCheckReference.TypeRecord? {
-        let last = holder.identity.key.typePath.split(separator: ".").last.map(String.init) ?? ""
-        return (records[holder.file] ?? [])
-            .filter { record in
-                record.module == holder.identity.key.module && record.start.line == holder.line
-                    && !record.isExtension && record.name.split(separator: ".").last.map(String.init) == last
-            }
-            .min { $0.start.column < $1.start.column }
+        let path = holder.identity.key.typePath
+        let last = path.split(separator: ".").last.map(String.init) ?? ""
+        let isLocal = !holder.identity.localTo.isEmpty
+        let onLine = (records[holder.file] ?? []).filter { record in
+            record.module == holder.identity.key.module && record.start.line == holder.line
+                && !record.isExtension && record.isLocal == isLocal
+        }
+        let named = onLine.filter { $0.name == path }
+        let alike = onLine.filter { $0.name.split(separator: ".").last.map(String.init) == last }
+        return (named.isEmpty ? alike : named).min { $0.start.column < $1.start.column }
     }
 
     /// `key`'s syntax nesting families (rule 12).

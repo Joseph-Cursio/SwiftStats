@@ -170,6 +170,8 @@ extension CrossCheckReference {
         let file: String
         /// Whether its kind is `extension`.
         let isExtension: Bool
+        /// Its `isLocal`.
+        let isLocal: Bool
         /// Its range's start.
         let start: Position
         /// Its range's end.

@@ -40,20 +40,22 @@ extension CrossCheckTests {
     /// `Core.Host`'s record in `Host.swift`, an extension record of `name`
     /// over lines 1–10 of `Host+Ext.swift`, and `Spark`'s record inside it.
     static func extensionRecords(named name: String) -> [CrossCheckFacts.TypeRecord] {
-        [
+        let spark = CrossCheckSamples.local("Core", "Spark", in: staticContext)
+        return [
             CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: hostLines, ifConfig: false),
             CrossCheckFacts.TypeRecord(
                 module: "Core",
                 name: name,
                 file: "Host+Ext.swift",
                 isExtension: true,
+                isLocal: false,
                 range: SourceSpan(
                     start: SourcePosition(line: extensionLines.lowerBound, column: 1),
                     end: SourcePosition(line: extensionLines.upperBound, column: CrossCheckSamples.recordEndColumn)
                 ),
                 hasIfConfig: false
             ),
-            CrossCheckSamples.record("Core", "Spark", file: "Host+Ext.swift", lines: sparkLines, ifConfig: false)
+            CrossCheckSamples.record(of: spark, file: "Host+Ext.swift", lines: sparkLines, ifConfig: false)
         ]
     }
 
@@ -82,7 +84,7 @@ extension CrossCheckTests {
         )
         facts.typeRecords = [
             CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: walkHostLines, ifConfig: false),
-            CrossCheckSamples.record("Core", "Deep", file: "Host.swift", lines: deepLines, ifConfig: false)
+            CrossCheckSamples.record(of: deep, file: "Host.swift", lines: deepLines, ifConfig: false)
         ] + extra
         return facts
     }

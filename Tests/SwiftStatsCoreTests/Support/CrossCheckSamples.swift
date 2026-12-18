@@ -61,7 +61,8 @@ enum CrossCheckSamples {
     }
 
     /// A type record, not an extension, of `name` in `module`, over
-    /// `lines` of `file` from column 1, under an `#if` when `ifConfig`.
+    /// `lines` of `file` from column 1, under an `#if` when `ifConfig`. The
+    /// type isn't local.
     static func record(
         _ module: String,
         _ name: String,
@@ -69,11 +70,24 @@ enum CrossCheckSamples {
         lines: ClosedRange<Int>,
         ifConfig: Bool
     ) -> CrossCheckFacts.TypeRecord {
+        record(of: nominal(module, name), file: file, lines: lines, ifConfig: ifConfig)
+    }
+
+    /// `identity`'s type record, over `lines` of `file` from column 1,
+    /// under an `#if` when `ifConfig`, and local when `identity` is: a
+    /// local type finds only local records, any other type none of them.
+    static func record(
+        of identity: SyntaxTypeIdentity,
+        file: String,
+        lines: ClosedRange<Int>,
+        ifConfig: Bool
+    ) -> CrossCheckFacts.TypeRecord {
         CrossCheckFacts.TypeRecord(
-            module: module,
-            name: name,
+            module: identity.module,
+            name: identity.typePath,
             file: file,
             isExtension: false,
+            isLocal: identity.localTo.isEmpty == false,
             range: SourceSpan(
                 start: SourcePosition(line: lines.lowerBound, column: 1),
                 end: SourcePosition(line: lines.upperBound, column: recordEndColumn)

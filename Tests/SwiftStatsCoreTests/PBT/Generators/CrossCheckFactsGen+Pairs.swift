@@ -104,6 +104,7 @@ extension CrossCheckFactsGen {
         name: "Beta",
         file: "Beta+Ext.swift",
         isExtension: true,
+        isLocal: false,
         range: SourceSpan(
             start: SourcePosition(line: sparkExtensionLines.lowerBound, column: 1),
             end: SourcePosition(line: sparkExtensionLines.upperBound, column: CrossCheckSamples.recordEndColumn)

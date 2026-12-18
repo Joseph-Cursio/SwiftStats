@@ -174,7 +174,7 @@ struct CrossCheckPBT {
             CrossCheckTests.nestedCycleFacts(CrossCheckSamples.plainMention),
             CrossCheckTests.importFacts(ceAll: 4),
             CrossCheckTests.flaggedFacts()
-        ]
+        ] + CrossCheckTests.namesakeSamples
         let keys = Array(0..<CrossCheckFactsGen.shuffleKeys).reversed().map(\.self)
         for facts in samples {
             let block = CrossCheck.make(facts)

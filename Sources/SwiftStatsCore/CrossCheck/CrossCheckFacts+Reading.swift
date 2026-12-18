@@ -89,6 +89,7 @@ extension CrossCheckFacts.TypeRecord {
             name: record.name,
             file: record.file,
             isExtension: record.kind == .extensionDeclaration,
+            isLocal: record.isLocal,
             range: record.range,
             hasIfConfig: record.ifConfig != nil
         )

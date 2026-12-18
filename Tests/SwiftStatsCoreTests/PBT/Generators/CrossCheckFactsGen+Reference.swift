@@ -119,6 +119,7 @@ extension CrossCheckFactsGen {
                 name: record.name,
                 file: record.file,
                 isExtension: record.isExtension,
+                isLocal: record.isLocal,
                 start: .init(line: record.range.start.line, column: record.range.start.column),
                 end: .init(line: record.range.end.line, column: record.range.end.column),
                 hasIfConfig: record.hasIfConfig

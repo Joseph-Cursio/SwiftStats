@@ -130,8 +130,7 @@ extension CrossCheckFactsGen {
                 ))
                 if identity.kindClass == .nominal {
                     facts.typeRecords.append(CrossCheckSamples.record(
-                        identity.module,
-                        identity.typePath,
+                        of: identity,
                         file: file,
                         lines: lines,
                         ifConfig: draw.underIf
