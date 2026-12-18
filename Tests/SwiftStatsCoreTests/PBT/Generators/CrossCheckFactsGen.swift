@@ -38,7 +38,8 @@
 //  reference classes, and a second one sometimes OR-ed into a row's, are
 //  in `CrossCheckFactsGen+Masks`. Imports include
 //  `SwiftShims`, a module the toolchain implies. The module values are the
-//  syntax pairs' counts, `ceAll` sometimes one more; type records sit at
+//  syntax pairs' counts, each sometimes one more
+//  (`CrossCheckFactsGen+Values`); type records sit at
 //  each syntax type's line, sometimes under an `#if`, and an extension
 //  record of `Beta` holds `Spark`'s; syntax cycles are the syntax edges'
 //  SCCs, with a stale one when its shape is drawn, and index cycles the
@@ -221,10 +222,6 @@ enum CrossCheckFactsGen {
     ]
     /// How often a system module row is there.
     static let systemRate: Float = 0.4
-    /// How many times no delta is listed among `ceAll`'s deltas.
-    static let noDeltaWeight = 3
-    /// What `ceAll` adds to the pairs' count, weighted towards nothing.
-    static let ceDeltas = Array(repeating: 0, count: noDeltaWeight) + [1]
     /// The shuffle's keys, one per list position.
     static let shuffleKeys = 64
 
@@ -316,7 +313,7 @@ enum CrossCheckFactsGen {
         pairDraw.array(of: pairCount),
         pairDraw.array(of: pairCount),
         Gen.bool(systemRate).array(of: systemPairs.count...systemPairs.count),
-        Pick.element(of: ceDeltas).array(of: targets.count...targets.count),
+        valueDeltas,
         Gen<Int>.value(in: 0...Int.max),
         Gen.bool(secondCollectorRate),
         pairsDraw

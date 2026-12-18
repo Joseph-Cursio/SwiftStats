@@ -54,6 +54,8 @@ extension CrossCheckFactsGen {
         let crowding: Crowding
         /// The cycles added whole.
         let added: CycleShape
+        /// What is added to the module values.
+        let deltas: ValueDeltas
 
         /// The facts' types, edges, rows, pairs and module edges, one per
         /// line, in ASCII (`PBTTrace.ascii`).
@@ -74,7 +76,7 @@ extension CrossCheckFactsGen {
                 + facts.moduleEdges.map { "module \($0.fromModule) -> \($0.toModule) files \($0.files)" }
                 + facts.systemModules.map { "system \($0.module) \($0.systemModule)" }
                 + facts.typeRecords.filter(\.hasIfConfig).map { "under #if \($0.file)" }
-            let shapes = [crowding.description, added.description]
+            let shapes = [crowding.description, added.description, deltas.description]
             return PBTTrace.ascii((types + edges + rows + pairs + shapes).joined(separator: "\n"))
         }
 
@@ -86,13 +88,14 @@ extension CrossCheckFactsGen {
             pairs: [PairDraw],
             moduleEdges: [PairDraw],
             systems: [Bool],
-            deltas: [Int],
+            deltas: ValueDeltas,
             crowding: Crowding,
             added: CycleShape,
             keys: [Int]
         ) {
             self.crowding = crowding
             self.added = added
+            self.deltas = deltas
             var built = CrossCheckFacts()
             built.indexRun = CrossCheckSamples.ranIndex
             built.targets = CrossCheckFactsGen.targets
@@ -103,7 +106,8 @@ extension CrossCheckFactsGen {
             rowClasses = Self.addRows(rows, usrs: held, to: &built)
             Self.addCycles(to: &built)
             CrossCheckFactsGen.place(added, in: &built)
-            Self.addModules(pairs: pairs, moduleEdges: moduleEdges, systems: systems, deltas: deltas, to: &built)
+            Self.addModules(pairs: pairs, moduleEdges: moduleEdges, systems: systems, to: &built)
+            CrossCheckFactsGen.addValues(deltas, to: &built)
             facts = built
             reference = CrossCheckFactsGen.reference(built)
             shuffled = CrossCheckFactsGen.shuffled(built, keys: keys)
@@ -265,9 +269,7 @@ extension CrossCheckFactsGen {
             }
         }
 
-        /// Adds the syntax pairs, module edges and system modules drawn,
-        /// and each target's module values from the syntax pairs, `ceAll`
-        /// plus its delta.
+        /// Adds the syntax pairs, module edges and system modules drawn.
         /// A `package` edge goes only to a target of the facts. A scan also
         /// gives one to a target with no Swift source, which the facts don't
         /// list, and whether that edge counts in the index side's `cePackage`
@@ -276,7 +278,6 @@ extension CrossCheckFactsGen {
             pairs: [PairDraw],
             moduleEdges: [PairDraw],
             systems: [Bool],
-            deltas: [Int],
             to facts: inout CrossCheckFacts
         ) {
             let names = Set(CrossCheckFactsGen.targets.map(\.name))
@@ -306,21 +307,6 @@ extension CrossCheckFactsGen {
             }
             facts.systemModules = zip(CrossCheckFactsGen.systemPairs, systems).compactMap { pair, present in
                 present ? IndexSystemModule(module: pair.0, systemModule: pair.1) : nil
-            }
-            let compared = facts.syntaxPairs.filter { pair in
-                pair.fromModule != pair.toModule && CrossCheck.implicitModules.contains(pair.toModule) == false
-            }
-            for (place, target) in CrossCheckFactsGen.targets.enumerated() {
-                let out = Set(compared.filter { $0.fromModule == target.name }.map(\.toModule))
-                let incoming = compared.filter { $0.toModule == target.name && names.contains($0.fromModule) }
-                let into = Set(incoming.map(\.fromModule))
-                let tests = into.filter { $0 == "CoreTests" }
-                facts.moduleValues[target.name] = CrossCheckSamples.values(
-                    ceAll: out.count + deltas[place],
-                    cePackage: out.intersection(names).count,
-                    caDirect: into.count - tests.count,
-                    caTests: tests.count
-                )
             }
         }
     }

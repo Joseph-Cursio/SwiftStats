@@ -62,7 +62,7 @@ extension CrossCheckFactsGen {
     static let foreignAliasSources = (outer: foreignOuterPlace, inner: aliasSources.inner)
     /// How often the group has a `typealias` edge to a drawn type and
     /// `Element` an edge to the same type.
-    static let groupAliasRate: Float = 0.1
+    static let groupAliasRate: Float = 0.15
     /// How often `Ext.Outer` has a `typealias` edge to a drawn type and
     /// `Core.Outer.Inner` an edge to the same type.
     static let foreignAliasRate: Float = 0.1
