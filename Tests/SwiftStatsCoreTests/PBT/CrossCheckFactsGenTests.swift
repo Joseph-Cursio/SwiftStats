@@ -27,14 +27,18 @@ import Testing
 /// label for each way rule 13 could give it to a wrong type), each
 /// counted module value that is one more than its pairs (with no pair
 /// feeding it, and beside one that would explain it but feeds another),
-/// a test target's edge between its own types, and each kind of syntax
-/// pair left out of the comparison an exact number of times; every draw's
-/// shuffle holds the same members;
-/// and the draws' cycles are the SCCs their edges give, but for the stale
-/// one. The facts with an index run have a census of their own
-/// (`CrossCheckFactsGenTests+Run`). The counts hold under this engine's generator code and the
-/// reference as it stands; a change to either, or to a pool or rate in
-/// `CrossCheckFactsGen`, redraws them.
+/// a test target's edge between its own types, each kind of syntax pair
+/// left out of the comparison, and what the items' order, their fields,
+/// the sets and the summaries need (two items only their keys order, a type
+/// whose key is shared or local, a container's referrer, members both sides
+/// hold) an exact number of times; every draw's shuffle holds the same
+/// members; and the draws' cycles are the SCCs their edges give, but for
+/// the stale one. The facts with an index run have a census of their own
+/// (`CrossCheckFactsGenTests+Run`), and `CrossCheckFactsGenTests+Floors`
+/// checks the counts against the runs that rely on them. The counts hold
+/// under this engine's generator code and the reference as it stands; a
+/// change to either, or to a pool or rate in `CrossCheckFactsGen`, redraws
+/// them.
 @Suite("Cross-check facts generator")
 struct CrossCheckFactsGenTests {
     /// The draws each meta-test makes.
@@ -48,6 +52,8 @@ struct CrossCheckFactsGenTests {
     /// The census: how many of the thousand draws reach each label.
     static let census: [String: Int] = [
         "`typeMention` OR-ed with `memberCase`": 75,
+        "a `localTo` endpoint": 999,
+        "a `sharedBy` endpoint": 897,
         "a attributeExtensionHead row": 246,
         "a attributeMember row": 237,
         "a attributeName item": 294,
@@ -66,6 +72,7 @@ struct CrossCheckFactsGenTests {
         "a cePackage difference beside unrelated pair items": 216,
         "a cePackage difference no pair feeds": 365,
         "a conditional pair": 549,
+        "a container row": 116,
         "a crossModule item": 592,
         "a crossModuleCycle item": 39,
         "a cycle matched across an overlap group": 103,
@@ -83,6 +90,7 @@ struct CrossCheckFactsGenTests {
         "a implicitOnly row": 229,
         "a inferredReceiver item": 221,
         "a key decided at a non-ASCII part where NFC and code-point order disagree": 237,
+        "a key decided past its first part": 996,
         "a local method's local placement": 108,
         "a local placement under extensionPlacement": 107,
         "a local twin": 536,
@@ -96,6 +104,7 @@ struct CrossCheckFactsGenTests {
         "a localTypePlacement item": 596,
         "a member row": 488,
         "a memberCase row": 234,
+        "a merge under a shared key": 218,
         "a merged syntax edge with mixed `aliasOnly`": 215,
         "a merged syntax edge with two positions": 152,
         "a mixedSites row": 236,
@@ -129,12 +138,16 @@ struct CrossCheckFactsGenTests {
         "a stale syntax cycle": 81,
         "a system module": 950,
         "a systemModule item": 329,
+        "a test-scope split": 212,
         "a testModules item": 214,
         "a testModules item with an edge between the target's own types": 116,
         "a testScope item": 214,
         "a toolchain import": 236,
         "a typealiasExpansion item": 412,
         "a unclassified item": 992,
+        "an agreed edge": 295,
+        "an agreed module pair": 103,
+        "an agreed referrer": 289,
         "an attribute's name alone": 160,
         "an attribute's name beside a member": 78,
         "an attribute's name beside a plain mention": 82,
@@ -147,6 +160,7 @@ struct CrossCheckFactsGenTests {
         "an attributeName referrer": 242,
         "an enclosing alias": 110,
         "an enclosing alias across modules": 31,
+        "an excluded pair": 583,
         "an excluded pair to `Swift`": 234,
         "an excluded pair to `_Concurrency`": 214,
         "an excluded pair to `_StringProcessing`": 211,
@@ -157,10 +171,12 @@ struct CrossCheckFactsGenTests {
         "an index cycle over two syntax cycles": 110,
         "an initial value's local placement": 108,
         "an unplaced row merged with a placed one": 184,
+        "items of every family": 113,
         "one outermost name in two modules": 65,
         "rows of one line merged": 181,
         "rows of two files merged": 307,
         "rows of two masks merged": 233,
+        "two items of one family, kind and side": 997,
         "two local types of one path on one line": 47,
         "two same-side cycles of two sizes tied on the first member": 124,
         "two same-side cycles tied on the first member and size": 137

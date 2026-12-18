@@ -247,6 +247,7 @@ extension CrossCheckFactsGen {
         labels.formUnion(valueLabels(of: drawn, items: items))
         labels.formUnion(testLabels(of: drawn.reference, items: items))
         labels.formUnion(excludedLabels(of: drawn.reference))
+        labels.formUnion(shapeLabels(of: drawn.reference, items: items))
         return labels
     }
 

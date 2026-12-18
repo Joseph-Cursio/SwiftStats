@@ -22,6 +22,8 @@
 @testable import SwiftStatsCore
 
 extension CrossCheckFactsGen {
+    /// The label of a pair left out, of either kind.
+    static let excludedPair = "an excluded pair"
     /// The label of a pair whose two ends are one target.
     static let selfPair = "an excluded self pair"
 
@@ -32,12 +34,13 @@ extension CrossCheckFactsGen {
 
     /// The labels of the pairs of `facts` that aren't compared.
     static func excludedLabels(of facts: CrossCheckReference.Facts) -> Set<String> {
-        Set(facts.syntaxPairs.compactMap { pair in
+        let found = Set(facts.syntaxPairs.compactMap { pair in
             if pair.sourceModule == pair.targetModule {
                 return selfPair
             }
             let isImplicit = CrossCheckReferenceRun.implicitModules.contains(pair.targetModule)
             return isImplicit ? implicitPair(pair.targetModule) : nil
         })
+        return found.isEmpty ? [] : found.union([excludedPair])
     }
 }

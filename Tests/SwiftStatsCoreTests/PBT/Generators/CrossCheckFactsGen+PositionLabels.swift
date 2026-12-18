@@ -6,8 +6,9 @@
 //  §6.2.3, §6.2.4, §6.6). Each counts a merge only when an item shows it:
 //  an index-only edge, or an index-only referrer, whose rows lie in two
 //  files, at two columns of one line, or partly nowhere; and a syntax-only
-//  edge merged from two places, or from an edge spelled only through a
-//  typealias and one that isn't.
+//  edge merged from two stored ones, whose types share a key, from two
+//  places, or from an edge spelled only through a typealias and one that
+//  isn't.
 //
 
 @testable import SwiftStatsCore
@@ -45,6 +46,9 @@ extension CrossCheckFactsGen {
         line: "a referrer's rows of one line merged",
         unplaced: "a referrer's unplaced row merged with a placed one"
     )
+    /// The label of a syntax-only edge merged from two stored ones, whose
+    /// types differ and share their keys: one item stands for both.
+    static let sharedMerge = "a merge under a shared key"
     /// The label of a syntax-only edge merged from two places.
     static let twoPositions = "a merged syntax edge with two positions"
     /// The label of a syntax-only edge merged from one spelled only through
@@ -75,6 +79,7 @@ extension CrossCheckFactsGen {
             guard listed.contains(["edges", "syntax"] + parts(pair.source) + parts(pair.target)) else {
                 continue
             }
+            labels.insert(sharedMerge)
             if Set(merged.map(Place.init).filter { $0.file != nil }).count > 1 {
                 labels.insert(twoPositions)
             }
