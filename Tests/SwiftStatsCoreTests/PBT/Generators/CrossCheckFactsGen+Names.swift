@@ -25,7 +25,9 @@ import PropertyBased
 @testable import SwiftStatsCore
 
 extension CrossCheckFactsGen {
-    /// The pool's types drawn for their names.
+    /// The pool's types drawn for their names. `Core.Écho` comes in NFD
+    /// only: which spelling a key of two spellings is written in awaits a
+    /// ruling (`CrossCheckTests.twoSpellingsOfOneKey`).
     static let namedTypes = [
         CrossCheckSamples.nominal("Ext", "Outer"),
         CrossCheckSamples.nominal("Core", "Array.Element"),
