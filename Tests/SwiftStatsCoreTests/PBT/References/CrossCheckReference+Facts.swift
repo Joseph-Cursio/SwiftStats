@@ -75,8 +75,17 @@ extension CrossCheckReference {
         let target: Identity
         /// The raw edge kinds.
         let kinds: [String]
+        /// What SwiftCodeMetrics takes the target for, nil when it says
+        /// nothing.
+        let targetClass: String?
         /// Whether every credited reference spells through a typealias.
         let aliasOnly: Bool
+        /// Its credited references.
+        let references: Int
+        /// The first credited reference's file, nil when none has a place.
+        let file: String?
+        /// The first credited reference's line.
+        let line: Int?
     }
 
     /// A row of `syntaxModuleEdge`.
@@ -89,6 +98,12 @@ extension CrossCheckReference {
         let facts: Int
         /// Those under a condition.
         let conditionalFacts: Int
+        /// Those that are `@_exported`.
+        let exportedFacts: Int
+        /// The distinct conditions, as stored.
+        let conditions: [String]
+        /// The importing files.
+        let files: Int
     }
 
     /// A target's stored module values (its module-scope roll-up).
@@ -116,7 +131,8 @@ extension CrossCheckReference {
     }
 
     /// A row of `typeEdge` (design §5.4): the referenced type's key, the
-    /// owner's key or the container's description, and the mask.
+    /// owner's key or the container's description, the mask and the first
+    /// reference's place.
     struct TypeEdgeRow: Hashable, Sendable {
         /// The referenced type's key.
         let target: Key
@@ -126,6 +142,12 @@ extension CrossCheckReference {
         let container: String?
         /// The OR-ed bits (`Mask`).
         let mask: Int
+        /// The first reference's file, nil when the row has no place.
+        let file: String?
+        /// The first reference's line.
+        let line: Int?
+        /// The first reference's column.
+        let column: Int?
     }
 
     /// A row of `moduleEdge`.
@@ -136,6 +158,9 @@ extension CrossCheckReference {
         let targetModule: String
         /// Whether its kind is `package` (else `dependency`).
         let isPackage: Bool
+        /// The references to the module's definitions, nil for a
+        /// dependency, whose references aren't read.
+        let references: Int?
         /// The importing files.
         let files: Int
     }

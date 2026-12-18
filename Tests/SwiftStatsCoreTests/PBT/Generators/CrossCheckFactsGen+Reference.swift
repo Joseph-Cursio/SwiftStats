@@ -67,7 +67,11 @@ extension CrossCheckFactsGen {
                 source: referenceIdentity(edge.source),
                 target: referenceIdentity(edge.target),
                 kinds: edge.kinds,
-                aliasOnly: edge.aliasOnly
+                targetClass: edge.targetClass,
+                aliasOnly: edge.aliasOnly,
+                references: edge.references,
+                file: edge.file,
+                line: edge.line
             )
         }
         read.syntaxCycles = facts.syntaxCycles.map { $0.map(referenceIdentity) }
@@ -76,7 +80,10 @@ extension CrossCheckFactsGen {
                 sourceModule: pair.fromModule,
                 targetModule: pair.toModule,
                 facts: pair.facts,
-                conditionalFacts: pair.conditionalFacts
+                conditionalFacts: pair.conditionalFacts,
+                exportedFacts: pair.exportedFacts,
+                conditions: pair.conditions,
+                files: pair.files
             )
         }
         read.syntaxValues = facts.moduleValues.mapValues { values in
@@ -101,7 +108,10 @@ extension CrossCheckFactsGen {
                 target: referenceKey(row.target),
                 source: row.source.map(referenceKey),
                 container: row.container,
-                mask: Int(row.mask.rawValue)
+                mask: Int(row.mask.rawValue),
+                file: row.file,
+                line: row.line,
+                column: row.column
             )
         }
         read.systemModules = facts.systemModules.map { .init(module: $0.module, systemModule: $0.systemModule) }
@@ -110,6 +120,7 @@ extension CrossCheckFactsGen {
                 sourceModule: edge.fromModule,
                 targetModule: edge.toModule,
                 isPackage: edge.kind == .package,
+                references: edge.references,
                 files: edge.files
             )
         }
