@@ -2,12 +2,14 @@
 //  CrossCheckPBT+Defects.swift
 //  SwiftStatsCoreTests
 //
-//  Meta-tests feeding planted defects' output to the checks that
-//  `classificationMatchesReference` makes (M7b, design D15, §6.3, §6.7):
-//  rules 7 and 11 read in each other's place; a mask of several reference
-//  classes read as its first; a local type's owner taken from another
-//  target (rule 13's fourth step); and items left in the order their facts
-//  were drawn, which only the shuffle shows. Each defect is a function of
+//  Meta-tests feeding planted defects' output to the checks that the
+//  cross-check's two random properties make (M7b, design D15, §6.2, §6.3,
+//  §6.7). To `classificationMatchesReference`'s: rules 7 and 11 read in each
+//  other's place; a mask of several reference classes read as its first; a
+//  local type's owner taken from another target (rule 13's fourth step);
+//  and items left in the order their facts were drawn, which only the
+//  shuffle shows. To `itemsAreTheSymmetricDifference`'s: a module value
+//  counted from edges that aren't its own. Each defect is a function of
 //  the block of hand-built facts, giving the planted product's output on
 //  those facts (checked against it in scratch), and no general copy of that
 //  product. Each check must pass on the block and fail on the defect's.
@@ -145,6 +147,34 @@ extension CrossCheckPBT {
         #expect(kept.items.count == facts.typeEdges.count)
         PlantedDefect.expectDetected("items in the order their rows are drawn", sourceLocation: #_sourceLocation) {
             Self.checkShuffle(kept, moved)
+        }
+    }
+
+    @Test("a planted defect's block fails the set model: a test target counted among a module's production importers")
+    func testImporterCounted() {
+        let core = ["CoreTests", "Ext"].map { importer in
+            IndexModuleEdge(fromModule: importer, toModule: "Core", kind: .package, references: 1, files: 1)
+        }
+        var facts = CrossCheckSamples.facts()
+        facts.moduleEdges = core
+        facts.syntaxPairs = core.map { CrossCheckSamples.pair($0.fromModule, $0.toModule, facts: 1, conditional: 0) }
+        for importer in core.map(\.fromModule) {
+            facts.moduleValues[importer] = CrossCheckSamples.values(ceAll: 1, cePackage: 1, caDirect: 0, caTests: 0)
+        }
+        facts.moduleValues["Core"] = CrossCheckSamples.values(ceAll: 0, cePackage: 0, caDirect: 1, caTests: 1)
+        let reference = CrossCheckFactsGen.reference(facts)
+        let block = CrossCheck.make(facts)
+        let counted = CrossCheckItem(kind: .unclassified, detail: .moduleValue(.init(
+            module: "Core",
+            value: "caDirect",
+            syntax: 1,
+            index: Double(core.count),
+            explainedBy: []
+        )))
+
+        #expect(Self.checkModel(reference, block))
+        PlantedDefect.expectDetected("a test importer counted in caDirect", sourceLocation: #_sourceLocation) {
+            Self.checkModel(reference, Self.replacing(block, items: block.items + [counted]))
         }
     }
 }

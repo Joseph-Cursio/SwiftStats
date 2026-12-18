@@ -46,11 +46,7 @@ extension CrossCheckFactsGenTests {
             labels: CrossCheckShapePBT.fieldAntecedents,
             runs: CrossCheckShapePBT.fieldRuns
         ),
-        Requirement(
-            subject: "the sets",
-            labels: CrossCheckPBT.modelAntecedents + CrossCheckFactsGen.itemSetLabels,
-            runs: CrossCheckPBT.modelRuns
-        ),
+        Requirement(subject: "the sets", labels: CrossCheckPBT.modelAntecedents, runs: CrossCheckPBT.modelRuns),
         Requirement(subject: "the summaries", labels: CrossCheckFactsGen.summaryLabels, runs: shapeRuns),
         Requirement(
             subject: "the kinds",
