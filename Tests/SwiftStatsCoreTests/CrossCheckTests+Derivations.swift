@@ -139,6 +139,31 @@ extension CrossCheckTests {
         #expect(found.map(\.value.index) == [1, 1, 1, 1, 0])
     }
 
+    @Test("an instability is compared by its bits: -0, which no scan stores, isn't the index side's 0 (§6.2.2)")
+    func instabilityBits() {
+        let stored = [-0.0, 0.0].map { instability in
+            var facts = CrossCheckSamples.facts()
+            facts.moduleEdges = [
+                IndexModuleEdge(fromModule: "Core", toModule: "Ext", kind: .package, references: 1, files: 1)
+            ]
+            facts.syntaxPairs = [CrossCheckSamples.pair("Core", "Ext", facts: 1, conditional: 0)]
+            facts.moduleValues["Core"] = CrossCheckSamples.values(ceAll: 1, cePackage: 1, caDirect: 0, caTests: 0)
+            facts.moduleValues["Ext"] = SyntaxModuleValues(
+                ceAll: 0,
+                cePackage: 0,
+                ceWithReexports: 0,
+                caDirect: 1,
+                caWithReexports: 1,
+                caTests: 0,
+                instability: instability,
+                importPairs: 0
+            )
+            return Self.values(facts).map { "\($0.value.module) \($0.value.value) \($0.kind.rawValue)" }
+        }
+
+        #expect(stored == [["Ext instability unclassified"], []])
+    }
+
     @Test("a cycle inside a larger one is explained through its group's union by the index-only edge leaving it (C1)")
     func nestedCycleExplained() {
         let facts = Self.nestedCycleFacts([.edge, .sameTarget, .ownerTarget, .implicit])

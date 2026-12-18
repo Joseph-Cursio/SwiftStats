@@ -3909,7 +3909,7 @@ class CrossModel:
                 theirs = index[value]
                 if value == "instability":
                     equal = (mine is None and theirs is None) or (
-                        mine is not None and theirs is not None and float(mine) == theirs)
+                        mine is not None and theirs is not None and float(mine).hex() == theirs.hex())  # Their bits
                 else:
                     equal = mine is not None and int(mine) == theirs
                 if equal:
