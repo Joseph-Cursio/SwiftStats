@@ -57,11 +57,12 @@ extension CrossCheckFactsGen {
             let types = facts.syntaxTypes.map { "syntax \(Self.name($0.identity))" }
                 + facts.indexTypes.map { "index \($0.module).\($0.typePath) \($0.usr) cycle \($0.cycle ?? 0)" }
             let edges = facts.syntaxEdges.map { edge in
-                "edge \(Self.name(edge.source)) -> \(Self.name(edge.target)) \(edge.kinds) alias \(edge.aliasOnly)"
+                "edge \(Self.name(edge.source)) -> \(Self.name(edge.target)) \(edge.kinds) alias \(edge.aliasOnly) "
+                    + "\(edge.targetClass ?? "?") x\(edge.references) \(Place(edge))"
             }
             let rows = facts.typeEdges.map { row in
                 "row \(row.source.map { "\($0.module).\($0.typePath)" } ?? row.container ?? "?") -> "
-                    + "\(row.target.module).\(row.target.typePath) \(row.mask.names)"
+                    + "\(row.target.module).\(row.target.typePath) \(row.mask.names) \(Place(row))"
             }
             let pairs = facts.syntaxPairs.map { pair in
                 "pair \(pair.fromModule) -> \(pair.toModule) \(pair.conditionalFacts)/\(pair.facts)"
@@ -156,22 +157,30 @@ extension CrossCheckFactsGen {
                       target.kindClass == .nominal, namesTest == false, seen.insert([source, target]).inserted else {
                     continue
                 }
-                facts.syntaxEdges.append(
-                    CrossCheckSamples.edge(source, target, kinds: [draw.kind], aliasOnly: draw.aliasOnly)
-                )
+                facts.syntaxEdges.append(CrossCheckFacts.SyntaxEdge(
+                    source: source,
+                    target: target,
+                    kinds: [draw.kind],
+                    targetClass: draw.detail.targetClass,
+                    aliasOnly: draw.aliasOnly,
+                    references: draw.detail.references,
+                    file: draw.detail.place.file,
+                    line: draw.detail.place.line
+                ))
             }
         }
 
         /// Adds the `typeEdge` rows among `draws` whose referenced type and
         /// owner have USRs, each with its reference class's bits and
-        /// `implicit` when drawn; returns those classes.
+        /// `implicit` when drawn, once at each of its places; returns those
+        /// classes.
         private static func addRows(
             _ draws: [RowDraw],
             usrs: [[String]],
             to facts: inout CrossCheckFacts
         ) -> Set<MaskClass> {
             var classes: Set<MaskClass> = []
-            for (place, draw) in draws.enumerated() where usrs[draw.target].isEmpty == false {
+            for draw in draws where usrs[draw.target].isEmpty == false {
                 let target = CrossCheckFactsGen.pool[draw.target]
                 let owner = draw.source < CrossCheckFactsGen.pool.count ? CrossCheckFactsGen.pool[draw.source] : nil
                 if owner != nil, usrs[draw.source].isEmpty {
@@ -191,15 +200,17 @@ extension CrossCheckFactsGen {
                 if let owner, CrossCheckKey(owner) != CrossCheckKey(target) {
                     mask.insert(.edge)
                 }
-                facts.typeEdges.append(CrossCheckFacts.TypeEdge(
-                    target: CrossCheckKey(target),
-                    source: owner.map(CrossCheckKey.init),
-                    container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
-                    mask: mask,
-                    file: (owner?.typePath ?? "Free") + ".swift",
-                    line: place + 1,
-                    column: 1
-                ))
+                facts.typeEdges += draw.places.all.map { place in
+                    CrossCheckFacts.TypeEdge(
+                        target: CrossCheckKey(target),
+                        source: owner.map(CrossCheckKey.init),
+                        container: owner == nil ? "record:Core::func free\(draw.target % Self.freeFunctions)()" : nil,
+                        mask: mask,
+                        file: place.file,
+                        line: place.line,
+                        column: place.column
+                    )
+                }
                 classes.insert(draw.reference)
             }
             return classes

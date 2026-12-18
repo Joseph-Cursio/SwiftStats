@@ -15,22 +15,23 @@ import Testing
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about a millisecond. The rarest required antecedent, a test module
-    /// item, comes in 133 of `CrossCheckFactsGenTests`' 1,000 draws, so
-    /// 300 runs miss it with chance `(1 - 0.133)^300`, about 3 × 10⁻¹⁹
-    /// (design D14's 10⁻⁶); a cycle item comes in 225 and a pair, edge,
+    /// item, comes in 123 of `CrossCheckFactsGenTests`' 1,000 draws, so
+    /// 300 runs miss it with chance `(1 - 0.123)^300`, about 8 × 10⁻¹⁸
+    /// (design D14's 10⁻⁶); a cycle item comes in 272 and a pair, edge,
     /// referrer and module value item in over 900.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, a type
-    /// named as an attribute and at a plain site too, which rule 16 must
-    /// leave unclassified (design erratum E10), comes in 43 of the census'
-    /// 1,000 draws, so 1,000 runs miss it with chance `(1 - 0.043)^1000`,
-    /// about 8 × 10⁻²⁰ (design D14's 10⁻⁶, which asks for 315); an
-    /// `attributeName` cycle comes in 45, the rarest kinds,
-    /// `crossModuleCycle`, `implicitMemberCase` and `implicitOnly`, in 48,
-    /// 54 and 55, every other kind in 78 or more, a free function's local
-    /// pair whose index edge takes a kind after rule 13's (step 11's
-    /// review) in 48, and the local placements in 85 or more, an owner
-    /// step's counted only when that step gave the owner.
+    /// The reference's base runs: the rarest required antecedent, an
+    /// `implicitMemberCase` item, comes in 29 of the census' 1,000 draws,
+    /// so 1,000 runs miss it with chance `(1 - 0.029)^1000`, about
+    /// 2 × 10⁻¹³ (design D14's 10⁻⁶, which asks for 470); a free
+    /// function's local pair whose index edge takes a kind after rule 13's
+    /// (step 11's review) comes in 38, a type named as an attribute and at
+    /// a plain site too, which rule 16 must leave unclassified (design
+    /// erratum E10), in 45, an attribute's name beside each other site in
+    /// 43 or more, `crossModuleCycle`, `implicitOnly` and an
+    /// `attributeName` cycle in 48, 49 and 49, every other kind in 76 or
+    /// more, and the local placements in 78 or more, an owner step's
+    /// counted only when that step gave the owner.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each.

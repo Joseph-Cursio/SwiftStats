@@ -27,13 +27,17 @@
 //  syntax edge to a drawn type while its owner, or `Alpha` for `Scratch`,
 //  has an index row to it with a drawn reference class and drawn target
 //  bits (rule 13, `localTypePlacement`, on either side, rule 11 before
-//  it, and the free function's local that explains nothing). Imports
-//  include `SwiftShims`, a module the toolchain implies. The module values are
-//  the syntax pairs' counts, `ceAll` sometimes one more; type records sit
-//  at each syntax type's line, sometimes under an `#if`, and an extension
-//  record of `Beta` holds `Spark`'s; syntax cycles are
-//  the syntax edges' SCCs and index cycles the `edge` rows' SCCs by key, as
-//  the builders compute them. The engine has no `flatMap`, so everything,
+//  it, and the free function's local that explains nothing); and
+//  sometimes the two `Collector`s name one type, so a syntax edge merges
+//  under their key. Rows and syntax edges are placed, and a row sometimes
+//  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
+//  reference classes are in `CrossCheckFactsGen+Masks`. Imports include
+//  `SwiftShims`, a module the toolchain implies. The module values are the
+//  syntax pairs' counts, `ceAll` sometimes one more; type records sit at
+//  each syntax type's line, sometimes under an `#if`, and an extension
+//  record of `Beta` holds `Spark`'s; syntax cycles are the syntax edges'
+//  SCCs and index cycles the `edge` rows' SCCs by key, as the builders
+//  compute them. The engine has no `flatMap`, so everything,
 //  the shuffle's keys included, is drawn up front and the draw built in
 //  one `map` (`CrossCheckFactsGen+Facts`). The shuffle's keys come from one
 //  drawn seed, through SplitMix64's mixing step: one draw where 64 cost
@@ -46,87 +50,6 @@ import Testing
 
 /// Generators of cross-check facts, for the product and the reference.
 enum CrossCheckFactsGen {
-    /// A `typeEdge` row's reference class: its type-mention, site and
-    /// member bits.
-    enum MaskClass: String, CaseIterable, Sendable {
-        /// A type mention as an attribute's name and in an extension's
-        /// head.
-        case attributeExtensionHead
-        /// A type mention only as an attribute's name, with `implicit` and
-        /// `member`, as a property wrapper's.
-        case attributeMember
-        /// A type mention only as an attribute's name.
-        case attributeName
-        /// A type mention as an attribute's name and at a plain site.
-        case attributePlain
-        /// A type mention as an attribute's name and as a qualifier.
-        case attributeQualifier
-        /// A type mention as an attribute's name and in a signature.
-        case attributeSignature
-        /// No reference-class bit.
-        case bare
-        /// A type mention only in an extension's head.
-        case extensionHead
-        /// `implicit` and `member`.
-        case implicitMember
-        /// Only `implicit`.
-        case implicitOnly
-        /// Only `member`.
-        case member
-        /// Only `memberCase`.
-        case memberCase
-        /// A type mention at a signature site and a plain one.
-        case mixedSites
-        /// A type mention at a plain site.
-        case plain
-        /// A type mention only as a qualifier.
-        case qualifier
-        /// A qualifier mention with a member.
-        case qualifierMember
-        /// A type mention only in a signature.
-        case signature
-
-        /// The class's bits.
-        var mask: TypeEdgeMask {
-            switch self {
-            case .attributeExtensionHead:
-                [.typeMention, .siteExtensionHead, .siteAttributeName]
-            case .attributeMember:
-                [.implicit, .typeMention, .member, .siteAttributeName]
-            case .attributeName:
-                [.typeMention, .siteAttributeName]
-            case .attributePlain:
-                [.typeMention, .sitePlain, .siteAttributeName]
-            case .attributeQualifier:
-                [.typeMention, .siteQualifier, .siteAttributeName]
-            case .attributeSignature:
-                [.typeMention, .siteSignature, .siteAttributeName]
-            case .implicitOnly:
-                [.implicit]
-            case .implicitMember:
-                [.implicit, .member]
-            case .member:
-                [.member]
-            case .memberCase:
-                [.memberCase]
-            case .mixedSites:
-                [.typeMention, .siteSignature, .sitePlain]
-            case .bare:
-                []
-            case .plain:
-                [.typeMention, .sitePlain]
-            case .qualifier:
-                [.typeMention, .siteQualifier]
-            case .qualifierMember:
-                [.typeMention, .siteQualifier, .member]
-            case .signature:
-                [.typeMention, .siteSignature]
-            case .extensionHead:
-                [.typeMention, .siteExtensionHead]
-            }
-        }
-    }
-
     /// One drawn `typeEdge` row, before it is checked against the types.
     struct RowDraw: Sendable {
         /// The referenced type, an index into the pool.
@@ -147,6 +70,8 @@ enum CrossCheckFactsGen {
         /// Whether `implicit` is OR-ed into its class's bits, so that
         /// `implicit` sits beside another reference class.
         let alsoImplicit: Bool
+        /// Where its first reference is, and its twin's, if any.
+        let places: RowPlaces
     }
 
     /// One drawn syntax edge, before it is checked against the types.
@@ -159,6 +84,8 @@ enum CrossCheckFactsGen {
         let kind: String
         /// Whether it is spelled only through a typealias.
         let aliasOnly: Bool
+        /// Its target class, references and first position.
+        let detail: EdgeDetail
     }
 
     /// One drawn module pair or module edge.
@@ -215,8 +142,8 @@ enum CrossCheckFactsGen {
     static let usrCounts = [0] + Array(repeating: 1, count: oneUSRWeight) + [sharedUSRs]
     /// How often a type is on the syntax side.
     static let syntaxRate: Float = 0.9
-    /// How often the second `Collector` is drawn at all, on either side;
-    /// with the first it shares a key.
+    /// How often the second `Collector` is drawn when the shared pair doesn't
+    /// ask for it; with the first it shares a key.
     static let secondCollectorRate: Float = 0.25
     /// The second `Collector`'s place in the pool.
     static let secondCollector = 10
@@ -293,10 +220,11 @@ enum CrossCheckFactsGen {
         Gen<Int>.value(in: pool.indices),
         Gen<Int>.value(in: pool.indices),
         Pick.element(of: edgeKinds),
-        Gen.bool(aliasRate)
+        Gen.bool(aliasRate),
+        edgeDetail
     )
-    .map { source, target, kind, aliasOnly in
-        EdgeDraw(source: source, target: target, kind: kind, aliasOnly: aliasOnly)
+    .map { source, target, kind, aliasOnly, detail in
+        EdgeDraw(source: source, target: target, kind: kind, aliasOnly: aliasOnly, detail: detail)
     }
 
     /// A drawn `typeEdge` row.
@@ -308,9 +236,10 @@ enum CrossCheckFactsGen {
         Gen.bool(ownerTargetRate),
         Gen.bool(foreignTargetRate),
         Gen.bool(nestedRate),
-        Gen.bool(alsoImplicitRate)
+        Gen.bool(alsoImplicitRate),
+        rowPlaces
     )
-    .map { target, source, reference, same, owner, foreign, nested, alsoImplicit in
+    .map { target, source, reference, same, owner, foreign, nested, alsoImplicit, places in
         RowDraw(
             target: target,
             source: source,
@@ -319,21 +248,23 @@ enum CrossCheckFactsGen {
             ownerTarget: owner,
             foreignTarget: foreign,
             nested: nested,
-            alsoImplicit: alsoImplicit
+            alsoImplicit: alsoImplicit,
+            places: places
         )
     }
 
     /// Whether `Outer` and `Outer.Inner` both name a drawn type, `Outer`
     /// through a `typealias` edge, and which type; whether `Alpha` and
     /// `Delta` have index rows naming each other; each local pair's
-    /// draw (`localPairDraws`); and whether `Delta` and `Echo` close an
-    /// attribute's cycle.
+    /// draw (`localPairDraws`); whether `Delta` and `Echo` close an
+    /// attribute's cycle; and the shared pair (`sharedPair`).
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
         Gen<Int>.value(in: pool.indices),
         Gen.bool(cyclePairRate),
         localPairDraws,
-        Gen.bool(attributeCycleRate)
+        Gen.bool(attributeCycleRate),
+        sharedPair
     )
 
     /// A drawn syntax pair or module edge.
@@ -350,6 +281,9 @@ enum CrossCheckFactsGen {
     /// The types' draws: on the syntax side, how many USRs, and whether
     /// the type record is under an `#if`.
     static let typeDraws = zip(Gen.bool(syntaxRate), Pick.element(of: usrCounts), Gen.bool(ifConfigRate))
+        .map { onSyntax, usrs, underIf in
+            TypeDraw(onSyntax: onSyntax, usrs: usrs, underIf: underIf)
+        }
         .array(of: pool.count...pool.count)
 
     /// The draw: facts for the product and the reference, and the
@@ -368,12 +302,9 @@ enum CrossCheckFactsGen {
     )
     .map { types, edges, rows, pairs, moduleEdges, systems, deltas, seed, second, extra in
         Drawn(
-            types: types.enumerated().map { place, draw in
-                let kept = place != secondCollector || second
-                return TypeDraw(onSyntax: draw.0 && kept, usrs: kept ? draw.1 : 0, underIf: draw.2)
-            },
+            types: paired(types, second: second, shared: extra.5),
             edges: (extra.0 ? Self.aliasPair(into: extra.1) : []) + (extra.4 ? [Self.attributeCycleEdge] : [])
-                + Self.localEdges(extra.3) + edges,
+                + extra.5.edges + Self.localEdges(extra.3) + edges,
             rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
                 + Self.localRows(extra.3) + rows,
             pairs: pairs,

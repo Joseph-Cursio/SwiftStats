@@ -175,7 +175,8 @@ extension CrossCheckFactsGen {
         source: cyclePair.ext,
         target: echoPlace,
         kind: "stored_property",
-        aliasOnly: false
+        aliasOnly: false,
+        detail: .plain
     )
 
     /// The attribute cycle's index rows: `Delta` naming `Echo` plainly,
@@ -196,7 +197,8 @@ extension CrossCheckFactsGen {
             ownerTarget: true,
             foreignTarget: false,
             nested: false,
-            alsoImplicit: false
+            alsoImplicit: false,
+            places: .plain
         )
     }
 
@@ -217,7 +219,7 @@ extension CrossCheckFactsGen {
     /// The local pair `pair`'s syntax edge: its local type naming the
     /// pool's type `target` as a stored property.
     static func localEdge(_ pair: (local: Int, owner: Int), into target: Int) -> EdgeDraw {
-        EdgeDraw(source: pair.local, target: target, kind: "stored_property", aliasOnly: false)
+        EdgeDraw(source: pair.local, target: target, kind: "stored_property", aliasOnly: false, detail: .plain)
     }
 
     /// The local pair `pair`'s index row: its owner naming the drawn type
@@ -232,7 +234,8 @@ extension CrossCheckFactsGen {
             ownerTarget: draw.ownerTarget,
             foreignTarget: draw.foreignTarget,
             nested: false,
-            alsoImplicit: false
+            alsoImplicit: false,
+            places: .plain
         )
     }
 
@@ -240,8 +243,14 @@ extension CrossCheckFactsGen {
     /// `Outer` through a `typealias`, `Outer.Inner` as a stored property.
     static func aliasPair(into target: Int) -> [EdgeDraw] {
         [
-            EdgeDraw(source: aliasSources.outer, target: target, kind: "typealias", aliasOnly: false),
-            EdgeDraw(source: aliasSources.inner, target: target, kind: "stored_property", aliasOnly: false)
+            EdgeDraw(source: aliasSources.outer, target: target, kind: "typealias", aliasOnly: false, detail: .plain),
+            EdgeDraw(
+                source: aliasSources.inner,
+                target: target,
+                kind: "stored_property",
+                aliasOnly: false,
+                detail: .plain
+            )
         ]
     }
 }
