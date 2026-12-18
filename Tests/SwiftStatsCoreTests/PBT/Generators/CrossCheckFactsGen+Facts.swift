@@ -125,9 +125,11 @@ extension CrossCheckFactsGen {
         }
 
         /// Adds the pool's types `draws` puts on each side, with their type
-        /// records; returns each pool type's USRs.
+        /// records; returns each pool type's USRs. The syntax side takes the
+        /// first of two types of one identity.
         private static func addTypes(_ draws: [TypeDraw], to facts: inout CrossCheckFacts) -> [[String]] {
             var usrs: [[String]] = []
+            var present: Set<SyntaxTypeIdentity> = []
             for (place, identity) in CrossCheckFactsGen.pool.enumerated() {
                 let draw = draws[place]
                 let unindexed = identity.module == "CoreTests" || identity.kindClass == .group
@@ -136,7 +138,7 @@ extension CrossCheckFactsGen {
                 for usr in held {
                     facts.indexTypes.append(CrossCheckSamples.indexType(identity, usr: usr, cycle: nil))
                 }
-                guard draw.onSyntax else {
+                guard draw.onSyntax, present.insert(identity).inserted else {
                     continue
                 }
                 let (file, lines) = CrossCheckFactsGen.record(ofPlace: place)

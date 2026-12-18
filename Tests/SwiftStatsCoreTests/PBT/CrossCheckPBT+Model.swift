@@ -237,14 +237,15 @@ extension CrossCheckPBT {
         return false
     }
 
-    /// Whether `moved`, the block of the shuffled facts, is `block`;
-    /// records an issue when it isn't.
+    /// Whether `moved`, the block of the shuffled facts, is `block`, scalar
+    /// for scalar: `==` takes two spellings of one text as equal. Records an
+    /// issue when it isn't.
     static func checkShuffle(_ block: CrossCheckReport, _ moved: CrossCheckReport) -> Bool {
-        guard moved == block else {
+        let spelled = [moved, block].map { Array("\($0)".unicodeScalars) }
+        guard moved == block, spelled[0] == spelled[1] else {
             let found = CrossCheckListing.listings(moved).map(\.description)
             let expected = CrossCheckListing.listings(block).map(\.description)
-            _ = compare(found, expected, what: "the shuffled facts' items")
-            if found == expected {
+            if compare(found, expected, what: "the shuffled facts' items") {
                 Issue.record("the shuffled facts' block differs outside the items' listings")
             }
             return false

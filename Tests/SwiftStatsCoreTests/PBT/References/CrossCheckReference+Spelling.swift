@@ -16,7 +16,7 @@ extension CrossCheckReference {
     /// Every spelling of every key in `facts`: the syntax types', the stored
     /// syntax edges' ends', the syntax cycles' members', the `typeIndex`
     /// rows' and the `typeEdge` rows' ends' (E14's holders).
-    private static func holders(_ facts: Facts) -> [Key] {
+    static func holders(_ facts: Facts) -> [Key] {
         let identities = facts.syntaxTypes.map(\.identity) + facts.syntaxEdges.map(\.source)
             + facts.syntaxEdges.map(\.target) + facts.syntaxCycles.flatMap(\.self)
         return identities.map(\.key) + facts.indexTypes.map(\.key) + facts.typeEdges.map(\.target)

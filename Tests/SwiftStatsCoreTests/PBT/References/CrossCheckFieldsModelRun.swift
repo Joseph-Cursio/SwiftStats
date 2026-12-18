@@ -37,9 +37,9 @@ struct CrossCheckFieldsModelRun {
         }
     }
 
-    /// The endpoint of `key`, in the key's one spelling: `localTo` when exactly one syntax type
-    /// holds it and that type is local, `sharedBy` when several syntax
-    /// types or several USRs do (§6.6).
+    /// The endpoint of `key`, in the key's one spelling: `localTo` when
+    /// exactly one syntax type holds it and that type is local, `sharedBy`
+    /// when several syntax types or several USRs do (§6.6).
     func endpoint(_ key: CrossCheckReference.Key) -> CrossCheckFieldsModel.Endpoint {
         let holders = syntaxHolders[key] ?? []
         let alone = holders.count == 1 ? holders.first?.localTo : nil

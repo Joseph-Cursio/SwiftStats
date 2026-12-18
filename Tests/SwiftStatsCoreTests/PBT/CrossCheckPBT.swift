@@ -14,23 +14,24 @@ import Testing
 @Suite("Cross-check: properties", .tags(.pbt))
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
-    /// about five milliseconds. The rarest required antecedent, a `ceAll`
-    /// that differs by one more than its pairs, beside a pair that feeds
-    /// another value, comes in 97 of `CrossCheckFactsGenTests`' 1,000 draws,
-    /// so 300 runs miss it with chance `(1 - 0.097)^300`, about 5 × 10⁻¹⁴
-    /// (design D14's 10⁻⁶, which asks for 136). Of the rest a container row
-    /// comes in 120, a cycle matched across an overlap group in 122, and
-    /// every other in 155 or more.
+    /// about five milliseconds. The rarest required antecedent, an edge
+    /// merged from rows of two spellings, comes in 94 of
+    /// `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with chance
+    /// `(1 - 0.094)^300`, about 1 × 10⁻¹³ (design D14's 10⁻⁶, which asks for
+    /// 140). Of the rest a cycle matched across an overlap group comes in 115,
+    /// a container row in 117, a `ceAll` that differs by one more than its
+    /// pairs, beside a pair that feeds another value, in 124, and every other
+    /// in 184 or more.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, a
-    /// `typealias` edge from another target's type of the enclosing type's
-    /// name, which must explain nothing, comes in 33 of the census' 1,000
-    /// draws, so 1,000 runs miss it with chance `(1 - 0.033)^1000`, about
-    /// 3 × 10⁻¹⁵ (design D14's 10⁻⁶, which asks for 412). Every other one
-    /// comes in 37 or more. Of the kinds, `crossModuleCycle`,
-    /// `implicitOnly` and `implicitMemberCase` come in 42, 50 and 52, and an
-    /// `attributeName` cycle in 40; of the local types whose owner is easily
-    /// mistaken, the rarest, one in a record no key stands on, comes in 42.
+    /// The reference's base runs: the rarest required antecedent, an
+    /// `implicitMemberCase` item, comes in 26 of the census' 1,000 draws, so
+    /// 1,000 runs miss it with chance `(1 - 0.026)^1000`, about 4 × 10⁻¹²
+    /// (design D14's 10⁻⁶, which asks for 525). A `typealias` edge from
+    /// another target's type of the enclosing type's name, which must explain
+    /// nothing, comes in 28, and every other one in 32 or more. Of the other
+    /// kinds, `crossModuleCycle` and `implicitOnly` come in 32 and 52, and an
+    /// `attributeName` cycle in 59; of the local types whose owner is easily
+    /// mistaken, the rarest, one in a record no key stands on, comes in 51.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each: an item
@@ -71,8 +72,8 @@ struct CrossCheckPBT {
     /// earlier rule takes a merged edge with mixed `aliasOnly` (rule 5
     /// before 25) and one outermost name in two modules (rule 7 before 12).
     static let drawnAntecedents = CrossCheckFactsGen.positionLabels + CrossCheckFactsGen.maskLabels
-        + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.crowdingLabels + CrossCheckFactsGen.cycleLabels
-        + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
+        + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.spellingLabels + CrossCheckFactsGen.crowdingLabels
+        + CrossCheckFactsGen.cycleLabels + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
 
     /// Invariant: the items are exactly the one-sided members of each
     /// family's two sets: module pairs less self and implicit ones;
@@ -178,7 +179,7 @@ struct CrossCheckPBT {
     /// the items and their kinds equal the reference's
     /// (`CrossCheckReference.items(of:)`, written from §6.3's words by
     /// another agent), item for item; and permuting every input list, and
-    /// each cycle's members, leaves the block equal.
+    /// each cycle's members, leaves the block equal, scalar for scalar.
     /// Why it holds: `CrossCheck` takes the first kind in list order whose
     /// rule applies, with §6.3.1's derivations, from facts it reads by key
     /// and sorts its items by family, kind, side and key (§6.7).

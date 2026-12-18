@@ -30,19 +30,21 @@ extension CrossCheckShapePBT {
     }
 
     /// The fields' base runs: the rarest required antecedent, a merged
-    /// syntax edge whose first stored edge is in a later file, comes in 79
+    /// syntax edge whose first stored edge is in a later file, comes in 75
     /// of `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
-    /// chance `(1 - 0.079)^300`, about 2 × 10⁻¹¹ (design D14's 10⁻⁶, which
-    /// asks for 168); the one whose first edge is on a later line comes in
-    /// 89, and the rest in 123 or more.
+    /// chance `(1 - 0.075)^300`, about 7 × 10⁻¹¹ (design D14's 10⁻⁶, which
+    /// asks for 178); an edge merged from rows of two spellings comes in 94,
+    /// the syntax edge whose first one is on a later line in 95, and the
+    /// rest in 115 or more.
     static let fieldRuns = 300
     /// The antecedents the fields must reach: rows of two files, of one line
     /// and partly with no place, of an edge and of a referrer, and rows of
     /// two masks; syntax edges merged from two places, the first stored not
     /// the first in place, and with mixed `aliasOnly`; endpoints that are
     /// shared and local; an edge between a test target's own types; a cycle
-    /// that overlaps one it shares no member with; and a `package` edge to a
-    /// target with no Swift source, which `cePackage` leaves out.
+    /// that overlaps one it shares no member with; a `package` edge to a
+    /// target with no Swift source, which `cePackage` leaves out; and a key
+    /// held in two spellings, by the rows of one edge among others.
     static let fieldAntecedents = CrossCheckFactsGen.itemFieldLabels
 
     /// The line of `Audit.swift` both rows there are on, past that of the row

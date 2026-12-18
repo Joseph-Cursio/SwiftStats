@@ -54,9 +54,10 @@ extension CrossCheckFactsGen {
     /// What a property of the items' fields must reach.
     static let itemFieldLabels = [edgeRowLabels, referrerRowLabels].flatMap { [$0.files, $0.line, $0.unplaced] }
         + [twoPositions, laterLineFirst, laterFileFirst, mixedAliases, twoMasks]
-        + [sharedEndpoint, localEndpoint, ownTestEdge, overlapChain, unscannedEdge]
+        + [sharedEndpoint, localEndpoint, ownTestEdge, overlapChain, unscannedEdge] + spellingLabels
     /// What the set model must reach beside an item of each family.
-    static let itemSetLabels = [sharedMerge, testSplit, containerRow, matchedInGroup, excludedPair] + valueLabels
+    static let itemSetLabels = [sharedMerge, testSplit, containerRow, matchedInGroup, excludedPair]
+        + spellingLabels + valueLabels
     /// What a property of the summaries must reach.
     static let summaryLabels = [sharedMerge, excludedPair, selfPair]
         + CrossCheckReferenceRun.implicitModules.sorted().map(implicitPair)
@@ -112,7 +113,7 @@ extension CrossCheckFactsGen {
 
     /// The parts of each type `item` names: an edge's ends, the referenced
     /// type and its owner if any, or a cycle's members.
-    private static func endpoints(of item: CrossCheckReference.Item) -> [[String]] {
+    static func endpoints(of item: CrossCheckReference.Item) -> [[String]] {
         guard [.edges, .referrers, .cycles].contains(item.family) else {
             return []
         }

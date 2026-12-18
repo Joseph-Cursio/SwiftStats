@@ -16,11 +16,11 @@ import Testing
 @Suite("Cross-check: the block's shape", .tags(.pbt))
 struct CrossCheckShapePBT {
     /// The order's base runs: the rarest required antecedent, an overlap
-    /// group whose ends share no member, comes in 129 of
+    /// group whose ends share no member, comes in 115 of
     /// `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
-    /// chance `(1 - 0.129)^300`, about 1 × 10⁻¹⁸ (design D14's 10⁻⁶, which
-    /// asks for 101); items of every family come in 132, two cycles tied on
-    /// the first member and size in 157, and the rest in 381 or more.
+    /// chance `(1 - 0.115)^300`, about 1 × 10⁻¹⁶ (design D14's 10⁻⁶, which
+    /// asks for 114); two cycles tied on the first member and size come in
+    /// 128, items of every family in 148, and the rest in 601 or more.
     static let orderRuns = 300
     /// The antecedents the order must reach: items that their keys alone
     /// order, and past the first part, at a part NFC and code points order

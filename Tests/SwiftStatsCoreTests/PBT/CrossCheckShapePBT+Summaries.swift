@@ -23,21 +23,22 @@ extension CrossCheckShapePBT {
         var entries: [String]
     }
 
-    /// The summaries' base runs: the rarest required antecedent, an edge
-    /// both sides hold that is merged from several stored ones, comes in 96
-    /// of `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
-    /// chance `(1 - 0.096)^300`, about 7 × 10⁻¹⁴ (design D14's 10⁻⁶, which
-    /// asks for 137); a module pair both sides hold comes in 98, and the
-    /// rest in 122 or more. Some mistakes show in too few draws for these
-    /// runs to be as sure of, or in none, and have facts made by hand:
+    /// The summaries' base runs: the rarest required antecedent, a module
+    /// pair both sides hold, comes in 84 of `CrossCheckFactsGenTests`' 1,000
+    /// draws, so 300 runs miss it with chance `(1 - 0.084)^300`, about
+    /// 4 × 10⁻¹² (design D14's 10⁻⁶, which asks for 158); an edge both sides
+    /// hold that is merged from several stored ones comes in 101, and the
+    /// rest in 115 or more. Some mistakes show in too few draws for these
+    /// runs to be as sure of, or in none, and have facts made by hand (the
+    /// rates are counted over 10,000 draws):
     /// - in `valuesExplainedByHand`, a value explained by the number of its
-    ///   pairs whichever their side (26 of 1,000), a test target's import
-    ///   explaining `caDirect` (20), an instability explained by the pairs
-    ///   of one of its two parts (6), and a value classed though the index
+    ///   pairs whichever their side (23 of 1,000), a test target's import
+    ///   explaining `caDirect` (15), an instability explained by the pairs
+    ///   of one of its two parts (5), and a value classed though the index
     ///   has more than its pairs give (none: a drawn value is what its
     ///   syntax pairs give, or one more);
     /// - in `nestedReferrerAgrees`, a referrer that agrees only where its
-    ///   index row is an edge too (16);
+    ///   index row is an edge too (15);
     /// - in `allAgreeingFacts`, a cycle counted as often as it is stored
     ///   (none).
     static let summaryRuns = 300

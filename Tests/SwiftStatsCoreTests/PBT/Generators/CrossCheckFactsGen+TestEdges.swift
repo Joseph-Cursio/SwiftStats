@@ -36,10 +36,11 @@ extension CrossCheckFactsGen {
     /// its target's.
     static let ownTestEdge = "a testModules item with an edge between the target's own types"
 
-    /// The fixed edges drawn in one decision each: those of the types there
-    /// for their names, then the test edge.
-    static let singleEdges = zip(nameEdges, Gen.bool(testEdgeRate)).map { named, tested in
-        named + (tested ? [
+    /// What is drawn in one decision each: the edges of the types there for
+    /// their names, then the test edge; and the rows of a key's two spellings
+    /// (`spelledRows`).
+    static let singleDraws = zip(nameEdges, Gen.bool(testEdgeRate), spelledRows).map { named, tested, rows in
+        (edges: named + (tested ? [
             EdgeDraw(
                 source: helperPlace,
                 target: stubPlace,
@@ -47,7 +48,7 @@ extension CrossCheckFactsGen {
                 aliasOnly: false,
                 detail: .plain
             )
-        ] : [])
+        ] : []), rows: rows)
     }
 
     /// The test label `facts` reach, given the reference's `items`.
