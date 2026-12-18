@@ -14,27 +14,30 @@ import Testing
 @Suite("Cross-check: properties", .tags(.pbt))
 struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
-    /// about a millisecond. The rarest required antecedent, a test module
-    /// item, comes in 133 of `CrossCheckFactsGenTests`' 1,000 draws, so
-    /// 300 runs miss it with chance `(1 - 0.133)^300`, about 3 × 10⁻¹⁹
-    /// (design D14's 10⁻⁶); a cycle item comes in 225 and a pair, edge,
-    /// referrer and module value item in over 900.
+    /// about five milliseconds. The rarest required antecedent, a `ceAll`
+    /// that differs by one more than its pairs, beside a pair that feeds
+    /// another value, comes in 106 of `CrossCheckFactsGenTests`' 1,000 draws,
+    /// so 300 runs miss it with chance `(1 - 0.106)^300`, about 3 × 10⁻¹⁵
+    /// (design D14's 10⁻⁶, which asks for 124). Of the rest a container row
+    /// comes in 120, a cycle matched across an overlap group in 122, and
+    /// every other in 151 or more.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, a type
-    /// named as an attribute and at a plain site too, which rule 16 must
-    /// leave unclassified (design erratum E10), comes in 43 of the census'
-    /// 1,000 draws, so 1,000 runs miss it with chance `(1 - 0.043)^1000`,
-    /// about 8 × 10⁻²⁰ (design D14's 10⁻⁶, which asks for 315); an
-    /// `attributeName` cycle comes in 45, the rarest kinds,
-    /// `crossModuleCycle`, `implicitMemberCase` and `implicitOnly`, in 48,
-    /// 54 and 55, every other kind in 78 or more, a free function's local
-    /// pair whose index edge takes a kind after rule 13's (step 11's
-    /// review) in 48, and the local placements in 85 or more, an owner
-    /// step's counted only when that step gave the owner.
+    /// The reference's base runs: the rarest required antecedent, a
+    /// `typealias` edge from another target's type of the enclosing type's
+    /// name, which must explain nothing, comes in 33 of the census' 1,000
+    /// draws, so 1,000 runs miss it with chance `(1 - 0.033)^1000`, about
+    /// 3 × 10⁻¹⁵ (design D14's 10⁻⁶, which asks for 412). Every other one
+    /// comes in 37 or more. Of the kinds, `crossModuleCycle`,
+    /// `implicitOnly` and `implicitMemberCase` come in 42, 50 and 52, and an
+    /// `attributeName` cycle in 40; of the local types whose owner is easily
+    /// mistaken, the rarest, one in a record no key stands on, comes in 42.
     static let referenceRuns = 1_000
 
-    /// The antecedents the set model must reach at least once each.
-    static let modelAntecedents = ["modulePairs", "edges", "referrers", "cycles", "testModules"].map { "a \($0) item" }
+    /// The antecedents the set model must reach at least once each: an item
+    /// of each family, the cases that change a family's two sets, and each
+    /// counted module value one more than its pairs.
+    static let modelAntecedents = CrossCheckFamily.allCases.map { "a \($0.rawValue) item" }
+        + CrossCheckFactsGen.itemSetLabels
 
     /// The antecedents the reference comparison must reach: every kind
     /// M7b produces, the cases step 7's review added (design erratum E8;
@@ -45,7 +48,7 @@ struct CrossCheckPBT {
     /// owner (step 11's review; the audit's findings 1, 3 and 5), and rule
     /// 11 before rule 13 (step 11's review); and rule 16 in each family it
     /// reaches and beside each other site and reference, with the plain
-    /// mention that stops it (design erratum E10).
+    /// mention that stops it (design erratum E10); and `drawnAntecedents`.
     static let referenceAntecedents = [
         "buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", "identityShared", "crossModuleCycle",
         "crossModule",
@@ -56,21 +59,42 @@ struct CrossCheckPBT {
     ].map { "a \($0) item" } + [
         "an implicit edge with a plain mention", "a file-scoped type", "an enclosing alias", "a toolchain import",
         "a local twin", "a free function's local pair", "a local placement under extensionPlacement"
-    ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels
+    ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels + drawnAntecedents
 
-    /// Invariant: the edge, referrer, pair, cycle and test module items
-    /// are exactly the one-sided members of each family's two sets: module
-    /// pairs less self and implicit ones; production edges by key, the
-    /// index's `edge` rows with an owner; referrers per production nominal
-    /// type, syntax sources against `sameTarget` owners and containers;
-    /// cycles by member keys; and test targets with syntax edges.
+    /// The shapes the generator draws on purpose beyond the kinds: rows and
+    /// stored edges that merge, mixed masks, names that nearly match, type
+    /// records on one line, cycles drawn whole, module values off by one,
+    /// and local types whose owner is easily mistaken. Requiring them shows
+    /// that they were compared, not that each decides a kind. Where a merged
+    /// item is, and the order of keys that nearly tie, show here only in the
+    /// shuffle. A merged edge that both sides hold shows in no item. And an
+    /// earlier rule takes a merged edge with mixed `aliasOnly` (rule 5
+    /// before 25) and one outermost name in two modules (rule 7 before 12).
+    static let drawnAntecedents = CrossCheckFactsGen.positionLabels + CrossCheckFactsGen.maskLabels
+        + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.crowdingLabels + CrossCheckFactsGen.cycleLabels
+        + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
+
+    /// Invariant: the items are exactly the one-sided members of each
+    /// family's two sets: module pairs less self and implicit ones;
+    /// production edges by key, the index's `edge` rows with an owner;
+    /// referrers per production nominal type, syntax sources against
+    /// `sameTarget` owners and containers; cycles by member keys; test
+    /// targets with syntax edges; and each target's module values whose
+    /// sides' bits differ, with both sides.
     /// Why it holds: §6.2 defines each family as a symmetric difference,
-    /// and `CrossCheck` lists one item per one-sided member.
+    /// and `CrossCheck` lists one item per one-sided member and one per
+    /// differing value.
     /// Why it might not: merging under a shared key, the test-scope split,
     /// a container row, a cycle matched across an overlap group and a pair
-    /// left out each change the sets; the pool reaches each.
+    /// left out each change the sets; a value may be counted from the wrong
+    /// edges, by kind, direction or the importer's target; the draws reach
+    /// each, and the tally requires it.
     /// Oracle: model (`CrossCheckPBT+Model`, a set model from §6.2's words,
-    /// not the product's merges); planted defects: step 9.
+    /// not the product's merges or counts); shares the facts' adapter and
+    /// the mask's bits with `CrossCheckReference`, and the reading of §6.2's
+    /// words, none of their code, with `CrossCheckFieldsModel` and
+    /// `CrossCheckShape`, so a sentence misread alike passes all three;
+    /// planted defect: `testImporterCounted`.
     /// Tier: Strict (stop-ship).
     @Test(
         "the cross-check's items are exactly the one-sided members of each family's two sets",
@@ -115,6 +139,40 @@ struct CrossCheckPBT {
         }
     }
 
+    /// No draw has an instability of -0, or a module whose counts with
+    /// re-exports, which aren't compared, differ from those without.
+    @Test("each module value counts the edges its definition names, by hand, and an instability of -0 isn't 0")
+    func valuesByHand() {
+        let edges = [("Core", "Ext"), ("CoreTests", "Core"), ("Plug", "Core")].map { source, target in
+            IndexModuleEdge(fromModule: source, toModule: target, kind: .package, references: 1, files: 1)
+        }
+        var facts = CrossCheckSamples.facts()
+        facts.moduleEdges = edges + [
+            IndexModuleEdge(fromModule: "Core", toModule: "Glibc", kind: .dependency, references: nil, files: 1)
+        ]
+        for importer in ["CoreTests", "Plug"] {
+            facts.moduleValues[importer] = CrossCheckSamples.values(ceAll: 1, cePackage: 1, caDirect: 0, caTests: 0)
+        }
+        facts.moduleValues["Ext"] = SyntaxModuleValues(
+            ceAll: 0,
+            cePackage: 0,
+            ceWithReexports: 2,
+            caDirect: 1,
+            caWithReexports: 3,
+            caTests: 0,
+            instability: -0.0,
+            importPairs: 0
+        )
+        let expected = [
+            "Core | ceAll | syntax 0.0 | index 2.0", "Core | cePackage | syntax 0.0 | index 1.0",
+            "Core | caDirect | syntax 0.0 | index 1.0", "Core | caTests | syntax 0.0 | index 1.0",
+            "Core | instability | syntax none | index 0.5", "Ext | instability | syntax -0.0 | index 0.0"
+        ].map { "moduleValues - " + $0 }
+
+        #expect(Self.valueLines(CrossCheckFactsGen.reference(facts)) == expected)
+        #expect(Self.checkModel(CrossCheckFactsGen.reference(facts), CrossCheck.make(facts)))
+    }
+
     /// Invariant: every item has exactly one kind, a kind M7b produces;
     /// the items and their kinds equal the reference's
     /// (`CrossCheckReference.items(of:)`, written from §6.3's words by
@@ -124,12 +182,17 @@ struct CrossCheckPBT {
     /// rule applies, with §6.3.1's derivations, from facts it reads by key
     /// and sorts its items by family, kind, side and key (§6.7).
     /// Why it might not: a rule read in another order, a derivation's
-    /// condition missed, a first position taken from a list's order, or a
-    /// dictionary's order reaching the items; the pool reaches every kind
-    /// M7b produces, and the tally requires each.
+    /// condition missed, a local type given another's owner, a first
+    /// position taken from a list's order, or a dictionary's order reaching
+    /// the items; the pool reaches every kind M7b produces and each of
+    /// `drawnAntecedents`' shapes, and the tally requires them. Some ways
+    /// to misread a cycle's derivation show in too few draws, or none:
+    /// `CrossCheckPBT+CycleExamples` has those.
     /// Oracle: reference (a table of predicates and the three
-    /// derivations), and metamorphic (the shuffle); planted defects: step
-    /// 9.
+    /// derivations), which shares with the product §6.3's words as the
+    /// independent checker reads them, none of its code, so a shared
+    /// misreading passes; and metamorphic (the shuffle), which shares all
+    /// but the lists' order; planted defects: `CrossCheckPBT+Defects`.
     /// Tier: Strict (stop-ship).
     @Test(
         "every item's kind equals the reference's, and a shuffle of every input list changes nothing",
@@ -174,7 +237,7 @@ struct CrossCheckPBT {
             CrossCheckTests.nestedCycleFacts(CrossCheckSamples.plainMention),
             CrossCheckTests.importFacts(ceAll: 4),
             CrossCheckTests.flaggedFacts()
-        ]
+        ] + CrossCheckTests.namesakeSamples
         let keys = Array(0..<CrossCheckFactsGen.shuffleKeys).reversed().map(\.self)
         for facts in samples {
             let block = CrossCheck.make(facts)

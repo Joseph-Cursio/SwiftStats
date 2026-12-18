@@ -67,7 +67,11 @@ extension CrossCheckFactsGen {
                 source: referenceIdentity(edge.source),
                 target: referenceIdentity(edge.target),
                 kinds: edge.kinds,
-                aliasOnly: edge.aliasOnly
+                targetClass: edge.targetClass,
+                aliasOnly: edge.aliasOnly,
+                references: edge.references,
+                file: edge.file,
+                line: edge.line
             )
         }
         read.syntaxCycles = facts.syntaxCycles.map { $0.map(referenceIdentity) }
@@ -76,7 +80,10 @@ extension CrossCheckFactsGen {
                 sourceModule: pair.fromModule,
                 targetModule: pair.toModule,
                 facts: pair.facts,
-                conditionalFacts: pair.conditionalFacts
+                conditionalFacts: pair.conditionalFacts,
+                exportedFacts: pair.exportedFacts,
+                conditions: pair.conditions,
+                files: pair.files
             )
         }
         read.syntaxValues = facts.moduleValues.mapValues { values in
@@ -101,7 +108,10 @@ extension CrossCheckFactsGen {
                 target: referenceKey(row.target),
                 source: row.source.map(referenceKey),
                 container: row.container,
-                mask: Int(row.mask.rawValue)
+                mask: Int(row.mask.rawValue),
+                file: row.file,
+                line: row.line,
+                column: row.column
             )
         }
         read.systemModules = facts.systemModules.map { .init(module: $0.module, systemModule: $0.systemModule) }
@@ -110,6 +120,7 @@ extension CrossCheckFactsGen {
                 sourceModule: edge.fromModule,
                 targetModule: edge.toModule,
                 isPackage: edge.kind == .package,
+                references: edge.references,
                 files: edge.files
             )
         }
@@ -119,6 +130,7 @@ extension CrossCheckFactsGen {
                 name: record.name,
                 file: record.file,
                 isExtension: record.isExtension,
+                isLocal: record.isLocal,
                 start: .init(line: record.range.start.line, column: record.range.start.column),
                 end: .init(line: record.range.end.line, column: record.range.end.column),
                 hasIfConfig: record.hasIfConfig
@@ -179,11 +191,13 @@ extension CrossCheckFactsGen {
     /// The strongly connected components of two or more `nodes` under
     /// `edges`, by a reachability closure: two nodes share one when each
     /// reaches the other. A member of one has an edge in and an edge out,
-    /// so only such nodes are closed over.
+    /// so only such nodes are closed over, in the order of `nodes`: a seed
+    /// draws the same components in every process, whatever `Set`'s order.
     static func components<Node: Hashable>(nodes: [Node], edges: [(Node, Node)]) -> [[Node]] {
         let sources = Set(edges.map(\.0))
         let targets = Set(edges.map(\.1))
-        let distinct = Array(Set(nodes).intersection(sources).intersection(targets))
+        var seen: Set<Node> = []
+        let distinct = nodes.filter { sources.contains($0) && targets.contains($0) && seen.insert($0).inserted }
         let place = Dictionary(uniqueKeysWithValues: distinct.enumerated().map { ($1, $0) })
         var reaches = Array(repeating: Array(repeating: false, count: distinct.count), count: distinct.count)
         for (source, target) in edges {
@@ -237,6 +251,16 @@ extension CrossCheckFactsGen {
         labels.formUnion(reviewLabels(of: drawn.facts))
         labels.formUnion(localLabels(of: drawn, items: items))
         labels.formUnion(attributeLabels(of: drawn.reference, items: items))
+        labels.formUnion(positionLabels(of: drawn.facts, items: items))
+        labels.formUnion(maskLabels(of: drawn.reference, items: items))
+        labels.formUnion(nameLabels(of: drawn.reference, items: items))
+        labels.formUnion(crowdingLabels(of: drawn, items: items))
+        labels.formUnion(cycleLabels(of: drawn, items: items))
+        labels.formUnion(ownerLabels(of: drawn, items: items))
+        labels.formUnion(valueLabels(of: drawn, items: items))
+        labels.formUnion(testLabels(of: drawn.reference, items: items))
+        labels.formUnion(excludedLabels(of: drawn.reference))
+        labels.formUnion(shapeLabels(of: drawn.reference, items: items))
         return labels
     }
 

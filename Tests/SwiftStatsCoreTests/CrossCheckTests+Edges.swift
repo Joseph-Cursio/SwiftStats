@@ -262,6 +262,33 @@ extension CrossCheckTests {
         ])
     }
 
+    @Test("rule 25: a plain type encloses a private one of any file, a private type only one of its own file")
+    func typealiasThroughEnclosingPrivate() {
+        let seed = CrossCheckSamples.nominal("Core", "Stub.Seed")
+        let emitter = CrossCheckSamples.nominal("Core", "Emitter")
+        let hidden = CrossCheckSamples.fileScoped("Core", "Emitter.Hidden", file: "Emitter.swift")
+        let box = CrossCheckSamples.fileScoped("Core", "Box", file: "Box.swift")
+        let inner = CrossCheckSamples.fileScoped("Core", "Box.Inner", file: "Box.swift")
+        let stray = CrossCheckSamples.fileScoped("Core", "Box.Stray", file: "Other.swift")
+        var facts = CrossCheckSamples.facts()
+        for identity in [seed, emitter, hidden, box, inner, stray] {
+            facts.addBoth(identity)
+        }
+        facts.syntaxEdges = [emitter, box].map { outer in
+            CrossCheckSamples.edge(outer, seed, kinds: ["typealias"], aliasOnly: false)
+        } + [hidden, inner, stray].map { CrossCheckSamples.edge($0, seed) }
+        facts.typeEdges = [emitter, box].map { outer in
+            CrossCheckSamples.row(outer, seed, mask: CrossCheckSamples.plainMention)
+        }
+
+        #expect(Self.listings(facts, in: .edges) == [
+            Self.edgeListing("syntax", .typealiasExpansion, inner, seed),
+            Self.edgeListing("syntax", .typealiasExpansion, hidden, seed),
+            Self.edgeListing("syntax", .unclassified, stray, seed)
+        ])
+        #expect(Self.matchesReference(facts))
+    }
+
     @Test("an index edge's rows merge under its key: the masks OR-ed, the rows counted, the first position kept")
     func mergedRows() throws {
         let alpha = CrossCheckSamples.nominal("Core", "Alpha")

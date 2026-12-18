@@ -100,8 +100,8 @@ extension CrossCheckTests {
         )
         facts.typeRecords = [
             CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: 1...20, ifConfig: false),
-            CrossCheckSamples.record("Core", "Middle", file: "Host.swift", lines: 3...10, ifConfig: false),
-            CrossCheckSamples.record("Core", "Leaf", file: "Host.swift", lines: 5...6, ifConfig: false)
+            CrossCheckSamples.record(of: middle, file: "Host.swift", lines: 3...10, ifConfig: false),
+            CrossCheckSamples.record(of: leaf, file: "Host.swift", lines: 5...6, ifConfig: false)
         ]
         var unplaced = facts
         unplaced.typeRecords.removeAll { $0.name == "Middle" }
@@ -118,7 +118,7 @@ extension CrossCheckTests {
         var facts = Self.ownedFacts(seed, file: "Host.swift", line: 3, owner: host)
         facts.typeRecords = [
             CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: 1...8, ifConfig: false),
-            CrossCheckSamples.record("Core", "Seed", file: "Host.swift", lines: 3...5, ifConfig: false)
+            CrossCheckSamples.record(of: seed, file: "Host.swift", lines: 3...5, ifConfig: false)
         ]
         var outside = facts
         outside.typeRecords[0] = CrossCheckSamples.record(
@@ -152,10 +152,11 @@ extension CrossCheckTests {
                 name: "Host",
                 file: "Host+Ext.swift",
                 isExtension: true,
+                isLocal: false,
                 range: span,
                 hasIfConfig: false
             ),
-            CrossCheckSamples.record("Core", "Lodged", file: "Host+Ext.swift", lines: 3...4, ifConfig: false)
+            CrossCheckSamples.record(of: lodged, file: "Host+Ext.swift", lines: 3...4, ifConfig: false)
         ]
 
         #expect(Self.listings(facts, in: .edges) == Self.ownedListings(.localTypePlacement, local: lodged, owner: host))
@@ -169,7 +170,7 @@ extension CrossCheckTests {
         facts.functionTypes["Core.helper()"] = Self.function(nil, typeFile: nil, parentKey: nil)
         facts.functionTypes["Core.helper() / inner()"] = Self.function(nil, typeFile: nil, parentKey: "Core.helper()")
         facts.typeRecords = [
-            CrossCheckSamples.record("Core", "Loose", file: "Free.swift", lines: 3...4, ifConfig: false)
+            CrossCheckSamples.record(of: loose, file: "Free.swift", lines: 3...4, ifConfig: false)
         ]
 
         #expect(Self.listings(facts, in: .edges) == Self.ownedListings(.unclassified, local: loose, owner: host))
@@ -231,9 +232,9 @@ extension CrossCheckTests {
         )
         facts.typeRecords = [
             CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: 1...20, ifConfig: false),
-            CrossCheckSamples.record("Core", "Middle", file: "Host.swift", lines: 3...10, ifConfig: false),
-            CrossCheckSamples.record("Core", "Leaf", file: "Host.swift", lines: 5...6, ifConfig: false),
-            CrossCheckSamples.record("Core", "Leaf", file: "Host.swift", lines: 15...16, ifConfig: false)
+            CrossCheckSamples.record(of: middle, file: "Host.swift", lines: 3...10, ifConfig: false),
+            CrossCheckSamples.record(of: leaf, file: "Host.swift", lines: 5...6, ifConfig: false),
+            CrossCheckSamples.record(of: leaf, file: "Host.swift", lines: 15...16, ifConfig: false)
         ]
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
 

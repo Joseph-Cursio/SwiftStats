@@ -18,12 +18,14 @@
 //  Readings where §6 leaves room, shared with the independent checker
 //  (`Scripts/coupling-check.py crosscheck`, step 7 readings 71–86): rule 3
 //  is a catch-all for a nominal key with no `typeIndex` row once rules 1
-//  and 2 pass; rule 1's primary record is the non-extension type record at
-//  the syntax type's file and line whose last name component is its
-//  path's, the leftmost; rule 12's nesting families are (target, file,
-//  outermost name), with a local type's enclosing function record's too,
-//  and two meet when target and name agree and their files do or one is
-//  empty (design §6.3, erratum E8);
+//  and 2 pass; rule 1's primary record, which rule 13's owner reads too,
+//  is the non-extension type record at the syntax type's file and line,
+//  local exactly when the type is, named as its path, or, when none is,
+//  whose last name component is its path's, the leftmost (erratum E11);
+//  rule 12's nesting families are
+//  (target, file, outermost name), with a local type's enclosing function
+//  record's too, and two meet when target and name agree and their files
+//  do or one is empty (design §6.3, erratum E8);
 //  test targets' syntax cycles are out of scope, as their edges are.
 //
 
@@ -213,22 +215,26 @@ struct CrossCheck {
         return found
     }
 
-    /// The primary type record of `holder`: the leftmost record at its file
-    /// and line that isn't an extension and whose name's last component is
-    /// its key's path's.
+    /// The primary type record of `holder`: of the records at its file and
+    /// line that aren't extensions and are local exactly when it is (design
+    /// §3.4), the leftmost whose name is its key's path; when there is
+    /// none, the leftmost whose name's last component is the path's (a type
+    /// nested in an extension, whose record is named by the extension as
+    /// spelled).
     static func primaryRecord(
         of holder: CrossCheckFacts.SyntaxType,
         key: CrossCheckKey,
         starts: [RecordPlace: [CrossCheckFacts.TypeRecord]]
     ) -> CrossCheckFacts.TypeRecord? {
         let place = RecordPlace(module: key.module, file: holder.file, line: holder.line)
-        return (starts[place] ?? [])
+        let candidates = (starts[place] ?? [])
             .filter { record in
-                record.isExtension == false
+                record.isExtension == false && record.isLocal != holder.identity.localTo.isEmpty
                     && record.name.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init)
                         == key.innermost
             }
-            .min { $0.range.start.column < $1.range.start.column }
+            .sorted { $0.range.start.column < $1.range.start.column }
+        return candidates.first { $0.name == key.typePath } ?? candidates.first
     }
 
     /// Whether `module` is a test target.

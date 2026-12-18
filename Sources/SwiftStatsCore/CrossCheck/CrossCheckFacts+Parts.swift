@@ -6,7 +6,7 @@
 //  name and whether it is a test or plugin target; a syntax type's identity
 //  and where it is; a syntax edge's endpoints and the facts the rules read;
 //  a `typeEdge` row by M7's three-part keys, its mask parsed; a type
-//  record's place and `#if`; and a function record's enclosing type.
+//  record's place, `isLocal` and `#if`; and a function record's enclosing type.
 //
 
 extension CrossCheckFacts {
@@ -75,7 +75,7 @@ extension CrossCheckFacts {
         let column: Int?
     }
 
-    /// A type record, as the cross-check's rule 1 reads it.
+    /// A type record, as the cross-check's rules 1 and 13 read it.
     struct TypeRecord: Hashable, Sendable {
         /// Its target.
         let module: String
@@ -85,6 +85,8 @@ extension CrossCheckFacts {
         let file: String
         /// Whether it is an extension.
         let isExtension: Bool
+        /// Whether it is declared in a function, accessor or closure body.
+        let isLocal: Bool
         /// Its range.
         let range: SourceSpan
         /// Whether it sits under an `#if`.

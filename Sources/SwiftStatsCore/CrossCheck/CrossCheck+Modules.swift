@@ -110,7 +110,8 @@ extension CrossCheck {
             var classed: [String: (kind: CrossCheckKind, feeding: [PairItem])] = [:]
             for (place, name) in Self.values.enumerated() {
                 let isRatio = name == Self.ratioValue
-                let equal = isRatio ? mine[place] == theirs[place] : mine[place] != nil && mine[place] == theirs[place]
+                let same = mine[place]?.bitPattern == theirs[place]?.bitPattern
+                let equal = same && (isRatio || mine[place] != nil)
                 if equal {
                     agreements[.moduleValues, default: 0] += 1
                     continue

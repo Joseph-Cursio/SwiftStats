@@ -52,8 +52,10 @@ extension CrossCheckFactsGen {
     /// which no record has.
     static let seedContext = "Core::<context> Core::Outer::var value: Int = <initializer>"
     /// `Spark`'s key, the initial value of a static stored property of an
-    /// extension of `Beta`, which no record has. Unlike an instance
-    /// property's (`seedContext`), it has no `<context>` token.
+    /// extension of `Beta`, which no record has. It has no `<context>` token,
+    /// as when the value's closure branches: SwiftCodeMetrics then scores the
+    /// value, static or not, as a function of its own. Otherwise the key has
+    /// the token (`seedContext`). No rule reads it.
     static let sparkContext = "Core::Beta::static let value: Int = <initializer>"
 
     /// Each local type's function record's enclosing type, and the records
@@ -104,6 +106,7 @@ extension CrossCheckFactsGen {
         name: "Beta",
         file: "Beta+Ext.swift",
         isExtension: true,
+        isLocal: false,
         range: SourceSpan(
             start: SourcePosition(line: sparkExtensionLines.lowerBound, column: 1),
             end: SourcePosition(line: sparkExtensionLines.upperBound, column: CrossCheckSamples.recordEndColumn)
@@ -152,7 +155,7 @@ extension CrossCheckFactsGen {
     /// Each local pair's draw, in `localPairs`' order.
     static let localPairDraws = zip(
         Gen.bool(localPairRate),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Pick.element(of: MaskClass.allCases),
         Gen.bool(localOwnerTargetRate),
         Gen.bool(localForeignRate)
@@ -174,7 +177,8 @@ extension CrossCheckFactsGen {
         source: cyclePair.ext,
         target: echoPlace,
         kind: "stored_property",
-        aliasOnly: false
+        aliasOnly: false,
+        detail: .plain
     )
 
     /// The attribute cycle's index rows: `Delta` naming `Echo` plainly,
@@ -195,7 +199,9 @@ extension CrossCheckFactsGen {
             ownerTarget: true,
             foreignTarget: false,
             nested: false,
-            alsoImplicit: false
+            alsoImplicit: false,
+            mix: .plain,
+            places: .plain
         )
     }
 
@@ -216,7 +222,7 @@ extension CrossCheckFactsGen {
     /// The local pair `pair`'s syntax edge: its local type naming the
     /// pool's type `target` as a stored property.
     static func localEdge(_ pair: (local: Int, owner: Int), into target: Int) -> EdgeDraw {
-        EdgeDraw(source: pair.local, target: target, kind: "stored_property", aliasOnly: false)
+        EdgeDraw(source: pair.local, target: target, kind: "stored_property", aliasOnly: false, detail: .plain)
     }
 
     /// The local pair `pair`'s index row: its owner naming the drawn type
@@ -231,16 +237,25 @@ extension CrossCheckFactsGen {
             ownerTarget: draw.ownerTarget,
             foreignTarget: draw.foreignTarget,
             nested: false,
-            alsoImplicit: false
+            alsoImplicit: false,
+            mix: .plain,
+            places: .plain
         )
     }
 
-    /// The enclosing alias's two edges into the pool's type `target`:
-    /// `Outer` through a `typealias`, `Outer.Inner` as a stored property.
-    static func aliasPair(into target: Int) -> [EdgeDraw] {
+    /// An enclosing alias's two edges into the pool's type `target`, from
+    /// the places `sources`: the outer one's through a `typealias`, the
+    /// inner one's as a stored property.
+    static func aliasPair(_ sources: (outer: Int, inner: Int), into target: Int) -> [EdgeDraw] {
         [
-            EdgeDraw(source: aliasSources.outer, target: target, kind: "typealias", aliasOnly: false),
-            EdgeDraw(source: aliasSources.inner, target: target, kind: "stored_property", aliasOnly: false)
+            EdgeDraw(source: sources.outer, target: target, kind: "typealias", aliasOnly: false, detail: .plain),
+            EdgeDraw(
+                source: sources.inner,
+                target: target,
+                kind: "stored_property",
+                aliasOnly: false,
+                detail: .plain
+            )
         ]
     }
 }

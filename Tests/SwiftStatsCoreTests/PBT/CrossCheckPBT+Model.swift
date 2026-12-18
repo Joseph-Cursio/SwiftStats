@@ -5,7 +5,10 @@
 //  The checks `CrossCheckPBT`'s properties and examples share: the set
 //  model of design §6.2, written from its words over the reference's
 //  facts, not from the product's merges; the comparison with the
-//  reference; and the shuffle's.
+//  reference; and the shuffle's. A module value's index side is counted
+//  here from the module edges, by the definitions §6.2.2 lists. The models
+//  of the items' fields and of the summaries count it too, each in its own
+//  code: all three read the same sentences.
 //
 
 @testable import SwiftStatsCore
@@ -31,8 +34,9 @@ extension CrossCheckPBT {
         return Array(ordered.joined())
     }
 
-    /// The items §6.2 defines on `facts`, but module values: each family's
-    /// one-sided members, and each test target with syntax edges.
+    /// The items §6.2 defines on `facts`: each family's one-sided members,
+    /// each module value whose sides differ, with both, and each test target
+    /// with syntax edges.
     static func modelLines(_ facts: CrossCheckReference.Facts) -> [String] {
         typealias Key = CrossCheckReference.Key
         let compared = facts.syntaxPairs.filter { pair in
@@ -74,27 +78,69 @@ extension CrossCheckPBT {
             lines += syntax.subtracting(index).map { line("referrers", "syntax", target.parts + $0) }
         }
 
+        lines += valueLines(facts)
         lines += cycleLines(facts, types: types)
         lines += testModules.map { line("testModules", "syntax", [$0]) }
         return lines.sorted()
     }
 
-    /// The cycles §6.2.3 lists on `facts`: each production cycle whose
+    /// A module value's two sides as an item's line spells them: the
+    /// shortest text that reads back as the same number, so two numbers have
+    /// one text only when their bits are equal.
+    static func sides(_ syntax: Double?, _ index: Double?) -> [String] {
+        [("syntax", syntax), ("index", index)].map { side, number in
+            "\(side) " + (number.map { "\($0)" } ?? "none")
+        }
+    }
+
+    /// The module values §6.2.2 lists on `facts`: each target's whose two
+    /// sides' bits differ, nil apart from every number. On the index side
+    /// `ceAll` is the distinct modules its edges reach; `cePackage` those of
+    /// its `package` edges; `caDirect` and `caTests` the production and the
+    /// test modules with a `package` edge into it; and `instability`
+    /// `cePackage / (caDirect + cePackage)`, nil when both are 0. Every
+    /// target has stored values (§2.5), so one without them gives no line.
+    static func valueLines(_ facts: CrossCheckReference.Facts) -> [String] {
+        let tests = facts.targets.filter(\.isTest).map(\.name)
+        let package = facts.moduleEdges.filter(\.isPackage)
+        return facts.targets.flatMap { target -> [String] in
+            guard let stored = facts.syntaxValues[target.name] else {
+                return []
+            }
+            let reached = Set(facts.moduleEdges.filter { $0.sourceModule == target.name }.map(\.targetModule))
+            let reachedPackage = Set(package.filter { $0.sourceModule == target.name }.map(\.targetModule))
+            let importers = Set(package.filter { $0.targetModule == target.name }.map(\.sourceModule))
+            let production = importers.subtracting(tests)
+            let both = Double(production.count + reachedPackage.count)
+            let values: [(name: String, sides: (syntax: Double?, index: Double?))] = [
+                ("ceAll", (Double(stored.ceAll), Double(reached.count))),
+                ("cePackage", (Double(stored.cePackage), Double(reachedPackage.count))),
+                ("caDirect", (Double(stored.caDirect), Double(production.count))),
+                ("caTests", (Double(stored.caTests), Double(importers.intersection(tests).count))),
+                ("instability", (stored.instability, both == 0 ? nil : Double(reachedPackage.count) / both))
+            ]
+            return values.filter { $0.sides.syntax?.bitPattern != $0.sides.index?.bitPattern }.map { value in
+                line("moduleValues", "-", [target.name, value.name] + sides(value.sides.syntax, value.sides.index))
+            }
+        }
+    }
+
+    /// The cycles §6.2.5 lists on `facts`: each production cycle whose
     /// member keys aren't the other side's, `types` the syntax types by
     /// identity.
     static func cycleLines(
         _ facts: CrossCheckReference.Facts,
         types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
     ) -> [String] {
-        let syntaxCycles = facts.syntaxCycles
+        let syntaxCycles = Set(facts.syntaxCycles
             .filter { members in
                 let held = members.compactMap { types[$0] }
                 return held.count == members.count && held.contains(where: \.isTest) == false
             }
-            .map { Set($0.map(\.key)) }
-        let indexCycles = Dictionary(grouping: facts.indexTypes.filter { $0.cycle != nil }) { $0.cycle ?? 0 }
+            .map { Set($0.map(\.key)) })
+        let indexCycles = Set(Dictionary(grouping: facts.indexTypes.filter { $0.cycle != nil }) { $0.cycle ?? 0 }
             .values
-            .map { Set($0.map(\.key)) }
+            .map { Set($0.map(\.key)) })
         var lines = indexCycles.filter { syntaxCycles.contains($0) == false }.map { cycle in
             line("cycles", "index", cycleKey(cycle))
         }
@@ -104,12 +150,16 @@ extension CrossCheckPBT {
         return lines
     }
 
-    /// The lines of `block`'s items, but module values.
+    /// The lines of `block`'s items, a module value's with its two sides.
     static func productLines(_ block: CrossCheckReport) -> [String] {
-        CrossCheckListing.listings(block)
-            .filter { $0.family != "moduleValues" }
-            .map { line($0.family, $0.side ?? "-", $0.key) }
-            .sorted()
+        block.items.map { item in
+            let listing = CrossCheckListing(item)
+            guard case .moduleValue(let value) = item.detail else {
+                return line(listing.family, listing.side ?? "-", listing.key)
+            }
+            return line(listing.family, listing.side ?? "-", listing.key + sides(value.syntax, value.index))
+        }
+        .sorted()
     }
 
     /// Records an issue naming the first `limit` lines `expected` holds and
@@ -129,8 +179,8 @@ extension CrossCheckPBT {
         return false
     }
 
-    /// Whether `block`'s items, but module values, are the model's on
-    /// `facts`; records an issue when they aren't.
+    /// Whether `block`'s items are the model's on `facts`; records an issue
+    /// when they aren't.
     static func checkModel(_ facts: CrossCheckReference.Facts, _ block: CrossCheckReport) -> Bool {
         compare(productLines(block), modelLines(facts), what: "items against the set model")
     }

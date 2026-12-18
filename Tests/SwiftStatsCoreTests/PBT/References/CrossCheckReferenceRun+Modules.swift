@@ -126,7 +126,7 @@ extension CrossCheckReferenceRun {
                 kinds[count.name] = kind
                 found.append(item(.moduleValues, nil, kind, [target.name, count.name]))
             }
-            if stored?.instability != index.instability {
+            if stored?.instability?.bitPattern != index.instability?.bitPattern {
                 let parts = ["cePackage", "caDirect"].compactMap { kinds[$0] }
                 let kind = parts.isEmpty || parts.contains(.unclassified) ? Kind.unclassified : Kind.first(of: parts)
                 found.append(item(.moduleValues, nil, kind, [target.name, "instability"]))

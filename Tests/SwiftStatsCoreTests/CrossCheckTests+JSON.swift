@@ -16,9 +16,9 @@ import Testing
 /// order; the fan-out kinds named in `notProducedInM7b`; the items in
 /// family, kind, side and key order, each with its (family, side)'s
 /// fields, a missing value written as null (a syntax edge's position, an
-/// index edge's or referrer's, a module value's side) and only an
-/// endpoint's `localTo` and `sharedBy` and a referrer's other end left
-/// out; and the block reading back equal.
+/// index edge's or referrer's, a module value's side, an index-only
+/// pair's references) and only an endpoint's `localTo` and `sharedBy` and
+/// a referrer's other end left out; and the block reading back equal.
 extension CrossCheckTests {
     /// Each (family, side)'s item fields on the fixture, where every value
     /// is present.
@@ -35,6 +35,15 @@ extension CrossCheckTests {
         "cycles index": ["members", "overlapping"],
         "testModules syntax": ["module", "syntaxEdges"]
     ]
+
+    /// Facts with one pair, the index's, to another package's module.
+    static func uncountedFacts() -> CrossCheckFacts {
+        var facts = CrossCheckSamples.facts()
+        facts.moduleEdges = [
+            IndexModuleEdge(fromModule: "Ext", toModule: "Kit", kind: .dependency, references: nil, files: 1)
+        ]
+        return facts
+    }
 
     /// The JSON object `value` encodes to.
     static func object(_ value: some Encodable) throws -> [String: Any] {
@@ -169,13 +178,23 @@ extension CrossCheckTests {
         #expect(value["syntax"] is NSNull && value["index"] as? Double == 1)
     }
 
+    @Test("an index-only pair to another package's module, whose references M7 doesn't count, writes them as null")
+    func uncountedReferences() throws {
+        let items = try #require(try Self.object(CrossCheck.make(Self.uncountedFacts()))["items"] as? [[String: Any]])
+        let pair = try #require(items.first { $0["family"] as? String == "modulePairs" })
+
+        #expect(Set(pair.keys) == Self.itemFields["modulePairs index"]?.union(["family", "kind", "side"]))
+        #expect(pair["references"] is NSNull && pair["files"] as? Int == 1)
+    }
+
     @Test("the block reads back equal from its JSON, compared or not")
     func roundTrip() async throws {
         let blocks = [
             try await Self.fixtureBlock(),
             CrossCheckReport.notCompared(.indexAbsent),
             CrossCheck.make(Self.nestedCycleFacts([.edge, .sameTarget, .ownerTarget, .implicit])),
-            CrossCheck.make(Self.importFacts(ceAll: 3))
+            CrossCheck.make(Self.importFacts(ceAll: 3)),
+            CrossCheck.make(Self.uncountedFacts())
         ]
         for block in blocks {
             let data = try ScanReportEncoder.encode(block)

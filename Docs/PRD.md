@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.26 (2026-12-16). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.27 (2026-12-16). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1111,6 +1111,12 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.27 (2026-12-16, two types starting on one line, a null written, and cycles merged)
+
+- **§7.6:** when two types of one last name start on one line (`enum One { struct Pair {} }; enum Two { struct Pair { … } }`), the cross-check read the first one's type record for both. A local type in the second then had no owner, and its items were `unclassified` where they are `localTypePlacement`. The record named as the type's path now wins, and the last name component decides only when no record has that name; a local type reads only local types' records, and any other type none of them, so two types of one path are told apart too (design erratum E11). The block is computed at scan time, so a stored snapshot shows the new kinds after a rescan. No index rule, schema or table row changes.
+- **§7.6:** the cross-check's item for a module pair that only the index has writes `references` as null when the pair goes to another package's module, whose references M7 doesn't count. The key was left out, against §6.5's "A missing value is stored as null" and the block's own rule that every key is written. Reading an older snapshot gives the same item.
+- **§7.6:** two cycles of one side whose members share every identity, such as two functions each with a local `Pine` and a local `Quill` that name each other, are one cycle in the cross-check, as edges under one identity already were. Each was an item of its own, equal to the other in every field, and was counted twice; so was each entry in the `overlapping` of a cycle on the other side. A stored snapshot shows one after a rescan.
 
 ### v0.2.26 (2026-12-16, `attributeName`)
 
