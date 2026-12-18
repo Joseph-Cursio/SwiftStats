@@ -153,7 +153,7 @@ extension CrossCheckFactsGen {
     /// Each local pair's draw, in `localPairs`' order.
     static let localPairDraws = zip(
         Gen.bool(localPairRate),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Pick.element(of: MaskClass.allCases),
         Gen.bool(localOwnerTargetRate),
         Gen.bool(localForeignRate)

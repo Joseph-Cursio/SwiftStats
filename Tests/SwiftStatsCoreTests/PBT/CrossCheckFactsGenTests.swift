@@ -19,10 +19,13 @@ import Testing
 /// rows' masks, a row in two targets), the types' names (an alias of a
 /// group, or of another target's namesake, that explains nothing, one
 /// outermost name in two targets, two keys NFC and code points order
-/// differently), and the type records that start on one line (each of five
-/// that the lookup of a primary record could take for another) an exact
-/// number of times; every draw's shuffle holds the same members; and the
-/// draws' cycles are the SCCs their edges give. The counts hold under this engine's generator
+/// differently), the type records that start on one line (each of five
+/// that the lookup of a primary record could take for another), and the
+/// cycles drawn whole (two tied on their first member, with one size or
+/// two, one matched or merged under that key, a stale one, and one with a
+/// one-sided member) an exact number of times; every draw's shuffle holds
+/// the same members; and the draws' cycles are the SCCs their edges give,
+/// but for the stale one. The counts hold under this engine's generator
 /// code and the reference as it stands; a change to either, or to a pool
 /// or rate in `CrossCheckFactsGen`, redraws them.
 @Suite("Cross-check facts generator")
@@ -37,98 +40,131 @@ struct CrossCheckFactsGenTests {
 
     /// The census: how many of the thousand draws reach each label.
     static let census: [String: Int] = [
-        "`typeMention` OR-ed with `memberCase`": 62,
-        "a attributeExtensionHead row": 241,
+        "`typeMention` OR-ed with `memberCase`": 52,
+        "a attributeExtensionHead row": 219,
         "a attributeMember row": 258,
-        "a attributeName item": 290,
-        "a attributeName row": 290,
-        "a attributePlain row": 229,
-        "a attributeQualifier row": 256,
-        "a attributeSignature row": 245,
-        "a bare row": 242,
-        "a buildConfiguration item": 368,
-        "a conditional pair": 525,
-        "a crossModule item": 558,
-        "a crossModuleCycle item": 27,
-        "a cycles item": 222,
+        "a attributeName item": 295,
+        "a attributeName row": 283,
+        "a attributePlain row": 232,
+        "a attributeQualifier row": 244,
+        "a attributeSignature row": 251,
+        "a bare row": 248,
+        "a buildConfiguration item": 492,
+        "a conditional pair": 523,
+        "a crossModule item": 576,
+        "a crossModuleCycle item": 47,
+        "a cycle matched across an overlap group": 124,
+        "a cycles item": 536,
         "a edges item": 999,
-        "a extensionHead row": 246,
-        "a extensionPlacement item": 261,
-        "a file-scoped owner's local placement": 104,
-        "a file-scoped type": 991,
-        "a free function's local pair": 51,
-        "a identityShared item": 810,
-        "a implicitMember row": 232,
-        "a implicitMemberCase item": 43,
-        "a implicitOnly item": 58,
-        "a implicitOnly row": 221,
-        "a inferredReceiver item": 114,
-        "a key decided at a non-ASCII part where NFC and code-point order disagree": 236,
-        "a local method's local placement": 98,
-        "a local placement under extensionPlacement": 86,
-        "a local twin": 493,
-        "a local type's record left of its namesake's": 43,
-        "a localTypePlacement item": 577,
-        "a member row": 247,
-        "a memberCase row": 227,
-        "a merged syntax edge with mixed `aliasOnly`": 216,
-        "a merged syntax edge with two positions": 143,
-        "a mixedSites row": 232,
-        "a modulePairs item": 954,
-        "a moduleValues item": 973,
-        "a nested function's local placement": 105,
-        "a nested type in a group under its alias": 31,
-        "a nestingFamily item": 320,
-        "a noIndexValue item": 449,
-        "a noSyntaxValue item": 531,
-        "a ownerlessReferrer item": 71,
-        "a plain row": 617,
-        "a pluginTarget item": 740,
-        "a qualifier OR-ed with a signature site": 56,
-        "a qualifier row": 243,
-        "a qualifierMember row": 240,
-        "a qualifierReference item": 103,
-        "a record not named as its type's path right of another type's": 38,
-        "a record of a type's last name left of the type's": 46,
-        "a reexport item": 421,
-        "a referrer's rows of one line merged": 167,
-        "a referrer's rows of two files merged": 266,
-        "a referrer's unplaced row merged with a placed one": 137,
+        "a extensionHead row": 254,
+        "a extensionPlacement item": 296,
+        "a file-scoped owner's local placement": 114,
+        "a file-scoped type": 989,
+        "a free function's local pair": 57,
+        "a identityShared item": 888,
+        "a implicitMember row": 233,
+        "a implicitMemberCase item": 63,
+        "a implicitOnly item": 63,
+        "a implicitOnly row": 246,
+        "a inferredReceiver item": 91,
+        "a key decided at a non-ASCII part where NFC and code-point order disagree": 221,
+        "a local method's local placement": 95,
+        "a local placement under extensionPlacement": 92,
+        "a local twin": 484,
+        "a local type's record left of its namesake's": 34,
+        "a localTypePlacement item": 544,
+        "a member row": 311,
+        "a memberCase row": 241,
+        "a merged syntax edge with mixed `aliasOnly`": 247,
+        "a merged syntax edge with two positions": 160,
+        "a mixedSites row": 255,
+        "a modulePairs item": 965,
+        "a moduleValues item": 981,
+        "a nested function's local placement": 100,
+        "a nested type in a group under its alias": 35,
+        "a nestingFamily item": 317,
+        "a noIndexValue item": 462,
+        "a noSyntaxValue item": 562,
+        "a one-sided member whose components differ": 44,
+        "a ownerlessReferrer item": 90,
+        "a plain row": 734,
+        "a pluginTarget item": 753,
+        "a qualifier OR-ed with a signature site": 66,
+        "a qualifier row": 245,
+        "a qualifierMember row": 255,
+        "a qualifierReference item": 111,
+        "a record not named as its type's path right of another type's": 31,
+        "a record of a type's last name left of the type's": 41,
+        "a reexport item": 403,
+        "a referrer's rows of one line merged": 162,
+        "a referrer's rows of two files merged": 271,
+        "a referrer's unplaced row merged with a placed one": 139,
         "a referrers item": 999,
-        "a row in both targets": 326,
-        "a shared key": 954,
-        "a signature row": 244,
-        "a signatureExpression item": 157,
-        "a system module": 946,
-        "a systemModule item": 332,
-        "a testModules item": 118,
-        "a testScope item": 118,
-        "a toolchain import": 268,
-        "a typealiasExpansion item": 425,
-        "a unclassified item": 982,
-        "an attribute's name alone": 142,
-        "an attribute's name beside a member": 72,
-        "an attribute's name beside a plain mention": 74,
-        "an attribute's name beside a qualifier": 60,
-        "an attribute's name beside a signature": 71,
-        "an attribute's name beside an extension's head": 60,
-        "an attribute's name beside an implicit reference": 112,
-        "an attributeName cycle": 41,
-        "an attributeName edge": 290,
-        "an attributeName referrer": 243,
-        "an enclosing alias": 99,
-        "an enclosing alias across modules": 30,
-        "an extension's initial value's local placement": 111,
-        "an extension's record left of its type's": 33,
-        "an implicit edge with a plain mention": 211,
-        "an initial value's local placement": 96,
-        "an unplaced row merged with a placed one": 171,
-        "one outermost name in two modules": 49,
-        "rows of one line merged": 198,
-        "rows of two files merged": 315,
-        "rows of two masks merged": 221,
-        "two local types of one path on one line": 61
+        "a row in both targets": 317,
+        "a shared key": 971,
+        "a shared-key cycle whose components differ": 227,
+        "a signature row": 258,
+        "a signatureExpression item": 186,
+        "a stale syntax cycle": 100,
+        "a system module": 952,
+        "a systemModule item": 353,
+        "a testModules item": 106,
+        "a testScope item": 106,
+        "a toolchain import": 281,
+        "a typealiasExpansion item": 453,
+        "a unclassified item": 993,
+        "an attribute's name alone": 154,
+        "an attribute's name beside a member": 78,
+        "an attribute's name beside a plain mention": 85,
+        "an attribute's name beside a qualifier": 69,
+        "an attribute's name beside a signature": 64,
+        "an attribute's name beside an extension's head": 55,
+        "an attribute's name beside an implicit reference": 116,
+        "an attributeName cycle": 48,
+        "an attributeName edge": 295,
+        "an attributeName referrer": 250,
+        "an enclosing alias": 127,
+        "an enclosing alias across modules": 37,
+        "an extension's initial value's local placement": 107,
+        "an extension's record left of its type's": 50,
+        "an implicit edge with a plain mention": 198,
+        "an index cycle over two syntax cycles": 103,
+        "an initial value's local placement": 98,
+        "an unplaced row merged with a placed one": 172,
+        "one outermost name in two modules": 61,
+        "rows of one line merged": 203,
+        "rows of two files merged": 337,
+        "rows of two masks merged": 257,
+        "two local types of one path on one line": 45,
+        "two same-side cycles of two sizes tied on the first member": 146,
+        "two same-side cycles tied on the first member and size": 129
     ]
+
+    /// Expects `drawn`'s syntax cycles to be its syntax edges' SCCs, and the
+    /// stale cycle, which they never close, exactly when its shape is drawn;
+    /// and its index cycles, by key, the `edge` rows' SCCs.
+    static func checkCycles(of drawn: CrossCheckFactsGen.Drawn) {
+        let facts = drawn.facts
+        let stale = [CrossCheckFactsGen.yakPlace, CrossCheckFactsGen.zooPlace].map { CrossCheckFactsGen.pool[$0] }
+        let isStale = drawn.added.form == .stale || drawn.added.form == .oneSided
+        let closed = ReachabilityModel.components(
+            nodes: facts.syntaxTypes.map(\.identity),
+            edges: facts.syntaxEdges.map { ($0.source, $0.target) }
+        )
+        let expected = closed + (isStale ? [Set(stale)] : [])
+        let rows = facts.typeEdges.filter { $0.mask.contains(.edge) }
+        let keyed = ReachabilityModel.components(
+            nodes: facts.indexTypes.map(CrossCheckKey.init),
+            edges: rows.compactMap { row in row.source.map { ($0, row.target) } }
+        )
+        let numbered = Dictionary(grouping: facts.indexTypes.filter { $0.cycle != nil }, by: \.cycle)
+
+        #expect(closed.contains(Set(stale)) == false)
+        #expect(facts.syntaxCycles.count == expected.count)
+        #expect(Set(facts.syntaxCycles.map(Set.init)) == Set(expected))
+        #expect(numbered.count == keyed.count)
+        #expect(Set(numbered.values.map { Set($0.map(CrossCheckKey.init)) }) == Set(keyed))
+    }
 
     @Test("""
         a thousand draws reach each family, kind, row class, shared key, conditional pair and system module \
@@ -147,7 +183,7 @@ struct CrossCheckFactsGenTests {
         #expect(counts == Self.census)
     }
 
-    @Test("each draw's shuffle holds the same members, and its cycles are its edges' SCCs")
+    @Test("each draw's shuffle holds the same members, and its cycles are its edges' SCCs but for a stale one")
     func shufflesKeepMembers() throws {
         var random = Self.seeded
         for _ in 0..<Self.draws {
@@ -165,6 +201,7 @@ struct CrossCheckFactsGenTests {
             #expect(facts.syntaxCycles.allSatisfy { $0.count >= 2 })
             let cycled = Set(facts.indexTypes.compactMap(\.cycle))
             #expect(cycled == Set(1...max(cycled.count, 1)).intersection(cycled))
+            Self.checkCycles(of: drawn)
         }
     }
 }

@@ -83,9 +83,9 @@ extension CrossCheckFactsGen {
     /// The two pairs' drawn edges.
     static let nameEdges = zip(
         Gen.bool(groupAliasRate),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Gen.bool(foreignAliasRate),
-        Gen<Int>.value(in: pool.indices)
+        Gen<Int>.value(in: drawnTypes.indices)
     )
     .map { grouped, groupTarget, foreign, foreignTarget in
         (grouped ? aliasPair(groupAliasSources, into: groupTarget) : [])

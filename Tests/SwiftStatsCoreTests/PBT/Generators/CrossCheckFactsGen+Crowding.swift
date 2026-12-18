@@ -113,7 +113,7 @@ extension CrossCheckFactsGen {
     }
 
     /// The local type in `Fable`'s static stored property's initial value,
-    /// at the pool's end.
+    /// the last type drawn into edges.
     static let crowdedTypes = [CrossCheckSamples.local("Core", "Mote", in: moteContext)]
     /// `Mote`'s key context, which no record has.
     static let moteContext = "Core::Fable::static let value: Int = <initializer>"
@@ -143,9 +143,9 @@ extension CrossCheckFactsGen {
     /// What stands on the two lines.
     static let crowding = zip(
         Pick.element(of: neighbours),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Gen.bool(apartRate),
-        Gen<Int>.value(in: pool.indices)
+        Gen<Int>.value(in: drawnTypes.indices)
     )
     .map { neighbour, target, apart, apartTarget in
         Crowding(neighbour: neighbour, target: target, apart: apart, apartTarget: apartTarget)

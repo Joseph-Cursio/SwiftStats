@@ -52,6 +52,8 @@ extension CrossCheckFactsGen {
         let rowClasses: Set<MaskClass>
         /// What stands on the crowded lines.
         let crowding: Crowding
+        /// The cycles added whole.
+        let added: CycleShape
 
         /// The facts' types, edges, rows, pairs and module edges, one per
         /// line, in ASCII (`PBTTrace.ascii`).
@@ -72,7 +74,8 @@ extension CrossCheckFactsGen {
                 + facts.moduleEdges.map { "module \($0.fromModule) -> \($0.toModule) files \($0.files)" }
                 + facts.systemModules.map { "system \($0.module) \($0.systemModule)" }
                 + facts.typeRecords.filter(\.hasIfConfig).map { "under #if \($0.file)" }
-            return PBTTrace.ascii((types + edges + rows + pairs + [crowding.description]).joined(separator: "\n"))
+            let shapes = [crowding.description, added.description]
+            return PBTTrace.ascii((types + edges + rows + pairs + shapes).joined(separator: "\n"))
         }
 
         /// The draw built from its parts.
@@ -85,9 +88,11 @@ extension CrossCheckFactsGen {
             systems: [Bool],
             deltas: [Int],
             crowding: Crowding,
+            added: CycleShape,
             keys: [Int]
         ) {
             self.crowding = crowding
+            self.added = added
             var built = CrossCheckFacts()
             built.indexRun = CrossCheckSamples.ranIndex
             built.targets = CrossCheckFactsGen.targets
@@ -97,6 +102,7 @@ extension CrossCheckFactsGen {
             Self.addEdges(edges, to: &built)
             rowClasses = Self.addRows(rows, usrs: held, to: &built)
             Self.addCycles(to: &built)
+            CrossCheckFactsGen.place(added, in: &built)
             Self.addModules(pairs: pairs, moduleEdges: moduleEdges, systems: systems, deltas: deltas, to: &built)
             facts = built
             reference = CrossCheckFactsGen.reference(built)
@@ -124,11 +130,7 @@ extension CrossCheckFactsGen {
                 guard draw.onSyntax else {
                     continue
                 }
-                let nested = Self.nestedRecords[identity.typePath].map { (file: "Outer.swift", lines: $0) }
-                let placed = nested ?? CrossCheckFactsGen.localRecords[identity.typePath]
-                    ?? CrossCheckFactsGen.namedRecords[place] ?? CrossCheckFactsGen.crowdedRecords[place]
-                let file = placed?.file ?? identity.typePath + ".swift"
-                let lines = placed?.lines ?? Self.typeRecord
+                let (file, lines) = CrossCheckFactsGen.record(ofPlace: place)
                 facts.syntaxTypes.append(CrossCheckFacts.SyntaxType(
                     identity: identity,
                     isTest: identity.module == "CoreTests",
@@ -317,5 +319,14 @@ extension CrossCheckFactsGen {
                 )
             }
         }
+    }
+
+    /// Where the record of the pool's type `place` is: in the file named
+    /// after its path, when no list says otherwise.
+    static func record(ofPlace place: Int) -> (file: String, lines: ClosedRange<Int>) {
+        let path = pool[place].typePath
+        let nested = Drawn.nestedRecords[path].map { (file: "Outer.swift", lines: $0) }
+        return nested ?? localRecords[path] ?? namedRecords[place] ?? crowdedRecords[place] ?? cycleRecords[place]
+            ?? (file: path + ".swift", lines: Drawn.typeRecord)
     }
 }

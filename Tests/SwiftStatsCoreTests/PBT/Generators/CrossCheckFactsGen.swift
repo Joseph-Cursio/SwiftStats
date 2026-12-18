@@ -31,7 +31,9 @@
 //  sometimes the two `Collector`s name one type, so a syntax edge merges
 //  under their key. Some types are there for their names
 //  (`CrossCheckFactsGen+Names`), and the records of some start on one line
-//  (`CrossCheckFactsGen+Crowding`). Rows and syntax edges are placed, and a row sometimes
+//  (`CrossCheckFactsGen+Crowding`). Some cycles are drawn whole, over types
+//  of their own (`CrossCheckFactsGen+Cycles`). Rows and syntax edges are
+//  placed, and a row sometimes
 //  has a twin of its pair elsewhere (`CrossCheckFactsGen+Positions`); the
 //  reference classes, and a second one sometimes OR-ed into a row's, are
 //  in `CrossCheckFactsGen+Masks`. Imports include
@@ -39,7 +41,8 @@
 //  syntax pairs' counts, `ceAll` sometimes one more; type records sit at
 //  each syntax type's line, sometimes under an `#if`, and an extension
 //  record of `Beta` holds `Spark`'s; syntax cycles are the syntax edges'
-//  SCCs and index cycles the `edge` rows' SCCs by key, as the builders
+//  SCCs, with a stale one when its shape is drawn, and index cycles the
+//  `edge` rows' SCCs by key, as the builders
 //  compute them. The engine has no `flatMap`, so everything,
 //  the shuffle's keys included, is drawn up front and the draw built in
 //  one `map` (`CrossCheckFactsGen+Facts`). The shuffle's keys come from one
@@ -120,7 +123,7 @@ enum CrossCheckFactsGen {
     /// value and an extension's static stored property's initial value. The
     /// last ones are there for their names (`namedTypes`) and for a line
     /// that several type records share (`crowdedTypes`).
-    static let pool = [
+    static let drawnTypes = [
         CrossCheckSamples.nominal("Core", "Alpha"),
         CrossCheckSamples.nominal("Core", "Beta"),
         CrossCheckSamples.nominal("Core", "Outer"),
@@ -140,6 +143,9 @@ enum CrossCheckFactsGen {
         CrossCheckSamples.local("Core", "Seed", in: seedContext),
         CrossCheckSamples.local("Core", "Spark", in: sparkContext)
     ] + namedTypes + crowdedTypes
+    /// Every type: those drawn into edges and rows, then the cycles' own,
+    /// which only their shapes name (`CrossCheckFactsGen+Cycles`).
+    static let pool = drawnTypes + cycleTypes
 
     /// Two USRs, which makes a key shared.
     static let sharedUSRs = 2
@@ -224,8 +230,8 @@ enum CrossCheckFactsGen {
 
     /// A drawn syntax edge.
     static let edgeDraw = zip(
-        Gen<Int>.value(in: pool.indices),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Pick.element(of: edgeKinds),
         Gen.bool(aliasRate),
         edgeDetail
@@ -236,8 +242,8 @@ enum CrossCheckFactsGen {
 
     /// A drawn `typeEdge` row.
     static let rowDraw = zip(
-        Gen<Int>.value(in: pool.indices),
-        Gen<Int>.value(in: 0...pool.count),
+        Gen<Int>.value(in: drawnTypes.indices),
+        Gen<Int>.value(in: 0...drawnTypes.count),
         Pick.element(of: MaskClass.allCases),
         Gen.bool(sameTargetRate),
         Gen.bool(ownerTargetRate),
@@ -250,7 +256,7 @@ enum CrossCheckFactsGen {
     .map { target, source, reference, same, owner, foreign, nested, alsoImplicit, mix, places in
         RowDraw(
             target: target,
-            source: source,
+            source: source == drawnTypes.count ? pool.count : source,
             reference: reference,
             sameTarget: same,
             ownerTarget: owner,
@@ -267,17 +273,19 @@ enum CrossCheckFactsGen {
     /// `Delta` have index rows naming each other; each local pair's
     /// draw (`localPairDraws`); whether `Delta` and `Echo` close an
     /// attribute's cycle; the shared pair (`sharedPair`); the edges of the
-    /// types drawn for their names (`nameEdges`); and what stands on the
-    /// lines several records share (`crowding`).
+    /// types drawn for their names (`nameEdges`); what stands on the
+    /// lines several records share (`crowding`); and the added cycles
+    /// (`cycleShape`).
     static let pairsDraw = zip(
         Gen.bool(aliasPairRate),
-        Gen<Int>.value(in: pool.indices),
+        Gen<Int>.value(in: drawnTypes.indices),
         Gen.bool(cyclePairRate),
         localPairDraws,
         Gen.bool(attributeCycleRate),
         sharedPair,
         nameEdges,
-        crowding
+        crowding,
+        cycleShape
     )
 
     /// A drawn syntax pair or module edge.
@@ -291,13 +299,13 @@ enum CrossCheckFactsGen {
         PairDraw(source: source, target: target, count: count, conditional: conditional)
     }
 
-    /// The types' draws: on the syntax side, how many USRs, and whether
-    /// the type record is under an `#if`.
+    /// The draws of `drawnTypes`: on the syntax side, how many USRs, and
+    /// whether the type record is under an `#if`.
     static let typeDraws = zip(Gen.bool(syntaxRate), Pick.element(of: usrCounts), Gen.bool(ifConfigRate))
         .map { onSyntax, usrs, underIf in
             TypeDraw(onSyntax: onSyntax, usrs: usrs, underIf: underIf)
         }
-        .array(of: pool.count...pool.count)
+        .array(of: drawnTypes.count...drawnTypes.count)
 
     /// The draw: facts for the product and the reference, and the
     /// product's facts with every list shuffled.
@@ -315,17 +323,18 @@ enum CrossCheckFactsGen {
     )
     .map { types, edges, rows, pairs, moduleEdges, systems, deltas, seed, second, extra in
         Drawn(
-            types: extra.7.types(paired(types, second: second || extra.7.apart, shared: extra.5)),
+            types: extra.7.types(paired(types, second: second || extra.7.apart, shared: extra.5)) + extra.8.types,
             edges: (extra.0 ? Self.aliasPair(aliasSources, into: extra.1) : [])
                 + (extra.4 ? [Self.attributeCycleEdge] : [])
-                + extra.5.edges + extra.6 + extra.7.edges + Self.localEdges(extra.3) + edges,
+                + extra.5.edges + extra.6 + extra.7.edges + extra.8.edges + Self.localEdges(extra.3) + edges,
             rows: (extra.2 ? Self.cycleRows : []) + (extra.4 ? Self.attributeCycleRows : [])
-                + extra.7.rows + Self.localRows(extra.3) + rows,
+                + extra.7.rows + extra.8.rows + Self.localRows(extra.3) + rows,
             pairs: pairs,
             moduleEdges: moduleEdges,
             systems: systems,
             deltas: deltas,
             crowding: extra.7,
+            added: extra.8,
             keys: keys(seed: seed)
         )
     }
