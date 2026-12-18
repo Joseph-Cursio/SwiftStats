@@ -648,7 +648,7 @@ Endpoint keys. A nominal syntax type is compared through its three-part key (mod
    - **Index referrers:** the `typeEdge` rows to `T`'s USRs with bit `sameTarget`: owner rows by the owner's key, container rows by `fromContainer`.
    - A referrer on one side only is one item. A same-module edge item and the referrer item it implies are both listed, as two families; §8.5 never adds counts across families (O6).
 5. **Cycles.**
-   - Syntax cycles' member sets are taken by endpoint key; index cycles' member sets come from `typeIndex.cycle`, each USR by its key. Cycles of one side with the same member set are one cycle, as edges with the same keys are one edge (spelled out 2026-12-17: the code listed one item per stored cycle).
+   - Syntax cycles' member sets are taken by endpoint key; index cycles' member sets come from `typeIndex.cycle`, each USR by its key. Cycles of one side with the same member set are one cycle, as edges with the same keys are one edge (spelled out 2026-12-17: the code listed one item per stored cycle). A syntax cycle with a member in a test target isn't compared, as its edges aren't (4); it is no item (spelled out 2026-12-18).
    - Two cycles on opposite sides **overlap** when they share a member. An **overlap group** is a connected set of cycles under that relation.
    - Within a group, a cycle with an equal member set on the other side matches. Every other cycle of the group is one item, whose `side` is the side that has the cycle, and whose `overlapping` lists the other side's cycles in the group (C1).
 
@@ -766,7 +766,7 @@ The code (`CrossCheck.indexValues`), the checker (`coupling-check.py crosscheck`
   - `caDirect` and `caTests`: the same over incoming pairs from production or test modules;
   - `instability`: classed when its `cePackage` and `caDirect` are each equal or classed.
 
-  The kind is the first in list order among the feeding pair items' kinds (for `instability`, among those of its `cePackage` and `caDirect` items). The item lists them in `explainedBy`. When the arithmetic doesn't hold, when no pair feeds the value, or when a feeding item is `unclassified`, the value item is `unclassified`.
+  The kind is the first in list order among the feeding pair items' kinds (for `instability`, among those of its `cePackage` and `caDirect` items). The item lists them in `explainedBy`. When the arithmetic doesn't hold, when no pair feeds the value, or when a feeding item is `unclassified`, the value item is `unclassified`, and its `explainedBy` is empty (spelled out 2026-12-18).
 - **Cycle items** (C1, O3). Let `G` be the item's overlap group and `U` the union of the members of `G`'s cycles. The candidates are:
   - rule 6, for the item itself;
   - rules 1–5, for each member of `U`;
