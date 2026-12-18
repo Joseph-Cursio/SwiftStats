@@ -175,10 +175,11 @@ enum CrossCheckShape {
     /// `countsBySide` over `items` (§6.6, §6.7): the non-zero counts of each
     /// kind, family and side, in that order.
     static func countsBySide(of items: [CrossCheckListing]) -> [SideCount] {
-        kindList.flatMap { kind in
+        let slots = Dictionary(grouping: items) { [$0.kind, $0.family, $0.side] }
+        return kindList.flatMap { kind in
             familyList.flatMap { family in
                 sideList.compactMap { side in
-                    let count = items.count { $0.kind == kind && $0.family == family && $0.side == side }
+                    let count = slots[[kind, family, side], default: []].count
                     return count == 0 ? nil : SideCount(kind: kind, family: family, side: side, count: count)
                 }
             }

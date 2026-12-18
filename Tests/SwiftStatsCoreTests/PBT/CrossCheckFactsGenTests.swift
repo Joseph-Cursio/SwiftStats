@@ -189,6 +189,7 @@ struct CrossCheckFactsGenTests {
 
     /// How many of the thousand draws with an index run reach each label.
     static let runCensus: [String: Int] = [
+        "a container row": 96,
         "a cycles item on the index side": 334,
         "a cycles item on the syntax side": 435,
         "a edges item on the index side": 756,

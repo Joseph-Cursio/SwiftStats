@@ -162,12 +162,14 @@ extension CrossCheckFactsGen {
     }
 
     /// What `draw` reaches: its index run, and a block not compared or each
-    /// family and side the reference gives an item.
+    /// family and side the reference gives an item, and a container's
+    /// referrer, which has fields of its own (§6.6).
     static func labels(of draw: RunDraw) -> Set<String> {
         guard draw.run == .ran else {
             return [runLabel(draw.run), notComparedBlock]
         }
         let items = CrossCheckReference.items(of: draw.drawn.reference)
-        return Set(items.map { sidedItem($0.family, $0.side) } + [runLabel(.ran)])
+        let container = hasContainerReferrer(items) ? [containerRow] : []
+        return Set(items.map { sidedItem($0.family, $0.side) } + [runLabel(.ran)] + container)
     }
 }

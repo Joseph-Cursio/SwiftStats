@@ -15,7 +15,9 @@ import Testing
 /// each family and side an exact number of times; every run that isn't the
 /// one that ran gives its own reason; and what 200 runs must reach comes
 /// often enough. A label that names one run isn't required of any run
-/// count: six of them share a quarter of the draws.
+/// count: six of them share a quarter of the draws. Nor is a container's
+/// referrer, whose 96 are just under what 200 runs ask for with the margin;
+/// `CrossCheckShapePBT+JSONExamples` has one made by hand.
 extension CrossCheckFactsGenTests {
     /// The runs a property of the whole block's JSON makes.
     static let blockRuns = 200

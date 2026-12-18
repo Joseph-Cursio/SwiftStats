@@ -62,6 +62,12 @@ extension CrossCheckFactsGen {
         + CrossCheckReferenceRun.implicitModules.sorted().map(implicitPair)
         + [agreedPair, agreedEdge, agreedReferrer, agreedMerge, matchedInGroup]
 
+    /// Whether one of `items`, the reference's, is a referrer that no type
+    /// owns: its key has the referenced type's parts and one text more.
+    static func hasContainerReferrer(_ items: [CrossCheckReference.Item]) -> Bool {
+        items.contains { $0.family == .referrers && $0.key.count == keyWidth + 1 }
+    }
+
     /// The shape labels `facts` reach, given the reference's `items`.
     static func shapeLabels(of facts: CrossCheckReference.Facts, items: [CrossCheckReference.Item]) -> Set<String> {
         orderLabels(of: items)
@@ -131,7 +137,7 @@ extension CrossCheckFactsGen {
         let imports = Set(facts.moduleEdges.map { [$0.sourceModule, $0.targetModule] })
         let reached = [
             testSplit: production.isEmpty == false && edges.contains { production.contains($0) == false },
-            containerRow: items.contains { $0.family == .referrers && $0.key.count == keyWidth + 1 },
+            containerRow: hasContainerReferrer(items),
             agreedPair: facts.syntaxPairs.contains { pair in
                 pair.sourceModule != pair.targetModule
                     && CrossCheckReferenceRun.implicitModules.contains(pair.targetModule) == false
