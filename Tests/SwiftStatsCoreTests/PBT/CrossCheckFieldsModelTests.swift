@@ -75,7 +75,7 @@ struct CrossCheckFieldsModelTests {
         facts.targets = Samples.targets
         facts.moduleEdges = [
             ("Core", "Ext", true), ("Core", "Dep", false), ("Ext", "Core", true), ("Tool", "Core", true),
-            ("CoreTests", "Core", true), ("ExtTests", "Tool", true)
+            ("CoreTests", "Core", true), ("ExtTests", "Tool", true), ("ExtTests", "Shim", true)
         ].map { source, target, isPackage in
             .init(sourceModule: source, targetModule: target, isPackage: isPackage, references: nil, files: 1)
         }
@@ -127,7 +127,7 @@ struct CrossCheckFieldsModelTests {
         }
         let read = try #require(facts)
         let expected = Model.items(of: CrossCheckFactsGen.reference(read))
-        let listed = Model.items(of: try #require(block), against: expected)
+        let listed = Model.items(of: try #require(block))
 
         let differing = Set(expected).symmetricDifference(listed)
         #expect(differing.isEmpty, "\(differing.map(\.description).sorted().joined(separator: "\n"))")
@@ -199,7 +199,8 @@ struct CrossCheckFieldsModelTests {
             "Core": .init(ceAll: 4, cePackage: 3, caDirect: 1, caTests: 5, instability: 0.75),
             "Ext": .init(ceAll: 1, cePackage: 1, caDirect: 1, caTests: 0, instability: 0.5),
             "Tool": .init(ceAll: 1, cePackage: 1, caDirect: 0, caTests: 1, instability: nil),
-            "CoreTests": .init(ceAll: 2, cePackage: 1, caDirect: 0, caTests: 0, instability: 1)
+            "CoreTests": .init(ceAll: 2, cePackage: 1, caDirect: 0, caTests: 0, instability: 1),
+            "ExtTests": .init(ceAll: 2, cePackage: 0, caDirect: 0, caTests: 0, instability: nil)
         ]
         let expected = [
             ValueRow(module: "Core", name: "ceAll", syntax: 4, index: 2),
@@ -208,7 +209,9 @@ struct CrossCheckFieldsModelTests {
             ValueRow(module: "Core", name: "caTests", syntax: 5, index: 1),
             ValueRow(module: "Core", name: "instability", syntax: 0.75, index: 1.0 / 3.0),
             ValueRow(module: "Tool", name: "instability", syntax: nil, index: 1),
-            ValueRow(module: "CoreTests", name: "ceAll", syntax: 2, index: 1)
+            ValueRow(module: "CoreTests", name: "ceAll", syntax: 2, index: 1),
+            ValueRow(module: "ExtTests", name: "cePackage", syntax: 0, index: 1),
+            ValueRow(module: "ExtTests", name: "instability", syntax: nil, index: 1)
         ]
 
         #expect(Samples.gives(facts, family: "moduleValues", expected.map(\.item)))

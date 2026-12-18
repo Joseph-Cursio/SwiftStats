@@ -31,11 +31,12 @@ final class FileScopedTypes: SyntaxVisitor {
     }
 
     /// Whether an extension of `extendedType` (as written) extends a
-    /// file-scoped type: the type itself or any type it is nested in.
+    /// file-scoped type: the type itself or any type it is nested in. A
+    /// raw identifier's dots don't split it (`EscapedPath`).
     static func isFileScoped(_ extendedType: String, in paths: Set<String>) -> Bool {
         var prefix = ""
-        for component in extendedType.split(separator: ".") {
-            prefix = prefix.isEmpty ? String(component) : prefix + "." + component
+        for component in EscapedPath.components(of: extendedType) {
+            prefix = prefix.isEmpty ? component : prefix + "." + component
             if paths.contains(prefix) {
                 return true
             }

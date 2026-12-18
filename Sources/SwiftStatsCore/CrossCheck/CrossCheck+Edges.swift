@@ -43,6 +43,21 @@ extension CrossCheck {
         }
     }
 
+    /// A key and its path's names, split once for the many pairs rule 25
+    /// compares.
+    struct NamedKey {
+        /// The key.
+        let key: CrossCheckKey
+        /// Its path's components without backticks.
+        let names: [String]
+
+        /// `key` with its names.
+        init(_ key: CrossCheckKey) {
+            self.key = key
+            names = EscapedPath.bareComponents(of: key.typePath)
+        }
+    }
+
     /// The type-mention site bits rule 15 allows.
     private static let signatureSites: TypeEdgeMask = [.siteQualifier, .siteSignature, .siteExtensionHead]
 
@@ -97,11 +112,13 @@ extension CrossCheck {
     }
 
     /// Whether the nominal type `outer` encloses `inner`: one target, the
-    /// path of `inner` within `outer`'s, and `outer` not file-scoped or in
-    /// `inner`'s file.
-    static func encloses(_ outer: CrossCheckKey, _ inner: CrossCheckKey) -> Bool {
-        outer.isGroup == false && outer.module == inner.module && inner.typePath.hasPrefix(outer.typePath + ".")
-            && (outer.typeFile.isEmpty || outer.typeFile == inner.typeFile)
+    /// path of `inner` within `outer`'s, backticks aside (erratum E12), and
+    /// `outer` not file-scoped or in `inner`'s file.
+    static func encloses(_ outer: NamedKey, _ inner: NamedKey) -> Bool {
+        outer.names.count < inner.names.count && outer.key.isGroup == false
+            && outer.key.module == inner.key.module
+            && (outer.key.typeFile.isEmpty || outer.key.typeFile == inner.key.typeFile)
+            && inner.names.starts(with: outer.names)
     }
 
     /// Compares the type edges (§6.2.3).
@@ -129,12 +146,13 @@ extension CrossCheck {
         for (key, merged) in indexEdges where syntaxEdges[key] == nil {
             listIndexEdge(key, merged)
         }
-        var aliasSources: [CrossCheckKey: Set<CrossCheckKey>] = [:]
+        var aliasSources: [CrossCheckKey: [NamedKey]] = [:]
         for (key, edges) in syntaxEdges where edges.contains(where: Self.isAliasEdge) {
-            aliasSources[key.target, default: []].insert(key.source)
+            aliasSources[key.target, default: []].append(NamedKey(key.source))
         }
         for (key, merged) in syntaxEdges where indexEdges[key] == nil {
-            let aliased = (aliasSources[key.target] ?? []).contains { Self.encloses($0, key.source) }
+            let source = NamedKey(key.source)
+            let aliased = (aliasSources[key.target] ?? []).contains { Self.encloses($0, source) }
             listSyntaxEdge(key, merged, aliasedOutside: aliased)
         }
     }
@@ -168,8 +186,9 @@ extension CrossCheck {
         )
     }
 
-    /// The syntax-only edge `key`'s item, from its stored edges;
-    /// `aliasedOutside` when a type enclosing its source has a `typealias`
+    /// The syntax-only edge `key`'s item, from its stored edges, its target
+    /// class the first one's in identity order (design §6.2), whichever
+    /// edge's place it shows; `aliasedOutside` when a type enclosing its source has a `typealias`
     /// edge into its target.
     private mutating func listSyntaxEdge(
         _ key: EdgeKey,

@@ -2,16 +2,14 @@
 //  SyntaxTypeJoinState.swift
 //  SwiftStatsCore
 //
-//  The join's state, the extension join and the expected paths (M7b,
-//  design §3.2, §3.3). SwiftCodeMetrics folds the extensions of a module
-//  type into that type and gathers the others into one extension group
-//  per extended type, resolved; SwiftStats keeps one record per extension.
-//  So the join is by position: each fact, an unresolved extension's
-//  included, joins the extension record of its file that starts at its
-//  start, both counting attributes, else the innermost one holding its
-//  start. A type nested in an extension has the path SwiftCodeMetrics
-//  gives the type holding the outermost extension's fact, followed by the
-//  record's components after the extension's rendered name.
+//  The join's state and the extension join (M7b, design §3.3).
+//  SwiftCodeMetrics folds the extensions of a module type into that type
+//  and gathers the others into one extension group per extended type,
+//  resolved; SwiftStats keeps one record per extension. So the join is by
+//  position: each fact, an unresolved extension's included, joins the
+//  extension record of its file that starts at its start, both counting
+//  attributes, else the innermost one holding its start. The paths of
+//  nominal types are in `SyntaxTypeJoinState+Paths`.
 //
 
 import SwiftCodeMetrics
@@ -26,10 +24,15 @@ struct SyntaxTypeJoinState {
     let names: ModuleNames
     /// Every SwiftCodeMetrics type, in walk order.
     var entries: [SyntaxTypeJoin.Entry] = []
+    /// The place of each module's first entry, by module place.
+    var firstEntry: [Int] = []
     /// Every extension fact.
     var facts: [SyntaxTypeJoin.Fact] = []
     /// The fact each extension record joined, by the record's place.
     var factOfRecord: [Int: Int] = [:]
+    /// The extension around each non-local nominal record that one holds,
+    /// by the record's place; filled by `joinNominals`.
+    var extendedAround: [Int: SyntaxTypeJoin.Extended] = [:]
     /// The warnings so far.
     var problems: [FunctionCouplingMapper.Problem] = []
 
@@ -57,6 +60,7 @@ struct SyntaxTypeJoinState {
     /// nothing.
     mutating func joinExtensions() {
         for (moduleIndex, module) in syntax.modules.enumerated() {
+            firstEntry.append(entries.count)
             for (resultIndex, result) in module.analysis.types.enumerated() {
                 var entry = SyntaxTypeJoin.Entry(
                     module: moduleIndex,
@@ -84,33 +88,6 @@ struct SyntaxTypeJoinState {
                 message: message
             ))
         }
-    }
-
-    /// The expected SwiftCodeMetrics path of the non-local record at
-    /// `index`: its name, unless an extension record holds it, when
-    /// the path of the type holding the outermost one's fact, followed
-    /// by the record's components after that extension's name.
-    func expectedPath(of index: Int) -> String {
-        let record = placed.types[index]
-        let enclosing = placed.extensions(in: record.file).filter { $0 != index && placed.contains($0, index) }
-        let outermost = enclosing.min { lhs, rhs in
-            guard let left = placed.ranges[lhs], let right = placed.ranges[rhs] else {
-                return false
-            }
-            if left.lowerBound != right.lowerBound {
-                return left.lowerBound < right.lowerBound
-            }
-            return left.upperBound > right.upperBound
-        }
-        guard let outermost, let factIndex = factOfRecord[outermost], let holder = facts[factIndex].holder else {
-            return record.name
-        }
-        let prefix = placed.types[outermost].name + "."
-        guard record.name.hasPrefix(prefix) else {
-            return record.name
-        }
-        let path = syntax.modules[facts[factIndex].module].analysis.types[holder].key.path
-        return (path + [String(record.name.dropFirst(prefix.count))]).joined(separator: ".")
     }
 
     /// Adds a warning on `file`, or on no file, at `line`, or line 0.

@@ -131,7 +131,7 @@ extension CrossCheckShapePBT {
         facts.addBoth(CrossCheckSamples.nominal("Core", "Ledger"))
         facts.syntaxEdges = [CrossCheckSamples.edge(spelled, CrossCheckSamples.nominal("Core", "Ledger"))]
         facts.moduleValues["Core"] = CrossCheckSamples.values(ceAll: 2, cePackage: 2, caDirect: 1, caTests: 0)
-        facts.moduleEdges = [("Core", "Kit"), ("Ext", "Core"), ("Plug", "Core")].map { source, target in
+        facts.moduleEdges = [("Core", "Ext"), ("Ext", "Core"), ("Plug", "Core")].map { source, target in
             IndexModuleEdge(fromModule: source, toModule: target, kind: .package, references: 1, files: 1)
         }
         let block = CrossCheck.make(facts)

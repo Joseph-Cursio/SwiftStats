@@ -17,6 +17,8 @@ struct CrossCheckFieldsModelRun {
     let syntaxHolders: [CrossCheckReference.Key: [CrossCheckReference.Identity]]
     /// The USRs that hold each key.
     let usrs: [CrossCheckReference.Key: Set<String>]
+    /// Each key as an endpoint writes it (design erratum E14).
+    let spellings: [CrossCheckReference.Key: CrossCheckReference.Key]
     /// The test targets' names.
     let testTargets: Set<String>
     /// The syntax edges between production types (§6.2.3).
@@ -27,6 +29,7 @@ struct CrossCheckFieldsModelRun {
         self.facts = facts
         syntaxHolders = Dictionary(grouping: facts.syntaxTypes.map(\.identity), by: \.key)
         usrs = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map(\.usr)) }
+        spellings = CrossCheckReference.spellings(facts)
         let tests = Set(facts.targets.filter(\.isTest).map(\.name))
         testTargets = tests
         productionEdges = facts.syntaxEdges.filter { edge in
@@ -34,17 +37,18 @@ struct CrossCheckFieldsModelRun {
         }
     }
 
-    /// The endpoint of `key`: `localTo` when exactly one syntax type
-    /// holds it and that type is local, `sharedBy` when several syntax
-    /// types or several USRs do (§6.6).
+    /// The endpoint of `key`, in the key's one spelling: `localTo` when
+    /// exactly one syntax type holds it and that type is local, `sharedBy`
+    /// when several syntax types or several USRs do (§6.6).
     func endpoint(_ key: CrossCheckReference.Key) -> CrossCheckFieldsModel.Endpoint {
         let holders = syntaxHolders[key] ?? []
         let alone = holders.count == 1 ? holders.first?.localTo : nil
         let most = max(holders.count, usrs[key]?.count ?? 0)
+        let spelled = spellings[key] ?? key
         return CrossCheckFieldsModel.Endpoint(
-            module: key.module,
-            typePath: key.typePath,
-            typeFile: key.typeFile,
+            module: spelled.module,
+            typePath: spelled.typePath,
+            typeFile: spelled.typeFile,
             kindClass: key.isGroup ? "extensionGroup" : "nominal",
             localTo: alone.flatMap { $0.isEmpty ? nil : $0 },
             sharedBy: most > 1 ? most : nil

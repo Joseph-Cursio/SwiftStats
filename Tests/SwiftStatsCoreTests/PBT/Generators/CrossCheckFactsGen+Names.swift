@@ -8,10 +8,12 @@
 //  group `Core.Array`; two `Core.Quill`s, one file-scoped and one not, so
 //  two keys; and `Core.Écho`, spelled in NFD, with `Core.Fable`: its `E`
 //  comes before `F` by code points, and NFC's `É` after it, so the two
-//  orders of design §6.7 disagree. The group sometimes names a type through
-//  a `typealias` edge while `Element` names it too, and so do `Ext.Outer`
-//  and `Core.Outer.Inner`. Neither explains the second edge by rule 25: a
-//  group encloses no type, and neither does a type of another target.
+//  orders of design §6.7 disagree (`CrossCheckFactsGen+Spellings` has it in
+//  NFC too). The group sometimes names a type through a `typealias` edge
+//  while `Element` names it too, and so do `Ext.Outer` and
+//  `Core.Outer.Inner`. Neither explains the second edge by
+//  rule 25: a group encloses no type, and neither does a type of another
+//  target.
 //
 //  The second pair is synthetic. SwiftCodeMetrics' type edges stay in one
 //  module, so no scan gives two such edges into one type; rule 25's test of
@@ -25,9 +27,7 @@ import PropertyBased
 @testable import SwiftStatsCore
 
 extension CrossCheckFactsGen {
-    /// The pool's types drawn for their names. `Core.Écho` comes in NFD
-    /// only: which spelling a key of two spellings is written in awaits a
-    /// ruling (`CrossCheckTests.twoSpellingsOfOneKey`).
+    /// The pool's types drawn for their names.
     static let namedTypes = [
         CrossCheckSamples.nominal("Ext", "Outer"),
         CrossCheckSamples.nominal("Core", "Array.Element"),

@@ -24,9 +24,13 @@ extension CrossCheckPBT {
         "\(family) \(side) " + key.joined(separator: " | ")
     }
 
-    /// `members`' parts in code point order, joined.
-    static func cycleKey(_ members: Set<CrossCheckReference.Key>) -> [String] {
-        let ordered = members.map(\.parts).sorted { first, second in
+    /// `members`' parts in code point order, joined, each key spelled as
+    /// `spellings` says.
+    static func cycleKey(
+        _ members: Set<CrossCheckReference.Key>,
+        spellings: [CrossCheckReference.Key: CrossCheckReference.Key]
+    ) -> [String] {
+        let ordered = members.map { (spellings[$0] ?? $0).parts }.sorted { first, second in
             first.lexicographicallyPrecedes(second) { lhs, rhs in
                 lhs.unicodeScalars.lexicographicallyPrecedes(rhs.unicodeScalars)
             }
@@ -36,9 +40,12 @@ extension CrossCheckPBT {
 
     /// The items §6.2 defines on `facts`: each family's one-sided members,
     /// each module value whose sides differ, with both, and each test target
-    /// with syntax edges.
+    /// with syntax edges. A key is written in the one spelling design erratum
+    /// E14 gives it.
     static func modelLines(_ facts: CrossCheckReference.Facts) -> [String] {
         typealias Key = CrossCheckReference.Key
+        let spellings = CrossCheckReference.spellings(facts)
+        let parts = { (key: Key) in (spellings[key] ?? key).parts }
         let compared = facts.syntaxPairs.filter { pair in
             pair.sourceModule != pair.targetModule && implicitModules.contains(pair.targetModule) == false
         }
@@ -63,23 +70,23 @@ extension CrossCheckPBT {
         let indexEdges = Set(facts.typeEdges.compactMap { row in
             row.mask & CrossCheckReference.Mask.edge == 0 ? nil : row.source.map { [$0, row.target] }
         })
-        lines += indexEdges.subtracting(syntaxEdges).map { line("edges", "index", $0[0].parts + $0[1].parts) }
-        lines += syntaxEdges.subtracting(indexEdges).map { line("edges", "syntax", $0[0].parts + $0[1].parts) }
+        lines += indexEdges.subtracting(syntaxEdges).map { line("edges", "index", parts($0[0]) + parts($0[1])) }
+        lines += syntaxEdges.subtracting(indexEdges).map { line("edges", "syntax", parts($0[0]) + parts($0[1])) }
 
         let nominal = facts.syntaxTypes.filter { $0.identity.key.isGroup == false && $0.isTest == false }
         let production = Set(nominal.map(\.identity.key)).union(facts.indexTypes.map(\.key))
         for target in production {
-            let syntax = Set(syntaxEdges.filter { $0[1] == target }.map { $0[0].parts })
+            let syntax = Set(syntaxEdges.filter { $0[1] == target }.map { parts($0[0]) })
             let rows = facts.typeEdges.filter { row in
                 row.target == target && row.mask & CrossCheckReference.Mask.sameTarget != 0
             }
-            let index = Set(rows.map { row in row.source?.parts ?? [row.container ?? ""] })
-            lines += index.subtracting(syntax).map { line("referrers", "index", target.parts + $0) }
-            lines += syntax.subtracting(index).map { line("referrers", "syntax", target.parts + $0) }
+            let index = Set(rows.map { row in row.source.map(parts) ?? [row.container ?? ""] })
+            lines += index.subtracting(syntax).map { line("referrers", "index", parts(target) + $0) }
+            lines += syntax.subtracting(index).map { line("referrers", "syntax", parts(target) + $0) }
         }
 
         lines += valueLines(facts)
-        lines += cycleLines(facts, types: types)
+        lines += cycleLines(facts, types: types, spellings: spellings)
         lines += testModules.map { line("testModules", "syntax", [$0]) }
         return lines.sorted()
     }
@@ -95,20 +102,23 @@ extension CrossCheckPBT {
 
     /// The module values §6.2.2 lists on `facts`: each target's whose two
     /// sides' bits differ, nil apart from every number. On the index side
-    /// `ceAll` is the distinct modules its edges reach; `cePackage` those of
-    /// its `package` edges; `caDirect` and `caTests` the production and the
+    /// `ceAll` is the distinct modules its edges reach; `cePackage` the
+    /// targets its `package` edges reach, less any the facts don't list
+    /// (erratum E13); `caDirect` and `caTests` the production and the
     /// test modules with a `package` edge into it; and `instability`
     /// `cePackage / (caDirect + cePackage)`, nil when both are 0. Every
     /// target has stored values (§2.5), so one without them gives no line.
     static func valueLines(_ facts: CrossCheckReference.Facts) -> [String] {
         let tests = facts.targets.filter(\.isTest).map(\.name)
+        let scanned = Set(facts.targets.map(\.name))
         let package = facts.moduleEdges.filter(\.isPackage)
         return facts.targets.flatMap { target -> [String] in
             guard let stored = facts.syntaxValues[target.name] else {
                 return []
             }
             let reached = Set(facts.moduleEdges.filter { $0.sourceModule == target.name }.map(\.targetModule))
-            let reachedPackage = Set(package.filter { $0.sourceModule == target.name }.map(\.targetModule))
+            let reachedPackage = scanned
+                .intersection(package.filter { $0.sourceModule == target.name }.map(\.targetModule))
             let importers = Set(package.filter { $0.targetModule == target.name }.map(\.sourceModule))
             let production = importers.subtracting(tests)
             let both = Double(production.count + reachedPackage.count)
@@ -127,10 +137,11 @@ extension CrossCheckPBT {
 
     /// The cycles §6.2.5 lists on `facts`: each production cycle whose
     /// member keys aren't the other side's, `types` the syntax types by
-    /// identity.
+    /// identity and `spellings` how each key is written.
     static func cycleLines(
         _ facts: CrossCheckReference.Facts,
-        types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
+        types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType],
+        spellings: [CrossCheckReference.Key: CrossCheckReference.Key]
     ) -> [String] {
         let syntaxCycles = Set(facts.syntaxCycles
             .filter { members in
@@ -142,10 +153,10 @@ extension CrossCheckPBT {
             .values
             .map { Set($0.map(\.key)) })
         var lines = indexCycles.filter { syntaxCycles.contains($0) == false }.map { cycle in
-            line("cycles", "index", cycleKey(cycle))
+            line("cycles", "index", cycleKey(cycle, spellings: spellings))
         }
         lines += syntaxCycles.filter { indexCycles.contains($0) == false }.map { cycle in
-            line("cycles", "syntax", cycleKey(cycle))
+            line("cycles", "syntax", cycleKey(cycle, spellings: spellings))
         }
         return lines
     }
@@ -164,18 +175,17 @@ extension CrossCheckPBT {
 
     /// Records an issue naming the first `limit` lines `expected` holds and
     /// `found` doesn't, and the other way round, as `what`; returns
-    /// whether the two are equal.
+    /// whether the two are equal, scalar for scalar.
     static func compare(_ found: [String], _ expected: [String], what: String) -> Bool {
-        guard found != expected else {
+        guard CrossCheckListing.areSpelledAlike(found, expected) == false else {
             return true
         }
         let limit = 4
-        let missing = expected.filter { found.contains($0) == false }.prefix(limit)
-        let extra = found.filter { expected.contains($0) == false }.prefix(limit)
+        let lines = [found, expected].map { $0.map(PBTTrace.ascii) }
+        let missing = lines[1].filter { lines[0].contains($0) == false }.prefix(limit)
+        let extra = lines[0].filter { lines[1].contains($0) == false }.prefix(limit)
         let counts = "\(found.count) found, \(expected.count) expected"
-        Issue.record(Comment(rawValue: PBTTrace.ascii(
-            "\(what): \(counts); missing \(Array(missing)); extra \(Array(extra))"
-        )))
+        Issue.record(Comment(rawValue: "\(what): \(counts); missing \(Array(missing)); extra \(Array(extra))"))
         return false
     }
 
@@ -227,14 +237,15 @@ extension CrossCheckPBT {
         return false
     }
 
-    /// Whether `moved`, the block of the shuffled facts, is `block`;
-    /// records an issue when it isn't.
+    /// Whether `moved`, the block of the shuffled facts, is `block`, scalar
+    /// for scalar: `==` takes two spellings of one text as equal. Records an
+    /// issue when it isn't.
     static func checkShuffle(_ block: CrossCheckReport, _ moved: CrossCheckReport) -> Bool {
-        guard moved == block else {
+        let spelled = [moved, block].map { Array("\($0)".unicodeScalars) }
+        guard moved == block, spelled[0] == spelled[1] else {
             let found = CrossCheckListing.listings(moved).map(\.description)
             let expected = CrossCheckListing.listings(block).map(\.description)
-            _ = compare(found, expected, what: "the shuffled facts' items")
-            if found == expected {
+            if compare(found, expected, what: "the shuffled facts' items") {
                 Issue.record("the shuffled facts' block differs outside the items' listings")
             }
             return false

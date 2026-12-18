@@ -11,13 +11,13 @@
 //    every target some, so a target without them, which only hand-built
 //    facts have, has nothing to compare.
 //  - The index side reads the module edges: `ceAll` counts a module's
-//    distinct `to`, `cePackage` its `package` edges, whatever their `to`,
-//    and `caDirect` and `caTests` the production and test modules with a
-//    `package` edge into it. Both sides are `Double`s, equal when their
-//    bits are, and two nil instabilities are equal.
-//  - "A package target", the `to` of a pair that feeds `cePackage`, is a
-//    target of the facts or one a `package` edge leads to, since M7 gives
-//    that kind only to an edge to another of the package's targets.
+//    distinct `to`, `cePackage` its `package` edges to a scanned target,
+//    one the facts list, and `caDirect` and `caTests` the production and
+//    test modules with a `package` edge into it. Both sides are `Double`s,
+//    equal when their bits are, and two nil instabilities are equal.
+//  - The `to` of a pair that feeds `cePackage` is a scanned target too. The
+//    package may have others, with no Swift source, and M7 gives an edge to
+//    one the kind `package`; neither side counts it (erratum E13).
 //  - The item "lists them in `explainedBy`": them is the feeding pair
 //    items of a value that is classed, the case that sentence is in. The
 //    next one gives the other case, "the value item is `unclassified`", and
@@ -90,12 +90,18 @@ extension CrossCheckShape {
             return total == 0 ? nil : Double(cePackage) / Double(total)
         }
 
-        /// The counts of `module`, whose test targets are `tests`.
-        init(_ module: String, edges: [CrossCheckReference.ModuleEdge], tests: Set<String>) {
+        /// The counts of `module` in a package whose scanned targets are
+        /// `scanned`, the test ones `tests`.
+        init(
+            _ module: String,
+            edges: [CrossCheckReference.ModuleEdge],
+            scanned: Set<String>,
+            tests: Set<String>
+        ) {
             let outgoing = edges.filter { $0.sourceModule == module }
             let importers = Set(edges.filter { $0.isPackage && $0.targetModule == module }.map(\.sourceModule))
             ceAll = Set(outgoing.map(\.targetModule)).count
-            cePackage = outgoing.count(where: \.isPackage)
+            cePackage = outgoing.count { $0.isPackage && scanned.contains($0.targetModule) }
             caDirect = importers.subtracting(tests).count
             caTests = importers.intersection(tests).count
         }
@@ -108,18 +114,18 @@ extension CrossCheckShape {
     static func moduleValues(_ facts: CrossCheckReference.Facts) -> [Value] {
         let feeds = oneSidedPairs(facts)
         let tests = testTargets(facts)
-        let packages = Set(facts.targets.map(\.name) + facts.moduleEdges.filter(\.isPackage).map(\.targetModule))
+        let scanned = Set(facts.targets.map(\.name))
         return facts.targets.flatMap { target -> [Value] in
             guard let syntax = facts.syntaxValues[target.name] else {
                 return []
             }
             let name = target.name
-            let index = IndexCounts(name, edges: facts.moduleEdges, tests: tests)
+            let index = IndexCounts(name, edges: facts.moduleEdges, scanned: scanned, tests: tests)
             let outgoing = feeds.filter { $0.source == name }
             let incoming = feeds.filter { $0.target == name }
-            let toPackages = outgoing.filter { packages.contains($0.target) }
+            let toScanned = outgoing.filter { scanned.contains($0.target) }
             let fromTests = incoming.filter { tests.contains($0.source) }
-            let cePackage = count(name, "cePackage", (syntax.cePackage, index.cePackage), fedBy: toPackages)
+            let cePackage = count(name, "cePackage", (syntax.cePackage, index.cePackage), fedBy: toScanned)
             let fromProduction = incoming.subtracting(fromTests)
             let caDirect = count(name, "caDirect", (syntax.caDirect, index.caDirect), fedBy: fromProduction)
             return [

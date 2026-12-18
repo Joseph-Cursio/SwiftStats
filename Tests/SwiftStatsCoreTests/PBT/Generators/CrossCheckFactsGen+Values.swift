@@ -12,10 +12,15 @@
 //  A value that is one more is synthetic. SwiftCodeMetrics counts a module's
 //  values from the imports SwiftStats reads its pairs from, and every target
 //  it is given is a package module to the index, so no scan is known to give
-//  a value more than its pairs explain. One scan gives a value less: with a
-//  target that has no Swift source, `cePackage` leaves out an edge the index
-//  counts, and no pair feeds the difference. That isn't drawn, since what it
-//  should give awaits a ruling (`CrossCheckTests.packageEdgeOutsideTargets`).
+//  a value more than its pairs explain.
+//
+//  The other way round, the index can have a `package` edge to a target that
+//  has no Swift source, which neither the facts nor SwiftCodeMetrics list. It
+//  is drawn (`unscannedTarget`), and neither side's `cePackage` counts it
+//  (design erratum E13). A label counts every such edge: were one counted, its
+//  module's `cePackage` would be one more. A `cePackage` that one-sided pairs
+//  explain beside such an edge comes too seldom for a label (13 of 1,000
+//  draws); `CrossCheckTests.reexportBesideUnscannedTarget` has it.
 //
 //  Two labels count for each value, only where its own draw is one more and
 //  the reference leaves its item unclassified: no one-sided pair feeds it;
@@ -92,8 +97,13 @@ extension CrossCheckFactsGen {
         }
     }
 
+    /// A target of the package with no Swift source, so not one the facts
+    /// list: a C target, as a scan gives it.
+    static let unscannedTarget = "CShim"
+    /// The label of a `package` edge to it.
+    static let unscannedEdge = "a package edge to a target with no Swift source"
     /// Every label of this file.
-    static let valueLabels = CountedValue.allCases.flatMap { [$0.unfedLabel, $0.unrelatedLabel] }
+    static let valueLabels = CountedValue.allCases.flatMap { [$0.unfedLabel, $0.unrelatedLabel] } + [unscannedEdge]
     /// How many times no delta is listed among the deltas: one count in
     /// eight is one more.
     static let noDeltaWeight = 7
@@ -147,6 +157,10 @@ extension CrossCheckFactsGen {
                     labels.insert(value.unrelatedLabel)
                 }
             }
+        }
+        let scanned = Set(targets.map(\.name))
+        if drawn.facts.moduleEdges.contains(where: { $0.kind == .package && scanned.contains($0.toModule) == false }) {
+            labels.insert(unscannedEdge)
         }
         return labels
     }

@@ -3,18 +3,19 @@
 //  SwiftStatsCore
 //
 //  Each joined SwiftCodeMetrics type's identity (M7b, design §3.6): its
-//  target, its path, its file when file-scoped, its kind class and its
-//  `localTo`. A nominal type's file scope is SwiftStats' reading of its
-//  primary record (`TypeIdentity`), so it equals M7's `typeIndex` key for
-//  a type not nested in an extension; when SwiftCodeMetrics' file key
-//  disagrees, the scan warns and keeps SwiftStats' reading. An extension
-//  group is stored when one of its facts joined a record. Should two types
-//  still map to one identity, the second in SwiftCodeMetrics' order isn't
-//  stored, across targets too, since targets are reduced one at a time;
-//  the warning names both types by target, path, `localTo` and file.
-//  Each type record is given the identity of the type it joined,
-//  an extension record that of the type holding its fact, which is what
-//  the reference attribution credits.
+//  target, its path as its primary record spells it (erratum E12), its
+//  file when file-scoped, its kind class and its `localTo`. A nominal
+//  type's file scope is SwiftStats' reading of its primary record
+//  (`TypeIdentity`), so it equals M7's `typeIndex` key for a type not
+//  nested in an extension; when SwiftCodeMetrics' file key disagrees, the
+//  scan warns and keeps SwiftStats' reading. An extension group is stored
+//  when one of its facts joined a record. Should two types still map to
+//  one identity, the second in SwiftCodeMetrics' order isn't stored,
+//  across targets too, since targets are reduced one at a time; the
+//  warning names both types by target, path, `localTo` and file. Each
+//  type record is given the identity of the type it joined, an extension
+//  record that of the type holding its fact, which is what the reference
+//  attribution credits.
 //
 
 import SwiftCodeMetrics
@@ -114,7 +115,7 @@ struct SyntaxTypeIdentities {
         fileScopedTypes: [String: Set<String>]
     ) -> SyntaxTypeIdentity? {
         let module = context.names.target(of: key.module)
-        let path = key.path.joined(separator: ".")
+        let path = entry.typePath
         if entry.isGroup {
             guard entry.facts.contains(where: { context.joined.facts[$0].record != nil }) else {
                 return nil
@@ -124,13 +125,14 @@ struct SyntaxTypeIdentities {
         guard let primary = entry.records.first.map({ context.placed.types[$0] }) else {
             return nil
         }
+        let name = key.path.joined(separator: ".")
         let typeFile = TypeIdentity(primary, fileScopedTypes: fileScopedTypes[primary.file] ?? []).typeFile
         let isFileScoped = typeFile.isEmpty == false
         if (key.file != nil) != isFileScoped || (isFileScoped && key.file != primary.file) {
             problems.append(FunctionCouplingMapper.Problem(
                 file: primary.file,
                 line: primary.range.start.line,
-                message: "SwiftCodeMetrics and SwiftStats disagree on whether \(path) is file-scoped"
+                message: "SwiftCodeMetrics and SwiftStats disagree on whether \(name) is file-scoped"
             ))
         }
         return SyntaxTypeIdentity(

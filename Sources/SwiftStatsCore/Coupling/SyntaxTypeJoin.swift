@@ -7,18 +7,19 @@
 //  SwiftCodeMetrics extension fact, unresolved ones included, joins the
 //  extension record of its file that starts where it starts, else the
 //  innermost one holding its start. A nominal type joins the records of
-//  its target with its path, in its file when SwiftCodeMetrics keys it by
-//  file: for a record nested in an extension, the path SwiftCodeMetrics
-//  gives it, the path of the type holding the extension's fact followed by
-//  the record's own components after the extension's; for a local type,
-//  the records of its path inside the SwiftStats record that its
-//  enclosing SwiftCodeMetrics function joined. SwiftCodeMetrics merges
-//  every declaration of one key, so one type may join several records:
-//  the first by file in the walk's order (`NFC.precedes`, code point order
-//  breaking a tie), then start, is the primary, the declaration
-//  SwiftCodeMetrics reads first, and the rest its variants. Whatever
-//  joins nothing is a warning. The file imports SwiftCodeMetrics, so it
-//  never spells the four names both modules declare (design §1.5).
+//  its target with its path, backticks aside, in its file when
+//  SwiftCodeMetrics keys it by file: for a record nested in an extension,
+//  the path SwiftCodeMetrics gives it, the path of the type holding the
+//  extension's fact followed by the record's own components after the
+//  extension's; for a local type, the records of its path inside the
+//  SwiftStats record that its enclosing SwiftCodeMetrics function joined.
+//  SwiftCodeMetrics merges every declaration of one key, so one type may
+//  join several records: the first by file in the walk's order
+//  (`NFC.precedes`, code point order breaking a tie), then start, is the
+//  primary, the declaration SwiftCodeMetrics reads first, and the rest
+//  its variants. Whatever joins nothing is a warning. The file imports
+//  SwiftCodeMetrics, so it never spells the four names both modules
+//  declare (design §1.5).
 //
 
 import SwiftCodeMetrics
@@ -43,6 +44,14 @@ enum SyntaxTypeJoin {
         var record: Int?
     }
 
+    /// The outermost extension record holding a type record.
+    struct Extended: Hashable, Sendable {
+        /// The extension record, by its place in the type records.
+        let record: Int
+        /// The entry, by its place, of the type holding the fact it joined.
+        let entry: Int
+    }
+
     /// One SwiftCodeMetrics type and the records it joined.
     struct Entry: Hashable, Sendable {
         /// Its target's place in `PackageSyntax.modules`.
@@ -60,6 +69,10 @@ enum SyntaxTypeJoin {
         /// record, or SwiftCodeMetrics' key when that joins none; empty
         /// otherwise.
         var localTo = ""
+        /// The path its identity stores: SwiftCodeMetrics', spelled as its
+        /// primary record spells it (erratum E12); an extension group's as
+        /// SwiftCodeMetrics writes it.
+        var typePath = ""
     }
 
     /// What the joins made of every SwiftCodeMetrics type.

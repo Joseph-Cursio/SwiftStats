@@ -3,7 +3,8 @@
 //  SwiftStatsCore
 //
 //  How the scan names a syntax type (M7b, design §3.6): its target, its
-//  SwiftCodeMetrics path joined with dots, its file when it is
+//  SwiftCodeMetrics path joined with dots, each name with the backticks its
+//  type record writes (erratum E12), its file when it is
 //  file-scoped, whether it is a nominal type or an extension group, and,
 //  for a local type, the key of the SwiftStats record of its enclosing
 //  function. SwiftCodeMetrics keys each of its types uniquely, and each
@@ -32,7 +33,8 @@ public struct SyntaxTypeIdentity: Codable, Hashable, Sendable {
 
     /// The type's target.
     public let module: String
-    /// SwiftCodeMetrics' path of the type, joined with `.`.
+    /// SwiftCodeMetrics' path of the type, joined with `.`, a nominal
+    /// type's names spelled as its type record spells them.
     public let typePath: String
     /// The type's file when it is file-scoped; empty otherwise.
     public let typeFile: String

@@ -8,7 +8,9 @@
 //  reference's compare as values. An endpoint's parts are its module, type
 //  path, file and kind class; a referrer's key is the referenced type's
 //  parts then the owner's or the container's description; a cycle's is
-//  its members' parts in code point order, joined.
+//  its members' parts in code point order, joined. Two listings are equal
+//  when their keys have the same scalars: `String`'s `==` would take a key
+//  in another spelling for the one design erratum E14 asks for.
 //
 
 @testable import SwiftStatsCore
@@ -51,6 +53,16 @@ struct CrossCheckListing: Hashable, Sendable, CustomStringConvertible {
         self.side = side
         self.kind = kind
         self.key = key
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.family == rhs.family && lhs.side == rhs.side && lhs.kind == rhs.kind
+            && areSpelledAlike(lhs.key, rhs.key)
+    }
+
+    /// Whether `lhs` and `rhs` are the same texts, scalar for scalar.
+    static func areSpelledAlike(_ lhs: [String], _ rhs: [String]) -> Bool {
+        lhs == rhs && zip(lhs, rhs).allSatisfy { $0.utf8.elementsEqual($1.utf8) }
     }
 
     /// The parts of `endpoint`: module, type path, file and kind class.

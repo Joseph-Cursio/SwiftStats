@@ -23,16 +23,16 @@ extension CrossCheckReferenceRun {
         case container(String)
         /// An owner row's owner type.
         case owner(Key)
+    }
 
-        /// Its spelling in an item's key.
-        var parts: [String] {
-            switch self {
-            case .container(let description):
-                return [description]
+    /// How an item's key spells `referrer`.
+    func parts(_ referrer: Referrer) -> [String] {
+        switch referrer {
+        case .container(let description):
+            [description]
 
-            case .owner(let key):
-                return key.parts
-            }
+        case .owner(let key):
+            parts(key)
         }
     }
 
@@ -60,11 +60,11 @@ extension CrossCheckReferenceRun {
                     }
                 }
                 let kind = indexReferrerKind(target, referrer: referrer, mask: mask, edges: edges)
-                found.append(item(.referrers, .index, kind, target.parts + referrer.parts))
+                found.append(item(.referrers, .index, kind, parts(target) + parts(referrer)))
             }
             for source in syntax.subtracting(owners) {
                 let kind = syntaxReferrerKind(target, source: source, edges: edges)
-                found.append(item(.referrers, .syntax, kind, target.parts + source.parts))
+                found.append(item(.referrers, .syntax, kind, parts(target) + parts(source)))
             }
         }
         return found

@@ -30,9 +30,9 @@ extension CrossCheckReference {
             [module, typePath, typeFile, isGroup ? "extensionGroup" : "nominal"]
         }
 
-        /// The path's first component: its outermost type's name.
+        /// The path's first name: its outermost type's.
         var outermost: String {
-            String(typePath.prefix { $0 != "." })
+            CrossCheckReference.names(of: typePath)[0]
         }
     }
 

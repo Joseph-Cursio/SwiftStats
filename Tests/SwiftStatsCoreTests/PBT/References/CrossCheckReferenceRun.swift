@@ -60,6 +60,8 @@ struct CrossCheckReferenceRun {
     let syntaxHolders: [Key: [CrossCheckReference.SyntaxType]]
     /// The USRs holding each key.
     let indexHolders: [Key: Set<String>]
+    /// Each key as an item writes it (design erratum E14).
+    let spellings: [Key: Key]
     /// The syntax types by identity.
     let types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
     /// The type records by file.
@@ -73,6 +75,7 @@ struct CrossCheckReferenceRun {
         indexHolders = facts.indexTypes.reduce(into: [:]) { holders, row in
             holders[row.key, default: []].insert(row.usr)
         }
+        spellings = CrossCheckReference.spellings(facts)
         types = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
         records = Dictionary(grouping: facts.typeRecords) { $0.file }
     }
@@ -98,6 +101,11 @@ struct CrossCheckReferenceRun {
         var found = pairs.map(\.item) + valueItems(pairs: pairs) + Array(edges.items.values)
         found += referrerItems(edges: edges) + cycleItems(edges: edges) + testModuleItems(edges: edges)
         return found.sorted(by: Self.precedes)
+    }
+
+    /// `key`'s parts as an item's key spells them.
+    func parts(_ key: Key) -> [String] {
+        (spellings[key] ?? key).parts
     }
 
     /// Whether `module` is a test target.
@@ -149,14 +157,14 @@ struct CrossCheckReferenceRun {
     /// erratum E11: the type's own name before its last component alone).
     func primaryRecord(of holder: CrossCheckReference.SyntaxType) -> CrossCheckReference.TypeRecord? {
         let path = holder.identity.key.typePath
-        let last = path.split(separator: ".").last.map(String.init) ?? ""
+        let last = CrossCheckReference.components(of: path).last
         let isLocal = !holder.identity.localTo.isEmpty
         let onLine = (records[holder.file] ?? []).filter { record in
             record.module == holder.identity.key.module && record.start.line == holder.line
                 && !record.isExtension && record.isLocal == isLocal
         }
         let named = onLine.filter { $0.name == path }
-        let alike = onLine.filter { $0.name.split(separator: ".").last.map(String.init) == last }
+        let alike = onLine.filter { CrossCheckReference.components(of: $0.name).last == last }
         return (named.isEmpty ? alike : named).min { $0.start.column < $1.start.column }
     }
 
@@ -168,7 +176,7 @@ struct CrossCheckReferenceRun {
                   !path.isEmpty else {
                 continue
             }
-            let outermost = String(path.prefix { $0 != "." })
+            let outermost = CrossCheckReference.names(of: path)[0]
             found.insert(FamilyKey(module: function.module, typeFile: function.typeFile, outermost: outermost))
         }
         return found

@@ -125,9 +125,11 @@ extension CrossCheckFactsGen {
         }
 
         /// Adds the pool's types `draws` puts on each side, with their type
-        /// records; returns each pool type's USRs.
+        /// records; returns each pool type's USRs. The syntax side takes the
+        /// first of two types of one identity.
         private static func addTypes(_ draws: [TypeDraw], to facts: inout CrossCheckFacts) -> [[String]] {
             var usrs: [[String]] = []
+            var present: Set<SyntaxTypeIdentity> = []
             for (place, identity) in CrossCheckFactsGen.pool.enumerated() {
                 let draw = draws[place]
                 let unindexed = identity.module == "CoreTests" || identity.kindClass == .group
@@ -136,7 +138,7 @@ extension CrossCheckFactsGen {
                 for usr in held {
                     facts.indexTypes.append(CrossCheckSamples.indexType(identity, usr: usr, cycle: nil))
                 }
-                guard draw.onSyntax else {
+                guard draw.onSyntax, present.insert(identity).inserted else {
                     continue
                 }
                 let (file, lines) = CrossCheckFactsGen.record(ofPlace: place)
@@ -279,17 +281,15 @@ extension CrossCheckFactsGen {
         }
 
         /// Adds the syntax pairs, module edges and system modules drawn.
-        /// A `package` edge goes only to a target of the facts. A scan also
-        /// gives one to a target with no Swift source, which the facts don't
-        /// list, and whether that edge counts in the index side's `cePackage`
-        /// awaits a ruling (`CrossCheckTests.packageEdgeOutsideTargets`).
+        /// A `package` edge goes to a target of the facts, or to one with no
+        /// Swift source, which the facts don't list (`unscannedTarget`).
         private static func addModules(
             pairs: [PairDraw],
             moduleEdges: [PairDraw],
             systems: [Bool],
             to facts: inout CrossCheckFacts
         ) {
-            let names = Set(CrossCheckFactsGen.targets.map(\.name))
+            let names = Set(CrossCheckFactsGen.targets.map(\.name) + [CrossCheckFactsGen.unscannedTarget])
             var seen: Set<[String]> = []
             for draw in pairs where seen.insert([draw.source, draw.target]).inserted {
                 let count = max(draw.count, 1)

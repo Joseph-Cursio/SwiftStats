@@ -14,8 +14,10 @@
 //
 //  The table's field names are the keys of `Item.fields`, so an item has a
 //  field that shouldn't be there, or lacks one, as plainly as it has a
-//  wrong one. Texts compare as `String` does, in canonical equivalence, as
-//  the keys that merge facts do.
+//  wrong one. An endpoint's texts compare by their scalars, since erratum E14
+//  says how a key is spelled (`CrossCheckReference+Spelling`); every other
+//  text compares as `String` does, in canonical equivalence, as the keys
+//  that merge facts do.
 //
 //  The model shares with the product the facts it is given (the adapter
 //  `CrossCheckFactsGen.reference(_:)` copies them), the order
@@ -24,14 +26,7 @@
 //  out here. What each family lists is in `CrossCheckFieldsModelRun`, and a
 //  product item in the same form in `+Product`.
 //
-//  Three things the design leaves open, and how they are read:
-//  - **The `targetClass` of an edge merged from two into types of unlike
-//    classes.** A class is the target type's own (§2.3: "split by the
-//    **target's** class"), so edges into one type have one class. Two
-//    targets under one key, each local to a function, may differ, and §6.2
-//    says how every other fact of merged edges combines, not this one. The
-//    model names the classes, and a product item may show any one of them
-//    (`items(of:against:)`).
+//  Two things the design leaves open, and how they are read:
 //  - **`sharedBy`,** where both the syntax types and the USRs of a key are
 //    several: the larger number, since it counts the types that can't be
 //    told apart, and the same type is on both sides.
@@ -69,6 +64,10 @@ enum CrossCheckFieldsModel {
             let shared = sharedBy.map { " x\($0)" } ?? ""
             return "(" + parts.joined(separator: "|") + shared + ")"
         }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.sharedBy == rhs.sharedBy && CrossCheckListing.areSpelledAlike(lhs.parts, rhs.parts)
+        }
     }
 
     /// A field's value.
@@ -89,8 +88,6 @@ enum CrossCheckFieldsModel {
         case text(String)
         /// A list of texts.
         case texts([String])
-        /// One of several texts, nil for none: the design doesn't say which.
-        case undecided(Set<String?>)
 
         /// A count, or none.
         static func count(_ count: Int?) -> Self {

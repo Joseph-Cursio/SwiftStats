@@ -801,11 +801,38 @@ TARGET_CLASSES = {"concrete", "protocol", "view", "namespace"}
 NULL_REASONS = ["not_applicable_kind", "no_stored_properties", "fewer_than_two_members", "no_state_use"]
 
 
+PATH_PIECE = re.compile(r"`[^`]*`|[^`.]|(\.)", re.DOTALL)
+
+
+def path_components(path):
+    """Erratum E12: a type path's components as written. A dot between
+    backticks belongs to the name they escape."""
+    components = [""]
+    for piece in PATH_PIECE.finditer(path):
+        if piece.group(1):
+            components.append("")
+        else:
+            components[-1] += piece.group(0)
+    return components
+
+
+def bare_name(component):
+    """Erratum E12: a component without the backticks that escape it."""
+    return component[1:-1] if re.fullmatch(r"`[^`]+`", component) else component
+
+
+def path_names(path):
+    """A type path's names, as a tuple to compare: its components without
+    backticks, in NFC, as Swift's String compares them (erratum E14)."""
+    return tuple(nfc(bare_name(component)) for component in path_components(path))
+
+
 def key_tuple(key):
-    """A SwiftCodeMetrics TypeKey as a hashable value."""
+    """A SwiftCodeMetrics TypeKey as a hashable value, its texts in NFC: two
+    keys whose texts are canonically equal are one, as they are there."""
     local = key.get("localTo")
-    return (key["module"], tuple(key["path"]), key.get("file"),
-            None if local is None else (local["module"], local["text"], local.get("file")))
+    return (nfc(key["module"]), same_text(key["path"]), key.get("file") and nfc(key["file"]),
+            None if local is None else same_text((local["module"], local["text"], local.get("file"))))
 
 
 def key_description(key):
@@ -881,7 +908,9 @@ class Result:
         self.result = result
         self.key = result["key"]
         self.kind = result["kind"]
+        self.names = tuple(map(nfc, self.key["path"]))  # to compare, as path_names
         self.path = ".".join(self.key["path"])
+        self.stored_path = self.path  # spelled by its primary record (erratum E12)
         self.is_group = self.kind == "extension_group"
         self.records = []             # joined SwiftStats records (nominal)
         self.facts = []               # its ExtensionFacts
@@ -1083,25 +1112,65 @@ class TypeModel:
 
     # -- nominal types (design 3.2, 3.4)
 
-    def expected_path(self, record):
-        """Design 3.2's expected SwiftCodeMetrics path of a non-local record."""
+    def outermost_extension(self, record):
+        """The outermost extension record holding `record`, or None."""
         enclosing = [other for other in self.records_in[record.file]
                      if other.kind == "extension" and other is not record and other.contains(record)]
-        if not enclosing:
-            return record.name
-        outermost = min(enclosing, key=lambda other: (other.start_offset, -other.end_offset))
+        return min(enclosing, key=lambda other: (other.start_offset, -other.end_offset)) if enclosing else None
+
+    def expected_path(self, record):
+        """Design 3.2's expected SwiftCodeMetrics path of a non-local
+        record, as names without backticks (erratum E12)."""
+        outermost = self.outermost_extension(record)
+        if outermost is None:
+            return path_names(record.name)
         fact = self.fact_of.get(outermost.index)
         prefix = outermost.name + "."
         if fact is None or fact.holder is None:
             self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{record.start[0]}: "
                                   "its extension joins no extension of a SwiftCodeMetrics type, so design 3.2 "
                                   "gives it no expected path (its name is used)")
-            return record.name
+            return path_names(record.name)
         if not record.name.startswith(prefix):
             self.undecided.append(f"type record {record.module}.{record.name}: its name doesn't start with its "
                                   f"extension's rendered name {outermost.name!r} (its name is used)")
-            return record.name
-        return fact.holder.path + "." + record.name[len(prefix):]
+            return path_names(record.name)
+        return fact.holder.names + path_names(record.name[len(prefix):])
+
+    def spelled_path(self, entry):
+        """Erratum E12: the names of a type and the components its stored
+        path has, one for each. A group's are SwiftCodeMetrics' names. A
+        nominal type's names are spelled as its primary record's name
+        spells them, going back from the last while the two name the same;
+        the rest, when an extension holds the record, as the extended
+        type's stored path spells them. SwiftCodeMetrics splits the name of
+        another module's type at each dot, one inside backticks too, so a
+        group's split names are put together as the extension has them."""
+        names, spelled = list(entry.key["path"]), list(entry.key["path"])
+        if entry.is_group or entry.primary is None:
+            return names, spelled
+        if not entry.primary.is_local:
+            extension = self.outermost_extension(entry.primary)
+            fact = self.fact_of.get(extension.index) if extension else None
+            if fact is not None and fact.holder is not None:
+                held = len(fact.holder.names)
+                outer_names, outer = self.spelled_path(fact.holder)
+                if fact.holder.is_group:
+                    given = [bare_name(component) for component in path_components(extension.name)]
+                    for start in range(len(given)):
+                        whole = given[start:]
+                        pieces = [nfc(piece) for name in whole for piece in name.split(".") if piece]
+                        if len(whole) < held and pieces == list(fact.holder.names):
+                            outer_names, outer = whole, whole
+                            break
+                names[:held], spelled[:held] = outer_names, outer
+        written = path_components(entry.primary.name)
+        for back in range(1, min(len(written), len(names)) + 1):
+            name = bare_name(written[-back])
+            if nfc(name) != nfc(names[-back]):
+                break
+            spelled[-back] = names[-back] if name == written[-back] else written[-back]
+        return names, spelled
 
     def join_nominals(self):
         nominal = [record for record in self.records if record.kind != "extension"]
@@ -1109,7 +1178,7 @@ class TypeModel:
         by_local_name = defaultdict(list)
         for record in nominal:
             if record.is_local:
-                by_local_name[(record.module, record.name)].append(record)
+                by_local_name[(record.module, path_names(record.name))].append(record)
             else:
                 by_expected[(record.module, self.expected_path(record))].append(record)
         claims = defaultdict(list)
@@ -1118,7 +1187,7 @@ class TypeModel:
                 continue
             target = self.target(entry.key["module"])
             if entry.key.get("localTo") is None:
-                for record in by_expected[(target, entry.path)]:
+                for record in by_expected[(target, entry.names)]:
                     if entry.key.get("file") is None or record.file == entry.key["file"]:
                         claims[record.index].append(entry)
                 continue
@@ -1128,13 +1197,13 @@ class TypeModel:
                 # (its `<context>` key of a property initialiser), so the type
                 # joins the module's local records of its path that lie in no
                 # SwiftStats function record.
-                for record in by_local_name[(target, entry.path)]:
+                for record in by_local_name[(target, entry.names)]:
                     if (entry.key.get("file") is None or record.file == entry.key["file"]) \
                             and self.in_no_function(record):
                         claims[record.index].append(entry)
                 continue
             area_file, area_start, area_end = entry.area
-            for record in by_local_name[(target, entry.path)]:
+            for record in by_local_name[(target, entry.names)]:
                 if record.file == area_file and area_start <= record.start_offset and record.end_offset <= area_end:
                     claims[record.index].append(entry)
         by_index = {record.index: record for record in nominal}
@@ -1160,6 +1229,8 @@ class TypeModel:
             if entry.primary.kind != entry.kind:
                 self.exact(f"SwiftCodeMetrics reads {self.target(entry.key['module'])}.{entry.path} as {entry.kind} "
                            f"and SwiftStats as {entry.primary.kind}")
+        for entry in self.results:
+            entry.stored_path = ".".join(self.spelled_path(entry)[1])
         joined = {record.index for entry in self.results for record in entry.records}
         for record in nominal:
             if record.index not in joined:
@@ -1212,7 +1283,7 @@ class TypeModel:
                 if not any(fact.record is not None for fact in entry.facts):
                     self.tallies["extension groups none of whose facts joins (not stored)"] += 1
                     continue
-                identity = (target, entry.path, "", "extensionGroup", "")
+                identity = (target, entry.stored_path, "", "extensionGroup", "")
             else:
                 if entry.primary is None:
                     continue
@@ -1221,7 +1292,7 @@ class TypeModel:
                 scm_file = entry.key.get("file")
                 if (scm_file is not None) != scoped or (scoped and scm_file != entry.primary.file):
                     self.exact(f"SwiftCodeMetrics and SwiftStats disagree on whether {entry.path} is file-scoped")
-                identity = (target, entry.path, type_file, "nominal", entry.local_to)
+                identity = (target, entry.stored_path, type_file, "nominal", entry.local_to)
             if identity in seen:
                 # Reading 21: the two descriptions are masked.
                 self.masked("SwiftCodeMetrics types ", " map to one identity; the second isn't stored")
@@ -1324,8 +1395,10 @@ class TypeModel:
             if (source, destination) not in self.edges:
                 self.tallies[f"{how} references: no stored edge for the pair"] += 1
                 return
-            last = reference["spelling"].split(".")[-1]
-            alias = last != reference["target"]["path"][-1] and last != "Self"
+            # Both are SwiftCodeMetrics' names without backticks, so a raw
+            # identifier's may hold dots (erratum E12).
+            spelling, last = nfc(reference["spelling"]), nfc(reference["target"]["path"][-1])
+            alias = not any(("." + spelling).endswith("." + name) for name in (last, "Self"))
             credited[(source, destination)].append((alias, position))
             self.tallies[f"{how} references credited" + ("" if position else " without a position")] += 1
 
@@ -3348,6 +3421,11 @@ def mode_edges(args):
 # the 28th, `attributeName`, as row 16 of group C, after
 # `signatureExpression`: a type named as an attribute, for which
 # SwiftCodeMetrics makes no type edge.
+# Design 6.2's erratum E14 (Docs/m7b-decisions.md, 2026-12-18): two texts that
+# are canonically equal name one type, as Swift's String compares them, so this
+# mode compares every text of a type in NFC, and it writes a key its facts hold
+# in several spellings in the one that comes first by code points. Module pairs
+# and container descriptions aren't type keys: they compare as they are.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
     ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
     ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
@@ -3412,6 +3490,12 @@ def mask_value(names, problems, where):
             continue
         value |= MASK_BIT[name]
     return value
+
+
+def same_text(parts):
+    """`parts` in NFC: equal exactly when Swift's String takes every part of
+    the two as equal (design 6.2's erratum E14); a part that is None stays."""
+    return tuple(part and nfc(part) for part in parts)
 
 
 def first_position(positions):
@@ -3676,55 +3760,86 @@ class CrossModel:
     # -- keys, endpoints and the member rules 1-5
 
     def prepare(self):
+        """The lookups, over copies of the facts with every text that is only
+        compared in NFC (erratum E14). What an item shows keeps its spelling:
+        a holder's identity as stored is `spelled`."""
         facts = self.facts
+        self.targets = {nfc(name): target for name, target in facts.targets.items()}
+        self.spellings = self.first_spellings()
+        self.syntax_types = [
+            {"identity": same_text(entry["identity"]), "key": same_text(entry["identity"])[:4],
+             "localTo": nfc(entry["identity"][4]), "spelled": entry["identity"], "isTest": entry["isTest"],
+             "file": entry["file"] and nfc(entry["file"]), "line": entry["line"]}
+            for entry in facts.syntax_types]
         self.syntax_holders = defaultdict(list)
         self.type_of = {}
-        for syntax_type in facts.syntax_types:
-            module, path, file, kind_class, local_to = syntax_type["identity"]
-            key = (module, path, file, kind_class)
-            syntax_type["key"] = key
-            syntax_type["localTo"] = local_to
-            self.syntax_holders[key].append(syntax_type)
+        for syntax_type in self.syntax_types:
+            self.syntax_holders[syntax_type["key"]].append(syntax_type)
             self.type_of[syntax_type["identity"]] = syntax_type
+        self.index_rows = [dict(row, key=same_text(row["key"])) for row in facts.index_types]
         self.index_holders = defaultdict(set)
-        for row in facts.index_types:
+        for row in self.index_rows:
             self.index_holders[row["key"]].add(row["usr"])
+        self.edge_rows = [dict(row, to=same_text(row["to"]), **{"from": row["from"] and same_text(row["from"])})
+                          for row in facts.type_edges]
+        self.type_records = [dict(record, module=nfc(record["module"]), name=nfc(record["name"]),
+                                  file=nfc(record["file"])) for record in facts.type_records]
+        self.function_records = {nfc(key): tuple(part and nfc(part) for part in record)
+                                 for key, record in facts.function_records.items()}
         self.records_at = defaultdict(list)
-        for record in facts.type_records:
-            start = record["range"]["start"]
-            self.records_at[(record["module"], record["file"], start["line"])].append(record)
         self.records_in = defaultdict(list)
-        for record in facts.type_records:
+        for record in self.type_records:
+            self.records_at[(record["module"], record["file"], record["range"]["start"]["line"])].append(record)
             self.records_in[record["file"]].append(record)
         self.if_config_cache = {}
 
+    def first_spellings(self):
+        """Erratum E14: each key in NFC, with the spelling it is written in,
+        the first by code points (target, type path, file) of every fact that
+        names a type by it, on either side: the syntax types, the ends of the
+        syntax edges, the members of the syntax cycles, the typeIndex rows and
+        the ends of the typeEdge rows."""
+        facts = self.facts
+        held = [entry["identity"] for entry in facts.syntax_types]
+        held += [edge[end] for edge in facts.syntax_edges for end in ("from", "to")]
+        held += [member for members in facts.syntax_cycles for member in members]
+        held += [row["key"] for row in facts.index_types]
+        held += [row[end] for row in facts.type_edges for end in ("from", "to") if row[end] is not None]
+        first = {}
+        for spelled in {identity[:4] for identity in held}:
+            key = same_text(spelled)
+            first[key] = min(first.get(key, spelled), spelled)
+        return first
+
     def is_test(self, module):
-        return self.facts.targets.get(module, {}).get("isTest", False)
+        return self.targets.get(nfc(module), {}).get("isTest", False)
 
     def is_plugin(self, module):
-        return self.facts.targets.get(module, {}).get("type") == "plugin"
+        return self.targets.get(nfc(module), {}).get("type") == "plugin"
 
-    def key_of(self, identity):
-        return identity[:4]
+    @staticmethod
+    def key_of(identity):
+        return same_text(identity)[:4]
 
     def shared(self, key):
         return len(self.syntax_holders.get(key, [])) > 1 or len(self.index_holders.get(key, ())) > 1
 
     def endpoint(self, key):
-        """Design 6.6's endpoint for a key (readings 77, 78)."""
-        module, path, file, kind_class = key
+        """Design 6.6's endpoint for a key (readings 77, 78), in the key's one
+        spelling (erratum E14)."""
+        module, path, file, kind_class = self.spellings.get(key, key)
         out = {"module": module, "typePath": path, "typeFile": file, "kindClass": kind_class}
         holders = self.syntax_holders.get(key, [])
         count = max(len(holders), len(self.index_holders.get(key, ())))
         if len(holders) == 1 and holders[0]["localTo"]:
-            out["localTo"] = holders[0]["localTo"]
+            out["localTo"] = holders[0]["spelled"][4]
         if count > 1:
             out["sharedBy"] = count
         return out
 
     def parts(self, key):
         endpoint = self.endpoint(key)
-        return [key[0], key[1], key[2], key[3], endpoint.get("localTo", "")]
+        return [endpoint.get(name, "") for name in ("module", "typePath", "typeFile", "kindClass", "localTo")]
 
     def primary_record(self, holder):
         """The syntax type's primary type record: the record (not an
@@ -3732,11 +3847,11 @@ class CrossModel:
         stored file and line named as its path, or, when none is, whose last
         name component is its path's; the leftmost either way (design 2.3:
         `file`, `line` are the primary record's; 3.4: a local type joins
-        local records; 6.3's erratum E11)."""
+        local records; 6.3's errata E11 and E12)."""
         module, path = holder["identity"][0], holder["identity"][1]
-        last = path.split(".")[-1]
+        last = path_components(path)[-1]
         found = [record for record in self.records_at.get((module, holder["file"], holder["line"]), [])
-                 if record.get("kind") != "extension" and record["name"].split(".")[-1] == last
+                 if record.get("kind") != "extension" and path_components(record["name"])[-1] == last
                  and bool(record.get("isLocal")) == bool(holder["localTo"])]
         found.sort(key=lambda record: (record["name"] != path, record["range"]["start"]["column"]))
         return found[0] if found else None
@@ -3784,13 +3899,14 @@ class CrossModel:
         return found
 
     def families(self, key):
-        """Rule 12's syntax nesting families of a key (reading 79)."""
+        """Rule 12's syntax nesting families of a key (reading 79), by
+        outermost names without backticks (erratum E12)."""
         module, path, file, _ = key
-        found = {(module, file, path.split(".")[0])}
+        found = {(module, file, path_names(path)[0])}
         for holder in self.syntax_holders.get(key, []):
-            record = self.facts.function_records.get(holder["localTo"]) if holder["localTo"] else None
+            record = self.function_records.get(holder["localTo"]) if holder["localTo"] else None
             if record and record[1]:
-                found.add((record[0], record[2] or "", record[1].split(".")[0]))
+                found.add((record[0], record[2] or "", path_names(record[1])[0]))
         return found
 
     def one_family(self, first, second):
@@ -3872,7 +3988,10 @@ class CrossModel:
         into = [edge for edge in edges if edge["toModule"] == module and edge["kind"] == "package"]
         values = {
             "ceAll": len({edge["toModule"] for edge in out}),
-            "cePackage": len({edge["toModule"] for edge in out if edge["kind"] == "package"}),
+            # Erratum E13: a `package` edge to a target with no Swift source
+            # isn't one to a scanned target, and SwiftCodeMetrics counts those.
+            "cePackage": len({edge["toModule"] for edge in out
+                              if edge["kind"] == "package" and nfc(edge["toModule"]) in self.targets}),
             "caDirect": len({edge["fromModule"] for edge in into if not self.is_test(edge["fromModule"])}),
             "caTests": len({edge["fromModule"] for edge in into if self.is_test(edge["fromModule"])}),
         }
@@ -3950,7 +4069,7 @@ class CrossModel:
         facts = self.facts
         self.test_edges = Counter()
         index = {}
-        for row in facts.type_edges:
+        for row in self.edge_rows:
             if not row["mask"] & MASK_BIT["edge"]:
                 continue
             if row["from"] is None:
@@ -3962,13 +4081,13 @@ class CrossModel:
             merged["positions"].append(row["position"])
         syntax = {}
         for edge in facts.syntax_edges:
-            ends = [self.type_of.get(edge["from"]), self.type_of.get(edge["to"])]
+            ends = [self.type_of.get(same_text(edge["from"])), self.type_of.get(same_text(edge["to"]))]
             if None in ends:
                 self.problems.append(f"a syntax edge names a type the syntax types lack: "
                                      f"{identity_text_of(edge['from'])} -> {identity_text_of(edge['to'])}")
                 continue
             if any(end["isTest"] for end in ends):
-                for module in {end["identity"][0] for end in ends if end["isTest"]}:
+                for module in {end["spelled"][0] for end in ends if end["isTest"]}:
                     self.test_edges[module] += 1
                 continue
             merged = syntax.setdefault((self.key_of(edge["from"]), self.key_of(edge["to"])), [])
@@ -3991,7 +4110,7 @@ class CrossModel:
         for (source, target), merged in syntax.items():
             if (source, target) in index:
                 continue
-            merged.sort(key=lambda edge: (edge["from"], edge["to"]))
+            merged.sort(key=lambda edge: (edge["from"], edge["to"]))  # Identity order: 6.2's targetClass is the first's
             kinds = sorted({kind for edge in merged for kind in edge["kinds"]})
             alias_only = all(edge["aliasOnly"] for edge in merged)
             first = first_position([(edge["file"], edge["line"]) for edge in merged])
@@ -4058,11 +4177,11 @@ class CrossModel:
         one identity that disagree give it none. Records are compared by
         value, not by object."""
         records_in = defaultdict(set)
-        for record in self.facts.type_records:
+        for record in self.type_records:
             records_in[(record["module"], record["file"])].add(self.record_value(record))
         primaries, standing, scopes = {}, defaultdict(set), defaultdict(list)
         nominals = set()
-        for holder in self.facts.syntax_types:
+        for holder in self.syntax_types:
             if holder["key"][3] != "nominal":
                 continue
             if not holder["localTo"]:
@@ -4109,7 +4228,7 @@ class CrossModel:
         free function. Records are compared by value (reading 103)."""
         records_in, primaries, standing, scopes, nominals = places
         scope = holder["localTo"]
-        record = self.facts.function_records.get(scope)
+        record = self.function_records.get(scope)
         owner = self.record_type(record)
         if owner is not None:
             return owner
@@ -4134,7 +4253,7 @@ class CrossModel:
         parent = record[3] if record else None
         while parent is not None and parent not in seen:
             seen.add(parent)
-            outer = self.facts.function_records.get(parent)
+            outer = self.function_records.get(parent)
             if outer is None:
                 break
             owner = self.record_type(outer)
@@ -4155,7 +4274,7 @@ class CrossModel:
             for edge in edges:
                 if edge["from"][3] != "nominal":
                     continue
-                owner = self.local_owners.get(edge["from"])
+                owner = self.local_owners.get(same_text(edge["from"]))
                 if owner is not None:
                     found.add((owner, self.key_of(edge["to"])))
         return found
@@ -4173,9 +4292,11 @@ class CrossModel:
     @staticmethod
     def encloses(outer, inner):
         """Whether the nominal key `outer` strictly encloses `inner`
-        (`typealiasExpansion`'s rule, as amended by design erratum E8)."""
-        return (outer[3] == "nominal" and outer[0] == inner[0] and inner[1].startswith(outer[1] + ".")
-                and (not outer[2] or outer[2] == inner[2]))
+        (`typealiasExpansion`'s rule, as amended by design errata E8 and
+        E12: names compare without backticks)."""
+        names, inner_names = path_names(outer[1]), path_names(inner[1])
+        return (outer[3] == "nominal" and outer[0] == inner[0] and len(names) < len(inner_names)
+                and inner_names[:len(names)] == names and (not outer[2] or outer[2] == inner[2]))
 
     def syntax_edge_kind(self, source, target, kinds, alias_only):
         found = self.member_rules(source) + self.member_rules(target)
@@ -4197,14 +4318,14 @@ class CrossModel:
         for source, target in self.syntax_edges:
             syntax[target].add(source)
         index = defaultdict(dict)
-        for row in self.facts.type_edges:
+        for row in self.edge_rows:
             if not row["mask"] & MASK_BIT["sameTarget"]:
                 continue
             referrer = ("owner", row["from"]) if row["from"] is not None else ("container", row["fromContainer"])
             merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": []})
             merged["mask"] |= row["mask"]
             merged["positions"].append(row["position"])
-        types = {holder["key"] for holder in self.facts.syntax_types
+        types = {holder["key"] for holder in self.syntax_types
                  if holder["key"][3] == "nominal" and not holder["isTest"]} | set(self.index_holders)
         for target in types:
             owners = {referrer[1] for referrer in index.get(target, {}) if referrer[0] == "owner"}
@@ -4262,12 +4383,12 @@ class CrossModel:
 
     def cycles(self):
         index_cycles = defaultdict(set)
-        for row in self.facts.index_types:
+        for row in self.index_rows:
             if row["cycle"] is not None:
                 index_cycles[row["cycle"]].add(row["key"])
         cycles = [("index", frozenset(members)) for _, members in sorted(index_cycles.items())]
         for members in self.facts.syntax_cycles:
-            ends = [self.type_of.get(identity) for identity in members]
+            ends = [self.type_of.get(same_text(identity)) for identity in members]
             if None in ends:
                 self.problems.append("a syntax cycle names a type the syntax types lack")
                 continue

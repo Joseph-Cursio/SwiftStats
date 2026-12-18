@@ -113,14 +113,14 @@ extension CrossCheckShapePBT {
     }
 
     /// The JSON's base runs: the rarest required antecedent, a test module's
-    /// item, comes in 166 of `CrossCheckFactsGenTests`' 1,000 draws with an
-    /// index run, so 200 runs miss it with chance `(1 - 0.166)^200`, about
-    /// 2 × 10⁻¹⁶ (design D14's 10⁻⁶, which asks for 77); a block not
-    /// compared comes in 239, and the rest in 334 or more. A container's
-    /// referrer, which has fields of its own, comes in 96, short of the 101
+    /// item, comes in 194 of `CrossCheckFactsGenTests`' 1,000 draws with an
+    /// index run, so 200 runs miss it with chance `(1 - 0.194)^200`, about
+    /// 2 × 10⁻¹⁹ (design D14's 10⁻⁶, which asks for 65); a block not
+    /// compared comes in 265, and the rest in 326 or more. A container's
+    /// referrer, which has fields of its own, comes in 97, short of the 101
     /// that a margin of a half asks for, so it isn't required; and no draw
     /// lacks a target class, and few have an instability of more than two
-    /// decimals (17 a syntax side's, none an index side's). `fixtureJSON`,
+    /// decimals (5 a syntax side's, none an index side's). `fixtureJSON`,
     /// `missingValuesJSON` and `exactNumbersJSON` have them.
     static let jsonRuns = 200
     /// The antecedents the JSON must reach: a block that isn't compared, and

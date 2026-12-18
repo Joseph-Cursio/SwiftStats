@@ -254,6 +254,7 @@ extension CrossCheckFactsGen {
         labels.formUnion(positionLabels(of: drawn.facts, items: items))
         labels.formUnion(maskLabels(of: drawn.reference, items: items))
         labels.formUnion(nameLabels(of: drawn.reference, items: items))
+        labels.formUnion(spellingLabels(of: drawn.reference, items: items))
         labels.formUnion(crowdingLabels(of: drawn, items: items))
         labels.formUnion(cycleLabels(of: drawn, items: items))
         labels.formUnion(ownerLabels(of: drawn, items: items))
@@ -287,7 +288,7 @@ extension CrossCheckFactsGen {
         let enclosed = facts.syntaxEdges.contains { edge in
             aliased.contains { alias in
                 alias.target == edge.target
-                    && CrossCheck.encloses(CrossCheckKey(alias.source), CrossCheckKey(edge.source))
+                    && CrossCheck.encloses(.init(CrossCheckKey(alias.source)), .init(CrossCheckKey(edge.source)))
             }
         }
         if enclosed {

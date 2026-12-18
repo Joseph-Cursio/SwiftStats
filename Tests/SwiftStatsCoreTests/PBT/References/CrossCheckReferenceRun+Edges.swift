@@ -59,9 +59,13 @@ extension CrossCheckReferenceRun {
         var localPairs: Set<EdgeKey> = []
     }
 
-    /// Whether `outer` strictly encloses `inner` (rule 25's extension).
+    /// Whether `outer` strictly encloses `inner` (rule 25's extension), by
+    /// their names without backticks (erratum E12).
     static func encloses(_ outer: Key, _ inner: Key) -> Bool {
-        !outer.isGroup && outer.module == inner.module && inner.typePath.hasPrefix(outer.typePath + ".")
+        let names = CrossCheckReference.names(of: outer.typePath)
+        let innerNames = CrossCheckReference.names(of: inner.typePath)
+        return !outer.isGroup && outer.module == inner.module
+            && innerNames.count > names.count && Array(innerNames.prefix(names.count)) == names
             && (outer.typeFile.isEmpty || outer.typeFile == inner.typeFile)
     }
 
@@ -95,12 +99,12 @@ extension CrossCheckReferenceRun {
         }
         for (key, mask) in sets.index where sets.syntax[key] == nil {
             let kind = indexEdgeKind(key, mask: mask, local: sets.localPairs.contains(key))
-            sets.items[key] = item(.edges, .index, kind, key.source.parts + key.target.parts)
+            sets.items[key] = item(.edges, .index, kind, parts(key.source) + parts(key.target))
         }
         for (key, merge) in sets.syntax where sets.index[key] == nil {
             let twin = isLocalTwin(key, index: sets.index, owners: owners)
             let kind = syntaxEdgeKind(key, merge: merge, syntax: sets.syntax, twin: twin)
-            sets.items[key] = item(.edges, .syntax, kind, key.source.parts + key.target.parts)
+            sets.items[key] = item(.edges, .syntax, kind, parts(key.source) + parts(key.target))
         }
         return sets
     }

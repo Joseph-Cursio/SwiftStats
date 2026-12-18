@@ -30,18 +30,21 @@ extension CrossCheckShapePBT {
     }
 
     /// The fields' base runs: the rarest required antecedent, a merged
-    /// syntax edge whose first stored edge is in a later file, comes in 79
+    /// syntax edge whose first stored edge is in a later file, comes in 75
     /// of `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
-    /// chance `(1 - 0.079)^300`, about 2 × 10⁻¹¹ (design D14's 10⁻⁶, which
-    /// asks for 168); the one whose first edge is on a later line comes in
-    /// 89, and the rest in 123 or more.
+    /// chance `(1 - 0.075)^300`, about 7 × 10⁻¹¹ (design D14's 10⁻⁶, which
+    /// asks for 178); an edge merged from rows of two spellings comes in 94,
+    /// the syntax edge whose first one is on a later line in 95, and the
+    /// rest in 115 or more.
     static let fieldRuns = 300
     /// The antecedents the fields must reach: rows of two files, of one line
     /// and partly with no place, of an edge and of a referrer, and rows of
     /// two masks; syntax edges merged from two places, the first stored not
     /// the first in place, and with mixed `aliasOnly`; endpoints that are
-    /// shared and local; an edge between a test target's own types; and a
-    /// cycle that overlaps one it shares no member with.
+    /// shared and local; an edge between a test target's own types; a cycle
+    /// that overlaps one it shares no member with; a `package` edge to a
+    /// target with no Swift source, which `cePackage` leaves out; and a key
+    /// held in two spellings, by the rows of one edge among others.
     static let fieldAntecedents = CrossCheckFactsGen.itemFieldLabels
 
     /// The line of `Audit.swift` both rows there are on, past that of the row
@@ -73,9 +76,8 @@ extension CrossCheckShapePBT {
     /// those it has and the model hasn't: empty when every item has the
     /// model's fields, each as often as the model lists it.
     static func fieldFailures(_ facts: CrossCheckReference.Facts, _ block: CrossCheckReport) -> [String] {
-        let modelled = CrossCheckFieldsModel.items(of: facts)
-        let expected = CrossCheckFieldsModel.tally(modelled)
-        let found = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: block, against: modelled))
+        let expected = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: facts))
+        let found = CrossCheckFieldsModel.tally(CrossCheckFieldsModel.items(of: block))
         guard found != expected else {
             return []
         }
@@ -192,14 +194,14 @@ extension CrossCheckShapePBT {
     /// lists an item, and takes the first place by file, line and column.
     /// Why it might not: a field read from the first or the last of several
     /// facts looks right on an item made of one; a place may be taken in the
-    /// list's order, from a row that has none, or by line before file; an
+    /// list's order, from a row that has none, or by line before file; the
+    /// class of a merged edge may be taken from the edge whose place it
+    /// shows, or from the last; an
     /// edge between two test types has two ends in one target; and an
     /// overlap group must be followed past its direct neighbours.
     /// Oracle: reference (`CrossCheckFieldsModel`, from the words of §6.2 and
     /// §6.6); shares the adapter of the facts and the order `NFC.precedes`,
-    /// not the product's merges, and takes any of the classes of edges
-    /// merged from unlike ones, since the design names none; planted defect:
-    /// `lastPlaceDetected`.
+    /// not the product's merges; planted defect: `lastPlaceDetected`.
     /// Tier: Strict (stop-ship).
     @Test("every field of the cross-check's items is what the facts give", .timeLimit(PBTBudget.timeLimit))
     func itemFieldsFollowTheFacts() async {

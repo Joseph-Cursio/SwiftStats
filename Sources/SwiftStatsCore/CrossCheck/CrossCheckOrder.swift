@@ -48,7 +48,8 @@ enum CrossCheckOrder: Hashable, Sendable {
     }
 
     /// Below 0 when `lhs` comes first, above when `rhs` does, 0 when
-    /// neither; a number comes before a text.
+    /// neither; a number comes before a text, and a text listed in NFC
+    /// before one in code point order.
     private static func compare(_ lhs: Self, _ rhs: Self) -> Int {
         switch (lhs, rhs) {
         case let (.number(left), .number(right)):

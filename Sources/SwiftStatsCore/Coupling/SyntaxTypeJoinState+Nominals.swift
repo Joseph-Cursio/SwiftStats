@@ -4,16 +4,17 @@
 //
 //  The nominal and local type joins (M7b, design §3.2, §3.4, §3.7). A
 //  non-local type joins the non-local records of its target whose
-//  expected path is its path, in its file when SwiftCodeMetrics keys it by
-//  file. A local type's key names its enclosing function by
-//  SwiftCodeMetrics' key, whose text drifts from SwiftStats', so the join
-//  finds that SwiftCodeMetrics record in the module, takes the SwiftStats
-//  record the function join gave it, and joins the local records of its
-//  path inside that record; the record's key becomes the type's `localTo`.
-//  When the function joins no record, `localTo` is SwiftCodeMetrics' key,
-//  its module named by target, the scan warns, and the type joins the
-//  local records of its path inside SwiftCodeMetrics' function record, or,
-//  when no SwiftCodeMetrics record has the key (a property initialiser's
+//  expected path is its path, names compared without backticks (erratum
+//  E12), in its file when SwiftCodeMetrics keys it by file. A local
+//  type's key names its enclosing function by SwiftCodeMetrics' key,
+//  whose text drifts from SwiftStats', so the join finds that
+//  SwiftCodeMetrics record in the module, takes the SwiftStats record the
+//  function join gave it, and joins the local records of its path inside
+//  that record; the record's key becomes the type's `localTo`. When the
+//  function joins no record, `localTo` is SwiftCodeMetrics' key, its
+//  module named by target, the scan warns, and the type joins the local
+//  records of its path inside SwiftCodeMetrics' function record, or, when
+//  no SwiftCodeMetrics record has the key (a property initialiser's
 //  `<context>` key), those inside no function record at all. A record
 //  claimed by several types goes to the one keyed by its file, or, for a
 //  local record, to the one whose function is smallest; otherwise to the
@@ -34,21 +35,19 @@ extension SyntaxTypeJoinState {
     /// What a warning names when it knows no file.
     private static let unknownFile = "an unknown file"
 
-    /// The text that keys a record or a type by target and path.
-    private static func pathKey(_ module: String, _ path: String) -> String {
-        module + "\u{0}" + path
-    }
-
-    /// Joins every nominal type to its records, in walk order, and warns
-    /// about types and records that join nothing and kinds that disagree.
+    /// Joins every nominal type to its records, in walk order, warns
+    /// about types and records that join nothing and kinds that disagree,
+    /// and gives every type its stored path.
     mutating func joinNominals(functions: SyntaxRecordJoin.Joined, offsets: TreeOffsets) {
-        var byPath: [String: [Int]] = [:]
-        var localByPath: [String: [Int]] = [:]
+        var byPath: [PathKey: [Int]] = [:]
+        var localByPath: [PathKey: [Int]] = [:]
         for (index, record) in placed.types.enumerated() where record.kind != .extensionDeclaration {
             if record.isLocal {
-                localByPath[Self.pathKey(record.module, record.name), default: []].append(index)
+                let path = EscapedPath.bareComponents(of: record.name)
+                localByPath[PathKey(module: record.module, path: path), default: []].append(index)
             } else {
-                byPath[Self.pathKey(record.module, expectedPath(of: index)), default: []].append(index)
+                extendedAround[index] = extended(around: index)
+                byPath[PathKey(module: record.module, path: expectedPath(of: index)), default: []].append(index)
             }
         }
         let locals = SyntaxTypeJoin.LocalFunctions(syntax: syntax, functions: functions, offsets: offsets)
@@ -57,7 +56,7 @@ extension SyntaxTypeJoinState {
         var claims: [Int: [Int]] = [:]
         for (entryIndex, entry) in entries.enumerated() where entry.isGroup == false {
             let result = syntax.modules[entry.module].analysis.types[entry.result]
-            let key = Self.pathKey(names.target(of: result.key.module), result.key.path.joined(separator: "."))
+            let key = PathKey(module: names.target(of: result.key.module), path: result.key.path)
             let placed = placed
             let keyFile = result.key.file
             let inFile = { (record: Int) in keyFile.map { placed.types[record].file == $0 } ?? true }
@@ -85,6 +84,9 @@ extension SyntaxTypeJoinState {
             entries[choose(record, among: claimants, areas: areas)].records.append(record)
         }
         warnAfterJoining(areas: areas, fallbacks: fallbacks)
+        for index in entries.indices {
+            entries[index].typePath = storedPath(ofEntry: index).joined(separator: ".")
+        }
     }
 
     /// Whether the record at `record` lies inside `area`.

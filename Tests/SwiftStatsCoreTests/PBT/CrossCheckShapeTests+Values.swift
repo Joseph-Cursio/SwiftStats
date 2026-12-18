@@ -198,8 +198,8 @@ extension CrossCheckShapeTests {
     }
 
     @Test("""
-        a package edge counts in cePackage and feeds it even when the facts list no such target, and a module with \
-        an edge of each kind counts once in ceAll
+        a package edge to a target the facts don't list counts in ceAll and feeds it, and does neither for \
+        cePackage; and a module with an edge of each kind counts once in ceAll
         """)
     func packageEdges() throws {
         var facts = Self.facts()
@@ -207,10 +207,12 @@ extension CrossCheckShapeTests {
             Self.moduleEdge("Alpha", "Assets", isPackage: true), Self.moduleEdge("Alpha", "Assets", isPackage: false)
         ]
         facts.syntaxValues = ["Alpha": Self.stored(ceAll: 0, cePackage: 0, caDirect: 0, caTests: 0, instability: nil)]
-        #expect(try Self.value(facts, "Alpha", "ceAll").index == 1)
+        let ceAll = try Self.value(facts, "Alpha", "ceAll")
+        #expect(ceAll.index == 1 && ceAll.explained)
+        #expect(ceAll.feeds == [Self.feed("Alpha", "Assets", "index")])
         let cePackage = try Self.value(facts, "Alpha", "cePackage")
-        #expect(cePackage.index == 1 && cePackage.explained)
-        #expect(cePackage.feeds == [Self.feed("Alpha", "Assets", "index")])
+        #expect(cePackage.index == 0 && cePackage.agrees && cePackage.feeds.isEmpty)
+        #expect(try Self.value(facts, "Alpha", "instability").agrees)
     }
 
     @Test("values agree by their bits: an instability of -0 isn't 0, and two nil ones agree")

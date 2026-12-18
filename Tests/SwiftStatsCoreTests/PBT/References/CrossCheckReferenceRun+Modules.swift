@@ -64,11 +64,13 @@ extension CrossCheckReferenceRun {
     }
 
     /// The index side's module values of `module`, with SwiftCodeMetrics'
-    /// definitions over `moduleEdge` (design §6.2.2).
+    /// definitions over `moduleEdge` (design §6.2.2): `cePackage` counts the
+    /// `package` edges to a target of the facts (design erratum E13).
     func indexValues(of module: String) -> CrossCheckReference.ModuleValues {
         let outgoing = facts.moduleEdges.filter { $0.sourceModule == module }
         let incoming = facts.moduleEdges.filter { $0.targetModule == module && $0.isPackage }
-        let cePackage = Set(outgoing.filter(\.isPackage).map(\.targetModule)).count
+        let reached = outgoing.filter { $0.isPackage && targets[$0.targetModule] != nil }
+        let cePackage = Set(reached.map(\.targetModule)).count
         let caDirect = Set(incoming.filter { !isTest($0.sourceModule) }.map(\.sourceModule)).count
         let total = caDirect + cePackage
         return CrossCheckReference.ModuleValues(

@@ -108,6 +108,8 @@ struct CrossCheck {
     let syntaxTypes: [SyntaxTypeIdentity: CrossCheckFacts.SyntaxType]
     /// The USRs holding each key.
     let indexHolders: [CrossCheckKey: Set<String>]
+    /// Each key as the block writes it (design erratum E14).
+    let spellings: [CrossCheckKey: CrossCheckKey]
     /// The nominal keys with no `typeIndex` row whose holders' primary
     /// records, or a record enclosing one, sit under an `#if` (rule 1).
     let underIfConfig: Set<CrossCheckKey>
@@ -146,6 +148,7 @@ struct CrossCheck {
             holders[CrossCheckKey(row), default: []].insert(row.usr)
         }
         indexHolders = holders
+        spellings = Self.spellings(facts)
         let unindexed = grouped.filter { key, _ in
             key.isGroup == false && holders[key] == nil
         }
@@ -230,8 +233,7 @@ struct CrossCheck {
         let candidates = (starts[place] ?? [])
             .filter { record in
                 record.isExtension == false && record.isLocal != holder.identity.localTo.isEmpty
-                    && record.name.split(separator: ".", omittingEmptySubsequences: false).last.map(String.init)
-                        == key.innermost
+                    && CrossCheckKey.innermost(of: record.name) == key.innermost
             }
             .sorted { $0.range.start.column < $1.range.start.column }
         return candidates.first { $0.name == key.typePath } ?? candidates.first
@@ -279,17 +281,19 @@ struct CrossCheck {
         return found
     }
 
-    /// `key`'s endpoint: its local function when exactly one syntax type
+    /// `key`'s endpoint, the only place the block takes a key's texts from:
+    /// its one spelling, its local function when exactly one syntax type
     /// holds it and that one is local, and how many hold it when several
     /// syntax types or USRs do.
     func endpoint(_ key: CrossCheckKey) -> CrossCheckEndpoint {
         let holders = syntaxHolders[key] ?? []
         let count = max(holders.count, indexHolders[key]?.count ?? 0)
         let only = holders.count == 1 ? holders[0].identity.localTo : ""
+        let spelled = spellings[key] ?? key
         return CrossCheckEndpoint(
-            module: key.module,
-            typePath: key.typePath,
-            typeFile: key.typeFile,
+            module: spelled.module,
+            typePath: spelled.typePath,
+            typeFile: spelled.typeFile,
             kindClass: key.kindClass,
             localTo: only.isEmpty ? nil : only,
             sharedBy: count > 1 ? count : nil
@@ -323,7 +327,7 @@ struct CrossCheck {
                 found.insert(NestingFamily(
                     module: enclosing.module,
                     file: enclosing.typeFile ?? "",
-                    outermost: String(path.prefix { $0 != "." })
+                    outermost: CrossCheckKey.outermost(of: path)
                 ))
             }
         }
