@@ -14,8 +14,10 @@
 //
 //  The table's field names are the keys of `Item.fields`, so an item has a
 //  field that shouldn't be there, or lacks one, as plainly as it has a
-//  wrong one. Texts compare as `String` does, in canonical equivalence, as
-//  the keys that merge facts do.
+//  wrong one. An endpoint's texts compare by their scalars, since erratum E14
+//  says how a key is spelled (`CrossCheckReference+Spelling`); every other
+//  text compares as `String` does, in canonical equivalence, as the keys
+//  that merge facts do.
 //
 //  The model shares with the product the facts it is given (the adapter
 //  `CrossCheckFactsGen.reference(_:)` copies them), the order
@@ -61,6 +63,10 @@ enum CrossCheckFieldsModel {
         var description: String {
             let shared = sharedBy.map { " x\($0)" } ?? ""
             return "(" + parts.joined(separator: "|") + shared + ")"
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.sharedBy == rhs.sharedBy && CrossCheckListing.areSpelledAlike(lhs.parts, rhs.parts)
         }
     }
 

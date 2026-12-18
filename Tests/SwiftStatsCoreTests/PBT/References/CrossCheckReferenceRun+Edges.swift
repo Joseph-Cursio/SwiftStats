@@ -99,12 +99,12 @@ extension CrossCheckReferenceRun {
         }
         for (key, mask) in sets.index where sets.syntax[key] == nil {
             let kind = indexEdgeKind(key, mask: mask, local: sets.localPairs.contains(key))
-            sets.items[key] = item(.edges, .index, kind, key.source.parts + key.target.parts)
+            sets.items[key] = item(.edges, .index, kind, parts(key.source) + parts(key.target))
         }
         for (key, merge) in sets.syntax where sets.index[key] == nil {
             let twin = isLocalTwin(key, index: sets.index, owners: owners)
             let kind = syntaxEdgeKind(key, merge: merge, syntax: sets.syntax, twin: twin)
-            sets.items[key] = item(.edges, .syntax, kind, key.source.parts + key.target.parts)
+            sets.items[key] = item(.edges, .syntax, kind, parts(key.source) + parts(key.target))
         }
         return sets
     }

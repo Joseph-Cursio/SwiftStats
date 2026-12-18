@@ -31,6 +31,7 @@ extension CrossCheckTests {
     @Test("rule 12: two types are one family by their outermost names, backticks aside", arguments: [
         ("`Default`.One", "`Default`.Two", CrossCheckKind.nestingFamily),
         ("Loose.Pin", "`Loose`", .nestingFamily),
+        ("\u{C9}cho.Pin", "`E\u{301}cho`", .nestingFamily),
         ("`v1.0`.One", "`v1.0`.Two", .nestingFamily),
         ("`v1.0`.One", "`v1.1`.Two", .unclassified),
         ("`v1.0`.One", "v1.Two", .unclassified)
@@ -49,6 +50,7 @@ extension CrossCheckTests {
     @Test("rule 25: a type encloses another by whole names, backticks aside", arguments: [
         ("`Default`", "`Default`.Inputs", CrossCheckKind.typealiasExpansion),
         ("`Loose`", "Loose.Inputs", .typealiasExpansion),
+        ("`E\u{301}cho`", "\u{C9}cho.Inputs", .typealiasExpansion),
         ("`v1.0`", "`v1.0`.Inputs", .typealiasExpansion),
         ("v1", "`v1.0`.Inputs", .unclassified)
     ])

@@ -108,7 +108,7 @@ extension CrossCheckReferenceRun {
                 return nil
             }
             let kind = cycleKind(cycle, group: group, union: union, inside: inside, edges: edges)
-            let ordered = cycle.members.map(\.parts).sorted { first, second in
+            let ordered = cycle.members.map(parts).sorted { first, second in
                 first.lexicographicallyPrecedes(second) { lhs, rhs in
                     lhs.unicodeScalars.lexicographicallyPrecedes(rhs.unicodeScalars)
                 }

@@ -26,8 +26,8 @@ import PropertyBased
 
 extension CrossCheckFactsGen {
     /// The pool's types drawn for their names. `Core.Écho` comes in NFD
-    /// only: which spelling a key of two spellings is written in awaits a
-    /// ruling (`CrossCheckTests.twoSpellingsOfOneKey`).
+    /// only, so no draw holds one key in two spellings: the examples of
+    /// design erratum E14 (`CrossCheckTests.twoSpellingsOfOneKey`) do.
     static let namedTypes = [
         CrossCheckSamples.nominal("Ext", "Outer"),
         CrossCheckSamples.nominal("Core", "Array.Element"),
