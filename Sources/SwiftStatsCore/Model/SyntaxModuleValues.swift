@@ -16,7 +16,8 @@ public struct SyntaxModuleValues: Codable, Hashable, Sendable {
     /// Distinct imported modules other than itself, `Swift`,
     /// `_Concurrency` and `_StringProcessing`.
     public let ceAll: Int
-    /// Those that are scanned modules.
+    /// Those that are scanned modules: the package's targets with Swift
+    /// sources.
     public let cePackage: Int
     /// The scanned modules it reaches, re-exports followed.
     public let ceWithReexports: Int

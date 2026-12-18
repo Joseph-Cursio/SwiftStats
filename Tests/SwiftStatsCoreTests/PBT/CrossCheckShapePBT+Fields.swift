@@ -40,8 +40,9 @@ extension CrossCheckShapePBT {
     /// and partly with no place, of an edge and of a referrer, and rows of
     /// two masks; syntax edges merged from two places, the first stored not
     /// the first in place, and with mixed `aliasOnly`; endpoints that are
-    /// shared and local; an edge between a test target's own types; and a
-    /// cycle that overlaps one it shares no member with.
+    /// shared and local; an edge between a test target's own types; a cycle
+    /// that overlaps one it shares no member with; and a `package` edge to a
+    /// target with no Swift source, which `cePackage` leaves out.
     static let fieldAntecedents = CrossCheckFactsGen.itemFieldLabels
 
     /// The line of `Audit.swift` both rows there are on, past that of the row

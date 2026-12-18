@@ -16,11 +16,11 @@ struct CrossCheckPBT {
     /// The set model's base runs, over the engine's 100: a draw costs
     /// about five milliseconds. The rarest required antecedent, a `ceAll`
     /// that differs by one more than its pairs, beside a pair that feeds
-    /// another value, comes in 106 of `CrossCheckFactsGenTests`' 1,000 draws,
-    /// so 300 runs miss it with chance `(1 - 0.106)^300`, about 3 × 10⁻¹⁵
-    /// (design D14's 10⁻⁶, which asks for 124). Of the rest a container row
+    /// another value, comes in 97 of `CrossCheckFactsGenTests`' 1,000 draws,
+    /// so 300 runs miss it with chance `(1 - 0.097)^300`, about 5 × 10⁻¹⁴
+    /// (design D14's 10⁻⁶, which asks for 136). Of the rest a container row
     /// comes in 120, a cycle matched across an overlap group in 122, and
-    /// every other in 151 or more.
+    /// every other in 155 or more.
     static let modelRuns = 300
     /// The reference's base runs: the rarest required antecedent, a
     /// `typealias` edge from another target's type of the enclosing type's
@@ -87,7 +87,8 @@ struct CrossCheckPBT {
     /// Why it might not: merging under a shared key, the test-scope split,
     /// a container row, a cycle matched across an overlap group and a pair
     /// left out each change the sets; a value may be counted from the wrong
-    /// edges, by kind, direction or the importer's target; the draws reach
+    /// edges, by kind, direction, the importer's target or whether the
+    /// imported one is scanned (design erratum E13); the draws reach
     /// each, and the tally requires it.
     /// Oracle: model (`CrossCheckPBT+Model`, a set model from §6.2's words,
     /// not the product's merges or counts); shares the facts' adapter and

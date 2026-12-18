@@ -219,12 +219,12 @@ enum CrossCheckFactsGen {
     /// past its facts reads as all of them.
     static let conditionalCounts = Array(repeating: 0, count: unconditionalWeight) + Array(1...countRange.upperBound)
     /// Imported modules: targets, system modules, an implicit module, a
-    /// module the toolchain implies, a re-exported library and the other two
-    /// implicit modules. Index edges to the toolchain's modules are synthetic
-    /// (`CrossCheckFactsGen+PairLabels`).
+    /// module the toolchain implies, a re-exported library, the other two
+    /// implicit modules and a target with no Swift source. Index edges to the
+    /// toolchain's modules are synthetic (`CrossCheckFactsGen+PairLabels`).
     static let pairTargets = [
         "Core", "Ext", "Foundation", "Darwin", "Glibc", "Swift", "SwiftShims", "coupling_base", "_Concurrency",
-        "_StringProcessing"
+        "_StringProcessing", unscannedTarget
     ]
     /// The system modules a target may have an `indexSystemModule` row for.
     static let systemPairs = [

@@ -95,20 +95,23 @@ extension CrossCheckPBT {
 
     /// The module values §6.2.2 lists on `facts`: each target's whose two
     /// sides' bits differ, nil apart from every number. On the index side
-    /// `ceAll` is the distinct modules its edges reach; `cePackage` those of
-    /// its `package` edges; `caDirect` and `caTests` the production and the
+    /// `ceAll` is the distinct modules its edges reach; `cePackage` the
+    /// targets its `package` edges reach, less any the facts don't list
+    /// (erratum E13); `caDirect` and `caTests` the production and the
     /// test modules with a `package` edge into it; and `instability`
     /// `cePackage / (caDirect + cePackage)`, nil when both are 0. Every
     /// target has stored values (§2.5), so one without them gives no line.
     static func valueLines(_ facts: CrossCheckReference.Facts) -> [String] {
         let tests = facts.targets.filter(\.isTest).map(\.name)
+        let scanned = Set(facts.targets.map(\.name))
         let package = facts.moduleEdges.filter(\.isPackage)
         return facts.targets.flatMap { target -> [String] in
             guard let stored = facts.syntaxValues[target.name] else {
                 return []
             }
             let reached = Set(facts.moduleEdges.filter { $0.sourceModule == target.name }.map(\.targetModule))
-            let reachedPackage = Set(package.filter { $0.sourceModule == target.name }.map(\.targetModule))
+            let reachedPackage = scanned
+                .intersection(package.filter { $0.sourceModule == target.name }.map(\.targetModule))
             let importers = Set(package.filter { $0.targetModule == target.name }.map(\.sourceModule))
             let production = importers.subtracting(tests)
             let both = Double(production.count + reachedPackage.count)

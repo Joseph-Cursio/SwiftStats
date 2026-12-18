@@ -118,12 +118,14 @@ extension CrossCheckFieldsModelRun {
     }
 
     /// The index's value `name` of `target`, from the module edges by
-    /// SwiftCodeMetrics' definitions (§6.2.2).
+    /// SwiftCodeMetrics' definitions (§6.2.2), whose `cePackage` is of
+    /// scanned targets (erratum E13).
     private func indexValue(_ name: String, of target: String) -> Double? {
         let outgoing = facts.moduleEdges.filter { $0.sourceModule == target }
         let incoming = facts.moduleEdges.filter { $0.isPackage && $0.targetModule == target }
         let importers = Set(incoming.map(\.sourceModule))
-        let cePackage = Set(outgoing.filter(\.isPackage).map(\.targetModule)).count
+        let packageEnds = Set(outgoing.filter(\.isPackage).map(\.targetModule))
+        let cePackage = packageEnds.intersection(facts.targets.map(\.name)).count
         let caDirect = importers.subtracting(testTargets).count
         switch name {
         case "ceAll":

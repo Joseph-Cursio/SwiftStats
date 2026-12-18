@@ -19,7 +19,7 @@ struct CrossCheckShapePBT {
     /// group whose ends share no member, comes in 129 of
     /// `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
     /// chance `(1 - 0.129)^300`, about 1 × 10⁻¹⁸ (design D14's 10⁻⁶, which
-    /// asks for 101); items of every family come in 133, two cycles tied on
+    /// asks for 101); items of every family come in 132, two cycles tied on
     /// the first member and size in 157, and the rest in 381 or more.
     static let orderRuns = 300
     /// The antecedents the order must reach: items that their keys alone

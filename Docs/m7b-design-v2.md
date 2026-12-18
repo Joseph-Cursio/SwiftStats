@@ -1,6 +1,6 @@
 # M7b design, v2: T0 coupling through SwiftCodeMetrics, stored and diffed, and the cross-check against M7's index
 
-> **Kept as written during the M7b build** (PR 34, merged 2026-12-10), errata E1–E9 included, errata E10 (2026-12-16, issue 40), E11 (2026-12-16) and E12 (2026-12-18, §3.6) added after it, with the owner's confirmation of rule 13's owner, after the merge, added to §6.3 row 13 and erratum E5. Clarifications of its wording made after it are dated where they stand. It cites working files that were not kept in the repository: the research under `m7b-research/` (`scm-api.md`, `fit.md`, `index-side.md`, `probe-syntax.md`, `probe-index.md`, `compare.md`, `critic.md`, `decisions-needed.md` and their scripts), design v1 (`m7b-design.md`), M7's design (`m7-design-v2.md`), the step notes under `m7b-notes/` and the runs under `scratchpad/` and `m7b-done/`. §9 plans hand-written JSON under `Tests/Fixtures/Coupling/Synthetic/`, which was not made: the tests edit the fixture's analysis in code instead (`Tests/SwiftStatsCoreTests/Support/SyntaxCouplingHarness.swift`). Its `decisions.md` is `Docs/m7b-decisions.md`. What M7b measured is in `Docs/m7b-results.md`.
+> **Kept as written during the M7b build** (PR 34, merged 2026-12-10), errata E1–E9 included, errata E10 (2026-12-16, issue 40), E11 (2026-12-16), E12 (2026-12-18, §3.6) and E13 (2026-12-18, §6.2.2) added after it, with the owner's confirmation of rule 13's owner, after the merge, added to §6.3 row 13 and erratum E5. Clarifications of its wording made after it are dated where they stand. It cites working files that were not kept in the repository: the research under `m7b-research/` (`scm-api.md`, `fit.md`, `index-side.md`, `probe-syntax.md`, `probe-index.md`, `compare.md`, `critic.md`, `decisions-needed.md` and their scripts), design v1 (`m7b-design.md`), M7's design (`m7-design-v2.md`), the step notes under `m7b-notes/` and the runs under `scratchpad/` and `m7b-done/`. §9 plans hand-written JSON under `Tests/Fixtures/Coupling/Synthetic/`, which was not made: the tests edit the fixture's analysis in code instead (`Tests/SwiftStatsCoreTests/Support/SyntaxCouplingHarness.swift`). Its `decisions.md` is `Docs/m7b-decisions.md`. What M7b measured is in `Docs/m7b-results.md`.
 
 Base: SwiftStats `c281da7` (PRD v0.2.20), read only, and SwiftCodeMetrics 0.3.0 (`ee99260`, the checkout under `.build/checkouts/SwiftCodeMetrics`). Research is in `m7b-research/`: `scm-api.md`, `fit.md`, `index-side.md`, `probe-syntax.md`, `probe-index.md`, `compare.md` and the scripts under `compare/`. Where `critic.md` (C1–C9 and §2) differs from those reports, it wins. The user's decisions are in `m7b-research/decisions.md` (D1–D12). All 17 designer defaults in `decisions-needed.md` are adopted as critic.md corrects them, except where stated at the point of use: default 16's `Index`/`IndexDep` fixtures give way to a new Coupling fixture (§9.1), and default 17's single-file probe becomes a multi-file package (§10.2). v1's departure from default 15 is withdrawn (§7.4).
 
@@ -290,7 +290,7 @@ SIP has 2,049 edges including tests, and SAP 853 (fit.md §7.2, critic §2.11).
 
 **Module values** come from `PackageAnalysis.modules` (`ModuleCoupling`), one per target, mapped to the target name. They are stored only as module-scope roll-up fields, `Rollup.coupling.module` (§8.3), so they diff and trend without new code (`Store/RollupMetrics.swift:5-7`). RollupBuilder makes one module-scope roll-up per target (`Types/RollupBuilder.swift:14-20`), so every target has them.
 - `ceAll`: distinct imported modules other than itself, `Swift`, `_Concurrency` and `_StringProcessing`;
-- `cePackage`: those that are scanned modules;
+- `cePackage`: those that are scanned modules, the package's targets with Swift sources (erratum E13);
 - `ceWithReexports`;
 - `caDirect`: production importers;
 - `caWithReexports`;
@@ -631,7 +631,7 @@ Endpoint keys. A nominal syntax type is compared through its three-part key (mod
    Both sides use target names for package modules and import names for others (§1.2).
 2. **Module values**, per target: `ceAll`, `cePackage`, `caDirect`, `caTests` and `instability`. The index side derives them from `moduleEdge` with SCM's definitions:
    - `ceAll`: distinct `to` of the module's edges, both kinds;
-   - `cePackage`: its `package` edges;
+   - `cePackage`: its `package` edges to a target of the scan, so not to one with no Swift source (erratum E13);
    - `caDirect`: production modules with a `package` edge into it;
    - `caTests`: test modules with one;
    - `instability`: `cePackage / (caDirect + cePackage)`, nil when both are 0, computed by the same expression on both sides and compared as `Double` bit patterns.
@@ -738,6 +738,23 @@ Notes:
 
 The code (`CrossCheck.primaryRecord`), the checker (`coupling-check.py crosscheck`) and the reference (`CrossCheckReferenceRun.primaryRecord`) change together. No table's row changes, only the cross-check block in the scan's report, and the Coupling fixture's items are the same.
 
+**Erratum E13 (2026-12-18, found while preparing the M7b property tests, round 2; the owner chose option (a)): which targets `cePackage` counts.** A package can have targets with no Swift source, such as C targets. Three texts counted three things: §2.5 the imports that are scanned modules, §6.2.2 the module's `package` edges, and PRD §7.6 the modules the package declares. They differ when Swift code imports such a target. SwiftCodeMetrics is given the targets with Swift sources (`Discovery/TargetResolver.swift`), so its `cePackage` leaves a C target out. M7's edge to it is `package`, since the package declares it, and the index side counted it. Both sides hold the pair, so no item fed the difference, and `cePackage` and the instability that follows from it were `unclassified`:
+
+```swift
+.target(name: "CShim"),                             // C sources only
+.target(name: "Core", dependencies: ["CShim"])      // import CShim
+```
+
+**The rule.** Both sides count the imports that are scanned targets, SwiftCodeMetrics' definition: the index side's `cePackage` is the module's `package` edges whose `to` is a target of the scan. The pairs that feed it (§6.3.1) are already those.
+
+Notes:
+- **What changes:** in a package of this shape, `cePackage` agrees, and so does instability where nothing else differs. Where a re-export explains the rest, the value is now classed: with a C target beside a re-exported `Ext`, `Core`'s `cePackage` was 1 against 3 and `unclassified`, and is now 1 against 2 and `reexport`, explained by `Core → Ext`.
+- **`ceAll` still counts the edge,** on both sides, and an index-only pair to such a target still feeds it.
+- **`caDirect` and `caTests` need no such condition.** Every edge starts at the module of a unit the index reads, and a unit is read only when its module is a target and its main file one of that target's sources. A C or Objective-C unit's module name is empty, so it is `otherModule` and never read: scans of a C target and of an Objective-C target that imports another hold no edge from either. A target whose Swift files are all left out by `excluded:` is still a target of the scan.
+- **M7's stored edge keeps its kind.** No table's row changes, only the cross-check block in the scan's report. The Coupling fixture has no such target, and its items are the same.
+
+The code (`CrossCheck.indexValues`), the checker (`coupling-check.py crosscheck`), the reference and the three models that derive the value change together.
+
 #### 6.3.1 Derivations across families
 
 - **Referrer items.**
@@ -745,7 +762,7 @@ The code (`CrossCheck.primaryRecord`), the checker (`coupling-check.py crosschec
   - A syntax-only referrer takes rules 1–5 on `T`, then rule 11 if its source is a group, then the kind of the syntax-only edge it comes from.
 - **Module value items** (O3) are classed only when the one-sided pair items that feed the value explain the **whole** numeric difference:
   - `ceAll`: syntax − index = (syntax-only outgoing pairs) − (index-only outgoing pairs) of the module;
-  - `cePackage`: the same over pairs whose `to` is a package target;
+  - `cePackage`: the same over pairs whose `to` is a target of the scan (erratum E13);
   - `caDirect` and `caTests`: the same over incoming pairs from production or test modules;
   - `instability`: classed when its `cePackage` and `caDirect` are each equal or classed.
 

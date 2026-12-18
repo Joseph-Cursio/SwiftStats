@@ -15,10 +15,11 @@
 //  when its imports are all conditional). Module values: each target's
 //  `ceAll`, `cePackage`, `caDirect`, `caTests` and instability, the index
 //  side's derived from its module edges with SwiftCodeMetrics'
-//  definitions; a count that differs is classed only when the one-sided
-//  pairs feeding it explain the whole difference, with the first of their
-//  kinds, and instability when its `cePackage` and `caDirect` items are
-//  classed; otherwise `unclassified`.
+//  definitions, `cePackage` counting only edges to a scanned target
+//  (design erratum E13); a count that differs is classed only when the
+//  one-sided pairs feeding it explain the whole difference, with the first
+//  of their kinds, and instability when its `cePackage` and `caDirect`
+//  items are classed; otherwise `unclassified`.
 //
 
 extension CrossCheck {
@@ -151,14 +152,15 @@ extension CrossCheck {
     }
 
     /// `module`'s values on the index side, in `values`' order: distinct
-    /// modules its edges reach, of both kinds and of `package` edges;
-    /// production and test targets with a `package` edge into it; and
+    /// modules its edges reach, of both kinds, and by `package` edges to a
+    /// scanned target, so not to one with no Swift source (design erratum
+    /// E13); production and test targets with a `package` edge into it; and
     /// `cePackage / (caDirect + cePackage)`, nil when both are 0.
     private func indexValues(of module: String) -> [Double?] {
         let out = facts.moduleEdges.filter { $0.fromModule == module }
         let into = facts.moduleEdges.filter { $0.toModule == module && $0.kind == .package }
         let ceAll = Set(out.map(\.toModule)).count
-        let cePackage = Set(out.filter { $0.kind == .package }.map(\.toModule)).count
+        let cePackage = Set(out.filter { $0.kind == .package && targets[$0.toModule] != nil }.map(\.toModule)).count
         let caDirect = Set(into.filter { isTest($0.fromModule) == false }.map(\.fromModule)).count
         let caTests = Set(into.filter { isTest($0.fromModule) }.map(\.fromModule)).count
         let total = caDirect + cePackage

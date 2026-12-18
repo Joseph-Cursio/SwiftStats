@@ -3943,7 +3943,10 @@ class CrossModel:
         into = [edge for edge in edges if edge["toModule"] == module and edge["kind"] == "package"]
         values = {
             "ceAll": len({edge["toModule"] for edge in out}),
-            "cePackage": len({edge["toModule"] for edge in out if edge["kind"] == "package"}),
+            # Erratum E13: a `package` edge to a target with no Swift source
+            # isn't one to a scanned target, and SwiftCodeMetrics counts those.
+            "cePackage": len({edge["toModule"] for edge in out
+                              if edge["kind"] == "package" and edge["toModule"] in self.facts.targets}),
             "caDirect": len({edge["fromModule"] for edge in into if not self.is_test(edge["fromModule"])}),
             "caTests": len({edge["fromModule"] for edge in into if self.is_test(edge["fromModule"])}),
         }

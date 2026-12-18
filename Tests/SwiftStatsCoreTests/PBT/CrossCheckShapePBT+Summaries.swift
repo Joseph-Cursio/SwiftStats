@@ -27,7 +27,7 @@ extension CrossCheckShapePBT {
     /// both sides hold that is merged from several stored ones, comes in 96
     /// of `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with
     /// chance `(1 - 0.096)^300`, about 7 × 10⁻¹⁴ (design D14's 10⁻⁶, which
-    /// asks for 137); a module pair both sides hold comes in 99, and the
+    /// asks for 137); a module pair both sides hold comes in 98, and the
     /// rest in 122 or more. Some mistakes show in too few draws for these
     /// runs to be as sure of, or in none, and have facts made by hand:
     /// - in `valuesExplainedByHand`, a value explained by the number of its
@@ -42,8 +42,9 @@ extension CrossCheckShapePBT {
     ///   (none).
     static let summaryRuns = 300
     /// The antecedents the summaries must reach: a member both sides hold of
-    /// each kind, with several facts under one key and without; and a pair
-    /// left out for each reason.
+    /// each kind, with several facts under one key and without; a pair left
+    /// out for each reason; and a `package` edge to a target with no Swift
+    /// source, with which the module's `cePackage` still agrees.
     static let summaryAntecedents = CrossCheckFactsGen.summaryLabels
 
     /// An entry for the module value `value` of `module`: whether it is

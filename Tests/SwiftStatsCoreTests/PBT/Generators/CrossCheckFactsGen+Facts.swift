@@ -279,17 +279,15 @@ extension CrossCheckFactsGen {
         }
 
         /// Adds the syntax pairs, module edges and system modules drawn.
-        /// A `package` edge goes only to a target of the facts. A scan also
-        /// gives one to a target with no Swift source, which the facts don't
-        /// list, and whether that edge counts in the index side's `cePackage`
-        /// awaits a ruling (`CrossCheckTests.packageEdgeOutsideTargets`).
+        /// A `package` edge goes to a target of the facts, or to one with no
+        /// Swift source, which the facts don't list (`unscannedTarget`).
         private static func addModules(
             pairs: [PairDraw],
             moduleEdges: [PairDraw],
             systems: [Bool],
             to facts: inout CrossCheckFacts
         ) {
-            let names = Set(CrossCheckFactsGen.targets.map(\.name))
+            let names = Set(CrossCheckFactsGen.targets.map(\.name) + [CrossCheckFactsGen.unscannedTarget])
             var seen: Set<[String]> = []
             for draw in pairs where seen.insert([draw.source, draw.target]).inserted {
                 let count = max(draw.count, 1)
