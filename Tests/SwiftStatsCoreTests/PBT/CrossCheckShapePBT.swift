@@ -66,9 +66,9 @@ struct CrossCheckShapePBT {
         }
     }
 
-    /// Whether `failures`, what `orderFailures(_:)` gives, is empty; records
-    /// an issue for each.
-    static func checkOrder(_ failures: [String]) -> Bool {
+    /// Whether `failures`, what a check found wrong with a block, is empty;
+    /// records an issue for each.
+    static func checkEmpty(_ failures: [String]) -> Bool {
         for failure in failures {
             Issue.record(Comment(rawValue: failure))
         }
@@ -140,7 +140,7 @@ struct CrossCheckShapePBT {
                 tally.fire(label)
             }
             let failures = Self.orderFailures(CrossCheck.make(drawn.shuffled))
-            if Self.checkOrder(failures) == false {
+            if Self.checkEmpty(failures) == false {
                 // What was wrong too: without a tie-break a dictionary's order
                 // decides, so the same facts may pass when they run again.
                 PBTTrace.firstFailure(drawn, latch: latch, clauses: failures)
@@ -154,7 +154,7 @@ struct CrossCheckShapePBT {
     func fixtureOrder() async throws {
         let block = CrossCheck.make(try await CrossCheckPBT.fixtureFacts())
 
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         #expect(Set(block.items.map(\.family)) == Set(CrossCheckFamily.allCases))
     }
 
@@ -181,7 +181,7 @@ struct CrossCheckShapePBT {
         }
 
         #expect(CodePointOrder.precedes(echo, "Fable"))
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         #expect(named == ["Fable", echo, "Fable", echo])
     }
 
@@ -194,7 +194,7 @@ struct CrossCheckShapePBT {
                 cycles.append(cycle.members.map(\.typePath))
             }
 
-            #expect(Self.checkOrder(Self.orderFailures(block)))
+            #expect(Self.checkEmpty(Self.orderFailures(block)))
             #expect(cycles == [["Bolt", "Cog"], ["Bolt", "Dial"]])
         }
     }
@@ -207,14 +207,14 @@ struct CrossCheckShapePBT {
             sizes.append(cycle.members.count)
         }
 
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         #expect(sizes == [2, 10])
     }
 
     @Test("two cycles with every key the same leave no two equal keys, among the items or the overlapping cycles")
     func twinCyclesKeepKeysApart() {
         for facts in [CrossCheckTests.syntaxTwins(), CrossCheckTests.overlappedTwins()] {
-            #expect(Self.checkOrder(Self.orderFailures(CrossCheck.make(facts))))
+            #expect(Self.checkEmpty(Self.orderFailures(CrossCheck.make(facts))))
         }
     }
 
@@ -224,10 +224,10 @@ struct CrossCheckShapePBT {
         let repeated = CrossCheckPBT.replacing(block, items: block.items.prefix(1) + block.items)
         let failures = Self.orderFailures(repeated)
 
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         #expect(failures.count == 1 && failures.allSatisfy { $0.hasPrefix("items with equal keys") })
         PlantedDefect.expectDetected("one item listed twice", sourceLocation: #_sourceLocation) {
-            Self.checkOrder(failures)
+            Self.checkEmpty(failures)
         }
     }
 
@@ -236,10 +236,10 @@ struct CrossCheckShapePBT {
         let block = CrossCheck.make(CrossCheckTests.nestedCycleFacts(CrossCheckSamples.plainMention))
         let reversed = CrossCheckPBT.replacing(block, items: block.items.reversed())
 
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         #expect(block.items.count > 1 && reversed.countsBySide == block.countsBySide)
         PlantedDefect.expectDetected("the items reversed", sourceLocation: #_sourceLocation) {
-            Self.checkOrder(Self.orderFailures(reversed))
+            Self.checkEmpty(Self.orderFailures(reversed))
         }
     }
 }

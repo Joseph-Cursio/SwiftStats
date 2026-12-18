@@ -187,7 +187,7 @@ extension CrossCheckShapePBT {
             .referrers: Self.referrerKinds, .cycles: Self.cycleKinds, .testModules: [.testScope]
         ]
 
-        #expect(Self.checkOrder(Self.orderFailures(block)))
+        #expect(Self.checkEmpty(Self.orderFailures(block)))
         for family in CrossCheckFamily.allCases {
             #expect(Self.kinds(of: family, in: block) == held[family])
         }
