@@ -328,7 +328,9 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       `-module-name <module>`); file not indexed (the target has kept or
       variant units, none for the file); disagreement; unexplained. Target
       not built, file not indexed, file changed, disagreement and
-      unexplained must be 0 (criterion 1), whatever the scan says;
+      unexplained must be 0 (criterion 1), whatever the scan says, save
+      disagreements of records whose USRs are only canonically equal,
+      which are counted apart;
   u5  the disagreements (severalUSRs and sharedUSR rows: kind, key, USR, and
       the definition's place when the scan gives one), the definitions with
       no record (requirement when no record holds it and a childOf relation
@@ -365,6 +367,16 @@ the checks that need no scan block (u3, u4's zeros, u5's zeros, u6).
 fixture's `reader.json`, its paths restored with `--root-spelling`,
 `--build-spelling` and `--spelling`); system units and the quarantine are
 then not checked.
+
+USRs are keys as M7 keeps them: two that are canonically equal are one. Only
+Objective-C USRs can be, those of `@objc` types, of classes that inherit from
+NSObject and of their members, when two types of one module have names that
+differ in canonical form alone (Docs/m7b-results.md, Known limits). They are
+one type, with the identity and USR of its first definition by file and
+place, and its tie to a type record: in the other type's body a reference
+placed by position has a container with no owner. Two records with such USRs
+share one, so neither has it. The output says when a type or a record is
+concerned. A USR the scan gives is compared by its scalars.
 
 `usr` also reimplements design section 4 (check u7) over the same read and
 compares it with the index block's `records` (`witness`, `references`),
@@ -414,9 +426,9 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       in another non-test target (`otherModules`), and `testReferrers`: the
       test containers' names (record keys, symbol names, a type record's
       name, a path), sorted, the first five, one per container. Two
-      containers that aren't symbols and whose texts are canonically equal
-      are one, here and in a type's counts below, as in M7, which compares
-      texts as Swift does; the name is the last one read. Null for a
+      containers whose texts are canonically equal are one, here and in a
+      type's counts below, as in M7, which compares texts as Swift does; the
+      name is the last one read. Null for a
       record without a primary USR (zeros or false are accepted and
       counted). `witness`: the record's primary or secondary USR, or an
       accessor's accessorOf property, is the symbol of an occurrence (any
@@ -4336,6 +4348,48 @@ def classify_units(units, package, described):
 # ---- the join
 
 
+class UsrText(str):
+    """A USR that isn't ASCII, as M7 keeps it: equal to every canonically
+    equal text, and hashed as it is, since M7's dictionaries and sets hold
+    Swift's String. So two Objective-C classes named in two canonically equal
+    ways are one type, and their members of one name share a USR
+    (Docs/m7b-results.md, Known limits). It keeps its own spelling and sorts
+    by it; `spelled` gives it as a plain string, which tells two spellings
+    apart. A Swift USR is ASCII, so nothing else is merged."""
+
+    def __new__(cls, text):
+        made = super().__new__(cls, text)
+        made.canonical = unicodedata.normalize("NFC", str(text))
+        return made
+
+    def __eq__(self, other):
+        return self.canonical == unicodedata.normalize("NFC", str(other)) if isinstance(other, str) else NotImplemented
+
+    def __ne__(self, other):
+        return self.canonical != unicodedata.normalize("NFC", str(other)) if isinstance(other, str) else NotImplemented
+
+    def __hash__(self):
+        return hash(self.canonical)
+
+
+def spelled(usr):
+    """A USR as a plain string, compared by its scalars; None stays None."""
+    return None if usr is None else str(usr)
+
+
+def usr_text(usr):
+    """A USR as a key: a `UsrText` when it isn't ASCII."""
+    return usr if usr.isascii() else UsrText(usr)
+
+
+def with_usr_texts(occurrences):
+    """The occurrences, each USR as `usr_text` gives it."""
+    for occurrence in occurrences:
+        for symbol in [occurrence, *occurrence["relations"]]:
+            symbol["usr"] = usr_text(symbol["usr"])
+    return occurrences
+
+
 def function_like(occurrence):
     kind, subkind = occurrence["kind"], occurrence["subkind"]
     return (kind in FUNCTION_KINDS or kind in (KIND_CONSTRUCTOR, KIND_DESTRUCTOR)
@@ -4402,7 +4456,7 @@ class UsrJoin:
             target = self.described.by_module.get(unit["module"])
             for record, path in unit["records"]:
                 if record not in cache:
-                    cache[record] = self.reader.occurrences(record)
+                    cache[record] = with_usr_texts(self.reader.occurrences(record))
                     self.records_read.add(record)
                     self.occurrence_count += len(cache[record])
                 relative = self.package.relative(path, target and target["name"])
@@ -4486,15 +4540,22 @@ class UsrJoin:
                 self.in_disagreement.add(key)
                 for usr in sorted(usrs, key=nfc_bytes):
                     definition = usrs[usr]
-                    self.disagreements.append({"kind": "severalUSRs", "key": key, "usr": usr,
+                    self.disagreements.append({"kind": "severalUSRs", "key": key, "usr": spelled(usr),
                                                "file": definition["file"], "line": definition["line"],
                                                "column": definition["column"]})
+        # Records that share a USR only as canonically equal texts: members of
+        # one name of two classes M7 takes as one (a Known limit).
+        self.equal_usrs = set()
         for usr in sorted(holders):
             if len(holders[usr]) > 1:
+                spellings = Counter(spelled(primaries[key][usr]["usr"]) for key in holders[usr])
+                self.equal_usrs |= {key for key in holders[usr] if spellings[spelled(primaries[key][usr]["usr"])] == 1
+                                    and len(primaries[key]) == 1}
                 for key in sorted(holders[usr]):
                     self.in_disagreement.add(key)
                     definition = primaries[key][usr]
-                    self.disagreements.append({"kind": "sharedUSR", "key": key, "usr": usr,
+                    # In its definition's spelling: the two can differ.
+                    self.disagreements.append({"kind": "sharedUSR", "key": key, "usr": spelled(definition["usr"]),
                                                "file": definition["file"], "line": definition["line"],
                                                "column": definition["column"]})
         for key, usrs in primaries.items():
@@ -4859,7 +4920,7 @@ def compare_index(verdict, join, problems_u3, problems_u6):
     differences = []
     for record in package.records:
         key = record["key"]
-        own = (join.primary.get(key), join.secondary.get(key))
+        own = (spelled(join.primary.get(key)), spelled(join.secondary.get(key)))
         if key not in theirs:
             differences.append(f"{key}: not listed by the scan (mine {own})")
             continue
@@ -4909,7 +4970,7 @@ def compare_index(verdict, join, problems_u3, problems_u6):
     if wrong:
         verdict.result("disagreement positions", False, f"{len(wrong)} differ")
         verdict.listing(wrong)
-    own_none = {(d["subreason"], d["usr"], d["file"], d["line"], d["column"], d["key"]) for d in join.no_record}
+    own_none = {(d["subreason"], spelled(d["usr"]), d["file"], d["line"], d["column"], d["key"]) for d in join.no_record}
     rows = lookup(block, "withoutRecord", "definitionsWithoutRecord")
     their_none = {(r.get("subreason", r.get("subReason", r.get("reason"))), r.get("usr"),
                    path_of(package, r.get("file")), r.get("line"), r.get("column"), r.get("key"))
@@ -4919,7 +4980,7 @@ def compare_index(verdict, join, problems_u3, problems_u6):
                    f"{len(own_none)} mine, {len(their_none)} scan" if rows is not MISSING else "absent")
     verdict.listing(f"only mine: {item}" for item in sorted(own_none - their_none, key=str))
     verdict.listing(f"only the scan's: {item}" for item in sorted(their_none - own_none, key=str))
-    own_collisions = {(member["key"], member["usr"]) for group in join.collision_groups
+    own_collisions = {(member["key"], spelled(member["usr"])) for group in join.collision_groups
                       for member in group["records"] if member["usr"]}
     rows = lookup(block, "collisions")
     their_collisions = {(r.get("key"), r.get("usr")) for r in flattened(rows) if r.get("usr")} \
@@ -5001,8 +5062,13 @@ def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6
         verdict.info(f"subscripts with several getter definitions: {join.several_secondaries}")
 
     verdict.section("u4 reasons criterion 1 doesn't accept")
+    equal = sum(1 for key in join.equal_usrs if join.reason[key] == "disagreement")
     for name in FORBIDDEN_REASONS:
-        verdict.result(f"{name}: 0", reasons.get(name, 0) == 0, str(reasons.get(name, 0)))
+        count = reasons.get(name, 0) - (equal if name == "disagreement" else 0)
+        verdict.result(f"{name}: 0", count == 0, str(count))
+    if equal:
+        verdict.info(f"disagreement: {equal} more records share a USR only as canonically equal texts, so M7 gives "
+                     "them none (Docs/m7b-results.md, Known limits)")
     verdict.section("u5 definitions with no record: expected protocol requirements only")
     for name in ("incompatibleKind", "outsideRecords"):
         count = sum(1 for d in join.no_record if d["subreason"] == name)
@@ -5211,8 +5277,8 @@ def told_apart(identity):
     """What tells one container from another in a count. M7 keeps containers
     in sets of Swift's String, which takes canonically equal texts as one, so
     two containers spelled in two such ways count once: a container's texts in
-    NFC (Docs/m7b-decisions.md, 2026-12-19). A symbol is its USR, told apart
-    by its scalars."""
+    NFC (Docs/m7b-decisions.md, 2026-12-19). A symbol is its USR, which
+    `UsrText` compares so."""
     return identity if identity[0] == "symbol" else tuple(nfc_text(part) for part in identity)
 
 
@@ -5340,13 +5406,18 @@ class Coupling:
     def place_types(self):
         """Package nominal types by USR, placed on the innermost type record
         holding the definition when its kind is compatible; extensions on the
-        innermost extension record holding theirs."""
-        self.types = {}                 # usr -> {"identity", "record", "production"}
+        innermost extension record holding theirs. Definitions whose USRs are
+        canonically equal are one type, as in M7: the first one placed, by
+        file and place, gives its USR, identity and record, and the others'
+        type records have no type placed on them."""
+        self.types = {}                 # usr -> {"usr", "identity", "record", "production", "merged"}
         self.type_of_record = {}        # id(type record) -> type usr
         self.extension_of_record = {}   # id(extension record) -> extension usr
         self.unplaced_types = []
         for path, line, column, usr, kind in sorted(self.type_definitions):
             if usr in self.types:
+                if spelled(usr) != spelled(self.types[usr]["usr"]):
+                    self.types[usr]["merged"].append((path, line, column, spelled(usr)))
                 continue
             record = self.innermost_type_record(path, line, column)
             if record is None or kind not in TYPE_RECORD_KINDS.get(record["kind"], set()):
@@ -5354,8 +5425,8 @@ class Coupling:
                                            f"{record['kind'] + ' ' + record['name'] if record else 'none'})")
                 continue
             target = record["module"]
-            self.types[usr] = {"identity": self.type_identity(record), "record": record,
-                               "production": not self.is_test_target(target)}
+            self.types[usr] = {"usr": usr, "identity": self.type_identity(record), "record": record,
+                               "production": not self.is_test_target(target), "merged": []}
             self.type_of_record.setdefault(id(record), usr)
         for usr, (path, line, column) in sorted(self.extension_definitions.items()):
             if path not in self.package.files or path in self.package.changed:
@@ -5373,20 +5444,24 @@ class Coupling:
         """A declaration's owning package type (design 4.3): itself for a
         package nominal type; for an extension, the package type its head
         names (none for an external type); otherwise its definition's childOf
-        chain followed to the first of those; none at the end of the chain."""
+        chain followed to the first of those; none at the end of the chain.
+        It is spelled as the chain names it, so a member of the second of two
+        merged types gives that one's USR, as in M7."""
+        if usr in self.types:
+            return self.types[usr]["usr"]
         if usr in self.owner_memo:
             return self.owner_memo[usr]
         chain = []
         current = usr
         result = None
         while current is not None and current not in chain:
+            if current in self.types:
+                result = current
+                break
             if current in self.owner_memo:
                 result = self.owner_memo[current]
                 break
             chain.append(current)
-            if current in self.types:
-                result = current
-                break
             if current in self.extension_definitions:
                 head = self.extended.get(current)
                 result = head if head in self.types else None
@@ -5411,7 +5486,9 @@ class Coupling:
         """Whether one type is nested in the other, either way: same target,
         the inner typePath the outer's plus '.', and the outer's typeFile ''
         or the inner's (design 4.3: a private type nested in a plain one is
-        file-scoped while the outer type isn't)."""
+        file-scoped while the outer type isn't). A type that merges two is
+        compared in NFC, as M7 compares it: what is nested in either of the
+        two is spelled as that one."""
         def inside(inner, outer):
             module_i, path_i, file_i = inner
             module_o, path_o, file_o = outer
@@ -5419,6 +5496,9 @@ class Coupling:
                     and path_i.startswith(path_o + "."))
         identity_a = self.types[first]["identity"]
         identity_b = self.types[second]["identity"]
+        if self.types[first]["merged"] or self.types[second]["merged"]:
+            identity_a = tuple(nfc_text(part) for part in identity_a)
+            identity_b = tuple(nfc_text(part) for part in identity_b)
         return inside(identity_a, identity_b) or inside(identity_b, identity_a)
 
     # ---- records by USR, accessors, witnesses, requirements (design 4.1)
@@ -5712,7 +5792,7 @@ class Coupling:
             if not entry["production"]:
                 continue
             found = self.type_referrers.get(usr) or {"sameModule": set(), "otherModules": set(), "tests": set()}
-            rows[entry["identity"]].append({"usr": usr, "sameModule": len(found["sameModule"]),
+            rows[entry["identity"]].append({"usr": spelled(usr), "sameModule": len(found["sameModule"]),
                                             "otherModules": len(found["otherModules"]), "tests": len(found["tests"]),
                                             "cycle": numbers.get(entry["identity"])})
         return {identity: sorted(found, key=lambda row: str(sorted(row.items()))) for identity, found in rows.items()}
@@ -5809,6 +5889,14 @@ def report_coupling_own(verdict, coupling):
         verdict.listing(f"{identity}: {len(usrs)} types" for identity, usrs in sorted(coupling.identity_collisions.items()))
     else:
         verdict.info("no two package types share (module, typePath, typeFile)")
+    merged = [entry for entry in coupling.types.values() if entry["merged"]]
+    if merged:
+        verdict.info(f"types that stand for several definitions whose USRs are canonically equal, as M7 keeps them: "
+                     f"{len(merged)}, each with the identity and USR of its first definition by file and place "
+                     "(Docs/m7b-results.md, Known limits)")
+        verdict.listing(f"{ascii(entry['identity'])} {ascii(spelled(entry['usr']))} merges "
+                        + ", ".join(f"{ascii(usr)} ({path}:{line}:{column})" for path, line, column, usr in entry["merged"])
+                        for entry in merged)
     verdict.info("module edges: " + ("; ".join(
         f"{s} -> {d} ({e['kind']}, references {e['references']}, files {e['files']})"
         for (s, d), e in sorted(coupling.module_edges.items())) or "none"))
@@ -5950,7 +6038,10 @@ def compare_coupling(verdict, coupling):
     for identity in sorted(set(mine) | set(their_types)):
         own, given = mine.get(identity), their_types.get(identity)
         if own != given:
-            differences.append(f"{identity}: scan {given if given else 'absent'}, mine {own if own else 'absent'}")
+            # Escaped when a USR isn't ASCII: two spellings of it print alike.
+            show = str if all((row["usr"] or "").isascii() for row in (own or []) + (given or [])) else ascii
+            differences.append(f"{show(identity)}: scan {show(given) if given else 'absent'}, "
+                               f"mine {show(own) if own else 'absent'}")
     verdict.result("production types (identity, USR, same-module, other-module and test referrers, cycle number)",
                    rows is not MISSING and not differences,
                    f"{len(mine)} mine, {len(their_types)} scan" if rows is not MISSING else "absent")
@@ -7503,11 +7594,11 @@ class DeadMapping:
             return "fileChanged"
         variable = kind.startswith("var.")
         if self.local_rule == "literal":
-            index_rule = self.with_index and any(usr in self.local_usrs for usr in ids)
+            index_rule = self.with_index and any(usr_text(usr) in self.local_usrs for usr in ids)
             position_rule = variable and self.in_record(file, line, column)
         else:
             eligible = variable and kind != "var.parameter"
-            index_rule = eligible and self.with_index and any(usr in self.local_usrs for usr in ids)
+            index_rule = eligible and self.with_index and any(usr_text(usr) in self.local_usrs for usr in ids)
             position_rule = eligible and self.in_record(file, line, column)
         if index_rule or position_rule:
             return "local"
@@ -7543,7 +7634,8 @@ class DeadMapping:
         return "file", path
 
     def map_entry(self, entry):
-        kind, ids = entry["kind"], entry["ids"]
+        # outskirts' ids are plain strings; M7 looks them up as it keeps USRs.
+        kind, ids = entry["kind"], [usr_text(usr) for usr in entry["ids"]]
         path, line, column = entry["file"], entry["line"], entry["column"]
         if self.with_index:
             keys = set()
