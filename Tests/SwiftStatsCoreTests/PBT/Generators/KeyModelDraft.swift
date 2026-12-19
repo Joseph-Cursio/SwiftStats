@@ -9,8 +9,10 @@
 //  clause; members are functions (labels, a return type), initialisers
 //  (maybe failable) and subscripts (each parameter written with one name
 //  or two), each maybe with a `where` clause. A `where` clause holds one
-//  to three requirements and maybe a trailing comma. Tokens are written
-//  with drawn trivia between them. The expected raw keys come from the
+//  to three requirements and maybe a trailing comma. A nested `T` always
+//  comes with two private extensions of `Outer`, which declare a local
+//  `T` in a short getter and in a closure: they are no `Outer.T`, so they
+//  give it no file. Tokens are written with drawn trivia between them. The expected raw keys come from the
 //  draft: `Lib::<path>[ where …]::<declaration>[ where …]`, with no
 //  trailing comma (decided 2026-12-01), ` @ <file>` when the extension is
 //  `private` or `fileprivate` or the type is file-scoped, and a subscript
@@ -77,6 +79,14 @@ struct KeyModelDraft: Sendable, CustomTestStringConvertible {
     static let returns = ["", "Int", "U?"]
     /// The first and second names a parameter is written with, by position.
     static let names = [("a", "x"), ("b", "y")]
+    /// The private extensions of `Outer` after a nested `T`, each with a
+    /// local `T`: in a short getter, then in a closure.
+    static let localNamesakes = [
+        "private", "extension", "Outer", "{", "var", "made", ":", "Int", "{", "struct", "T", "{", "}", "}", "}",
+        "private", "extension", "Outer", "{", "static", "let", "kept", "=", "{", "struct", "T", "{", "}", "}", "}"
+    ]
+    /// The raw key of that getter, the extensions' one record.
+    static let namesakeKey = "Lib::Outer::var made: Int { get } @ " + file
     /// The file every snippet is collected as.
     static let file = ParsedFileHarness.defaultPath
 
@@ -115,7 +125,7 @@ struct KeyModelDraft: Sendable, CustomTestStringConvertible {
             all += (modifier.isEmpty ? [] : [modifier]) + ["extension", path]
                 + (extensionWhere.map(Self.tokens(of:)) ?? []) + ["{"] + memberTokens + ["}"]
         }
-        return all
+        return all + (isNested ? Self.localNamesakes : [])
     }
 
     /// The snippet's source: its tokens with the trivia between them.
@@ -127,11 +137,13 @@ struct KeyModelDraft: Sendable, CustomTestStringConvertible {
         return text + "\n"
     }
 
-    /// The members' raw keys, in source order.
+    /// The members' raw keys, in source order, then the key of the getter
+    /// that holds a nested `T`'s namesake.
     var expected: [String] {
         let scope = path + (isExtension ? extensionWhere.map { " " + Self.rendered($0) } ?? "" : "")
         let filePart = isFileScoped ? " @ " + Self.file : ""
         return members.indices.map { "Lib::" + scope + "::" + declaration(of: members[$0], at: $0) + filePart }
+            + (isNested ? [Self.namesakeKey] : [])
     }
 
     /// The snippet's source, in ASCII.

@@ -67,3 +67,9 @@ The owner took the recommended option on each of the seven. The Known limits are
 5. **A module's name in two canonically equal spellings** becomes a Known limit (option (c)), with no change to the code. Not taken: the rule of 4, and the manifest's own spelling.
 6. **Another module's raw type name, which SwiftCodeMetrics splits at its dots**, stays a Known limit, to be fixed in SwiftCodeMetrics when it is next changed.
 7. **`coupling-check.py syntax` and a private type's extension** (option (a)): the checker takes a type declared in such an extension as file-scoped, as the scan and SwiftCodeMetrics do. No change to the product. Not taken: leaving it and noting it.
+
+## Decided 2026-12-18, the questions the answers above left
+
+The owner took the recommended option.
+
+1. **A type in a short getter or a closure of a private extension** (option (a)) is local, so it doesn't make a type of its name in the same file file-scoped: `FileScopedTypes` leaves out accessors and closures as it leaves out function bodies, and as the type records do. It changes the stored identity of such a namesake, M7's included, and the keys of the functions in its extensions (PRD v0.2.30). SwiftCodeMetrics' walk has the same gap and isn't changed here. Not taken: a Known limit.

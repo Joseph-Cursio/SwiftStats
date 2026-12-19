@@ -100,9 +100,20 @@ final class FileScopedTypes: SyntaxVisitor {
         stack.removeLast()
     }
 
-    /// Local types inside function bodies are already scoped by their
-    /// parent record's key.
+    /// A type in a body, an accessor or a closure is local: its name starts
+    /// a path of its own (`TypeCollector`), so it is none of the enclosing
+    /// type's nested types, and doesn't make a nested type of its name
+    /// file-scoped. A short getter's body (`var made: Int { … }`) and a
+    /// closure's aren't code blocks.
     override func visit(_: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
         .skipChildren
     }
 
