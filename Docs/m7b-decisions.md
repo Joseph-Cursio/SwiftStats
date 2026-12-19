@@ -70,6 +70,8 @@ The owner took the recommended option on each of the seven. The Known limits are
 
 ## Decided 2026-12-18, the questions the answers above left
 
-The owner took the recommended option.
+The owner took the recommended option on each of the three. The Known limits are in `Docs/m7b-results.md`.
 
 1. **A type in a short getter or a closure of a private extension** (option (a)) is local, so it doesn't make a type of its name in the same file file-scoped: `FileScopedTypes` leaves out accessors and closures as it leaves out function bodies, and as the type records do. It changes the stored identity of such a namesake, M7's included, and the keys of the functions in its extensions (PRD v0.2.30). SwiftCodeMetrics' walk has the same gap and isn't changed here. Not taken: a Known limit.
+2. **A type in an extension that spells its private type another way** (`extension Core.Same`, a typealias, generic arguments, the declaration's backticks left out) is stored without its file, which becomes a Known limit, with no change to the code. Not taken: resolving the extended type in SwiftStats and in SwiftCodeMetrics together. One library alone would only bring disagreements.
+3. **M7's one `typeEdge` row for two containers spelled in two canonically equal ways**, when both name one USR, becomes a Known limit, and `coupling-check.py edges` merges the two as M7 does. The product doesn't change. Not taken: the first spelling in code point order in M7's row too, which changes stored rows and so the `edges:` rule's version; and two rows, which changes M7's referrer counts.
