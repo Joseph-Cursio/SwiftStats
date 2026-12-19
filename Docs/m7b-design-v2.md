@@ -487,7 +487,7 @@ A pair becomes one `typeEdge` row, keyed as M7 counts (C3):
 - **to:** `toUsr`, with its identity (`toModule`, `toTypePath`, `toTypeFile`) for reading;
 - **from:** for `.owner`, `fromUsr` with its identity (`fromModule`, `fromTypePath`, `fromTypeFile`); for `.container`, `fromContainer`, the container identity's description: `record:<key>`, `symbol:<usr>`, `type:<module>|<typePath>|<typeFile>` or `file:<path>` (`Index/ReferenceContainer.swift:15-23`).
 
-M7 tells containers apart by `String`'s `==`, so two whose descriptions are canonically equal are one referrer of a type and give one row, spelled as the first one read (2026-12-18, a Known limit in `Docs/m7b-results.md`). Files are read in `CodePointOrder`, and each file's occurrences in the store's order.
+M7 tells containers apart by `String`'s `==`, so two whose descriptions are canonically equal are one referrer of a type and give one row, spelled as the first one read (2026-12-18, a Known limit in `Docs/m7b-results.md`). Files are read in `CodePointOrder`, and each file's occurrences in the store's order. The same holds for a function's referrers and for the names in its `testReferrers`, where two such containers give one name, the last one read. Both checkers count so (`index-check.py usr` since 2026-12-19).
 
 The rows are exactly the members of M7's `typeReferrers[u]` `sameModule` ∪ `otherModules` sets. Edge pairs are all owner referrers too, since `countType` adds the owner to the referrer set before checking the edge condition. So these invariants hold, per USR, and are tested on the recorded fixtures and checked by the checker (§10):
 - `typeIndex.referrersSameModule` (row `u`) = rows with `toUsr == u` and bit `sameTarget`;

@@ -413,7 +413,10 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       a test target (`tests`), in the record's own target (`sameModule`),
       in another non-test target (`otherModules`), and `testReferrers`: the
       test containers' names (record keys, symbol names, a type record's
-      name, a path), sorted, the first five, one per container. Null for a
+      name, a path), sorted, the first five, one per container. Two
+      containers that aren't symbols and whose texts are canonically equal
+      are one, here and in a type's counts below, as in M7, which compares
+      texts as Swift does; the name is the last one read. Null for a
       record without a primary USR (zeros or false are accepted and
       counted). `witness`: the record's primary or secondary USR, or an
       accessor's accessorOf property, is the symbol of an occurrence (any
@@ -5204,6 +5207,15 @@ def requirement_context(tree):
     return bool(entity["children"]) and entity["children"][0]["kind"] == "Protocol"
 
 
+def told_apart(identity):
+    """What tells one container from another in a count. M7 keeps containers
+    in sets of Swift's String, which takes canonically equal texts as one, so
+    two containers spelled in two such ways count once: a container's texts in
+    NFC (Docs/m7b-decisions.md, 2026-12-19). A symbol is its USR, told apart
+    by its scalars."""
+    return identity if identity[0] == "symbol" else tuple(nfc_text(part) for part in identity)
+
+
 class Coupling:
     """Design section 4 reimplemented over the join's read (check u7)."""
 
@@ -5581,6 +5593,9 @@ class Coupling:
             usr = occurrence["usr"]
             identity, name, target, owner, container_key = self.container(path, occurrence)
             container_test = self.is_test_target(target) if target else False
+            # A container spelled in two ways counts once; its name in a test
+            # referrer list is then the last one read, as M7 keeps it.
+            counted = told_apart(identity)
             if usr in self.overridden_not_requirements:
                 self.class_override_references += 1
             # Referrers and family references.
@@ -5590,12 +5605,12 @@ class Coupling:
                 record = self.package.by_key[key]
                 if container_test:
                     bucket = "tests"
-                    self.test_names[key][identity] = name
+                    self.test_names[key][counted] = name
                 elif target == record.get("module"):
                     bucket = "sameModule"
                 else:
                     bucket = "otherModules"
-                self.referrers[key][bucket].add(identity)
+                self.referrers[key][bucket].add(counted)
                 if container_key is not None:
                     source, destination = self.family[container_key], self.family[key]
                     if production_family.get(source) and production_family.get(destination):
@@ -5609,9 +5624,9 @@ class Coupling:
                 self.family_type_references.add((self.family[container_key],) + entry["identity"])
             if entry["production"]:
                 if container_test:
-                    self.type_referrers[referenced]["tests"].add(identity)
+                    self.type_referrers[referenced]["tests"].add(counted)
                 elif owner != referenced:
-                    referrer = ("type", owner) if owner is not None else identity
+                    referrer = ("type", owner) if owner is not None else counted
                     bucket = "sameModule" if target == entry["record"]["module"] else "otherModules"
                     self.type_referrers[referenced][bucket].add(referrer)
             if (owner is not None and owner != referenced and not container_test and owner in self.types
