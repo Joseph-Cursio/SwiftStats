@@ -7,13 +7,14 @@
 //  §6.1): the type's path, an extension's `where` clause, the
 //  declaration with its own `where` clause, neither ending in a comma
 //  (decided 2026-12-01), the file when the extension is `private` or
-//  `fileprivate` or the type file-scoped, and a subscript's labels. The
+//  `fileprivate` or the type file-scoped (a local type of its name in a
+//  private extension doesn't make it so), and a subscript's labels. The
 //  invariance properties (P4.1, P4.4) compare a file with itself edited,
 //  so they can't see a rule broken alike on both sides. Its check, its
 //  classes, the property, its examples (a trailing comma on every kind of
 //  clause in a private extension of a nested type, two-name subscript
 //  parameters in a private type, an unmodified extension of an internal
-//  type), and a meta-test feeding planted defects' output to the check.
+//  type, and one beside local types of its name), and a meta-test feeding planted defects' output to the check.
 //  It parses snippets.
 //
 
@@ -26,11 +27,10 @@ import Testing
 extension FunctionIdentityPBT {
     /// The key model property's base runs, over the engine's 100: a draw
     /// parses and collects one snippet of a few lines, about a
-    /// millisecond. The rarest classes, a trailing comma ending an
-    /// extension's `where` clause and an extension of an internal type
-    /// with no file scope, came in 133 each of `KeyModelGenTests`' 1,000
-    /// draws; design D14: `(1 - 0.133)^250`, about 3 * 10^-16, is the
-    /// chance a run misses one.
+    /// millisecond. The rarest class, an extension with no file scope of
+    /// an internal `Outer.T` beside local types of its name, came in 61 of
+    /// `KeyModelGenTests`' 1,000 draws; design D14: `(1 - 0.061)^250`,
+    /// about 1.5 * 10^-7, is the chance a run misses it.
     static let keyModelRuns = 250
     /// What the tally counts for a `private` or `fileprivate` extension.
     static let privateExtension = "a private or fileprivate extension"
@@ -42,12 +42,15 @@ extension FunctionIdentityPBT {
     static let twoNameSubscript = "a subscript parameter with two names"
     /// What it counts for an extension of the nested type.
     static let nestedExtension = "an extension of Outer.T"
+    /// What it counts for an extension, with no file scope, of an internal
+    /// nested type whose name local types of private extensions share.
+    static let localNamesake = "an internal Outer.T extended, beside a local T in a private extension"
     /// The kinds a `where` clause may go on: the three members', then an
     /// extension's.
     static let clauseKinds: [KeyModelDraft.Kind?] = [.function, .initializer, .subscriptDeclaration, nil]
     /// The classes the property must reach.
     static let keyModelAntecedents = clauseKinds.map(whereLabel) + clauseKinds.map(commaLabel)
-        + [privateExtension, privateType, plainExtension, twoNameSubscript, nestedExtension]
+        + [privateExtension, privateType, plainExtension, twoNameSubscript, nestedExtension, localNamesake]
 
     /// The tally's label for a `where` clause on a member of `kind`, or on
     /// an extension (nil).
@@ -96,7 +99,8 @@ extension FunctionIdentityPBT {
             (draft.isPrivateType, privateType),
             (draft.isExtension && draft.isFileScoped == false, plainExtension),
             (twoNames, twoNameSubscript),
-            (draft.isExtension && draft.isNested, nestedExtension)
+            (draft.isExtension && draft.isNested, nestedExtension),
+            (draft.isExtension && draft.isNested && draft.isFileScoped == false, localNamesake)
         ]
         .filter(\.0)
         .map(\.1))
@@ -145,7 +149,7 @@ extension FunctionIdentityPBT {
     /// `render(whereClause:)` (decided 2026-12-01: a comma ending a
     /// `where` clause is left out); `DeclarationRenderer`'s doc comments;
     /// `FileScopedTypes`' header (an extension of a file-scoped type needs
-    /// the file).
+    /// the file) and doc comments (a type in a getter or closure is local).
     /// Why it might not: the grammar is closed: one type, at the top or in
     /// `enum Outer`, at most three members of two parameters, clauses from
     /// three requirements (assumed: enough to reach every rule here); a
@@ -154,7 +158,8 @@ extension FunctionIdentityPBT {
     /// it all the same.
     /// Oracle: the generating model; planted defects: the trailing comma
     /// kept (the rule before the decision), a private extension's members
-    /// missing the file, and subscript labels taken from the first name,
+    /// missing the file, subscript labels taken from the first name, and a
+    /// local type's namesake given the file (the rule before 2026-12-18),
     /// each detected.
     /// Tier: Strict (stop-ship).
     @Test(
@@ -248,6 +253,28 @@ extension FunctionIdentityPBT {
 
         #expect(Self.checkKeyModel(draft, keys: Self.modelKeys(of: draft)))
         #expect(draft.expected == ["Lib::T::init?(_: [U])"])
+    }
+
+    @Test("an extension of an internal Outer.T keys its function with no file, beside local types named T")
+    func localNamesakesUnscoped() {
+        let draft = KeyModelDraft(
+            isNested: true,
+            isPrivateType: false,
+            isExtension: true,
+            modifier: "",
+            extensionWhere: nil,
+            members: [Self.modelMember(.function, [], nil)],
+            trivia: [" "]
+        )
+        let keys = Self.modelKeys(of: draft)
+
+        #expect(Self.checkKeyModel(draft, keys: keys))
+        #expect(draft.expected == [
+            "Lib::Outer.T::func f0() -> Int", "Lib::Outer::var made: Int { get } @ Sources/Lib/File.swift"
+        ])
+        PlantedDefect.expectDetected("a local type's namesake given the file", sourceLocation: #_sourceLocation) {
+            Self.checkKeyModel(draft, keys: [keys[0] + " @ " + KeyModelDraft.file] + keys.dropFirst())
+        }
     }
 
     @Test("planted defects' keys fail the key model property's law")

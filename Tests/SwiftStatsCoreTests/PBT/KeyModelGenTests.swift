@@ -7,7 +7,8 @@ import Testing
 /// on an extension, a trailing comma ending each, a private or
 /// fileprivate extension, a private type, an extension of an internal
 /// type with no file scope, a subscript parameter with two names, an
-/// extension of `Outer.T`). The counts hold under this engine's generator
+/// extension of `Outer.T`, and one with no file scope, beside local types
+/// named `T`). The counts hold under this engine's generator
 /// code and this standard library; a change to either, or to a list or
 /// rate in `KeyModelGen`, redraws them.
 @Suite("Key model generator")
@@ -43,7 +44,8 @@ struct KeyModelGenTests {
             "a where clause on an extension": 255,
             "a where clause on an initialiser": 317,
             "an extension of Outer.T": 240,
-            "an extension of an internal type, not file-scoped": 133
+            "an extension of an internal type, not file-scoped": 133,
+            "an internal Outer.T extended, beside a local T in a private extension": 61
         ])
     }
 }
