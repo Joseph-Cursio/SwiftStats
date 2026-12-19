@@ -27,7 +27,8 @@ public struct CrossCheckIndexReferrer: Codable, Hashable, Sendable {
     public let target: CrossCheckEndpoint
     /// The owning type referring to it; nil for a container.
     public let source: CrossCheckEndpoint?
-    /// The referring container's description; nil for an owning type.
+    /// The referring container's description, in the first of its rows'
+    /// spellings in code point order; nil for an owning type.
     public let fromContainer: String?
     /// The OR of its rows' masks, as bit names in bit order.
     public let mask: [String]

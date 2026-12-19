@@ -40,8 +40,8 @@ extension CrossCheckPBT {
 
     /// The items §6.2 defines on `facts`: each family's one-sided members,
     /// each module value whose sides differ, with both, and each test target
-    /// with syntax edges. A key is written in the one spelling design erratum
-    /// E14 gives it.
+    /// with syntax edges. A key, and a container's description, is written in
+    /// the one spelling design erratum E14 gives it.
     static func modelLines(_ facts: CrossCheckReference.Facts) -> [String] {
         typealias Key = CrossCheckReference.Key
         let spellings = CrossCheckReference.spellings(facts)
@@ -80,7 +80,10 @@ extension CrossCheckPBT {
             let rows = facts.typeEdges.filter { row in
                 row.target == target && row.mask & CrossCheckReference.Mask.sameTarget != 0
             }
-            let index = Set(rows.map { row in row.source.map(parts) ?? [row.container ?? ""] })
+            let merged = Dictionary(grouping: rows) { row in row.source.map(parts) ?? [row.container ?? ""] }
+            let index = Set(merged.map { referrer, rows in
+                rows.contains { $0.source != nil } ? referrer : [CrossCheckReference.container(of: rows)]
+            })
             lines += index.subtracting(syntax).map { line("referrers", "index", parts(target) + $0) }
             lines += syntax.subtracting(index).map { line("referrers", "syntax", parts(target) + $0) }
         }

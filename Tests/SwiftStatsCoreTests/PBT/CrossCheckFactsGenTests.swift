@@ -21,7 +21,7 @@ import Testing
 /// group, or of another target's namesake, that explains nothing, one
 /// outermost name in two targets, two keys NFC and code points order
 /// differently), a key held in two spellings (and one edge merged from
-/// both), the type records that start on one line (each of five that the
+/// both), a container held in two, the type records that start on one line (each of five that the
 /// lookup of a primary record could take for another), the cycles drawn
 /// whole (two tied on their first member, with one size or two, one matched
 /// or merged under that key, a chain of four, a stale one, and one with a
@@ -132,6 +132,7 @@ struct CrossCheckFactsGenTests {
         "a record not named as its type's path right of another type's": 33,
         "a record of a type's last name left of the type's": 42,
         "a reexport item": 434,
+        "a referrer merged from containers of two spellings": 117,
         "a referrer's rows of one line merged": 171,
         "a referrer's rows of two files merged": 304,
         "a referrer's unplaced row merged with a placed one": 149,

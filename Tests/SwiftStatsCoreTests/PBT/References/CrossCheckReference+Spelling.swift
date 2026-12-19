@@ -2,9 +2,10 @@
 //  CrossCheckReference+Spelling.swift
 //  SwiftStatsCoreTests
 //
-//  How a key that the facts hold in several canonically equal spellings is
-//  written, from the words of design erratum E14 and none of the product's
-//  code. The three models that write keys share it: the reference
+//  How a key, or a container's description, that the facts hold in several
+//  canonically equal spellings is written, from the words of design erratum
+//  E14 and none of the product's code. The three models that write them
+//  share it: the reference
 //  (`CrossCheckReferenceRun`), the set model (`CrossCheckPBT+Model`) and the
 //  fields model (`CrossCheckFieldsModelRun`). So a misreading of E14 here
 //  passes all three, and the examples in `CrossCheckTests+Spellings` state
@@ -32,5 +33,12 @@ extension CrossCheckReference {
             }
             return isEarlier ? second : first
         }
+    }
+
+    /// The description of the container that `rows`, the ones merged into one
+    /// referrer, come from: the first of theirs by code points.
+    static func container(of rows: [TypeEdgeRow]) -> String {
+        let spelled = rows.compactMap(\.container)
+        return spelled.min { $0.unicodeScalars.lexicographicallyPrecedes($1.unicodeScalars) } ?? ""
     }
 }

@@ -14,10 +14,10 @@
 //
 //  The table's field names are the keys of `Item.fields`, so an item has a
 //  field that shouldn't be there, or lacks one, as plainly as it has a
-//  wrong one. An endpoint's texts compare by their scalars, since erratum E14
-//  says how a key is spelled (`CrossCheckReference+Spelling`); every other
-//  text compares as `String` does, in canonical equivalence, as the keys
-//  that merge facts do.
+//  wrong one. An endpoint's texts and a container's description compare by
+//  their scalars, since erratum E14 says how they are spelled
+//  (`CrossCheckReference+Spelling`); every other text compares as `String`
+//  does, in canonical equivalence, as the keys that merge facts do.
 //
 //  The model shares with the product the facts it is given (the adapter
 //  `CrossCheckFactsGen.reference(_:)` copies them), the order
@@ -110,10 +110,24 @@ enum CrossCheckFieldsModel {
         /// The fields.
         let fields: [String: Value]
 
+        /// The description of the container a referrer is, "" for any other
+        /// item.
+        private var container: String {
+            if case .text(let description) = fields["fromContainer"] {
+                return description
+            }
+            return ""
+        }
+
         /// The item on one line, its fields by name.
         var description: String {
             let listed = fields.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
             return "\(family)/\(side ?? "-") " + listed.joined(separator: ", ")
+        }
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.family == rhs.family && lhs.side == rhs.side && lhs.fields == rhs.fields
+                && CrossCheckFieldsModel.sameScalars(lhs.container, rhs.container)
         }
     }
 

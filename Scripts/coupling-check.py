@@ -29,7 +29,9 @@ Modes (each is written in its plan step, before that step's real run):
       - Step 4, the rest: joins SwiftCodeMetrics' types to the scan's type
         records (3.2-3.4: expected paths, extension facts by position,
         local types through their function), makes the identities (3.6,
-        with `typeFile` from the probe's own file-scope facts), the
+        with `typeFile` from the probe's own file-scope facts, read
+        along the record's path, so a type declared in an extension of its
+        file's private type has one too), the
         per-type values (2.3), the stored edges with reference
         attribution, `aliasOnly` and first positions (2.4, 3.9), the
         cycles and their numbering (2.4), the import pairs and unresolved
@@ -988,7 +990,8 @@ class TypeModel:
                     self.undecided.append(f"{source['path']}: the probe and the checker disagree on a byte order mark")
                 for declaration in source["typeDeclarations"]:
                     self.declarations[(source["path"], declaration["line"], declaration["column"])] = declaration
-        self.file_scoped = {}
+        declared = {}                 # record index -> the probe's declaration
+        self.scoped_paths = defaultdict(set)  # file -> paths of the types it declares file-scoped
         for record in self.records:
             if record.kind == "extension":
                 continue
@@ -999,37 +1002,50 @@ class TypeModel:
             if declaration is None:
                 self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{line}: "
                                       "the probe lists no type declaration there, so its file scope is unknown")
-                self.file_scoped[record.index] = False
                 continue
+            declared[record.index] = declaration
             if declaration["isLocal"] != record.is_local:
                 self.notes.append(f"{record.module}.{record.name} at {record.file}:{line}: isLocal scan "
                                   f"{record.is_local}, probe {declaration['isLocal']}")
-            self.file_scoped[record.index] = (not record.is_local) and declaration["fileScoped"]
-            self.tallies["file-scoped by another reading" if self.other_file_scope(declaration, record)
-                         != self.file_scoped[record.index] else "file scope: readings agree"] += 1
-
-    def other_file_scope(self, declaration, record):
-        """The reading that also counts an extension of a file-scoped type of
-        the same file (reading 14b): information only."""
-        if record.is_local:
-            return False
-        if declaration["fileScoped"]:
-            return True
-        for component in declaration["components"][:-1]:
-            if component["kind"] != "extension":
+            if not record.is_local and self.declared_file_scoped(declaration):
+                self.scoped_paths[record.file].add(nfc(record.name))
+        self.file_scoped = {}
+        for record in self.records:
+            if record.kind == "extension":
                 continue
-            for other in self.records_in[record.file]:
-                if other.kind != "extension" and not other.is_local and other.name == component["name"] \
-                        and self.declared_file_scoped(other):
-                    return True
-        return False
+            scoped = record.index in declared and not record.is_local and self.in_scoped_path(record)
+            self.file_scoped[record.index] = scoped
+            if scoped:
+                self.tallies["type records file-scoped by their own declaration"
+                             if self.declared_file_scoped(declared[record.index])
+                             else "type records file-scoped by another declaration of their path"] += 1
 
-    def declared_file_scoped(self, record):
-        line, column = record.start
-        if line == 1 and record.text.bom:
-            column -= BYTE_ORDER_MARK_LENGTH
-        declaration = self.declarations.get((record.file, line, column))
-        return bool(declaration and declaration["fileScoped"])
+    @staticmethod
+    def declared_file_scoped(declaration):
+        """Whether a declaration makes its type file-scoped where it stands:
+        it writes `private` or `fileprivate`, or lies directly in a type
+        that is file-scoped so, or in an extension that writes one. The
+        modifier of a private extension says nothing of the extended type."""
+        scoped = False
+        for component in declaration["components"]:
+            written = component.get("access") in ("private", "fileprivate")
+            scoped = written or (scoped and component["kind"] != "extension")
+        return scoped
+
+    def in_scoped_path(self, record):
+        """PRD 7.5's `typeFile`: whether one of the types on the record's
+        path is file-scoped. The path names them, so a type declared in
+        `extension Same` is file-scoped when its file declares `Same`, or a
+        type `Same` is nested in, so; another file's `Same` doesn't count.
+        Paths compare component by component as the records write them:
+        backticks count, a dot between them doesn't split (erratum E12), and
+        an extension that names its type another way (`Core.Same`, a
+        typealias, without its backticks) isn't matched. SwiftCodeMetrics'
+        key is read apart from this, and where the two differ
+        `make_identities` expects the scan's warning."""
+        components = path_components(record.name)
+        paths = self.scoped_paths[record.file]
+        return any(nfc(".".join(components[:count])) in paths for count in range(1, len(components) + 1))
 
     def read_results(self, probe):
         self.results = []
@@ -3424,8 +3440,9 @@ def mode_edges(args):
 # Design 6.2's erratum E14 (Docs/m7b-decisions.md, 2026-12-18): two texts that
 # are canonically equal name one type, as Swift's String compares them, so this
 # mode compares every text of a type in NFC, and it writes a key its facts hold
-# in several spellings in the one that comes first by code points. Module pairs
-# and container descriptions aren't type keys: they compare as they are.
+# in several spellings in the one that comes first by code points. A container's
+# description follows the same rule among the rows of its one referrer. Module
+# pairs compare as they are.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
     ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
     ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
@@ -4321,10 +4338,13 @@ class CrossModel:
         for row in self.edge_rows:
             if not row["mask"] & MASK_BIT["sameTarget"]:
                 continue
-            referrer = ("owner", row["from"]) if row["from"] is not None else ("container", row["fromContainer"])
-            merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": []})
+            container = row["fromContainer"]
+            referrer = ("owner", row["from"]) if row["from"] is not None else ("container", nfc(container))
+            merged = index[row["to"]].setdefault(referrer, {"mask": 0, "positions": [], "spelled": container})
             merged["mask"] |= row["mask"]
             merged["positions"].append(row["position"])
+            if container is not None:  # Erratum E14: the first spelling by code points
+                merged["spelled"] = min(merged["spelled"], container)
         types = {holder["key"] for holder in self.syntax_types
                  if holder["key"][3] == "nominal" and not holder["isTest"]} | set(self.index_holders)
         for target in types:
@@ -4341,8 +4361,8 @@ class CrossModel:
                     fields["from"] = self.endpoint(referrer[1])
                     key = self.parts(target) + self.parts(referrer[1])
                 else:
-                    fields["fromContainer"] = referrer[1]
-                    key = self.parts(target) + [referrer[1]]
+                    fields["fromContainer"] = merged["spelled"]
+                    key = self.parts(target) + [merged["spelled"]]
                 kind = self.index_referrer_kind(target, referrer, merged["mask"])
                 self.add("referrers", "index", kind, fields, self.texts(key), first or ())
             for source in syntax.get(target, set()) - owners:

@@ -8,14 +8,15 @@
 //  §6.2's opening paragraph says: masks OR-ed, kinds united, references
 //  summed, `aliasOnly` AND-ed, the class of the first edge in identity
 //  order, and the first place of those that have one, which can be
-//  another's.
+//  another's. A container's description that its rows spell in two ways is
+//  written as erratum E14 says.
 //
 
 /// Edges and referrers.
 extension CrossCheckFieldsModelRun {
     /// Who refers to a type.
     private enum Referrer: Hashable {
-        /// What isn't owned by a type, by its description.
+        /// What isn't owned by a type, by its description in any spelling.
         case container(String)
         /// A type, by its key.
         case type(CrossCheckReference.Key)
@@ -76,14 +77,14 @@ extension CrossCheckFieldsModelRun {
         let onSyntax = Dictionary(grouping: productionEdges, by: Self.pair)
         let indexOnly = onIndex.filter { onSyntax[$0.key] == nil }.map { pair, merged in
             var fields = evidence(merged)
-            fields["from"] = referrer(pair.source).value
+            fields["from"] = referrer(pair.source, rows: merged).value
             fields["to"] = .endpoint(endpoint(pair.target))
             fields["rows"] = .count(merged.count)
             return CrossCheckFieldsModel.Item(family: "edges", side: "index", fields: fields)
         }
         let syntaxOnly = onSyntax.filter { onIndex[$0.key] == nil }.map { pair, merged in
             var fields = Self.evidence(merged)
-            fields["from"] = referrer(pair.source).value
+            fields["from"] = referrer(pair.source, rows: []).value
             fields["to"] = .endpoint(endpoint(pair.target))
             return CrossCheckFieldsModel.Item(family: "edges", side: "syntax", fields: fields)
         }
@@ -97,14 +98,14 @@ extension CrossCheckFieldsModelRun {
         let onSyntax = Set(productionEdges.filter { $0.target.key.isGroup == false }.map(Self.pair))
         let indexOnly = onIndex.filter { onSyntax.contains($0.key) == false }.map { pair, merged in
             var fields = evidence(merged)
-            let source = referrer(pair.source)
+            let source = referrer(pair.source, rows: merged)
             fields[source.name] = source.value
             fields["to"] = .endpoint(endpoint(pair.target))
             return CrossCheckFieldsModel.Item(family: "referrers", side: "index", fields: fields)
         }
         let syntaxOnly = onSyntax.filter { onIndex[$0] == nil }.map { pair in
             CrossCheckFieldsModel.Item(family: "referrers", side: "syntax", fields: [
-                "from": referrer(pair.source).value,
+                "from": referrer(pair.source, rows: []).value,
                 "to": .endpoint(endpoint(pair.target))
             ])
         }
@@ -118,11 +119,14 @@ extension CrossCheckFieldsModelRun {
         }
     }
 
-    /// A referrer's field, as §6.6 names it.
-    private func referrer(_ source: Referrer) -> (name: String, value: CrossCheckFieldsModel.Value) {
+    /// The field of a referrer whose rows are `rows`, as §6.6 names it.
+    private func referrer(
+        _ source: Referrer,
+        rows: [CrossCheckReference.TypeEdgeRow]
+    ) -> (name: String, value: CrossCheckFieldsModel.Value) {
         switch source {
-        case .container(let description):
-            ("fromContainer", .text(description))
+        case .container:
+            ("fromContainer", .text(CrossCheckReference.container(of: rows)))
 
         case .type(let key):
             ("from", .endpoint(endpoint(key)))

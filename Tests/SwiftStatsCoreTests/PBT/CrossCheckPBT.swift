@@ -19,9 +19,9 @@ struct CrossCheckPBT {
     /// `CrossCheckFactsGenTests`' 1,000 draws, so 300 runs miss it with chance
     /// `(1 - 0.094)^300`, about 1 × 10⁻¹³ (design D14's 10⁻⁶, which asks for
     /// 140). Of the rest a cycle matched across an overlap group comes in 115,
-    /// a container row in 117, a `ceAll` that differs by one more than its
-    /// pairs, beside a pair that feeds another value, in 124, and every other
-    /// in 184 or more.
+    /// a container row in 117, its description in two spellings each time, a
+    /// `ceAll` that differs by one more than its pairs, beside a pair that
+    /// feeds another value, in 124, and every other in 184 or more.
     static let modelRuns = 300
     /// The reference's base runs: the rarest required antecedent, an
     /// `implicitMemberCase` item, comes in 26 of the census' 1,000 draws, so
