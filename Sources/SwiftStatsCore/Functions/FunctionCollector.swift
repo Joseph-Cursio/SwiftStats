@@ -149,6 +149,21 @@ final class FunctionCollector: SyntaxVisitor {
         popScope(owner: node.id)
     }
 
+    /// The attributes of a member variable, a global or a type, when one
+    /// has arguments: what a closure in them declares is keyed under that
+    /// declaration, so it is no member of the type around it. Attributes
+    /// inside `#if` count; the outermost list opens the context.
+    override func visit(_ node: AttributeListSyntax) -> SyntaxVisitorContinueKind {
+        if isInsideRecordScope == false, AttributeFacts.hasArguments(node) {
+            pushAttributeContext(for: node)
+        }
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: AttributeListSyntax) {
+        popScope(owner: node.id)
+    }
+
     // MARK: - Macros
 
     /// Code passed to a freestanding macro is the macro's input, not code
@@ -302,29 +317,7 @@ final class FunctionCollector: SyntaxVisitor {
         guard let body = node.body else {
             return .skipChildren
         }
-        let kind = node.accessorSpecifier.text
-        let block = node.parent?.parent?.as(AccessorBlockSyntax.self)
-        var owner = ""
-        var name = "subscript"
-        var isFileScoped = false
-        if let binding = block?.parent?.as(PatternBindingSyntax.self) {
-            let variable = Self.variable(of: binding)
-            owner = DeclarationRenderer.property(binding, modifiers: variable?.modifiers)
-            name = CanonicalText.render(binding.pattern)
-            isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
-        }
-        addRecord(RecordDraft(
-            kind: .accessor,
-            name: name,
-            accessorKind: kind,
-            declaration: DeclarationRenderer.accessor(owner: owner, kind: kind),
-            isFileScoped: isFileScoped,
-            node: Syntax(node),
-            countFrom: node.attributes.endPosition,
-            bodyTokens: CanonicalText.tokenStream(body),
-            body: Syntax(body),
-            role: nonTestRole
-        ))
+        addAccessor(node, body: body)
         return .visitChildren
     }
 

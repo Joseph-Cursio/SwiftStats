@@ -4,8 +4,8 @@
 //
 //  A record's body on the collector's stack. Declarations inside it take the
 //  record's key as their prefix (PRD §6.1). A context, such as a stored
-//  property's initialiser, works the same way for keys but is not a record,
-//  so it is never anyone's parent.
+//  property's initialiser or a declaration's attributes, works the same way
+//  for keys but is not a record, so it is never anyone's parent.
 //
 
 import SwiftSyntax

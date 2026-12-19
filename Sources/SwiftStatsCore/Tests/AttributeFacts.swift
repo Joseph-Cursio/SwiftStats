@@ -28,6 +28,11 @@ enum AttributeFacts {
         }
     }
 
+    /// Whether any attribute in `list`, in an `#if` branch too, has arguments.
+    static func hasArguments(_ list: AttributeListSyntax) -> Bool {
+        attributes(in: list).contains { $0.arguments != nil }
+    }
+
     /// The Swift Testing `@Test` attribute in `list`, if there is one.
     static func testAttribute(in list: AttributeListSyntax) -> AttributeSyntax? {
         attributes(in: list).first { attribute in
