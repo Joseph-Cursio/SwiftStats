@@ -82,7 +82,9 @@ Modes (each is written in its plan step, before that step's real run):
       and that the scan's not-found warning agrees. --own-only re-derives
       and checks the invariants without comparing rows with a scan that has
       none (a build before step 6b). --write-rows writes the re-derived
-      rows as JSON.
+      rows as JSON. Two containers whose descriptions are canonically equal
+      are one referrer of a type, one row, spelled as first read, as M7
+      has them.
   crosscheck <scan.json> [--store <store>] [--snapshot <id>]
              [--inputs store|json] [--write-items <file>] [--all]
       Step 7 (design 6.1-6.8, 9.1's errata, 10.3): re-derives every item
@@ -2882,8 +2884,13 @@ def type_edge_item_order(item):
 
 
 def type_edge_item_key(item):
+    """What tells one row from another: the USRs, by scalars, and a
+    container's description in NFC, so two canonically equal ones name one
+    row, as they do in M7."""
     origin = item.get("from")
-    return (item["to"]["usr"], origin["usr"] if origin else None, item.get("fromContainer"))
+    container = item.get("fromContainer")
+    return (item["to"]["usr"], origin["usr"] if origin else None,
+            nfc(container) if isinstance(container, str) else container)
 
 
 def normalized_type_edge(item):
@@ -2907,7 +2914,7 @@ class EdgeModel:
 
     def __init__(self, coupling):
         self.coupling = coupling
-        self.pairs = {}                    # (referrer, usr) -> evidence
+        self.pairs = {}                    # (referrer in NFC, usr) -> evidence
         self.mentions = defaultdict(set)   # path -> {(line, column, name)}
         self.mention_usrs = defaultdict(set)  # (path, line, column, name) -> {usr}
         self.notes = Counter()
@@ -2920,7 +2927,14 @@ class EdgeModel:
         """Every counted reference of M7's non-test fan-in branch (design
         5.1): a production type, a container outside test targets, and an
         owner that isn't the type itself (u7's `references`, line for line);
-        the referrer is the owner type, else the container. Readings 56-58."""
+        the referrer is the owner type, else the container. Readings 56-58.
+
+        M7 tells containers apart by Swift's String, which takes canonically
+        equal texts as one, so two containers spelled in two such ways are one
+        referrer of a type: one row, with both masks and the earlier place
+        (Docs/m7b-decisions.md, 2026-12-18). M7 spells it as the first one
+        read, which can be told here: both read files in code point order,
+        then a file's occurrences by unit, in the store's order."""
         coupling = self.coupling
         for path, occurrence in coupling.reference_list:
             usr = occurrence["usr"]
@@ -2954,10 +2968,13 @@ class EdgeModel:
                 mask |= MASK_BIT["memberCase"]
             else:
                 mask |= MASK_BIT["member"]
-            evidence = self.pairs.get((referrer, referenced))
+            # An owner is its USR, told apart by scalars; a container in NFC.
+            told_by = referrer if owner is not None else tuple(nfc(part) for part in referrer)
+            evidence = self.pairs.get((told_by, referenced))
             if evidence is None:
-                evidence = {"mask": 0, "first": None, "mentions": set()}
-                self.pairs[(referrer, referenced)] = evidence
+                evidence = {"mask": 0, "first": None, "mentions": set(), "referrer": referrer, "spellings": set()}
+                self.pairs[(told_by, referenced)] = evidence
+            evidence["spellings"].add(referrer)
             evidence["mask"] |= mask
             position = (path, occurrence["line"], occurrence["column"])
             if evidence["first"] is None or position < evidence["first"]:
@@ -3043,7 +3060,8 @@ class EdgeModel:
         ordinals from `base`."""
         coupling = self.coupling
         items = []
-        for (referrer, usr), evidence in self.pairs.items():
+        for (_, usr), evidence in self.pairs.items():
+            referrer = evidence["referrer"]
             to = dict(usr=usr, **identity_parts(coupling.types[usr]["identity"]))
             if referrer[0] == "type" and len(referrer) == 2:
                 origin = dict(usr=referrer[1], **identity_parts(coupling.types[referrer[1]]["identity"]))
@@ -3128,7 +3146,8 @@ def edges_package(args, index_check):
 
 def item_differences(theirs, mine, what):
     """Field-by-field differences between two typeEdges lists, matched by
-    (toUsr, fromUsr, fromContainer), then their orders."""
+    (toUsr, fromUsr, fromContainer), the container in NFC, then their
+    orders. A container's spelling is compared by its scalars, as a field."""
     differences = []
     theirs = [normalized_type_edge(item) for item in theirs]
     theirs_by = {}
@@ -3153,8 +3172,10 @@ def item_differences(theirs, mine, what):
             if name not in TYPE_EDGE_KEYS:
                 differences.append(f"{what}: {describe_edge(item)}: key {name!r} isn't a typeEdges field")
             elif item.get(name) != other.get(name):
-                differences.append(f"{what}: {describe_edge(item)}: {name} mine {item.get(name)!r}, "
-                                   f"theirs {other.get(name)!r}")
+                # Escaped: two spellings of one container print alike.
+                show = ascii if name == "fromContainer" else repr
+                differences.append(f"{what}: {describe_edge(item)}: {name} mine {show(item.get(name))}, "
+                                   f"theirs {show(other.get(name))}")
     if not differences and [type_edge_item_key(item) for item in theirs] != [type_edge_item_key(item) for item in mine]:
         differences.append(f"{what}: the rows are in another order than design 5.4's")
     return differences
@@ -3290,6 +3311,9 @@ def tally_edges(verdict, model, items, cycles):
     verdict.section("tally (information)")
     owners = sum(1 for item in items if item["from"])
     verdict.info(f"{len(items):>7}  typeEdge rows ({owners} owner, {len(items) - owners} container)")
+    merged = sum(1 for evidence in model.pairs.values() if len(evidence["spellings"]) > 1)
+    if merged:
+        verdict.info(f"{merged:>7}  container rows that merge canonically equal descriptions, spelled as first read")
     for _, name in MASK_BITS:
         verdict.info(f"{sum(1 for item in items if name in item['mask']):>7}  rows with {name}")
     verdict.info(f"{model.notes['counted references']:>7}  counted references")
