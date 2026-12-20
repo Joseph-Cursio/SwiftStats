@@ -14,6 +14,13 @@ extension FunctionCollector {
         "set", "_modify", "modify", "willSet", "didSet", "unsafeMutableAddress", "init"
     ]
 
+    /// The nodes between a declaration and the file, member block or body
+    /// it is in.
+    private static let transparentKinds: Set<SyntaxKind> = [
+        .codeBlockItem, .codeBlockItemList, .ifConfigClause, .ifConfigClauseList, .ifConfigDecl,
+        .memberBlockItem, .memberBlockItemList
+    ]
+
     /// Walks `tree` and returns its records.
     static func collect(_ tree: SourceFileSyntax, context: FileContext) -> [FunctionRecord] {
         walked(tree, context: context).records
@@ -89,6 +96,16 @@ extension FunctionCollector {
     /// The `var`/`let` declaration a binding belongs to.
     static func variable(of binding: PatternBindingSyntax) -> VariableDeclSyntax? {
         binding.parent?.parent?.as(VariableDeclSyntax.self)
+    }
+
+    /// Whether `variable` is local to a body or a closure, not a member of
+    /// a type or a global, looking through `#if` clauses.
+    static func isLocal(_ variable: VariableDeclSyntax) -> Bool {
+        var node = variable.parent
+        while let current = node, transparentKinds.contains(current.kind) {
+            node = current.parent
+        }
+        return node?.is(MemberBlockSyntax.self) != true && node?.is(SourceFileSyntax.self) != true
     }
 
     /// The condition under which a clause's body is compiled: its own

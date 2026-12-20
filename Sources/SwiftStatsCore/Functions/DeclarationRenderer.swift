@@ -72,6 +72,26 @@ enum DeclarationRenderer {
         return prefix + specifier + " " + CanonicalText.render(binding.pattern) + type + " = <initializer>"
     }
 
+    /// The context for declarations inside a declaration's attributes:
+    /// `[static ]var name[: Type] <attributes>` for a member variable or a
+    /// global, each of its bindings named, and `<attributes>` for a type or
+    /// an extension, whose own scope is open by then. Nil for a local
+    /// variable, for any other declaration (a function's attributes are
+    /// inside its record) and for the attributes of a `#if` clause, which
+    /// the list around it covers.
+    static func attributeContext(of attributes: AttributeListSyntax) -> String? {
+        if let variable = attributes.parent?.as(VariableDeclSyntax.self),
+           FunctionCollector.isLocal(variable) == false {
+            let bindings = variable.bindings.map { binding in
+                let type = binding.typeAnnotation.map { ": " + CanonicalText.render($0.type) } ?? ""
+                return CanonicalText.render(binding.pattern) + type
+            }
+            return typeLevelPrefix(variable.modifiers) + variable.bindingSpecifier.text + " "
+                + bindings.joined(separator: ", ") + " <attributes>"
+        }
+        return attributes.parent?.asProtocol(DeclGroupSyntax.self) == nil ? nil : "<attributes>"
+    }
+
     /// `<owner> { <accessor> }`, for example `var count: Int { get }`.
     static func accessor(owner: String, kind: String) -> String {
         owner.isEmpty ? "{ \(kind) }" : "\(owner) { \(kind) }"

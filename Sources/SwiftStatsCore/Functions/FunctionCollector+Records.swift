@@ -49,6 +49,24 @@ extension FunctionCollector {
         scopes.append(.record(RecordScope(owner: owner, key: key, conditionDepth: conditions.count, isRecord: false)))
     }
 
+    /// Opens a key context for the attributes of a member variable, a global
+    /// or a type; other declarations' attributes open none.
+    func pushAttributeContext(for attributes: AttributeListSyntax) {
+        guard let declaration = DeclarationRenderer.attributeContext(of: attributes) else {
+            return
+        }
+        // A type's own scope is open already, and says whether it is file-scoped.
+        let variable = attributes.parent?.as(VariableDeclSyntax.self)
+        let isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
+        let key = numbered(makeKey(declaration: declaration, isFileScoped: isFileScoped))
+        scopes.append(.record(RecordScope(
+            owner: attributes.id,
+            key: key,
+            conditionDepth: conditions.count,
+            isRecord: false
+        )))
+    }
+
     /// Opens a type scope.
     func pushType(name: String, modifiers: DeclModifierListSyntax, owner: SyntaxIdentifier) {
         let enclosing = enclosingAccess
@@ -81,20 +99,38 @@ extension FunctionCollector {
         return isSwiftTesting || isXCTestMethod(node) ? .test : .helper
     }
 
+    /// Records an explicit accessor with code, of a property or a subscript.
+    func addAccessor(_ node: AccessorDeclSyntax, body: CodeBlockSyntax) {
+        let kind = node.accessorSpecifier.text
+        let block = node.parent?.parent?.as(AccessorBlockSyntax.self)
+        var owner = ""
+        var name = "subscript"
+        var isFileScoped = false
+        if let binding = block?.parent?.as(PatternBindingSyntax.self) {
+            let variable = Self.variable(of: binding)
+            owner = DeclarationRenderer.property(binding, modifiers: variable?.modifiers)
+            name = CanonicalText.render(binding.pattern)
+            isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
+        }
+        addRecord(RecordDraft(
+            kind: .accessor,
+            name: name,
+            accessorKind: kind,
+            declaration: DeclarationRenderer.accessor(owner: owner, kind: kind),
+            isFileScoped: isFileScoped,
+            node: Syntax(node),
+            countFrom: node.attributes.endPosition,
+            bodyTokens: CanonicalText.tokenStream(body),
+            body: Syntax(body),
+            role: nonTestRole
+        ))
+    }
+
     /// Records the draft under the current scopes and opens its own scope.
     func addRecord(_ draft: RecordDraft) {
         let assembled = makeKey(declaration: draft.declaration, isFileScoped: draft.isFileScoped)
-        var key = assembled.key
+        let key = numbered(assembled)
         let parentKey = assembled.parentKey
-        if assembled.isNested {
-            // Swift allows local functions of the same name in sibling blocks
-            // (`if … { func f() } else { func f() }`); number the repeats.
-            let occurrence = nestedKeyCounts[key, default: 0] + 1
-            nestedKeyCounts[key] = occurrence
-            if occurrence > 1 {
-                key += " #\(occurrence)"
-            }
-        }
         let lines = context.lineSet(of: draft.node, from: draft.countFrom)
         var record = FunctionRecord(
             key: key,
@@ -242,6 +278,18 @@ extension FunctionCollector {
             typePath: typePath,
             isTypeFileScoped: typePath.map { FileScopedTypes.isFileScoped($0, in: fileScopedTypes) } ?? false
         )
+    }
+
+    /// `assembled`'s key, numbered when it is nested and repeats: Swift
+    /// allows local functions of the same name in sibling blocks
+    /// (`if … { func f() } else { func f() }`).
+    private func numbered(_ assembled: AssembledKey) -> String {
+        guard assembled.isNested else {
+            return assembled.key
+        }
+        let occurrence = nestedKeyCounts[assembled.key, default: 0] + 1
+        nestedKeyCounts[assembled.key] = occurrence
+        return occurrence > 1 ? assembled.key + " #\(occurrence)" : assembled.key
     }
 
     /// Whether `node` is an XCTest test method: an instance `func` named

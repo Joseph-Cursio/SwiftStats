@@ -8,7 +8,8 @@
 //  declaration with its own `where` clause, neither ending in a comma
 //  (decided 2026-12-01), the file when the extension is `private` or
 //  `fileprivate` or the type file-scoped (a local type of its name in a
-//  private extension doesn't make it so), and a subscript's labels. The
+//  private extension doesn't make it so), a subscript's labels, and the
+//  variable whose attribute's argument declares a function. The
 //  invariance properties (P4.1, P4.4) compare a file with itself edited,
 //  so they can't see a rule broken alike on both sides. Its check, its
 //  classes, the property, its examples (a trailing comma on every kind of
@@ -145,6 +146,8 @@ extension FunctionIdentityPBT {
     /// its own, no clause ending in a comma; then the file when the
     /// extension is `private` or `fileprivate` or the type file-scoped;
     /// a subscript parameter's label is `_` unless written with two names.
+    /// A function of a type local to an attribute's argument is keyed under
+    /// the attribute's variable.
     /// Why it holds: PRD §6.1 (keys); `CanonicalText`'s header and
     /// `render(whereClause:)` (decided 2026-12-01: a comma ending a
     /// `where` clause is left out); `DeclarationRenderer`'s doc comments;
@@ -158,9 +161,10 @@ extension FunctionIdentityPBT {
     /// it all the same.
     /// Oracle: the generating model; planted defects: the trailing comma
     /// kept (the rule before the decision), a private extension's members
-    /// missing the file, subscript labels taken from the first name, and a
+    /// missing the file, subscript labels taken from the first name, a
     /// local type's namesake given the file (the rule before 2026-12-18),
-    /// each detected.
+    /// and a function in an attribute's argument keyed as a member (the
+    /// rule before 2026-12-19), each detected.
     /// Tier: Strict (stop-ship).
     @Test(
         "a member's raw key is its path, its clauses without a trailing comma, its declaration and its file scope",
@@ -270,10 +274,17 @@ extension FunctionIdentityPBT {
 
         #expect(Self.checkKeyModel(draft, keys: keys))
         #expect(draft.expected == [
-            "Lib::Outer.T::func f0() -> Int", "Lib::Outer::var made: Int { get } @ Sources/Lib/File.swift"
+            "Lib::Outer.T::func f0() -> Int",
+            "Lib::Outer::var made: Int { get } @ Sources/Lib/File.swift",
+            "Lib::Outer::static var worn: Int <attributes> @ Sources/Lib/File.swift / T::func fit()"
         ])
         PlantedDefect.expectDetected("a local type's namesake given the file", sourceLocation: #_sourceLocation) {
             Self.checkKeyModel(draft, keys: [keys[0] + " @ " + KeyModelDraft.file] + keys.dropFirst())
+        }
+        let asMember = "a function in an attribute's argument keyed as a member"
+        PlantedDefect.expectDetected(asMember, sourceLocation: #_sourceLocation) {
+            let member = "Lib::Outer.T::func fit() @ " + KeyModelDraft.file
+            return Self.checkKeyModel(draft, keys: keys.dropLast() + [member])
         }
     }
 
