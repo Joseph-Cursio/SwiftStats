@@ -359,7 +359,21 @@ Each package was scanned with `scan --index` into a fresh store by the version b
   extension Écho: Marked { typealias Other = Alpha }  // in another, in NFD
   ```
 
-  No type of the package owns either extension, so each is a container, and M7 takes their descriptions (`type:Core|Écho|`) as one text. `Alpha` gets one row and counts one referrer for the two, with both masks and the first place. The row is spelled as the first container read, in the order of the files, so swapping the two files' contents gives the other spelling. The cross-check's referrer takes the row's spelling. `coupling-check.py edges` merges the two as M7 does and checks that spelling. `index-check.py usr` doesn't merge them: it counts two referrers and fails on such a package.
+  No type of the package owns either extension, so each is a container, and M7 takes their descriptions (`type:Core|Écho|`) as one text. `Alpha` gets one row and counts one referrer for the two, with both masks and the first place. The row is spelled as the first container read, in the order of the files, so swapping the two files' contents gives the other spelling. The cross-check's referrer takes the row's spelling. `coupling-check.py edges` merges the two as M7 does and checks that spelling. `index-check.py usr` counts the two as one as well, since 2026-12-19.
+- **Two types with Objective-C USRs whose names differ in canonical form alone** (2026-12-19). A target declares both:
+
+  ```swift
+  @objc class Écho: NSObject { var held: Alpha? }  // in one file, in NFC
+  @objc class Écho: NSObject { var held: Alpha? }  // in another, in NFD
+  ```
+
+  Their USRs (`c:@M@Core@objc(cs)Écho`) are canonically equal, and M7 keeps USRs as Swift's `String`, so the two are one type. No warning says so. The compiler gives such a USR to `@objc` classes, actors, protocols and enums, and to a class that inherits from `NSObject` even with no `@objc` written. What a scan then shows:
+  - **One `typeIndex` row**, with the identity and USR of the first definition, by file and place. Its referrers and its cycle are the two classes' together.
+  - **One `typeEdge` row** to it from each referrer, and one from it to each type either class names, with both masks and the first place. A row from it has the kept identity, but its `fromUsr` is spelled as the first reference read gives it, so it can be the other class's.
+  - **Members of one Objective-C name** in both classes share a USR too. Each such record is a `disagreement` (`sharedUSR`), with no USR and no referrers.
+  - **The other class's type record** has no type on it. What its body names by position alone, such as a typealias's type, comes from a container without an owner (`type:Core|Écho|`).
+
+  Which class comes first follows the files, so swapping the two files' contents gives the other spelling. Two classes in two modules aren't merged, since the module is in the USR. Nor are types that have a Swift USR, which is ASCII and differs: `private` and `fileprivate` ones, `@objc` or not, those nested in a Swift type, and all others not named above. With `@objc(Écho) class First` and `@objc(Écho) class Second` the Swift names differ as well, so `Second`'s edges are counted as `First`'s, and those items of the cross-check are `unclassified`. `index-check.py usr` and `coupling-check.py edges` merge the two as M7 does, check every spelling, and say how many types and records are concerned.
 - **Files left out by `excluded:`** (2026-12-18). The syntax side never reads them, but the build compiles and indexes them, so what they import is on the index side alone. With `excluded: ["Sources/Ext/**"]` and `import Core` in `Ext`, the pair `Ext → Core` is `unclassified`, and so are the values it feeds: `Core`'s `caDirect` and instability, and `Ext`'s `ceAll`, `cePackage` and instability. A package that excludes files with such imports can't reach 0 `unclassified`.
 - **Index fan-out and call targets** are not compared (D3, option c): the seven fan-out kinds are listed in `notProducedInM7b`. Abstractness and distance from SwiftCodeMetrics are not stored (D8).
 - **The reason when only SwiftStats' options differ.** When `swiftstats` doesn't compare because an option differs (a missing platform table, a different `generated:` pattern), the collectors SwiftStats maps still gave "SwiftStats' build differs, …" (step 8). The text predated M7b, so it was left as a follow-up, not part of this tree. Fixed on 2026-12-15 (PRD v0.2.24): they now read "SwiftStats' own results don't compare" in that case.
