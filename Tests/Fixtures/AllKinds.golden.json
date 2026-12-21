@@ -185,8 +185,8 @@
   },
   "metrics" : {
     "complexityDefinition" : "complexity-1",
-    "couplingDefinition" : "coupling-2",
-    "library" : "0.3.0",
+    "couplingDefinition" : "coupling-3",
+    "library" : "0.3.1",
     "platformTable" : "27.2",
     "swiftLintIgnoresCaseStatements" : false,
     "swiftLintReference" : "0.65.1",

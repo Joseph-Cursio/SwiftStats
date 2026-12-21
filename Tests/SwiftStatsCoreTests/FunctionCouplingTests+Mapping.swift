@@ -24,7 +24,7 @@ import SwiftCodeMetrics
 import Testing
 
 extension FunctionCouplingTests {
-    /// SwiftCodeMetrics 0.3.0's coupling statuses, as it spells them.
+    /// SwiftCodeMetrics 0.3.1's coupling statuses, as it spells them.
     static let libraryStatuses: [String] = ["computed", "needs_module_pass", "not_applicable_kind"]
 
     /// Fan-out with distinct counts and two receiver kinds.

@@ -1,5 +1,5 @@
 {
-  "originHash" : "6c0bc18ac4b551b941cbb9b593b7e13bf8c6323c23a060b63fa65132fb2a4c25",
+  "originHash" : "e99853bfd7a9c93b99d4f393464175e04e008fb90e1156b677c387671bad60d6",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -59,8 +59,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Joseph-Cursio/SwiftCodeMetrics.git",
       "state" : {
-        "revision" : "ee99260e33141210fb2ceb79f9be7110592a3d23",
-        "version" : "0.3.0"
+        "revision" : "5e0b730aa90b6b13a9cc985b06e3390678eec71d",
+        "version" : "0.3.1"
       }
     },
     {

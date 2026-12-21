@@ -31,7 +31,7 @@ enum PlatformTableLocator {
         /// The missing-table warning, when the table is missing.
         let warnings: [ScanWarning]
 
-        /// The table's SDK version (`27.2` for SwiftCodeMetrics 0.3.0), or
+        /// The table's SDK version (`27.2` for SwiftCodeMetrics 0.3.1), or
         /// `missing`.
         var sdkVersion: String {
             table.sdkVersion
