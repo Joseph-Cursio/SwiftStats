@@ -109,6 +109,34 @@ struct FileScopedTypesTests {
         #expect(built.warnings.contains { $0.message.contains("file-scoped") } == false)
     }
 
+    /// SwiftCodeMetrics' issue 16 example with `member` in the private
+    /// extension: a `Deep` declared in an extension of the namesake, and a
+    /// second file that stores a `Deep` and extends it. Before SwiftCodeMetrics
+    /// 0.3.1 its walk had the gap `FileScopedTypes` had until 2026-12-18, so
+    /// it gave `Deep` the file: the scan warned that the two disagree on it,
+    /// and the second file's edge and extension found no type. The closure
+    /// still warns of its own `Inner`: a local type in a stored property's
+    /// closure has no function record to join.
+    @Test(
+        "a type in an extension of such a namesake has no file, as in SwiftCodeMetrics, and nothing warns of it",
+        arguments: outsideCodeBlocks + insideCodeBlocks
+    )
+    func namesakeExtensionType(member: Member) throws {
+        let first = "struct Host {}\nprivate extension Host { \(member.text) }\n"
+            + "extension Host { struct Inner {} }\nextension Host.Inner { struct Deep {} }\n"
+        let second = "struct User { let deep: Host.Inner.Deep }\n"
+            + "extension Host.Inner.Deep { func run() -> Int { 1 } }\n"
+        let files = [(name: "A.swift", source: first), (name: "B.swift", source: second)]
+        let built = try SyntaxCouplingHarness.files(files).built()
+        let deep = try #require(built.report.types.first { $0.typePath == "Host.Inner.Deep" })
+
+        #expect(deep.typeFile.isEmpty)
+        #expect(built.report.typeEdges.map { "\($0.source.typePath) -> \($0.target.typePath)" } == [
+            "User -> Host.Inner.Deep"
+        ])
+        #expect(built.warnings.allSatisfy { $0.message.hasPrefix("local type Inner in Sources/Lib/A.swift: ") })
+    }
+
     @Test(
         "a private type keeps its file beside a local type of its own name",
         arguments: outsideCodeBlocks + insideCodeBlocks

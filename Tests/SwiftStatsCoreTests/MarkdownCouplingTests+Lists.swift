@@ -58,12 +58,12 @@ extension MarkdownCouplingTests {
             let missing = try Self.report(outcome.report, platformTable: PlatformTableLocator.missing.sdkVersion)
             let found = try Self.report(outcome.report, platformTable: "27.2")
 
-            let sentence: String = "SwiftCodeMetrics: coupling coupling-2, platform table missing, swift-syntax "
+            let sentence: String = "SwiftCodeMetrics: coupling coupling-3, platform table missing, swift-syntax "
                 + "603.0.2. The platform table wasn't found beside swiftstats, so platform types counted as external, "
                 + "and this scan's coupling doesn't compare with a scan that found it."
             #expect(MarkdownCoupling.render(missing).first == sentence)
             #expect(MarkdownCoupling.render(found).first
-                == "SwiftCodeMetrics: coupling coupling-2, platform table 27.2, swift-syntax 603.0.2.")
+                == "SwiftCodeMetrics: coupling coupling-3, platform table 27.2, swift-syntax 603.0.2.")
         }
     }
 
