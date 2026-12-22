@@ -351,9 +351,13 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       as in `extension Holder<Badge>`; a sugared component of the key
       reads as the type it names, `[T]` Array, `[K: V]` Dictionary,
       `[3 of T]` InlineArray, `T?` and `T!` Optional, as in SIP's
-      `extension [OracleDiscoverBead]`; a
-      leading module name, as in `extension Core.Badge`, may be there or
-      not in an extension, and isn't compared with the USR's module),
+      `extension [OracleDiscoverBead]`; in an extension whose type is
+      written another way than its USR has it, as in `extension
+      Core.Badge`, by an alias, or `extension ProcessInfo` for
+      NSProcessInfo, the key has the type as the source does, and the USR
+      as the index does in the extension's head; the index leaves out
+      system modules' underscored Swift types, so for one of those the
+      USR's need only be one type in the file, and its records are counted),
       base name, argument labels (operands counted only, for operators)
       and accessor kind (the secondary one a subscript getter). `c:` USRs
       are skipped and counted.
@@ -1280,6 +1284,7 @@ also a scan whose coverage or index results were carried).
 """
 
 import argparse
+import bisect
 import ctypes
 import glob
 import hashlib
@@ -4051,6 +4056,9 @@ OPERATOR_FUNCTION = re.compile(rf"\bfunc\s+({KEY_OPERATOR})(?=[(<])")
 BEFORE_WHERE = re.compile(r"(?:`[^`]*`|(?!\s+where\s).)*", re.S)
 # The count an inline array's shorthand starts with: `3` in `[3 of Int]`.
 INLINE_COUNT = re.compile(r"\s*-?[0-9]")
+# What a declaration in a key starts with.
+KEY_DECLARATION = re.compile(r"(?:(?:static|class|prefix|postfix|infix) )*"
+                             r"(?:(?:func|let|var) |(?:init|subscript)[?!(<]|deinit\b)")
 DECLARATION_MODIFIERS = MODIFIER_WORDS | {"class", "mutating", "nonmutating", "__consuming"}
 
 
@@ -4198,7 +4206,11 @@ def key_facts(record, by_key):
             return facts
         path, base, labels, _ = facts
         return path, base, labels, accessor
+    # The declaration follows its types, and both can hold a `::` of their
+    # own: a module selector (`func badge() -> Core::Badge`).
     parts = split_top(last, "::")
+    first = next((index for index, part in enumerate(parts) if KEY_DECLARATION.match(part)), len(parts) - 1)
+    parts[first:] = ["::".join(parts[first:])]
     declaration = parts[-1].strip()
     path = []
     if record.get("typePath"):
@@ -5105,30 +5117,110 @@ def name_token_problem(join, key, definition, how):
     return f"{definition['file']}:{line}:{column} reads {text[:24].decode('utf-8', 'replace')!r}, wanted one of {list(wanted)}"
 
 
-def module_names(units):
-    """The modules an extension's type can be written in (`extension
-    Core.Badge`): those the store's units name, and the ones the compiler
-    imports itself, which no unit names. A USR's own module can't stand for
-    the written one: `Kit.Badge` is Core's when Kit re-exports Core,
-    `Foundation.NSString` is `__C`'s."""
-    names = {"_Concurrency", "_StringProcessing"}
-    for unit in units:
-        names.add(unit["module"])
-        names.update(dependency["module"] for dependency in unit["moduleDependencies"])
-    return names
-
-
-def written_in_extension(record, by_key, extensions):
-    """Whether `record`'s type path starts with an extension's, as the scan's
-    `types` spell it: only there can a module lead the path. `extensions`
-    holds their (file, name). An accessor is read by its parent."""
+def written_type_path(record, by_key):
+    """The components of `record`'s type path as written. An accessor is
+    read by its parent."""
     while key_segments(record)[-1].startswith("{") and record.get("parentKey") in by_key:
         record = by_key[record["parentKey"]]
-    path = split_top(record.get("typePath") or "", ".")
-    return any((record["file"], ".".join(path[:count])) in extensions for count in range(2, len(path) + 1))
+    return split_top(record.get("typePath") or "", ".")
 
 
-def demangle_problem(record, facts_key, facts_demangled, modules, secondary=False):
+class ExtendedTypes:
+    """The types the package's extensions extend. A key spells one as the
+    source does (`ProcessInfo`, an alias, `Core.Badge`) and a USR holds the
+    type's own name (`NSProcessInfo`), so the two are compared through the
+    extension's head: the key with its source, the USR with the type the
+    index has there."""
+
+    def __init__(self, join):
+        self.package = join.package
+        self.extensions = defaultdict(list)         # file -> its extensions' type records, in order
+        for item in join.package.scan.get("types", []):
+            if item["kind"] == "extension":
+                self.extensions[item["file"]].append(item)
+        self.references = defaultdict(set)          # file -> (place, name, usr) of each type extended
+        for path, items in self.extensions.items():
+            items.sort(key=range_of)
+            for occurrence in join.occurrences_by_file.get(path, []):
+                if occurrence["roles"] & ROLE_REFERENCE and any(
+                        relation["roles"] & RELATION_EXTENDED_BY for relation in occurrence["relations"]):
+                    self.references[path].add(((occurrence["line"], occurrence["column"]),
+                                               occurrence["name"], occurrence["usr"]))
+        self.usrs = {usr for found in self.references.values() for _, _, usr in found if usr.startswith("s:")}
+        self.heads = {}                             # (file, place of an extension) -> what `head` gives
+        self.left_out = {}                          # (file, a type as written) -> its path, for one not in the index
+        self.unknown = set()                        # keys of the records in extensions of such a type
+
+    def head(self, extension):
+        """(the type an extension's head has in the source, without spaces,
+        comments and trailing commas; the (name, usr) of each type the index has there)."""
+        file, ((line, column), (end, _)) = extension["file"], range_of(extension)
+        if (file, line, column) not in self.heads:
+            lines = self.package.source_bytes(file)[line - 1:end]
+            text = b"\n".join([b" " * (column - 1) + lines[0][column - 1:]] + lines[1:]).decode("utf-8", "replace")
+            toks = source_tokens(text)
+            start = 0
+            while start < len(toks) and toks[start][1] != "extension":
+                start = max(start + 1, past_brackets(toks, start))
+            stop = start = start + 1
+            while stop < len(toks) and toks[stop][1] not in ("{", "where"):
+                if toks[stop][1] == ":":
+                    if [t[1] for t in toks[stop + 1:stop + 2]] != [":"]:
+                        break
+                    stop += 1
+                stop = max(stop + 1, past_brackets(toks, stop), past_generics(toks, stop))
+            places = {(line + tok[0] - 1, len(text[text.rfind("\n", 0, tok[2]) + 1:tok[2]].encode("utf-8")) + 1)
+                      for tok in toks[start:stop]}
+            # A key has no comma after the last argument (`Crate<Int,>`).
+            source = "".join(tok[1] for tok, following in zip(toks[start:stop], toks[start + 1:] + [toks[-1]])
+                             if tok[1] != "," or following[1] not in (">", ")", "]"))
+            self.heads[(file, line, column)] = (
+                "".join(source.split()),
+                {(name, usr) for place, name, usr in self.references[file] if place in places})
+        return self.heads[(file, line, column)]
+
+    def agree(self, record, by_key, path, trees):
+        """Whether `record`'s key has the type of the extension it is in as
+        the source does, and `path`, its USR's type path, as the index does."""
+        extensions = self.extensions[record["file"]]
+        place = range_of(record)[0]
+        index = bisect.bisect_right(extensions, place, key=lambda e: range_of(e)[0]) - 1
+        if index < 0 or not holds(extensions[index], *place):
+            return False
+        name = extensions[index]["name"]
+        parts = split_top(name, ".")
+        written = written_type_path(record, by_key)
+        nested = [type_name(part) for part in written[len(parts):]]
+        extended = path[:len(path) - len(nested)]
+        source, types = self.head(extensions[index])
+        if (written[:len(parts)] != parts or "".join(name.split()) != source
+                or not extended or path[len(extended):] != nested):
+            return False
+        if not types and extended[-1].startswith("_"):
+            # The index leaves out system modules' underscored Swift types,
+            # and the extensions of them. One name is one type in a file.
+            agreed = self.left_out.setdefault((record["file"], source), extended) == extended
+            if agreed:
+                self.unknown.add(record["key"])
+            return agreed
+        if len(types) != 1:
+            return False
+        (name, usr), = types
+        if usr.startswith("s:"):
+            tree = trees.get("$s" + usr[2:])
+            return tree is not None and bool(tree["children"]) and extended == [
+                part.strip("`") for part in tree_type_path(tree["children"][0])]
+        # A `c:` USR ends with the name in C, which the function's USR has
+        # too (`c:objc(cs)NSTask`, `c:@T@NSNotificationName`). For a Swift
+        # type (`c:@M@Core@...`), a C++ template's (`c:@S@Box>#I`) and an
+        # anonymous one (`c:@S@Point@Ua`) it has the one the index gives.
+        return extended[-1] in (name, re.search(r"[^@()]*$", usr).group())
+
+
+def demangle_problem(record, facts_key, facts_demangled, is_extended, secondary=False):
+    """What differs between a record's key and its demangled USR, or None.
+    `is_extended` tells whether the index has the key's type as the USR's
+    type path when the two aren't the same text."""
     if isinstance(facts_key, str):
         return f"key not read: {facts_key}"
     if isinstance(facts_demangled, str):
@@ -5137,7 +5229,7 @@ def demangle_problem(record, facts_key, facts_demangled, modules, secondary=Fals
     path, base, labels, accessor = facts_demangled
     problems = []
     path = [p.strip("`") for p in path]
-    if path != key_path and not (path and path == key_path[1:] and key_path[0] in modules):
+    if path != key_path and not is_extended(path):
         problems.append(f"type path {path} vs key {key_path}")
     if base.strip("`") != key_base.strip("`"):
         problems.append(f"base name {base!r} vs key {key_base!r}")
@@ -5430,7 +5522,7 @@ def compare_index(verdict, join, problems_u3, problems_u6):
     verdict.listing(differences)
 
 
-def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6):
+def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6, unknown_types):
     verdict.section("units, by this check's own filter (design 2.3)")
     counts = join.class_counts()
     verdict.info(", ".join(f"{name} {count}" for name, count in counts.items())
@@ -5482,7 +5574,9 @@ def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6
     verdict.listing(problems_u3)
     verdict.section("u6 swift demangle of each s: USR agrees with its record's key")
     verdict.result("type path, base name, argument labels and accessor kind", not problems_u6,
-                   f"{checked_u6} USRs checked, {objc_skipped} c: USRs skipped")
+                   f"{checked_u6} USRs checked, {objc_skipped} c: USRs skipped"
+                   + (f"; {unknown_types} records in extensions of a type the index leaves out"
+                      if unknown_types else ""))
     verdict.listing(problems_u6)
 
 
@@ -7215,11 +7309,10 @@ def usr_mode(arguments):
             problems_u3.append(f"{key} ({how}): {problem}")
     checked = sorted({usr for usr in list(join.primary.values()) + list(join.secondary.values())
                       if usr.startswith("s:")})
-    trees = parse_trees(demangle_all(checked, demangler, "--tree-only"))
+    extended = ExtendedTypes(join)
+    trees = parse_trees(demangle_all(sorted(extended.usrs.union(checked)), demangler, "--tree-only"))
     compact = demangle_all(checked, demangler, "--compact").split("\n")
     demangled = {usr: compact[index] if index < len(compact) else "" for index, usr in enumerate(checked)}
-    modules = module_names(reader.units)
-    extensions = {(item["file"], item["name"]) for item in package.scan.get("types", []) if item["kind"] == "extension"}
     problems_u6 = []
     objc_skipped = 0
     for record in sorted(package.records, key=lambda r: r["key"]):
@@ -7232,11 +7325,11 @@ def usr_mode(arguments):
                 continue
             facts = key_facts(record, package.by_key)
             problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
-                                       modules if written_in_extension(record, package.by_key, extensions) else (),
+                                       lambda path: extended.agree(record, package.by_key, path, trees),
                                        secondary)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
-    report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked))
+    report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked), len(extended.unknown))
     coupling = None
     if not arguments.without_u7:
         coupling = Coupling(join, demangler, arguments.local_containers, arguments.requirements)
