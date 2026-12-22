@@ -1,5 +1,5 @@
 {
-  "originHash" : "e99853bfd7a9c93b99d4f393464175e04e008fb90e1156b677c387671bad60d6",
+  "originHash" : "973f92a96857752e9797e44b824a67f376e90eb77c98559e8517bd22645d419b",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -69,6 +69,15 @@
       "location" : "https://github.com/Joseph-Cursio/SwiftEffectInference.git",
       "state" : {
         "revision" : "ba3624d754c3c9150c946f66468c2c356be3e7e0"
+      }
+    },
+    {
+      "identity" : "swiftgherkin",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Joseph-Cursio/SwiftGherkin.git",
+      "state" : {
+        "revision" : "3c3ed418db2066a6f082a339a247c5f7f017993a",
+        "version" : "0.1.0"
       }
     },
     {

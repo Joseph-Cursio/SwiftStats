@@ -67,6 +67,13 @@ let kPackage = Package(
         .package(
             url: "https://github.com/x-sheep/swift-property-based.git",
             from: "2.1.0"
+        ),
+        // The Gherkin runner for the specs in Specs/, for that test target
+        // only, so nothing that depends on SwiftStatsCore resolves it. It
+        // has no dependencies of its own.
+        .package(
+            url: "https://github.com/Joseph-Cursio/SwiftGherkin.git",
+            from: "0.1.0"
         )
     ],
     targets: [
@@ -111,6 +118,18 @@ let kPackage = Package(
                 "SwiftStatsBuildInfo",
                 .product(name: "PropertyBased", package: "swift-property-based")
             ],
+            swiftSettings: kSwiftSettings
+        ),
+        // The living documentation: Specs/Features run as tests against
+        // SwiftStatsCore. See Specs/README.md.
+        .testTarget(
+            name: "StatsSpecs",
+            dependencies: [
+                "SwiftStatsCore",
+                .product(name: "Gherkin", package: "SwiftGherkin"),
+                .product(name: "GherkinTesting", package: "SwiftGherkin")
+            ],
+            path: "Specs/StatsSpecs",
             swiftSettings: kSwiftSettings
         )
     ]

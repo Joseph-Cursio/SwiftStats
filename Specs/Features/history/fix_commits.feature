@@ -1,0 +1,294 @@
+Feature: Which commits are fixes
+  SwiftStats counts the fixes each function has had, for the bug-prone and safe-to-leave lists, so it has to say which
+  commits are fixes. A commit is one when its subject matches one of history.fix_patterns or its body one of
+  history.fix_body_patterns, unless its subject matches one of history.fix_exclude_patterns or its body one of
+  history.fix_body_exclude_patterns, and unless it is a sweep: a commit that changed so many of the package's Swift
+  files that it says nothing about any one function, or one the repository says to ignore.
+
+  The subject is the message's first paragraph and the body is the rest, trailers included, as git log gives them.
+
+  The "why not" column is what the report says of a commit a fix pattern matches that doesn't count. It is empty for a
+  fix, and for a commit no fix pattern matches, which the report doesn't list. The report also leaves out commits that
+  changed none of the package's Swift files, and those older than history.window (90 days by default), though an older
+  fix still counts in a function's all-time fixes.
+
+  Docs/PRD.md §7.13 gives the rules and §10.1 the settings.
+
+  Rule: By default a commit is a fix when its subject starts with fix, fixes, fixed or hotfix, or holds the word bug or regression
+
+    Scenario: The default fix patterns
+      Given the commits:
+        | subject                            |
+        | Fix the total of an empty basket   |
+        | fixes #12: the total is negative   |
+        | Fixed the total                    |
+        | fix(till): round to the penny      |
+        | Hotfix for the till                |
+        | Work around a bug in Foundation    |
+        | Guard the total against regression |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                            | fix |
+        | Fix the total of an empty basket   | yes |
+        | fixes #12: the total is negative   | yes |
+        | Fixed the total                    | yes |
+        | fix(till): round to the penny      | yes |
+        | Hotfix for the till                | yes |
+        | Work around a bug in Foundation    | yes |
+        | Guard the total against regression | yes |
+
+    Scenario: Subjects that only look like one
+      Given the commits:
+        | subject                         |
+        | Add a till                      |
+        | Fixture for an empty basket     |
+        | Prefix each line with its price |
+        | List the fixes in the report    |
+        | Debug the till                  |
+        | Close three bugs                |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                         | fix | why not |
+        | Add a till                      | no  |         |
+        | Fixture for an empty basket     | no  |         |
+        | Prefix each line with its price | no  |         |
+        | List the fixes in the report    | no  |         |
+        | Debug the till                  | no  |         |
+        | Close three bugs                | no  |         |
+
+    # The PRD doesn't say whether undoing a commit can be a fix. Today it depends on how the undone commit was worded:
+    # https://github.com/Joseph-Cursio/SwiftStats/issues/122
+    @undecided
+    Scenario: A revert is a fix when the subject it quotes holds the word bug, and not when it starts with fix
+      Given the commits:
+        | subject                                 |
+        | Revert "Work around a bug in the till"  |
+        | Revert "Fix the total"                  |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                                 | fix | why not |
+        | Revert "Work around a bug in the till"  | yes |         |
+        | Revert "Fix the total"                  | no  |         |
+
+    Scenario: Lint and warning cleanups, and style: and chore: commits, aren't fixes
+      Given the commits:
+        | subject                                |
+        | Fix SwiftLint line_length              |
+        | Fix two lint violations                |
+        | Fix a compiler warning                 |
+        | style: tidy up after the bug hunt      |
+        | chore(deps): bump past a bug in GRDB   |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                                | fix | why not          |
+        | Fix SwiftLint line_length              | no  | excluded-subject |
+        | Fix two lint violations                | no  | excluded-subject |
+        | Fix a compiler warning                 | no  | excluded-subject |
+        | style: tidy up after the bug hunt      | no  | excluded-subject |
+        | chore(deps): bump past a bug in GRDB   | no  | excluded-subject |
+
+  Rule: A repository's own patterns take the place of the defaults, list by list
+
+    Scenario: Setting fix_patterns leaves the default exclusions in force
+      Given the configuration:
+        """yaml
+        history:
+          fix_patterns:
+            - '^correct\b'
+        """
+      And the commits:
+        | subject                     |
+        | Correct the total           |
+        | Correct a lint violation    |
+        | Fix the total               |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                     | fix | why not          |
+        | Correct the total           | yes |                  |
+        | Correct a lint violation    | no  | excluded-subject |
+        | Fix the total               | no  |                  |
+
+    Scenario: Every pattern is case-insensitive, in every list
+      Given the configuration:
+        """yaml
+        history:
+          fix_patterns: ['^REPAIR\b']
+          fix_exclude_patterns: ['\bDOCS\b']
+          fix_body_patterns: ['^CLOSES #\d+']
+          fix_body_exclude_patterns: ['^NO FUNCTIONAL CHANGE']
+        """
+      And the commits:
+        | subject               | body                 |
+        | repair the total      |                      |
+        | repair the docs       |                      |
+        | Round to the penny    | closes #12           |
+        | repair the indents    | No functional change |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject               | fix | why not          |
+        | repair the total      | yes |                  |
+        | repair the docs       | no  | excluded-subject |
+        | Round to the penny    | yes |                  |
+        | repair the indents    | no  | excluded-body    |
+
+  Rule: Each list reads only its own part of the message
+
+    Scenario: The subject patterns never read the body
+      Given the commits:
+        | subject            | body                                |
+        | Round to the penny | Fixes #12, a bug and a regression.  |
+        | Fix the total      | SwiftLint had no warnings about it. |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject            | fix | why not |
+        | Round to the penny | no  |         |
+        | Fix the total      | yes |         |
+
+    Scenario: The body patterns never read the subject
+      Given the configuration:
+        """yaml
+        history:
+          fix_body_patterns: ['^closes #\d+']
+          fix_body_exclude_patterns: ['\brefactor']
+        """
+      And the commits:
+        | subject                      | body                  |
+        | Closes #12                   |                       |
+        | Fix the total and refactor   |                       |
+        | Round to the penny           | Closes #12            |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                      | fix | why not |
+        | Closes #12                   | no  |         |
+        | Fix the total and refactor   | yes |         |
+        | Round to the penny           | yes |         |
+
+    Scenario: In a body, ^ and $ match at each line, and trailers are part of it
+      Given the configuration:
+        """yaml
+        history:
+          fix_body_patterns: ['^Closes: #\d+$']
+        """
+      And the commits:
+        | subject            | body                                               |
+        | Round to the penny | The total was a penny out.\n\nCloses: #12\nCo-Authored-By: Ada |
+        | Print the total    | It closes: #12 and more.                           |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject            | fix |
+        | Round to the penny | yes |
+        | Print the total    | no  |
+
+    Scenario: A body pattern that matches empty text matches a commit with no body
+      Given the configuration:
+        """yaml
+        history:
+          fix_body_patterns: ['.*']
+        """
+      And the commits:
+        | subject         | body |
+        | Print the total |      |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject         | fix |
+        | Print the total | yes |
+
+  Rule: An exclusion always wins
+
+    Scenario: An excluded subject or body, whichever part said the commit is a fix
+      Given the configuration:
+        """yaml
+        history:
+          fix_body_patterns: ['^closes #\d+']
+          fix_body_exclude_patterns: ['^no functional change']
+        """
+      And the commits:
+        | subject                  | body                               |
+        | Fix the total            | No functional change               |
+        | Silence a warning        | Closes #12                         |
+        | Round to the penny       | Closes #12\nNo functional change   |
+        | Fix a lint violation     | No functional change               |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                  | fix | why not          |
+        | Fix the total            | no  | excluded-body    |
+        | Silence a warning        | no  | excluded-subject |
+        | Round to the penny       | no  | excluded-body    |
+        | Fix a lint violation     | no  | excluded-subject |
+
+  Rule: A sweep never counts
+
+    # Only Swift files that one of the package's targets compiles count, so documents and other Swift files don't.
+    Scenario: A commit that changes more than 30 of the package's Swift files
+      Given the commits:
+        | subject                     | files |
+        | Fix the total               | 30    |
+        | Fix the total everywhere    | 31    |
+        | Fix every lint violation    | 31    |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                     | fix | why not |
+        | Fix the total               | yes |         |
+        | Fix the total everywhere    | no  | sweep   |
+        | Fix every lint violation    | no  | sweep   |
+
+    Scenario: history.bulk_files sets how many files make a sweep
+      Given the configuration:
+        """yaml
+        history:
+          bulk_files: 2
+        """
+      And the commits:
+        | subject                    | files |
+        | Fix the total              | 2     |
+        | Fix the total everywhere   | 3     |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                    | fix | why not |
+        | Fix the total              | yes |         |
+        | Fix the total everywhere   | no  | sweep   |
+
+    # .git-blame-ignore-revs is read as the scanned commit holds it, so an edit that isn't committed does nothing.
+    # .swiftstats.yml is read as it is on disk.
+    Scenario: A commit the configuration or .git-blame-ignore-revs names, in full or by its first digits
+      Given the configuration:
+        """yaml
+        history:
+          ignore_revs: [1a2b3c4]
+        """
+      And .git-blame-ignore-revs holds:
+        """
+        # Reformat with swift-format
+        5D6E7F8091A2B3C4D5E6F708192A3B4C5D6E7F80  # the whole package
+        """
+      And the commits:
+        | subject                    | hash                                     |
+        | Fix the total              | 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d |
+        | Fix the indents            | 5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80 |
+        | Fix the receipt            | 9a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                    | fix | why not |
+        | Fix the total              | no  | ignored |
+        | Fix the indents            | no  | ignored |
+        | Fix the receipt            | yes |         |
+
+    # The PRD's list of reasons (§7.13) starts with sweep, "the first that applies", but a sweep that is named to be
+    # ignored too is given as ignored. The question is which of the two should come first:
+    # https://github.com/Joseph-Cursio/SwiftStats/issues/121
+    @undecided
+    Scenario: The report gives the first reason that applies: ignored, sweep, then excluded
+      Given the configuration:
+        """yaml
+        history:
+          ignore_revs: [1a2b3c4]
+        """
+      And the commits:
+        | subject                     | hash                                     | files |
+        | Fix a lint violation        | 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d | 1     |
+        | Fix the total everywhere    | 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4e | 31    |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                     | fix | why not |
+        | Fix a lint violation        | no  | ignored |
+        | Fix the total everywhere    | no  | ignored |

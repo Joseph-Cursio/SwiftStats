@@ -1,0 +1,298 @@
+Feature: Compiler warnings, read from a build's output
+  scan --index builds the package and reads what the compiler prints. SwiftStats turns each diagnostic into its place,
+  its severity, its message, the stable ID the compiler ends it with (such as pbd_never_used) and its group (such as
+  NoUsage), so that warnings can be counted by ID and placed on functions. Everything else the compiler prints, mostly
+  pictures of the source and the time each function took to check, has to be told apart from it. The last three rules
+  say which of the diagnostics the report then lists as compiler warnings.
+
+  The samples follow what Swift 6.4 prints with -debug-diagnostic-names, which SwiftStats' build passes, with paths and
+  long lines shortened. Lines with the ID some_id are made up.
+
+  Docs/PRD.md §7.7 says what becomes of the diagnostics.
+
+  Rule: A diagnostic's first line holds its place, severity, message, ID and group
+
+    Scenario: Warnings, each with a picture of its source
+      The pictures repeat the warning, and add notes of their own. Neither is a diagnostic.
+
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:6:9: warning: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+         4 | public func total(_ prices: [Int]) -> Int {
+         5 |     var sum = 0
+         6 |     let unused = 3
+           |         `- warning: initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+         7 |     for price in prices { sum += price }
+         8 |     return sum + guess()
+
+        /pkg/Sources/Shop/Till.swift:12:48: warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit? [debug_description_in_string_interpolation_segment]
+        11 | public protocol Priced { var price: Int { get } }
+        12 | public func cheapest(_ a: Int?) -> String { "\(a)" }
+           |                                                |- warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit? [debug_description_in_string_interpolation_segment]
+           |                                                |- note: use a default value parameter to avoid this warning [default_optional_parameter]
+           |                                                |- note: provide a default value to avoid this warning [default_optional_to_any]
+           |                                                `- note: use 'String(describing:)' to silence this warning [silence_debug_description_in_interpolation_segment_call]
+        13 |
+
+        [#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                              | severity | message                                                                                                                      | ID                                                | group   |
+        | /pkg/Sources/Shop/Till.swift:6:9   | warning  | initialization of immutable value 'unused' was never used; consider replacing with assignment to '_' or removing it          | pbd_never_used                                    | NoUsage |
+        | /pkg/Sources/Shop/Till.swift:12:48 | warning  | string interpolation produces a debug description for an optional value; did you mean to make this explicit?                 | debug_description_in_string_interpolation_segment |         |
+
+    Scenario Outline: The severity can be <severity>
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:1:8: <severity>: said by the compiler [some_id]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                             | severity   | message              | ID      |
+        | /pkg/Sources/Shop/Till.swift:1:8  | <severity> | said by the compiler | some_id |
+
+      Examples:
+        | severity |
+        | error    |
+        | warning  |
+        | note     |
+        | remark   |
+
+    Scenario Outline: The ID and the group are the brackets that end the message: <ending>
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:1:8: warning: check <ending>
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | message   | ID   | group   |
+        | /pkg/Sources/Shop/Till.swift:1:8 | <message> | <ID> | <group> |
+
+      Examples:
+        | ending                              | message                    | ID        | group   |
+        | the total                           | check the total            |           |         |
+        | the total [some_id]                 | check the total            | some_id   |         |
+        | the total [some_id] [#NoUsage]      | check the total            | some_id   | NoUsage |
+        | the total [#NoUsage]                | check the total            |           | NoUsage |
+        | [some_id] the total                 | check [some_id] the total  |           |         |
+        | the type [Int]                      | check the type [Int]       |           |         |
+
+    Scenario Outline: A path can hold spaces and colons: <path>
+      Given the build's standard error:
+        """
+        <path>:1:8: warning: check the total [some_id]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place      | message         |
+        | <path>:1:8 | check the total |
+
+      Examples:
+        | path                       |
+        | /my pkg/Sources/Till.swift |
+        | /pkg/a:b/Till.swift        |
+        | /pkg/3:4/Till.swift        |
+
+    Scenario: A diagnostic the compiler has no place for
+      Given the build's standard error:
+        """
+        <unknown>:0: warning: using sysroot for 'iOS 27.3' but targeting 'arm64-apple-macosx14.0.0' [warning_from_clang]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place       | severity | message                                                                   | ID                 |
+        | <unknown>:0 | warning  | using sysroot for 'iOS 27.3' but targeting 'arm64-apple-macosx14.0.0'     | warning_from_clang |
+
+    # SwiftStats' build also has the compiler print how long each function took to check, on lines among the diagnostics.
+    Scenario: The time a function took to check is no part of a message
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:1:8: warning: check the total
+        0.12ms	/pkg/Sources/Shop/Till.swift:4:13	global function Shop.(file).total@/pkg/Sources/Shop/Till.swift:4:13
+        /pkg/Sources/Shop/Till.swift:9:8: warning: check the change
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | message          |
+        | /pkg/Sources/Shop/Till.swift:1:8 | check the total  |
+        | /pkg/Sources/Shop/Till.swift:9:8 | check the change |
+
+  Rule: A message can run over several lines
+
+    Scenario: A message that quotes source text ends with its ID, lines later
+      Given the build's standard error:
+        """
+        /pkg/Tests/ShopTests/TillTests.swift:9:34: warning: '#require(_:_:)' is redundant because 'Till(
+                    name: "front"
+                )' never equals 'nil' (from macro 'require') [bridged_warning]
+         9 |         let till = try? #require(Till(
+           |                                  `- warning: '#require(_:_:)' is redundant because 'Till(
+                    name: "front"
+                )' never equals 'nil' (from macro 'require') [bridged_warning]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                                     | message                                                                                                                | ID              |
+        | /pkg/Tests/ShopTests/TillTests.swift:9:34 | '#require(_:_:)' is redundant because 'Till(\n            name: "front"\n        )' never equals 'nil' (from macro 'require') | bridged_warning |
+
+    Scenario: A message with no ID ends at the next line that is something else
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:1:8: warning: the first message
+        goes on
+        /pkg/Sources/Shop/Till.swift:2:8: note: the second one
+
+        not part of any message
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | severity | message                    |
+        | /pkg/Sources/Shop/Till.swift:1:8 | warning  | the first message\ngoes on |
+        | /pkg/Sources/Shop/Till.swift:2:8 | note     | the second one             |
+
+    # The reader takes a blank line for the message's end, and so does it after 20 further lines. The question is
+    # whether it should look on for the ID: https://github.com/Joseph-Cursio/SwiftStats/issues/123
+    @undecided
+    Scenario: A message that quotes a blank line is cut there, and loses its ID
+      Given the build's standard error:
+        """
+        /pkg/Tests/ShopTests/TillTests.swift:4:29: warning: '#require(_:_:)' is redundant because 'Till(
+
+                "front", 2)' never equals 'nil' (from macro 'require') [bridged_warning]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                                     | message                                         | ID |
+        | /pkg/Tests/ShopTests/TillTests.swift:4:29 | '#require(_:_:)' is redundant because 'Till(    |    |
+
+  Rule: A diagnostic in a macro's expansion is placed there, with where the macro was written
+
+    Scenario: A warning in an expansion, and the same one in the macro's argument
+      Given the build's standard error:
+        """
+        macro expansion #expect:1:32: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Tests/ShopTests/TillTests.swift:4:26: note: expanded code originates here
+        2 | import Testing
+        3 | @Test func totals() {
+        4 |     #expect(guess() == 1)
+          |     `- note: in expansion of macro 'expect' here [in_macro_expansion]
+          +--- macro expansion #expect -----------------------------------------
+          |1 | Testing.__checkBinaryOperation(guess(),{ $0 == $1() },1)
+          |  |                                `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+          +---------------------------------------------------------------------
+        5 |     #expect(true)
+
+        /pkg/Tests/ShopTests/TillTests.swift:4:13: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                                     | severity | ID                      | group                 | origin                                    |
+        | macro expansion #expect:1:32              | warning  | availability_deprecated | DeprecatedDeclaration | /pkg/Tests/ShopTests/TillTests.swift:4:26 |
+        | /pkg/Tests/ShopTests/TillTests.swift:4:13 | warning  | availability_deprecated | DeprecatedDeclaration |                                           |
+
+    Scenario: An expansion with no note of its origin
+      Given the build's standard error:
+        """
+        macro expansion @Test:2:5: warning: check the total [some_id]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                     | message         | origin |
+        | macro expansion @Test:2:5 | check the total |        |
+
+  Rule: A diagnostic printed twice is read once
+
+    Scenario: Two jobs, and the build's task log, print the same warning
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:6:9: warning: never used [pbd_never_used]
+        /pkg/Sources/Shop/Till.swift:7:9: warning: never used [pbd_never_used]
+        /pkg/Sources/Shop/Till.swift:6:9: warning: never used [pbd_never_used]
+        """
+      And the build's task log:
+        """
+        /pkg/Sources/Shop/Till.swift:6:9: warning: never used [pbd_never_used]
+        /pkg/Sources/Shop/Bag.swift:1:5: warning: never used [pbd_never_used]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | message    |
+        | /pkg/Sources/Shop/Till.swift:6:9 | never used |
+        | /pkg/Sources/Shop/Till.swift:7:9 | never used |
+        | /pkg/Sources/Shop/Bag.swift:1:5  | never used |
+
+  Rule: A line that only starts with warning: isn't a diagnostic
+
+    Scenario: The command that compiles the package's manifest, which Swift Build prints as a warning
+      Given the build's standard error:
+        """
+        warning: 'shop': /Toolchain/usr/bin/swift-frontend -frontend -c -primary-file /pkg/Package.swift
+        /Toolchain/usr/bin/clang /tmp/Package-1.o -o /tmp/shop-manifest
+        Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+        info: Building targets in dependency order
+        """
+      When SwiftStats reads the build's output
+      Then there are no diagnostics
+      And 1 other warning lines are counted
+
+  Rule: The report's compiler warnings are the warnings placed in the package
+
+    Scenario: Errors, notes and remarks aren't warnings, and dependencies' warnings aren't the package's
+      A warning with no place, or in a macro's expansion with no note of its origin, is counted as unmapped. The package
+      is in /pkg, and SwiftStats builds it in /pkg/.swiftstats/index-build.
+
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:6:9: warning: never used [pbd_never_used] [#NoUsage]
+        /pkg/Sources/Shop/Till.swift:7:9: warning: check the total
+        /pkg/Sources/Shop/Till.swift:8:9: error: no such till [some_id]
+        /pkg/Sources/Shop/Till.swift:9:9: note: declared here [some_id]
+        /pkg/Sources/Shop/Till.swift:9:9: remark: read from a cache [some_id]
+        /pkg/.swiftstats/index-build/checkouts/Coins/Coin.swift:3:1: warning: never used [pbd_never_used] [#NoUsage]
+        /Toolchain/usr/include/coin.h:3:1: warning: never used [some_id]
+        <unknown>:0: warning: check the sysroot [some_id]
+        macro expansion @Test:2:5: warning: check the total [some_id]
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                       | rule           | group   | message         |
+        | Sources/Shop/Till.swift:6:9 | pbd_never_used | NoUsage | never used      |
+        | Sources/Shop/Till.swift:7:9 | unidentified   |         | check the total |
+      And 2 warnings are dropped and 2 are unmapped
+
+  Rule: A warning in a macro's expansion is reported where the macro was written
+
+    # The compiler prints this one warning twice, at the call and in the expansion, and the two places on the line
+    # differ. The question is how to count it once: https://github.com/Joseph-Cursio/SwiftStats/issues/125
+    @undecided
+    Scenario: A deprecated call inside #expect is reported twice
+      Given the build's standard error:
+        """
+        macro expansion #expect:1:32: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Tests/ShopTests/TillTests.swift:4:26: note: expanded code originates here
+
+        /pkg/Tests/ShopTests/TillTests.swift:4:13: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                                | rule                    | message                                    |
+        | Tests/ShopTests/TillTests.swift:4:13 | availability_deprecated | 'guess()' is deprecated: count the coins   |
+        | Tests/ShopTests/TillTests.swift:4:26 | availability_deprecated | 'guess()' is deprecated: count the coins   |
+
+  Rule: Warnings with one place and one ID are reported as one
+
+    # The rule is there for a warning that several jobs print. It also joins warnings that say different things, and
+    # the question is whether the message should count too: https://github.com/Joseph-Cursio/SwiftStats/issues/124
+    @undecided
+    Scenario: A type and its initialiser, both deprecated, used at one place
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:6:26: warning: 'OldTill' is deprecated: use Till [availability_deprecated] [#DeprecatedDeclaration]
+        /pkg/Sources/Shop/Till.swift:6:26: warning: 'init()' is deprecated: use Till() [availability_deprecated] [#DeprecatedDeclaration]
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                    | message                           |
+        | Sources/Shop/Till.swift:6:26 | availability_deprecated | 'OldTill' is deprecated: use Till |
+      And 0 warnings are dropped and 0 are unmapped

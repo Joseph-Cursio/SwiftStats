@@ -1,0 +1,106 @@
+import Foundation
+import Gherkin
+@testable import SwiftStatsCore
+
+/// What one scenario has set up and found. Each scenario gets its own, and
+/// nothing in it is shared, so scenarios can run in parallel.
+final class StatsWorld {
+    /// A Swift file a scenario wrote.
+    struct SwiftFile {
+        /// Its path from the package's root.
+        let path: String
+        /// The target it belongs to.
+        let module: String
+        /// Its source text.
+        let source: String
+    }
+
+    /// What reading `.swiftstats.yml` came to.
+    enum ConfigurationReading {
+        /// It was read.
+        case read(SwiftStatsConfiguration)
+        /// It was refused, for this reason, which names the key.
+        case refused(String)
+    }
+
+    /// The functions a When step collected.
+    struct Functions {
+        /// Their records, in the order of the files.
+        let records: [FunctionRecord]
+
+        /// Their keys.
+        var keys: [String] {
+            records.map(\.key)
+        }
+    }
+
+    /// What a When step judged the scenario's commits to be.
+    struct Judgements {
+        /// Each commit's, in the order written.
+        let facts: [CommitFacts]
+    }
+
+    /// The name errors give the scenario's configuration.
+    private static let configurationPath = SwiftStatsConfiguration.fileName
+
+    /// The files `Given the file … of module …:` wrote, in the order written.
+    var files: [SwiftFile] = []
+    /// The text `Given the configuration:` wrote.
+    var configurationText: String?
+    /// What `When SwiftStats reads the configuration` found.
+    var configuration: ConfigurationReading?
+    /// The commits `Given the commits:` wrote, newest first.
+    var commits: [HistoryCommit] = []
+    /// The text `Given .git-blame-ignore-revs holds:` wrote.
+    var ignoreRevsText: String?
+    /// The build's standard error.
+    var standardError: String?
+    /// The build's standard output, its task log.
+    var taskLog: String?
+
+    /// The functions `When SwiftStats collects the functions` found.
+    var functions: Functions?
+    /// What each commit was judged to be, in the order written.
+    var judgements: Judgements?
+    /// What the build's output held.
+    var buildOutput: BuildOutput?
+    /// The Sitrep-compatible counts.
+    var counts: SitrepReport?
+
+    /// The configuration's reading; the default configuration when the
+    /// scenario wrote none.
+    func readConfiguration() throws -> ConfigurationReading {
+        guard let configurationText else {
+            return .read(SwiftStatsConfiguration())
+        }
+        do {
+            return .read(try SwiftStatsConfiguration.parse(configurationText, path: Self.configurationPath))
+        } catch let ScanError.configurationInvalid(_, reason) {
+            return .refused(reason)
+        }
+    }
+
+    /// Keeps `value` at `keyPath`. A second value would silently take the
+    /// first one's place, so it fails.
+    func keep<Value>(_ value: Value, at keyPath: ReferenceWritableKeyPath<StatsWorld, Value?>) throws {
+        try expectFirst(self[keyPath: keyPath] == nil)
+        self[keyPath: keyPath] = value
+    }
+
+    /// Fails unless `isFirst`: a scenario says it a second time.
+    func expectFirst(_ isFirst: Bool) throws {
+        try expect(isFirst, "A scenario says this once, and this is the second time.")
+    }
+
+    /// `found`, or a failure saying that no When step came before.
+    func require<Found>(_ found: Found?) throws -> Found {
+        guard let found else {
+            throw StepFailure("Nothing to check yet: the When step this needs comes before it.")
+        }
+        return found
+    }
+
+    deinit {
+        // Nothing to release beyond stored properties.
+    }
+}
