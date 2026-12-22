@@ -409,9 +409,34 @@ DECLARATION_WORDS = {
 MODIFIER_WORDS = {
     "public", "private", "fileprivate", "internal", "open", "package", "static", "final", "nonisolated",
     "indirect", "lazy", "mutating", "nonmutating", "override", "required", "convenience", "dynamic",
-    "weak", "unowned", "prefix", "postfix", "infix", "consuming", "borrowing", "distributed",
+    "weak", "unowned", "prefix", "postfix", "infix", "consuming", "borrowing", "distributed", "async",
+    "_const",
 }
-CONTINUATION_WORDS = {"else", "catch", "where"}
+# What a modifier can have in parentheses, as in `private(set)`.
+MODIFIER_DETAILS = {"set", "safe", "unsafe", "nonsending"}
+# The declaration words that can name a variable or a function too.
+CONTEXTUAL_WORDS = {"actor", "operator", "precedencegroup", "macro", "associatedtype"}
+# What follows one of them when it is a name.
+NEVER_NAMES = {"(", ")", "[", "]", "{", "}", ",", ":", ";", "\"", "is", "as"}
+# The declarations that can have generic parameters or a parameter list.
+PARAMETERIZED = {"func", "macro", "struct", "class", "enum", "actor", "protocol", "typealias"}
+DIRECTIVES = {"#if", "#elseif", "#else", "#endif", "#sourceLocation", "#warning", "#error"}
+# The words that start a statement which is no expression: a `return` above ends.
+STATEMENT_WORDS = {
+    "guard", "while", "for", "repeat", "do", "defer", "return", "break", "continue", "fallthrough", "throw",
+}
+# The words that need more after them, on the next line if not on theirs.
+UNFINISHED_WORDS = DECLARATION_WORDS - CONTEXTUAL_WORDS - {"init", "deinit", "subscript"} | {
+    "try", "await", "throw", "if", "guard", "while", "for", "switch", "case", "in", "as", "is", "else", "where",
+    "catch",
+}
+# The words that go on with the line before.
+CONTINUATION_WORDS = {"else", "catch", "where", "as", "is", "in", "throws", "rethrows"}
+OPENING, CLOSING = "([{", ")]}"
+OPERATOR = re.compile(
+    r"[-/=+!*%<>&|^~?.\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7"
+    r"\u2016\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775"
+    r"\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030]")
 
 
 RAW_STRING = re.compile(r'#+"')
@@ -578,109 +603,237 @@ def past_literal(text, index, code):
 
 
 def tokens(text):
-    """(line, token) pairs of Swift source: comments and strings skipped (a
-    string or a regex literal is one token, `"`, and a name in backticks one
-    too), brackets and newlines kept as tokens."""
+    """(line, token, start, end) of each token of Swift source, the last two
+    its place in `text`: a string or a regex literal is the token `"` (two
+    when it spans lines, one for each end), a name in backticks is one token,
+    and any other punctuation is a token a character. Comments are skipped."""
     out = []
-    index = 0
-    code = 0  # just past the last token
     line = 1
-    length = len(text)
-    while index < length:
+    index = code = 0  # `code` is just past the last token
+    if text.startswith("#!"):
+        index = text.find("\n") if "\n" in text else len(text)
+    while index < len(text):
         char = text[index]
-        if char == "\n":
-            out.append((line, "\n"))
-            line += 1
+        if char in " \t\r\n\f\v\0\u00a0\ufeff":
+            line += char == "\n"
             index += 1
-        elif char in " \t\r﻿":
-            index += 1
-        elif end := past_comment(text, index):
+            continue
+        if end := past_comment(text, index):
             line += text.count("\n", index, end)
             index = end
-        elif char != "`" and (end := past_literal(text, index, code)):
-            out.append((line, '"'))
-            if "\n" in text[index:end]:
-                line += text.count("\n", index, end)
-                out.append((line, '"'))
-            index = code = end
-        elif char.isalnum() or char in "_#@$`":
-            match = WORD.match(text, index)
-            out.append((line, match.group(0)))
-            index += max(1, len(match.group(0)))
-            code = index
+            continue
+        start = index
+        if char != "`" and (end := past_literal(text, index, code)):
+            out.append((line, '"', start, end))
+            if "\n" in text[start:end]:
+                line += text.count("\n", start, end)
+                out.append((line, '"', end, end))
+            index = end
         else:
-            out.append((line, char))
-            index += 1
-            code = index
+            word = WORD.match(text, index).group(0) if char.isalnum() or char in "_#@$`" else ""
+            index += max(1, len(word))
+            out.append((line, word or char, start, index))
+        code = index
     return out
+
+
+def past_brackets(toks, position):
+    """The position just past the group that opens at `position`, or
+    `position` when none does."""
+    depth = 0
+    for index in range(position, len(toks)):
+        depth += toks[index][1] in OPENING
+        depth -= toks[index][1] in CLOSING
+        if depth == 0:
+            return index + (index > position)
+    return len(toks)
+
+
+def past_generics(toks, position):
+    """`past_brackets` for the `<…>` written against the token before it."""
+    if [t[1] for t in toks[position:position + 1]] != ["<"] or toks[position][2] != toks[position - 1][3]:
+        return position
+    depth = 0
+    for index in range(position, len(toks)):
+        arrow = toks[index - 1][1] == "-" and toks[index - 1][3] == toks[index][2]
+        depth += {"<": 1, ">": -1 + arrow}.get(toks[index][1], 0)
+        if depth == 0:
+            return index + 1
+    return len(toks)
+
+
+def introducer(toks, position):
+    """The position of the first token from `position` on that is in no
+    attribute and is no modifier, and whether that starts a declaration.
+    Most of the words are plain names in other places (`open(path)`)."""
+    while position < len(toks):
+        word = toks[position][1]
+        after = [t[1] for t in toks[position + 1:position + 4]]
+        if word[0] == "@":
+            position += 1
+            while toks[position:] and toks[position][1] in ".:":  # `@Module.Name`, `@Module::Name`
+                position += 2 if toks[position][1] == "." else 3
+            position = past_generics(toks, position)
+            if toks[position:] and toks[position][1] == "(":
+                position = past_brackets(toks, position)
+        elif word not in MODIFIER_WORDS:
+            is_named = after[:1] and after[0] not in NEVER_NAMES and (
+                word == "operator" or not OPERATOR.match(after[0]))
+            return position, word in DECLARATION_WORDS and (word not in CONTEXTUAL_WORDS or bool(is_named))
+        elif after[:1] == ["("] and after[2:] == [")"] and after[1] in MODIFIER_DETAILS:
+            position += 4
+        else:
+            position += 1
+    return len(toks), False
+
+
+def is_statement(item):
+    """Whether the tokens `item` are a statement: no declaration, compiler
+    directive or use of a declaration macro (`#Preview { … }`)."""
+    item = item[:-1] if item[-1][1] == ";" else item
+    if not item:
+        return False
+    position, declares = introducer(item, 0)
+    if declares or (position == len(item) and item[0][1][0] == "@"):
+        return False
+    if position == len(item) or item[position][1][0] != "#":
+        return True
+    if item[position][1] in DIRECTIVES:
+        return False
+    position = past_generics(item, position + 1)
+    if item[position:] and item[position][1] == "(":
+        position = past_brackets(item, position)
+    while [t[1] for t in item[position:position + 1]] == ["{"]:
+        position = past_brackets(item, position)
+        if [t[1] for t in item[position + 1:position + 3]] == [":", "{"]:
+            position += 2
+    return position < len(item)
+
+
+def goes_on(toks, first, position):
+    """Whether the statement or declaration that starts at `first` goes on
+    with the token at `position`, the first of its line. As in swiftc, an
+    operator joins two lines when it has a space or a line's end on both
+    sides, or on neither; `Int?` and `1...` end a line, `-x` starts one."""
+    def spelled(index):
+        return toks[index][1] if first <= index < len(toks) else ""
+
+    def touches(index):
+        """Whether the tokens before and at `index` have nothing between them."""
+        return first < index < len(toks) and toks[index - 1][3] == toks[index][2]
+
+    last, following = spelled(position - 1), spelled(position)
+    if spelled(first) in DIRECTIVES:
+        return spelled(position - 2) + last in ("&&", "||") or following + spelled(position + 1) in ("&&", "||")
+    if following in DIRECTIVES:
+        return following == "#if" and is_chained(toks, position)
+    introduced, declares = introducer(toks[first:position], 0)
+    introduced += first
+    if introduced == position and (  # only attributes and modifiers so far
+            spelled(first)[0] == "@" or following[0] == "@" or following in MODIFIER_WORDS | DECLARATION_WORDS):
+        return True
+    word = spelled(introduced) if declares else ""
+    if word == "operator":
+        return following in ":{" or last in ":,"
+    if following in "(<" and word in PARAMETERIZED:  # nothing but its name so far?
+        ended_by = {"("} if word in ("func", "macro") else {"{", "="}
+        if ended_by.isdisjoint(t[1] for t in toks[introduced:position]):
+            return True
+
+    # What the line before ends with.
+    if last in ",:\\":
+        return True
+    if OPERATOR.match(last):
+        start = position - 1
+        while OPERATOR.match(spelled(start - 1)) and touches(start):
+            start -= 1
+        run = "".join(spelled(index) for index in range(start, position))
+        is_postfix = touches(start) and spelled(start - 1) not in OPENING + ",;:"
+        if run[0] == ">" and start > first and toks[start - 1][0] < toks[start][0]:
+            # Alone on its line: the end of generics split over lines, or an operator.
+            is_postfix = any(past_generics(toks, index) == start + 1 for index in range(first + 1, start))
+        if not is_postfix or run in ("=", "->", ".") or run[-1] == "<":
+            return True
+        if run in ("?", "!") and spelled(start - 1) in ("try", "as") and spelled(start - 2) != ".":
+            return True
+    elif spelled(position - 2) != ".":
+        if last == "return":
+            return following not in STATEMENT_WORDS and not introducer(toks, position)[1]
+        if last in UNFINISHED_WORDS or last[0] == "@":
+            return True
+    if last == ")":  # as in `@convention(c)`, before the type it goes with
+        depth = 1
+        opening = position - 2
+        while depth and opening > first:
+            depth += (spelled(opening) in CLOSING) - (spelled(opening) in OPENING)
+            opening -= 1
+        if spelled(opening)[:1] == "@" and touches(opening + 1):
+            return True
+
+    # What the next line starts with.
+    if following in CONTINUATION_WORDS or following in ",:;{":
+        return True
+    if last == "}" and spelled(position + 1) == ":" and spelled(position + 2) == "{":
+        return True
+    if following == "async":
+        after = spelled(position + 1)
+        return after in ("throws", "rethrows", "-") or (word == "func" and last == ")" and after not in ("let", "var"))
+    if following == "while":
+        start = first + 2 * (spelled(first + 1) == ":")  # past a label
+        return spelled(start) == "repeat" and past_brackets(toks, start + 1) == position
+    if not OPERATOR.match(following):
+        return False
+    end = position + 1
+    while OPERATOR.match(spelled(end)) and touches(end):
+        end += 1
+    run = "".join(spelled(index) for index in range(position, end))
+    is_prefix = touches(end) and spelled(end) not in CLOSING + ",;:"
+    return not is_prefix or run in ("=", "->", ".") or run[0] in "?>"
+
+
+def is_chained(toks, position):
+    """Whether the `#if` at `position` is inside a chain of members: the
+    line after its condition starts with `.name`."""
+    end = position + 1
+    while end < len(toks) and (toks[end][0] == toks[end - 1][0] or goes_on(toks, position, end)):
+        end += 1
+    words = [t[1] for t in toks[end:end + 2]]
+    if words[:1] == ["#if"]:
+        return is_chained(toks, end)
+    return len(words) == 2 and words[0] == "." and WORD.fullmatch(words[1]) is not None
+
+
+def top_level_items(text):
+    """The tokens of each statement, declaration and compiler directive at
+    the top level of a file, those in an `#if` included."""
+    toks = tokens(text)
+    items = []
+    first = depth = chained = 0
+    for position, (_, token, start, _) in enumerate(toks):
+        if depth == 0 and first < position:
+            starts_line = "\n" in text[toks[position - 1][3]:start]
+            if chained:
+                chained += {"#if": 1, "#endif": -1}.get(token, 0)
+            elif starts_line and goes_on(toks, first, position):
+                chained += token == "#if"
+            elif starts_line:
+                items.append(toks[first:position])
+                first = position
+        if token == ";" and depth == 0:
+            items.append(toks[first:position + 1])
+            first = position + 1
+        depth += (token in OPENING) - (token in CLOSING)
+    items.append(toks[first:])
+    return [item for item in items if item]
 
 
 def statement_lines(text):
     """The lines of a file's top-level statements, each from its first token
     to its last; declarations and compiler directives are not statements."""
     lines = set()
-    items = []
-    current = []
-    depth = 0
-    toks = tokens(text)
-    # The next token that isn't a newline, for each position.
-    following_tokens = [None] * len(toks)
-    upcoming = None
-    for position in range(len(toks) - 1, -1, -1):
-        following_tokens[position] = upcoming
-        if toks[position][1] != "\n":
-            upcoming = toks[position][1]
-    for position, (line, token) in enumerate(toks):
-        if token == "\n":
-            if depth == 0 and current:
-                following = following_tokens[position]
-                last = current[-1][1]
-                continues = (
-                    following is not None
-                    and (following in CONTINUATION_WORDS or following[0] in ".?:&|=+*/%<>^{"
-                         or last in {"=", ",", ".", "+", "*", "/", "&", "|", "?", ":", "<", ">", "in"})
-                )
-                if not continues:
-                    items.append(current)
-                    current = []
-            continue
-        if token in "([{":
-            depth += 1
-        elif token in ")]}":
-            depth -= 1
-        elif token == ";" and depth == 0:
-            if current:
-                items.append(current)
-            current = []
-            continue
-        current.append((line, token))
-    if current:
-        items.append(current)
-    for item in items:
-        words = [t for _, t in item]
-        position = 0
-        while position < len(words):
-            word = words[position]
-            if word.startswith("@"):
-                position += 1
-                if position < len(words) and words[position] == "(":
-                    level = 0
-                    while position < len(words):
-                        level += words[position] == "("
-                        level -= words[position] == ")"
-                        position += 1
-                        if level == 0:
-                            break
-            elif word in MODIFIER_WORDS:
-                position += 1
-                if position < len(words) and words[position] == "(":
-                    position += 3
-            else:
-                break
-        first = words[position] if position < len(words) else ""
-        if first in DECLARATION_WORDS or first.startswith("#"):
-            continue
-        lines.update(range(item[0][0], item[-1][0] + 1))
+    for item in top_level_items(text):
+        if is_statement(item):
+            lines.update(range(item[0][0], item[-1][0] + 1))
     return lines
 
 
@@ -697,7 +850,7 @@ def file_scoped_paths(types, source):
         first = lines[start["line"] - 1].encode("utf-8")[start["column"] - 1:].decode("utf-8", "replace")
         text = "\n".join([first] + lines[start["line"]:start["line"] + 4])
         # A name in backticks, a string or a comment can hold any of these words.
-        text = " ".join("``" if "`" in token else token for _, token in tokens(text))
+        text = " ".join("``" if "`" in token[1] else token[1] for token in tokens(text))
         match = re.search(r"\b(struct|class|enum|actor|protocol|extension)\b", text)
         prefix = text[:match.start()] if match else ""
         prefix = re.sub(r"\b(private|fileprivate)\s*\(\s*set\s*\)", "", prefix)
