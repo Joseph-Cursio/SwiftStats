@@ -2724,12 +2724,16 @@ HASHES = re.compile(r"#*")
 # A word, or a name in backticks, which can hold brackets, quotes and spaces.
 WORD = re.compile(r"[#@]?`[^`\n]*`|[#@$`]?[\w`]*")
 OPERATOR_RUN = re.compile(r"[-/=+!*%<>&|^~?.]*$")
+PREFIX_OPERATOR = re.compile(r"(?:^|(?<=[\s(\[{,;:]))[-/=+!*%<>&|^~?.]+$")
+TRY = re.compile(r"(?<![\w.`$#@])try[!?]$")
 LAST_WORD = re.compile(r"(?<![\w.`$#@])[a-z]+$")
 # The keywords an expression can follow on their line; after any other word,
-# `func` and `operator` included, a `/` is an operator.
+# `func` and `operator` included, a `/` is an operator. The second set can
+# name a variable too, as in `yield /= 2`.
 BEFORE_EXPRESSION = {
     "return", "in", "case", "try", "await", "if", "while", "guard", "where", "else", "switch", "throw",
 }
+ALSO_BEFORE_EXPRESSION = {"yield", "unsafe", "consume", "copy", "then"}
 
 
 def past_comment(text, index):
@@ -2785,52 +2789,70 @@ def past_string(text, index):
 def past_interpolation(text, index):
     """The index just past the parenthesis opening at `index`."""
     depth = 0
+    code = index
     while index < len(text):
-        depth += {"(": 1, ")": -1}.get(text[index], 0)
-        index = past_comment(text, index) or past_literal(text, index) or index + 1
+        if end := past_comment(text, index):
+            index = end
+            continue
+        char = text[index]
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        index = past_literal(text, index, code) or index + 1
         if depth == 0:
             break
+        if not char.isspace():
+            code = index
     return index
 
 
-def expression_starts(text, index):
-    """Whether an expression can start at `index`: what comes before it on
-    its line is no operand (`count /= 2`) and declares no operator
-    (`func /(`)."""
-    before = text[text.rfind("\n", 0, index) + 1:index]
-    if before and before[-1] not in " \t\r([{,;:":
-        before = OPERATOR_RUN.sub("", before)  # a prefix operator, `!/x/`
-        if before and before[-1] not in " \t\r([{,;:":
-            return False
+def expression_starts(text, index, code):
+    """Whether an expression can start at `index`, where `code` is the index
+    just past the last code before it: that code is on an earlier line, or is
+    no operand (`count /= 2`) and declares no operator (`func /(`)."""
+    if "\n" in text[code:index]:
+        return True
+    before = text[text.rfind("\n", 0, code) + 1:code]
+    if code == index:  # a prefix operator, as in `!/x/`
+        before = PREFIX_OPERATOR.sub("", before)
     before = before.rstrip()
+    if not before or before[-1] in "([{,;:" or TRY.search(before):
+        return True
     left = OPERATOR_RUN.sub("", before)
     if left != before:  # `a = `, `a ?? ` and `a ? `, not `a! `
-        return not left or left[-1] in " \t\r([{,;:" or before.endswith(("try!", "try?"))
+        return not left or left[-1] in " \t\r([{,;:"
     word = LAST_WORD.search(before)
-    return not before or before[-1] in "([{,;:" or (word is not None and word.group(0) in BEFORE_EXPRESSION)
+    if word is None:
+        return False
+    return word.group(0) in BEFORE_EXPRESSION or (
+        word.group(0) in ALSO_BEFORE_EXPRESSION and code < index and text[index + 1:index + 2] != "=")
 
 
-def past_regex(text, index):
+def past_regex(text, index, code):
     """The index just past the regex literal opening at `index`, or None when
-    the `/` there is an operator. As in swiftc, a bare literal starts where
-    an expression can, ends on its line, has no space just inside either `/`
-    and no unmatched `)`; one with an unmatched `(` doesn't compile."""
+    the `/` there is an operator; `code` as in `expression_starts`. As in
+    swiftc, a bare literal starts where an expression can, ends on its line
+    and at no comment's opening, has no space just inside either `/` and no
+    unmatched `)`; one with an unmatched `(` doesn't compile."""
     hashes = HASHES.match(text, index).group(0)
     start = index + len(hashes) + 1
     if hashes:
-        end = text.find("/" + hashes, start)
-        return end + 1 + len(hashes) if end >= 0 else None
-    if text[start:start + 1] in ("", " ", "\t", "\r", "\n") or not expression_starts(text, index):
+        end = re.compile(r"(?:\\.|[^\\])*?/" + hashes, re.DOTALL).match(text, start)
+        return end.end() if end else None
+    if text[start:start + 1] in ("", " ", "\t", "\r", "\n") or not expression_starts(text, index, code):
         return None
     groups = classes = 0
+    quoted = spaced = False
     index = start
     while index < len(text) and text[index] not in "\r\n":
         char = text[index]
         if char == "/":
-            return index + 1 if groups == 0 and not spaced else None
+            ends = groups == 0 and not spaced and text[index + 1:index + 2] not in ("/", "*")
+            return index + 1 if ends else None
         spaced = char in " \t"
         if char == "\\":
             index += 1
+            quoted = {"Q": True, "E": False}.get(text[index:index + 1], quoted)
+        elif quoted:
+            pass
         elif char == "[":
             classes += 1
         elif char == "]":
@@ -2845,16 +2867,17 @@ def past_regex(text, index):
     return None
 
 
-def past_literal(text, index):
+def past_literal(text, index, code):
     """The index just past the string, regex literal or name in backticks
-    opening at `index`, or None when none does."""
+    opening at `index`, or None when none does; `code` as in
+    `expression_starts`."""
     char = text[index]
     if char == "`":
         return past_escaped(text, index)
     if char == '"' or (char == "#" and RAW_STRING.match(text, index)):
         return past_string(text, index)
     if char == "/" or (char == "#" and RAW_REGEX.match(text, index)):
-        return past_regex(text, index)
+        return past_regex(text, index, code)
     return None
 
 
@@ -2866,6 +2889,7 @@ def source_tokens(text):
     reads inside regex literals, interpolations and backticks."""
     out = []
     index = 0
+    code = 0  # just past the last token
     line = 1
     length = len(text)
     while index < length:
@@ -2879,19 +2903,21 @@ def source_tokens(text):
         elif end := past_comment(text, index):
             line += text.count("\n", index, end)
             index = end
-        elif char != "`" and (end := past_literal(text, index)):
+        elif char != "`" and (end := past_literal(text, index, code)):
             out.append((line, '"'))
             if "\n" in text[index:end]:
                 line += text.count("\n", index, end)
                 out.append((line, '"'))
-            index = end
+            index = code = end
         elif char.isalnum() or char in "_#@$`":
             match = WORD.match(text, index)
             out.append((line, match.group(0)))
             index += max(1, len(match.group(0)))
+            code = index
         else:
             out.append((line, char))
             index += 1
+            code = index
     return out
 
 
@@ -2976,7 +3002,8 @@ def file_scoped_paths(types, source):
         start = record["range"]["start"]
         first = lines[start["line"] - 1].encode("utf-8")[start["column"] - 1:].decode("utf-8", "replace")
         text = "\n".join([first] + lines[start["line"]:start["line"] + 4])
-        text = re.sub(r"`[^`\n]*`", "``", text)  # a name can hold any of these words
+        # A name in backticks, a string or a comment can hold any of these words.
+        text = " ".join("``" if "`" in token else token for _, token in source_tokens(text))
         match = re.search(r"\b(struct|class|enum|actor|protocol|extension)\b", text)
         prefix = text[:match.start()] if match else ""
         prefix = re.sub(r"\b(private|fileprivate)\s*\(\s*set\s*\)", "", prefix)
