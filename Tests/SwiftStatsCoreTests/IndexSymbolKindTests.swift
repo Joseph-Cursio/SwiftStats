@@ -4,7 +4,8 @@
 //
 //  The raw symbol constants SwiftStats reads (M7, design §2.2), pinned to
 //  indexstore-db 64aa0b2's numbers, and the `init` accessor's raw subkind
-//  1016 as the recording holds it.
+//  1016 as the recording holds it; `borrow` and `mutate`'s 1017 and 1018
+//  are as Swift 6.4.4 writes them.
 //
 
 @testable import SwiftStatsCore
@@ -27,17 +28,20 @@ struct IndexSymbolKindTests {
         #expect(kinds == [5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25])
     }
 
-    @Test("the subkinds have indexstore-db's raw values, and the init accessor is 1016")
+    @Test("the subkinds have indexstore-db's raw values, and the init, borrow and mutate accessors are 1016 to 1018")
     func subkinds() {
         typealias Subkind = IndexSymbolKind.Subkind
         let subkinds = [
             Subkind.plain, Subkind.accessorGetter, Subkind.accessorSetter, Subkind.swiftAccessorWillSet,
             Subkind.swiftAccessorDidSet, Subkind.swiftAccessorAddressor, Subkind.swiftAccessorMutableAddressor,
             Subkind.swiftPrefixOperator, Subkind.swiftPostfixOperator, Subkind.swiftInfixOperator,
-            Subkind.swiftSubscript, Subkind.swiftAccessorRead, Subkind.swiftAccessorModify, Subkind.swiftAccessorInit
+            Subkind.swiftSubscript, Subkind.swiftAccessorRead, Subkind.swiftAccessorModify, Subkind.swiftAccessorInit,
+            Subkind.swiftAccessorBorrow, Subkind.swiftAccessorMutate
         ]
 
-        #expect(subkinds == [0, 3, 4, 1_000, 1_001, 1_002, 1_003, 1_008, 1_009, 1_010, 1_011, 1_014, 1_015, 1_016])
+        #expect(subkinds == [
+            0, 3, 4, 1_000, 1_001, 1_002, 1_003, 1_008, 1_009, 1_010, 1_011, 1_014, 1_015, 1_016, 1_017, 1_018
+        ])
     }
 
     @Test("the properties and roles have indexstore-db's bits")

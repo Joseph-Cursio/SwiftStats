@@ -74,10 +74,10 @@ struct ReferenceGraph {
         + "target: same production target, other production targets, test targets"
 
     /// The accessor kinds a reference with the `read` role counts for.
-    static let readingAccessors: Set<String> = ["get", "_read", "read", "unsafeAddress"]
+    static let readingAccessors: Set<String> = ["get", "_read", "read", "borrow", "unsafeAddress"]
     /// The accessor kinds a reference with the `write` role counts for.
     static let writingAccessors: Set<String> = [
-        "set", "_modify", "modify", "unsafeMutableAddress", "willSet", "didSet"
+        "set", "_modify", "modify", "mutate", "unsafeMutableAddress", "willSet", "didSet"
     ]
 
     /// Each record with a counted reference's referrers, by key.

@@ -8,11 +8,13 @@
 //  as indexstore-db's `IndexStore` at 64aa0b2 spells them
 //  (`IndexStoreSymbol.swift`, `indexstore_functions.h`), with two
 //  exceptions: the subkind `IndexStore` calls `none` is `plain` here
-//  (SwiftLint's `discouraged_none_name`), and `swiftAccessorInit` (1016)
-//  is SwiftStats' own: the C enum ends at 1015 with no init accessor, but
-//  libIndexStore gives an `init` accessor raw subkind 1016 (probed: the
-//  `init(initialValue)` accessor of `var x` defines `init:x`, kind
-//  instance method, subkind 1016).
+//  (SwiftLint's `discouraged_none_name`), and `swiftAccessorInit` (1016),
+//  `swiftAccessorBorrow` (1017) and `swiftAccessorMutate` (1018) are
+//  SwiftStats' own: the C enum ends at 1015, but libIndexStore gives those
+//  accessors these raw subkinds (probed: the `init(initialValue)` accessor
+//  of `var x` defines `init:x`, kind instance method, subkind 1016; with
+//  Swift 6.4.4, `borrow` and `mutate` of `var x` define `borrow:x`, 1017,
+//  and `mutate:x`, 1018).
 //
 
 /// The symbol kinds SwiftStats reads, raw, with the subkinds, properties
@@ -49,6 +51,12 @@ enum IndexSymbolKind {
         /// An `init` accessor: SwiftStats' own constant, past the C enum's
         /// end, for the raw subkind libIndexStore gives one.
         static let swiftAccessorInit = 1_016
+        /// A `borrow` accessor: SwiftStats' own constant, as the `init`
+        /// accessor's is.
+        static let swiftAccessorBorrow = 1_017
+        /// A `mutate` accessor: SwiftStats' own constant, as the `init`
+        /// accessor's is.
+        static let swiftAccessorMutate = 1_018
     }
 
     /// Symbol property bits.

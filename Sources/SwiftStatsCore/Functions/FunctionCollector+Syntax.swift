@@ -11,7 +11,7 @@ extension FunctionCollector {
     /// Accessors that set a property or subscript, or observe its
     /// setting, and so take a `private(set)`-style level.
     static let settingAccessors: Set<String> = [
-        "set", "_modify", "modify", "willSet", "didSet", "unsafeMutableAddress", "init"
+        "set", "_modify", "modify", "mutate", "willSet", "didSet", "unsafeMutableAddress", "init"
     ]
 
     /// The nodes between a declaration and the file, member block or body
