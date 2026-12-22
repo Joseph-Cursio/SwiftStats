@@ -84,7 +84,7 @@ Modes (each is written in its plan step, before that step's real run):
       none (a build before step 6b). --write-rows writes the re-derived
       rows as JSON. Two containers whose descriptions are canonically equal
       are one referrer of a type, one row, spelled as first read, as M7
-      has them.
+      has them; two symbols are told apart by their USRs' scalars.
   crosscheck <scan.json> [--store <store>] [--snapshot <id>]
              [--inputs store|json] [--write-items <file>] [--all]
       Step 7 (design 6.1-6.8, 9.1's errata, 10.3): re-derives every item
@@ -2903,13 +2903,14 @@ def type_edge_item_order(item):
 
 
 def type_edge_item_key(item):
-    """What tells one row from another: the USRs, by scalars, and a
-    container's description in NFC, so two canonically equal ones name one
-    row, as they do in M7."""
+    """What tells one row from another: the USRs, by scalars, a symbol
+    container's included, and any other container's description in NFC, so
+    two canonically equal ones name one row, as they do in M7."""
     origin = item.get("from")
     container = item.get("fromContainer")
-    return (item["to"]["usr"], origin["usr"] if origin else None,
-            nfc(container) if isinstance(container, str) else container)
+    if isinstance(container, str) and not container.startswith("symbol:"):
+        container = nfc(container)
+    return (item["to"]["usr"], origin["usr"] if origin else None, container)
 
 
 def normalized_type_edge(item):
@@ -2953,7 +2954,8 @@ class EdgeModel:
         referrer of a type: one row, with both masks and the earlier place
         (Docs/m7b-decisions.md, 2026-12-18). M7 spells it as the first one
         read, which can be told here: both read files in code point order,
-        then a file's occurrences by unit, in the store's order."""
+        then a file's occurrences by unit, in the store's order. A symbol
+        container is its USR, told apart by scalars (2026-12-22)."""
         coupling = self.coupling
         for path, occurrence in coupling.reference_list:
             usr = occurrence["usr"]
@@ -2987,8 +2989,10 @@ class EdgeModel:
                 mask |= MASK_BIT["memberCase"]
             else:
                 mask |= MASK_BIT["member"]
-            # An owner is its USR, told apart by scalars; a container in NFC.
-            told_by = referrer if owner is not None else tuple(nfc(part) for part in referrer)
+            # An owner or a symbol is its USR, told apart by scalars; any
+            # other container in NFC.
+            by_usr = owner is not None or referrer[0] == "symbol"
+            told_by = referrer if by_usr else tuple(nfc(part) for part in referrer)
             evidence = self.pairs.get((told_by, referenced))
             if evidence is None:
                 evidence = {"mask": 0, "first": None, "mentions": set(), "referrer": referrer, "spellings": set()}
