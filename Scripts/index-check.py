@@ -3722,12 +3722,16 @@ DEMANGLED_ACCESSORS = {
 }
 # A name in a key: escaped, or Swift's identifier characters, any beyond ASCII taken as one.
 KEY_NAME = r"`[^`]+`|(?:[A-Za-z_]|[^\x00-\x7f])(?:[A-Za-z0-9_]|[^\x00-\x7f])*"
-KEY_OPERATOR = r"(?:[/=\-+!*%<>&|^~?.]|[^\x00-\x7f])+"
 # What an operator starts with, and a name can't (Swift's grammar, operator-head).
-OPERATOR_HEAD = re.compile(
-    r"[/=\-+!*%<>&|^~?.\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7"
+OPERATOR_STARTS = (
+    r"/=\-+!*%<>&|^~?.\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7"
     r"\u2016\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775"
-    r"\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030]")
+    r"\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030")
+OPERATOR_HEAD = re.compile(f"[{OPERATOR_STARTS}]")
+# After its start an operator also takes combining marks and variation selectors (operator-character), and
+# U+3021 to U+302F, which the grammar leaves out and swiftc takes.
+KEY_OPERATOR = (rf"[{OPERATOR_STARTS}][{OPERATOR_STARTS}\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\u3021-\u302f\ufe00-\ufe0f"
+                r"\ufe20-\ufe2f\U000e0100-\U000e01ef]*")
 DECLARATION_MODIFIERS = MODIFIER_WORDS | {"class", "mutating", "nonmutating", "__consuming"}
 
 
@@ -4745,32 +4749,20 @@ def name_token_problem(join, key, definition, how):
     return f"{definition['file']}:{line}:{column} reads {text[:24].decode('utf-8', 'replace')!r}, wanted one of {list(wanted)}"
 
 
-class ModuleNames:
+def module_names(units):
     """The modules an extension's type can be written in (`extension
     Core.Badge`): those the store's units name, and the ones the compiler
     imports itself, which no unit names. A USR's own module can't stand for
     the written one: `Kit.Badge` is Core's when Kit re-exports Core,
     `Foundation.NSString` is `__C`'s."""
-
-    IMPLICIT = {"_Concurrency", "_StringProcessing"}
-
-    def __init__(self, units, types):
-        self.modules = set(self.IMPLICIT)
-        for unit in units:
-            self.modules.add(unit["module"])
-            self.modules.update(dependency["module"] for dependency in unit["moduleDependencies"])
-        self.types = {(item["module"], item["name"].strip("`")) for item in types
-                      if item["kind"] != "extension" and not item.get("isLocal")}
-
-    def qualifies(self, name, record):
-        """Whether `name`, leading a type path in `record`'s key, is a module
-        there. Swift takes a type of that name first: one of the record's
-        module, or one the module of that name declares itself."""
-        return (name in self.modules and (record.get("module"), name) not in self.types
-                and not any(name == declared and name == c99_name(module) for module, declared in self.types))
+    names = {"_Concurrency", "_StringProcessing"}
+    for unit in units:
+        names.add(unit["module"])
+        names.update(dependency["module"] for dependency in unit["moduleDependencies"])
+    return names
 
 
-def demangle_problem(record, facts_key, facts_demangled, module_names, secondary=False):
+def demangle_problem(record, facts_key, facts_demangled, modules, secondary=False):
     if isinstance(facts_key, str):
         return f"key not read: {facts_key}"
     if isinstance(facts_demangled, str):
@@ -4779,7 +4771,7 @@ def demangle_problem(record, facts_key, facts_demangled, module_names, secondary
     path, base, labels, accessor = facts_demangled
     problems = []
     path = [p.strip("`") for p in path]
-    if path != key_path and not (path and path == key_path[1:] and module_names.qualifies(key_path[0], record)):
+    if path != key_path and not (path and path == key_path[1:] and key_path[0] in modules):
         problems.append(f"type path {path} vs key {key_path}")
     if base.strip("`") != key_base.strip("`"):
         problems.append(f"base name {base!r} vs key {key_base!r}")
@@ -6858,7 +6850,7 @@ def usr_mode(arguments):
     trees = parse_trees(demangle_all(checked, demangler, "--tree-only"))
     compact = demangle_all(checked, demangler, "--compact").split("\n")
     demangled = {usr: compact[index] if index < len(compact) else "" for index, usr in enumerate(checked)}
-    module_names = ModuleNames(reader.units, package.scan.get("types", []))
+    modules = module_names(reader.units)
     problems_u6 = []
     objc_skipped = 0
     for record in sorted(package.records, key=lambda r: r["key"]):
@@ -6871,7 +6863,7 @@ def usr_mode(arguments):
                 continue
             facts = key_facts(record, package.by_key)
             problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
-                                       module_names, secondary)
+                                       modules, secondary)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
     report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked))
