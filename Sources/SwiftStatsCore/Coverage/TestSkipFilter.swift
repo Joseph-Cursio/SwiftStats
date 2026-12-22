@@ -32,10 +32,9 @@
 //  and drops those of an escaped keyword or a needless pair (`default()`),
 //  so a regex holding a backtick matches only such names. A function
 //  named `init`, `self` or `Self` keeps them too, since the `@Test` macro
-//  keeps them for a name that can't follow a `.` bare. A label keeps the
-//  backticks it is written with by the same rule, but a label's backticks
-//  aren't recorded, so a label written `` `init` `` (or `self`, `Self`)
-//  is written bare here, where Swift Testing writes `` `init`: ``.
+//  keeps them for a name that can't follow a `.` bare. So does a label
+//  written `` `init` ``, `` `self` `` or `` `Self` ``, though written
+//  `init`, `self` or `Self` it has none (`SwiftTestingIdentity.labels`).
 //
 //  The regexes are compiled as `NSRegularExpression`s, as SwiftPM does.
 //  Swift Testing compiles them as Swift `Regex`es, whose syntax differs in
@@ -60,14 +59,15 @@ struct TestSkipFilter {
 
     /// The identifier a test runner matches skip regexes against, for
     /// `test`, declared by `record` with `signature`; a Swift Testing
-    /// test's location is `identity`'s, or `record`'s start without one.
+    /// test's location and labels are `identity`'s, or `record`'s start and
+    /// `signature`'s labels without one.
     static func identifier(
         of test: TestRecord,
         record: FunctionRecord,
         signature: CallSignature?,
         identity: SwiftTestingIdentity?
     ) -> String {
-        let module = CoverageBundles.moduleName(of: test.module)
+        let module = C99Identifier.moduleName(of: test.module)
         let types = record.typePath.map(TypePathMatch.components(of:)) ?? []
         let name = TestReferences.unescaped(record.name)
         switch test.framework {
@@ -75,12 +75,12 @@ struct TestSkipFilter {
             return module + "." + types.joined(separator: ".") + "/" + name
 
         case .swiftTesting:
-            let labels = (signature?.parameters ?? []).map { ($0.label.map(written(_:)) ?? "_") + ":" }.joined()
+            let labels = identity?.labels ?? (signature?.parameters ?? []).map { $0.label.map(written(_:)) ?? "_" }
             let file = record.file.split(separator: "/").last.map(String.init) ?? record.file
             let line = identity?.line ?? record.range.start.line
             let column = identity?.column ?? record.range.start.column
             let location = "\(file):\(line):\(column)"
-            let function = writtenFunction(name) + "(" + labels + ")"
+            let function = writtenFunction(name) + "(" + labels.map { $0 + ":" }.joined() + ")"
             return module + "." + (types.map(written(_:)) + [function, location]).joined(separator: "/")
         }
     }
@@ -103,7 +103,8 @@ struct TestSkipFilter {
         }
     }
 
-    /// `name`, a test function's, as the `@Test` macro writes it in an ID:
+    /// `name`, a test function's or a label written in backticks, as the
+    /// `@Test` macro writes it in an ID:
     /// bare when it may follow a `.` bare (`default`), in backticks
     /// otherwise (`` `two words` ``, `` `init` ``).
     static func writtenFunction(_ name: String) -> String {
@@ -132,7 +133,7 @@ struct TestSkipFilter {
             return Self.found(expressions, in: identifier)
 
         case .swiftTesting:
-            let module = CoverageBundles.moduleName(of: test.module)
+            let module = C99Identifier.moduleName(of: test.module)
             let types = record.typePath.map(TypePathMatch.components(of:)) ?? []
             let around = types.indices.map { Array(types[...$0]) }.filter(suites.contains)
             let suiteIdentifiers = around.map { module + "." + $0.map(Self.written(_:)).joined(separator: "/") }

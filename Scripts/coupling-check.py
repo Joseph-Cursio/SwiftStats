@@ -750,6 +750,65 @@ class SourceText:
     def line_of(self, offset):
         return bisect.bisect_right(self.starts, offset)
 
+    # A dotted type name's parts: a name in backticks or bare, with the
+    # module selector that may lead it.
+    NAME = re.compile(rb"(?:`([^`\r\n]+)`|((?:[A-Za-z0-9_$]|[\x80-\xff])+))")
+    SPACE = re.compile(rb"(?:\s|//[^\r\n]*)*")
+    COMMENT_EDGE = re.compile(rb"/\*|\*/")
+
+    def skip_space(self, index):
+        """The first offset from `index` on that is in no space and in no
+        comment; block comments nest."""
+        while True:
+            index = self.SPACE.match(self.body, index).end()
+            if self.body[index:index + 2] != b"/*":
+                return index
+            depth = 0
+            for edge in self.COMMENT_EDGE.finditer(self.body, index):
+                depth += 1 if edge.group() == b"/*" else -1
+                index = edge.end()
+                if depth == 0:
+                    break
+            else:
+                return len(self.body)
+
+    def skip_arguments(self, index):
+        """The offset after the generic arguments that start at `index`."""
+        depth = 0
+        while index < len(self.body):
+            name = self.NAME.match(self.body, index)
+            if name is not None:
+                index = self.skip_space(name.end())
+                continue
+            text = self.body[index:index + 2]
+            depth += {b"<": 1, b">": -1}.get(text[:1], 0)
+            index = self.skip_space(index + (2 if text == b"->" else 1))
+            if depth == 0:
+                break
+        return index
+
+    def last_name(self, offset, spelling):
+        """The last component of the dotted type name at `offset`, without
+        its backticks, when the components there join to `spelling`; None
+        when they don't (`[Int]`, spelled `Array`)."""
+        names, index = [], offset
+        while True:
+            match = self.NAME.match(self.body, self.skip_space(index))
+            if match is None:
+                return None
+            index = self.skip_space(match.end())
+            if self.body[index:index + 2] == b"::":
+                index += 2
+                continue
+            names.append(nfc((match.group(1) or match.group(2)).decode("utf-8", "replace")))
+            if ".".join(names) == spelling:
+                return names[-1]
+            if self.body[index:index + 1] == b"<":
+                index = self.skip_arguments(index)
+            if self.body[index:index + 1] != b".":
+                return None
+            index += 1
+
 
 class Sources:
     """The clone's files, read once each."""
@@ -1424,7 +1483,7 @@ class TypeModel:
                 identity_of_record[index] = fact.holder.identity
         credited = defaultdict(list)  # edge -> [(alias, position or None)]
 
-        def credit(target, source, reference, position, how):
+        def credit(target, source, reference, files, how):
             destination = self.identity_of_key.get((target, key_tuple(reference["target"])))
             if destination is None:
                 self.tallies[f"{how} references: target joins no stored type"] += 1
@@ -1432,10 +1491,18 @@ class TypeModel:
             if (source, destination) not in self.edges:
                 self.tallies[f"{how} references: no stored edge for the pair"] += 1
                 return
+            position = (files[0], reference["utf8Offset"]) if len(files) == 1 else None
             # Both are SwiftCodeMetrics' names without backticks, so a raw
-            # identifier's may hold dots (erratum E12).
+            # identifier's may hold dots (erratum E12). The source tells a
+            # dot in a name from one between two (issue 70).
             spelling, last = nfc(reference["spelling"]), nfc(reference["target"]["path"][-1])
-            alias = not any(("." + spelling).endswith("." + name) for name in (last, "Self"))
+            written = {name for name in (self.sources.text(file).last_name(reference["utf8Offset"], spelling)
+                                         for file in files) if name is not None}
+            if len(written) == 1:
+                spelling = written.pop()
+                alias = spelling not in (last, "Self")
+            else:
+                alias = not any(("." + spelling).endswith("." + name) for name in (last, "Self"))
             credited[(source, destination)].append((alias, position))
             self.tallies[f"{how} references credited" + ("" if position else " without a position")] += 1
 
@@ -1456,7 +1523,7 @@ class TypeModel:
                     if source is None:
                         self.tallies["function references: innermost type record maps to no stored type"] += 1
                         continue
-                    credit(module["target"], source, reference, (path, offset), "function")
+                    credit(module["target"], source, reference, [path], "function")
         for entry in self.stored:
             candidates = [(record.file, record.start_offset, record.end_offset) for record in entry.records]
             candidates += [(fact.file, fact.start, fact.end) for fact in entry.facts]
@@ -1465,8 +1532,8 @@ class TypeModel:
                     continue
                 offset = reference["utf8Offset"]
                 holding = [candidate for candidate in candidates if candidate[1] <= offset < candidate[2]]
-                position = (holding[0][0], offset) if len(holding) == 1 else None
-                credit(entry.module["target"], entry.identity, reference, position, "declaration")
+                credit(entry.module["target"], entry.identity, reference,
+                       [candidate[0] for candidate in holding], "declaration")
         for edge, references in credited.items():
             values = self.edges[edge]
             values["references"] = len(references)

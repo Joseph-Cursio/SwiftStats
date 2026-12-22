@@ -171,7 +171,7 @@ extension SwiftStatsConfiguration {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a list of regular expressions")
         }
         return try sequence.map { item in
-            guard let pattern = item.scalar?.string,
+            guard let pattern = itemText(item),
                   (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])) != nil else {
                 throw ScanError.configurationInvalid(path, "`\(key)` holds an invalid regular expression")
             }
@@ -185,7 +185,7 @@ extension SwiftStatsConfiguration {
             throw ScanError.configurationInvalid(path, "`history.ignore_revs` must be a list of commit hashes")
         }
         return try sequence.map { item in
-            guard let text = item.scalar?.string.lowercased(), text.count >= minimumRevisionLength,
+            guard let text = itemText(item)?.lowercased(), text.count >= minimumRevisionLength,
                   text.allSatisfy(\.isHexDigit) else {
                 throw ScanError.configurationInvalid(path, "`history.ignore_revs` must be a list of commit hashes")
             }

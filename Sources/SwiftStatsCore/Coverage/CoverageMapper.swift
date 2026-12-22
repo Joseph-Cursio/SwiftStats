@@ -111,7 +111,7 @@ struct CoverageMapper {
     /// Top-level code that uses `await` is in `async_Main`, whatever its
     /// module; `<module>_main` only starts it and isn't instrumented.
     private static func isTopLevelEntry(_ function: CoverageExportFunction, module: String) -> Bool {
-        ["\(CoverageBundles.moduleName(of: module))_main", "main", "async_Main"].contains(function.name)
+        ["\(C99Identifier.moduleName(of: module))_main", "main", "async_Main"].contains(function.name)
     }
 
     /// How many of the files of `classes` were dropped, by why.

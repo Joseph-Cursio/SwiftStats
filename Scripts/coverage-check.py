@@ -58,6 +58,8 @@ toolchain of `swift -print-target-info` run in the package, its llvm-cov and
 llvm-profdata when both are there, else `xcrun --find`; `--tools` names a
 directory holding llvm-cov, llvm-profdata and swift instead. The test
 bundles are those in `swift build --show-bin-path` of the build directory,
+the targets' module names are those of `swift package describe`, run with
+the build directory as its scratch path,
 and each test process's profile (`<signature>.profdata`, which the collector
 leaves there) is tied to the bundle whose test module's functions it ran. `--all` lists
 every difference instead of the first 20 of each kind; `--dump` writes the
@@ -109,12 +111,6 @@ def run(command, cwd=None, stdin=None):
     if result.returncode != 0:
         fail(f"{' '.join(command[:3])} … failed ({result.returncode}):\n{result.stderr[-2000:]}")
     return result.stdout
-
-
-def c99_name(name):
-    """SwiftPM's module name for a target name."""
-    text = re.sub(r"[^\w]", "_", name)
-    return "_" + text[1:] if text[:1].isdigit() else text
 
 
 # The line breaks of PRD §10.1's globs (U+000A to U+000D, U+0085, U+2028
@@ -318,6 +314,24 @@ def build_segments(regions, combine):
 def segments_of(raw_segments):
     """Export file segments as (line, column, count, has_count, entry, gap)."""
     return [(s[0], s[1], clamp(s[2]), bool(s[3]), bool(s[4]), bool(s[5])) for s in raw_segments]
+
+
+def malformed(export):
+    """What makes SwiftStats reject the export's counts or regions, or None:
+    a negative count, or a region that ends before it starts. An empty
+    region is well formed."""
+    for file in export["files"]:
+        for segment in file["segments"]:
+            if segment[2] < 0:
+                return f"a segment of {file['filename']} has the count {segment[2]}"
+    for function in export["functions"]:
+        counts = [function["count"]] + [region[4] for region in function["regions"]]
+        if min(counts) < 0:
+            return f"{function['name']} has the count {min(counts)}"
+        for region in function["regions"]:
+            if (region[2], region[3]) < (region[0], region[1]):
+                return f"a region of {function['name']} ends before it starts: {region}"
+    return None
 
 
 def misordered(raw_segments):
@@ -923,7 +937,11 @@ class Package:
                 earlier, later = pair
                 fail(f"{export_path}: the segments of {file['filename']} go back "
                      f"({later[0]}:{later[1]} after {earlier[0]}:{earlier[1]}), which SwiftStats rejects")
+        problem = malformed(self.export)
+        if problem is not None:
+            fail(f"{export_path}: {problem}, which SwiftStats rejects")
         self.tools = tools or self.find_tools()
+        self.modules = self.find_modules()
         self.bundles = self.find_bundles()
 
         self.records = [r for r in self.scan["records"] if r["role"] == "production"]
@@ -967,7 +985,7 @@ class Package:
         declared = defaultdict(set)
         for record in self.scan.get("types", []):
             if record["kind"] != "extension" and not record.get("isLocal"):
-                declared[written_path(record["name"])].add(c99_name(record["module"]))
+                declared[written_path(record["name"])].add(self.modules[record["module"]])
         for path in declared:
             parts = path.split(".")
             if all(".".join(parts[:end]) in declared for end in range(1, len(parts))):
@@ -1037,6 +1055,16 @@ class Package:
             tools["llvm-cov"] = run(["xcrun", "--find", "llvm-cov"]).strip()
             tools["llvm-profdata"] = run(["xcrun", "--find", "llvm-profdata"]).strip()
         return tools
+
+    def find_modules(self):
+        """{target name: module name}, as SwiftPM describes the package."""
+        described = json.loads(run([self.tools["swift"], "package", "--scratch-path", self.build,
+                                    "describe", "--type", "json"], cwd=self.root))
+        found = {target["name"]: target["c99name"] for target in described["targets"]}
+        missing = sorted({target["name"] for target in self.scan["targets"]} - set(found))
+        if missing:
+            fail(f"`swift package describe` lists no target {', '.join(missing)}, which the scan has")
+        return found
 
     def find_bundles(self):
         """{bundle name: executable} of the test bundles the build made."""
@@ -1196,7 +1224,7 @@ class Mapping:
             return
         records = self.package.records_by_file[path]
         top_level = next((r for r in records if r["kind"] == "topLevel"), None)
-        if top_level is not None and function["name"] in (f"{c99_name(module)}_main", "main", ASYNC_MAIN):
+        if top_level is not None and function["name"] in (f"{self.package.modules[module]}_main", "main", ASYNC_MAIN):
             statements = self.package.statement_lines(path)
             own = [r for r in code if r.start[0] in statements]
             # No region on a statement line: the record gets no entry (null).
@@ -1405,12 +1433,11 @@ def profiles_by_bundle(package):
             if count and name is not None:
                 show[signature][name] = clamp(count.group(1))
     result = {bundle: {} for bundle in package.bundles}
+    prefixes = {bundle: mangled_module(package, package.modules.get(bundle, bundle)) for bundle in package.bundles}
     for signature, counts in sorted(show.items()):
         hits = {}
         for bundle in package.bundles:
-            module = c99_name(bundle)
-            prefix = f"$s{len(module)}{module}"
-            hits[bundle] = sum(1 for n, c in counts.items() if c > 0 and n.startswith(prefix))
+            hits[bundle] = sum(1 for n, c in counts.items() if c > 0 and n.startswith(prefixes[bundle]))
         best = max(hits.values()) if hits else 0
         owners = [b for b, h in hits.items() if h == best]
         if best == 0 or len(owners) != 1:
@@ -1418,6 +1445,16 @@ def profiles_by_bundle(package):
         for name, count in counts.items():
             result[owners[0]][name] = max(result[owners[0]].get(name, 0), count)
     return result
+
+
+def mangled_module(package, module):
+    """How the names Swift mangles in `module` begin, from a function the
+    compiler mangles there. Its name is longer than the module's, since one
+    equal to it, or to a word of it, isn't written out."""
+    name = "z" * (len(module) + 1)
+    source = run([package.tools["swift"], "-frontend", "-emit-silgen", "-parse-stdlib", "-parse-as-library",
+                  "-module-name", module, "-"], stdin=f"func {name}() {{}}")
+    return re.search(rf"@(\$s\S+){len(name)}{name}yyF\b", source).group(1)
 
 
 def demangler(package):

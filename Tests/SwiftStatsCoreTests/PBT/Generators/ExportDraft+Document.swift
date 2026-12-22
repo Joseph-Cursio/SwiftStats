@@ -5,11 +5,11 @@
 //  The document an `ExportDraft` makes, and what decoding it should give.
 //  The document is built as `JSONText`, with the draft's fault written in:
 //  a member left out, a value of the wrong type, a row one element short,
-//  a count spelled out of range, a segment going back appended to the
-//  last file; then cut short or one byte changed. Each count reads as
-//  `CoverageCount` documents: as spelled within `Int64`, `Int64.max` past
-//  it up to `UInt64.max`, and a decoding failure past that or below
-//  `Int64.min`. The reasons are the decoder's (PRD §7.8).
+//  a count spelled out of range, a region's end moved before its start, a
+//  segment going back appended to the last file; then cut short or one byte changed. Each count reads as
+//  `CoverageCount` documents: as spelled from 0 to `Int64.max`,
+//  `Int64.max` past it up to `UInt64.max`, and a decoding failure past
+//  that or below 0. The reasons are the decoder's (PRD §7.8).
 //
 
 import Foundation
@@ -237,10 +237,13 @@ extension ExportDraft {
         let kind = applies && fault == .mistyped("regionKind")
             ? Self.mistypings["regionKind"] ?? .integer(region.kind)
             : .integer(region.kind)
+        let end = applies && fault == .invertedRegion
+            ? SourcePosition(line: region.start.line, column: region.start.column - 1)
+            : region.end
         return row(
             [
-                .integer(region.start.line), .integer(region.start.column), .integer(region.end.line),
-                .integer(region.end.column), spelled(region.count, target: "region", applies: applies),
+                .integer(region.start.line), .integer(region.start.column), .integer(end.line),
+                .integer(end.column), spelled(region.count, target: "region", applies: applies),
                 .integer(region.fileID), .integer(0), kind
             ],
             kind: "region",

@@ -10,9 +10,9 @@
 //  labelled (`3.0`, `1e2`), rows longer than llvm writes them, the members
 //  llvm writes that the decoder doesn't read, and at most one fault: the
 //  wrong type or version, no data element or two, a file whose segments go
-//  back, a key missing or of the wrong type, a row too short, a count past
-//  `UInt64.max` or below `Int64.min`, the document cut short, or one byte
-//  changed. A fault's target is the first file, segment, entry or region,
+//  back, a key missing or of the wrong type, a row too short, a region that
+//  ends before it starts, a count past `UInt64.max` or below 0, the
+//  document cut short, or one byte changed. A fault's target is the first file, segment, entry or region,
 //  but a file whose segments go back is the last of at least two files,
 //  so that the decoder's check is seen past the first file (a sorted
 //  file is added before a lone one); a target is added when there is
@@ -33,7 +33,7 @@ struct ExportDraft: Hashable, Sendable {
         case clamped(UInt64)
         /// A spelling whose reading isn't labelled.
         case spelled(String)
-        /// Within `Int64`.
+        /// Within `Int64`, 0 or more.
         case value(Int64)
     }
 
@@ -43,6 +43,8 @@ struct ExportDraft: Hashable, Sendable {
         case badByte(offset: Int, byte: UInt8)
         /// The data array holds this many elements, not one.
         case dataCount(Int)
+        /// The first region ends one column before it starts.
+        case invertedRegion
         /// The last file's segments, after a sorted file, end with one
         /// before the last.
         case misordered
@@ -87,7 +89,7 @@ struct ExportDraft: Hashable, Sendable {
     struct Region: Hashable, Sendable {
         /// Where it starts.
         let start: SourcePosition
-        /// Where it ends.
+        /// Where it ends, at its start or after it.
         let end: SourcePosition
         /// Its count.
         let count: Count
@@ -182,6 +184,9 @@ struct ExportDraft: Hashable, Sendable {
         switch fault {
         case .misordered:
             return "segment"
+
+        case .invertedRegion:
+            return "region"
 
         case let .missing(key), let .mistyped(key), let .shortRow(key):
             return key

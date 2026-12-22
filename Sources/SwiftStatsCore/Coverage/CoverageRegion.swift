@@ -5,7 +5,10 @@
 //  A region of an export entry (M5): `[lineStart, columnStart, lineEnd,
 //  columnEnd, count, fileID, expandedFileID, kind]`, columns 1-based in the
 //  compiler's UTF-8 columns (a byte order mark's bytes counted on line 1,
-//  as records' columns are), the end column exclusive.
+//  as records' columns are), the end column exclusive. A region may be
+//  empty, but one that ends before it starts fails the export: llvm's
+//  reader takes such a mapping as malformed, and the segments built from
+//  it would drop the record's later lines.
 //
 
 /// One region of an export entry.
@@ -73,6 +76,13 @@ struct CoverageRegion: Decodable, Hashable, Sendable {
         let endColumn = try container.decode(Int.self)
         start = SourcePosition(line: startLine, column: startColumn)
         end = SourcePosition(line: endLine, column: endColumn)
+        guard start <= end else {
+            throw DecodingError.dataCorrupted(DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: "the region ends at \(endLine):\(endColumn), before it starts, at "
+                    + "\(startLine):\(startColumn)"
+            ))
+        }
         executionCount = try CoverageCount.decode(from: &container)
         fileID = try container.decode(Int.self)
         expandedFileID = try container.decode(Int.self)

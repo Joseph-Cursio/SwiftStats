@@ -121,4 +121,25 @@ struct GitStateTests {
             try RevisionExport.export(commit: commit, packagePath: "Missing", from: package)
         }
     }
+
+    @Test("""
+        a name that starts with a byte order mark keeps it: an untracked file's content counts, beside a file \
+        named the same without the mark, and so does the package's own folder
+        """)
+    func byteOrderMarkNames() throws {
+        let root = try Self.repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let package = root.appendingPathComponent("Pkg")
+        try Self.write("one", "\u{FEFF}notes.txt", in: package)
+        let first = GitReader.read(packageRoot: package)
+        try Self.write("two", "\u{FEFF}notes.txt", in: package)
+        let second = GitReader.read(packageRoot: package)
+        try Self.write("one", "\u{FEFF}Marked/Package.swift", in: root)
+        let marked = GitReader.read(packageRoot: root.appendingPathComponent("\u{FEFF}Marked"))
+
+        #expect(first.isDirty && second.isDirty)
+        #expect(first.dirtyHash != second.dirtyHash)
+        #expect(marked.packagePath.unicodeScalars.map(\.value).first == 0xFEFF)
+        #expect(GitReader.text(of: Data([0xFF])) == nil)
+    }
 }

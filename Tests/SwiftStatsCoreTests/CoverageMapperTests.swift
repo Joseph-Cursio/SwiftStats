@@ -53,7 +53,11 @@ struct CoverageMapperTests {
 
     /// The library holding `text`, measured.
     static func measured(_ text: String) throws -> Measured {
-        let package = try TemporaryPackage(["Sources/Lib/Lib.swift": text, "Tests/LibTests/LibTests.swift": ""])
+        try measured(TemporaryPackage(["Sources/Lib/Lib.swift": text, "Tests/LibTests/LibTests.swift": ""]))
+    }
+
+    /// `package`, measured.
+    static func measured(_ package: TemporaryPackage) throws -> Measured {
         let targets = TargetResolver.resolve(try package.describer.describePackage(at: package.root))
         return Measured(
             package: package,
@@ -95,7 +99,17 @@ struct CoverageMapperTests {
         counts: [String: Int64],
         text: String = source
     ) throws -> CoverageReport {
-        let small = try measured(text)
+        try report(files: files, functions: functions, counts: counts, small: measured(text))
+    }
+
+    /// The mapping of an export of `files` and `functions` onto `small`,
+    /// with `counts` its test target's; the package is removed.
+    static func report(
+        files: String,
+        functions: String,
+        counts: [String: Int64],
+        small: Measured
+    ) throws -> CoverageReport {
         defer { small.package.remove() }
         let mapper = CoverageMapper(
             measured: small.measured,

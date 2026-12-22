@@ -136,7 +136,8 @@ extension CoveragePBT {
     /// Why it might not: rows are read with no end check, so extra elements
     /// are accepted (design §4.1.3); a count spelled `3.0` or `1e2` reads
     /// as JSONDecoder decides, so such documents check totality only; a
-    /// negative count, which llvm never writes, reads as spelled.
+    /// negative count and a region that ends before it starts, which llvm
+    /// never writes, are read well before they are refused.
     /// Oracle: the generating model (`ExportDraft.expected`); planted
     /// defects: a count past `Int64.max` refused, an export with unsorted
     /// segments read, the order checked in the first file only, a decoding

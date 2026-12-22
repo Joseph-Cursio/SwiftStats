@@ -43,6 +43,11 @@ struct CoverageSkipTests {
     /// coverage arguments are `arguments`, from an export whose one entry
     /// `LibTests` ran.
     private static func linkedTests(arguments: [String]) throws -> Int? {
+        try linkedTests(arguments: arguments, tests: tests)
+    }
+
+    /// The same, the test file holding `tests`.
+    private static func linkedTests(arguments: [String], tests: String) throws -> Int? {
         let package = try TemporaryPackage([
             "Sources/Lib/Lib.swift": library,
             "Tests/LibTests/LibTests.swift": tests
@@ -163,5 +168,39 @@ struct CoverageSkipTests {
         #expect(identity.line == 7)
         #expect(identity.column == 10)
         #expect(finder.suites == [["Outer"], ["Outer", "Middle", "Inner"]])
+    }
+
+    /// Each pair is a parameter and its label as `swift test list` (Xcode
+    /// 27.2) writes the test's ID.
+    @Test(
+        "a label keeps the backticks it is written with only where it can't follow a `.` bare",
+        arguments: [
+            ("`init` x: Int", "`init`"), ("init x: Int", "init"), ("`self` x: Int", "`self`"),
+            ("self x: Int", "self"), ("`Self` x: Int", "`Self`"), ("Self x: Int", "Self"),
+            ("`init`: Int", "`init`"), ("`default` x: Int", "default"), ("default x: Int", "default"),
+            ("`plain` x: Int", "plain"), ("`two words` x: Int", "`two words`"), ("`1x` x: Int", "`1x`"),
+            ("_ x: Int", "_"), ("`_` x: Int", "`_`"), ("`Type` x: Int", "Type"), ("`super` x: Int", "super")
+        ]
+    )
+    func escapedLabels(parameter: String, label: String) throws {
+        let finder = FunctionFinder(viewMode: .sourceAccurate)
+        finder.walk(Parser.parse(source: "@Test(arguments: [1]) func check(\(parameter)) {}"))
+        let function = try #require(finder.found.first)
+
+        #expect(SwiftTestingIdentity(function) { _ in (1, 1) }?.labels == [label])
+    }
+
+    @Test("a scan leaves out a test whose label in backticks a `--skip` regex names, and keeps one it can't match")
+    func scanEscapedLabels() throws {
+        let source = """
+            import Testing
+            @testable import Lib
+            @Test(arguments: [1]) func one(`init` value: Int) { _ = compute() }
+            @Test(arguments: [1]) func two(init value: Int) { _ = compute() }
+            """
+
+        #expect(try Self.linkedTests(arguments: [], tests: source) == 2)
+        #expect(try Self.linkedTests(arguments: ["--skip", "`init`:"], tests: source) == 1)
+        #expect(try Self.linkedTests(arguments: ["--skip", #"\(init:"#], tests: source) == 1)
     }
 }

@@ -181,6 +181,7 @@ Scope: the property-based testing plan (design v2, decisions in its §11 and aft
   - **Census.** No label was added and no count in `KeyModelGenTests` moved. The new function is in every snippet with a nested `T`, about half of them.
   - The drafts draw nothing about the attribute: its variable is always a static one in a private extension, and its closure always holds one type with one function. The other forms are examples in `AttributeContextTests`, each compared with SwiftCodeMetrics' key as well.
   - **Checks.** `coupling-check.py` passes `syntax`, `edges` and `crosscheck`, and `index-check.py usr` passes, on real `scan --index` runs of three small packages: the two files of issue 72, the forms that compile, and a type local to such a function. Before the fix `usr` fails on all three, since the USRs' type paths aren't the stored ones. Each key of those scans whose function SwiftCodeMetrics records is SwiftCodeMetrics' text; before, 1, 25 and 1 weren't. A package with two types of one name in two attributes' arguments passes all but `syntax`, which failed before too, as for two initial values (a Known limit in `m7b-results.md`). Nine wrong versions of the fix were planted, each alone: eight fail an example each, and the ninth, which lets a context open inside a record as well, changes nothing, since no declaration there can have one. No mutation run was made.
+- Issue 70 (2026-12-22, `m7b-decisions.md`) settled four rows of "Left open": an inverted coverage region and a negative count fail the export, a null list item is a configuration error, and a `--skip` regex matches a label in its backticks. P2.6's model changed with the decoder: a negative count is one more spelling out of range, an inverted region is a fault that shares the short row's weight, and every other region runs from its start to its end. P2.6's run count is unchanged. `CoverageGenTests` pins the redrawn counts, every required class still reached: the rarest, a later file refused for segments going back, went from 49 of 1,000 to 57. No mutation run was made.
 - Run counts are the base counts in the source. `SWIFTSTATS_PBT_SCALE` multiplies them.
 - Calibration counts are SwiftMutator's "detected by a law" counts. They come from each PR's mutation run, and for PR 2's and PR 3's suites from the hardening PR's re-run with the fixed issue parser. "Only it" means no other test killed the mutant.
 
@@ -615,20 +616,16 @@ An observation, not a gate. In a scratch copy of the tree measured here, with no
 
 - Code spans in SwiftEffectInference's heuristic reasons. Since 2026-12-08 the "calls `…`" reason in `inferredVia`, and every collector failure or skip reason that puts a command, tool or executable in a code span, fence it with `MarkdownCode.span` (U15). Text with no backtick keeps its bytes, and a stored report keeps the reasons it was written with (U14). Carry refusal reasons keep one backtick: they are only thrown and printed, never written to Markdown, so U15 doesn't cover them. This item once said they broke in Markdown, which was wrong. The heuristic reasons (``from the callee name `insert` ``) are written by SwiftEffectInference and stored as given, so an escaped callee name can still break their span. They are out of scope here.
 - Tool stderr in collector reasons. A reason quotes the tool's stderr as given after the command's span, so a `*`, `_`, `<`, `[` or backtick in it reaches the Markdown collectors table unescaped. The table escapes only pipes and line breaks.
-- The inverted coverage function region.
-- Negative execution counts in coverage exports.
 - The kind-first contract.
 - `GlobPattern`'s `==` and `Hashable`.
 - Gap and expansion branches in `CoverageSegmentBuilder`.
 - `options` keys no reader reads.
 - The scope of the negative-occurrence refusal.
 - `!!str null`, and plain `1`, `true` and `~` as collector names.
-- List items given null.
 - PRD wording for §7.8, §7.12 (the mappers' tie-breaks) and §7.16.
 - `USRJoin.collisions` after the round limit.
 - Shrinking has no bound.
 - `--skip` follows Xcode 27.2's Testing library (version 2403). A later one that reads `tag:` and `id:` as upstream swift-testing does would need the old reading back.
-- A `--skip` regex that names a label written `` `init` ``, `` `self` `` or `` `Self` ``: the label's backticks aren't recorded, so `TestSkipFilter` writes it bare, where Swift Testing keeps them (PRD §7.8).
 - The differential draws no interface buffer place. A hand probe found both sides agree.
 - The checkers keep some texts as raw Python strings where Swift merges NFC-equal ones: `coverage-check.py`'s owners and keys, `mutation-check.py`'s killing tests and suspects, and `index-check.py`'s property families. Two spellings of one name count twice there. The sort sweep didn't change this. `index-check.py`'s referrers were in this list too; its `usr` mode counts them in NFC since 2026-12-19.
 - Step 9's property gaps: the 36 `CrossCheck` survivors are settled by round 2's PR 3, which widened `CrossCheckFactsGen` and left no property gap in the cross-check (Group 6). The three in the syntax coupling builder and attribution are PR 5's (below).

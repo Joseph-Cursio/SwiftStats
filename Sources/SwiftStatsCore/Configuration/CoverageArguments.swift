@@ -32,9 +32,7 @@ enum CoverageArguments {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a list of strings; \(allowedForm)")
         }
         let tokens = try sequence.map { item in
-            // Yams gives a YAML null (`null`, `~`, nothing) as a scalar
-            // whose text is that spelling, which would pass as a regex.
-            guard item.null == nil, let token = item.scalar?.string else {
+            guard let token = SwiftStatsConfiguration.itemText(item) else {
                 throw ScanError.configurationInvalid(path, "`\(key)` must be a list of strings; \(allowedForm)")
             }
             return token

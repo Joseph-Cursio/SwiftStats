@@ -9,7 +9,8 @@
 //  read in a loop, skip a null entry. Null is what Yams reads as null:
 //  a plain (unquoted) value that is empty, `~`, `null`, `Null` or
 //  `NULL`, whatever its tag, so `!!str null` is null too; a quoted
-//  `'null'` is the text. A key must be text, a scalar: one that is a
+//  `'null'` is the text. An item of a list has no key to be missing, so
+//  a null one is an error (`itemText`). A key must be text, a scalar: one that is a
 //  list or a mapping (`[a, b]: c`, `? {a: b}`) is an unknown key in
 //  every mapping a reader reads, among the collectors' names too, named
 //  in flow style, `[a, b]`; an `options` no reader reads yet, any
@@ -38,6 +39,13 @@ extension SwiftStatsConfiguration {
             return nil
         }
         return value
+    }
+
+    /// The text of `item`, one of a list's items; nil when it isn't text: a
+    /// list, a mapping or YAML null, which Yams gives as a scalar whose
+    /// text is its spelling (`~`, `null`), a valid glob or pattern.
+    static func itemText(_ item: Node) -> String? {
+        item.null == nil ? item.scalar?.string : nil
     }
 
     /// The texts of `mapping`'s keys given more than once, whatever their

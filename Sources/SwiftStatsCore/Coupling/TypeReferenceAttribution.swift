@@ -17,8 +17,10 @@
 //  A reference counts for the edge from its source to its target when
 //  that edge is stored. It spells through a typealias when the last dotted
 //  component of its spelling is neither the target's last path component
-//  nor `Self`. The edge's first position is its first positioned
-//  reference by file in code point order, then offset.
+//  nor `Self`; where a name in backticks may hold a dot, that component is
+//  read from the source (`TreeOffsets.lastName`). The edge's first
+//  position is its first positioned reference by file in code point order,
+//  then offset.
 //
 
 import SwiftCodeMetrics
@@ -64,10 +66,32 @@ enum TypeReferenceAttribution {
     }
 
     /// Whether a reference spelled `spelling` to a type whose last path
-    /// component is `name` spells it through a typealias. Both are written
-    /// without backticks, so a raw identifier's `name` may hold dots.
+    /// component is `name` spells it through a typealias, by its text. Both
+    /// are written without backticks, so a raw identifier's `name` may hold
+    /// dots.
     static func spellsThroughAlias(_ spelling: String, name: String) -> Bool {
         [name, "Self"].allSatisfy { spelling != $0 && spelling.hasSuffix("." + $0) == false }
+    }
+
+    /// Whether `reference`, to a type whose last path component is `name`,
+    /// spells it through a typealias: by its last name as `files`, those
+    /// that may hold it, have it at its offset, or by its text when none
+    /// has one or two differ.
+    private static func isAlias(
+        _ reference: TypeReference,
+        name: String,
+        in files: [String],
+        offsets: TreeOffsets
+    ) -> Bool {
+        let spelling = reference.spelling
+        guard spelling.contains(".") else {
+            return spellsThroughAlias(spelling, name: name)
+        }
+        let written = Set(files.compactMap { offsets.lastName(of: spelling, at: reference.utf8Offset, in: $0) })
+        guard written.count == 1, let last = written.first else {
+            return spellsThroughAlias(spelling, name: name)
+        }
+        return last != name && last != "Self"
     }
 
     /// The credits of the stored `edges`, from the references of
@@ -80,7 +104,7 @@ enum TypeReferenceAttribution {
     ) -> [SyntaxCouplingBuilder.Pair: Credit] {
         let (syntax, joined, placed) = (context.syntax, context.joined, context.placed)
         var credits: [SyntaxCouplingBuilder.Pair: Credit] = [:]
-        let credit = { (module: Int, source: SyntaxTypeIdentity, reference: TypeReference, place: Place?) in
+        let credit = { (module: Int, source: SyntaxTypeIdentity, reference: TypeReference, files: [String]) in
             guard reference.bucket == .module, let target = reference.target,
                   let destination = identities.byKey[module][target] else {
                 return
@@ -89,7 +113,8 @@ enum TypeReferenceAttribution {
             guard edges.contains(pair) else {
                 return
             }
-            let isAlias = spellsThroughAlias(reference.spelling, name: target.path.last ?? "")
+            let place = files.count == 1 ? Place(file: files[0], offset: reference.utf8Offset) : nil
+            let isAlias = isAlias(reference, name: target.path.last ?? "", in: files, offsets: context.offsets)
             credits[pair, default: Credit()].add(isAlias: isAlias, at: place)
         }
         for (index, module) in syntax.modules.enumerated() {
@@ -101,7 +126,7 @@ enum TypeReferenceAttribution {
                               let source = identities.byRecord[innermost] else {
                             continue
                         }
-                        credit(index, source, reference, Place(file: file.path, offset: reference.utf8Offset))
+                        credit(index, source, reference, [file.path])
                     }
                 }
             }
@@ -114,8 +139,7 @@ enum TypeReferenceAttribution {
             let result = syntax.modules[entry.module].analysis.types[entry.result]
             for reference in result.declarationTypeReferences {
                 let holding = candidates.filter { $0.range.contains(reference.utf8Offset) }
-                let place = holding.count == 1 ? Place(file: holding[0].file, offset: reference.utf8Offset) : nil
-                credit(entry.module, stored.identity, reference, place)
+                credit(entry.module, stored.identity, reference, holding.map(\.file))
             }
         }
         return credits

@@ -5,7 +5,8 @@
 //  Reads `llvm-cov export`'s JSON (M5): it must be type
 //  `llvm.coverage.json.export`, version 3.0.1, with one `data` element,
 //  whose files and function entries are kept, each file's segments sorted
-//  by line, then column (design B3, decided U6). Anything else fails the
+//  by line, then column (design B3, decided U6), no region ending before
+//  it starts and no count negative. Anything else fails the
 //  coverage collector with a reason; one naming a file names it by the
 //  export's real path, as the caller's `naming` writes it, so that the
 //  collector can redact that path by its components.

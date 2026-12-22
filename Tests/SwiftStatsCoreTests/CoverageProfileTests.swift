@@ -108,6 +108,9 @@ struct CoverageProfileTests {
         #expect(CoverageBundles.runnerTarget(
             in: "static ProbeTests.__SwiftPMGeneratedTestRunner.(testingLibrary in _F434)() -> Swift.String"
         ) == "ProbeTests")
+        #expect(CoverageBundles.runnerTarget(
+            in: "closure #1 () -> () in static a·bTests.__SwiftPMGeneratedTestRunner.main() async -> ()"
+        ) == "a·bTests")
         #expect(CoverageBundles.runnerTarget(in: "Probe.Counter.doubled() -> Swift.Int") == nil)
         #expect(CoverageBundles.runnerTarget(in: ".__SwiftPMGeneratedTestRunner.main()") == nil)
     }
@@ -139,11 +142,6 @@ struct CoverageProfileTests {
         test module alike
         """)
     func c99BundleNames() {
-        #expect(CoverageBundles.moduleName(of: "ProbeTests") == "ProbeTests")
-        #expect(CoverageBundles.moduleName(of: "my-lib-tests") == "my_lib_tests")
-        #expect(CoverageBundles.moduleName(of: "2fast tests") == "_fast_tests")
-        #expect(CoverageBundles.moduleName(of: "Café.Tests") == "Café_Tests")
-
         let runner = "$s12my_lib_tests31__SwiftPMGeneratedTestRunnerV4mainyyYaFZ"
         let groups = [
             Self.group("1", [runner: 1]),
@@ -156,6 +154,24 @@ struct CoverageProfileTests {
             bundles: ["my-lib-tests", "2fast-tests", "OtherTests"],
             demangled: demangled
         ) == ["1": "my-lib-tests", "2": "2fast-tests", "3": "OtherTests"])
+    }
+
+    /// The mangled names are `swiftc`'s: a module that isn't ASCII is in
+    /// Punycode.
+    @Test("a bundle whose module name isn't ASCII is tied by its runner alone, and by its mangled test module")
+    func bundleNamesBeyondASCII() {
+        let runner = "$s0011abTests_vma28__SwiftPMGeneratedTestRunnerV4mainyyYaFZ"
+        let check = "$s0011acTests_vma5checkyyF"
+        let groups = [Self.group("1", [runner: 1]), Self.group("2", [check: 1]), Self.group("3", [:])]
+        let demangled = [runner: "static a·bTests.__SwiftPMGeneratedTestRunner.main() async -> ()"]
+
+        #expect(CoverageBundles.owners(of: groups, bundles: ["a·bTests", "a·cTests", "Ș-Tests"], demangled: demangled)
+            == ["1": "a·bTests", "2": "a·cTests", "3": "Ș-Tests"])
+        // A function of each module: only the runner tells whose it is.
+        let mixed = [Self.group("1", [runner: 1, check: 1]), Self.group("2", [:])]
+        #expect(CoverageBundles.owners(of: mixed, bundles: ["a·bTests", "a·cTests"], demangled: demangled)
+            == ["1": "a·bTests", "2": "a·cTests"])
+        #expect(CoverageBundles.owners(of: mixed, bundles: ["a·bTests", "a·cTests"], demangled: [:]).isEmpty)
     }
 
     @Test("an LLVM tool's version is its line naming the LLVM version, for swift.org's tools and Xcode's alike")
