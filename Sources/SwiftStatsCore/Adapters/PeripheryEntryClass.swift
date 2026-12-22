@@ -7,13 +7,16 @@
 //  `PeripheryOutput.entryClass(of:)` applies: under the
 //  build directory, outside the package root, in a test target, in a file
 //  the scan didn't parse, in a file that changed during the scan (its
-//  position may be stale), a local variable (outskirts reports one as a
-//  global once locals are indexed), else production code. Only production
-//  entries are mapped to records; the others are counted apart.
+//  position may be stale), a `borrow` or `mutate` accessor (outskirts takes
+//  one for a method nothing calls), a local variable (outskirts reports one
+//  as a global once locals are indexed), else production code. Only
+//  production entries are mapped to records; the others are counted apart.
 //
 
 /// The class of an outskirts entry.
 public enum PeripheryEntryClass: String, Sendable {
+    /// A `borrow` or `mutate` accessor, listed as a method.
+    case accessor
     /// Under the build directory (none expected, given the exclude).
     case build
     /// In a file that changed during the scan.

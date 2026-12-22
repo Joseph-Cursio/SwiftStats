@@ -83,7 +83,9 @@ struct DeadCodeMappingTests {
             #expect(dead.runs == [
                 DeadCodeRunResults(name: .roots, results: 8), DeadCodeRunResults(name: .production, results: 10)
             ])
-            let dropped = DeadCodeDropped(build: 0, fileChanged: 0, local: 1, outsideRoot: 1, test: 0, unscanned: 0)
+            let dropped = DeadCodeDropped(
+                accessor: 0, build: 0, fileChanged: 0, local: 1, outsideRoot: 1, test: 0, unscanned: 0
+            )
             #expect(dead.dropped == ["roots": dropped, "production": dropped])
             // The Codable and Equatable structs and their stored
             // properties are retained: of Support.swift, either run lists

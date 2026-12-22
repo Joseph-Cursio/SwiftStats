@@ -753,10 +753,15 @@ JSON's `deadCode` block (design 9.2), its roll-ups and, with --store, the
            directory as the describe spells it or every `modules` entry is
            a test target); `unscanned` (in the root, not among the scan's files);
            `fileChanged` (a scanned file whose bytes no longer have the
-           scan's hash: the check runs right after the scan); `local`;
-           else `production`. `local` (the default `--local-rule plan`,
-           step 6a's adopted reading): a variable kind (`var.*`) other than
-           `var.parameter` whose `ids` hold a USR some definition in a read
+           scan's hash: the check runs right after the scan); `accessor`
+           (a `borrow` or `mutate` accessor under a function kind that isn't
+           an accessor's: outskirts has no kind for them, so it lists one as
+           an unused method even when its property is used; told by its
+           USR's subkind in the index, 1017 or 1018, or without the index by
+           its name, `borrow:x` or `mutate:x`); `local`; else `production`.
+           `local` (the default `--local-rule plan`, step 6a's adopted
+           reading): a variable kind (`var.*`) other than `var.parameter`
+           whose `ids` hold a USR some definition in a read
            unit has with the `local` property (only when the index is
            used), or that lies inside a record (any role) other than
            top-level code. `--local-rule literal` reads design 5.3 word for
@@ -7789,7 +7794,7 @@ def report_runs_own(verdict, runs, version, outskirts_real, library_targets, wit
 # dead, mapping part: classes, the records each entry covers, dead lines and
 # the line ratio (design sections 5.3, 5.4, 7, 9.1, 9.2 and 11; plan step 6b)
 
-ENTRY_CLASSES = ("build", "outsideRoot", "test", "unscanned", "fileChanged", "local", "production")
+ENTRY_CLASSES = ("build", "outsideRoot", "test", "unscanned", "fileChanged", "accessor", "local", "production")
 DROPPED_CLASSES = ENTRY_CLASSES[:-1]
 # outskirts' nominal kinds and the TypeRecord kinds each is compatible with
 # (actors are classes in the index and in outskirts).
@@ -7807,7 +7812,8 @@ OUTSKIRTS_ACCESSORS = {
 # Design 10.1's kinds for unused production declarations.
 KIND_GROUPS = ("function", "type", "extension", "property", "enumCase", "parameter", "import", "other")
 DESIGN_CLASSES_RULE = ("build, outside the root, test targets (the scanned file's target; an unscanned file's test "
-                       "directory or modules), unscanned, files changed during the scan, local declarations (index "
+                       "directory or modules), unscanned, files changed during the scan, borrow and mutate accessors "
+                       "listed as methods, local declarations (index "
                        "local property, or a variable inside a function record), else production")
 DESIGN_MAP_RULE = ("outermost unused declarations: by USR to the record (a property's accessor records by role-free "
                    "childOf or accessorOf), a type to every record it owns in any file (extensions folded, as "
@@ -7947,12 +7953,15 @@ class DeadMapping:
             if is_under(location, package.root) and location != package.root:
                 self.test_directories.append(location[len(package.root) + 1:])
         self.local_usrs = set()
+        self.unknown_accessor_usrs = set()      # borrow and mutate accessors' (outskirts has no kind for them)
         self.record_by_usr = {}
         if self.with_index:
             for occurrences in join.occurrences_by_file.values():
                 for occurrence in occurrences:
                     if occurrence["roles"] & ROLE_DEFINITION and occurrence["properties"] & PROPERTY_LOCAL:
                         self.local_usrs.add(occurrence["usr"])
+                    if occurrence["subkind"] in (SUBKIND_BORROW, SUBKIND_MUTATE):
+                        self.unknown_accessor_usrs.add(occurrence["usr"])
             for key, usr in join.primary.items():
                 self.record_by_usr.setdefault(usr, set()).add(key)
             for key, usr in join.secondary.items():
@@ -7973,6 +7982,16 @@ class DeadMapping:
     def in_record(self, path, line, column):
         return any(r["kind"] != "topLevel" and holds(r, line, column) for r in self.package.records_by_file.get(path, []))
 
+    def is_borrow_or_mutate(self, name, ids):
+        """Whether an entry of a function kind is a `borrow` or `mutate`
+        accessor: by its USR's subkind in the index, or without the index
+        by the name the index gives one (`borrow:x`, `borrow:subscript(_:)`;
+        a function whose escaped name starts so ends in its parentheses)."""
+        if self.with_index:
+            return any(usr_text(usr) in self.unknown_accessor_usrs for usr in ids)
+        prefix, _, rest = name.partition(":")
+        return prefix in ("borrow", "mutate") and (not rest.endswith(")") or rest.startswith("subscript("))
+
     def entry_class(self, decoded):
         run, hint, text, kind, name, accessibility, attributes, modifiers, ids, modules, file, line, column = decoded
         if file == BUILD_FILE:
@@ -7989,6 +8008,9 @@ class DeadMapping:
             return "test"
         if file in self.package.changed:
             return "fileChanged"
+        if kind.startswith("function") and not kind.startswith("function.accessor.") \
+                and self.is_borrow_or_mutate(name, ids):
+            return "accessor"
         variable = kind.startswith("var.")
         if self.local_rule == "literal":
             index_rule = self.with_index and any(usr_text(usr) in self.local_usrs for usr in ids)

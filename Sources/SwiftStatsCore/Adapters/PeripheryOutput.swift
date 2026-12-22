@@ -33,7 +33,11 @@
 //  (Package.swift's test targets, never folders: a production target
 //  sharing a test target's directory stays production); only a file the
 //  scan didn't parse falls back to lying in a test target's directory, or
-//  every `modules` entry being a test target. A local variable is told by
+//  every `modules` entry being a test target. A `borrow` or `mutate`
+//  accessor, which outskirts has no kind for and so lists as a method
+//  nothing calls even when its property is used, is told by its USR
+//  (`USRKinds.namesBorrowOrMutate`); an unused property or type is an entry
+//  of its own, which covers its accessors. A local variable is told by
 //  the index, when it ran (its USR's definition has the local property), or
 //  by its place: a variable kind, a parameter aside, lying in a record
 //  other than top-level code, where no global can be declared. Only
@@ -100,6 +104,7 @@ struct PeripheryOutput: Sendable {
     /// option.
     static let rule = "build, outside the root, test targets (the scanned file's target; an unscanned file's "
         + "test directory or modules), unscanned, files changed during the scan, "
+        + "borrow and mutate accessors (listed as methods, told by USR), "
         + "local variables (a variable kind other than a parameter whose USR the index marks local, or lying "
         + "in a record other than top-level code), else production"
     /// The keys every entry holds.
@@ -110,6 +115,10 @@ struct PeripheryOutput: Sendable {
     private static let listKeys: Set = ["attributes", "hints", "ids", "modifiers", "modules"]
     /// A test target's type in the describe.
     static let testType = "test"
+    /// What a function's kind starts with.
+    private static let functionPrefix = "function."
+    /// What the kind of an accessor outskirts knows starts with.
+    private static let accessorPrefix = "function.accessor."
     /// What a variable's kind starts with.
     private static let variablePrefix = "var."
     /// A parameter's kind: it lies in its function's signature.
@@ -197,7 +206,18 @@ struct PeripheryOutput: Sendable {
         if context.changedFiles.contains(file) {
             return .fileChanged
         }
+        if isUnknownAccessor(entry) {
+            return .accessor
+        }
         return isLocal(entry, localUSRs: context.localUSRs, records: records) ? .local : .production
+    }
+
+    /// Whether `entry` is a `borrow` or `mutate` accessor under a function
+    /// kind that isn't an accessor's: outskirts doesn't know it for an
+    /// accessor, so it finds no use of it.
+    private static func isUnknownAccessor(_ entry: PeripheryEntry) -> Bool {
+        entry.kind.hasPrefix(functionPrefix) && entry.kind.hasPrefix(accessorPrefix) == false
+            && entry.ids.contains(where: USRKinds.namesBorrowOrMutate)
     }
 
     /// Whether `entry` is a local variable: a variable kind other than a

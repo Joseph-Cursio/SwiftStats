@@ -32,6 +32,9 @@ enum MarkdownDeadCode {
         "A non-test helper target used only by tests is analysed as production code.",
         "Unused parameters of a parameterized `@Test` in a file that sees `Testing` only through a re-export are "
             + "reported (test-target results are left out anyway).",
+        "`borrow` and `mutate` accessors come back as unused methods even when their property is used; SwiftStats "
+            + "leaves them out, and counts one as dead only with its property or type. A function, property or type "
+            + "used only in their bodies is still reported unused, with what it covers.",
         "Unused local variables come back as unused globals once locals are indexed; SwiftStats classes them local "
             + "and leaves them out."
     ]
@@ -156,14 +159,15 @@ enum MarkdownDeadCode {
     private static func dropped(_ dead: DeadCodeReport) -> [String] {
         var table = MarkdownTable(header: [
             "Run", "Test targets", "Local declarations", "Outside the package", "Under the build directory",
-            "Unscanned files", "Files changed during the scan"
+            "Unscanned files", "Files changed during the scan", "`borrow` and `mutate` accessors"
         ])
         for run in DeadCodeRun.ordered {
             guard let counts = dead.dropped[run.rawValue] else {
                 continue
             }
             table.rows.append([run.rawValue] + [
-                counts.test, counts.local, counts.outsideRoot, counts.build, counts.unscanned, counts.fileChanged
+                counts.test, counts.local, counts.outsideRoot, counts.build, counts.unscanned, counts.fileChanged,
+                counts.accessor
             ].map(String.init))
         }
         return table.lines(empty: "Nothing left out.")
