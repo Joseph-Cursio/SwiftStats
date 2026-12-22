@@ -12,7 +12,8 @@
 //  a name only `Lib` declares; and a test target `LibTests`. `Lib`'s
 //  `Shared` holds a `private` type, file-scoped while `Shared` isn't, and
 //  two of its types are named `Écho`, in NFC and in NFD; two Objective-C
-//  classes and a struct are named `Ếo` in three spellings. Every
+//  classes and a struct are named `Ếo` in three spellings; `PanelTypes`
+//  adds a class that inherits from `NSObject`. Every
 //  record gets a USR shaped as Swift mangles one: its context's (the
 //  extended type's, then the extension's module and `E`, for an extension
 //  member), then its name; `unseen()` has none, and `bridged()` and the
@@ -112,7 +113,7 @@ enum CouplingSignalHarness {
                 }
             }
 
-            """,
+            """ + PanelTypes.library,
         "Sources/Lib/Made.generated.swift": """
             func made() -> Int { 1 }
 
@@ -140,7 +141,7 @@ enum CouplingSignalHarness {
                 func nu() -> Int { 6 }
             }
 
-            """,
+            """ + PanelTypes.extensions,
         "Sources/App/App.swift": """
             extension Box {
                 func audit() -> Int { 1 }
@@ -207,7 +208,7 @@ enum CouplingSignalHarness {
         ("Lib", "Shared.Hidden"), ("Lib", SpelledFacts.composed), ("Lib", SpelledFacts.decomposed),
         ("Lib", SpelledFacts.decomposed + ".Deep"), ("Lib", classNames[0]), ("Lib", classNames[1]),
         ("Lib", classNames[1] + ".Low"), ("Lib", structName), ("Lib", structName + ".Far")
-    ]
+    ] + PanelTypes.types.keys.sorted().map { ("Lib", $0) }
 
     /// The file of each file-scoped production type, by target and path:
     /// `Lib`'s `private` `Shared.Hidden`, nested in the plain `Shared`.

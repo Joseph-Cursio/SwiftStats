@@ -90,3 +90,12 @@ The owner took the recommended option on each of these.
 The owner asked for issue 71 to be fixed, which supersedes item 4 above.
 
 1. **USRs are told apart by their bytes**, in M7's tables, dead code, hidden coupling, the cross-check, `diff` and both checkers. Two types with Objective-C USRs whose names differ in canonical form alone are two types. The report's JSON and the store keep USRs as text, and no rule version changes: only a package with two such types gives other results, and results stored before need `scan --index`. Two types that `@objc(Name)` gives one name share a USR byte for byte and stay a Known limit (`Docs/m7b-results.md`).
+
+## Decided 2026-12-22, owners with Objective-C USRs (issue 111)
+
+The owner asked for issue 111 to be fixed.
+
+1. **A member with a Swift USR whose type has an Objective-C one** (`class Panel: NSObject`) has that type as its owner in hidden coupling. The type's Swift mangling, which begins the member's USR, is worked out from its module and name (`MangledTypes`), so results already stored need no new scan. `index-check.py signals` reads the module and name from the demangler instead.
+2. **An `@objc` member of an extension** has the type its own USR names (`c:@CM@App@Lib@objc(cs)Panel(im)poke`), so one in another target, or by a typealias, is owned too. The issue didn't list this case; it gave the same false pairs.
+
+Not taken: the issue's own suggestion, the type at the member's target, type path and file. It would leave out members of extensions in other targets.

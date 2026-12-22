@@ -932,11 +932,16 @@ hidden-coupling part:
      functions); else, by default (`--owners package`, design 4.3: an
      extension's members belong to the package type its head extends, which
      the USR's context names), for a root whose `usr` is a Swift one (`s:`)
-     the `typeIndex` type whose `usr` is the longest proper prefix of it
-     (none when no type's is: extensions of types the package doesn't
-     declare, such as `Array` or another module's type of a name a target
-     declares too); for any other root the `typeIndex` type at its (module,
-     typePath, typeFile or ''), else none. `--owners own-module` takes the
+     the `typeIndex` type whose `usr` is the longest proper prefix of it,
+     or, when no type's is, the type with an Objective-C USR (`c:@M@`)
+     whose module and name the demangled USR gives as the member's context
+     (issue 111; `--demangle`, else `swift demangle`), and none when there
+     is none: extensions of types the package doesn't declare, such as
+     `Array` or another module's type of a name a target declares too; for
+     a root whose `usr` is an extension's `@objc` member's (`c:@CM@`) the
+     type of the module and Objective-C name it holds, else none; for any
+     other root the `typeIndex` type at its (module, typePath, typeFile or
+     ''), else none. `--owners own-module` takes the
      latter for every root (printed difference only).
      The rule: design 8.1's text with the support and confidence limits
      (numbers compared by value), then "; " and the funnel in its words
@@ -1110,9 +1115,12 @@ Inputs `signals` trusts:
     columns parentKey, accessorKind, typePath and typeFile of every row,
     `familyReference` (fromFamily, toFamily, via), `familyTypeReference`
     (family, module, typePath, typeFile) and `typeIndex` (module, typePath,
-    typeFile) as the index collector stored them (checked against the scan
-    by `usr`'s u7 and u8), and the stored report's `targets` dependencies
-    and `history.coupling`;
+    typeFile, usr) as the index collector stored them (checked against the
+    scan by `usr`'s u7 and u8), and the stored report's `targets`
+    dependencies and `history.coupling`;
+  - the toolchain's `swift demangle` (or `--demangle`), for the members
+    with Swift USRs of types with Objective-C ones, run only when the
+    package has such a type;
   - the configuration file's `signals.hidden-coupling` and
     `history.coupling.min_support` keys, or `--set`.
 Not the report's signals or thresholds, which it checks.
@@ -1252,6 +1260,7 @@ Usage:
                                          [--dump <path>] [--all]
                                          [--family-match key|key-and-file]
                                          [--owners package|own-module]
+                                         [--demangle <swift-demangle>]
     python3 -I -B Scripts/index-check.py coverage-names <package> <scan.json>
                                          [--export <export.json>]
                                          [--swift <swift>]
@@ -4320,6 +4329,17 @@ def tree_type_path(node):
     return [f"?{kind}"]
 
 
+def outermost_context(tree):
+    """(module, name) of the file-scope type a demangled USR's entity is in, an extension's being the one it
+    extends, the name without backticks; None for an entity in none."""
+    node = tree["children"][0] if tree is not None and tree["children"] else None
+    while node is not None and node["children"]:
+        if node["kind"] in NOMINAL_NODES and node["children"][0]["kind"] == "Module":
+            return demangled_name(node["children"][0]), (name_of(node["children"][1]) or "").strip("`")
+        node = node["children"][1 if node["kind"] == "Extension" and len(node["children"]) > 1 else 0]
+    return None
+
+
 def parameter_count(type_node):
     node = type_node
     while node is not None and node["kind"] != "FunctionType":
@@ -4385,7 +4405,10 @@ def demangle_all(usrs, demangler, *flags):
     if not names:
         return ""
     command = ([demangler] if os.path.basename(demangler) == "swift-demangle" else [demangler, "demangle"]) + list(flags)
-    result = subprocess.run(command, input="\n".join(names) + "\n", capture_output=True, text=True, timeout=600)
+    try:
+        result = subprocess.run(command, input="\n".join(names) + "\n", capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        fail(f"{' '.join(command)} didn't run: {error}")
     if result.returncode != 0:
         fail(f"{' '.join(command)} exited {result.returncode}: {result.stderr.strip()[:300]}")
     return result.stdout
@@ -10136,7 +10159,7 @@ def coupling_families(rows):
 class HiddenCoupling:
     """Design 8.1, by its words, over SignalRows."""
 
-    def __init__(self, rows, limits, min_support, family_match="key", owners="package"):
+    def __init__(self, rows, limits, min_support, family_match="key", owners="package", demangler="swift"):
         from fractions import Fraction
         self.rows = rows
         self.limits = limits
@@ -10144,6 +10167,9 @@ class HiddenCoupling:
         self.stored_min_support = rows.stored_min_support()
         self.family_match = family_match
         self.owner_rule = owners
+        self.demangler = demangler
+        self.objective_types = None                    # (module, Swift name) -> identity, once needed
+        self.contexts = {}                             # a root's s: USR -> (module, Swift name), likewise
         self.left_out = rows.left_out_history() or rows.left_out_m7("index", "indexScan")
         self.counts = Counter()
         self.terms = []                                # (pair, term) in couplingPair order
@@ -10241,8 +10267,9 @@ class HiddenCoupling:
         """The owning type of a family's root (design 4.3, package-declared types only), as (target, type path,
         type file or ''): none without a typePath; under `--owners package` (design 4.3: an extension's members
         belong to the package type its head extends, the type the USR's context mangles), for a Swift `usr` the
-        `typeIndex` type whose `usr` is its longest proper prefix, else none (an extension of a type the package
-        doesn't declare); for a root without a Swift `usr`, or under `--owners own-module`, the `typeIndex` type
+        `typeIndex` type whose `usr` is its longest proper prefix, else the one with an Objective-C USR its
+        context names (issue 111), else none (an extension of a type the package doesn't declare); for an
+        extension's `@objc` member the type its `c:@CM@` USR names, else none; for any other root, or under `--owners own-module`, the `typeIndex` type
         at the root's own (module, typePath, typeFile), else none."""
         row = family.root or family.members[0]
         path = row["typePath"]
@@ -10250,6 +10277,11 @@ class HiddenCoupling:
             return None
         own = (row["module"], path, row["typeFile"] or "")
         usr = row["usr"] or ""
+        if self.owner_rule == "package" and usr.startswith("c:@CM@"):
+            # c:@CM@<extension's module>@<type's module>@objc(cs)<name>(im)...; one module when they are the same,
+            # an empty second one for a type no Swift module declares.
+            found = re.match(r"c:@CM@(?:[^@]+@)?([^@]+)(@objc\([a-z]+\)[^(]+)\(", usr)
+            return self.rows.package_type_usrs.get("c:@M@" + found[1] + found[2]) if found else None
         if self.owner_rule != "package" or not usr.startswith("s:"):
             return own if own in self.rows.package_types else None
         best = None
@@ -10257,6 +10289,11 @@ class HiddenCoupling:
             if len(type_usr) < len(usr) and usr.startswith(type_usr) and (best is None or len(type_usr) > len(best)):
                 best, chosen = type_usr, identity
         if best is None:
+            chosen = self.objective_owner(usr)
+            if chosen is not None:
+                self.owner_notes["a root with a Swift USR owned by a type with an Objective-C one, by its demangled "
+                                 "context"] += 1
+                return chosen
             if own in self.rows.package_types:
                 self.owner_notes["a root whose own target declares its type path but whose USR names no package "
                                  "type (no owner)"] += 1
@@ -10266,6 +10303,24 @@ class HiddenCoupling:
                              "typeFile): an extension of another target's type, or a qualified or typealias "
                              "head"] += 1
         return chosen
+
+    def objective_owner(self, usr):
+        """The type with an Objective-C USR that the Swift USR of a member names as its context, by module and Swift
+        name: the compiler gives such a USR only to types at file scope, and the member's holds the type's Swift
+        mangling, not its USR."""
+        if self.objective_types is None:
+            self.objective_types = {}
+            for type_usr, identity in self.rows.package_type_usrs.items():
+                found = re.match(r"c:@M@([^@]+)@(?:objc\((?:cs|pl)\)|E@)", type_usr)
+                if found:
+                    self.objective_types.setdefault((found[1], identity[1].strip("`")), identity)
+            if self.objective_types:
+                roots = {(family.root or family.members[0])["usr"] or ""
+                         for families in self.families.values() for family in families}
+                usrs = sorted(root for root in roots if root.startswith("s:"))
+                trees = parse_trees(demangle_all(usrs, self.demangler, "--tree-only"))
+                self.contexts = {root: outermost_context(trees.get("$s" + root[2:])) for root in usrs}
+        return self.objective_types.get(self.contexts.get(usr))
 
     @staticmethod
     def nested(first, second):
@@ -10506,7 +10561,8 @@ def signals_mode(arguments):
     min_support = configured_min_support(arguments.config)
     rows = SignalRows(arguments.store, arguments.snapshot, None if report is None else report.get("snapshot"))
     verdict = Verdict(arguments.all)
-    hidden = HiddenCoupling(rows, limits, min_support, arguments.family_match, arguments.owners)
+    hidden = HiddenCoupling(rows, limits, min_support, arguments.family_match, arguments.owners,
+                            arguments.demangle)
     hidden_expected = hidden_expected_items(hidden) if hidden.left_out is None else []
     model = TestOnlyProduction(rows)
     dead = DeadButTested(rows)
@@ -10981,9 +11037,13 @@ def main():
                                  "and the pair's file")
     signalling.add_argument("--owners", choices=("package", "own-module"), default="package",
                             help="hidden coupling: a root's owning type is (package, design 4.3, the default) the "
-                                 "package type whose USR is the longest proper prefix of the root's Swift USR, else "
-                                 "the package type at its own target, type path and type file; own-module takes the "
-                                 "latter for every root")
+                                 "package type whose USR is the longest proper prefix of the root's Swift USR, or "
+                                 "the one with an Objective-C USR that USR names; for an extension's `@objc` "
+                                 "member the one its c:@CM@ USR names; for any other root the package type at its "
+                                 "own target, type path and type file; own-module takes the latter for every root")
+    signalling.add_argument("--demangle", default="swift",
+                            help="swift-demangle, for members of types with Objective-C USRs (default: the "
+                                 "`swift demangle` on PATH)")
     naming = modes.add_parser("coverage-names", help="the optional llvm-cov USR join (design 3.7): each s: USR "
                                                      "names an export function inside its record")
     naming.add_argument("package", help="the scanned package (its .swiftstats/coverage-build holds the export)")

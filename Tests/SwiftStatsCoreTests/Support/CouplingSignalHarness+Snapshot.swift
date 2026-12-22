@@ -38,8 +38,12 @@ extension CouplingSignalHarness {
 
     /// The USR of the struct `typePath` of `module`, shaped as Swift
     /// mangles one: the module, then each part of the path, each followed
-    /// by `V`; an Objective-C class's is a `c:` one.
+    /// by `V`; an Objective-C class's is a `c:` one, and one of
+    /// `PanelTypes` has the compiler's.
     static func typeUSR(_ module: String, _ typePath: String) -> String {
+        if let usr = PanelTypes.types[typePath] {
+            return usr
+        }
         guard classNames.contains(where: { $0.utf8.elementsEqual(typePath.utf8) }) == false else {
             return "c:@M@\(module)@objc(cs)\(typePath)"
         }
@@ -51,6 +55,9 @@ extension CouplingSignalHarness {
     /// for an extension member; its type; else its module), then its name
     /// and a function type; one of `objectiveC` has a `c:` USR.
     private static func usr(of record: FunctionRecord) -> String {
+        if let usr = PanelTypes.members[record.name] {
+            return usr
+        }
         let function = identifier(record.name) + "SiyF"
         if objectiveC.contains(record.name) {
             return "c:objc(cs)Shared(im)\(record.name)"
