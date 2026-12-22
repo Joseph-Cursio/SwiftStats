@@ -349,8 +349,9 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       when the record has one, else the type part of the key's last
       segment; local types start the path; generic arguments are dropped,
       as in `extension Holder<Badge>`; a sugared component of the key
-      reads as the type it names, `[T]` Array, `[K: V]` Dictionary, `T?`
-      and `T!` Optional, as in SIP's `extension [OracleDiscoverBead]`; a
+      reads as the type it names, `[T]` Array, `[K: V]` Dictionary,
+      `[3 of T]` InlineArray, `T?` and `T!` Optional, as in SIP's
+      `extension [OracleDiscoverBead]`; a
       leading module name, as in `extension Core.Badge`, may be there or
       not in an extension, and isn't compared with the USR's module),
       base name, argument labels (operands counted only, for operators)
@@ -4048,6 +4049,8 @@ PARAMETER_LIST = re.compile(r"\((?:.*:)?\)")
 OPERATOR_FUNCTION = re.compile(rf"\bfunc\s+({KEY_OPERATOR})(?=[(<])")
 # A type path up to its where clause; a name in backticks can hold the word.
 BEFORE_WHERE = re.compile(r"(?:`[^`]*`|(?!\s+where\s).)*", re.S)
+# The count an inline array's shorthand starts with: `3` in `[3 of Int]`.
+INLINE_COUNT = re.compile(r"\s*-?[0-9]")
 DECLARATION_MODIFIERS = MODIFIER_WORDS | {"class", "mutating", "nonmutating", "__consuming"}
 
 
@@ -4146,11 +4149,15 @@ def parameter_labels(group):
 
 def desugared(component):
     """The nominal type a sugared type path component spells: `[T]` is
-    `Array`, `[K: V]` `Dictionary`, `T?` and `T!` `Optional` (a key keeps
-    the source's spelling, design 3.6; the demangled tree names the type).
-    Any other component is returned as given."""
+    `Array`, `[K: V]` `Dictionary`, `[3 of T]` `InlineArray`, `T?` and `T!`
+    `Optional` (a key keeps the source's spelling, design 3.6; the demangled
+    tree names the type). Any other component is returned as given."""
     component = component.strip()
     if component.startswith("[") and balanced(component, 0) == len(component):
+        # An extension's count is a number, which no type starts with. ` of `
+        # tells less: a key has `[2 of[Int]]`, and a type can be named `of`.
+        if INLINE_COUNT.match(component, 1):
+            return "InlineArray"
         return "Dictionary" if len(split_top(component[1:-1], ":")) > 1 else "Array"
     if len(component) > 1 and component[-1] in "?!":
         return "Optional"
