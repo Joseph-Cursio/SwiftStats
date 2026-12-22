@@ -345,9 +345,12 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
   u6  `swift demangle --tree-only` of `$s` + each `s:` USR (primary and
       secondary) agrees with its record's key: type path (T0's `typePath`
       when the record has one, else the type part of the key's last
-      segment; local types start the path; a sugared component of the key
+      segment; local types start the path; generic arguments are dropped,
+      as in `extension Holder<Badge>`; a sugared component of the key
       reads as the type it names, `[T]` Array, `[K: V]` Dictionary, `T?`
-      and `T!` Optional, as in SIP's `extension [OracleDiscoverBead]`),
+      and `T!` Optional, as in SIP's `extension [OracleDiscoverBead]`; a
+      leading module name, as in `extension Core.Badge`, may be there or
+      not, and isn't compared with the USR's module),
       base name, argument labels (operands counted only, for operators)
       and accessor kind (the secondary one a subscript getter). `c:` USRs
       are skipped and counted.
@@ -3717,7 +3720,14 @@ DEMANGLED_ACCESSORS = {
     "modify2": {"_modify", "modify"}, "unsafeAddressor": {"unsafeAddress"},
     "unsafeMutableAddressor": {"unsafeMutableAddress"}, "init": {"init"},
 }
-OPERATOR_CHARACTERS = set("/=-+!*%<>&|^~?.")
+# A name in a key: escaped, or Swift's identifier characters, any beyond ASCII taken as one.
+KEY_NAME = r"`[^`]+`|(?:[A-Za-z_]|[^\x00-\x7f])(?:[A-Za-z0-9_]|[^\x00-\x7f])*"
+KEY_OPERATOR = r"(?:[/=\-+!*%<>&|^~?.]|[^\x00-\x7f])+"
+# What an operator starts with, and a name can't (Swift's grammar, operator-head).
+OPERATOR_HEAD = re.compile(
+    r"[/=\-+!*%<>&|^~?.\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7"
+    r"\u2016\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775"
+    r"\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030]")
 DECLARATION_MODIFIERS = MODIFIER_WORDS | {"class", "mutating", "nonmutating", "__consuming"}
 
 
@@ -3742,7 +3752,9 @@ OPENERS = {"(": ")", "[": "]", "<": ">", "{": "}"}
 
 def generic_opener(text, index):
     """Whether the `<` at `index` opens a generic clause (it follows a name)."""
-    return index > 0 and (text[index - 1].isalnum() or text[index - 1] in "_`>]?")
+    before = text[index - 1] if index > 0 else ""
+    return bool(before) and (before.isalnum() or before in "_`>]?"
+                             or before > "\x7f" and not OPERATOR_HEAD.match(before))
 
 
 def balanced(text, start):
@@ -3794,7 +3806,7 @@ def parameter_labels(group):
     labels = []
     for parameter in split_top(inner, ","):
         parameter = parameter.strip()
-        match = re.match(r"(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*)(\s+[A-Za-z_`][A-Za-z0-9_`]*)?\s*:(?!:)", parameter)
+        match = re.match(rf"({KEY_NAME})(?:\s+(?:{KEY_NAME}))?\s*:(?!:)", parameter)
         labels.append(match.group(1).strip("`") if match else "_")
     return labels
 
@@ -3813,6 +3825,13 @@ def desugared(component):
     if len(component) > 1 and component[-1] in "?!":
         return "Optional"
     return component
+
+
+def type_name(component):
+    """The name of the type a type path component spells: a sugared type's
+    (`desugared`), else the component without its generic arguments
+    (`extension Holder<Badge>` is Holder's) and backticks."""
+    return re.match(r"`[^`]*`|[^<]*", desugared(component)).group().strip().strip("`")
 
 
 def key_facts(record, by_key):
@@ -3839,20 +3858,16 @@ def key_facts(record, by_key):
     if record.get("typePath"):
         # T0's own type path (the key's type part without an extension's
         # where clause, which can't be split from a nested type's name).
-        path = [desugared(component).strip("`") for component in split_top(record["typePath"], ".")]
+        path = [type_name(component) for component in split_top(record["typePath"], ".")]
         parts = parts[-1:]
     for part in parts[:-1]:
         part = re.split(r"\s+where\s+", part.strip())[0]
-        for component in split_top(part, "."):
-            component = desugared(component)
-            if "<" in component:
-                component = component[:component.index("<")]
-            path.append(component.strip("`"))
+        path.extend(type_name(component) for component in split_top(part, "."))
     words = declaration.split()
     while words and (words[0] in DECLARATION_MODIFIERS or words[0].startswith("@")):
         words.pop(0)
     declaration = " ".join(words)
-    match = re.match(r"func\s+(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*|[/=\-+!*%<>&|^~?.]+)", declaration)
+    match = re.match(rf"func\s+({KEY_NAME}|{KEY_OPERATOR})(?=[(<])", declaration)
     if match:
         base = match.group(1).strip("`")
         tail = declaration[match.end():]
@@ -3871,7 +3886,7 @@ def key_facts(record, by_key):
         return path, match.group(1), parameter_labels(tail[:balanced(tail, 0)]), accessor
     if declaration.startswith("deinit"):
         return path, "deinit", [], accessor
-    match = re.match(r"(?:var|let)\s+(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*)", declaration)
+    match = re.match(rf"(?:var|let)\s+({KEY_NAME})", declaration)
     if match:
         return path, match.group(1).strip("`"), [], accessor
     return f"a declaration this check doesn't read: {declaration!r}"
@@ -3890,7 +3905,8 @@ CONSTRUCTOR_NODES = {"Constructor", "Allocator"}
 DESTRUCTOR_NODES = {"Destructor", "Deallocator", "IsolatedDeallocator"}
 CALLABLE_NODES = ({"Function", "Subscript", "Variable", "ExplicitClosure", "ImplicitClosure", "Static"}
                   | CONSTRUCTOR_NODES | DESTRUCTOR_NODES | set(ACCESSOR_NODES))
-NAME_NODES = {"Identifier", "LocalDeclName", "PrivateDeclName", "PrefixOperator", "InfixOperator", "PostfixOperator"}
+NAME_TEXT_NODES = {"Identifier", "PrefixOperator", "InfixOperator", "PostfixOperator"}
+NAME_NODES = NAME_TEXT_NODES | {"LocalDeclName", "PrivateDeclName"}
 TREE_LINE = re.compile(r'kind=(\w+)(?:, text="(.*)")?(?:, index=(-?\d+))?$')
 
 
@@ -3927,10 +3943,11 @@ def child(node, *kinds):
 def name_of(node):
     if node is None:
         return None
-    if node["kind"] in ("Identifier", "PrefixOperator", "InfixOperator", "PostfixOperator"):
+    if node["kind"] in NAME_TEXT_NODES:
         return node["text"]
-    identifiers = [c["text"] for c in node["children"] if c["kind"] == "Identifier"]
-    return identifiers[-1] if identifiers else None
+    # A private name's node holds its discriminator, then the name.
+    names = [c["text"] for c in node["children"] if c["kind"] in NAME_TEXT_NODES]
+    return names[-1] if names else None
 
 
 def tree_type_path(node):
@@ -4728,7 +4745,32 @@ def name_token_problem(join, key, definition, how):
     return f"{definition['file']}:{line}:{column} reads {text[:24].decode('utf-8', 'replace')!r}, wanted one of {list(wanted)}"
 
 
-def demangle_problem(record, facts_key, facts_demangled, secondary=False):
+class ModuleNames:
+    """The modules an extension's type can be written in (`extension
+    Core.Badge`): those the store's units name, and the ones the compiler
+    imports itself, which no unit names. A USR's own module can't stand for
+    the written one: `Kit.Badge` is Core's when Kit re-exports Core,
+    `Foundation.NSString` is `__C`'s."""
+
+    IMPLICIT = {"_Concurrency", "_StringProcessing"}
+
+    def __init__(self, units, types):
+        self.modules = set(self.IMPLICIT)
+        for unit in units:
+            self.modules.add(unit["module"])
+            self.modules.update(dependency["module"] for dependency in unit["moduleDependencies"])
+        self.types = {(item["module"], item["name"].strip("`")) for item in types
+                      if item["kind"] != "extension" and not item.get("isLocal")}
+
+    def qualifies(self, name, record):
+        """Whether `name`, leading a type path in `record`'s key, is a module
+        there. Swift takes a type of that name first: one of the record's
+        module, or one the module of that name declares itself."""
+        return (name in self.modules and (record.get("module"), name) not in self.types
+                and not any(name == declared and name == c99_name(module) for module, declared in self.types))
+
+
+def demangle_problem(record, facts_key, facts_demangled, module_names, secondary=False):
     if isinstance(facts_key, str):
         return f"key not read: {facts_key}"
     if isinstance(facts_demangled, str):
@@ -4736,11 +4778,12 @@ def demangle_problem(record, facts_key, facts_demangled, secondary=False):
     key_path, key_base, key_labels, key_accessor = facts_key
     path, base, labels, accessor = facts_demangled
     problems = []
-    if [p.strip("`") for p in path] != [p.strip("`") for p in key_path]:
+    path = [p.strip("`") for p in path]
+    if path != key_path and not (path and path == key_path[1:] and module_names.qualifies(key_path[0], record)):
         problems.append(f"type path {path} vs key {key_path}")
     if base.strip("`") != key_base.strip("`"):
         problems.append(f"base name {base!r} vs key {key_base!r}")
-    operator = key_base[:1] in OPERATOR_CHARACTERS
+    operator = OPERATOR_HEAD.match(key_base)
     if operator:
         if len(labels) != len(key_labels):
             problems.append(f"{len(labels)} operands vs key {len(key_labels)}")
@@ -6815,6 +6858,7 @@ def usr_mode(arguments):
     trees = parse_trees(demangle_all(checked, demangler, "--tree-only"))
     compact = demangle_all(checked, demangler, "--compact").split("\n")
     demangled = {usr: compact[index] if index < len(compact) else "" for index, usr in enumerate(checked)}
+    module_names = ModuleNames(reader.units, package.scan.get("types", []))
     problems_u6 = []
     objc_skipped = 0
     for record in sorted(package.records, key=lambda r: r["key"]):
@@ -6826,7 +6870,8 @@ def usr_mode(arguments):
                 objc_skipped += 1
                 continue
             facts = key_facts(record, package.by_key)
-            problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])), secondary)
+            problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
+                                       module_names, secondary)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
     report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked))
