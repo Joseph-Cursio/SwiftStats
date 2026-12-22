@@ -1712,6 +1712,18 @@ def bound_names(bindings):
     return names
 
 
+def module_agreement(module, target):
+    """Why `module` isn't the module SwiftPM builds `target` as; None when it
+    is. SwiftPM puts `_` for a leading digit and for each scalar that can't be
+    in a C99 identifier (`my-lib` is `my_lib`). Which non-ASCII ones can is a
+    long table, so each of those may be itself or `_` here."""
+    pattern = re.sub(
+        "[^A-Za-z0-9_]", lambda match: "_" if match.group(0).isascii() else f"[_{match.group(0)}]",
+        re.sub("^[0-9]", "_", target),
+    )
+    return None if re.fullmatch(pattern, module) else f"module {module} is not {target}"
+
+
 def value_agreement(package, parsed, record, key):
     """Why the context `parsed` isn't that of code in the initial value or
     the attributes of the stored property or global `key` names (no record).
@@ -1726,9 +1738,7 @@ def value_agreement(package, parsed, record, key):
     if parsed["kind"] == "topLevel" and parsed["inClosure"] and len(chain) == 1 and not type_path:
         if not package.has_top_level_code(record):
             return f"top-level code is not the initializer of {', '.join(names) or '_'}"
-        if parsed["module"] not in (module, c99_name(module)):
-            return f"module {parsed['module']} is not {module}"
-        return None
+        return module_agreement(parsed["module"], module)
     allowed = []
     if parsed["kind"] in ("member", "localMember"):
         if parsed["initial"]:
@@ -1744,8 +1754,8 @@ def value_agreement(package, parsed, record, key):
         return outer_agreement(package, parsed["outer"], record, parent_key(record, key))
     if parsed["kind"] != "member":
         return f"local type {parsed['typePath']} is not {type_path or '(none)'}"
-    if parsed["module"] not in (module, c99_name(module)):
-        return f"module {parsed['module']} is not {module}"
+    if why := module_agreement(parsed["module"], module):
+        return why
     # An extension's path can be another spelling of its type's, such as
     # `[Badge]` or a type alias, so only a declared type's path is compared.
     # After a `where` clause can come the path of a type nested in it.
@@ -1819,9 +1829,7 @@ def agreement(package, parsed, record):
     if kind == "topLevel":
         if record["kind"] != "topLevel":
             return "top-level entry on a record that is not top-level code"
-        if parsed["module"] not in (None, module, c99_name(module)):
-            return f"module {parsed['module']} is not {module}"
-        return None
+        return module_agreement(parsed["module"], module) if parsed["module"] is not None else None
     if kind == "unknown":
         return f"unknown context: {parsed['text'][:120]}"
     if parsed["accessor"] and record["key"] in package.containers and parsed["base"] == "subscript":
@@ -1837,8 +1845,8 @@ def agreement(package, parsed, record):
         return f"initializer context: {parsed['base']}"
     if len(chain) > 1:
         return "a member entry on a nested record"
-    if parsed["module"] != module:
-        return f"module {parsed['module']} is not {module}"
+    if why := module_agreement(parsed["module"], module):
+        return why
     type_path = plain_names(record.get("typePath") or "")
     if parsed["typePath"] != type_path:
         return f"type {parsed['typePath'] or '(none)'} is not {type_path or '(none)'}"
