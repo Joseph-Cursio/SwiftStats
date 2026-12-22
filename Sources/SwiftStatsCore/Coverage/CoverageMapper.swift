@@ -7,12 +7,13 @@
 //  code regions go where `PositionPlacement` puts it, its skipped ones
 //  into the file's skipped ranges. An entry spanning several files or
 //  holding an expansion region is unmapped. A testable executable's
-//  top-level entry (`<module>_main`) goes to its file's top-level-code
-//  record without the anchor rule: its regions starting on statement lines
-//  to the record (none: the record has no entry), the rest (eager
-//  globals) to the file; statement lines none of its regions spans are in
-//  a top-level `#if` with no active clause, for which the compiler emits
-//  nothing, and become skipped ranges of the file. Every production
+//  top-level entry (`<module>_main`, or `async_Main` when its code uses
+//  `await`) goes to its file's top-level-code record without the anchor
+//  rule: its regions starting on statement lines to the record (none: the
+//  record has no entry), the rest (eager globals) to the file; statement
+//  lines none of its regions spans are in a top-level `#if` with no active
+//  clause, for which the compiler emits nothing, and become skipped ranges
+//  of the file. Every production
 //  record then gets its figures (`CoverageRecordLines`) and the test
 //  targets that ran it, or a reason for having none, and a public function
 //  its link rule and linked tests (`CoverageTestLinks`); attachments get
@@ -54,7 +55,7 @@ struct CoverageMapper {
     /// The rule the `map:` option records: what changes it changes the
     /// figures.
     static let rule = "kept = scanned production files; entries by regions[0] start (line, column) to the "
-        + "innermost record, top-level entry by statement lines; closures folded; regions deduplicated by "
+        + "innermost record, top-level entry (async too) by statement lines; closures folded; regions deduplicated by "
         + "range, max count; record lines by llvm-cov's per-function line rule over the record's regions, "
         + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule"
     /// A record's reason when no test bundle has code for it.
@@ -107,8 +108,10 @@ struct CoverageMapper {
     }
 
     /// Whether `function` is the top-level entry of `module`'s executable.
+    /// Top-level code that uses `await` is in `async_Main`, whatever its
+    /// module; `<module>_main` only starts it and isn't instrumented.
     private static func isTopLevelEntry(_ function: CoverageExportFunction, module: String) -> Bool {
-        function.name == "\(CoverageBundles.moduleName(of: module))_main" || function.name == "main"
+        ["\(CoverageBundles.moduleName(of: module))_main", "main", "async_Main"].contains(function.name)
     }
 
     /// How many of the files of `classes` were dropped, by why.
