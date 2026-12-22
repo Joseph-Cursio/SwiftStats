@@ -29,43 +29,6 @@ extension CouplingSignalHarness {
         IndexFamilyTypeReference(family: family, module: module, typePath: typePath, typeFile: nil)
     }
 
-    /// Index results holding the production types `identities`, each with a
-    /// USR of its own: an Objective-C one for those in `objectiveC`, a
-    /// Swift one for the others.
-    static func index(
-        of identities: [TypeIdentity],
-        objectiveC: [(type: TypeIdentity, name: String)]
-    ) throws -> IndexReport {
-        let shell = try IndexStoreSamples.index(records: [])
-        return IndexReport(
-            store: shell.store,
-            libraryModules: shell.libraryModules,
-            records: [],
-            definitions: shell.definitions,
-            disagreements: [],
-            withoutRecord: [],
-            collisions: [],
-            moduleEdges: [],
-            types: identities.enumerated().map { place, identity in
-                let name = objectiveC.first { $0.type.isSameType(as: identity) }?.name
-                return IndexTypeRow(
-                    module: identity.module,
-                    typePath: identity.typePath,
-                    typeFile: identity.writtenFile,
-                    usr: name.map { "c:@M@\(identity.module)@objc(cs)\($0)" } ?? "s:\(place)",
-                    referrersSameModule: 0,
-                    referrersOtherModules: 0,
-                    referrersTests: 0,
-                    cycle: nil
-                )
-            },
-            familyReferences: [],
-            familyTypeReferences: [],
-            files: shell.files,
-            edgeLists: shell.edgeLists
-        )
-    }
-
     /// `name` as a mangled identifier: its length, then itself, a scalar
     /// that isn't ASCII as its number, since a Swift USR is ASCII.
     private static func identifier(_ name: String) -> String {
@@ -75,9 +38,9 @@ extension CouplingSignalHarness {
 
     /// The USR of the struct `typePath` of `module`, shaped as Swift
     /// mangles one: the module, then each part of the path, each followed
-    /// by `V`; the Objective-C class's is a `c:` one.
+    /// by `V`; an Objective-C class's is a `c:` one.
     static func typeUSR(_ module: String, _ typePath: String) -> String {
-        guard typePath.utf8.elementsEqual(classNames[0].utf8) == false else {
+        guard classNames.contains(where: { $0.utf8.elementsEqual(typePath.utf8) }) == false else {
             return "c:@M@\(module)@objc(cs)\(typePath)"
         }
         return "s:" + identifier(module) + typePath.split(separator: ".").map { identifier(String($0)) + "V" }.joined()

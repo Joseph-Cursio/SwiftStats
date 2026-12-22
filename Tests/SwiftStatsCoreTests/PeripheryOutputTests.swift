@@ -52,7 +52,7 @@ struct PeripheryOutputTests {
     private static func context(
         _ fixture: BuildFixture,
         changed: Set<String> = [],
-        localUSRs: Set<String> = []
+        localUSRs: Set<SpelledName> = []
     ) throws -> PeripheryOutput.Context {
         let package = try IndexWalkHarness.recordedPackage()
         return PeripheryOutput.Context(

@@ -83,7 +83,7 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
             return source
         }
         var dropped: Set<String> = []
-        var droppedSymbols: Set<String> = []
+        var droppedSymbols: Set<SpelledName> = []
         var toggled: Set<String> = []
         for edit in edits {
             let chosen = places[edit.pick % places.count]
@@ -96,8 +96,9 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
                 toggled.formSymmetricDifference([key])
 
             case .dropSymbol:
-                let usr = source.records[chosen.name]?.occurrences[chosen.place].usr ?? ""
-                droppedSymbols.insert(usr)
+                if let usr = source.records[chosen.name]?.occurrences[chosen.place].usr {
+                    droppedSymbols.insert(usr)
+                }
             }
         }
         let records = names.compactMap { name -> IndexRecordFact? in

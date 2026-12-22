@@ -46,7 +46,9 @@ struct TypeEdgeMaskPBT {
         edges: [String: Set<String>],
         ownership: TypeOwnership
     ) -> [String: Int] {
-        let key = { (usr: String) in (ownership.types[usr]?.identity ?? TypeIdentity.unknown).parts + [usr] }
+        let key = { (usr: String) in
+            (ownership.types[SpelledName(usr)]?.identity ?? TypeIdentity.unknown).parts + [usr]
+        }
         let precedes = { (lhs: String, rhs: String) in
             key(lhs).lexicographicallyPrecedes(key(rhs)) { first, second in
                 first.unicodeScalars.lexicographicallyPrecedes(second.unicodeScalars)

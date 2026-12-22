@@ -28,8 +28,8 @@ extension USRJoin {
 
     /// The USRs that `occurrences` (one file's) define as children of a
     /// protocol: its requirements, properties and subscripts among them.
-    static func protocolMembers(in occurrences: [IndexOccurrenceFact]) -> Set<String> {
-        var members: Set<String> = []
+    static func protocolMembers(in occurrences: [IndexOccurrenceFact]) -> Set<SpelledName> {
+        var members: Set<SpelledName> = []
         for occurrence in occurrences where occurrence.roles & IndexSymbolKind.Role.definition != 0 {
             let isMember = occurrence.relations.contains { relation in
                 relation.roles & IndexSymbolKind.RelationRole.childOf != 0 && relation.kind == IndexSymbolKind.protocol
@@ -47,7 +47,7 @@ extension USRJoin {
     /// subscript among `protocolMembers` (a property or subscript
     /// requirement's getter or setter, whose relations name the property,
     /// not the protocol).
-    static func isRequirement(_ occurrence: IndexOccurrenceFact, protocolMembers: Set<String>) -> Bool {
+    static func isRequirement(_ occurrence: IndexOccurrenceFact, protocolMembers: Set<SpelledName>) -> Bool {
         let owner = IndexSymbolKind.RelationRole.childOf | IndexSymbolKind.RelationRole.accessorOf
         return occurrence.relations.contains { relation in
             if relation.roles & IndexSymbolKind.RelationRole.childOf != 0, relation.kind == IndexSymbolKind.protocol {

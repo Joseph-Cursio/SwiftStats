@@ -107,7 +107,7 @@ struct CrossCheck {
     /// Each syntax type, by identity.
     let syntaxTypes: [SyntaxTypeIdentity: CrossCheckFacts.SyntaxType]
     /// The USRs holding each key.
-    let indexHolders: [CrossCheckKey: Set<String>]
+    let indexHolders: [CrossCheckKey: Set<SpelledName>]
     /// Each key as the block writes it (design erratum E14).
     let spellings: [CrossCheckKey: CrossCheckKey]
     /// The nominal keys with no `typeIndex` row whose holders' primary
@@ -143,9 +143,9 @@ struct CrossCheck {
         let grouped = Dictionary(grouping: facts.syntaxTypes, by: \.key)
         syntaxHolders = grouped
         syntaxTypes = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
-        var holders: [CrossCheckKey: Set<String>] = [:]
+        var holders: [CrossCheckKey: Set<SpelledName>] = [:]
         for row in facts.indexTypes {
-            holders[CrossCheckKey(row), default: []].insert(row.usr)
+            holders[CrossCheckKey(row), default: []].insert(SpelledName(row.usr))
         }
         indexHolders = holders
         spellings = Self.spellings(facts)

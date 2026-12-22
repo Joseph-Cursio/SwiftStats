@@ -119,7 +119,7 @@ enum DeadButTested {
     /// primary and secondary USRs of `index`'s records (none without the
     /// index).
     static func declarations(_ dead: DeadCodeReport, index: IndexReport?) -> DeadDeclarations {
-        let usrs = (index?.records ?? []).flatMap { [$0.usr, $0.usrAccessor].compactMap(\.self) }
+        let usrs = (index?.records ?? []).flatMap { [$0.usr, $0.usrAccessor].compactMap(\.self).map(SpelledName.init) }
         return DeadDeclarations(dead, usrs: Set(usrs))
     }
 

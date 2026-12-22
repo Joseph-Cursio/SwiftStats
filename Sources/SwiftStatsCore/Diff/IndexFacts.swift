@@ -58,7 +58,7 @@ struct IndexFacts {
     func changes(_ pairs: [(FunctionRow, FunctionRow)]) -> [USRChange] {
         pairs.compactMap { older, newer -> USRChange? in
             guard older.key == newer.key, let before = old[older.key], let after = new[newer.key],
-                  before != after else {
+                  SpelledName(before) != SpelledName(after) else {
                 return nil
             }
             return USRChange(key: newer.key, before: before, after: after)

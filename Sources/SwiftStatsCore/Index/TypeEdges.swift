@@ -151,13 +151,13 @@ struct TypeEdges {
         rows = Self.ordered(graph.typeEdgeEvidence.map { pair, evidence in
             let from: Referrer = switch pair.referrer {
             case .owner(let usr):
-                .owner(usr: usr, identity: ownership.types[usr]?.identity ?? TypeIdentity.unknown)
+                .owner(usr: usr.text, identity: ownership.types[usr]?.identity ?? TypeIdentity.unknown)
 
             case .container(let identity):
                 .container(identity.description)
             }
             return Row(
-                toUsr: pair.referenced,
+                toUsr: pair.referenced.text,
                 toType: ownership.types[pair.referenced]?.identity ?? TypeIdentity.unknown,
                 from: from,
                 mask: evidence.mask,

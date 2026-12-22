@@ -65,7 +65,7 @@ enum DiffIndexFixture {
         let package = try TemporaryPackage(try files(side), targets: targets(try files(side)))
         defer { package.remove() }
         let scanned = try SnapshotHarness.scan(package, commit: side)
-        return try join(side, records: scanned.report, root: package.root).primary
+        return try join(side, records: scanned.report, root: package.root).primary.mapValues(\.text)
     }
 
     /// The tree `side` scanned at `commit`, holding index results whose
@@ -126,8 +126,8 @@ enum DiffIndexFixture {
             let usr = join.primary[record.key]
             return IndexRecordUSR(
                 key: record.key,
-                usr: usr,
-                usrAccessor: join.secondary[record.key],
+                usr: usr?.text,
+                usrAccessor: join.secondary[record.key]?.text,
                 reason: usr == nil ? .unexplained : nil,
                 coupling: usr.map { _ in
                     IndexRecordCoupling(

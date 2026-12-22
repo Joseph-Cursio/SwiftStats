@@ -60,7 +60,7 @@ struct ReferenceGraph {
     /// that has one, else the container.
     enum TypeReferrer: Hashable {
         /// A container's owning type, by USR.
-        case owner(String)
+        case owner(SpelledName)
         /// A container with no owning type.
         case container(ReferenceContainer.Identity)
     }
@@ -91,9 +91,9 @@ struct ReferenceGraph {
     /// The production families' references to package types.
     let familyTypeReferences: Set<IndexFamilyTypeReference>
     /// Each production type's referrers, by USR.
-    let typeReferrers: [String: Referrers<TypeReferrer>]
+    let typeReferrers: [SpelledName: Referrers<TypeReferrer>]
     /// The edges between production types, by the referring type's USR.
-    let typeEdges: [String: Set<String>]
+    let typeEdges: [SpelledName: Set<SpelledName>]
     /// The evidence of each non-test referrer of a production type.
     let typeEdgeEvidence: [TypeEdgeEvidence.Pair: TypeEdgeEvidence]
     /// How many explicit type mentions had no token at their position.

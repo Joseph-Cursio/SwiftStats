@@ -76,7 +76,7 @@ struct USRJoinRuleTests {
     static func relation(_ roles: UInt64, to usr: String) -> IndexOccurrenceFact.Relation {
         IndexOccurrenceFact.Relation(
             roles: roles,
-            usr: usr,
+            usr: SpelledName(usr),
             name: usr,
             kind: IndexSymbolKind.instanceProperty,
             subkind: IndexSymbolKind.Subkind.swiftSubscript,
@@ -97,7 +97,7 @@ struct USRJoinRuleTests {
             line: place.line,
             column: place.column,
             roles: IndexSymbolKind.Role.definition,
-            usr: usr,
+            usr: SpelledName(usr),
             name: usr,
             kind: kind,
             subkind: subkind,

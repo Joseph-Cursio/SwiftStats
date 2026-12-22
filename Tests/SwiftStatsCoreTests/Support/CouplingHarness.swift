@@ -93,14 +93,14 @@ struct CouplingHarness {
     /// The reference to `usr` in `file` at `line` and `column`.
     func reference(to usr: String, in file: String, at line: Int, _ column: Int) throws -> OccurrenceFacts.Located {
         try #require(input.facts.references.first { located in
-            located.file == file && located.occurrence.usr == usr
+            located.file == file && located.occurrence.usr.text == usr
                 && located.occurrence.line == line && located.occurrence.column == column
         }, "no reference to \(usr) at \(file):\(line):\(column)")
     }
 
     /// The primary USR of the record keyed `key`.
     func usr(of key: String) throws -> String {
-        try #require(input.join.primary[key], "no USR for \(key)")
+        try #require(input.join.primary[key]?.text, "no USR for \(key)")
     }
 
     /// Removes the copy.

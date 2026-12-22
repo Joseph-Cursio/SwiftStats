@@ -112,7 +112,7 @@ enum FamilyMatcher {
     private static func matchByUSR(_ old: [FunctionFamily], _ new: [FunctionFamily], usrs: IndexFacts) -> [Match] {
         let oldByUSR = byRootUSR(old, usrs: usrs.old)
         let newByUSR = byRootUSR(new, usrs: usrs.new)
-        return oldByUSR.keys.sorted(by: NFC.precedes).compactMap { usr in
+        return oldByUSR.keys.sorted(by: SpelledName.precedes).compactMap { usr in
             guard let families = oldByUSR[usr], families.count == 1,
                   let others = newByUSR[usr], others.count == 1,
                   families[0].kind == others[0].kind else {
@@ -124,11 +124,14 @@ enum FamilyMatcher {
 
     /// `families` with a root that has a primary USR in `usrs` (by record
     /// key), grouped by it.
-    private static func byRootUSR(_ families: [FunctionFamily], usrs: [String: String]) -> [String: [FunctionFamily]] {
-        var groups: [String: [FunctionFamily]] = [:]
+    private static func byRootUSR(
+        _ families: [FunctionFamily],
+        usrs: [String: String]
+    ) -> [SpelledName: [FunctionFamily]] {
+        var groups: [SpelledName: [FunctionFamily]] = [:]
         for family in families {
             if let root = family.root, let usr = usrs[root.key] {
-                groups[usr, default: []].append(family)
+                groups[SpelledName(usr), default: []].append(family)
             }
         }
         return groups

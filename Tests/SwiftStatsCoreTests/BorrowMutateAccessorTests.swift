@@ -31,7 +31,7 @@ struct BorrowMutateAccessorTests {
 
         """
     /// The property's USR.
-    private static let property = "s:value"
+    private static let property: SpelledName = "s:value"
     /// The key of its `borrow` accessor.
     private static let borrowKey = "Lib::Bin::var value: Int { borrow }"
     /// The key of its `mutate` accessor.
@@ -44,7 +44,7 @@ struct BorrowMutateAccessorTests {
     /// What the index holds of `source`, as Swift 6.4.4 writes it: the
     /// accessors related to their property by `childOf` alone.
     private static var occurrences: [IndexOccurrenceFact] {
-        let child = [USRJoinRuleTests.relation(IndexSymbolKind.RelationRole.childOf, to: property)]
+        let child = [USRJoinRuleTests.relation(IndexSymbolKind.RelationRole.childOf, to: property.text)]
         return [
             USRJoinRuleTests.definition(
                 "s:borrow",
@@ -220,7 +220,7 @@ struct BorrowMutateAccessorTests {
                 at: (line: 1, column: 1),
                 kind: IndexSymbolKind.instanceMethod,
                 subkind: IndexSymbolKind.Subkind.swiftAccessorRead,
-                relations: [USRJoinRuleTests.relation(roles, to: Self.property)]
+                relations: [USRJoinRuleTests.relation(roles, to: Self.property.text)]
             ))
         }
 

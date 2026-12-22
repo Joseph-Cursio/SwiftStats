@@ -57,7 +57,7 @@ struct USRJoin {
             USRListing(
                 kind: kind,
                 subreason: subreason,
-                usr: occurrence.usr,
+                usr: occurrence.usr.text,
                 key: key,
                 symbolKind: occurrence.kind,
                 name: occurrence.name,
@@ -73,15 +73,15 @@ struct USRJoin {
     private struct Assignments {
         /// Each record's distinct primary USRs, with their first
         /// definition.
-        var primaries: [String: [String: Definition]] = [:]
+        var primaries: [String: [SpelledName: Definition]] = [:]
         /// Getters whose innermost record is a subscript, with its key.
         var getters: [(definition: Definition, key: String)] = []
         /// Definitions no compatible record takes.
         var withoutRecord: [USRListing] = []
         /// The distinct definitions assigned: file, position and USR.
-        var joined: Set<[String]> = []
+        var joined: Set<[SpelledName]> = []
         /// The distinct implicit function-like definitions skipped.
-        var implicit: Set<[String]> = []
+        var implicit: Set<[SpelledName]> = []
         /// Every definition of any kind read, each once, by file.
         var positions: [String: [SourcePosition]] = [:]
     }
@@ -89,7 +89,7 @@ struct USRJoin {
     /// The primary USRs once disagreements are settled.
     private struct Settled {
         /// Each record's primary USR, by key.
-        var primary: [String: String] = [:]
+        var primary: [String: SpelledName] = [:]
         /// The definition behind each, by key.
         var definitions: [String: Definition] = [:]
         /// The records in a disagreement, by key.
@@ -105,11 +105,11 @@ struct USRJoin {
 
     /// Each record's primary USR, by key, records in a disagreement left
     /// out.
-    let primary: [String: String]
+    let primary: [String: SpelledName]
     /// The definition behind each primary USR, by key.
     let primaryDefinitions: [String: Definition]
     /// Each shorthand subscript's secondary accessor USR, by key.
-    let secondary: [String: String]
+    let secondary: [String: SpelledName]
     /// The records in a disagreement, by key.
     let inDisagreement: Set<String>
     /// The disagreements, by kind, then key, then USR, keys and USRs in
@@ -186,11 +186,12 @@ struct USRJoin {
         var assignments = Assignments()
         for (file, occurrences) in filed.sorted(by: { $0.key < $1.key }) {
             let members = protocolMembers(in: occurrences)
-            var seen: Set<[String]> = []
+            var seen: Set<[SpelledName]> = []
             for occurrence in occurrences where occurrence.roles & IndexSymbolKind.Role.definition != 0 {
                 let identity = [
-                    "\(occurrence.line)", "\(occurrence.column)", occurrence.usr, "\(occurrence.kind)",
-                    "\(occurrence.subkind)", "\(occurrence.roles)"
+                    occurrence.usr, SpelledName("\(occurrence.line)"), SpelledName("\(occurrence.column)"),
+                    SpelledName("\(occurrence.kind)"), SpelledName("\(occurrence.subkind)"),
+                    SpelledName("\(occurrence.roles)")
                 ]
                 guard seen.insert(identity).inserted else {
                     continue
@@ -217,17 +218,17 @@ struct USRJoin {
     /// getter is set aside as an incompatible kind.
     private static func secondaries(
         _ assignments: inout Assignments,
-        primary: [String: String],
+        primary: [String: SpelledName],
         hasAccessors: Set<String>
-    ) -> [String: String] {
-        var secondaries: [String: String] = [:]
+    ) -> [String: SpelledName] {
+        var secondaries: [String: SpelledName] = [:]
         for (definition, key) in assignments.getters.sorted(by: { precedes($0.definition, $1.definition) }) {
             let namesPrimary = definition.occurrence.relations.contains { relation in
                 relation.roles & IndexSymbolKind.RelationRole.accessorOf != 0 && relation.usr == primary[key]
             }
             if hasAccessors.contains(key) == false, namesPrimary, secondaries[key] == nil {
                 secondaries[key] = definition.occurrence.usr
-                assignments.joined.insert([definition.file] + place(of: definition))
+                assignments.joined.insert(place(of: definition))
             } else {
                 assignments.withoutRecord.append(definition.listing(.noRecord, key: key, subreason: .incompatibleKind))
             }
@@ -241,11 +242,11 @@ struct USRJoin {
     private static func assign(
         _ definition: Definition,
         among records: [FunctionRecord],
-        protocolMembers: Set<String>,
+        protocolMembers: Set<SpelledName>,
         to assignments: inout Assignments
     ) {
         let occurrence = definition.occurrence
-        let place = [definition.file] + Self.place(of: definition)
+        let place = Self.place(of: definition)
         guard occurrence.roles & IndexSymbolKind.Role.implicit == 0 else {
             assignments.implicit.insert(place)
             return
@@ -293,10 +294,11 @@ struct USRJoin {
     /// definitions behind them, the records in a disagreement and its
     /// listings: a record with several USRs (a row per USR), then a USR on
     /// several records (a row per record), each kind by key, then USR, in
-    /// NFC by their bytes. Keys and USRs are dictionary keys, `==` exactly
-    /// when their NFC bytes are the same, so no two tie.
-    private static func settled(_ primaries: [String: [String: Definition]]) -> Settled {
-        var holders: [String: Set<String>] = [:]
+    /// NFC by their bytes, two spellings of one USR in code point order.
+    /// Keys and USRs are dictionary keys, a key `==` another exactly when
+    /// their NFC bytes are the same, so no two tie.
+    private static func settled(_ primaries: [String: [SpelledName: Definition]]) -> Settled {
+        var holders: [SpelledName: Set<String>] = [:]
         for (key, usrs) in primaries {
             for usr in usrs.keys {
                 holders[usr, default: []].insert(key)
@@ -305,7 +307,7 @@ struct USRJoin {
         var settled = Settled()
         for (key, usrs) in primaries.sorted(by: { NFC.precedes($0.key, $1.key) }) where usrs.count > 1 {
             settled.inDisagreement.insert(key)
-            settled.listings += usrs.sorted { NFC.precedes($0.key, $1.key) }
+            settled.listings += usrs.sorted { SpelledName.precedes($0.key, $1.key) }
                 .map { $0.value.listing(.severalUSRs, key: key, subreason: nil) }
         }
         var shared: [USRListing] = []
@@ -318,7 +320,7 @@ struct USRJoin {
         settled.listings += shared.sorted { lhs, rhs in
             let left = lhs.key ?? ""
             let right = rhs.key ?? ""
-            return left == right ? NFC.precedes(lhs.usr ?? "", rhs.usr ?? "") : NFC.precedes(left, right)
+            return left == right ? usrOrder(lhs, rhs) : NFC.precedes(left, right)
         }
         for (key, usrs) in primaries where settled.inDisagreement.contains(key) == false {
             if let (usr, definition) = usrs.first {
@@ -339,7 +341,7 @@ struct USRJoin {
         if lhs.position != rhs.position {
             return lhs.position < rhs.position
         }
-        return CodePointOrder.precedes(lhs.occurrence.usr, rhs.occurrence.usr)
+        return CodePointOrder.precedes(lhs.occurrence.usr.text, rhs.occurrence.usr.text)
     }
 
     /// Whether the definition with no record `lhs` is listed before `rhs`:
@@ -353,12 +355,20 @@ struct USRJoin {
         if (lhs.line, lhs.column) != (rhs.line, rhs.column) {
             return (lhs.line, lhs.column) < (rhs.line, rhs.column)
         }
-        return NFC.precedes(lhs.usr ?? "", rhs.usr ?? "")
+        return usrOrder(lhs, rhs)
     }
 
-    /// `definition`'s line, column and USR, as strings, identifying it in
-    /// its file.
-    private static func place(of definition: Definition) -> [String] {
-        ["\(definition.position.line)", "\(definition.position.column)", definition.occurrence.usr]
+    /// Whether `lhs` is listed before `rhs` by USR, a missing one read as
+    /// "": in NFC by their bytes, two spellings of one in code point order.
+    private static func usrOrder(_ lhs: USRListing, _ rhs: USRListing) -> Bool {
+        SpelledName.precedes(SpelledName(lhs.usr ?? ""), SpelledName(rhs.usr ?? ""))
+    }
+
+    /// `definition`'s file, line, column and USR, which identify it.
+    private static func place(of definition: Definition) -> [SpelledName] {
+        [
+            SpelledName(definition.file), SpelledName("\(definition.position.line)"),
+            SpelledName("\(definition.position.column)"), definition.occurrence.usr
+        ]
     }
 }

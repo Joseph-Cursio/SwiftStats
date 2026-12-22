@@ -52,7 +52,7 @@ struct USRJoinTests {
             line: 1,
             column: 1,
             roles: IndexSymbolKind.Role.definition,
-            usr: "s:test",
+            usr: SpelledName("s:test"),
             name: "test",
             kind: kind,
             subkind: subkind,

@@ -24,7 +24,7 @@ struct TypeOwnership {
     /// A package type.
     struct PackageType {
         /// Its USR.
-        let usr: String
+        let usr: SpelledName
         /// Its identity, from its type record.
         let identity: TypeIdentity
         /// The index of its type record in the scan's type records.
@@ -51,12 +51,7 @@ struct TypeOwnership {
     ]
 
     /// The package types, by USR.
-    let types: [String: PackageType]
-    /// The other identities of the package types that stand for several, by
-    /// USR: those of the later types whose Objective-C USR `String`'s `==`
-    /// reads as the first one's and whose name differs from its name in
-    /// Unicode form alone.
-    let respelled: [String: [TypeIdentity]]
+    let types: [SpelledName: PackageType]
     /// The scan's type records.
     let records: [TypeRecord]
     /// The type definitions that found no type record of a matching kind,
@@ -67,11 +62,11 @@ struct TypeOwnership {
     /// The type records of each file, by index.
     private let recordsByFile: [String: [Int]]
     /// The package type placed on each type record, by index.
-    private let typeOfRecord: [Int: String]
+    private let typeOfRecord: [Int: SpelledName]
     /// The extension placed on each extension record, by index.
-    private let extensionOfRecord: [Int: String]
+    private let extensionOfRecord: [Int: SpelledName]
     /// Each declaration's owning type, by USR; absent when it has none.
-    private let owners: [String: String]
+    private let owners: [SpelledName: SpelledName]
 
     /// The types and owners `facts` give, placed on `records` (the scan's
     /// type records, each file's file-scoped types in `fileScopedTypes`),
@@ -88,23 +83,17 @@ struct TypeOwnership {
         let named = records.map { TypeIdentity($0, fileScopedTypes: fileScopedTypes[$0.file] ?? []) }
         identities = named
         recordsByFile = Dictionary(grouping: records.indices) { records[$0].file }
-        var placed: [String: PackageType] = [:]
-        var typeRecords: [Int: String] = [:]
+        var placed: [SpelledName: PackageType] = [:]
+        var typeRecords: [Int: SpelledName] = [:]
         var missed: [OccurrenceFacts.Located] = []
-        var others: [String: [TypeIdentity]] = [:]
         for located in facts.typeDefinitions.sorted(by: Self.definitionOrder) {
             let occurrence = located.occurrence
-            let position = SourcePosition(line: occurrence.line, column: occurrence.column)
-            let innermost = Self.innermost(in: located.file, at: position, records: records, byFile: recordsByFile)
-                .flatMap { Self.indexKinds[records[$0].kind] == occurrence.kind ? $0 : nil }
-            if let kept = placed[occurrence.usr] {
-                if let other = innermost.map({ named[$0] }), other == kept.identity,
-                   ([kept.identity] + others[kept.usr, default: []]).allSatisfy({ $0.isSameType(as: other) == false }) {
-                    others[kept.usr, default: []].append(other)
-                }
+            guard placed[occurrence.usr] == nil else {
                 continue
             }
-            guard let index = innermost else {
+            let position = SourcePosition(line: occurrence.line, column: occurrence.column)
+            let innermost = Self.innermost(in: located.file, at: position, records: records, byFile: recordsByFile)
+            guard let index = innermost, Self.indexKinds[records[index].kind] == occurrence.kind else {
                 missed.append(located)
                 continue
             }
@@ -120,7 +109,6 @@ struct TypeOwnership {
             }
         }
         types = placed
-        respelled = others
         typeOfRecord = typeRecords
         unplaced = missed
         extensionOfRecord = Self.extensions(facts, records: records, byFile: recordsByFile, joinable: joinable)
@@ -144,8 +132,8 @@ struct TypeOwnership {
         if (left.line, left.column) != (right.line, right.column) {
             return (left.line, left.column) < (right.line, right.column)
         }
-        if left.usr.unicodeScalars.elementsEqual(right.usr.unicodeScalars) == false {
-            return CodePointOrder.precedes(left.usr, right.usr)
+        if left.usr != right.usr {
+            return CodePointOrder.precedes(left.usr.text, right.usr.text)
         }
         return left.kind < right.kind
     }
@@ -184,9 +172,10 @@ struct TypeOwnership {
         records: [TypeRecord],
         byFile: [String: [Int]],
         joinable: Set<String>
-    ) -> [Int: String] {
-        var placed: [Int: String] = [:]
-        for (usr, located) in facts.extensionDefinitions.sorted(by: { CodePointOrder.precedes($0.key, $1.key) })
+    ) -> [Int: SpelledName] {
+        var placed: [Int: SpelledName] = [:]
+        let extensions = facts.extensionDefinitions.sorted { CodePointOrder.precedes($0.key.text, $1.key.text) }
+        for (usr, located) in extensions
         where joinable.contains(located.file) {
             let position = SourcePosition(line: located.occurrence.line, column: located.occurrence.column)
             if let index = innermost(
@@ -204,14 +193,17 @@ struct TypeOwnership {
 
     /// Each declaration's owning type among `types`, by USR, for every USR
     /// `facts` gives a parent, every type and every extension.
-    private static func owners(_ facts: OccurrenceFacts, types: [String: PackageType]) -> [String: String] {
+    private static func owners(
+        _ facts: OccurrenceFacts,
+        types: [SpelledName: PackageType]
+    ) -> [SpelledName: SpelledName] {
         var symbols = Set(facts.childOf.keys)
         symbols.formUnion(types.keys)
         symbols.formUnion(facts.extensionDefinitions.keys)
-        var found: [String: String] = [:]
+        var found: [SpelledName: SpelledName] = [:]
         for usr in symbols {
-            var current: String? = usr
-            var walked: Set<String> = []
+            var current: SpelledName? = usr
+            var walked: Set<SpelledName> = []
             while let symbol = current, walked.insert(symbol).inserted {
                 if types[symbol] != nil {
                     found[usr] = symbol
@@ -231,13 +223,13 @@ struct TypeOwnership {
 
     /// The owning package type of the declaration `usr`; nil when it has
     /// none.
-    func owner(of usr: String) -> String? {
+    func owner(of usr: SpelledName) -> SpelledName? {
         owners[usr]
     }
 
     /// The owning package type of the type record at `index`: the type
     /// placed on it, or for an extension record its extension's owner.
-    func owner(ofRecord index: Int) -> String? {
+    func owner(ofRecord index: Int) -> SpelledName? {
         if records[index].kind == .extensionDeclaration {
             return extensionOfRecord[index].flatMap(owner(of:))
         }
@@ -257,21 +249,11 @@ struct TypeOwnership {
     /// Whether one of the package types `first` and `second` is nested in
     /// the other, as `TypeIdentity.isNested(in:)` says: a `private` type
     /// nested in a plain one counts, though only the inner one is
-    /// file-scoped. What is nested in any of the types one stands for
-    /// (`respelled`) is nested in it.
-    func isNested(_ first: String, _ second: String) -> Bool {
+    /// file-scoped.
+    func isNested(_ first: SpelledName, _ second: SpelledName) -> Bool {
         guard let lhs = types[first]?.identity, let rhs = types[second]?.identity else {
             return false
         }
-        if lhs.isNested(in: rhs) || rhs.isNested(in: lhs) {
-            return true
-        }
-        guard respelled[first] != nil || respelled[second] != nil else {
-            return false
-        }
-        let others = [rhs] + respelled[second, default: []]
-        return ([lhs] + respelled[first, default: []]).contains { one in
-            others.contains { one.isNested(in: $0) || $0.isNested(in: one) }
-        }
+        return lhs.isNested(in: rhs) || rhs.isNested(in: lhs)
     }
 }

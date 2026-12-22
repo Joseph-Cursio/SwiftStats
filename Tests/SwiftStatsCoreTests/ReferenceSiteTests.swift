@@ -81,7 +81,7 @@ struct ReferenceSiteTests {
             line: position.line,
             column: position.column,
             roles: IndexSymbolKind.Role.reference,
-            usr: usr,
+            usr: SpelledName(usr),
             name: name,
             kind: kind,
             subkind: IndexSymbolKind.Subkind.plain,
@@ -110,8 +110,8 @@ struct ReferenceSiteTests {
             )
         }
         var classifier = ReferenceSite.Classifier(parsed: [path: file], occurrences: [path: occurrences]) { held in
-            Self.packageTypes.contains(held.usr)
-                || held.kind == IndexSymbolKind.constructor && Self.constructors.contains(held.usr)
+            Self.packageTypes.contains(held.usr.text)
+                || held.kind == IndexSymbolKind.constructor && Self.constructors.contains(held.usr.text)
         }
         return try mentions.map { name, ordinal in
             let mention = occurrence(

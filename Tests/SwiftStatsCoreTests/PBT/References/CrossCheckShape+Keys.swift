@@ -26,12 +26,12 @@ extension CrossCheckShape {
         /// The distinct syntax types under each key.
         private let syntax: [CrossCheckReference.Key: Set<CrossCheckReference.Identity>]
         /// The distinct USRs under each key.
-        private let index: [CrossCheckReference.Key: Set<String>]
+        private let index: [CrossCheckReference.Key: Set<[UInt8]>]
 
         /// The holders in `facts`.
         init(_ facts: CrossCheckReference.Facts) {
             syntax = Dictionary(grouping: facts.syntaxTypes.map(\.identity), by: \.key).mapValues(Set.init)
-            index = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map(\.usr)) }
+            index = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map { Array($0.usr.utf8) }) }
         }
 
         /// The JSON keys of the endpoint `key` (§6.6): the four parts,

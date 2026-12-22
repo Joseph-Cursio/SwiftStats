@@ -78,7 +78,7 @@ struct IndexStoreReaderLiveTests {
     /// subkind, properties, then name, as the dump orders them.
     private static func precedes(_ lhs: IndexOccurrenceFact.Relation, _ rhs: IndexOccurrenceFact.Relation) -> Bool {
         if lhs.usr != rhs.usr {
-            return precedes(lhs.usr, rhs.usr)
+            return precedes(lhs.usr.text, rhs.usr.text)
         }
         let left = (lhs.roles, lhs.kind, lhs.subkind, lhs.properties)
         let right = (rhs.roles, rhs.kind, rhs.subkind, rhs.properties)

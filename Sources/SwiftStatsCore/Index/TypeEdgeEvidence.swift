@@ -15,7 +15,7 @@ struct TypeEdgeEvidence {
         /// The referrer: an owning type, or a container with none.
         let referrer: ReferenceGraph.TypeReferrer
         /// The referenced type's USR.
-        let referenced: String
+        let referenced: SpelledName
     }
 
     /// The bits, OR-ed.

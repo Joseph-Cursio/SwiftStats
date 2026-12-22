@@ -69,7 +69,7 @@ struct PeripheryOutput: Sendable {
         let records: [FunctionRecord]
         /// The USRs whose definitions the index marks local; empty when
         /// the index didn't run.
-        let localUSRs: Set<String>
+        let localUSRs: Set<SpelledName>
 
         /// The test targets' names.
         var testTargets: Set<String> {
@@ -224,11 +224,15 @@ struct PeripheryOutput: Sendable {
     /// parameter whose USR is among `localUSRs` (empty when the index
     /// didn't run), or that lies in one of its file's `records` other
     /// than top-level code.
-    private static func isLocal(_ entry: PeripheryEntry, localUSRs: Set<String>, records: [FunctionRecord]) -> Bool {
+    private static func isLocal(
+        _ entry: PeripheryEntry,
+        localUSRs: Set<SpelledName>,
+        records: [FunctionRecord]
+    ) -> Bool {
         guard entry.kind.hasPrefix(variablePrefix), entry.kind != parameterKind else {
             return false
         }
-        if entry.ids.contains(where: localUSRs.contains) {
+        if entry.ids.contains(where: { localUSRs.contains(SpelledName($0)) }) {
             return true
         }
         let position = SourcePosition(line: entry.line, column: entry.column)

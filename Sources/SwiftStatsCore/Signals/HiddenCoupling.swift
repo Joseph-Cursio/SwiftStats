@@ -279,7 +279,7 @@ enum HiddenCoupling {
         let firstOwner = owners.owner(of: first)
         let secondOwner = owners.owner(of: second)
         if let firstOwner, let secondOwner,
-           firstOwner.isSameType(as: secondOwner) || owners.isNested(firstOwner, secondOwner) {
+           firstOwner.isSameType(as: secondOwner) || CouplingOwners.isNested(firstOwner, secondOwner) {
             return .sharedType
         }
         let referencesType = { (family: FunctionFamily, owner: TypeIdentity?) in
