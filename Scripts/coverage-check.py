@@ -1495,8 +1495,11 @@ ACCESSOR_KEYWORDS = dict(ACCESSOR_NODES.values())
 CLOSURES = {"ExplicitClosure", "ImplicitClosure", "DefaultArgumentInitializer"}
 WRAPPERS = CLOSURES | {"Static"}
 NOMINAL_TYPES = {"Class", "Structure", "Enum", "Protocol", "TypeAlias", "OtherNominalType"}
-# The types sugar stands for, and what is between the types in the brackets.
-SUGARED = {"Dictionary": ":", "InlineArray": " of ", "Array": None, "Optional": None}
+# The types sugar stands for.
+SUGARED = ("Dictionary", "InlineArray", "Array", "Optional")
+# The start of what an inline array's brackets hold: its count, a number or, in
+# a type alias, a name (`[n of T]`). A type can be named `of` (`[any of & P]`).
+INLINE_COUNT = re.compile(r"\s*(?:-?[0-9]|(?!(?:any|some)\s)[\w$]+\s+of\b)")
 # A type alias's name and what it stands for, up to the end of the line.
 ALIAS = re.compile(r"\btypealias\s+(`[^`\n]+`|[\w$]+)\s*(?:<[^=\n]*>\s*)?=\s*([^;}\n]*)")
 # Nodes around the property whose initial value the entry is.
@@ -1961,10 +1964,9 @@ def written_path(text):
         if part[-1:] in ("?", "!"):
             path = ["Swift", "Optional"]
         elif part.startswith("["):
-            # A record writes `[2 of [Int]]` as `[2 of[Int]]`.
-            inner = re.sub(r" of(?=[\[(])", " of ", part[1:-1].replace("::", "."))
-            signs = [name for name, sign in SUGARED.items() if sign and len(split_top(inner, sign)) > 1]
-            path = ["Swift", (signs or ["Array"])[0]]
+            inner = part[1:-1].replace("::", ".")
+            is_dictionary = len(split_top(inner, ":")) > 1
+            path = ["Swift", "InlineArray" if INLINE_COUNT.match(inner) else "Dictionary" if is_dictionary else "Array"]
         elif part.startswith("("):
             path = [written_path(balanced_group(part, 0)[0])]
         else:
