@@ -26,7 +26,10 @@ build directory, and what llvm-cov itself prints, and runs these checks
       record's key: its innermost context that isn't a closure or default
       argument has the record's type path, base name, argument labels and
       accessor kind; a local declaration or a local type's member also
-      names what the record is nested in. A local type's stored property
+      names what the record is nested in. A type path is compared without
+      its generic arguments (`[T]` is `Swift.Array`), and one written with
+      an alias or an Objective-C type's Swift name only with the other
+      entries of its file. A local type's stored property
       initializer, and a local accessor with no record (a lazy variable's),
       name the record holding them. Names are read from the demangler's
       node tree (`swift demangle --tree-only`). Every exception is listed.
@@ -794,9 +797,55 @@ class Package:
                             if r["kind"] == "accessor" and " / {" in r["key"]}
         self.containers = {r["key"] for r in self.records if r["kind"] == "subscript" and r["key"] in accessor_parents}
         self.entered = set()  # keys of records with an entry that isn't a closure in them, set by check 1d
+        self.extended = {}  # (file, an extension's type as written) -> the type it is, with its module
+        # Paths of types as demangled names have them, with and without their module.
+        self.nominal = {f"Swift.{name}" for name in SUGARED}
+        self.aliases = None
         self.sources = {}
         self.statement_cache = {}
         self.scoped_cache = {}
+        self.add_declared_types()
+
+    def add_declared_types(self):
+        """Adds the types declared outside extensions to `nominal`: the path
+        of one in an extension can start with an alias."""
+        declared = defaultdict(set)
+        for record in self.scan.get("types", []):
+            if record["kind"] != "extension" and not record.get("isLocal"):
+                declared[written_path(record["name"])].add(c99_name(record["module"]))
+        for path in declared:
+            parts = path.split(".")
+            if all(".".join(parts[:end]) in declared for end in range(1, len(parts))):
+                self.add_nominal((path, module) for module in declared[parts[0]])
+
+    def add_nominal(self, types):
+        for path, module in types:
+            self.nominal |= {path, f"{module}.{path}"}
+
+    def depth_in_extension(self, record):
+        """How many types are around `record` inside the extension it is in;
+        None when it is in no extension. Local types don't count."""
+        start = position(record["range"]["start"])
+        around = [t for t in self.types_by_file[record["file"]] if not t.get("isLocal")
+                  and record_range(t)[0] <= start < record_range(t)[1]]
+        return len(around) - 1 if any(t["kind"] == "extension" for t in around) else None
+
+    def alias_targets(self, path):
+        """The paths `path` can stand for when one of its names is a type
+        alias declared somewhere in the package."""
+        if self.aliases is None:
+            self.aliases = defaultdict(set)
+            for file in sorted(self.parsed):
+                text = re.sub(r"//[^\n]*|/\*.*?\*/", " ", self.source(file), flags=re.DOTALL)
+                for name, target in ALIAS.findall(re.sub(r"(?<!\s)\s+(?=\.)", "", text)):
+                    target = re.split(r"\swhere\s", target)[0].strip()
+                    # One that goes on after the line can stand for any type.
+                    is_whole = all(target.count(a) == target.count(b) for a, b in ("()", "[]"))
+                    is_whole = is_whole and target.count("<") == target.replace("->", "").count(">")
+                    self.aliases[plain_names(name)].add(written_path(target) if is_whole else "")
+        names = path.split(".")
+        return {".".join([target] + names[index + 1:])
+                for index, name in enumerate(names) for target in self.aliases.get(name, ())}
 
     def has_top_level_code(self, record):
         """Whether the globals of `record`'s file are set by top-level code:
@@ -1286,6 +1335,10 @@ ACCESSOR_KEYWORDS = dict(ACCESSOR_NODES.values())
 CLOSURES = {"ExplicitClosure", "ImplicitClosure", "DefaultArgumentInitializer"}
 WRAPPERS = CLOSURES | {"Static"}
 NOMINAL_TYPES = {"Class", "Structure", "Enum", "Protocol", "TypeAlias", "OtherNominalType"}
+# The types sugar stands for, and what is between the types in the brackets.
+SUGARED = {"Dictionary": ":", "InlineArray": " of ", "Array": None, "Optional": None}
+# A type alias's name and what it stands for, up to the end of the line.
+ALIAS = re.compile(r"\btypealias\s+(`[^`\n]+`|[\w$]+)\s*(?:<[^=\n]*>\s*)?=\s*([^;}\n]*)")
 # Nodes around the property whose initial value the entry is.
 INITIAL_VALUES = {"Initializer", "PropertyWrapperBackingInitializer", "PropertyWrappedFieldInitAccessor"}
 # Nodes beside a declaration's own: attributes and suffixes of its symbol.
@@ -1470,6 +1523,8 @@ def node_name(node):
     declaration's; (None, False) when it isn't a name."""
     if node.kind in ("LocalDeclName", "PrivateDeclName") and len(node.children) == 2:
         return node_name(node.children[1])[0], node.kind == "LocalDeclName"
+    if node.kind == "RelatedEntityDeclName":  # the error struct made for an Objective-C error enum
+        return node_name(node.children[-1])
     if node.kind in OPERATORS:
         return node.text, False
     if node.kind != "Identifier":
@@ -1497,15 +1552,15 @@ def node_labels(node):
 
 
 def holding_type(node):
-    """The module, type path and context of the types around a member whose
-    context is `node`. The context is None unless the outermost type is a
-    local one, whose module is None. An extension's module is its own, not
-    the extended type's. None when `node` is no type or module."""
+    """The module, type path, context and type's module of the types around a
+    member whose context is `node`. The context is None unless the outermost
+    type is a local one, whose modules are None. An extension's module is its
+    own, not the extended type's. None when `node` is no type or module."""
     module = None
     names = []
     while True:
         if node.kind == "Module":
-            return module or node.text, ".".join(names), None
+            return module or node.text, ".".join(names), None, node.text
         if node.kind == "Extension":
             module = module or node.children[0].text
             node = node.children[1]
@@ -1518,9 +1573,18 @@ def holding_type(node):
             names.insert(0, name)
             node = node.children[0]
             if is_local:
-                return None, ".".join(names), node
+                return None, ".".join(names), node, None
         else:
             return None
+
+
+def named_types(node):
+    """The path and module of each type `node` and the nodes in it name."""
+    held = holding_type(node) if node.kind in NOMINAL_TYPES else None
+    if held is not None and held[2] is None:
+        yield held[1], held[3]
+    for child in node.children:
+        yield from named_types(child)
 
 
 def is_defer(node):
@@ -1534,8 +1598,9 @@ def read_context(node):
     that isn't a closure or default argument, as a dict whose kind is one
     of:
       topLevel      top-level code: module (None when not known);
-      member        a member or global: module, typePath, base, labels (None
-                    for a variable or an operator), accessor;
+      member        a member or global: module, typePath, typeModule (the
+                    module that declares the type), base, labels (None for a
+                    variable or an operator), accessor;
       local         a local function or variable: base, labels, accessor,
                     outer (the node of its context);
       localMember   a member of a local type or of a type nested in one:
@@ -1578,9 +1643,9 @@ def read_context(node):
     held = holding_type(node.children[0])
     if held is None:
         return unknown
-    module, type_path, outer = held
+    module, type_path, outer, type_module = held
     kind = "member" if outer is None else "localMember"
-    return dict(parsed, kind=kind, module=module, typePath=type_path, outer=outer)
+    return dict(parsed, kind=kind, module=module, typePath=type_path, outer=outer, typeModule=type_module)
 
 
 def entry_context(name, tree):
@@ -1724,6 +1789,71 @@ def module_agreement(module, target):
     return None if re.fullmatch(pattern, module) else f"module {module} is not {target}"
 
 
+def written_path(text):
+    """The path of the type `text` spells, that of an extension as written
+    and of types nested in it, as demangled names have it: without generic
+    arguments and parentheses, with `Swift.Array` for `[T]` and the like. A
+    module in front of the first name stays (`Core::Box<Int>` is `Core.Box`)."""
+    path = []
+    for part in split_top(plain_names(text), "."):
+        if part[-1:] in ("?", "!"):
+            path = ["Swift", "Optional"]
+        elif part.startswith("["):
+            # A record writes `[2 of [Int]]` as `[2 of[Int]]`.
+            inner = re.sub(r" of(?=[\[(])", " of ", part[1:-1].replace("::", "."))
+            signs = [name for name, sign in SUGARED.items() if sign and len(split_top(inner, sign)) > 1]
+            path = ["Swift", (signs or ["Array"])[0]]
+        elif part.startswith("("):
+            path = [written_path(balanced_group(part, 0)[0])]
+        else:
+            names = part.partition("<")[0].split("::")
+            path += names if not path else names[-1:]
+    return ".".join(path)
+
+
+def can_name(package, path, own, module, tried=()):
+    """Whether an extension of `path` can be one of the type `own` that
+    `module` declares, though its path is another. No demangled name has an
+    alias (`TimeInterval`), the Swift name of an Objective-C type
+    (`FileManager` is `NSFileManager`) or a module that re-exports a type
+    (`Foundation.CGFloat`), so a path none has can be any type's. One that is
+    some type's can also be the Swift name of an Objective-C type, or an
+    alias whose declaration in the package leads to `own`."""
+    if path not in package.nominal or (module.startswith("__C") and own.endswith(path.replace(".", ""))):
+        return True
+    return any(
+        f".{module}.{own}".endswith(f".{target}") or can_name(package, target, own, module, (*tried, path))
+        for target in package.alias_targets(path) if target not in tried and target != path)
+
+
+def type_agreement(package, parsed, record, written):
+    """Why the type of the member `parsed` isn't the one `written`, a type
+    path of the record's key, names; None when it is. In an extension, its
+    generic arguments aren't compared, and one path must be the same type in
+    the whole file."""
+    own = parsed["typePath"]
+    written = plain_names(written)
+    why = f"type {own or '(none)'} is not {written or '(none)'}"
+    depth = package.depth_in_extension(record)
+    if depth is None:
+        return why if written != own else None
+    # The path of a type nested in an extension with a `where` clause follows
+    # the clause: `Box where T == Int.Lid`.
+    path, where, _ = written.partition(" where ")
+    names = split_top(written, ".")
+    owns = own.split(".")
+    split = len(owns) - depth
+    if split < 1 or owns[split:] != names[len(names) - depth:]:
+        return why
+    path = written_path(path if where else ".".join(names[:len(names) - depth]))
+    own = ".".join(owns[:split])
+    module = parsed["typeModule"]
+    if path not in (own, f"{module}.{own}") and not can_name(package, path, own, module):
+        return why
+    known = package.extended.setdefault((record["file"], path), f"{module}.{own}")
+    return None if known == f"{module}.{own}" else f"{why}, which is {known} elsewhere in the file"
+
+
 def value_agreement(package, parsed, record, key):
     """Why the context `parsed` isn't that of code in the initial value or
     the attributes of the stored property or global `key` names (no record).
@@ -1756,16 +1886,7 @@ def value_agreement(package, parsed, record, key):
         return f"local type {parsed['typePath']} is not {type_path or '(none)'}"
     if why := module_agreement(parsed["module"], module):
         return why
-    # An extension's path can be another spelling of its type's, such as
-    # `[Badge]` or a type alias, so only a declared type's path is compared.
-    # After a `where` clause can come the path of a type nested in it.
-    declared = {plain_names(t["name"]) for t in package.scan.get("types", []) if t["kind"] != "extension"} | {""}
-    path, where, _ = type_path.partition(" where ")
-    own = parsed["typePath"]
-    is_nested = where and own.startswith(path + ".") and type_path.endswith("." + own.rpartition(".")[2])
-    if path in declared and own != path and not is_nested:
-        return f"type {own or '(none)'} is not {type_path or '(none)'}"
-    return None
+    return type_agreement(package, parsed, record, type_path)
 
 
 def outer_agreement(package, outer, record, key):
@@ -1847,10 +1968,8 @@ def agreement(package, parsed, record):
         return "a member entry on a nested record"
     if why := module_agreement(parsed["module"], module):
         return why
-    type_path = plain_names(record.get("typePath") or "")
-    if parsed["typePath"] != type_path:
-        return f"type {parsed['typePath'] or '(none)'} is not {type_path or '(none)'}"
-    return compare_member(parsed, parse_declaration(chain[-1][1]), record["kind"])
+    why = type_agreement(package, parsed, record, record.get("typePath") or "")
+    return why or compare_member(parsed, parse_declaration(chain[-1][1]), record["kind"])
 
 
 # --------------------------------------------------------------------------
@@ -2066,6 +2185,8 @@ class Checker:
         trees = demangled_trees(self.package, list(names))
         self.package.entered = {
             key for function, _, key in mapping.placed if not is_closure(trees[function["name"]])}
+        for tree in trees.values():
+            self.package.add_nominal(named_types(tree) if tree is not None else ())
         exceptions = []
         for function, path, key in mapping.placed:
             parsed = entry_context(function["name"], trees[function["name"]])
@@ -2074,8 +2195,13 @@ class Checker:
                 why = spelled(why)
                 exceptions.append(f"{path}:{function['regions'][0][0]} {names[function['name']][:140]} -> {key}: {why}")
         exceptions.sort()
+        renamed = sum(
+            path.partition(".")[2] != own.partition(".")[2] and path != own.partition(".")[2]
+            for (_, path), own in self.package.extended.items())
         self.result("names", not exceptions,
-                    f"{len(mapping.placed) - len(exceptions)} of {len(mapping.placed)} mapped entries agree")
+                    f"{len(mapping.placed) - len(exceptions)} of {len(mapping.placed)} mapped entries agree"
+                    + (f"; type paths written with an alias or an Objective-C type's Swift name, compared only with "
+                       f"the other entries of their file: {renamed}" if renamed else ""))
         self.listing(exceptions)
 
     # 2
