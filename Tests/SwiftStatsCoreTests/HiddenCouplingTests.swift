@@ -30,7 +30,7 @@ struct HiddenCouplingTests {
 
     /// The pairs `names` give, each listed by default (support 3 of 3
     /// changes each), named over `snapshot`'s records.
-    private static func pairs(_ names: [(String, String)], in snapshot: StoredSnapshot) throws -> [CouplingPair] {
+    static func pairs(_ names: [(String, String)], in snapshot: StoredSnapshot) throws -> [CouplingPair] {
         try names.map { first, second in
             try Harness.pair(first, second, support: 3, changes: (3, 3), in: snapshot)
         }
@@ -169,23 +169,22 @@ struct HiddenCouplingTests {
         a plain one counts, though only the inner one is file-scoped; one in another file's private type, or \
         whose name merely starts with the other's, doesn't
         """)
-    func nesting() {
-        #expect(CouplingOwners.isNested(
-            TypeIdentity(module: "Lib", typePath: "Shared.Nested", typeFile: ""),
-            TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "")
+    func nesting() throws {
+        let shared = TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "")
+        let nested = TypeIdentity(module: "Lib", typePath: "Shared.Nested", typeFile: "")
+        let hidden = TypeIdentity(module: "Lib", typePath: "Shared.Hidden", typeFile: "Sources/Lib/Lib.swift")
+        let elsewhere = TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "Sources/Lib/Other.swift")
+        let more = TypeIdentity(module: "Lib", typePath: "SharedMore", typeFile: "")
+        let owners = CouplingOwners(index: try Harness.index(
+            of: [shared, nested, hidden, elsewhere, more],
+            objectiveC: []
         ))
-        #expect(CouplingOwners.isNested(
-            TypeIdentity(module: "Lib", typePath: "Shared", typeFile: ""),
-            TypeIdentity(module: "Lib", typePath: "Shared.Hidden", typeFile: "Sources/Lib/Lib.swift")
-        ))
-        #expect(CouplingOwners.isNested(
-            TypeIdentity(module: "Lib", typePath: "Shared.Hidden", typeFile: "Sources/Lib/Lib.swift"),
-            TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "Sources/Lib/Other.swift")
-        ) == false)
-        #expect(CouplingOwners.isNested(
-            TypeIdentity(module: "Lib", typePath: "SharedMore", typeFile: ""),
-            TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "")
-        ) == false)
+
+        #expect(owners.isNested(nested, shared))
+        #expect(owners.isNested(shared, hidden))
+        #expect(owners.isNested(hidden, elsewhere) == false)
+        #expect(owners.isNested(elsewhere, nested) == false)
+        #expect(owners.isNested(more, shared) == false)
     }
 
     @Test("""

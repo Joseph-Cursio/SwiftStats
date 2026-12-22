@@ -171,12 +171,14 @@ struct DeadCodeRules {
             if let usr, let index {
                 return index.extensionOwners[candidate] == usr
             }
-            return extensionType.module == identity.module && extensionType.name == identity.typePath
+            return extensionType.module == identity.module
+                && extensionType.name.utf8.elementsEqual(identity.typePath.utf8)
                 && (identity.typeFile.isEmpty || identity.typeFile == extensionType.file)
         }
         .map { scan.types[$0] }
+        let covered = [identity] + (usr.flatMap { index?.respelled[$0] } ?? [])
         let keys = recordsByFile.values.flatMap(\.self)
-            .filter { owns(identity, usr: usr, index: index, record: $0) }
+            .filter { owns(covered, usr: usr, index: index, record: $0) }
             .map(\.key)
             .sorted(by: CodePointOrder.precedes)
         return DeadCodeCover(
@@ -187,22 +189,31 @@ struct DeadCodeRules {
         )
     }
 
-    /// Whether the type `identity` (`usr` with `index`) or a type nested
-    /// in it owns `record`: by the record's primary USR with the index,
-    /// else (and for a record without a primary USR) by its target, type
-    /// path and file.
-    private func owns(_ identity: TypeIdentity, usr: String?, index: DeadCodeIndex?, record: FunctionRecord) -> Bool {
+    /// Whether the type `usr` (with `index`) or a type nested in it owns
+    /// `record`: by the record's primary USR with the index, else (and for
+    /// a record without a primary USR) by its target, type path and file.
+    /// `identities` are the type's: one, or each of those it stands for
+    /// (`DeadCodeIndex.respelled`).
+    private func owns(
+        _ identities: [TypeIdentity],
+        usr: String?,
+        index: DeadCodeIndex?,
+        record: FunctionRecord
+    ) -> Bool {
         if let usr, let index, index.joined.contains(record.key) {
             guard let owner = index.owners[record.key] else {
                 return false
             }
-            return owner == usr || (index.identities[owner]?.isNested(in: identity) ?? false)
+            guard owner != usr, let inner = index.identities[owner] else {
+                return owner == usr
+            }
+            return identities.contains { inner.isNested(in: $0) }
         }
         guard let typePath = record.typePath else {
             return false
         }
         let owner = TypeIdentity(module: record.module, typePath: typePath, typeFile: record.typeFile ?? "")
-        return owner == identity || owner.isNested(in: identity)
+        return identities.contains { owner.isSameType(as: $0) || owner.isNested(in: $0) }
     }
 
     /// What an extension entry at `position` of `file` covers: the

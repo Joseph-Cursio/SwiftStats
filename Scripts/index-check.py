@@ -5906,24 +5906,32 @@ class Coupling:
         innermost extension record holding theirs. Definitions whose USRs are
         canonically equal are one type, as in M7: the first one placed, by
         file and place, gives its USR, identity and record, and the others'
-        type records have no type placed on them."""
-        self.types = {}                 # usr -> {"usr", "identity", "record", "production", "merged"}
+        type records have no type placed on them. `identities` holds the
+        first one's identity and those of the others whose names differ from
+        its name in canonical form alone."""
+        self.types = {}                 # usr -> {"usr", "identity", "record", "production", "merged", "identities"}
         self.type_of_record = {}        # id(type record) -> type usr
         self.extension_of_record = {}   # id(extension record) -> extension usr
         self.unplaced_types = []
         for path, line, column, usr, kind in sorted(self.type_definitions):
+            record = self.innermost_type_record(path, line, column)
+            fits = record is not None and kind in TYPE_RECORD_KINDS.get(record["kind"], set())
             if usr in self.types:
+                known = self.types[usr]["identities"]
+                if fits and self.type_identity(record) not in known and canonical_identity(
+                        self.type_identity(record)) == canonical_identity(known[0]):
+                    known.append(self.type_identity(record))
                 if spelled(usr) != spelled(self.types[usr]["usr"]):
                     self.types[usr]["merged"].append((path, line, column, spelled(usr)))
                 continue
-            record = self.innermost_type_record(path, line, column)
-            if record is None or kind not in TYPE_RECORD_KINDS.get(record["kind"], set()):
+            if not fits:
                 self.unplaced_types.append(f"{path}:{line}:{column} {usr} (innermost type record: "
                                            f"{record['kind'] + ' ' + record['name'] if record else 'none'})")
                 continue
             target = record["module"]
             self.types[usr] = {"usr": usr, "identity": self.type_identity(record), "record": record,
-                               "production": not self.is_test_target(target), "merged": []}
+                               "production": not self.is_test_target(target), "merged": [],
+                               "identities": [self.type_identity(record)]}
             self.type_of_record.setdefault(id(record), usr)
         for usr, (path, line, column) in sorted(self.extension_definitions.items()):
             if path not in self.package.files or path in self.package.changed:
@@ -5983,20 +5991,10 @@ class Coupling:
         """Whether one type is nested in the other, either way: same target,
         the inner typePath the outer's plus '.', and the outer's typeFile ''
         or the inner's (design 4.3: a private type nested in a plain one is
-        file-scoped while the outer type isn't). A type that merges two is
-        compared in NFC, as M7 compares it: what is nested in either of the
-        two is spelled as that one."""
-        def inside(inner, outer):
-            module_i, path_i, file_i = inner
-            module_o, path_o, file_o = outer
-            return (module_i == module_o and file_o in ("", file_i)
-                    and path_i.startswith(path_o + "."))
-        identity_a = self.types[first]["identity"]
-        identity_b = self.types[second]["identity"]
-        if self.types[first]["merged"] or self.types[second]["merged"]:
-            identity_a = tuple(nfc_text(part) for part in identity_a)
-            identity_b = tuple(nfc_text(part) for part in identity_b)
-        return inside(identity_a, identity_b) or inside(identity_b, identity_a)
+        file-scoped while the outer type isn't). What is nested in any of the
+        types one stands for (`identities`) is nested in it."""
+        return any(nested_identity(a, b) or nested_identity(b, a)
+                   for a in self.types[first]["identities"] for b in self.types[second]["identities"])
 
     # ---- records by USR, accessors, witnesses, requirements (design 4.1)
 
@@ -7960,6 +7958,11 @@ def within(inner, outer):
     return outer[0] <= inner[0] and inner[1] <= outer[1]
 
 
+def canonical_identity(identity):
+    """A type identity with each part in NFC, as Swift's String compares it."""
+    return tuple(nfc_text(part) for part in identity)
+
+
 def nested_identity(inner, outer):
     """Design 4.3's nesting of type identities (module, typePath, typeFile):
     same module, the inner path the outer's plus '.', the outer's typeFile ''
@@ -8234,7 +8237,9 @@ class DeadMapping:
         """Whether a function record's owning type is the covered type or a
         type nested in it: by the record's USR with the index (a record
         without a primary USR, such as one in an inactive #if branch, falls
-        back to T0's typePath), else by T0's typePath, target and typeFile."""
+        back to T0's typePath), else by T0's typePath, target and typeFile. A
+        type that stands for several has each of their identities."""
+        identities = [identity] if type_usr is None else self.coupling.types[type_usr]["identities"]
         if type_usr is not None and record["key"] in self.join.primary:
             owner = self.coupling.owner(self.join.primary[record["key"]])
             if owner is None:
@@ -8242,9 +8247,9 @@ class DeadMapping:
             if owner == type_usr:
                 return True
             entry = self.coupling.types.get(owner)
-            return entry is not None and nested_identity(entry["identity"], identity)
+            return entry is not None and any(nested_identity(entry["identity"], outer) for outer in identities)
         owner = self.types.record_identity(record)
-        result = owner is not None and (owner == identity or nested_identity(owner, identity))
+        result = owner is not None and any(owner == outer or nested_identity(owner, outer) for outer in identities)
         if result and type_usr is not None:
             self.notes["records without a primary USR covered by a type through T0's typePath"] += 1
         return result
@@ -9232,8 +9237,18 @@ class SignalRows:
                              "ORDER BY module, typePath, typeFile, usr", "typeIndex")
             self.package_types = {(row["module"], row["typePath"], row["typeFile"]) for row in type_rows}
             self.package_type_usrs = {}   # usr -> (module, typePath, typeFile), the first by identity
+            self.objc_types = {}          # a canonical identity -> that of the first type with a `c:` USR, one
+                                          # whose USR ends with its name before one that `@objc(Name)` renames
+            renamed = {}
             for row in type_rows:
-                self.package_type_usrs.setdefault(row["usr"], (row["module"], row["typePath"], row["typeFile"]))
+                identity = (row["module"], row["typePath"], row["typeFile"])
+                self.package_type_usrs.setdefault(row["usr"], identity)
+                if not (row["usr"] or "").startswith("s:"):
+                    canonical = canonical_identity(identity)
+                    own_name = nfc_text(row["usr"] or "").endswith(")" + canonical[1].rsplit(".", 1)[-1])
+                    (self.objc_types if own_name else renamed).setdefault(canonical, identity)
+            for canonical, identity in renamed.items():
+                self.objc_types.setdefault(canonical, identity)
             self.family_history_lines = {(row["family"], row["file"]): row["line"] for row in rows(
                 "SELECT family, file, line FROM familyHistory WHERE snapshotId = ?", "familyHistory")}
             blob =database.execute("SELECT encoding, data FROM report WHERE snapshotId = ?", (self.id,)).fetchone()
@@ -10341,7 +10356,7 @@ class HiddenCoupling:
         belong to the package type its head extends, the type the USR's context mangles), for a Swift `usr` the
         `typeIndex` type whose `usr` is its longest proper prefix, else none (an extension of a type the package
         doesn't declare); for a root without a Swift `usr`, or under `--owners own-module`, the `typeIndex` type
-        at the root's own (module, typePath, typeFile), else none."""
+        at the root's own (module, typePath, typeFile) (`kept`), else none."""
         row = family.root or family.members[0]
         path = row["typePath"]
         if not path:
@@ -10349,7 +10364,7 @@ class HiddenCoupling:
         own = (row["module"], path, row["typeFile"] or "")
         usr = row["usr"] or ""
         if self.owner_rule != "package" or not usr.startswith("s:"):
-            return own if own in self.rows.package_types else None
+            return self.kept(own)
         best = None
         for type_usr, identity in self.rows.package_type_usrs.items():
             if len(type_usr) < len(usr) and usr.startswith(type_usr) and (best is None or len(type_usr) > len(best)):
@@ -10365,12 +10380,27 @@ class HiddenCoupling:
                              "head"] += 1
         return chosen
 
-    @staticmethod
-    def nested(first, second):
+    def kept(self, identity):
+        """The `typeIndex` type an identity names: itself, else the one with an Objective-C USR whose identity
+        is canonically equal, which stands for each such type (Docs/m7b-results.md, Known limits); else none."""
+        if identity in self.rows.package_types:
+            return identity
+        return self.rows.objc_types.get(canonical_identity(identity))
+
+    def nested(self, first, second):
         """One type nested in the other, either way (design 8.1's Y), as design 4.3 reads nesting for cycles
         (`nested_identity`): same target, the inner type path the outer's followed by `.`, the outer's typeFile ''
-        or the inner's, so a private type nested in a plain one is nested in it (review C10)."""
-        return nested_identity(first, second) or nested_identity(second, first)
+        or the inner's, so a private type nested in a plain one is nested in it (review C10). What is nested in
+        a type that `outer` stands for is nested in `outer`, by the same rule on files; a type of the inner one's
+        own file (a private class, whose USR is a Swift one) stands for itself."""
+        def inside(inner, outer):
+            if outer[2] not in ("", inner[2]):
+                return False
+            dots = [at for at, character in enumerate(inner[1]) if character == "."]
+            return nested_identity(inner, outer) or any(
+                (inner[0], inner[1][:at], inner[2]) not in self.rows.package_types
+                and self.kept((inner[0], inner[1][:at], outer[2])) == outer for at in dots)
+        return inside(first, second) or inside(second, first)
 
     def note_applies(self, min_support):
         return min_support is not None and float(self.limits["support"]) < min_support

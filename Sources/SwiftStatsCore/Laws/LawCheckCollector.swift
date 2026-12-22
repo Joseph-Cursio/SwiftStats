@@ -14,7 +14,7 @@
 //  inheritance clause exactly as written; waived by a running
 //  floating-point check; otherwise not run. Files, pairs (by type, then
 //  protocol) and ambiguous names are sorted in NFC by their bytes
-//  (decided 2026-12-08).
+//  (decided 2026-12-08), two spellings of one text in code point order.
 //
 
 /// Detects law checks per production conformance.
@@ -28,7 +28,7 @@ enum LawCheckCollector {
         /// Checks whose subject can't be named.
         var unresolvedCalls = 0
         /// Names that resolved to more than one type.
-        var ambiguousNames: Set<String> = []
+        var ambiguousNames: Set<SpelledName> = []
     }
 
     /// The law checks of the files in `unsorted`, which may come in any
@@ -62,16 +62,18 @@ enum LawCheckCollector {
         return LawReport(
             checks: checks.sorted(by: pairOrder),
             unresolvedCalls: coverage.unresolvedCalls,
-            ambiguousNames: coverage.ambiguousNames.sorted(by: NFC.precedes),
+            ambiguousNames: coverage.ambiguousNames.sorted(by: SpelledName.precedes).map(\.text),
             testOnlyConformances: testOnly,
             kitDependency: false
         )
     }
 
-    /// Pairs by type, then protocol, each in NFC by its bytes.
+    /// Pairs by type, then protocol, each in NFC by its bytes; two types
+    /// whose names are two spellings of one text in code point order.
     private static func pairOrder(_ lhs: LawCheck, _ rhs: LawCheck) -> Bool {
-        if lhs.type != rhs.type {
-            return NFC.precedes(lhs.type, rhs.type)
+        let (left, right) = (SpelledName(lhs.type), SpelledName(rhs.type))
+        if left != right {
+            return SpelledName.precedes(left, right)
         }
         return NFC.precedes(lhs.protocolName, rhs.protocolName)
     }
@@ -143,7 +145,7 @@ enum LawCheckCollector {
                     coverage.suppressed[type, default: []].insert(marker.protocolName)
 
                 case .ambiguous:
-                    coverage.ambiguousNames.insert(marker.typeName)
+                    coverage.ambiguousNames.insert(SpelledName(marker.typeName))
 
                 case .foreign, .unnamed:
                     break
@@ -181,7 +183,7 @@ enum LawCheckCollector {
             coverage.called[type, default: []].formUnion(covered)
 
         case .ambiguous:
-            coverage.ambiguousNames.insert(name)
+            coverage.ambiguousNames.insert(SpelledName(name))
 
         case .unnamed:
             coverage.unresolvedCalls += 1

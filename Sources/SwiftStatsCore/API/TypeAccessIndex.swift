@@ -11,7 +11,9 @@
 //  names a type by its path as written, generic arguments dropped, a `->`
 //  inside them closing no bracket (`Box<() -> Void>` is `Box`, decided
 //  2026-12-01); the declaration in the extension's own file wins, and a
-//  file-scoped type of another file is never the one meant.
+//  file-scoped type of another file is never the one meant. Paths are told
+//  apart by their bytes, as Swift tells names apart: `É` as one scalar and
+//  `E` with a combining accent are two types, equal to `String`'s `==`.
 //
 
 import SwiftSyntax
@@ -51,8 +53,8 @@ struct TypeAccessIndex {
 
     /// Collects one file's type declarations.
     private final class Collector: SyntaxVisitor {
-        /// The declarations found, by path.
-        private(set) var declarations: [String: [Declaration]] = [:]
+        /// The declarations found, by their paths' bytes.
+        private(set) var declarations: [[UInt8]: [Declaration]] = [:]
         /// The file walked.
         private let file: String
         /// The open types and extensions, outermost first.
@@ -144,7 +146,7 @@ struct TypeAccessIndex {
             let parent = parents.last ?? .file
             let path = parent.path.map { $0 + "." + name } ?? name
             let declaration = Declaration(file: file, written: AccessLevel.written(in: modifiers), parent: parent)
-            declarations[path, default: []].append(declaration)
+            declarations[Array(path.utf8), default: []].append(declaration)
             parents.append(.type(path))
             return .visitChildren
         }
@@ -154,8 +156,8 @@ struct TypeAccessIndex {
         }
     }
 
-    /// Each type's declarations, by path.
-    private let declarations: [String: [Declaration]]
+    /// Each type's declarations, by its path's bytes.
+    private let declarations: [[UInt8]: [Declaration]]
 
     /// An index of no types: nothing caps an extension's members.
     init() {
@@ -164,7 +166,7 @@ struct TypeAccessIndex {
 
     /// The index of the types declared in `files`, one module's.
     init(files: [(path: String, tree: SourceFileSyntax)]) {
-        var found: [String: [Declaration]] = [:]
+        var found: [[UInt8]: [Declaration]] = [:]
         for file in files {
             let collector = Collector(file: file.path)
             collector.walk(file.tree)
@@ -201,7 +203,7 @@ struct TypeAccessIndex {
 
     /// What caps the members of the type at `path`, as `file` means it.
     private func memberCap(of path: String, in file: String) -> AccessLevel? {
-        guard let found = declarations[path] else {
+        guard let found = declarations[Array(path.utf8)] else {
             return nil
         }
         let local = found.filter { $0.file == file }

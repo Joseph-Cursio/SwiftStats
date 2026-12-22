@@ -199,4 +199,15 @@ struct M4OrderTests {
             }
         }
     }
+
+    @Test("two protocols whose names differ only in Unicode form are two conformances", arguments:
+        SpelledTypeTests.orders)
+    func spelledConformances(names: [String]) throws {
+        let tree = Parser.parse(source: "struct Twin: \(names[0]), \(names[1]), \(names[0]) {}\n")
+        let declaration = try #require(tree.statements.first?.item.as(StructDeclSyntax.self))
+
+        let sorted = Conformances.sorted(declaration.inheritanceClause)
+
+        #expect(Self.bytes(sorted) == Self.bytes([SpelledFacts.decomposed, SpelledFacts.composed]))
+    }
 }

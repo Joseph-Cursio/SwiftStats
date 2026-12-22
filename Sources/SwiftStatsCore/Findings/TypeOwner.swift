@@ -11,7 +11,7 @@
 enum TypeOwner {
     /// The owner of `type`, whose file declares the file-scoped types
     /// `fileScopedTypes` (dotted paths, as `FileScopedTypes` finds them).
-    static func of(_ type: TypeRecord, fileScopedTypes: Set<String>) -> String {
+    static func of(_ type: TypeRecord, fileScopedTypes: FileScopedPaths) -> String {
         let owner = "\(type.module)::\(type.name)"
         guard type.isLocal == false, FileScopedTypes.isFileScoped(type.name, in: fileScopedTypes) else {
             return owner

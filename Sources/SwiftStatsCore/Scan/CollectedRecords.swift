@@ -21,7 +21,7 @@ struct CollectedRecords {
     /// Each file's top-level statement lines, by path.
     var topLevelLines: [String: Set<Int>] = [:]
     /// Each file's `private` and `fileprivate` types, as dotted paths, by path.
-    var fileScopedTypes: [String: Set<String>] = [:]
+    var fileScopedTypes: [String: FileScopedPaths] = [:]
     /// Each file's member records' selectors (`MemberSelector`), by the
     /// record's start, by path.
     var selectors: [String: [SourcePosition: String]] = [:]

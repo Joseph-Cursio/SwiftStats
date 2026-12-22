@@ -68,7 +68,7 @@ enum IndexAdapter {
         let topLevelLines: [String: Set<Int>]
         /// Each file's `private` and `fileprivate` types, as dotted paths,
         /// by path.
-        let fileScopedTypes: [String: Set<String>]
+        let fileScopedTypes: [String: FileScopedPaths]
         /// The scan's warnings, which name its key collisions.
         let warnings: [ScanWarning]
         /// The modules each target's parsed files re-export

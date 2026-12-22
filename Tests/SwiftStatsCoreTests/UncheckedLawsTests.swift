@@ -203,6 +203,46 @@ struct UncheckedLawsTests {
             + "| add the SwiftPropertyLaws dependency | yes |")
     }
 
+    @Test("two types whose names differ only in Unicode form are listed apart", arguments: SpelledTypeTests.orders)
+    func spelledNamesakes(names: [String]) throws {
+        let source = names.map { name in
+            "struct \(name): Equatable { static func == (lhs: \(name), rhs: \(name)) -> Bool { true } }\n"
+        }
+        .joined()
+        let targets = [PropertyHarness.target("Core", "library", "Sources/Core", ["A.swift"])]
+        let snapshot = try SignalHarness.stored(
+            ["Sources/Core/A.swift": source],
+            targets: targets,
+            tools: SnapshotHarness.noTools
+        )
+        let signal = try SignalHarness.signal(.uncheckedLaws, of: snapshot)
+
+        #expect(signal.candidates == 2)
+        #expect(signal.items.map { Array($0.subject.utf8) } == names.map { Array("Core::\($0)".utf8) })
+        #expect(signal.items.map(\.line) == [1, 2])
+    }
+
+    @Test("two such types on one line list in code point order, on every run", arguments: SpelledTypeTests.orders)
+    func spelledNamesakesOnOneLine(names: [String]) throws {
+        let source = names.map { name in
+            "struct \(name): Equatable { static func == (lhs: \(name), rhs: \(name)) -> Bool { true } }"
+        }
+        .joined(separator: "; ") + "\n"
+        let targets = [PropertyHarness.target("Core", "library", "Sources/Core", ["A.swift"])]
+        let snapshot = try SignalHarness.stored(
+            ["Sources/Core/A.swift": source],
+            targets: targets,
+            tools: SnapshotHarness.noTools
+        )
+        let expected = [SpelledFacts.decomposed, SpelledFacts.composed].map { Array("Core::\($0)".utf8) }
+
+        // A dictionary's order can differ each time it is made.
+        for _ in 1...20 {
+            let signal = try SignalHarness.signal(.uncheckedLaws, of: snapshot)
+            #expect(signal.items.map { Array($0.subject.utf8) } == expected)
+        }
+    }
+
     @Test("a snapshot stored before M4 leaves the signal out")
     func predatesM4() throws {
         let directory = try SnapshotHarness.temporaryDirectory("Signals")

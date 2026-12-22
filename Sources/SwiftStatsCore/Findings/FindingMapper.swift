@@ -23,7 +23,7 @@ struct FindingMapper {
     /// Each file's top-level statement lines.
     private let topLevelLines: [String: Set<Int>]
     /// Each file's file-scoped types, as dotted paths.
-    private let fileScopedTypes: [String: Set<String>]
+    private let fileScopedTypes: [String: FileScopedPaths]
 
     /// A mapper over `measured`'s records, types and files, with each
     /// file's top-level statement lines and file-scoped types.
@@ -45,7 +45,7 @@ struct FindingMapper {
         types: [TypeRecord],
         files: Set<String>,
         topLevelLines: [String: Set<Int>],
-        fileScopedTypes: [String: Set<String>]
+        fileScopedTypes: [String: FileScopedPaths]
     ) {
         recordsByFile = Dictionary(grouping: records, by: \.file)
         typesByFile = Dictionary(grouping: types, by: \.file)

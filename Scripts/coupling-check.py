@@ -826,10 +826,15 @@ def bare_name(component):
     return component[1:-1] if re.fullmatch(r"`[^`]+`", component) else component
 
 
+def spelled_names(path):
+    """A type path's names as written: its components without backticks."""
+    return tuple(bare_name(component) for component in path_components(path))
+
+
 def path_names(path):
     """A type path's names, as a tuple to compare: its components without
     backticks, in NFC, as Swift's String compares them (erratum E14)."""
-    return tuple(nfc(bare_name(component)) for component in path_components(path))
+    return tuple(map(nfc, spelled_names(path)))
 
 
 def key_tuple(key):
@@ -1011,7 +1016,7 @@ class TypeModel:
                 self.notes.append(f"{record.module}.{record.name} at {record.file}:{line}: isLocal scan "
                                   f"{record.is_local}, probe {declaration['isLocal']}")
             if not record.is_local and self.declared_file_scoped(declaration):
-                self.scoped_paths[record.file].add(nfc(record.name))
+                self.scoped_paths[record.file].add(record.name)
         self.file_scoped = {}
         for record in self.records:
             if record.kind == "extension":
@@ -1045,10 +1050,13 @@ class TypeModel:
         an extension that names its type another way (`Core.Same`, a
         typealias, without its backticks) isn't matched. SwiftCodeMetrics'
         key is read apart from this, and where the two differ
-        `make_identities` expects the scan's warning."""
+        `make_identities` expects the scan's warning. Paths compare by
+        their characters as written, not in NFC: Swift takes two spellings
+        of one accented name as two types, and one can be private while the
+        other isn't (issue 77)."""
         components = path_components(record.name)
         paths = self.scoped_paths[record.file]
-        return any(nfc(".".join(components[:count])) in paths for count in range(1, len(components) + 1))
+        return any(".".join(components[:count]) in paths for count in range(1, len(components) + 1))
 
     def read_results(self, probe):
         self.results = []
@@ -1139,22 +1147,26 @@ class TypeModel:
 
     def expected_path(self, record):
         """Design 3.2's expected SwiftCodeMetrics path of a non-local
-        record, as names without backticks (erratum E12)."""
+        record, as names without backticks (erratum E12), to compare."""
+        return tuple(map(nfc, self.expected_spelling(record)))
+
+    def expected_spelling(self, record):
+        """`expected_path`, its names spelled as written."""
         outermost = self.outermost_extension(record)
         if outermost is None:
-            return path_names(record.name)
+            return spelled_names(record.name)
         fact = self.fact_of.get(outermost.index)
         prefix = outermost.name + "."
         if fact is None or fact.holder is None:
             self.undecided.append(f"type record {record.module}.{record.name} at {record.file}:{record.start[0]}: "
                                   "its extension joins no extension of a SwiftCodeMetrics type, so design 3.2 "
                                   "gives it no expected path (its name is used)")
-            return path_names(record.name)
+            return spelled_names(record.name)
         if not record.name.startswith(prefix):
             self.undecided.append(f"type record {record.module}.{record.name}: its name doesn't start with its "
                                   f"extension's rendered name {outermost.name!r} (its name is used)")
-            return path_names(record.name)
-        return fact.holder.names + path_names(record.name[len(prefix):])
+            return spelled_names(record.name)
+        return tuple(fact.holder.key["path"]) + spelled_names(record.name[len(prefix):])
 
     def spelled_path(self, entry):
         """Erratum E12: the names of a type and the components its stored
@@ -1276,8 +1288,15 @@ class TypeModel:
         self.tallies["local types whose function joins no record"] += 1
 
     def choose(self, record, entries):
-        """Reading 17: one record, several results."""
+        """Reading 17: one record, several results. A non-local record whose
+        name differs from another's in canonical form alone can be claimed
+        by both their results, one keyed by file and one not; it goes to
+        those spelled as it is, when there are any."""
         if not record.is_local:
+            path = self.expected_spelling(record)
+            entries = [entry for entry in entries if tuple(entry.key["path"]) == path] or entries
+            if len(entries) == 1:
+                return entries[0]
             scoped = [entry for entry in entries if entry.key.get("file") == record.file]
             if len(scoped) == 1:
                 return scoped[0]

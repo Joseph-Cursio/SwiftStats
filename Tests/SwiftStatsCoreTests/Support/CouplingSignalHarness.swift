@@ -10,13 +10,15 @@
 //  typealias heads; a library `Third` declaring one of those as well; a
 //  library `App`, depending on none, extending another module's type of
 //  a name only `Lib` declares; and a test target `LibTests`. `Lib`'s
-//  `Shared` holds a `private` type, file-scoped while `Shared` isn't. Every record
-//  gets a USR shaped as Swift mangles one: its context's (the extended
-//  type's, then the extension's module and `E`, for an extension
-//  member), then its name; `unseen()` has none and `bridged()` a `c:`
-//  one. The index lists the production types, with USRs of the same
-//  shape, and the family references and family type references a test
-//  gives; the history holds the pairs a test gives, cut at a
+//  `Shared` holds a `private` type, file-scoped while `Shared` isn't, and
+//  two of its types are named `Écho`, in NFC and in NFD; two classes named
+//  `Ếo` in two spellings are one type, and a struct has a third. Every
+//  record gets a USR shaped as Swift mangles one: its context's (the
+//  extended type's, then the extension's module and `E`, for an extension
+//  member), then its name; `unseen()` has none, and `bridged()` and the
+//  classes' methods a `c:` one. The index lists the production types,
+//  with USRs of the same shape, and the family references and family type
+//  references a test gives; the history holds the pairs a test gives, cut at a
 //  `coupling.min_support` of 3. The snapshot is stored and read back, so
 //  the signal reads it as a report would.
 //
@@ -41,6 +43,14 @@ enum CouplingSignalHarness {
         /// ran.
         var missing: String?
     }
+
+    /// `Ếo` in one scalar for `Ế` and in two: two Objective-C classes of
+    /// `Lib`, one type in the index, spelled as the first.
+    static let classNames = ["\u{1EBE}o", "\u{CA}\u{301}o"]
+    /// `Ếo` in three scalars for `Ế`: a struct of `Lib`.
+    static let structName = "E\u{302}\u{301}o"
+    /// The functions with a `c:` USR.
+    static let objectiveC: Set<String> = ["bridged", "phi", "upsilon"]
 
     /// The package's files.
     static let files = [
@@ -77,6 +87,29 @@ enum CouplingSignalHarness {
             extension Array {
                 func firstPart() -> Int { 16 }
                 func secondPart() -> Int { 17 }
+            }
+            struct \(SpelledFacts.composed) {
+                func rho() -> Int { 20 }
+            }
+            struct \(SpelledFacts.decomposed) {
+                func sigma() -> Int { 21 }
+                struct Deep {
+                    func tau() -> Int { 22 }
+                }
+            }
+            @objc class \(classNames[0]) {
+                func upsilon() -> Int { 23 }
+            }
+            @objc class \(classNames[1]) {
+                func phi() -> Int { 24 }
+                struct Low {
+                    func chi() -> Int { 25 }
+                }
+            }
+            struct \(structName) {
+                struct Far {
+                    func psi() -> Int { 26 }
+                }
             }
 
             """,
@@ -171,7 +204,9 @@ enum CouplingSignalHarness {
     static let types = [
         ("Lib", "Box"), ("Lib", "Holder"), ("Lib", "Shared"), ("Lib", "Shared.Nested"), ("Lib", "Twin"),
         ("Other", "Holder"), ("Other", "Holder.Inside"), ("Other", "Shared"), ("Third", "Twin"),
-        ("Lib", "Shared.Hidden")
+        ("Lib", "Shared.Hidden"), ("Lib", SpelledFacts.composed), ("Lib", SpelledFacts.decomposed),
+        ("Lib", SpelledFacts.decomposed + ".Deep"), ("Lib", classNames[0]), ("Lib", classNames[1] + ".Low"),
+        ("Lib", structName), ("Lib", structName + ".Far")
     ]
 
     /// The file of each file-scoped production type, by target and path:

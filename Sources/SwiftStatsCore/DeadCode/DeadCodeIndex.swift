@@ -25,6 +25,9 @@ struct DeadCodeIndex: Sendable {
     let typeRecords: [String: Int]
     /// Each package type's identity, by USR.
     let identities: [String: TypeIdentity]
+    /// The other identities of the package types that stand for several, by
+    /// USR (`TypeOwnership.respelled`).
+    let respelled: [String: [TypeIdentity]]
     /// The records with a primary USR.
     let joined: Set<String>
     /// The owning package type of each record with a primary USR that has
@@ -57,6 +60,7 @@ struct DeadCodeIndex: Sendable {
         accessorsByProperty = accessors
         typeRecords = ownership.types.mapValues(\.record)
         identities = ownership.types.mapValues(\.identity)
+        respelled = ownership.respelled
         joined = Set(join.primary.keys)
         owners = join.primary.compactMapValues(ownership.owner(of:))
         var extensions: [Int: String] = [:]

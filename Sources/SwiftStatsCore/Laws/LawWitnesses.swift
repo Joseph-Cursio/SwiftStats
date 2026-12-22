@@ -45,7 +45,7 @@ enum LawWitnesses {
             LawCallReader.typeName(baseType(parameter.type).trimmedDescription)
         }
         guard parameters.count == operatorArity, types.count == operatorArity,
-              let typeName = types.first, types.last == typeName else {
+              let typeName = types.first, types.last.map(SpelledName.init) == SpelledName(typeName) else {
             return nil
         }
         return LawFileFacts.OperatorWitness(

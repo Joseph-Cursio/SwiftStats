@@ -48,7 +48,7 @@ struct SyntaxTypeIdentities {
     /// already holds.
     init(
         _ context: SyntaxCouplingBuilder.Context,
-        fileScopedTypes: [String: Set<String>],
+        fileScopedTypes: [String: FileScopedPaths],
         taken: [SyntaxTypeIdentity: String]
     ) {
         let (syntax, joined) = (context.syntax, context.joined)
@@ -112,7 +112,7 @@ struct SyntaxTypeIdentities {
         of entry: SyntaxTypeJoin.Entry,
         key: TypeKey,
         in context: SyntaxCouplingBuilder.Context,
-        fileScopedTypes: [String: Set<String>]
+        fileScopedTypes: [String: FileScopedPaths]
     ) -> SyntaxTypeIdentity? {
         let module = context.names.target(of: key.module)
         let path = entry.typePath

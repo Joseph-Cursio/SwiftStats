@@ -18,9 +18,10 @@ enum Conformances {
     }
 
     /// The clause's names, normalised, sorted in NFC by their bytes
-    /// (decided 2026-12-08) and without repeats.
+    /// (decided 2026-12-08) and without repeats; two spellings of one name
+    /// are two protocols, in code point order.
     static func sorted(_ clause: InheritanceClauseSyntax?) -> [String] {
-        Array(Set(written(clause))).sorted(by: NFC.precedes)
+        Set(written(clause).map(SpelledName.init)).sorted(by: SpelledName.precedes).map(\.text)
     }
 
     /// The names one inherited type contributes.

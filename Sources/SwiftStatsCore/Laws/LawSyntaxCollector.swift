@@ -25,10 +25,10 @@ final class LawSyntaxCollector: SyntaxVisitor {
     private let context: FileContext
     /// The package's target names, which a module-qualified extension's
     /// first component may be.
-    private let packageModules: Set<String>
+    private let packageModules: Set<SpelledName>
     /// Paths of the types the file declares `private` or `fileprivate`,
     /// directly or by nesting.
-    private let fileScopedTypes: Set<String>
+    private let fileScopedTypes: FileScopedPaths
     /// Declarations found so far, in source order.
     private var declarations: [LawFileFacts.Declaration] = []
     /// Typealiases found so far, in source order.
@@ -55,9 +55,9 @@ final class LawSyntaxCollector: SyntaxVisitor {
     /// Creates a collector for the file described by `context`, in a
     /// package with targets `packageModules`, whose file-scoped types are
     /// `fileScopedTypes`.
-    init(context: FileContext, packageModules: Set<String>, fileScopedTypes: Set<String>) {
+    init(context: FileContext, packageModules: Set<String>, fileScopedTypes: FileScopedPaths) {
         self.context = context
-        self.packageModules = packageModules
+        self.packageModules = Set(packageModules.map(SpelledName.init))
         self.fileScopedTypes = fileScopedTypes
         super.init(viewMode: .sourceAccurate)
     }
@@ -136,7 +136,7 @@ final class LawSyntaxCollector: SyntaxVisitor {
         let rendered = CanonicalText.render(node.extendedType)
         let written = LawCallReader.typeName(rendered) ?? rendered
         let components = written.split(separator: ".").map(String.init)
-        let isQualified = components.count > 1 && packageModules.contains(components[0])
+        let isQualified = components.count > 1 && packageModules.contains(SpelledName(components[0]))
         return enter(
             node,
             kind: .extensionDeclaration,
@@ -253,7 +253,7 @@ final class LawSyntaxCollector: SyntaxVisitor {
         if context.isTestTarget, let call = LawCallReader.call(
             node,
             scope: path,
-            generics: Set(genericNames.flatMap(\.self)),
+            generics: Set(genericNames.joined().map(SpelledName.init)),
             locals: localNames
         ) {
             calls.append(call)

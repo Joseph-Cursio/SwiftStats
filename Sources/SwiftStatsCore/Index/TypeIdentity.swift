@@ -6,7 +6,10 @@
 //  `typeIndex` key): its target, its type path as its type record writes
 //  it, and its file when it is `private` or `fileprivate` (empty
 //  otherwise, local types included), as `TypeOwner` tells file-scoped
-//  types apart.
+//  types apart. Swift compiles two spellings of one name that `String`'s
+//  `==` reads as equal (`É` in one scalar, or `E` and a combining accent)
+//  as two types, so whether two identities are one type, or one is nested
+//  in the other, goes by their type paths' bytes.
 //
 
 /// A type's target, path and, when file-scoped, file.
@@ -40,22 +43,29 @@ struct TypeIdentity: Hashable, Sendable {
 
     /// The identity of `type`, whose file declares the file-scoped types
     /// `fileScopedTypes` (dotted paths, as `FileScopedTypes` finds them).
-    init(_ type: TypeRecord, fileScopedTypes: Set<String>) {
+    init(_ type: TypeRecord, fileScopedTypes: FileScopedPaths) {
         module = type.module
         typePath = type.name
         let isFileScoped = type.isLocal == false && FileScopedTypes.isFileScoped(type.name, in: fileScopedTypes)
         typeFile = isFileScoped ? type.file : ""
     }
 
+    /// Whether `other` names the same type: equal, its type path spelled
+    /// with the same bytes.
+    func isSameType(as other: Self) -> Bool {
+        self == other && typePath.utf8.elementsEqual(other.typePath.utf8)
+    }
+
     /// Whether this type is nested in `outer` (design §4.3): in the same
-    /// target, its type path `outer`'s followed by `.`, and `outer` either
-    /// not file-scoped or file-scoped in this type's file. A type nested in
-    /// a file-scoped type is file-scoped in the same file, but a `private`
-    /// type nested in a plain one, or declared in a `private extension` of
-    /// it, is file-scoped while its enclosing type isn't.
+    /// target, its type path `outer`'s, byte for byte, followed by `.`, and
+    /// `outer` either not file-scoped or file-scoped in this type's file. A
+    /// type nested in a file-scoped type is file-scoped in the same file,
+    /// but a `private` type nested in a plain one, or declared in a
+    /// `private extension` of it, is file-scoped while its enclosing type
+    /// isn't.
     func isNested(in outer: Self) -> Bool {
         module == outer.module
             && (outer.typeFile.isEmpty || outer.typeFile == typeFile)
-            && typePath.hasPrefix(outer.typePath + ".")
+            && typePath.utf8.starts(with: (outer.typePath + ".").utf8)
     }
 }

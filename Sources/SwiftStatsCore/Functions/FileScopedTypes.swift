@@ -14,7 +14,7 @@ import SwiftSyntax
 /// Collects the dotted paths of file-scoped types in one file.
 final class FileScopedTypes: SyntaxVisitor {
     /// Paths of file-scoped types, such as `Book` or `Outer.Inner`.
-    private var paths: Set<String> = []
+    private var paths: FileScopedPaths = []
     /// Enclosing type names and whether each is file-scoped.
     private var stack: [(name: String, isFileScoped: Bool)] = []
 
@@ -24,7 +24,7 @@ final class FileScopedTypes: SyntaxVisitor {
     }
 
     /// The dotted paths of file-scoped types declared in `tree`.
-    static func paths(in tree: SourceFileSyntax) -> Set<String> {
+    static func paths(in tree: SourceFileSyntax) -> FileScopedPaths {
         let visitor = Self()
         visitor.walk(tree)
         return visitor.paths
@@ -32,8 +32,9 @@ final class FileScopedTypes: SyntaxVisitor {
 
     /// Whether an extension of `extendedType` (as written) extends a
     /// file-scoped type: the type itself or any type it is nested in. A
-    /// raw identifier's dots don't split it (`EscapedPath`).
-    static func isFileScoped(_ extendedType: String, in paths: Set<String>) -> Bool {
+    /// raw identifier's dots don't split it (`EscapedPath`). Paths compare
+    /// by their bytes, as Swift compares names.
+    static func isFileScoped(_ extendedType: String, in paths: FileScopedPaths) -> Bool {
         var prefix = ""
         for component in EscapedPath.components(of: extendedType) {
             prefix = prefix.isEmpty ? component : prefix + "." + component

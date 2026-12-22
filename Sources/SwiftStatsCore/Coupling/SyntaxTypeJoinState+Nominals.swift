@@ -18,7 +18,9 @@
 //  `<context>` key), those inside no function record at all. A record
 //  claimed by several types goes to the one keyed by its file, or, for a
 //  local record, to the one whose function is smallest; otherwise to the
-//  first.
+//  first. Paths compare as `String` does, so a non-local record whose name
+//  differs from another's in Unicode form alone can be claimed by both
+//  their types; it goes to the ones spelled as it is, when there are any.
 //
 
 import SwiftCodeMetrics
@@ -81,7 +83,7 @@ extension SyntaxTypeJoinState {
             }
         }
         for (record, claimants) in claims {
-            entries[choose(record, among: claimants, areas: areas)].records.append(record)
+            entries[choose(record, among: spelled(record, among: claimants), areas: areas)].records.append(record)
         }
         warnAfterJoining(areas: areas, fallbacks: fallbacks)
         for index in entries.indices {
@@ -95,6 +97,22 @@ extension SyntaxTypeJoinState {
             return false
         }
         return area.range.lowerBound <= range.lowerBound && range.upperBound <= area.range.upperBound
+    }
+
+    /// Those of `claimants` whose paths are spelled as the record at
+    /// `record` is, byte for byte, when it isn't local and there are any;
+    /// otherwise all.
+    private func spelled(_ record: Int, among claimants: [Int]) -> [Int] {
+        guard claimants.count > 1, placed.types[record].isLocal == false else {
+            return claimants
+        }
+        let path = expectedPath(of: record).joined(separator: ".")
+        let same = claimants.filter { claimant in
+            let entry = entries[claimant]
+            let key = syntax.modules[entry.module].analysis.types[entry.result].key
+            return key.path.joined(separator: ".").utf8.elementsEqual(path.utf8)
+        }
+        return same.isEmpty ? claimants : same
     }
 
     /// The entry, among `claimants`, the record at `record` goes to: for a
