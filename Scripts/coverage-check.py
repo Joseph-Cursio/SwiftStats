@@ -25,9 +25,11 @@ build directory, and what llvm-cov itself prints, and runs these checks
   1d  the demangled name of every entry mapped to a record agrees with the
       record's key: its innermost context that isn't a closure or default
       argument has the record's type path, base name, argument labels and
-      accessor kind; a local function or a local type's member also names
-      the record it is nested in, and a local type's stored property
-      initializer the record holding the type. Every exception is listed.
+      accessor kind; a local declaration or a local type's member also
+      names what the record is nested in. A local type's stored property
+      initializer, and a local accessor with no record (a lazy variable's),
+      name the record holding them. Names are read from the demangler's
+      node tree (`swift demangle --tree-only`). Every exception is listed.
   1e  a reimplementation of the mapping rules (design section 2) gives
       exactly the scan JSON's `coverage`: records, attachments, unmapped
       entries, dropped files, bundles, saturation and per-file lines.
@@ -791,9 +793,17 @@ class Package:
         accessor_parents = {r["key"].rsplit(" / {", 1)[0] for r in self.records
                             if r["kind"] == "accessor" and " / {" in r["key"]}
         self.containers = {r["key"] for r in self.records if r["kind"] == "subscript" and r["key"] in accessor_parents}
+        self.entered = set()  # keys of records with an entry that isn't a closure in them, set by check 1d
         self.sources = {}
         self.statement_cache = {}
         self.scoped_cache = {}
+
+    def has_top_level_code(self, record):
+        """Whether the globals of `record`'s file are set by top-level code:
+        it is `main.swift`, holds statements, or is its module's only file."""
+        return (os.path.basename(record["file"]) == "main.swift"
+                or any(r["kind"] == "topLevel" for r in self.records_by_file[record["file"]])
+                or {r["file"] for r in self.records if r["module"] == record["module"]} == {record["file"]})
 
     @staticmethod
     def directory(path):
@@ -1259,17 +1269,44 @@ def report_rows(package, filenames):
 # 1d: names
 
 
-ACCESSOR_KINDS = {
-    "getter": {"get"}, "setter": {"set"}, "modify": {"_modify", "modify"}, "read": {"_read", "read"},
-    "willset": {"willSet"}, "didset": {"didSet"}, "unsafeAddressor": {"unsafeAddress"},
-    "unsafeMutableAddressor": {"unsafeMutableAddress"}, "init": {"init"},
+# The demangler's node for each accessor: its name in demangled text, and the
+# keywords that write it.
+ACCESSOR_NODES = {
+    "Getter": ("getter", {"get"}), "Setter": ("setter", {"set"}),
+    "ModifyAccessor": ("modify", {"_modify", "modify"}), "ReadAccessor": ("read", {"_read", "read"}),
+    "YieldingMutateAccessor": ("yielding_mutate", {"mutate"}),
+    "YieldingBorrowAccessor": ("yielding_borrow", {"borrow"}),
+    "MutateAccessor": ("mutate", {"mutate"}), "BorrowAccessor": ("borrow", {"borrow"}),
+    "WillSet": ("willset", {"willSet"}), "DidSet": ("didset", {"didSet"}),
+    "UnsafeAddressor": ("unsafeAddressor", {"unsafeAddress"}),
+    "UnsafeMutableAddressor": ("unsafeMutableAddressor", {"unsafeMutableAddress"}), "InitAccessor": ("init", {"init"}),
 }
-
+ACCESSOR_KEYWORDS = dict(ACCESSOR_NODES.values())
+# Nodes that only wrap the context they are in, their first child.
+CLOSURES = {"ExplicitClosure", "ImplicitClosure", "DefaultArgumentInitializer"}
+WRAPPERS = CLOSURES | {"Static"}
+NOMINAL_TYPES = {"Class", "Structure", "Enum", "Protocol", "TypeAlias", "OtherNominalType"}
+# Nodes around the property whose initial value the entry is.
+INITIAL_VALUES = {"Initializer", "PropertyWrapperBackingInitializer", "PropertyWrappedFieldInitAccessor"}
+# Nodes beside a declaration's own: attributes and suffixes of its symbol.
+BESIDE = {"Suffix", "ObjCAttribute", "BackDeploymentFallback"}
+OPERATORS = {"InfixOperator": "infix", "PrefixOperator": "prefix", "PostfixOperator": "postfix"}
+# Declarations whose node holds no name.
+NAMELESS = {
+    "Allocator": "init", "Constructor": "init", "Deallocator": "deinit", "IsolatedDeallocator": "deinit",
+    "Destructor": "deinit", "Subscript": "subscript",
+}
 
 # A Swift name: any non-ASCII character can be in one, such as an emoji.
 NAME = r"(?!\d)[\w$\x80-\U0010ffff]+"
-LOCAL_ENTITY = re.compile(rf"({NAME}) #\d+")
-INITIALIZER = "variable initialization expression of "
+# A run of the characters operators are made of (The Swift Programming
+# Language, "Operators").
+OPERATOR_NAME = re.compile(
+    "[-/=+!*%<>&|^~?.\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7"
+    "\u2016\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff"
+    "\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f"
+    "\ufe20-\ufe2f\U000e0100-\U000e01ef]+"
+)
 
 
 # Names in backticks that can't stand without them, such as `opens (slowly)`,
@@ -1278,10 +1315,9 @@ STAND_INS = {}
 STAND_IN = re.compile("_\u02bb(\\d+)\u02bb")
 
 
-def plain_name(match):
-    """The word to read a name in backticks as: the name itself when it needs
-    none (`default`), else its stand-in."""
-    name = match.group(0)[1:-1]
+def plain_word(name):
+    """The word to read `name`, written without its backticks, as: itself
+    when it needs none (`default`), else its stand-in."""
     if re.search(r"^\d|[^\w$\x80-\U0010ffff]", name) is None:
         return name
     return STAND_INS.setdefault(name, f"_\u02bb{len(STAND_INS)}\u02bb")
@@ -1289,13 +1325,20 @@ def plain_name(match):
 
 def plain_names(text):
     """`text` with every name in backticks as one plain word."""
-    return re.sub(r"`[^`\n]+`", plain_name, text)
+    return re.sub(r"`([^`\n]+)`", lambda match: plain_word(match.group(1)), text)
 
 
 def spelled(text):
     """`text` with the stand-ins of `plain_names` as the names they stand for."""
     names = list(STAND_INS)
     return STAND_IN.sub(lambda match: f"`{names[int(match.group(1))]}`", text)
+
+
+def backing_name(word):
+    """The plain word of `_<name>`, where a property wrapper keeps the
+    property whose plain word is `word`."""
+    stand_in = STAND_IN.fullmatch(word)
+    return plain_word("_" + (list(STAND_INS)[int(stand_in.group(1))] if stand_in else word))
 
 
 def names_and_file(record):
@@ -1305,17 +1348,21 @@ def names_and_file(record):
 
 
 def plain_key(record, key):
-    """`key`, the record's own or its parent's, without its file and with
-    every name in backticks as one plain word."""
-    return names_and_file(record).sub(lambda match: plain_name(match) if match.group(0)[0] == "`" else "", key)
+    """`key`, the record's own or one it is nested in, without its file and
+    with every name in backticks as one plain word."""
+    return names_and_file(record).sub(
+        lambda match: plain_names(match.group(0)) if match.group(0)[0] == "`" else "", key)
 
 
-def parent_key(record):
-    """The key of the declaration a nested record's key names it in."""
-    key = record["key"]
+def parent_key(record, key):
+    """The key of the declaration `key` is nested in, None when it is nested
+    in none; `key` is the record's own or one it is nested in. A subscript's
+    accessor, `subscript(…) / { get }`, is nested in what its subscript is."""
     blank = names_and_file(record).sub(lambda match: "x" * len(match.group(0)), key)
     end = blank.rfind(" / ")
-    return key[:end] if end >= 0 else key
+    if end >= 0 and blank.startswith("{", end + 3):
+        end = blank.rfind(" / ", 0, end)
+    return key[:end] if end >= 0 else None
 
 
 def opens_generic(text, index):
@@ -1354,22 +1401,6 @@ def split_top(text, separator):
     return parts
 
 
-def strip_generics(text):
-    """`text` without generic arguments and clauses."""
-    out = []
-    depth = 0
-    for index, char in enumerate(text):
-        if char == "<" and opens_generic(text, index):
-            depth += 1
-            continue
-        if char == ">" and depth and text[index - 1] != "-":
-            depth -= 1
-            continue
-        if not depth:
-            out.append(char)
-    return "".join(out)
-
-
 def balanced_group(text, start):
     """The text inside the parentheses opening at `start`, and the index after."""
     depth = 0
@@ -1392,139 +1423,185 @@ def labels_of(parameters):
     return labels
 
 
-def peel(text):
-    """`text` without the closures and default-argument wrappers around its
-    innermost context."""
+class Node:
+    """A node of `swift demangle --tree-only`: its kind, text and children."""
+
+    __slots__ = ("kind", "text", "children")
+
+    def __init__(self, kind, text):
+        self.kind = kind
+        self.text = text
+        self.children = []
+
+    def child(self, *kinds):
+        return next((child for child in self.children if child.kind in kinds), None)
+
+
+def demangled_trees(package, names):
+    """{mangled name: the node its tree starts with, None when it has none}.
+    The text form can't be read for certain: a local function named
+    `closure` and a closure are both `closure #1 () -> ()` in it."""
+    trees = dict.fromkeys(names)
+    path = []
+    current = None
+    for line in run([package.tools["swift"], "demangle", "--tree-only"], stdin="\n".join(names) + "\n").split("\n"):
+        header = re.match(r"^Demangling for (.*)$", line)
+        if header:
+            current = header.group(1)
+            path = []
+            continue
+        match = re.match(r'^((?:  )*)kind=(\w+)(?:, text="(.*)"|, index=\d+)?$', line)
+        if match is None or current not in trees:
+            continue
+        # The demangler writes the spaces of a name as U+00A0.
+        node = Node(match.group(2), (match.group(3) or "").replace("\u00a0", " "))
+        depth = len(match.group(1)) // 2
+        del path[depth:]
+        if path:
+            path[-1].children.append(node)
+        else:
+            trees[current] = node
+        path.append(node)
+    return trees
+
+
+def node_name(node):
+    """The plain word of the name a node holds, and whether it is a local
+    declaration's; (None, False) when it isn't a name."""
+    if node.kind in ("LocalDeclName", "PrivateDeclName") and len(node.children) == 2:
+        return node_name(node.children[1])[0], node.kind == "LocalDeclName"
+    if node.kind in OPERATORS:
+        return node.text, False
+    if node.kind != "Identifier":
+        return None, False
+    ticked = re.fullmatch(r"`(.+)`", node.text)
+    return plain_word(ticked.group(1) if ticked else node.text), False
+
+
+def node_labels(node):
+    """Argument labels of a function, initializer or subscript node, `_`
+    where there is none. It has no label list when it takes no arguments,
+    and an empty one when no argument has a label."""
+    labels = node.child("LabelList")
+    if labels is None:
+        return []
+    if labels.children:
+        return [node_name(label)[0] or "_" for label in labels.children]
+    kind = node.child("Type")
+    while kind is not None and kind.kind != "ArgumentTuple":
+        kind = kind.child("ArgumentTuple") or kind.child("Type", "FunctionType", "DependentGenericType")
+    arguments = kind.children[0].children[0] if kind is not None else None
+    if arguments is None:
+        return None
+    return ["_"] * (len(arguments.children) if arguments.kind == "Tuple" else 1)
+
+
+def holding_type(node):
+    """The module, type path and context of the types around a member whose
+    context is `node`. The context is None unless the outermost type is a
+    local one, whose module is None. An extension's module is its own, not
+    the extended type's. None when `node` is no type or module."""
+    module = None
+    names = []
     while True:
-        match = re.match(r"^(?:implicit closure|closure) #\d+ ", text)
-        if match:
-            parts = split_top(text[match.end():], " in ")
-            if len(parts) < 2:
-                return text
-            text = " in ".join(parts[1:])
-            continue
-        match = re.match(r"^default argument \d+ of ", text)
-        if match:
-            text = text[match.end():]
-            continue
-        return text
+        if node.kind == "Module":
+            return module or node.text, ".".join(names), None
+        if node.kind == "Extension":
+            module = module or node.children[0].text
+            node = node.children[1]
+        elif node.kind == "Type":
+            node = node.children[0]
+        elif node.kind in NOMINAL_TYPES:
+            name, is_local = node_name(node.children[1])
+            if name is None:
+                return None
+            names.insert(0, name)
+            node = node.children[0]
+            if is_local:
+                return None, ".".join(names), node
+        else:
+            return None
 
 
-def parse_member(text):
-    """The dotted components, parameter text and accessor kind of a
-    demangled declaration such as `M.T.f(a: X) -> Y`, `M.T.p.getter : X`
-    or `M.T.subscript.getter : (X) -> Y`."""
-    text = re.sub(r"^static ", "", text)
-    text = re.sub(r"\(([^()\s]+) in _[0-9A-F]+\)", r"\1", text)
-    text = strip_generics(text)
-    accessor_split = split_top(text, " : ")
-    head = accessor_split[0]
-    parameters = None
-    paren = head.find("(")
-    if paren >= 0:
-        parameters, _ = balanced_group(head, paren)
-        head = head[:paren]
-    components = head.split(".")
+def is_defer(node):
+    """Whether `node` is the body of a `defer`, a local function `$defer` to
+    the compiler."""
+    return node.kind == "Function" and node_name(node.children[1]) == ("$defer", True)
+
+
+def read_context(node):
+    """The innermost context of a demangled entry, from `node` outwards,
+    that isn't a closure or default argument, as a dict whose kind is one
+    of:
+      topLevel      top-level code: module (None when not known);
+      member        a member or global: module, typePath, base, labels (None
+                    for a variable or an operator), accessor;
+      local         a local function or variable: base, labels, accessor,
+                    outer (the node of its context);
+      localMember   a member of a local type or of a type nested in one:
+                    typePath (from the local type on), base, labels,
+                    accessor, outer (the node of the local type's context);
+      unknown       anything else: text.
+    `initial` is true for a stored property's or global's initial value, and
+    `inClosure` when the context is that of a closure in it."""
+    in_closure = False
+    while node.kind in WRAPPERS or is_defer(node):
+        in_closure = in_closure or node.kind in CLOSURES
+        node = node.children[0]
+    if node.kind == "Module":
+        return {"kind": "topLevel", "module": node.text, "inClosure": in_closure}
+    if node.kind in INITIAL_VALUES:
+        return dict(read_context(node.children[0]), initial=True)
+    unknown = {"kind": "unknown", "text": node.kind, "initial": False}
     accessor = None
-    if paren < 0 and len(accessor_split) > 1 and len(components) >= 2 and components[-1] in ACCESSOR_KINDS:
-        accessor = components.pop()
-        signature = accessor_split[1].strip()
-        if components[-1] == "subscript" and signature.startswith("("):
-            parameters, _ = balanced_group(signature, 0)
-    if components[-1] == "__allocating_init":
-        components[-1] = "init"
-    return components, parameters, accessor
-
-
-def parse_qualified(text):
-    """A demangled module-level declaration: module, typePath, base, labels
-    and accessor. `(extension in M):` names the module; the extended type's
-    own module is then the path's first component."""
-    text = re.sub(r"^static ", "", text)
-    extension = re.match(r"^\(extension in (\w+)\):", text)
-    module = extension.group(1) if extension else None
-    text = re.sub(r"\(extension in \w+\):", "", text)
-    plain = strip_generics(re.sub(r"\(([^()\s]+) in _[0-9A-F]+\)", r"\1", text))
-    operator = re.match(rf"^((?:{NAME}\.)+)(\S+) (?:infix|prefix|postfix)\(", plain)
-    if operator:
-        components = operator.group(1).rstrip(".").split(".")
-        return {
-            "kind": "function", "module": module or components[0], "typePath": ".".join(components[1:]),
-            "base": operator.group(2), "labels": None, "accessor": None,
-        }
-    components, parameters, accessor = parse_member(text)
-    if len(components) < 2:
-        return {"kind": "unknown", "text": text}
-    return {
-        "kind": "accessor" if accessor else "function", "module": module or components[0],
-        "typePath": ".".join(components[1:-1]), "base": components[-1],
-        "labels": labels_of(parameters) if parameters is not None else None, "accessor": accessor,
+    if node.kind in ACCESSOR_NODES:
+        accessor = ACCESSOR_NODES[node.kind][0]
+        node = node.children[0]
+    is_local = False
+    if node.kind in NAMELESS:
+        base = NAMELESS[node.kind]
+    elif node.kind in ("Function", "Variable"):
+        base, is_local = node_name(node.children[1])
+    else:
+        return unknown
+    if base is None:
+        return unknown
+    operator = (node.child("PrivateDeclName") or node).child(*OPERATORS)
+    has_labels = node.kind != "Variable" and operator is None and base != "deinit"
+    parsed = {
+        "base": base, "labels": node_labels(node) if has_labels else None, "accessor": accessor, "initial": False,
+        "fixity": OPERATORS[operator.kind] if operator else None,
+        "word": {"Function": "func", "Variable": "var"}.get(node.kind, base),
     }
+    if is_local:
+        return dict(parsed, kind="local", outer=node.children[0])
+    held = holding_type(node.children[0])
+    if held is None:
+        return unknown
+    module, type_path, outer = held
+    kind = "member" if outer is None else "localMember"
+    return dict(parsed, kind=kind, module=module, typePath=type_path, outer=outer)
 
 
-def parse_demangled(text):
-    """The innermost context of a demangled entry name that isn't a closure
-    or default argument, as a dict whose kind is one of:
-      function, accessor   a member or global: module, typePath, base,
-                           labels (None when not shown), accessor;
-      topLevel             top-level code (`<module>_main`, or a closure in
-                           it, named by the module alone);
-      local                a local function: base, labels (None when not
-                           shown), outer (its context);
-      localMember          a member of a local type: type, base, labels,
-                           accessor, outer (the type's context), also
-                           when its signature returns a local type, as a
-                           local type's initializer's does;
-      localInitializer     a stored property initializer of a local type:
-                           outer (the type's context);
-      initializer          a stored property initializer: module, typePath,
-                           base (the property);
-      unknown              anything else: text."""
-    text = peel(text)
-    if text.startswith(INITIALIZER):
-        parts = split_top(text[len(INITIALIZER):], " in ")
-        if len(parts) >= 3 and LOCAL_ENTITY.fullmatch(parts[1]):
-            return {"kind": "localInitializer", "outer": " in ".join(parts[2:])}
-        parsed = parse_qualified(parts[0])
-        if parsed["kind"] != "unknown":
-            parsed["kind"] = "initializer"
-        return parsed
-    match = re.match(rf"^({NAME}) #\d+ ", text)
-    if match:
-        parts = split_top(text[match.end():], " in ")
-        signature = skip_generic_signature(parts[0])
-        labels = labels_of(balanced_group(signature, 0)[0]) if signature.startswith("(") else None
-        return {
-            "kind": "local", "base": match.group(1), "labels": labels,
-            "outer": " in ".join(parts[1:]) if len(parts) > 1 else "",
-        }
-    parts = split_top(text, " in ")
-    # The member is everything before the first local type after it: a
-    # member that returns a local type, as a local type's initializer does,
-    # spells that type's context in its signature, `init(name:
-    # Swift.String) -> Finder #1 in static M.T.f(…) -> Swift.Bool in
-    # Finder #1 in static M.T.f(…) -> Swift.Bool`.
-    local = next((index for index in range(1, len(parts) - 1) if LOCAL_ENTITY.fullmatch(parts[index])), None)
-    if local is not None:
-        components, parameters, accessor = parse_member(" in ".join(parts[:local]))
-        return {
-            "kind": "localMember", "type": LOCAL_ENTITY.fullmatch(parts[local]).group(1), "base": components[-1],
-            "labels": labels_of(parameters) if parameters is not None else None, "accessor": accessor,
-            "outer": " in ".join(parts[local + 1:]),
-        }
-    plain = re.sub(r"^static ", "", text)
-    if re.fullmatch(r"\w+_main|main", plain):
-        return {"kind": "topLevel", "module": plain[: -len("_main")] if plain != "main" else None}
-    if re.fullmatch(r"\w+", plain):
-        return {"kind": "topLevel", "module": plain}
-    return parse_qualified(text)
+def entry_context(name, tree):
+    """`read_context` of the entry `name`, whose demangled tree is `tree`."""
+    if tree is None:
+        if name == "main" or name.endswith("_main"):
+            return {"kind": "topLevel", "module": name[: -len("_main")] or None}
+        return {"kind": "unknown", "text": name}
+    nodes = [child for child in tree.children if child.kind not in BESIDE]
+    return read_context(nodes[0]) if len(nodes) == 1 else {"kind": "unknown", "text": name}
 
 
-def skip_generic_signature(text):
-    """`text` after the generic signature it opens with, such as the
-    `<A where A: Swift.Equatable>` of a generic local function's
-    `<A where A: Swift.Equatable>(item: A) -> ()`; `text` itself when it
-    opens with none."""
+def is_closure(tree):
+    """Whether the entry whose tree is `tree` is a closure's or a default
+    argument's, not that of the declaration around it."""
+    return tree is not None and any(child.kind in CLOSURES for child in tree.children)
+
+
+def skip_generic_clause(text):
+    """`text` after the generic clause it opens with, such as `(_: T)` for
+    `<T: Equatable>(_: T)`; `text` itself when it opens with none."""
     if not text.startswith("<"):
         return text
     depth = 0
@@ -1538,82 +1615,206 @@ def skip_generic_signature(text):
     return text
 
 
+# Where a key's declaration starts: at its start or after a `::`, which its
+# types can hold too (`Swift::Int`, a module selector).
+DECLARATION = re.compile(
+    r"(?:^|::)(?=(?:(?:static|class|prefix|postfix|infix) )*"
+    r"(?:(?:func|let|var) |(?:init|subscript)[?!(<]|deinit$|<(?:attributes|top-level code)>))"
+)
+def function_name(text):
+    """The name `text`, what follows `func`, starts with. As swiftc reads
+    it, a `<` that ends an operator opens the generic clause when a name
+    follows: `<<T>(…)` is `<` with the clause `<T>`."""
+    operator = OPERATOR_NAME.match(text)
+    if operator is None:
+        return re.match(f"(?:{NAME})?", text).group(0)
+    name = operator.group(0)
+    return name[:-1] if len(name) > 1 and name[-1] == "<" and re.match(NAME, text[len(name):]) else name
+
+
 def parse_declaration(text):
-    """Base name, labels and accessor kind of a record key's declaration."""
-    text = re.sub(r"^((?:static|class|mutating|nonmutating|override|final|public|private|fileprivate"
-                  r"|internal|open|package)\s+)+", "", text.strip())
+    """What a record key's declaration declares: its keyword (`var` for a
+    `let`), base name, labels, accessor kind and, for an operator, fixity."""
+    modifiers = re.match(r"^(?:(?:static|class|prefix|postfix|infix) )*", text).group(0)
+    text = text[len(modifiers):]
     accessor = re.search(r"\{ (\w+) \}$", text)
-    match = re.match(r"^(?:func|var|let)\s+([/=\-+!*%<>&|^~?.]+|[^\s(:<{]+)", text)
-    if text.startswith("init"):
-        base = "init"
-    elif text.startswith("deinit"):
-        base = "deinit"
-    elif text.startswith("subscript"):
-        base = "subscript"
-    elif match:
-        base = match.group(1)
-    else:
-        base = None
-    labels = None
-    paren = text.find("(")
-    if paren >= 0 and not text.startswith(("var", "let")):
-        parameters, _ = balanced_group(text, paren)
-        labels = labels_of(parameters)
-    return {"base": base, "labels": labels, "accessor": accessor.group(1) if accessor else None}
+    word = re.match(r"^(?:(?:func|let|var)(?= )|init|deinit|subscript)", text)
+    word = word.group(0) if word else None
+    rest = text[len(word or ""):].lstrip(" ?!") if word not in ("func", "let", "var") else text[len(word) + 1:]
+    base = word
+    if word == "func":
+        base = function_name(rest)
+        rest = rest[len(base):]
+    elif word in ("let", "var"):
+        base = re.match(f"(?:{NAME})?", rest).group(0)
+        rest = ""
+        word = "var"
+    rest = skip_generic_clause(rest)
+    return {
+        "word": word, "base": base, "labels": labels_of(balanced_group(rest, 0)[0]) if rest.startswith("(") else None,
+        "accessor": accessor.group(1) if accessor else None,
+        "fixity": next((name for name in modifiers.split() if name in ("prefix", "postfix")), "infix"),
+    }
 
 
-def key_chain(record):
-    """A record key's module and its chain of declarations, outermost
-    first: `M::T::func f() / func g()` is (M, [func f(), func g()]); a
-    subscript's accessor `subscript(…) / { get }` is one element; a local
-    type's member stays `Local::func h()`. The file a key names for
-    file-scoped declarations and `#if` conditions are dropped."""
-    key = plain_key(record, record["key"])
-    key = re.sub(r" #if .*?(?= / |$)", "", key)
-    elements = key.split(" / ")
-    first = elements[0].split("::")
-    chain = [first[-1]] + elements[1:]
-    if len(chain) > 1 and chain[-1].startswith("{"):
-        chain = chain[:-2] + [chain[-2] + " " + chain[-1]]
-    return first[0], chain
+def key_chain(record, key):
+    """The module of `key`, the record's own or one it is nested in, and its
+    declarations, outermost first, each with the type path before it:
+    `M::T::func f() / L::func g()` is (M, [(T, func f()), (L, func g())]). A
+    subscript's accessor `subscript(…) / { get }` is one declaration. The
+    file a key names for file-scoped declarations, `#if` conditions, and
+    what tells repeated keys apart (` #2`, `:12:5`) are dropped."""
+    module, _, rest = plain_key(record, key).partition("::")
+    rest = re.sub(r" #if .*?(?= / |$)", "", rest)
+    elements = []
+    for element in rest.split(" / "):
+        element = re.sub(r"(?: #\d+|:\d+)+$", "", element)
+        if element.startswith("{") and elements:
+            elements[-1] += " " + element
+        else:
+            elements.append(element)
+    chain = []
+    for element in elements:
+        start = DECLARATION.search(element)
+        chain.append((element[:start.start()], element[start.end():]) if start else ("", element))
+    return module, chain
 
 
 def compare_member(parsed, own, record_kind):
     """Why a demangled member (base, labels, accessor) isn't the declaration
     `own`; None when it is."""
-    if record_kind == "subscript" and parsed.get("accessor") and parsed["base"] == "subscript":
+    if record_kind == "subscript" and parsed["accessor"] and parsed["base"] == "subscript":
         own = dict(own, accessor=own["accessor"] or "get")
     if parsed["base"] != own["base"]:
         return f"base name {parsed['base']} is not {own['base']}"
-    if parsed.get("accessor") or own["accessor"]:
-        if parsed.get("accessor") is None or own["accessor"] not in ACCESSOR_KINDS.get(parsed["accessor"], ()):
-            return f"accessor {parsed.get('accessor')} is not {own['accessor']}"
-    if parsed.get("labels") is not None and own["labels"] is not None and parsed["labels"] != own["labels"]:
+    if parsed["word"] != own["word"]:
+        return f"{parsed['word']} {parsed['base']} is not {own['word']} {own['base']}"
+    if parsed["fixity"] not in (None, own["fixity"]):
+        return f"{parsed['fixity']} operator {parsed['base']} is not {own['fixity']}"
+    if parsed["accessor"] or own["accessor"]:
+        if parsed["accessor"] is None or own["accessor"] not in ACCESSOR_KEYWORDS[parsed["accessor"]]:
+            return f"accessor {parsed['accessor']} is not {own['accessor']}"
+    if parsed["labels"] is not None and own["labels"] is not None and parsed["labels"] != own["labels"]:
         return f"labels ({':'.join(parsed['labels'])}) are not ({':'.join(own['labels'])})"
     return None
 
 
-def outer_agreement(package, outer_text, record):
-    """Why `outer_text`, the demangled context around a local function or
-    local type, disagrees with the record `record` is nested in."""
-    outer_key = parent_key(record)
-    outer = package.record_by_key.get(outer_key)
-    if outer is not None:
-        return agreement(package, parse_demangled(outer_text), outer)
-    # Nested in a stored property's initializer, which is no record.
-    match = re.search(rf"(?:let|var)\s+({NAME})[^/]*= <initializer>$", plain_key(record, outer_key))
-    parsed = parse_demangled(outer_text)
+def bound_names(bindings):
+    """The names the binding patterns `bindings` bind, each with its type
+    after it: `(a, (x: b, _)): (Int, (x: Int, Int))` binds a and b."""
+    names = []
+    for binding in bindings:
+        if binding.startswith("("):
+            pattern, _ = balanced_group(binding, 0)
+        else:
+            pattern = binding.partition(":")[0]
+        names += [match.group(0) for match in re.finditer(NAME, pattern) if not pattern.startswith(":", match.end())]
+    return names
+
+
+def value_agreement(package, parsed, record, key):
+    """Why the context `parsed` isn't that of code in the initial value or
+    the attributes of the stored property or global `key` names (no record).
+    A lazy property's value is in its getter, a wrapped one's is that of the
+    wrapper, `_<name>`, and a global's in `main.swift` is top-level code."""
+    module, chain = key_chain(record, key)
+    type_path, declaration = chain[-1]
+    match = re.fullmatch(r"(?:static |class )?(?:let|var) (.*) (= <initializer>|<attributes>)", declaration)
     if match is None:
-        return f"no record {outer_key}"
-    if parsed["kind"] != "initializer" or parsed["base"] != match.group(1):
-        return f"context {outer_text[:100]} is not the initializer of {match.group(1)}"
+        return f"no record {key}"
+    names = bound_names([match.group(1)] if match.group(2)[0] == "=" else split_top(match.group(1), ", "))
+    if parsed["kind"] == "topLevel" and parsed["inClosure"] and len(chain) == 1 and not type_path:
+        if not package.has_top_level_code(record):
+            return f"top-level code is not the initializer of {', '.join(names) or '_'}"
+        if parsed["module"] not in (module, c99_name(module)):
+            return f"module {parsed['module']} is not {module}"
+        return None
+    allowed = []
+    if parsed["kind"] in ("member", "localMember"):
+        if parsed["initial"]:
+            allowed = names + [backing_name(name) for name in names]
+        elif parsed["accessor"] == "getter":
+            allowed = names
+    if parsed.get("base") not in allowed:
+        context = parsed.get("base") or parsed.get("text") or "top-level code"
+        return f"context {context} is not the initializer of {', '.join(names) or '_'}"
+    if len(chain) > 1:
+        if parsed["kind"] != "localMember" or parsed["typePath"] != type_path:
+            return f"type {parsed['typePath'] or '(none)'} is not the local type {type_path or '(none)'}"
+        return outer_agreement(package, parsed["outer"], record, parent_key(record, key))
+    if parsed["kind"] != "member":
+        return f"local type {parsed['typePath']} is not {type_path or '(none)'}"
+    if parsed["module"] not in (module, c99_name(module)):
+        return f"module {parsed['module']} is not {module}"
+    # An extension's path can be another spelling of its type's, such as
+    # `[Badge]` or a type alias, so only a declared type's path is compared.
+    # After a `where` clause can come the path of a type nested in it.
+    declared = {plain_names(t["name"]) for t in package.scan.get("types", []) if t["kind"] != "extension"} | {""}
+    path, where, _ = type_path.partition(" where ")
+    own = parsed["typePath"]
+    is_nested = where and own.startswith(path + ".") and type_path.endswith("." + own.rpartition(".")[2])
+    if path in declared and own != path and not is_nested:
+        return f"type {own or '(none)'} is not {type_path or '(none)'}"
     return None
+
+
+def outer_agreement(package, outer, record, key):
+    """Why `outer`, the node of the context around a local declaration,
+    disagrees with `key`, which names what the record is nested in."""
+    parsed = read_context(outer)
+    owner = package.record_by_key.get(key)
+    if owner is not None:
+        return agreement(package, parsed, owner)
+    why = value_agreement(package, parsed, record, key)
+    if why and is_unrecorded(package, parsed, record["file"], key):
+        return outer_agreement(package, parsed["outer"], record, key)
+    return why
+
+
+def local_agreement(package, parsed, record):
+    """Why a local declaration, or a member of a local type, disagrees with
+    `record`, which must be nested in the record of its context."""
+    _, chain = key_chain(record, record["key"])
+    what = "local " + (f"type {parsed['typePath']}'s " if parsed["kind"] == "localMember" else "") + parsed["base"]
+    if len(chain) < 2:
+        return f"{what} on a record that is not nested"
+    type_path, declaration = chain[-1]
+    if type_path != parsed.get("typePath", ""):
+        return f"{what} is not in {type_path or 'the function itself'}"
+    why = compare_member(parsed, parse_declaration(declaration), record["kind"])
+    if why:
+        return f"{what}: {why}"
+    return outer_agreement(package, parsed["outer"], record, parent_key(record, record["key"]))
+
+
+def is_unrecorded(package, parsed, file, key):
+    """Whether `parsed`, in the declaration `key` names, is a local
+    declaration that is no record: a local type's stored property's initial
+    value, or an accessor nobody wrote (a lazy variable's getter), never an
+    observer. A record of an accessor of that name is another scope's when
+    it has an entry of its own."""
+    if parsed["kind"] not in ("local", "localMember"):
+        return False
+    if parsed["initial"]:
+        return True
+    if parsed["accessor"] in (None, "willset", "didset"):
+        return False
+    for other in package.records_by_file[file]:
+        if other["key"] in package.entered or not other["key"].startswith(key + " / "):
+            continue
+        # One in an `#if` branch that isn't compiled has no entry either.
+        if parent_key(other, other["key"]) == key and " #if " not in other["key"][len(key):]:
+            type_path, declaration = key_chain(other, other["key"])[1][-1]
+            own = parse_declaration(declaration)
+            if type_path == parsed.get("typePath", "") and compare_member(parsed, own, other["kind"]) is None:
+                return False
+    return True
 
 
 def agreement(package, parsed, record):
     """Why `parsed` (a demangled context) disagrees with `record`; None
     when they agree."""
-    module, chain = key_chain(record)
+    module, chain = key_chain(record, record["key"])
     kind = parsed["kind"]
     if kind == "topLevel":
         if record["kind"] != "topLevel":
@@ -1621,38 +1822,27 @@ def agreement(package, parsed, record):
         if parsed["module"] not in (None, module, c99_name(module)):
             return f"module {parsed['module']} is not {module}"
         return None
-    if kind == "localInitializer":
-        return agreement(package, parse_demangled(parsed["outer"]), record)
-    if kind == "local":
-        if len(chain) < 2:
-            return f"local function {parsed['base']} on a record that is not nested"
-        own = parse_declaration(chain[-1])
-        if "::" in chain[-1] or own["base"] != parsed["base"]:
-            return f"local function {parsed['base']} is not {chain[-1][:60]}"
-        if parsed["labels"] is not None and own["labels"] is not None and parsed["labels"] != own["labels"]:
-            return (f"local function {parsed['base']}'s labels ({':'.join(parsed['labels'])}) "
-                    f"are not ({':'.join(own['labels'])})")
-        return outer_agreement(package, parsed["outer"], record)
-    if kind == "localMember":
-        if len(chain) < 2 or "::" not in chain[-1]:
-            return f"member {parsed['type']}.{parsed['base']} of a local type on another record"
-        local_type, declaration = chain[-1].rsplit("::", 1)
-        if local_type.split(".")[-1] != parsed["type"]:
-            return f"local type {parsed['type']} is not {local_type}"
-        why = compare_member(parsed, parse_declaration(declaration), record["kind"])
-        return why or outer_agreement(package, parsed["outer"], record)
-    if kind in ("initializer", "unknown"):
-        return f"{kind} context: {parsed.get('text', parsed.get('base', ''))[:120]}"
+    if kind == "unknown":
+        return f"unknown context: {parsed['text'][:120]}"
+    if parsed["accessor"] and record["key"] in package.containers and parsed["base"] == "subscript":
+        return "an entry on a subscript whose accessors carry the coverage"
+    if kind in ("local", "localMember"):
+        why = None if parsed["initial"] else local_agreement(package, parsed, record)
+        if (why or parsed["initial"]) and is_unrecorded(package, parsed, record["file"], record["key"]):
+            # Its record is that of the declaration around it.
+            around = agreement(package, read_context(parsed["outer"]), record)
+            return around and (why or around)
+        return why
+    if parsed["initial"]:
+        return f"initializer context: {parsed['base']}"
     if len(chain) > 1:
         return "a member entry on a nested record"
-    if record["kind"] == "subscript" and record["key"] in package.containers:
-        return "an entry on a subscript whose accessors carry the coverage"
     if parsed["module"] != module:
         return f"module {parsed['module']} is not {module}"
     type_path = plain_names(record.get("typePath") or "")
     if parsed["typePath"] != type_path:
         return f"type {parsed['typePath'] or '(none)'} is not {type_path or '(none)'}"
-    return compare_member(parsed, parse_declaration(chain[-1]), record["kind"])
+    return compare_member(parsed, parse_declaration(chain[-1][1]), record["kind"])
 
 
 # --------------------------------------------------------------------------
@@ -1865,12 +2055,13 @@ class Checker:
     def names(self, mapping, demangle):
         self.section("1d  demangled names agree with record keys")
         names = demangle(sorted({function["name"] for function, _, _ in mapping.placed}))
+        trees = demangled_trees(self.package, list(names))
+        self.package.entered = {
+            key for function, _, key in mapping.placed if not is_closure(trees[function["name"]])}
         exceptions = []
         for function, path, key in mapping.placed:
-            record = self.package.record_by_key[key]
-            # The demangler writes the spaces of a name as U+00A0.
-            demangled = plain_names(names[function["name"]].replace("\u00a0", " "))
-            why = agreement(self.package, parse_demangled(demangled), record)
+            parsed = entry_context(function["name"], trees[function["name"]])
+            why = agreement(self.package, parsed, self.package.record_by_key[key])
             if why is not None:
                 why = spelled(why)
                 exceptions.append(f"{path}:{function['regions'][0][0]} {names[function['name']][:140]} -> {key}: {why}")
