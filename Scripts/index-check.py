@@ -340,7 +340,8 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       naming the innermost record, outsideRecords) and the collisions the
       USR separates (records whose keys a collision suffix tells apart, as
       the scan's warnings name the collided keys, with differing USRs) equal
-      the scan's; incompatibleKind and outsideRecords must be 0;
+      the scan's, each row listed as often, in any order; incompatibleKind and
+      outsideRecords must be 0;
   u6  `swift demangle --tree-only` of `$s` + each `s:` USR (primary and
       secondary) agrees with its record's key: type path (T0's `typePath`
       when the record has one, else the type part of the key's last
@@ -4824,6 +4825,18 @@ def compare_index(verdict, join, problems_u3, problems_u6):
         else:
             verdict.result(name, theirs == mine, f"mine {mine}, scan {theirs}")
 
+    def same_rows(name, mine, theirs, present):
+        """Compares two lists by how often each holds a row, not as sets, so a
+        row the scan repeats fails. Rows can repeat on both sides: a record of
+        two collided keys (`K` and `K @ file`) is in both groups."""
+        own, other = Counter(mine), Counter(theirs)
+        verdict.result(name, present and own == other,
+                       f"{sum(own.values())} mine, {sum(other.values())} scan" if present else "absent")
+        verdict.listing(f"only mine: {item}" for item in sorted(set(own) - set(other), key=str))
+        verdict.listing(f"only the scan's: {item}" for item in sorted(set(other) - set(own), key=str))
+        verdict.listing(f"mine {own[item]} times, the scan's {other[item]} times: {item}"
+                        for item in sorted(set(own) & set(other), key=str) if own[item] != other[item])
+
     # u1: units.
     verdict.section("u1 units: the same unit set and classes")
     mine_rows = {row["name"]: row for row in join.unit_rows()}
@@ -4953,14 +4966,10 @@ def compare_index(verdict, join, problems_u3, problems_u6):
 
     # u5: lists.
     verdict.section("u5 disagreements, definitions with no record, collisions")
-    own = {(d["kind"], d["key"], d["usr"]) for d in join.disagreements}
     rows = lookup(block, "disagreements")
     their_rows = flattened(rows) if isinstance(rows, list) else []
-    theirs_set = {(r.get("kind"), r.get("key"), r.get("usr")) for r in their_rows}
-    verdict.result("disagreements (kind, key, USR)", rows is not MISSING and own == theirs_set,
-                   f"{len(own)} mine, {len(theirs_set)} scan" if rows is not MISSING else "absent")
-    verdict.listing(f"only mine: {item}" for item in sorted(own - theirs_set, key=str))
-    verdict.listing(f"only the scan's: {item}" for item in sorted(theirs_set - own, key=str))
+    same_rows("disagreements (kind, key, USR)", [(d["kind"], d["key"], d["usr"]) for d in join.disagreements],
+              [(r.get("kind"), r.get("key"), r.get("usr")) for r in their_rows], rows is not MISSING)
     positions = {(d["kind"], d["key"], d["usr"]): (d["file"], d["line"], d["column"]) for d in join.disagreements}
     wrong = [f"{(r.get('kind'), r.get('key'), r.get('usr'))}: scan {(path_of(package, r.get('file')), r.get('line'), r.get('column'))}, "
              f"mine {positions[(r.get('kind'), r.get('key'), r.get('usr'))]}"
@@ -4970,25 +4979,18 @@ def compare_index(verdict, join, problems_u3, problems_u6):
     if wrong:
         verdict.result("disagreement positions", False, f"{len(wrong)} differ")
         verdict.listing(wrong)
-    own_none = {(d["subreason"], spelled(d["usr"]), d["file"], d["line"], d["column"], d["key"]) for d in join.no_record}
     rows = lookup(block, "withoutRecord", "definitionsWithoutRecord")
-    their_none = {(r.get("subreason", r.get("subReason", r.get("reason"))), r.get("usr"),
-                   path_of(package, r.get("file")), r.get("line"), r.get("column"), r.get("key"))
-                  for r in flattened(rows)} if isinstance(rows, list) else set()
-    verdict.result("definitions with no record (sub-reason, USR, place, record for incompatibleKind)",
-                   rows is not MISSING and own_none == their_none,
-                   f"{len(own_none)} mine, {len(their_none)} scan" if rows is not MISSING else "absent")
-    verdict.listing(f"only mine: {item}" for item in sorted(own_none - their_none, key=str))
-    verdict.listing(f"only the scan's: {item}" for item in sorted(their_none - own_none, key=str))
-    own_collisions = {(member["key"], spelled(member["usr"])) for group in join.collision_groups
-                      for member in group["records"] if member["usr"]}
+    same_rows("definitions with no record (sub-reason, USR, place, record for incompatibleKind)",
+              [(d["subreason"], spelled(d["usr"]), d["file"], d["line"], d["column"], d["key"]) for d in join.no_record],
+              [(r.get("subreason", r.get("subReason", r.get("reason"))), r.get("usr"),
+                path_of(package, r.get("file")), r.get("line"), r.get("column"), r.get("key"))
+               for r in flattened(rows)] if isinstance(rows, list) else [], rows is not MISSING)
     rows = lookup(block, "collisions")
-    their_collisions = {(r.get("key"), r.get("usr")) for r in flattened(rows) if r.get("usr")} \
-        if isinstance(rows, list) else set()
-    verdict.result("collisions the USR separates (key, USR)", rows is not MISSING and own_collisions == their_collisions,
-                   f"{len(own_collisions)} mine, {len(their_collisions)} scan" if rows is not MISSING else "absent")
-    verdict.listing(f"only mine: {item}" for item in sorted(own_collisions - their_collisions, key=str))
-    verdict.listing(f"only the scan's: {item}" for item in sorted(their_collisions - own_collisions, key=str))
+    same_rows("collisions the USR separates (key, USR)",
+              [(member["key"], spelled(member["usr"])) for group in join.collision_groups
+               for member in group["records"] if member["usr"]],
+              [(r.get("key"), r.get("usr")) for r in flattened(rows) if r.get("usr")] if isinstance(rows, list) else [],
+              rows is not MISSING)
 
     # Files and roll-ups.
     verdict.section("files hashed after the build, and the roll-ups")
