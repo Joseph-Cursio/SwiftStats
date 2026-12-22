@@ -37,6 +37,27 @@ extension CoverageMapperTests {
     }
 
     @Test("""
+        the entry of top-level code that uses `await`, `async_Main` in every module, is split by statement lines \
+        like `<module>_main`: a global first in the file doesn't take the statements with it
+        """, arguments: ["Lib_main", "main", "async_Main"])
+    func asyncTopLevelCode(name: String) throws {
+        let lib = #""@ROOT@/Sources/Lib/Lib.swift""#
+        let report = try Self.mapping(
+            files: #"{"filename":\#(lib),"segments":[[1,1,0,true,true,false],[3,18,0,false,false,false]]}"#,
+            functions: #"{"name":"\#(name)","count":0,"filenames":[\#(lib)],"#
+                + #""regions":[[1,1,1,15,0,0,0,0],[2,1,2,14,0,0,0,0],[3,1,3,18,0,0,0,0]]}"#,
+            text: "let config = 1\nprint(config)\nawait Task.yield()\n"
+        )
+
+        let record = try #require(report.records.first { $0.key == "Lib::<top-level code> @ Sources/Lib/Lib.swift" })
+        #expect(record.regions == CoverageTally(covered: 0, total: 2))
+        #expect(record.lines == CoverageTally(covered: 0, total: 2))
+        let attachment = try #require(report.attachments.first)
+        #expect(report.attachments.count == 1 && attachment.regions == CoverageTally(covered: 0, total: 1))
+        #expect(report.unmapped.isEmpty)
+    }
+
+    @Test("""
         a C target's file, which SwiftPM instruments, is dropped as not Swift: neither another package's nor an \
         unmapped production file
         """)

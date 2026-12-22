@@ -84,6 +84,8 @@ LIMIT = 20
 NO_DATA = "no coverage data"
 NOT_LINKED = "not linked into any test bundle"
 EXPANSION_REASON = "macro or expansion region"
+# The entry of top-level code that uses `await`, whatever its module.
+ASYNC_MAIN = "async_Main"
 NO_CODE = "no code region"
 PAST_RECORD = "region extends past its record"
 
@@ -1194,7 +1196,7 @@ class Mapping:
             return
         records = self.package.records_by_file[path]
         top_level = next((r for r in records if r["kind"] == "topLevel"), None)
-        if top_level is not None and function["name"] in (f"{c99_name(module)}_main", "main"):
+        if top_level is not None and function["name"] in (f"{c99_name(module)}_main", "main", ASYNC_MAIN):
             statements = self.package.statement_lines(path)
             own = [r for r in code if r.start[0] in statements]
             # No region on a statement line: the record gets no entry (null).
@@ -1449,13 +1451,18 @@ def lcov_lines(package):
 
 
 def report_rows(package, filenames):
-    """{mangled name: (regions, missed regions, lines, missed lines)} from
-    `llvm-cov report -show-functions` over `filenames`."""
+    """{(filename, mangled name): (regions, missed regions, lines, missed
+    lines)} from `llvm-cov report -show-functions` over `filenames`. Two
+    modules can each have an entry named `async_Main`."""
     rows = {}
+    filename = None
     for start in range(0, len(filenames), 200):
         output = run([package.tools["llvm-cov"], "report", "-show-functions", "-instr-profile", package.profdata,
                       *package.objects(), *filenames[start:start + 200]])
         for line in output.splitlines():
+            if line.startswith("File '"):
+                filename = line[len("File '"):].rpartition("'")[0]
+                continue
             parts = line.split()
             if len(parts) < 7 or parts[0] in ("Name", "TOTAL", "File") or parts[0].startswith("-"):
                 continue
@@ -1463,7 +1470,7 @@ def report_rows(package, filenames):
                 row = (int(parts[1]), int(parts[2]), int(parts[4]), int(parts[5]))
             except ValueError:
                 continue
-            rows[parts[0]] = row
+            rows[filename, parts[0]] = row
     return rows
 
 
@@ -1804,7 +1811,9 @@ def read_context(node):
 def entry_context(name, tree):
     """`read_context` of the entry `name`, whose demangled tree is `tree`."""
     if tree is None:
-        if name == "main" or name.endswith("_main"):
+        if name in ("main", ASYNC_MAIN):
+            return {"kind": "topLevel", "module": None}
+        if name.endswith("_main"):
             return {"kind": "topLevel", "module": name[: -len("_main")] or None}
         return {"kind": "unknown", "text": name}
     nodes = [child for child in tree.children if child.kind not in BESIDE]
@@ -2266,11 +2275,13 @@ class Checker:
     def report(self, mapping, scan):
         self.section("1c  llvm-cov report -show-functions agrees")
         kept = sorted(filename for filename, (kind, _, _, _) in mapping.classes.items() if kind == "kept")
-        rows = report_rows(self.package, kept)
-        entries = [entry for key in mapping.entries for entry in mapping.entries[key]]
+        rows = {(mapping.classes[filename][1], name): row
+                for (filename, name), row in report_rows(self.package, kept).items()}
+        files = {key: self.package.record_by_key[key]["file"] for key in mapping.entries}
+        entries = [(files[key], *entry) for key in mapping.entries for entry in mapping.entries[key]]
         anchor = []
-        for name, _, _, regions in entries:
-            row = rows.get(name)
+        for file, name, _, _, regions in entries:
+            row = rows.get((file, name))
             if row is None:
                 anchor.append(f"{name}: no report row")
                 continue
@@ -2289,7 +2300,8 @@ class Checker:
         adjusted = []
         for key, record_entries in sorted(mapping.entries.items()):
             record = self.package.record_by_key[key]
-            if record["kind"] == "topLevel" or any(e[0] not in rows for e in record_entries):
+            of_entries = [rows.get((files[key], entry[0])) for entry in record_entries]
+            if record["kind"] == "topLevel" or None in of_entries:
                 continue
             item = scanned.get(key)
             if item is None:
@@ -2299,8 +2311,8 @@ class Checker:
             unique = deduplicated(regions)
             duplicates = len(regions) - len(unique)
             covered_duplicates = sum(1 for r in regions if r.count > 0) - sum(1 for r in unique if r.count > 0)
-            total = sum(rows[e[0]][0] for e in record_entries) - duplicates
-            missed_covered = sum(rows[e[0]][0] - rows[e[0]][1] for e in record_entries) - covered_duplicates
+            total = sum(row[0] for row in of_entries) - duplicates
+            missed_covered = sum(row[0] - row[1] for row in of_entries) - covered_duplicates
             expected = {"covered": missed_covered, "total": total}
             if item.get("regions") != expected:
                 differences.append(f"{key}: regions {item.get('regions')} / llvm-cov rows minus duplicates {expected}")
@@ -2308,7 +2320,7 @@ class Checker:
                 folded += 1
                 continue
             name = record_entries[0][0]
-            row = rows[name]
+            row = of_entries[0]
             nested = mapping.nested_spans(record)
             lines = line_stats(build_segments(record_entries[0][3], lambda a, b: min(a + b, INT64_MAX)))
             starts = {r.start[0] for r in record_entries[0][1]}
