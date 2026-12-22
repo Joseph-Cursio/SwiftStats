@@ -67,11 +67,10 @@ struct ReferenceResolver {
             guard let definition = join.primaryDefinitions[record.key] else {
                 continue
             }
-            for relation in definition.occurrence.relations
-            where relation.roles & IndexSymbolKind.RelationRole.accessorOf != 0 {
-                accessors[relation.usr, default: []].append((record.key, record.accessorKind ?? "get"))
+            for property in USRKinds.accessorOwners(of: definition.occurrence) {
+                accessors[property, default: []].append((record.key, record.accessorKind ?? "get"))
                 if properties[record.key] == nil {
-                    properties[record.key] = relation.usr
+                    properties[record.key] = property
                 }
             }
         }

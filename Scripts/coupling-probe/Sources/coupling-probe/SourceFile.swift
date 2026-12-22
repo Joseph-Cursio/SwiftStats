@@ -5,10 +5,12 @@
 //  One file read and parsed: its bytes are read, a UTF-8 byte order mark
 //  is taken off and remembered (SwiftStats' columns on line 1 of such a
 //  file count its 3 bytes, design §3.1 and §3.9), and the rest is decoded
-//  strictly as UTF-8 and parsed with SwiftParser.
+//  strictly as UTF-8 and parsed with SwiftParser, its `mutate` accessors
+//  read as Swift 6.4 reads them.
 //
 
 import Foundation
+@_spi(ExperimentalLanguageFeatures)
 import SwiftParser
 import SwiftSyntax
 
@@ -36,6 +38,7 @@ struct SourceFile {
             tree = nil
             return
         }
-        tree = Parser.parse(source: text)
+        var parser = Parser(text, experimentalFeatures: [.borrowAndMutateAccessors])
+        tree = SourceFileSyntax.parse(from: &parser)
     }
 }

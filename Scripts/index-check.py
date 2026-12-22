@@ -302,8 +302,9 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       innermost record holding its (line, UTF-8 column) (latest start,
       earliest end, key in NFC by its bytes) when design 3.2's kind table
       allows it (an accessor record takes a function or method kind of its
-      accessor's subkind, 1016 for `init`; the function kind is allowed for
-      global and local computed variables' accessors); a getter whose
+      accessor's subkind, 1016 for `init`, 1017 for `borrow`, 1018 for
+      `mutate`; the function kind is allowed for global and local computed
+      variables' accessors); a getter whose
       innermost record is a subscript record with no accessor records of
       its own (children of kind
       accessor named `subscript`; a local computed property's getter in its
@@ -408,10 +409,11 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       symbol` keeps it a symbol instead (design 4.1's original text). A
       reference to a USR
       counts for the record holding it as primary or secondary USR, and for
-      the accessor records whose definition's accessorOf names it, by role:
-      read for get, _read/read and unsafeAddress, write for set,
-      _modify/modify, unsafeMutableAddress, willSet and didSet, neither
-      role for all of them (both roles: both sets); a reference to a
+      the accessor records whose definition's childOf or accessorOf (which
+      _read, _modify, init, borrow and mutate lack) names it, by role:
+      read for get, _read/read, borrow and unsafeAddress, write for set,
+      _modify/modify, mutate, unsafeMutableAddress, willSet and didSet,
+      neither role for all of them (both roles: both sets); a reference to a
       protocol requirement (a USR some occurrence's overrideOf names, whose
       package definition's childOf is a protocol, or whose `swift demangle
       --tree-only` context is a protocol, or a `c:` USR with `(pl)`) also
@@ -436,8 +438,9 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       name is the last one read. Null for a
       record without a primary USR (zeros or false are accepted and
       counted). `witness`: the record's primary or secondary USR, or an
-      accessor's accessorOf property, is the symbol of an occurrence (any
-      role, implicit included) that has an overrideOf relation.
+      accessor's property (its childOf or accessorOf), is the symbol of an
+      occurrence (any role, implicit included) that has an overrideOf
+      relation.
       Module edges: `package` edges from a target to another package target
       with `references` (distinct (file, line, column, USR, roles) of
       references in the first whose USR has a definition, any kind, in a
@@ -771,8 +774,8 @@ JSON's `deadCode` block (design 9.2), its roll-ups and, with --store, the
              usr       (index used) an `ids` USR is a record's primary or
                        secondary USR (my own u2 join) -> those records;
              property  (index used) a `var.*` entry whose `ids` USR some
-                       accessor record's definition names through accessorOf
-                       -> those accessor records (every accessor kind);
+                       accessor record's definition names through childOf or
+                       accessorOf -> those accessor records (every accessor kind);
              type      class, struct, enum or protocol: with the index the
                        package type (u7's placement) whose USR is an `ids`
                        entry, without it the innermost type record of a
@@ -856,7 +859,7 @@ force either; `--without-mapping` runs the run part alone.
 Inputs `dead` (mapping part) trusts, besides the run part's:
   - with the index, this script's own read of the store and `usr`'s join
     (u2) and type placement and ownership (u7: childOf chains, extendedBy
-    heads, accessorOf relations, local properties), as checked in plan
+    heads, accessors' properties, local properties), as checked in plan
     steps 5a and 5b;
   - the scan JSON's `records` (`key`, `file`, `kind`, `accessorKind`,
     `range`, `parentKey`, `module`, `role`, `typePath`, `strippedLines`),
@@ -3937,7 +3940,8 @@ def build_mode(arguments):
 
 # indexstore_symbol_kind_t, _subkind_t, _property_t and _role_t, as
 # indexstore_functions.h at indexstore-db 64aa0b2 numbers them, plus the
-# `init` accessor's raw subkind 1016, which the header lacks (design 2.2).
+# `init`, `borrow` and `mutate` accessors' raw subkinds 1016 to 1018, which
+# the header lacks (design 2.2).
 KIND_PROTOCOL = 8
 KIND_FUNCTION = 12
 KIND_INSTANCE_METHOD = 16
@@ -3965,18 +3969,20 @@ SUBKIND_SUBSCRIPT = 1011
 SUBKIND_READ = 1014
 SUBKIND_MODIFY = 1015
 SUBKIND_INIT_ACCESSOR = 1016
+SUBKIND_BORROW = 1017
+SUBKIND_MUTATE = 1018
 OPERATOR_SUBKINDS = {SUBKIND_PREFIX_OPERATOR, SUBKIND_POSTFIX_OPERATOR, SUBKIND_INFIX_OPERATOR}
 ACCESSOR_SUBKINDS = {
     "get": SUBKIND_GETTER, "set": SUBKIND_SETTER, "willSet": SUBKIND_WILL_SET, "didSet": SUBKIND_DID_SET,
     "_read": SUBKIND_READ, "read": SUBKIND_READ, "_modify": SUBKIND_MODIFY, "modify": SUBKIND_MODIFY,
     "unsafeAddress": SUBKIND_ADDRESSOR, "unsafeMutableAddress": SUBKIND_MUTABLE_ADDRESSOR,
-    "init": SUBKIND_INIT_ACCESSOR,
+    "init": SUBKIND_INIT_ACCESSOR, "borrow": SUBKIND_BORROW, "mutate": SUBKIND_MUTATE,
 }
 ACCESSOR_KEYWORDS = {
     SUBKIND_GETTER: ("get",), SUBKIND_SETTER: ("set",), SUBKIND_WILL_SET: ("willSet",),
     SUBKIND_DID_SET: ("didSet",), SUBKIND_READ: ("_read", "read"), SUBKIND_MODIFY: ("_modify", "modify"),
     SUBKIND_ADDRESSOR: ("unsafeAddress",), SUBKIND_MUTABLE_ADDRESSOR: ("unsafeMutableAddress",),
-    SUBKIND_INIT_ACCESSOR: ("init",),
+    SUBKIND_INIT_ACCESSOR: ("init",), SUBKIND_BORROW: ("borrow",), SUBKIND_MUTATE: ("mutate",),
 }
 ROLE_DEFINITION = 1 << 1
 ROLE_IMPLICIT = 1 << 8
@@ -4014,6 +4020,7 @@ DEMANGLED_ACCESSORS = {
     "read": {"_read", "read"}, "read2": {"_read", "read"}, "modify": {"_modify", "modify"},
     "modify2": {"_modify", "modify"}, "unsafeAddressor": {"unsafeAddress"},
     "unsafeMutableAddressor": {"unsafeMutableAddress"}, "init": {"init"},
+    "borrow": {"borrow"}, "mutate": {"mutate"},
 }
 # A name in a key: escaped, or Swift's identifier characters, any beyond ASCII taken as one.
 PLAIN_NAME = r"(?:[A-Za-z_]|[^\x00-\x7f])(?:[A-Za-z0-9_$]|[^\x00-\x7f])*"
@@ -4226,7 +4233,7 @@ ACCESSOR_NODES = {
     "Getter": "getter", "GlobalGetter": "getter", "Setter": "setter", "WillSet": "willset", "DidSet": "didset",
     "ReadAccessor": "read", "Read2Accessor": "read2", "ModifyAccessor": "modify", "Modify2Accessor": "modify2",
     "UnsafeAddressor": "unsafeAddressor", "UnsafeMutableAddressor": "unsafeMutableAddressor",
-    "InitAccessor": "init",
+    "InitAccessor": "init", "BorrowAccessor": "borrow", "MutateAccessor": "mutate",
 }
 CONSTRUCTOR_NODES = {"Constructor", "Allocator"}
 DESTRUCTOR_NODES = {"Destructor", "Deallocator", "IsolatedDeallocator"}
@@ -5517,8 +5524,8 @@ NOMINAL_KINDS = {KIND_ENUM, KIND_STRUCT, KIND_CLASS, KIND_PROTOCOL}
 TYPE_RECORD_KINDS = {"struct": {KIND_STRUCT}, "class": {KIND_CLASS}, "actor": {KIND_CLASS}, "enum": {KIND_ENUM},
                      "protocol": {KIND_PROTOCOL}}
 # Design 4.1: which accessors a read and a write reference count for.
-READING_ACCESSORS = {"get", "_read", "read", "unsafeAddress"}
-WRITING_ACCESSORS = {"set", "_modify", "modify", "unsafeMutableAddress", "willSet", "didSet"}
+READING_ACCESSORS = {"get", "_read", "read", "borrow", "unsafeAddress"}
+WRITING_ACCESSORS = {"set", "_modify", "modify", "mutate", "unsafeMutableAddress", "willSet", "didSet"}
 # Design 4.1's `references:` rule strings: the original text's (local
 # containers kept as symbols, every protocol requirement expanded), and the
 # as-built note's (step 5b's readings, adopted at the done-when), which the
@@ -5900,8 +5907,10 @@ class Coupling:
             key = record["key"]
             if record["kind"] != "accessor" or key not in join.primary_definitions:
                 continue
+            # Every accessor is childOf its property; `_read`, `_modify`,
+            # `init`, `borrow` and `mutate` ones aren't accessorOf it.
             for relation in join.primary_definitions[key]["relations"]:
-                if relation["roles"] & RELATION_ACCESSOR_OF:
+                if relation["roles"] & (RELATION_CHILD_OF | RELATION_ACCESSOR_OF):
                     self.accessors_of[relation["usr"]].append((key, record.get("accessorKind") or "get"))
                     self.property_of.setdefault(key, relation["usr"])
         self.witness = {}
@@ -7801,9 +7810,9 @@ DESIGN_CLASSES_RULE = ("build, outside the root, test targets (the scanned file'
                        "directory or modules), unscanned, files changed during the scan, local declarations (index "
                        "local property, or a variable inside a function record), else production")
 DESIGN_MAP_RULE = ("outermost unused declarations: by USR to the record (a property's accessor records by role-free "
-                   "accessorOf), a type to every record it owns in any file (extensions folded, as outskirts folds "
-                   "them), an extension to the records in its range, else a function by its name position; others "
-                   "attached for listing")
+                   "childOf or accessorOf), a type to every record it owns in any file (extensions folded, as "
+                   "outskirts folds them), an extension to the records in its range, else a function by its name "
+                   "position; others attached for listing")
 
 
 def kind_group(kind):

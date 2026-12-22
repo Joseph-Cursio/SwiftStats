@@ -4,12 +4,13 @@
 //
 //  What the dead-code mapping takes from the `index` collector's read
 //  (M7, design §5.4): the records holding each USR as their primary or
-//  secondary USR, each property's accessor records (`accessorOf`, as the
-//  reference graph routes a property's references), the package types by
-//  USR with the type record each is placed on and its identity, each
-//  record's owning package type by its primary USR, and the package type
-//  owning each extension record (`TypeOwnership`). Absent when the index
-//  didn't run, and the mapping then goes by position.
+//  secondary USR, each property's accessor records
+//  (`USRKinds.accessorOwners`, as the reference graph routes a property's
+//  references), the package types by USR with the type record each is
+//  placed on and its identity, each record's owning package type by its
+//  primary USR, and the package type owning each extension record
+//  (`TypeOwnership`). Absent when the index didn't run, and the mapping
+//  then goes by position.
 //
 
 /// The index facts the dead-code mapping reads.
@@ -49,9 +50,8 @@ struct DeadCodeIndex: Sendable {
             guard let definition = join.primaryDefinitions[record.key] else {
                 continue
             }
-            for relation in definition.occurrence.relations
-            where relation.roles & IndexSymbolKind.RelationRole.accessorOf != 0 {
-                accessors[relation.usr, default: []].insert(record.key)
+            for property in USRKinds.accessorOwners(of: definition.occurrence) {
+                accessors[property, default: []].insert(record.key)
             }
         }
         accessorsByProperty = accessors

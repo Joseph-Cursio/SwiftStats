@@ -8,7 +8,6 @@
 //
 
 import Foundation
-import SwiftParser
 import SwiftSyntax
 
 /// Parses file versions.
@@ -24,7 +23,7 @@ enum HistoryParser {
 
     /// `source` at `path` in `module`, parsed as a scan parses it.
     static func parse(_ source: String, path: String, module: String, isTest: Bool) -> HistoryFile {
-        let tree = Parser.parse(source: source)
+        let tree = SourceDecoding.parse(source)
         let context = FileContext(
             module: module,
             file: path,

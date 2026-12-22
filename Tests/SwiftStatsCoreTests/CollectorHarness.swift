@@ -1,5 +1,4 @@
 import Foundation
-import SwiftParser
 @testable import SwiftStatsCore
 import SwiftSyntax
 
@@ -29,7 +28,7 @@ enum CollectorHarness {
         isTestTarget: Bool,
         testCaseClasses: Set<String>
     ) -> [FunctionRecord] {
-        let tree = Parser.parse(source: source)
+        let tree = SourceDecoding.parse(source)
         let context = FileContext(
             module: "Lib",
             file: file,
@@ -44,7 +43,7 @@ enum CollectorHarness {
     /// A collector that has walked a production file at the default path,
     /// for what it notes beside its records (`selectors`).
     static func walked(_ source: String) -> FunctionCollector {
-        let tree = Parser.parse(source: source)
+        let tree = SourceDecoding.parse(source)
         let context = FileContext(
             module: "Lib",
             file: defaultFile,
@@ -67,7 +66,7 @@ enum CollectorHarness {
 
     /// Type records of a production file at the default path.
     static func types(_ source: String) -> [TypeRecord] {
-        let tree = Parser.parse(source: source)
+        let tree = SourceDecoding.parse(source)
         let context = FileContext(
             module: "Lib",
             file: defaultFile,
@@ -81,7 +80,7 @@ enum CollectorHarness {
 
     /// Risk markers of a production file at the default path.
     static func markers(_ source: String) -> [RawFinding] {
-        let tree = Parser.parse(source: source)
+        let tree = SourceDecoding.parse(source)
         let context = FileContext(
             module: "Lib",
             file: defaultFile,
@@ -95,7 +94,7 @@ enum CollectorHarness {
 
     /// API declarations of a file of module `Lib`.
     static func declarations(_ source: String) -> [APIDeclaration] {
-        DeclarationCollector.collect(Parser.parse(source: source), module: "Lib")
+        DeclarationCollector.collect(SourceDecoding.parse(source), module: "Lib")
     }
 
     /// Keys of a production file at the default path.

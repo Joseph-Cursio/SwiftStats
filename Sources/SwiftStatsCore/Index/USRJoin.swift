@@ -100,8 +100,8 @@ struct USRJoin {
 
     /// The rule, as the `index` collector's `usr:` option states it.
     static let rule = "non-implicit function-like definitions to the innermost record holding the definition's "
-        + "line and UTF-8 column, kind and subkind compatible; a shorthand subscript's getter as its secondary "
-        + "accessor USR"
+        + "line and UTF-8 column, kind and subkind compatible, borrow and mutate accessors included; a shorthand "
+        + "subscript's getter as its secondary accessor USR"
 
     /// Each record's primary USR, by key, records in a disagreement left
     /// out.

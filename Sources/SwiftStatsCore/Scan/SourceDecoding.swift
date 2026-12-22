@@ -13,6 +13,7 @@
 //
 
 import Foundation
+@_spi(ExperimentalLanguageFeatures)
 import SwiftParser
 import SwiftSyntax
 
@@ -20,6 +21,22 @@ import SwiftSyntax
 enum SourceDecoding {
     /// The UTF-8 byte order mark.
     private static let byteOrderMark = Array("\u{FEFF}".utf8)
+    /// The parser features a scan reads a file with. Swift 6.4 compiles
+    /// `mutate` accessors without a flag, and takes `mutate` at the start of
+    /// an accessor block as one even where a function has that name, but
+    /// swift-syntax 603 reads them only with this feature on: without it a
+    /// `mutate` body goes to a getter or to no record, and can end the type
+    /// it is in early (issue 100). `coroutineAccessors` stays off, as in
+    /// the compiler: with it, a getter calling `read { … }` would parse as
+    /// a `read` accessor.
+    private static let parserFeatures: Parser.ExperimentalFeatures = [.borrowAndMutateAccessors]
+
+    /// `source` parsed as the Swift the compiler takes, for a scan and for
+    /// the history, whose keys must be the scan's.
+    static func parse(_ source: String) -> SourceFileSyntax {
+        var parser = Parser(source, experimentalFeatures: parserFeatures)
+        return SourceFileSyntax.parse(from: &parser)
+    }
 
     /// `data`, the bytes of the file at `path` (relative to the package
     /// root), decoded and parsed; nil when the bytes aren't UTF-8, which a
@@ -33,7 +50,7 @@ enum SourceDecoding {
         return ParsedFile(
             path: path,
             source: source,
-            tree: Parser.parse(source: source),
+            tree: parse(source),
             hasByteOrderMark: data.starts(with: byteOrderMark),
             sha256: ContentHash.sha256(data)
         )

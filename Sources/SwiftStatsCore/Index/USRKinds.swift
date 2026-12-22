@@ -43,6 +43,8 @@ enum USRKinds {
         "modify": IndexSymbolKind.Subkind.swiftAccessorModify,
         "unsafeAddress": IndexSymbolKind.Subkind.swiftAccessorAddressor,
         "unsafeMutableAddress": IndexSymbolKind.Subkind.swiftAccessorMutableAddressor,
+        "borrow": IndexSymbolKind.Subkind.swiftAccessorBorrow,
+        "mutate": IndexSymbolKind.Subkind.swiftAccessorMutate,
         "init": IndexSymbolKind.Subkind.swiftAccessorInit
     ]
 
@@ -60,6 +62,16 @@ enum USRKinds {
     /// property, or a subscript.
     static func isProperty(_ kind: Int) -> Bool {
         propertyKinds.contains(kind)
+    }
+
+    /// The USRs of the properties and subscripts that `accessor`, an
+    /// accessor's definition, is an accessor of: those its `childOf` or
+    /// `accessorOf` relations name. `childOf` is on every accessor;
+    /// `accessorOf` isn't on a `_read`, `_modify`, `init`, `borrow` or
+    /// `mutate` one.
+    static func accessorOwners(of accessor: IndexOccurrenceFact) -> [String] {
+        let roles = IndexSymbolKind.RelationRole.childOf | IndexSymbolKind.RelationRole.accessorOf
+        return accessor.relations.filter { $0.roles & roles != 0 }.map(\.usr)
     }
 
     /// Whether a definition of `occurrence`'s symbol can be `record`'s
