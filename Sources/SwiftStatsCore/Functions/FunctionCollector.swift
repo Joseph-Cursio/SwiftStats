@@ -24,7 +24,7 @@ final class FunctionCollector: SyntaxVisitor {
     /// that share a name in sibling blocks of one function.
     var nestedKeyCounts: [String: Int] = [:]
     /// Types this file declares `private` or `fileprivate`.
-    var fileScopedTypes: Set<String> = []
+    var fileScopedTypes: FileScopedPaths = []
     /// Key of the file's top-level-code record, if it has one.
     var topLevelKey: String?
     /// The top-level statements that record covers.

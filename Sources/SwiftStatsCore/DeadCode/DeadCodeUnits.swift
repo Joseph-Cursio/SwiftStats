@@ -18,8 +18,9 @@
 struct DeadCodeUnits {
     /// Each record's parent record, by key.
     private let parents: [String: String]
-    /// The units, by identifier.
-    private var units: [String: DeadCodeUnit] = [:]
+    /// The units, by their identifiers' bytes: two types whose names
+    /// `String`'s `==` reads as equal are two units.
+    private var units: [[UInt8]: DeadCodeUnit] = [:]
 
     /// No units yet, records' parents read from `parents` (each record's
     /// `parentKey`, by key).
@@ -29,8 +30,9 @@ struct DeadCodeUnits {
 
     /// Adds `unit`, unless a unit of its identifier is there.
     mutating func add(_ unit: DeadCodeUnit) {
-        if units[unit.identifier] == nil {
-            units[unit.identifier] = unit
+        let bytes = Array(unit.identifier.utf8)
+        if units[bytes] == nil {
+            units[bytes] = unit
         }
     }
 
@@ -39,7 +41,7 @@ struct DeadCodeUnits {
         let ordered = units.values.sorted { CodePointOrder.precedes($0.identifier, $1.identifier) }
         return ordered.filter { unit in
             ordered.contains { other in
-                guard other.identifier != unit.identifier, holds(other, unit) else {
+                guard other.identifier.utf8.elementsEqual(unit.identifier.utf8) == false, holds(other, unit) else {
                     return false
                 }
                 let mutual = holds(unit, other) && CodePointOrder.precedes(unit.identifier, other.identifier)

@@ -52,6 +52,11 @@ struct TypeOwnership {
 
     /// The package types, by USR.
     let types: [String: PackageType]
+    /// The other identities of the package types that stand for several, by
+    /// USR: those of the later types whose Objective-C USR `String`'s `==`
+    /// reads as the first one's and whose name differs from its name in
+    /// Unicode form alone.
+    let respelled: [String: [TypeIdentity]]
     /// The scan's type records.
     let records: [TypeRecord]
     /// The type definitions that found no type record of a matching kind,
@@ -75,30 +80,37 @@ struct TypeOwnership {
     init(
         facts: OccurrenceFacts,
         records: [TypeRecord],
-        fileScopedTypes: [String: Set<String>],
+        fileScopedTypes: [String: FileScopedPaths],
         testModules: Set<String>,
         joinable: Set<String>
     ) {
         self.records = records
-        identities = records.map { TypeIdentity($0, fileScopedTypes: fileScopedTypes[$0.file] ?? []) }
+        let named = records.map { TypeIdentity($0, fileScopedTypes: fileScopedTypes[$0.file] ?? []) }
+        identities = named
         recordsByFile = Dictionary(grouping: records.indices) { records[$0].file }
         var placed: [String: PackageType] = [:]
         var typeRecords: [Int: String] = [:]
         var missed: [OccurrenceFacts.Located] = []
+        var others: [String: [TypeIdentity]] = [:]
         for located in facts.typeDefinitions.sorted(by: Self.definitionOrder) {
             let occurrence = located.occurrence
-            guard placed[occurrence.usr] == nil else {
+            let position = SourcePosition(line: occurrence.line, column: occurrence.column)
+            let innermost = Self.innermost(in: located.file, at: position, records: records, byFile: recordsByFile)
+                .flatMap { Self.indexKinds[records[$0].kind] == occurrence.kind ? $0 : nil }
+            if let kept = placed[occurrence.usr] {
+                if let other = innermost.map({ named[$0] }), other == kept.identity,
+                   ([kept.identity] + others[kept.usr, default: []]).allSatisfy({ $0.isSameType(as: other) == false }) {
+                    others[kept.usr, default: []].append(other)
+                }
                 continue
             }
-            let position = SourcePosition(line: occurrence.line, column: occurrence.column)
-            guard let index = Self.innermost(in: located.file, at: position, records: records, byFile: recordsByFile),
-                  Self.indexKinds[records[index].kind] == occurrence.kind else {
+            guard let index = innermost else {
                 missed.append(located)
                 continue
             }
             placed[occurrence.usr] = PackageType(
                 usr: occurrence.usr,
-                identity: identities[index],
+                identity: named[index],
                 record: index,
                 module: records[index].module,
                 isProduction: testModules.contains(records[index].module) == false
@@ -108,6 +120,7 @@ struct TypeOwnership {
             }
         }
         types = placed
+        respelled = others
         typeOfRecord = typeRecords
         unplaced = missed
         extensionOfRecord = Self.extensions(facts, records: records, byFile: recordsByFile, joinable: joinable)
@@ -244,11 +257,21 @@ struct TypeOwnership {
     /// Whether one of the package types `first` and `second` is nested in
     /// the other, as `TypeIdentity.isNested(in:)` says: a `private` type
     /// nested in a plain one counts, though only the inner one is
-    /// file-scoped.
+    /// file-scoped. What is nested in any of the types one stands for
+    /// (`respelled`) is nested in it.
     func isNested(_ first: String, _ second: String) -> Bool {
         guard let lhs = types[first]?.identity, let rhs = types[second]?.identity else {
             return false
         }
-        return lhs.isNested(in: rhs) || rhs.isNested(in: lhs)
+        if lhs.isNested(in: rhs) || rhs.isNested(in: lhs) {
+            return true
+        }
+        guard respelled[first] != nil || respelled[second] != nil else {
+            return false
+        }
+        let others = [rhs] + respelled[second, default: []]
+        return ([lhs] + respelled[first, default: []]).contains { one in
+            others.contains { one.isNested(in: $0) || $0.isNested(in: one) }
+        }
     }
 }

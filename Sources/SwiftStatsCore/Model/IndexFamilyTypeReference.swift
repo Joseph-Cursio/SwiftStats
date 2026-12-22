@@ -4,7 +4,9 @@
 //
 //  A production family's reference to a type of the package, or to a
 //  member of it (owning type as design §4.3 finds it), from the T1 build's
-//  index (M7, design §4.4, for hidden coupling).
+//  index (M7, design §4.4, for hidden coupling). Two types whose paths
+//  `String`'s `==` reads as equal but whose bytes differ are two types to
+//  Swift, so references to them are told apart by the path's bytes.
 //
 
 /// One family's reference to a package type.
@@ -25,5 +27,11 @@ public struct IndexFamilyTypeReference: Codable, Hashable, Sendable {
         self.module = module
         self.typePath = typePath
         self.typeFile = typeFile
+    }
+
+    /// Whether the two are one family's references to one type.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.family == rhs.family && lhs.module == rhs.module && lhs.typeFile == rhs.typeFile
+            && lhs.typePath.utf8.elementsEqual(rhs.typePath.utf8)
     }
 }

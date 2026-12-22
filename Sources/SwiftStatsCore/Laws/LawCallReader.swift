@@ -20,10 +20,10 @@ enum LawCallReader {
     /// declares directly.
     struct LocalNames {
         /// The types.
-        var types: Set<String> = []
+        var types: Set<SpelledName> = []
         /// The typealiases, each with the type it names: a dotted path
         /// with generic arguments stripped, else its value as written.
-        var aliases: [String: String] = [:]
+        var aliases: [SpelledName: String] = [:]
 
         /// Adds `other`'s names; an alias already here is kept.
         mutating func formUnion(_ other: Self) {
@@ -49,7 +49,7 @@ enum LawCallReader {
     static func call(
         _ node: FunctionCallExprSyntax,
         scope: [String],
-        generics: Set<String>,
+        generics: Set<SpelledName>,
         locals: [LocalNames]
     ) -> LawFileFacts.Call? {
         guard let name = calleeName(node.calledExpression),
@@ -58,7 +58,7 @@ enum LawCallReader {
         }
         let (written, isLocal) = subject(in: node.arguments).map { read($0, locals: locals) } ?? (nil, false)
         let head = written.map(Self.head)
-        let typeName = head.map { $0 == "Self" || generics.contains($0) } == true ? nil : written
+        let typeName = head.map { $0 == "Self" || generics.contains(SpelledName($0)) } == true ? nil : written
         let ownOnly = node.arguments.contains { argument in
             argument.label?.text == "laws"
                 && argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "ownOnly"
@@ -81,10 +81,10 @@ enum LawCallReader {
         var hops = 0
         while frame >= 0 {
             let first = head(name)
-            if locals[frame].types.contains(first) {
+            if locals[frame].types.contains(SpelledName(first)) {
                 return (name, true)
             }
-            guard let value = locals[frame].aliases[first] else {
+            guard let value = locals[frame].aliases[SpelledName(first)] else {
                 frame -= 1
                 continue
             }

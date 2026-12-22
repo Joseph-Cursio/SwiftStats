@@ -16,6 +16,7 @@
 //  type, several are ambiguous. An alias naming a type the step already
 //  has is no second candidate, nor is one naming no package type when
 //  another candidate does. Nothing falls back to a name's last component.
+//  Names compare byte for byte (`SpelledName`), as Swift compares them.
 //
 
 /// Finds which package type a written name means.
@@ -46,6 +47,19 @@ struct LawTypeResolver {
         /// The type `declaration` of `facts` declares.
         init(_ declaration: LawFileFacts.Declaration, in facts: LawFileFacts) {
             self.init(module: facts.module, name: declaration.name, file: declaration.fileScoped ? facts.file : nil)
+        }
+
+        /// Whether the two are one type: their names are spelled with the
+        /// same bytes.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.module == rhs.module && lhs.file == rhs.file && SpelledName(lhs.name) == SpelledName(rhs.name)
+        }
+
+        /// Hashes what `==` compares.
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(module)
+            hasher.combine(SpelledName(name))
+            hasher.combine(file)
         }
     }
 
@@ -93,7 +107,7 @@ struct LawTypeResolver {
     /// The package's typealiases outside function bodies.
     private let aliases: [TypeName: Alias]
     /// The names each type's body can use for types it doesn't declare.
-    private let generics: [TypeName: Set<String>]
+    private let generics: [TypeName: Set<SpelledName>]
 
     /// A resolver over the declarations in `files`.
     init(_ files: [LawFileFacts]) {
@@ -102,7 +116,7 @@ struct LawTypeResolver {
         }
         types = Set(declared.map(\.0))
         generics = declared.reduce(into: [:]) { result, entry in
-            result[entry.0, default: []].formUnion(entry.1.generics)
+            result[entry.0, default: []].formUnion(entry.1.generics.map(SpelledName.init))
         }
         aliases = files.reduce(into: [:]) { result, file in
             for alias in file.aliases {
@@ -135,7 +149,7 @@ struct LawTypeResolver {
             let enclosing = components[..<length].joined(separator: ".")
             let names = generics[TypeName(module: type.module, name: enclosing, file: type.file)]
                 ?? generics[TypeName(module: type.module, name: enclosing, file: nil)]
-            return names?.contains(name) == true
+            return names?.contains(SpelledName(name)) == true
         }
     }
 
@@ -236,7 +250,9 @@ struct LawTypeResolver {
     /// module's qualifier when it has one.
     private func names(_ written: String, in module: String) -> [String] {
         let qualifier = module + "."
-        return written.hasPrefix(qualifier) ? [written, String(written.dropFirst(qualifier.count))] : [written]
+        return written.utf8.starts(with: qualifier.utf8)
+            ? [written, String(written.dropFirst(qualifier.count))]
+            : [written]
     }
 
     /// What `alias`, followed by the components `rest`, names.

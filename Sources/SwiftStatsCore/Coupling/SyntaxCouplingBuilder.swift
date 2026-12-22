@@ -67,7 +67,7 @@ enum SyntaxCouplingBuilder {
     struct Shared: Sendable {
         /// Each file's `private` and `fileprivate` types, as dotted paths,
         /// by path.
-        let fileScopedTypes: [String: Set<String>]
+        let fileScopedTypes: [String: FileScopedPaths]
         /// The trees' offsets.
         let offsets: TreeOffsets
         /// The package's module names.

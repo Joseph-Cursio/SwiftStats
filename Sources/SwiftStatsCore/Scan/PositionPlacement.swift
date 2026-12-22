@@ -53,7 +53,7 @@ struct PositionPlacement {
     /// Each file's top-level statement lines.
     private let topLevelLines: [String: Set<Int>]
     /// Each file's file-scoped types.
-    private let fileScopedTypes: [String: Set<String>]
+    private let fileScopedTypes: [String: FileScopedPaths]
 
     /// A placement over `measured`'s production records and its types, as
     /// coverage and mutation place.
@@ -79,7 +79,7 @@ struct PositionPlacement {
         records: [FunctionRecord],
         types: [TypeRecord],
         topLevelLines: [String: Set<Int>],
-        fileScopedTypes: [String: Set<String>],
+        fileScopedTypes: [String: FileScopedPaths],
         roles: Roles
     ) {
         let placed = roles == .every ? records : records.filter { $0.role == .production }

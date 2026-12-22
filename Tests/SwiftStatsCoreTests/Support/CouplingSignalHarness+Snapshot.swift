@@ -29,26 +29,68 @@ extension CouplingSignalHarness {
         IndexFamilyTypeReference(family: family, module: module, typePath: typePath, typeFile: nil)
     }
 
-    /// `name` as a mangled identifier: its length, then itself.
+    /// Index results holding the production types `identities`, each with a
+    /// USR of its own: an Objective-C one for those in `objectiveC`, a
+    /// Swift one for the others.
+    static func index(
+        of identities: [TypeIdentity],
+        objectiveC: [(type: TypeIdentity, name: String)]
+    ) throws -> IndexReport {
+        let shell = try IndexStoreSamples.index(records: [])
+        return IndexReport(
+            store: shell.store,
+            libraryModules: shell.libraryModules,
+            records: [],
+            definitions: shell.definitions,
+            disagreements: [],
+            withoutRecord: [],
+            collisions: [],
+            moduleEdges: [],
+            types: identities.enumerated().map { place, identity in
+                let name = objectiveC.first { $0.type.isSameType(as: identity) }?.name
+                return IndexTypeRow(
+                    module: identity.module,
+                    typePath: identity.typePath,
+                    typeFile: identity.writtenFile,
+                    usr: name.map { "c:@M@\(identity.module)@objc(cs)\($0)" } ?? "s:\(place)",
+                    referrersSameModule: 0,
+                    referrersOtherModules: 0,
+                    referrersTests: 0,
+                    cycle: nil
+                )
+            },
+            familyReferences: [],
+            familyTypeReferences: [],
+            files: shell.files,
+            edgeLists: shell.edgeLists
+        )
+    }
+
+    /// `name` as a mangled identifier: its length, then itself, a scalar
+    /// that isn't ASCII as its number, since a Swift USR is ASCII.
     private static func identifier(_ name: String) -> String {
-        "\(name.count)\(name)"
+        let ascii = name.unicodeScalars.map { $0.isASCII ? String($0) : "_\($0.value)" }.joined()
+        return "\(ascii.count)\(ascii)"
     }
 
     /// The USR of the struct `typePath` of `module`, shaped as Swift
     /// mangles one: the module, then each part of the path, each followed
-    /// by `V`.
+    /// by `V`; the Objective-C class's is a `c:` one.
     static func typeUSR(_ module: String, _ typePath: String) -> String {
-        "s:" + identifier(module) + typePath.split(separator: ".").map { identifier(String($0)) + "V" }.joined()
+        guard typePath.utf8.elementsEqual(classNames[0].utf8) == false else {
+            return "c:@M@\(module)@objc(cs)\(typePath)"
+        }
+        return "s:" + identifier(module) + typePath.split(separator: ".").map { identifier(String($0)) + "V" }.joined()
     }
 
     /// The USR of `record`, shaped as Swift mangles one: its context's
     /// (the type its extension's head means, then its own module and `E`,
     /// for an extension member; its type; else its module), then its name
-    /// and a function type; `bridged()` has a `c:` USR.
+    /// and a function type; one of `objectiveC` has a `c:` USR.
     private static func usr(of record: FunctionRecord) -> String {
         let function = identifier(record.name) + "SiyF"
-        if record.name == "bridged" {
-            return "c:objc(cs)Shared(im)bridged"
+        if objectiveC.contains(record.name) {
+            return "c:objc(cs)Shared(im)\(record.name)"
         }
         if let (module, typePath) = extended[record.name] {
             return typeUSR(module, typePath) + identifier(record.module) + "E" + function

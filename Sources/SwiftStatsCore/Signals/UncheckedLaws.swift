@@ -9,7 +9,8 @@
 //  whose witnesses the compiler synthesises are left out and counted: they
 //  are lawful by construction, though not guaranteed to be. An item is
 //  placed at its type's first pair by file, in NFC by its bytes
-//  (`NFC.precedes`), then line. Its protocols are the kit's, ASCII names,
+//  (`NFC.precedes`), then line; two spellings of one name on one line list
+//  in code point order. Its protocols are the kit's, ASCII names,
 //  so `String <` sorts them.
 //
 
@@ -25,7 +26,8 @@ enum UncheckedLaws {
     /// The signal over `snapshot`.
     static func compute(_ snapshot: StoredSnapshot) -> SignalComputation {
         let pairs = snapshot.lawChecks.filter { $0.generated == false }
-        let byType = Dictionary(grouping: pairs, by: \.type)
+        let byType = Dictionary(grouping: pairs) { SpelledName($0.type) }
+            .sorted { SpelledName.precedes($0.key, $1.key) }
         let synthesized = pairs.filter { $0.state == .unchecked && $0.implementation == .synthesized }.count
         let kitDependency = snapshot.scanFacts?.kitDependency == true
         let leftOut = "; \(synthesized) unchecked pairs with synthesised witnesses are left out: lawful by "
@@ -33,7 +35,8 @@ enum UncheckedLaws {
         return SignalComputation(
             rule: rule + leftOut,
             candidates: byType.count,
-            scored: byType.compactMap { type, checks in
+            scored: byType.enumerated().compactMap { rank, entry in
+                let (type, checks) = entry
                 let unchecked = checks.filter { check in
                     check.state == .unchecked && check.implementation == .custom
                         && provenances.contains(check.provenance)
@@ -43,7 +46,7 @@ enum UncheckedLaws {
                     return nil
                 }
                 let draft = SignalItem.Draft(
-                    subject: type,
+                    subject: type.text,
                     file: first.file,
                     line: first.line,
                     laws: SignalItem.Laws(
@@ -51,7 +54,16 @@ enum UncheckedLaws {
                         kitDependency: kitDependency
                     )
                 )
-                return SignalScore(draft, score: Double(unchecked.count))
+                let score = Double(unchecked.count)
+                // Two spellings of one name can share a line: the types'
+                // own order breaks the last tie.
+                let order = SignalSortKey.standard(
+                    score: score,
+                    subject: draft.subject,
+                    file: draft.file,
+                    line: draft.line
+                )
+                return SignalScore(draft, score: score, sortKey: order.appending(.number(Double(rank))))
             }
         )
     }

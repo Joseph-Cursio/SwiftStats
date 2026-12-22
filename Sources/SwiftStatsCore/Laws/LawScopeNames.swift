@@ -49,12 +49,12 @@ enum LawScopeNames {
                 }
             }
         } else if let alias = decl.as(TypeAliasDeclSyntax.self) {
-            names.aliases[alias.name.text] = aliasValue(alias)
+            names.aliases[SpelledName(alias.name.text)] = aliasValue(alias)
         } else if let name = decl.as(StructDeclSyntax.self)?.name
             ?? decl.as(ClassDeclSyntax.self)?.name
             ?? decl.as(EnumDeclSyntax.self)?.name
             ?? decl.as(ActorDeclSyntax.self)?.name {
-            names.types.insert(name.text)
+            names.types.insert(SpelledName(name.text))
         }
         return names
     }
