@@ -155,7 +155,7 @@ This treats matching files as generated code, reads 180 days of history instead 
 swift test
 ```
 
-The test suite includes property-based tests, described in [Docs/pbt-design.md](Docs/pbt-design.md). The full definition of every measurement and signal is in the [PRD](Docs/PRD.md), and each milestone's results are beside it in [Docs](Docs).
+The test suite includes property-based tests, described in [Docs/pbt-design.md](Docs/pbt-design.md), and [specs](Specs/README.md): scenarios in plain language that show what SwiftStats measures, such as [the key each function gets](Specs/Features/identity/function_keys.feature) and [which commits count as fixes](Specs/Features/history/fix_commits.feature). The full definition of every measurement and signal is in the [PRD](Docs/PRD.md), and each milestone's results are beside it in [Docs](Docs).
 
 ## Credits
 
