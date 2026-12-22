@@ -48,6 +48,10 @@ enum USRKinds {
         "init": IndexSymbolKind.Subkind.swiftAccessorInit
     ]
 
+    /// What a `borrow` or `mutate` accessor's USR ends in, a static one's
+    /// `Z` aside: a variable's, then a subscript's.
+    private static let borrowOrMutateEndings = ["vb", "vz", "ib", "iz"]
+
     /// Whether `occurrence`'s symbol is function-like: a function or
     /// method of any subkind, an initializer, a deinitializer or a
     /// subscript.
@@ -56,6 +60,14 @@ enum USRKinds {
             || occurrence.kind == IndexSymbolKind.constructor
             || occurrence.kind == IndexSymbolKind.destructor
             || propertyKinds.contains(occurrence.kind) && occurrence.subkind == IndexSymbolKind.Subkind.swiftSubscript
+    }
+
+    /// Whether `usr` is a `borrow` or `mutate` accessor's: a mangled name
+    /// ending in a variable's (`v`) or subscript's (`i`) accessor code, `b`
+    /// or `z`, then `Z` when static. A function's ends in `F`.
+    static func namesBorrowOrMutate(_ usr: String) -> Bool {
+        let name = usr.hasSuffix("Z") ? usr.dropLast() : usr[...]
+        return usr.hasPrefix("s:") && borrowOrMutateEndings.contains(where: name.hasSuffix)
     }
 
     /// Whether `kind` is a property kind: an instance, class or static

@@ -80,10 +80,10 @@ struct MarkdownDeadCodeTests {
         "Results left out, per class:",
         "",
         "| Run | Test targets | Local declarations | Outside the package | Under the build directory | Unscanned "
-            + "files | Files changed during the scan |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-        "| roots | 0 | 1 | 1 | 0 | 0 | 0 |",
-        "| production | 0 | 1 | 1 | 0 | 0 | 0 |",
+            + "files | Files changed during the scan | `borrow` and `mutate` accessors |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| roots | 0 | 1 | 1 | 0 | 0 | 0 | 0 |",
+        "| production | 0 | 1 | 1 | 0 | 0 | 0 | 0 |",
         "",
         "### outskirts' limits",
         ""
@@ -141,8 +141,9 @@ struct MarkdownDeadCodeTests {
             let section = IndexReportHarness.section("Dead code", of: try IndexReportHarness.markdown(snapshot))
 
             #expect(Array(section.prefix(Self.fixtureLines.count)) == Self.fixtureLines)
-            #expect(section.dropFirst(Self.fixtureLines.count).count == 5)
+            #expect(section.dropFirst(Self.fixtureLines.count).count == 6)
             #expect(section.dropFirst(Self.fixtureLines.count).allSatisfy { $0.hasPrefix("- ") })
+            #expect(section.dropLast().last?.contains("A function, property or type used only in their bodies") == true)
             #expect(section.last == "- Unused local variables come back as unused globals once locals are indexed; "
                 + "SwiftStats classes them local and leaves them out.")
         }
