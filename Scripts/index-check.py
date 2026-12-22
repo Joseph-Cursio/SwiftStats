@@ -350,7 +350,7 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       reads as the type it names, `[T]` Array, `[K: V]` Dictionary, `T?`
       and `T!` Optional, as in SIP's `extension [OracleDiscoverBead]`; a
       leading module name, as in `extension Core.Badge`, may be there or
-      not, and isn't compared with the USR's module),
+      not in an extension, and isn't compared with the USR's module),
       base name, argument labels (operands counted only, for operators)
       and accessor kind (the secondary one a subscript getter). `c:` USRs
       are skipped and counted.
@@ -3732,6 +3732,8 @@ OPERATOR_HEAD = re.compile(f"[{OPERATOR_STARTS}]")
 # U+3021 to U+302F, which the grammar leaves out and swiftc takes.
 KEY_OPERATOR = (rf"[{OPERATOR_STARTS}][{OPERATOR_STARTS}\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\u3021-\u302f\ufe00-\ufe0f"
                 r"\ufe20-\ufe2f\U000e0100-\U000e01ef]*")
+# An operator's name ends before its generic clause or parameters: `<` in `func <<T>(`.
+OPERATOR_FUNCTION = re.compile(rf"\bfunc\s+({KEY_OPERATOR})(?=[(<])")
 DECLARATION_MODIFIERS = MODIFIER_WORDS | {"class", "mutating", "nonmutating", "__consuming"}
 
 
@@ -3755,10 +3757,13 @@ OPENERS = {"(": ")", "[": "]", "<": ">", "{": "}"}
 
 
 def generic_opener(text, index):
-    """Whether the `<` at `index` opens a generic clause (it follows a name)."""
+    """Whether the `<` at `index` opens a generic clause: it follows a name,
+    an operator's included, and isn't in an operator's name."""
+    for match in OPERATOR_FUNCTION.finditer(text):
+        if match.start(1) <= index <= match.end(1):
+            return index == match.end(1)
     before = text[index - 1] if index > 0 else ""
-    return bool(before) and (before.isalnum() or before in "_`>]?"
-                             or before > "\x7f" and not OPERATOR_HEAD.match(before))
+    return bool(before) and (before.isalnum() or before in "_`>]?" or before > "\x7f")
 
 
 def balanced(text, start):
@@ -3840,7 +3845,8 @@ def type_name(component):
 
 def key_facts(record, by_key):
     """(type path, base name, labels, accessor kind) from a record's key, or a
-    string saying why the key wasn't understood."""
+    string saying why the key wasn't understood. A function's base name keeps
+    its backticks: an escaped name is no operator, whatever it starts with."""
     key = record["key"]
     module = record.get("module", "")
     rest = key[len(module) + 2:] if key.startswith(module + "::") else key
@@ -3871,9 +3877,9 @@ def key_facts(record, by_key):
     while words and (words[0] in DECLARATION_MODIFIERS or words[0].startswith("@")):
         words.pop(0)
     declaration = " ".join(words)
-    match = re.match(rf"func\s+({KEY_NAME}|{KEY_OPERATOR})(?=[(<])", declaration)
+    match = re.match(rf"func\s+({KEY_OPERATOR}|{KEY_NAME})(?=[(<])", declaration)
     if match:
-        base = match.group(1).strip("`")
+        base = match.group(1)
         tail = declaration[match.end():]
         if tail.startswith("<"):
             tail = tail[balanced(tail, 0):]
@@ -4760,6 +4766,16 @@ def module_names(units):
         names.add(unit["module"])
         names.update(dependency["module"] for dependency in unit["moduleDependencies"])
     return names
+
+
+def written_in_extension(record, by_key, extensions):
+    """Whether `record`'s type path starts with an extension's, as the scan's
+    `types` spell it: only there can a module lead the path. `extensions`
+    holds their (file, name). An accessor is read by its parent."""
+    while record["key"].split(" / ")[-1].startswith("{") and record.get("parentKey") in by_key:
+        record = by_key[record["parentKey"]]
+    path = split_top(record.get("typePath") or "", ".")
+    return any((record["file"], ".".join(path[:count])) in extensions for count in range(2, len(path) + 1))
 
 
 def demangle_problem(record, facts_key, facts_demangled, modules, secondary=False):
@@ -6851,6 +6867,7 @@ def usr_mode(arguments):
     compact = demangle_all(checked, demangler, "--compact").split("\n")
     demangled = {usr: compact[index] if index < len(compact) else "" for index, usr in enumerate(checked)}
     modules = module_names(reader.units)
+    extensions = {(item["file"], item["name"]) for item in package.scan.get("types", []) if item["kind"] == "extension"}
     problems_u6 = []
     objc_skipped = 0
     for record in sorted(package.records, key=lambda r: r["key"]):
@@ -6863,7 +6880,8 @@ def usr_mode(arguments):
                 continue
             facts = key_facts(record, package.by_key)
             problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
-                                       modules, secondary)
+                                       modules if written_in_extension(record, package.by_key, extensions) else (),
+                                       secondary)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
     report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked))
