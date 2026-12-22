@@ -2861,9 +2861,8 @@ def past_literal(text, index):
 def source_tokens(text):
     """(line, token) pairs of Swift source: comments and strings skipped (a
     string or a regex literal is one token, `"`, and a name in backticks one
-    too), brackets and newlines kept. From the small tokenizer of
-    Scripts/coverage-check.py, copied so no script imports another; that one
-    reads inside regex literals, interpolations and backticks."""
+    too), brackets and newlines kept. The same small tokenizer as in
+    Scripts/coverage-check.py, copied so no script imports another."""
     out = []
     index = 0
     line = 1
