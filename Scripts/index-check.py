@@ -2723,6 +2723,36 @@ RAW_REGEX = re.compile(r"#+/")
 HASHES = re.compile(r"#*")
 # A word, or a name in backticks, which can hold brackets, quotes and spaces.
 WORD = re.compile(r"[#@]?`[^`\n]*`|[#@$`]?[\w`]*")
+OPERATOR_RUN = re.compile(r"[-/=+!*%<>&|^~?.]*$")
+LAST_WORD = re.compile(r"(?<![\w.`$#@])[a-z]+$")
+# The keywords an expression can follow on their line; after any other word,
+# `func` and `operator` included, a `/` is an operator.
+BEFORE_EXPRESSION = {
+    "return", "in", "case", "try", "await", "if", "while", "guard", "where", "else", "switch", "throw",
+}
+
+
+def past_comment(text, index):
+    """The index just past the comment opening at `index`, a line comment's
+    newline left, or None when none does."""
+    if text.startswith("//", index):
+        end = text.find("\n", index)
+        return len(text) if end < 0 else end
+    if not text.startswith("/*", index):
+        return None
+    depth = 0
+    while index < len(text):
+        if text.startswith("/*", index):
+            depth += 1
+            index += 2
+        elif text.startswith("*/", index):
+            depth -= 1
+            index += 2
+            if depth == 0:
+                break
+        else:
+            index += 1
+    return index
 
 
 def past_escaped(text, index):
@@ -2737,7 +2767,10 @@ def past_string(text, index):
     its interpolations included."""
     hashes = HASHES.match(text, index).group(0)
     index += len(hashes)
-    closing = ('"""' if text.startswith('"""', index) else '"') + hashes
+    multiline = text.startswith('"""', index)
+    if hashes and multiline:  # `#"""#` is one quote, not an opening
+        multiline = '"' + hashes not in text[index + 1:].partition("\n")[0]
+    closing = ('"""' if multiline else '"') + hashes
     escape = "\\" + hashes
     index += len(closing) - len(hashes)
     while index < len(text) and not text.startswith(closing, index):
@@ -2754,30 +2787,48 @@ def past_interpolation(text, index):
     depth = 0
     while index < len(text):
         depth += {"(": 1, ")": -1}.get(text[index], 0)
-        index = past_literal(text, index) or index + 1
+        index = past_comment(text, index) or past_literal(text, index) or index + 1
         if depth == 0:
             break
     return index
 
 
+def expression_starts(text, index):
+    """Whether an expression can start at `index`: what comes before it on
+    its line is no operand (`count /= 2`) and declares no operator
+    (`func /(`)."""
+    before = text[text.rfind("\n", 0, index) + 1:index]
+    if before and before[-1] not in " \t\r([{,;:":
+        before = OPERATOR_RUN.sub("", before)  # a prefix operator, `!/x/`
+        if before and before[-1] not in " \t\r([{,;:":
+            return False
+    before = before.rstrip()
+    left = OPERATOR_RUN.sub("", before)
+    if left != before:  # `a = `, `a ?? ` and `a ? `, not `a! `
+        return not left or left[-1] in " \t\r([{,;:" or before.endswith(("try!", "try?"))
+    word = LAST_WORD.search(before)
+    return not before or before[-1] in "([{,;:" or (word is not None and word.group(0) in BEFORE_EXPRESSION)
+
+
 def past_regex(text, index):
     """The index just past the regex literal opening at `index`, or None when
-    the `/` there is an operator, told apart as swiftc does: a literal's `/`
-    follows a space or an opening, touches what it holds, and ends on its
-    line with no unmatched `)` before."""
+    the `/` there is an operator. As in swiftc, a bare literal starts where
+    an expression can, ends on its line, has no space just inside either `/`
+    and no unmatched `)`; one with an unmatched `(` doesn't compile."""
     hashes = HASHES.match(text, index).group(0)
     start = index + len(hashes) + 1
     if hashes:
         end = text.find("/" + hashes, start)
         return end + 1 + len(hashes) if end >= 0 else None
-    if (index and text[index - 1] not in " \t\r\n([{,;:") or text[start:start + 1] in ("", " ", "\t", "\r", "\n"):
+    if text[start:start + 1] in ("", " ", "\t", "\r", "\n") or not expression_starts(text, index):
         return None
     groups = classes = 0
     index = start
     while index < len(text) and text[index] not in "\r\n":
         char = text[index]
         if char == "/":
-            return index + 1
+            return index + 1 if groups == 0 and not spaced else None
+        spaced = char in " \t"
         if char == "\\":
             index += 1
         elif char == "[":
@@ -2825,23 +2876,9 @@ def source_tokens(text):
             index += 1
         elif char in " \t\r﻿":
             index += 1
-        elif text.startswith("//", index):
-            end = text.find("\n", index)
-            index = length if end < 0 else end
-        elif text.startswith("/*", index):
-            depth = 0
-            while index < length:
-                if text.startswith("/*", index):
-                    depth += 1
-                    index += 2
-                elif text.startswith("*/", index):
-                    depth -= 1
-                    index += 2
-                    if depth == 0:
-                        break
-                else:
-                    line += text[index] == "\n"
-                    index += 1
+        elif end := past_comment(text, index):
+            line += text.count("\n", index, end)
+            index = end
         elif char != "`" and (end := past_literal(text, index)):
             out.append((line, '"'))
             if "\n" in text[index:end]:
