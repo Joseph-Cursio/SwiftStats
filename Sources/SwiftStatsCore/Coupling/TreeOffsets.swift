@@ -16,6 +16,8 @@
 //  names a token's position as the index does.
 //
 
+import SwiftSyntax
+
 /// Byte offsets in the parsed trees of a scan's files.
 struct TreeOffsets {
     /// One file's line starts.
@@ -28,6 +30,9 @@ struct TreeOffsets {
 
     /// Line starts by file path.
     private let lines: [String: Lines]
+    /// The trees of the files that hold a backtick, by path: the only ones
+    /// where a name can hold a dot (`TreeOffsets+Names.swift`).
+    let escapedTrees: [String: SourceFileSyntax]
 
     /// The offsets of `files`, as parsed.
     init(_ files: [ParsedFile]) {
@@ -36,6 +41,8 @@ struct TreeOffsets {
             byPath[file.path] = Lines(starts: Self.lineStarts(of: file.source), hasByteOrderMark: file.hasByteOrderMark)
         }
         lines = byPath
+        let escaped = files.filter { $0.source.utf8.contains(UInt8(ascii: "`")) }
+        escapedTrees = Dictionary(escaped.map { ($0.path, $0.tree) }) { _, last in last }
     }
 
     /// The offset each line of `source` starts at, line 1 first.

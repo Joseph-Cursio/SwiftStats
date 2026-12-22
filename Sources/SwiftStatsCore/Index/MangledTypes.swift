@@ -71,6 +71,12 @@ enum MangledTypes {
         usr.hasPrefix(extensionPrefix)
     }
 
+    /// The module `name` as it is mangled at the start of a name.
+    static func module(_ name: String) -> String {
+        var words: Words = []
+        return identifier(name, words: &words)
+    }
+
     /// The type `name` of `module`, mangled without its kind.
     private static func nominal(module: String, name: String) -> String {
         var words: Words = []

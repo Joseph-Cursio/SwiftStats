@@ -80,7 +80,8 @@ struct PackageDescriptionTests {
             ("my-lib", "my_lib"), ("Plain", "Plain"), ("snake_case", "snake_case"), ("a.b c", "a_b_c"),
             ("1x", "_x"), ("12ab", "_2ab"), ("9-lives", "__lives"), ("\u{0663}x", "_x"),
             ("Café", "Café"), ("\u{03A9}mega", "\u{03A9}mega"), ("\u{00B5}s", "\u{00B5}s"),
-            ("\u{6570}\u{636E}", "\u{6570}\u{636E}"), ("x\u{0301}", "x_"), ("a\u{1F600}b", "a_b"), ("", "")
+            ("\u{6570}\u{636E}", "\u{6570}\u{636E}"), ("x\u{0301}", "x_"), ("\u{0218}tool", "_tool"),
+            ("a\u{B7}b", "a\u{B7}b"), ("a\u{1F600}b", "a_b"), ("", "")
         ]
     )
     func computedModuleName(_ name: String, _ expected: String) {

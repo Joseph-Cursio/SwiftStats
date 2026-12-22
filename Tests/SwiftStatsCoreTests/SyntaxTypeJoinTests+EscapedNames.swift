@@ -245,4 +245,58 @@ extension SyntaxTypeJoinTests {
         #expect(TypeReferenceAttribution.spellsThroughAlias("Outer.a.b", name: "a.b") == false)
         #expect(TypeReferenceAttribution.spellsThroughAlias("b", name: "a.b"))
     }
+
+    @Test("""
+        a typealias whose raw name ends in a dot and its target's name, or in `.Self`, is read as an alias, and a \
+        qualified name isn't, whatever stands between its parts
+        """)
+    func aliasNamedWithDot() throws {
+        let harness = try SyntaxCouplingHarness.single(
+            """
+            enum Out { struct Foo {}; struct `v1.0` {} }
+            enum Box<T> { struct Foo {}; typealias `t.Foo` = Out.Foo }
+            typealias `t.Foo` = Out.Foo
+            typealias `t.Self` = Out.Foo
+            typealias `T.Foo` = Out.Foo
+            struct Alias { var one: `t.Foo`; var two: [`t.Foo`?] }
+            struct AliasSelf { var one: `t.Self` }
+            struct Body { func run() { let one: `t.Foo`? = nil; _ = one } }
+            struct Call { func run() { _ = `T.Foo`() } }
+            struct CallPlain { func run() { _ = Out.Foo() } }
+            struct Both { var one: Out.Foo; var two: `t.Foo` }
+            struct Plain { var one: Out.Foo }
+            struct Escaped { var one: `Out`.`Foo` }
+            struct Selected { var one: Lib::Out.Foo }
+            struct Spaced { var one: Out /* `t.Foo` */ . Foo }
+            struct AliasSelected { var one: Lib::`t.Foo` }
+            struct AliasGeneric { var one: Box<(Int) -> Int>.`t.Foo` }
+            struct Generic { var one: Box<(Int) -> Out.`v1.0`>.Foo }
+            """
+        )
+        let aliases = harness.built().report.typeEdges.map { edge in
+            "\(edge.source.typePath) -> \(edge.target.typePath) \(edge.references) \(edge.aliasOnly)"
+        }
+
+        #expect(aliases == [
+            "Alias -> Out.Foo 2 true", "AliasGeneric -> Out.Foo 1 true", "AliasSelected -> Out.Foo 1 true",
+            "AliasSelf -> Out.Foo 1 true", "Body -> Out.Foo 1 true", "Both -> Out.Foo 2 false",
+            "Box -> Out.Foo 1 false", "Call -> Out.Foo 1 true", "CallPlain -> Out.Foo 1 false",
+            "Escaped -> Out.Foo 1 false", "Generic -> Box.Foo 1 false", "Generic -> Out.`v1.0` 1 false",
+            "Plain -> Out.Foo 1 false", "Selected -> Out.Foo 1 false", "Spaced -> Out.Foo 1 false"
+        ])
+    }
+
+    @Test("a reference whose offset lies in its type's code in two files is read as an alias where a file spells it")
+    func aliasAtOffsetOfTwoFiles() throws {
+        let harness = try SyntaxCouplingHarness.files([
+            (name: "A.swift", source: "struct Two { var one: `t.Foo` }\nenum Out { struct Foo {} }\n"
+                + "typealias `t.Foo` = Out.Foo\n"),
+            (name: "B.swift", source: "extension Two { func \(String(repeating: "a", count: 40))() {} } // `\n")
+        ])
+        let edges = harness.built().report.typeEdges
+
+        #expect(edges.map(\.target.typePath) == ["Out.Foo"])
+        #expect(edges.map(\.aliasOnly) == [true])
+        #expect(edges.map(\.line) == [nil])
+    }
 }

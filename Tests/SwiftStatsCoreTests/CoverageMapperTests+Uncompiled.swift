@@ -6,6 +6,25 @@ import Testing
 /// data for: top-level statements the compiler didn't compile, and files
 /// that aren't Swift.
 extension CoverageMapperTests {
+    /// The mapping of an export of `files` and `functions` onto the
+    /// executable target `name`, whose `Sources/Lib/Lib.swift` holds `text`.
+    private static func mapping(
+        files: String,
+        functions: String,
+        text: String,
+        executable name: String
+    ) throws -> CoverageReport {
+        let target = DescribedTarget(
+            name: name,
+            type: "executable",
+            moduleType: "SwiftTarget",
+            path: "Sources/Lib",
+            sources: ["Lib.swift"]
+        )
+        let package = try TemporaryPackage(["Sources/Lib/Lib.swift": text], targets: [target])
+        return try report(files: files, functions: functions, counts: [:], small: measured(package))
+    }
+
     @Test("""
         top-level statements in a `#if` with no active clause, for which the compiler emits nothing, are skipped \
         lines; a top-level entry with no region on a statement line leaves the record null, not 0 of 0
@@ -54,6 +73,26 @@ extension CoverageMapperTests {
         #expect(record.lines == CoverageTally(covered: 0, total: 2))
         let attachment = try #require(report.attachments.first)
         #expect(report.attachments.count == 1 && attachment.regions == CoverageTally(covered: 0, total: 1))
+        #expect(report.unmapped.isEmpty)
+    }
+
+    @Test("""
+        top-level code of an executable whose module name isn't its target's letters is found by the name SwiftPM \
+        gives the module, whether it replaces a letter that isn't ASCII or keeps a character that is none
+        """, arguments: [("\u{0218}tool", "_tool_main"), ("a\u{B7}b", "a\u{B7}b_main"), ("my-tool", "my_tool_main")])
+    func replacedModuleName(target: String, entry: String) throws {
+        let lib = #""@ROOT@/Sources/Lib/Lib.swift""#
+        let report = try Self.mapping(
+            files: #"{"filename":\#(lib),"segments":[[1,1,1,true,true,false],[2,9,0,false,false,false]]}"#,
+            functions: #"{"name":"\#(entry)","count":1,"filenames":[\#(lib)],"#
+                + #""regions":[[1,1,2,9,1,0,0,0],[2,1,2,9,1,0,0,0]]}"#,
+            text: "let x = 1\nprint(x)\n",
+            executable: target
+        )
+
+        let record = try #require(report.records.first { $0.key.contains("<top-level code>") })
+        #expect(record.reason == nil)
+        #expect(record.regions == CoverageTally(covered: 1, total: 1))
         #expect(report.unmapped.isEmpty)
     }
 

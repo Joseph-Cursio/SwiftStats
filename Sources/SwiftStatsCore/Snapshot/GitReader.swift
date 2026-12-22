@@ -23,6 +23,8 @@ enum GitReader {
         "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--full-index",
         "--src-prefix=a/", "--dst-prefix=b/"
     ]
+    /// The UTF-8 byte order mark.
+    private static let byteOrderMark = Array("\u{FEFF}".utf8)
     /// Suffixes of the files SQLite keeps beside a database.
     private static let databaseCompanions = ["", "-journal", "-wal", "-shm"]
 
@@ -87,8 +89,7 @@ enum GitReader {
     /// The first line `git <arguments>` prints in `directory`, or nil when
     /// it fails or prints nothing.
     static func line(_ arguments: [String], in directory: URL) -> String? {
-        guard let data = output(arguments, in: directory),
-              let text = String(data: data, encoding: .utf8),
+        guard let data = output(arguments, in: directory), let text = text(of: data),
               let first = text.split(whereSeparator: \.isNewline).first else {
             return nil
         }
@@ -100,6 +101,13 @@ enum GitReader {
         try? ProcessRunner.run(executable: git, arguments: arguments, in: directory)
     }
 
+    /// `bytes`, as git prints a name or a path, as text; nil when they
+    /// aren't UTF-8. Foundation's decoding drops one byte order mark that
+    /// starts them, which would name another file, so it is put back.
+    static func text(of bytes: Data) -> String? {
+        String(bytes: bytes, encoding: .utf8).map { bytes.starts(with: byteOrderMark) ? "\u{FEFF}" + $0 : $0 }
+    }
+
     /// A hash of the package directory's changes against HEAD: the binary
     /// diff of tracked files, staged or not, then each untracked file that
     /// isn't ignored, by path and content (a symlink by its target). Nil
@@ -109,7 +117,7 @@ enum GitReader {
         let diff = output(command, in: root) ?? Data()
         let untracked = output(["ls-files", "-z", "--others", "--exclude-standard"] + pathspecs, in: root)
             .map { data in
-                data.split(separator: 0).compactMap { String(bytes: $0, encoding: .utf8) }.sorted()
+                data.split(separator: 0).compactMap(text(of:)).sorted()
             } ?? []
         guard diff.isEmpty == false || untracked.isEmpty == false else {
             return nil

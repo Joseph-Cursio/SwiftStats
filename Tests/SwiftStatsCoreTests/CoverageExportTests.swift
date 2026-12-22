@@ -203,4 +203,34 @@ struct CoverageExportTests {
             #expect(named.contains(outcome.run.status.reason ?? ""))
         }
     }
+
+    @Test("a negative count, an entry's, a region's or a segment's, fails the export, naming where it is")
+    func negativeCounts() {
+        let entry = #"{"name":"f","count":-1,"filenames":["/a.swift"],"regions":[]}"#
+        let region = #"{"name":"f","count":1,"filenames":["/a.swift"],"regions":[[1,2,3,4,-7,0,0,0]]}"#
+        let segment = #"{"filename":"/a.swift","segments":[[1,1,-2,true,true,false]]}"#
+        let start = "could not read `llvm-cov export`'s output: at .data[0]"
+
+        #expect(Self.failure(Self.document(functions: entry))
+            == start + ".functions[0].count: the count -1 is negative")
+        #expect(Self.failure(Self.document(functions: region))
+            == start + ".functions[0].regions[0]: the count -7 is negative")
+        #expect(Self.failure(Self.document(files: segment))
+            == start + ".files[0].segments[0]: the count -2 is negative")
+    }
+
+    @Test("a region that ends before it starts, on its line or an earlier one, fails the export; an empty one doesn't")
+    func backwardRegions() throws {
+        let sameLine = #"{"name":"f","count":1,"filenames":["/a.swift"],"regions":[[3,5,3,4,1,0,0,0]]}"#
+        let earlierLine = #"{"name":"f","count":1,"filenames":["/a.swift"],"#
+            + #""regions":[[1,1,9,2,1,0,0,0],[4,1,3,9,1,0,0,0]]}"#
+        let empty = #"{"name":"f","count":1,"filenames":["/a.swift"],"regions":[[3,5,3,5,1,0,0,0]]}"#
+        let start = "could not read `llvm-cov export`'s output: at .data[0].functions[0]"
+
+        #expect(Self.failure(Self.document(functions: sameLine))
+            == start + ".regions[0]: the region ends at 3:4, before it starts, at 3:5")
+        #expect(Self.failure(Self.document(functions: earlierLine))
+            == start + ".regions[1]: the region ends at 3:9, before it starts, at 4:1")
+        #expect(try CoverageExport.decode(Self.document(functions: empty)).functions.count == 1)
+    }
 }

@@ -172,7 +172,7 @@ public struct SwiftStatsConfiguration: Hashable, Sendable {
             throw ScanError.configurationInvalid(path, "`\(key)` must be a list of path globs")
         }
         return try sequence.map { item in
-            guard let glob = item.scalar?.string else {
+            guard let glob = itemText(item) else {
                 throw ScanError.configurationInvalid(path, "`\(key)` must be a list of path globs")
             }
             return glob

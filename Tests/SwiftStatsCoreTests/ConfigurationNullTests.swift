@@ -74,4 +74,42 @@ struct ConfigurationNullTests {
         #expect(try Self.parsed("store: \"~\"\n").store == "~")
         #expect(try Self.parsed("store: !!str null\n").store == nil)
     }
+
+    @Test(
+        "a null item of a list is an error, as it isn't text, where a quoted one is the text",
+        arguments: [
+            ("excluded: [~]", "`excluded` must be a list of path globs"),
+            ("excluded:\n  -\n  - a", "`excluded` must be a list of path globs"),
+            ("generated: [a, NULL]", "`generated` must be a list of path globs"),
+            ("history: {fix_patterns: [null]}", "`history.fix_patterns` holds an invalid regular expression"),
+            (
+                "history: {fix_exclude_patterns: [!!str ~]}",
+                "`history.fix_exclude_patterns` holds an invalid regular expression"
+            ),
+            (
+                "history: {fix_body_patterns: [a, Null]}",
+                "`history.fix_body_patterns` holds an invalid regular expression"
+            ),
+            (
+                "history: {fix_body_exclude_patterns: [~]}",
+                "`history.fix_body_exclude_patterns` holds an invalid regular expression"
+            ),
+            ("history: {ignore_revs: [~]}", "`history.ignore_revs` must be a list of commit hashes"),
+            (
+                "collectors: {coverage: {arguments: [--skip, ~]}}",
+                "`collectors.coverage.arguments` must be a list of strings; only `--skip <regex>` pairs are allowed"
+            )
+        ]
+    )
+    func nullItemRefused(text: String, reason: String) {
+        #expect(throws: ScanError.configurationInvalid("c.yml", reason)) {
+            try Self.parsed(text + "\n")
+        }
+    }
+
+    @Test("a quoted null in a list is the text")
+    func quotedNullItem() throws {
+        #expect(try Self.parsed("excluded: ['~', \"null\"]\n").excluded == ["~", "null"])
+        #expect(try Self.parsed("history: {fix_patterns: ['null']}\n").history.fixPatterns == ["null"])
+    }
 }

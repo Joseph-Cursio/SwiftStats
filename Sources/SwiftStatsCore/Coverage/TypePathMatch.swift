@@ -17,7 +17,7 @@ enum TypePathMatch {
     /// `path` in the target `module`: the module name, then the path's
     /// other components.
     static func allowedQualifiers(module: String, path: String) -> [String] {
-        [CoverageBundles.moduleName(of: module)] + components(of: path).dropLast()
+        [C99Identifier.moduleName(of: module)] + components(of: path).dropLast()
     }
 
     /// `path`'s components, without backticks.

@@ -194,24 +194,25 @@ struct CoverageGenTests {
         let counts = try Self.counts(CoverageExportGen.export, labels: Self.exportLabels(of:))
 
         #expect(counts == [
-            "a count past Int64.max read as Int64.max": 269,
-            "a document refused with a reason of its own": 207,
-            "a document that can't be read": 332,
-            "a document that decodes": 347,
-            "a file after the first refused for segments going back": 49,
-            "a row longer than llvm writes": 179,
-            "an outcome left open": 114,
-            "fault: badByte": 67,
-            "fault: dataCount": 50,
-            "fault: misordered": 52,
-            "fault: missing": 75,
-            "fault: mistyped": 71,
-            "fault: outOfRange": 71,
-            "fault: shortRow": 71,
-            "fault: sound": 363,
-            "fault: truncated": 62,
-            "fault: wrongType": 47,
-            "fault: wrongVersion": 71
+            "a count past Int64.max read as Int64.max": 266,
+            "a document refused with a reason of its own": 237,
+            "a document that can't be read": 311,
+            "a document that decodes": 345,
+            "a file after the first refused for segments going back": 57,
+            "a row longer than llvm writes": 175,
+            "an outcome left open": 107,
+            "fault: badByte": 55,
+            "fault: dataCount": 58,
+            "fault: invertedRegion": 18,
+            "fault: misordered": 58,
+            "fault: missing": 68,
+            "fault: mistyped": 72,
+            "fault: outOfRange": 62,
+            "fault: shortRow": 49,
+            "fault: sound": 367,
+            "fault: truncated": 60,
+            "fault: wrongType": 63,
+            "fault: wrongVersion": 70
         ])
     }
 }

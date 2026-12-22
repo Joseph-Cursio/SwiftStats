@@ -6,8 +6,8 @@
 //  decoder's documented reading (PRD §7.8, `CoverageExport`'s and
 //  `CoverageCount`'s doc comments): a document of the type and version it
 //  reads, with one data element, every row and member it reads well
-//  typed, every count within `UInt64` and none below `Int64.min`, and
-//  every file's segments sorted, decodes to its files and entries, each
+//  typed, every count within `UInt64` and none below 0, no region ending
+//  before it starts, and every file's segments sorted, decodes to its files and entries, each
 //  count as spelled, or `Int64.max` past it; extra row elements and
 //  members are ignored. Otherwise it fails with the reason for the first
 //  check it fails, in the decoder's order: the type and version must
@@ -58,7 +58,7 @@ extension ExportDraft {
                     + "SwiftStats reads them sorted by line, then column"
             )
 
-        case .missing, .mistyped, .outOfRange, .shortRow, .truncated:
+        case .invertedRegion, .missing, .mistyped, .outOfRange, .shortRow, .truncated:
             return .unreadable
 
         case .sound:

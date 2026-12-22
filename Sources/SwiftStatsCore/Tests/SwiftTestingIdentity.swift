@@ -5,8 +5,9 @@
 //  What Swift Testing matches a `--skip` regex against for one test (M5,
 //  `TestSkipFilter`), beyond its name and type: where its `@Test`
 //  attribute's name starts, which Swift Testing takes as the test's source
-//  location (the `Test` after the `@`). Also, for a test target, the path
-//  of each type declared `@Suite`.
+//  location (the `Test` after the `@`), and its labels, whose backticks a
+//  signature doesn't keep. Also, for a test target, the path of each type
+//  declared `@Suite`.
 //
 //  Swift Testing matches the ID of each `@Suite` type a test's ID passes
 //  through, `<module>.<suite types…>`, skipping every test under one that
@@ -27,6 +28,11 @@ struct SwiftTestingIdentity: Equatable, Sendable {
     let line: Int
     /// The column of the `@Test` attribute's name.
     let column: Int
+    /// The function's labels as the `@Test` macro writes them: in backticks
+    /// when they are written so and can't follow a `.` bare
+    /// (`` `init` ``, `` `two words` ``), bare otherwise (`init`, `_`, and
+    /// `default` for `` `default` ``).
+    let labels: [String]
 
     /// The identity of `function`, whose nodes' line and column `location`
     /// gives; nil when it has no `@Test` attribute.
@@ -37,6 +43,13 @@ struct SwiftTestingIdentity: Equatable, Sendable {
         let place = location(Syntax(test.attributeName))
         line = place.line
         column = place.column
+        labels = function.signature.parameterClause.parameters.map { Self.written($0.firstName) }
+    }
+
+    /// `label` as the `@Test` macro writes it.
+    private static func written(_ label: TokenSyntax) -> String {
+        let bare = TestReferences.unescaped(label.text)
+        return bare == label.text ? bare : TestSkipFilter.writtenFunction(bare)
     }
 
     /// The path of the type `node` declares, when it is a struct, class,

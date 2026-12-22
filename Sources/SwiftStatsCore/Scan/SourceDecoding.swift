@@ -35,7 +35,7 @@ enum SourceDecoding {
     /// the history, whose keys must be the scan's.
     static func parse(_ source: String) -> SourceFileSyntax {
         var parser = Parser(source, experimentalFeatures: parserFeatures)
-        return SourceFileSyntax.parse(from: &parser)
+        return MissingAttributes.removed(from: SourceFileSyntax.parse(from: &parser))
     }
 
     /// `data`, the bytes of the file at `path` (relative to the package

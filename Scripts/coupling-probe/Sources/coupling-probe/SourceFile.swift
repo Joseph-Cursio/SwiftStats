@@ -6,7 +6,8 @@
 //  is taken off and remembered (SwiftStats' columns on line 1 of such a
 //  file count its 3 bytes, design §3.1 and §3.9), and the rest is decoded
 //  strictly as UTF-8 and parsed with SwiftParser, its `mutate` accessors
-//  read as Swift 6.4 reads them.
+//  read as Swift 6.4 reads them. An attribute the parser only supposes, a
+//  copy of a misplaced one with no text of its own, is taken out.
 //
 
 import Foundation
@@ -39,6 +40,7 @@ struct SourceFile {
             return
         }
         var parser = Parser(text, experimentalFeatures: [.borrowAndMutateAccessors])
-        tree = SourceFileSyntax.parse(from: &parser)
+        let parsed = SourceFileSyntax.parse(from: &parser)
+        tree = AbsentAttributes().rewrite(parsed).as(SourceFileSyntax.self)
     }
 }

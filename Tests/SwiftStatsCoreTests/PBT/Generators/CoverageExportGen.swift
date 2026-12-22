@@ -4,10 +4,8 @@
 //
 //  `llvm-cov export` documents for P2.6, drawn as decisions
 //  (`ExportDraft`): up to three files of up to five segments, up to three
-//  function entries of up to three regions; counts small, at the edges of
-//  `Int64` (negative ones included, which llvm never writes and the
-//  decoder reads as spelled), past `Int64.max` up to `UInt64.max`, and,
-//  rarely, in a spelling whose reading isn't labelled; rows longer than
+//  function entries of up to three regions; counts small, at `Int64.max`,
+//  past it up to `UInt64.max`, and, rarely, in a spelling whose reading isn't labelled; rows longer than
 //  llvm writes; the members llvm writes that aren't read; file names
 //  needing escapes or not ASCII; region kinds llvm defines and one it
 //  doesn't. Most documents have no fault; the rest have one, each class
@@ -28,14 +26,13 @@ enum CoverageExportGen {
     static let functionNames = ["$s5Probe8platformSSyF", "main", "$s4main3fooyyFyyXEfU_"]
     /// Counts past `Int64.max` within `UInt64`, beside a drawn one.
     static let clampedEdges: [UInt64] = [UInt64(Int64.max) + 1, UInt64.max]
-    /// Counts within `Int64` at its edges.
-    static let edgeCounts: [Int64] = [Int64.max, Int64.min, -1]
     /// Spellings whose reading isn't labelled.
     static let unlabelledSpellings = ["3.0", "1e2", "-0", "0.5"]
-    /// Spellings out of range: past `UInt64.max`, far past it, and below
-    /// `Int64.min`.
+    /// Spellings out of range: past `UInt64.max`, far past it, below 0,
+    /// at `Int64.min` and below it.
     static let outOfRangeSpellings = [
-        "18446744073709551616", "100000000000000000000000000000", "-9223372036854775809"
+        "18446744073709551616", "100000000000000000000000000000", "-1", "-9223372036854775808",
+        "-9223372036854775809"
     ]
     /// The keys a member fault leaves out.
     static let missingKeys = [
@@ -44,8 +41,9 @@ enum CoverageExportGen {
     ]
     /// The keys and row fields a mistyping hits.
     static let mistypedKeys = ExportDraft.mistypings.keys.sorted()
-    /// The kinds of row a count out of range or a short row hits.
-    static let rowKinds = ["segment", "region"]
+    /// The faults of a row: one element short, or a region ending before
+    /// it starts.
+    static let rowFaults: [ExportDraft.Fault] = [.shortRow("segment"), .shortRow("region"), .invertedRegion]
     /// The rows a count out of range hits.
     static let countTargets = ["segment", "region", "function"]
     /// Wrong types: a near miss and another tool's.
@@ -70,7 +68,7 @@ enum CoverageExportGen {
     static let entryFiles = 1...2
     /// Line and column steps between segments.
     static let step = 0...3
-    /// Lines and columns of regions (assumed: small, any order).
+    /// Lines and columns of regions (assumed: small).
     static let regionPlaces = 1...40
     /// Region kinds: llvm's four and one it doesn't define.
     static let regionKinds = CoverageRegion.codeKind...(CoverageRegion.gapKind + 1)
@@ -97,7 +95,7 @@ enum CoverageExportGen {
     /// A count as spelled.
     static let count = Gen.frequency(
         (smallWeight, Gen<Int64>.value(in: 0...smallCount).map(ExportDraft.Count.value)),
-        (classWeight, Pick.element(of: edgeCounts).map(ExportDraft.Count.value)),
+        (classWeight, Gen.always(ExportDraft.Count.value(Int64.max))),
         (classWeight, Pick.element(of: clampedEdges).map(ExportDraft.Count.clamped)),
         (classWeight, Gen<UInt64>.value(in: (UInt64(Int64.max) + 1)...UInt64.max).map(ExportDraft.Count.clamped)),
         (unlabelledWeight, Pick.element(of: unlabelledSpellings).map(ExportDraft.Count.spelled))
@@ -125,7 +123,7 @@ enum CoverageExportGen {
     static let place = zip(Gen<Int>.value(in: regionPlaces), Gen<Int>.value(in: regionPlaces))
         .map(SourcePosition.init)
 
-    /// A region.
+    /// A region, from the earlier of two places to the later.
     static let region = zip(
         place,
         place,
@@ -134,7 +132,16 @@ enum CoverageExportGen {
         Gen<Int>.value(in: regionKinds),
         extraElements
     )
-    .map(ExportDraft.Region.init)
+    .map { first, second, count, fileID, kind, extras in
+        ExportDraft.Region(
+            start: min(first, second),
+            end: max(first, second),
+            count: count,
+            fileID: fileID,
+            kind: kind,
+            extras: extras
+        )
+    }
 
     /// A file.
     static let file = zip(Pick.element(of: Array(filenames.indices)), segment.array(of: segmentCount))
@@ -162,7 +169,7 @@ enum CoverageExportGen {
             classWeight,
             zip(Pick.element(of: countTargets), Pick.element(of: outOfRangeSpellings)).map(ExportDraft.Fault.outOfRange)
         ),
-        (classWeight, Pick.element(of: rowKinds).map(ExportDraft.Fault.shortRow)),
+        (classWeight, Pick.element(of: rowFaults)),
         (classWeight, Gen<Int>.value(in: 0...largestOffset).map(ExportDraft.Fault.truncated)),
         (classWeight, zip(Gen<Int>.value(in: 0...largestOffset), Gen<UInt8>.value()).map(ExportDraft.Fault.badByte))
     )

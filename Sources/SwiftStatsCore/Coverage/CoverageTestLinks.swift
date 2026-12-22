@@ -195,7 +195,7 @@ struct CoverageTestLinks {
             return byCall[typeName] ?? []
 
         case .accessor where link == .function:
-            let qualified = CoverageBundles.moduleName(of: record.module) + "." + name
+            let qualified = C99Identifier.moduleName(of: record.module) + "." + name
             let either = Set((byPath[name] ?? []) + (byPath[qualified] ?? []))
             return either.sorted()
 
@@ -218,7 +218,7 @@ struct CoverageTestLinks {
     ) -> Bool {
         let name = TestReferences.unescaped(record.name)
         let references = test.references
-        let module = CoverageBundles.moduleName(of: record.module)
+        let module = C99Identifier.moduleName(of: record.module)
         if record.kind == .accessor {
             guard link == .function else {
                 return references.members.contains(name)

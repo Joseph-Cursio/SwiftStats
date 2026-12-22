@@ -44,14 +44,14 @@ struct PositionPlacementTests {
     }
 
     @Test("""
-        a coverage region ending at the smallest column an Int holds ends before its record does, so its \
-        entry maps to the record instead of trapping
+        a coverage region ending at the smallest column an Int holds, on a later line, ends before its record \
+        does, so its entry maps to the record instead of trapping
         """)
     func smallestEndColumn() throws {
         let lib = #""@ROOT@/Sources/Lib/Lib.swift""#
         let functions = """
             {"name":"$s3Lib5firstSiyF","count":1,"filenames":[\(lib)],
-             "regions":[[2,5,2,-9223372036854775808,1,0,0,0]]}
+             "regions":[[2,5,3,-9223372036854775808,1,0,0,0]]}
             """
 
         let report = try CoverageMapperTests.mapping(

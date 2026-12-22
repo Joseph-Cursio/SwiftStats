@@ -215,6 +215,11 @@ enum C99Identifier {
         return String(String.UnicodeScalarView(scalars))
     }
 
+    /// Whether a module name can hold `scalar`.
+    static func keeps(_ scalar: Unicode.Scalar) -> Bool {
+        contains(kept, scalar)
+    }
+
     /// Whether `scalar` falls in one of `ranges`.
     private static func contains(_ ranges: [ClosedRange<Unicode.Scalar>], _ scalar: Unicode.Scalar) -> Bool {
         ranges.contains { $0.contains(scalar) }

@@ -99,3 +99,10 @@ The owner asked for issue 111 to be fixed.
 2. **An `@objc` member of an extension** has the type its own USR names (`c:@CM@App@Lib@objc(cs)Panel(im)poke`), so one in another target, or by a typealias, is owned too. The issue didn't list this case; it gave the same false pairs.
 
 Not taken: the issue's own suggestion, the type at the member's target, type path and file. It would leave out members of extensions in other targets.
+
+## Decided 2026-12-22, two accepted limits fixed (issue 70)
+
+The owner asked for issue 70 to be fixed, which supersedes two Known limits of 2026-12-18.
+
+1. **A typealias whose raw name ends in a dot and its target's name** (`` typealias `t.Foo` = Out.Foo ``) reads as an alias. SwiftCodeMetrics spells a reference without its backticks, so the last name of a dotted spelling is read from the source at the reference's offset, in files that hold a backtick (`TreeOffsets.lastName`). `coupling-check.py` reads it from the file's bytes.
+2. **A type in code that doesn't parse** has one record, where it is written. swift-syntax keeps a misplaced attribute (`let @Foo({ struct Crate {} }) x = 1`) as unexpected code and adds a copy whose every token is missing, and both were walked. The copy is taken out as the file is parsed (`MissingAttributes`), for functions and SwiftCodeMetrics' walk too. The edges of a type written there may not be stored: SwiftCodeMetrics doesn't take it as a local type, so it joins no record, and the scan warns. Nor does the code in such an attribute count towards the complexity and fan-out of the function that holds it, or give that function's type an edge, as it did through the copy: SwiftCodeMetrics skips unexpected code by its definition for a file that doesn't parse, and marks the function as having syntax errors.
