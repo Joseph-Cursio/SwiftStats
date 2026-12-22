@@ -410,15 +410,175 @@ CONTINUATION_WORDS = {"else", "catch", "where"}
 
 
 RAW_STRING = re.compile(r'#+"')
+RAW_REGEX = re.compile(r"#+/")
 HASHES = re.compile(r"#*")
-WORD = re.compile(r"[#@$`]?[\w`]*")
+# A word, or a name in backticks, which can hold brackets, quotes and spaces.
+WORD = re.compile(r"[#@]?`[^`\n]*`|[#@$`]?[\w`]*")
+OPERATOR_RUN = re.compile(r"[-/=+!*%<>&|^~?.]*$")
+PREFIX_OPERATOR = re.compile(r"(?:^|(?<=[\s(\[{,;:]))[-/=+!*%<>&|^~?.]+$")
+TRY = re.compile(r"(?<![\w.`$#@])try[!?]$")
+LAST_WORD = re.compile(r"(?<![\w.`$#@])[a-z]+$")
+# The keywords an expression can follow on their line; after any other word,
+# `func` and `operator` included, a `/` is an operator. The second set can
+# name a variable too, as in `yield /= 2`.
+BEFORE_EXPRESSION = {
+    "return", "in", "case", "try", "await", "if", "while", "guard", "where", "else", "switch", "throw",
+}
+ALSO_BEFORE_EXPRESSION = {"yield", "unsafe", "consume", "copy", "then"}
+
+
+def past_comment(text, index):
+    """The index just past the comment opening at `index`, a line comment's
+    newline left, or None when none does."""
+    if text.startswith("//", index):
+        end = text.find("\n", index)
+        return len(text) if end < 0 else end
+    if not text.startswith("/*", index):
+        return None
+    depth = 0
+    while index < len(text):
+        if text.startswith("/*", index):
+            depth += 1
+            index += 2
+        elif text.startswith("*/", index):
+            depth -= 1
+            index += 2
+            if depth == 0:
+                break
+        else:
+            index += 1
+    return index
+
+
+def past_escaped(text, index):
+    """The index just past the name in backticks opening at `index`: what it
+    holds (`opens (slowly)`) is no bracket and no separator."""
+    end = text.find("`", index + 1)
+    return (end if end >= 0 else index) + 1
+
+
+def past_string(text, index):
+    """The index just past the string literal opening at `index`, the code in
+    its interpolations included."""
+    hashes = HASHES.match(text, index).group(0)
+    index += len(hashes)
+    multiline = text.startswith('"""', index)
+    if hashes and multiline:  # `#"""#` is one quote, not an opening
+        multiline = '"' + hashes not in text[index + 1:].partition("\n")[0]
+    closing = ('"""' if multiline else '"') + hashes
+    escape = "\\" + hashes
+    index += len(closing) - len(hashes)
+    while index < len(text) and not text.startswith(closing, index):
+        if text.startswith(escape, index):
+            index += len(escape)
+            index = past_interpolation(text, index) if text.startswith("(", index) else index + 1
+        else:
+            index += 1
+    return index + len(closing)
+
+
+def past_interpolation(text, index):
+    """The index just past the parenthesis opening at `index`."""
+    depth = 0
+    code = index
+    while index < len(text):
+        if end := past_comment(text, index):
+            index = end
+            continue
+        char = text[index]
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        index = past_literal(text, index, code) or index + 1
+        if depth == 0:
+            break
+        if not char.isspace():
+            code = index
+    return index
+
+
+def expression_starts(text, index, code):
+    """Whether an expression can start at `index`, where `code` is the index
+    just past the last code before it: that code is on an earlier line, or is
+    no operand (`count /= 2`) and declares no operator (`func /(`)."""
+    if "\n" in text[code:index]:
+        return True
+    before = text[text.rfind("\n", 0, code) + 1:code]
+    if code == index:  # a prefix operator, as in `!/x/`
+        before = PREFIX_OPERATOR.sub("", before)
+    before = before.rstrip()
+    if not before or before[-1] in "([{,;:" or TRY.search(before):
+        return True
+    left = OPERATOR_RUN.sub("", before)
+    if left != before:  # `a = `, `a ?? ` and `a ? `, not `a! `
+        return not left or left[-1] in " \t\r([{,;:"
+    word = LAST_WORD.search(before)
+    if word is None:
+        return False
+    return word.group(0) in BEFORE_EXPRESSION or (
+        word.group(0) in ALSO_BEFORE_EXPRESSION and code < index and text[index + 1:index + 2] != "=")
+
+
+def past_regex(text, index, code):
+    """The index just past the regex literal opening at `index`, or None when
+    the `/` there is an operator; `code` as in `expression_starts`. As in
+    swiftc, a bare literal starts where an expression can, ends on its line
+    and at no comment's opening, has no space just inside either `/` and no
+    unmatched `)`; one with an unmatched `(` doesn't compile."""
+    hashes = HASHES.match(text, index).group(0)
+    start = index + len(hashes) + 1
+    if hashes:
+        end = re.compile(r"(?:\\.|[^\\])*?/" + hashes, re.DOTALL).match(text, start)
+        return end.end() if end else None
+    if text[start:start + 1] in ("", " ", "\t", "\r", "\n") or not expression_starts(text, index, code):
+        return None
+    groups = classes = 0
+    quoted = spaced = False
+    index = start
+    while index < len(text) and text[index] not in "\r\n":
+        char = text[index]
+        if char == "/":
+            ends = groups == 0 and not spaced and text[index + 1:index + 2] not in ("/", "*")
+            return index + 1 if ends else None
+        spaced = char in " \t"
+        if char == "\\":
+            index += 1
+            quoted = {"Q": True, "E": False}.get(text[index:index + 1], quoted)
+        elif quoted:
+            pass
+        elif char == "[":
+            classes += 1
+        elif char == "]":
+            classes = max(0, classes - 1)
+        elif char == "(" and not classes:
+            groups += 1
+        elif char == ")" and not classes:
+            if groups == 0:
+                return None
+            groups -= 1
+        index += 1
+    return None
+
+
+def past_literal(text, index, code):
+    """The index just past the string, regex literal or name in backticks
+    opening at `index`, or None when none does; `code` as in
+    `expression_starts`."""
+    char = text[index]
+    if char == "`":
+        return past_escaped(text, index)
+    if char == '"' or (char == "#" and RAW_STRING.match(text, index)):
+        return past_string(text, index)
+    if char == "/" or (char == "#" and RAW_REGEX.match(text, index)):
+        return past_regex(text, index, code)
+    return None
 
 
 def tokens(text):
-    """(line, token) pairs of Swift source: comments and strings skipped
-    (a string is one token), brackets and newlines kept as tokens."""
+    """(line, token) pairs of Swift source: comments and strings skipped (a
+    string or a regex literal is one token, `"`, and a name in backticks one
+    too), brackets and newlines kept as tokens."""
     out = []
     index = 0
+    code = 0  # just past the last token
     line = 1
     length = len(text)
     while index < length:
@@ -427,47 +587,26 @@ def tokens(text):
             out.append((line, "\n"))
             line += 1
             index += 1
-        elif char in " \t\r\ufeff":
+        elif char in " \t\r﻿":
             index += 1
-        elif text.startswith("//", index):
-            end = text.find("\n", index)
-            index = length if end < 0 else end
-        elif text.startswith("/*", index):
-            depth = 0
-            while index < length:
-                if text.startswith("/*", index):
-                    depth += 1
-                    index += 2
-                elif text.startswith("*/", index):
-                    depth -= 1
-                    index += 2
-                    if depth == 0:
-                        break
-                else:
-                    line += text[index] == "\n"
-                    index += 1
-        elif char == '"' or (char == "#" and RAW_STRING.match(text, index)):
-            hashes = len(HASHES.match(text, index).group(0))
-            start_line = line
-            index += hashes
-            closing = ('"""' if text.startswith('"""', index) else '"') + "#" * hashes
-            index += 3 if closing.startswith('"""') else 1
-            while index < length and not text.startswith(closing, index):
-                if text[index] == "\\" and hashes == 0:
-                    index += 1
-                line += text[index] == "\n" if index < length else 0
-                index += 1
-            index += len(closing)
-            out.append((start_line, '"'))
-            if line != start_line:
+        elif end := past_comment(text, index):
+            line += text.count("\n", index, end)
+            index = end
+        elif char != "`" and (end := past_literal(text, index, code)):
+            out.append((line, '"'))
+            if "\n" in text[index:end]:
+                line += text.count("\n", index, end)
                 out.append((line, '"'))
+            index = code = end
         elif char.isalnum() or char in "_#@$`":
             match = WORD.match(text, index)
             out.append((line, match.group(0)))
             index += max(1, len(match.group(0)))
+            code = index
         else:
             out.append((line, char))
             index += 1
+            code = index
     return out
 
 
@@ -552,6 +691,8 @@ def file_scoped_paths(types, source):
         start = record["range"]["start"]
         first = lines[start["line"] - 1].encode("utf-8")[start["column"] - 1:].decode("utf-8", "replace")
         text = "\n".join([first] + lines[start["line"]:start["line"] + 4])
+        # A name in backticks, a string or a comment can hold any of these words.
+        text = " ".join("``" if "`" in token else token for _, token in tokens(text))
         match = re.search(r"\b(struct|class|enum|actor|protocol|extension)\b", text)
         prefix = text[:match.start()] if match else ""
         prefix = re.sub(r"\b(private|fileprivate)\s*\(\s*set\s*\)", "", prefix)
@@ -1125,14 +1266,62 @@ ACCESSOR_KINDS = {
 }
 
 
-LOCAL_ENTITY = re.compile(r"([A-Za-z_]\w*) #\d+")
+# A Swift name: any non-ASCII character can be in one, such as an emoji.
+NAME = r"(?!\d)[\w$\x80-\U0010ffff]+"
+LOCAL_ENTITY = re.compile(rf"({NAME}) #\d+")
 INITIALIZER = "variable initialization expression of "
+
+
+# Names in backticks that can't stand without them, such as `opens (slowly)`,
+# and the plain word each is read as, so no part of one is taken for syntax.
+STAND_INS = {}
+STAND_IN = re.compile("_\u02bb(\\d+)\u02bb")
+
+
+def plain_name(match):
+    """The word to read a name in backticks as: the name itself when it needs
+    none (`default`), else its stand-in."""
+    name = match.group(0)[1:-1]
+    if re.search(r"^\d|[^\w$\x80-\U0010ffff]", name) is None:
+        return name
+    return STAND_INS.setdefault(name, f"_\u02bb{len(STAND_INS)}\u02bb")
+
+
+def plain_names(text):
+    """`text` with every name in backticks as one plain word."""
+    return re.sub(r"`[^`\n]+`", plain_name, text)
+
+
+def spelled(text):
+    """`text` with the stand-ins of `plain_names` as the names they stand for."""
+    names = list(STAND_INS)
+    return STAND_IN.sub(lambda match: f"`{names[int(match.group(1))]}`", text)
+
+
+def names_and_file(record):
+    """Matches a record key's names in backticks and, outside them, the
+    ` @ <file>` of a file-scoped declaration (a path can hold a backtick)."""
+    return re.compile(r"`[^`\n]+`|" + re.escape(" @ " + record["file"]))
+
+
+def plain_key(record, key):
+    """`key`, the record's own or its parent's, without its file and with
+    every name in backticks as one plain word."""
+    return names_and_file(record).sub(lambda match: plain_name(match) if match.group(0)[0] == "`" else "", key)
+
+
+def parent_key(record):
+    """The key of the declaration a nested record's key names it in."""
+    key = record["key"]
+    blank = names_and_file(record).sub(lambda match: "x" * len(match.group(0)), key)
+    end = blank.rfind(" / ")
+    return key[:end] if end >= 0 else key
 
 
 def opens_generic(text, index):
     """Whether the `<` at `index` opens generic arguments: it follows a
     name, a `>` or a `)`, never a `.` (an operator such as `.<`)."""
-    return index > 0 and (text[index - 1].isalnum() or text[index - 1] in "_>)")
+    return index > 0 and (text[index - 1].isalnum() or text[index - 1] in "_$>)" or text[index - 1] > "\x7f")
 
 
 def split_top(text, separator):
@@ -1198,8 +1387,8 @@ def labels_of(parameters):
         return []
     labels = []
     for parameter in split_top(parameters, ", "):
-        match = re.match(r"^\s*([A-Za-z_]\w*|`[^`]+`): ", parameter)
-        labels.append(match.group(1).strip("`") if match else "_")
+        match = re.match(rf"^\s*({NAME}): ", parameter)
+        labels.append(match.group(1) if match else "_")
     return labels
 
 
@@ -1256,7 +1445,7 @@ def parse_qualified(text):
     module = extension.group(1) if extension else None
     text = re.sub(r"\(extension in \w+\):", "", text)
     plain = strip_generics(re.sub(r"\(([^()\s]+) in _[0-9A-F]+\)", r"\1", text))
-    operator = re.match(r"^((?:[A-Za-z_]\w*\.)+)(\S+) (?:infix|prefix|postfix)\(", plain)
+    operator = re.match(rf"^((?:{NAME}\.)+)(\S+) (?:infix|prefix|postfix)\(", plain)
     if operator:
         components = operator.group(1).rstrip(".").split(".")
         return {
@@ -1300,7 +1489,7 @@ def parse_demangled(text):
         if parsed["kind"] != "unknown":
             parsed["kind"] = "initializer"
         return parsed
-    match = re.match(r"^([A-Za-z_]\w*) #\d+ ", text)
+    match = re.match(rf"^({NAME}) #\d+ ", text)
     if match:
         parts = split_top(text[match.end():], " in ")
         signature = skip_generic_signature(parts[0])
@@ -1354,7 +1543,7 @@ def parse_declaration(text):
     text = re.sub(r"^((?:static|class|mutating|nonmutating|override|final|public|private|fileprivate"
                   r"|internal|open|package)\s+)+", "", text.strip())
     accessor = re.search(r"\{ (\w+) \}$", text)
-    match = re.match(r"^(?:func|var|let)\s+(`[^`]+`|[/=\-+!*%<>&|^~?.]+|[^\s(:<{]+)", text)
+    match = re.match(r"^(?:func|var|let)\s+([/=\-+!*%<>&|^~?.]+|[^\s(:<{]+)", text)
     if text.startswith("init"):
         base = "init"
     elif text.startswith("deinit"):
@@ -1362,7 +1551,7 @@ def parse_declaration(text):
     elif text.startswith("subscript"):
         base = "subscript"
     elif match:
-        base = match.group(1).strip("`")
+        base = match.group(1)
     else:
         base = None
     labels = None
@@ -1379,7 +1568,7 @@ def key_chain(record):
     subscript's accessor `subscript(…) / { get }` is one element; a local
     type's member stays `Local::func h()`. The file a key names for
     file-scoped declarations and `#if` conditions are dropped."""
-    key = record["key"].replace(" @ " + record["file"], "")
+    key = plain_key(record, record["key"])
     key = re.sub(r" #if .*?(?= / |$)", "", key)
     elements = key.split(" / ")
     first = elements[0].split("::")
@@ -1407,12 +1596,12 @@ def compare_member(parsed, own, record_kind):
 def outer_agreement(package, outer_text, record):
     """Why `outer_text`, the demangled context around a local function or
     local type, disagrees with the record `record` is nested in."""
-    outer_key = record["key"].rsplit(" / ", 1)[0]
+    outer_key = parent_key(record)
     outer = package.record_by_key.get(outer_key)
     if outer is not None:
         return agreement(package, parse_demangled(outer_text), outer)
     # Nested in a stored property's initializer, which is no record.
-    match = re.search(r"(?:let|var)\s+(\w+)[^/]*= <initializer>$", outer_key)
+    match = re.search(rf"(?:let|var)\s+({NAME})[^/]*= <initializer>$", plain_key(record, outer_key))
     parsed = parse_demangled(outer_text)
     if match is None:
         return f"no record {outer_key}"
@@ -1460,7 +1649,7 @@ def agreement(package, parsed, record):
         return "an entry on a subscript whose accessors carry the coverage"
     if parsed["module"] != module:
         return f"module {parsed['module']} is not {module}"
-    type_path = record.get("typePath") or ""
+    type_path = plain_names(record.get("typePath") or "")
     if parsed["typePath"] != type_path:
         return f"type {parsed['typePath'] or '(none)'} is not {type_path or '(none)'}"
     return compare_member(parsed, parse_declaration(chain[-1]), record["kind"])
@@ -1679,8 +1868,11 @@ class Checker:
         exceptions = []
         for function, path, key in mapping.placed:
             record = self.package.record_by_key[key]
-            why = agreement(self.package, parse_demangled(names[function["name"]]), record)
+            # The demangler writes the spaces of a name as U+00A0.
+            demangled = plain_names(names[function["name"]].replace("\u00a0", " "))
+            why = agreement(self.package, parse_demangled(demangled), record)
             if why is not None:
+                why = spelled(why)
                 exceptions.append(f"{path}:{function['regions'][0][0]} {names[function['name']][:140]} -> {key}: {why}")
         exceptions.sort()
         self.result("names", not exceptions,
