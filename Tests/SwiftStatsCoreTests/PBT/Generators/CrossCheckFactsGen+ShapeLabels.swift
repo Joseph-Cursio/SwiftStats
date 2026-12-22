@@ -99,7 +99,7 @@ extension CrossCheckFactsGen {
         items: [CrossCheckReference.Item]
     ) -> Set<String> {
         let holders = Dictionary(grouping: facts.syntaxTypes, by: \.identity.key)
-        let usrs = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map(\.usr)) }
+        let usrs = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map { Array($0.usr.utf8) }) }
         let shared = Set(holders.filter { $0.value.count > 1 }.map(\.key.parts))
             .union(usrs.filter { $0.value.count > 1 }.map(\.key.parts))
         let alone = holders.values.filter { $0.count == 1 }.joined()

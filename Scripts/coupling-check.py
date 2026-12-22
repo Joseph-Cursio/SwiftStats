@@ -84,8 +84,7 @@ Modes (each is written in its plan step, before that step's real run):
       none (a build before step 6b). --write-rows writes the re-derived
       rows as JSON. Two containers whose descriptions are canonically equal
       are one referrer of a type, one row, spelled as first read, as M7
-      has them; types whose USRs are (two Objective-C ones of a module) are
-      one type. Every spelling a row has is compared by its scalars.
+      has them; two symbols are told apart by their USRs' scalars.
   crosscheck <scan.json> [--store <store>] [--snapshot <id>]
              [--inputs store|json] [--write-items <file>] [--all]
       Step 7 (design 6.1-6.8, 9.1's errata, 10.3): re-derives every item
@@ -2904,13 +2903,14 @@ def type_edge_item_order(item):
 
 
 def type_edge_item_key(item):
-    """What tells one row from another: the USRs and a container's
-    description, each in NFC, so two canonically equal ones name one row, as
-    they do in M7."""
+    """What tells one row from another: the USRs, by scalars, a symbol
+    container's included, and any other container's description in NFC, so
+    two canonically equal ones name one row, as they do in M7."""
     origin = item.get("from")
     container = item.get("fromContainer")
-    return tuple(nfc(part) if isinstance(part, str) else part
-                 for part in (item["to"]["usr"], origin["usr"] if origin else None, container))
+    if isinstance(container, str) and not container.startswith("symbol:"):
+        container = nfc(container)
+    return (item["to"]["usr"], origin["usr"] if origin else None, container)
 
 
 def normalized_type_edge(item):
@@ -2954,15 +2954,8 @@ class EdgeModel:
         referrer of a type: one row, with both masks and the earlier place
         (Docs/m7b-decisions.md, 2026-12-18). M7 spells it as the first one
         read, which can be told here: both read files in code point order,
-        then a file's occurrences by unit, in the store's order.
-
-        Types whose USRs are canonically equal are one type there for the same
-        reason, and one here, since index-check keeps a USR as M7 does
-        (`UsrText`): one row for its references from one referrer, and one
-        from it to each type either names. The type is spelled as the first
-        definition placed; a row from it has that identity, but the USR as the
-        first reference read gives it, by the chain of owners that leads there
-        (Docs/m7b-results.md, Known limits)."""
+        then a file's occurrences by unit, in the store's order. A symbol
+        container is its USR, told apart by scalars (2026-12-22)."""
         coupling = self.coupling
         for path, occurrence in coupling.reference_list:
             usr = occurrence["usr"]
@@ -2996,13 +2989,15 @@ class EdgeModel:
                 mask |= MASK_BIT["memberCase"]
             else:
                 mask |= MASK_BIT["member"]
-            # A container in NFC; an owner is its USR, which compares so.
-            told_by = referrer if owner is not None else tuple(nfc(part) for part in referrer)
+            # An owner or a symbol is its USR, told apart by scalars; any
+            # other container in NFC.
+            by_usr = owner is not None or referrer[0] == "symbol"
+            told_by = referrer if by_usr else tuple(nfc(part) for part in referrer)
             evidence = self.pairs.get((told_by, referenced))
             if evidence is None:
                 evidence = {"mask": 0, "first": None, "mentions": set(), "referrer": referrer, "spellings": set()}
                 self.pairs[(told_by, referenced)] = evidence
-            evidence["spellings"].add(tuple(str(part) for part in referrer))
+            evidence["spellings"].add(referrer)
             evidence["mask"] |= mask
             position = (path, occurrence["line"], occurrence["column"])
             if evidence["first"] is None or position < evidence["first"]:
@@ -3090,10 +3085,9 @@ class EdgeModel:
         items = []
         for (_, usr), evidence in self.pairs.items():
             referrer = evidence["referrer"]
-            # Plain strings from here on: a row's spelling is compared too.
-            to = dict(usr=str(coupling.types[usr]["usr"]), **identity_parts(coupling.types[usr]["identity"]))
+            to = dict(usr=usr, **identity_parts(coupling.types[usr]["identity"]))
             if referrer[0] == "type" and len(referrer) == 2:
-                origin = dict(usr=str(referrer[1]), **identity_parts(coupling.types[referrer[1]]["identity"]))
+                origin = dict(usr=referrer[1], **identity_parts(coupling.types[referrer[1]]["identity"]))
                 container = None
             else:
                 origin = None
@@ -3175,8 +3169,8 @@ def edges_package(args, index_check):
 
 def item_differences(theirs, mine, what):
     """Field-by-field differences between two typeEdges lists, matched by
-    (toUsr, fromUsr, fromContainer), each in NFC, then their orders. Their
-    spellings are compared by their scalars, as fields."""
+    (toUsr, fromUsr, fromContainer), the container in NFC, then their
+    orders. A container's spelling is compared by its scalars, as a field."""
     differences = []
     theirs = [normalized_type_edge(item) for item in theirs]
     theirs_by = {}
@@ -3201,8 +3195,8 @@ def item_differences(theirs, mine, what):
             if name not in TYPE_EDGE_KEYS:
                 differences.append(f"{what}: {describe_edge(item)}: key {name!r} isn't a typeEdges field")
             elif item.get(name) != other.get(name):
-                # Escaped: two spellings of one text print alike.
-                show = ascii if name in ("fromContainer", "from", "to") else repr
+                # Escaped: two spellings of one container print alike.
+                show = ascii if name == "fromContainer" else repr
                 differences.append(f"{what}: {describe_edge(item)}: {name} mine {show(item.get(name))}, "
                                    f"theirs {show(other.get(name))}")
     if not differences and [type_edge_item_key(item) for item in theirs] != [type_edge_item_key(item) for item in mine]:
@@ -3237,29 +3231,22 @@ def stored_type_edges(database, snapshot):
     return items
 
 
-def invariant_problems(index_check, items, types, kept):
+def invariant_problems(index_check, items, types):
     """Design 5.1's per-USR invariants: each `typeIndex` row's referrer
     counts are its rows with sameTarget and otherTarget, and M7's cycles
     over the edge rows' (fromUsr, toUsr) pairs give its cycle (numbered as
     u7 numbers them: largest first, then by first member identity, members
-    by identity). Reading 67. USRs are matched in NFC, since a row can spell
-    a type's USR in another way than its typeIndex row does, when the type
-    merges two. `kept` is the index's own spelling of each type's USR, by its
-    NFC form; a typeIndex row's is compared with it by scalars."""
+    by identity). Reading 67."""
     problems = []
     items = [normalized_type_edge(item) for item in items]
     by_usr = {}
     for row in types:
         identity = (row.get("module"), row.get("typePath"), row.get("typeFile") or "")
-        usr = nfc(row.get("usr"))
-        by_usr[usr] = (identity, row)
-        if row.get("usr") != kept.get(usr, row.get("usr")):
-            problems.append(f"{identity[0]}::{identity[1]}: the typeIndex row's USR is {ascii(row.get('usr'))}, the "
-                            f"index has {ascii(kept[usr])}")
+        by_usr[row.get("usr")] = (identity, row)
     same, other = Counter(), Counter()
     graph = defaultdict(set)
     for item in items:
-        usr = nfc(item["to"]["usr"])
+        usr = item["to"]["usr"]
         if usr not in by_usr:
             problems.append(f"{describe_edge(item)}: its type has no typeIndex row")
             continue
@@ -3269,10 +3256,10 @@ def invariant_problems(index_check, items, types, kept):
             other[usr] += 1
         if "edge" in item["mask"]:
             origin = item.get("from")
-            if origin is None or nfc(origin["usr"]) not in by_usr:
+            if origin is None or origin["usr"] not in by_usr:
                 problems.append(f"{describe_edge(item)}: an edge row whose source isn't a typeIndex type")
                 continue
-            graph[nfc(origin["usr"])].add(usr)
+            graph[origin["usr"]].add(usr)
     nodes = sorted(by_usr, key=lambda usr: (by_usr[usr][0], usr))
     components = [component for component in index_check.tarjan(nodes, graph) if len(component) >= 2]
     ordered = sorted((sorted(by_usr[usr][0] for usr in component) for component in components),
@@ -3347,16 +3334,9 @@ def tally_edges(verdict, model, items, cycles):
     verdict.section("tally (information)")
     owners = sum(1 for item in items if item["from"])
     verdict.info(f"{len(items):>7}  typeEdge rows ({owners} owner, {len(items) - owners} container)")
-    merged = Counter(evidence["referrer"][0] == "type" and len(evidence["referrer"]) == 2
-                     for evidence in model.pairs.values() if len(evidence["spellings"]) > 1)
-    if merged[False]:
-        verdict.info(f"{merged[False]:>7}  container rows that merge canonically equal descriptions, spelled as first "
-                     "read")
-    if merged[True]:
-        verdict.info(f"{merged[True]:>7}  owner rows that merge canonically equal USRs, spelled as first read")
-    types = sum(1 for entry in model.coupling.types.values() if entry["merged"])
-    if types:
-        verdict.info(f"{types:>7}  types that merge canonically equal USRs, named as the first definition")
+    merged = sum(1 for evidence in model.pairs.values() if len(evidence["spellings"]) > 1)
+    if merged:
+        verdict.info(f"{merged:>7}  container rows that merge canonically equal descriptions, spelled as first read")
     for _, name in MASK_BITS:
         verdict.info(f"{sum(1 for item in items if name in item['mask']):>7}  rows with {name}")
     verdict.info(f"{model.notes['counted references']:>7}  counted references")
@@ -3445,13 +3425,12 @@ def mode_edges(args):
 
     verdict.section("design 5.1's per-USR invariants against typeIndex")
     types = index.get("types") or []
-    kept = {nfc(usr): str(entry["usr"]) for usr, entry in model.coupling.types.items()}
-    problems, cycles = invariant_problems(index_check, mine, types, kept)
+    problems, cycles = invariant_problems(index_check, mine, types)
     verdict.result("my rows give every typeIndex row its referrer counts and cycle", not problems,
                    f"{len(types)} typeIndex rows" if not problems else f"{len(problems)} problems")
     verdict.listing(problems)
     if theirs is not None:
-        problems, _ = invariant_problems(index_check, theirs, types, kept)
+        problems, _ = invariant_problems(index_check, theirs, types)
         verdict.result("the scan JSON's own index.typeEdges give every typeIndex row its referrer counts and cycle",
                        not problems, f"{len(types)} typeIndex rows" if not problems else f"{len(problems)} problems")
         verdict.listing(problems)

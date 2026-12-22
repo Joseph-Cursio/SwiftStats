@@ -41,7 +41,7 @@ extension IndexOccurrenceFact {
             line: position.line,
             column: position.column,
             roles: roles | caller.roles,
-            usr: usr,
+            usr: SpelledName(usr),
             name: name,
             kind: IndexSymbolKind.function,
             subkind: IndexSymbolKind.Subkind.plain,
@@ -88,7 +88,7 @@ extension IndexOccurrenceFact.Relation {
     static func caller(_ usr: String, named name: String, isLocal: Bool) -> Self {
         Self(
             roles: IndexSymbolKind.RelationRole.calledBy | IndexSymbolKind.RelationRole.containedBy,
-            usr: usr,
+            usr: SpelledName(usr),
             name: name,
             kind: IndexSymbolKind.function,
             subkind: IndexSymbolKind.Subkind.plain,

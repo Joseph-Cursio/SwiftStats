@@ -30,10 +30,10 @@ extension TypeEdgeMaskTests {
         let harness = try CouplingHarness(fixture)
         defer { harness.remove() }
         let rows = harness.coupling.typeEdges.rows
-        var edges: [String: Set<String>] = [:]
+        var edges: [SpelledName: Set<SpelledName>] = [:]
         for row in rows where row.mask.contains(.edge) {
             if case .owner(let usr, _) = row.from {
-                edges[usr, default: []].insert(row.toUsr)
+                edges[SpelledName(usr), default: []].insert(SpelledName(row.toUsr))
             }
         }
         let ownership = harness.input.ownership
@@ -45,7 +45,7 @@ extension TypeEdgeMaskTests {
             let held = rows.filter { $0.toUsr == type.usr }
             #expect(held.count { $0.mask.contains(.sameTarget) } == type.referrersSameModule, "\(type.usr)")
             #expect(held.count { $0.mask.contains(.otherTarget) } == type.referrersOtherModules, "\(type.usr)")
-            #expect(cycles.numbers[type.usr] == type.cycle, "\(type.usr)")
+            #expect(cycles.numbers[SpelledName(type.usr)] == type.cycle, "\(type.usr)")
         }
         #expect(edges == harness.graph.typeEdges)
         if fixture == .coupling {
@@ -71,10 +71,10 @@ extension TypeEdgeMaskTests {
             for referrer in referrers.sameModule.union(referrers.otherModules) {
                 switch referrer {
                 case .owner(let owner):
-                    expected.insert([usr, "owner:" + owner])
+                    expected.insert([usr.text, "owner:" + owner.text])
 
                 case .container(let identity):
-                    expected.insert([usr, identity.description])
+                    expected.insert([usr.text, identity.description])
                 }
             }
         }
@@ -82,10 +82,10 @@ extension TypeEdgeMaskTests {
         #expect(Set(rows.map { [$0.toUsr, Self.referrer($0)] }) == expected)
         #expect(rows.count == expected.count)
         for row in rows {
-            #expect(ownership.types[row.toUsr]?.identity == row.toType)
-            #expect(ownership.types[row.toUsr]?.isProduction == true)
+            #expect(ownership.types[SpelledName(row.toUsr)]?.identity == row.toType)
+            #expect(ownership.types[SpelledName(row.toUsr)]?.isProduction == true)
             if case let .owner(usr, identity) = row.from {
-                #expect(ownership.types[usr]?.identity == identity)
+                #expect(ownership.types[SpelledName(usr)]?.identity == identity)
             }
         }
     }

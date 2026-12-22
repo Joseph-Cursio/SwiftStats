@@ -185,7 +185,7 @@ final class IndexStoreReader: IndexStoreSource {
                 let related = relation.symbol
                 relations.append(IndexOccurrenceFact.Relation(
                     roles: relation.roles.rawValue,
-                    usr: related.usr.string,
+                    usr: SpelledName(related.usr.string),
                     name: related.name.string,
                     kind: Int(related.kind.rawValue),
                     subkind: Int(related.subKind.rawValue),
@@ -199,7 +199,7 @@ final class IndexStoreReader: IndexStoreSource {
                 line: position.line,
                 column: position.column,
                 roles: occurrence.roles.rawValue,
-                usr: symbol.usr.string,
+                usr: SpelledName(symbol.usr.string),
                 name: symbol.name.string,
                 kind: Int(symbol.kind.rawValue),
                 subkind: Int(symbol.subKind.rawValue),

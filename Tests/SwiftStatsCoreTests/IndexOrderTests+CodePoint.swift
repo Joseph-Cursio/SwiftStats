@@ -88,7 +88,7 @@ extension IndexOrderTests {
                 )
 
                 let secondary = join.secondary[USRJoinRuleTests.subscriptKey] ?? ""
-                #expect(Self.bytes([secondary]) == Self.bytes(["s:" + listing.first]))
+                #expect(Self.bytes([secondary.text]) == Self.bytes(["s:" + listing.first]))
                 #expect(Self.bytes(join.withoutRecord.map { $0.usr ?? "" }) == Self.bytes(["s:" + listing.second]))
             }
         }
@@ -161,7 +161,7 @@ extension IndexOrderTests {
                 joinable: [file]
             )
 
-            #expect(ownership.unplaced.map { Array($0.occurrence.usr.unicodeScalars) } == Self.inCodePointOrder)
+            #expect(ownership.unplaced.map { Array($0.occurrence.usr.text.unicodeScalars) } == Self.inCodePointOrder)
         }
     }
 

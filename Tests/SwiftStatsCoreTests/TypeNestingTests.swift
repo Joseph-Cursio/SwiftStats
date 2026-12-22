@@ -43,7 +43,7 @@ struct TypeNestingTests {
             line: position.line,
             column: position.column,
             roles: IndexSymbolKind.Role.definition,
-            usr: usr,
+            usr: SpelledName(usr),
             name: usr,
             kind: kind,
             subkind: IndexSymbolKind.Subkind.plain,

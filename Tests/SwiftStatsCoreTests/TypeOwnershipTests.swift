@@ -9,15 +9,15 @@ import Testing
 @Suite("Type ownership and coupling")
 struct TypeOwnershipTests {
     /// `Alpha`'s USR.
-    private static let alpha = "s:9IndexCore5AlphaV"
+    private static let alpha: SpelledName = "s:9IndexCore5AlphaV"
     /// `Beta`'s USR.
-    private static let beta = "s:9IndexCore4BetaV"
+    private static let beta: SpelledName = "s:9IndexCore4BetaV"
     /// `Ledger`'s USR.
-    private static let ledger = "s:9IndexCore6LedgerV"
+    private static let ledger: SpelledName = "s:9IndexCore6LedgerV"
     /// `Ledger.Index`'s USR.
-    private static let ledgerIndex = "s:9IndexCore6LedgerV0A0V"
+    private static let ledgerIndex: SpelledName = "s:9IndexCore6LedgerV0A0V"
     /// `Bike`'s USR.
-    private static let bike = "s:9IndexCore4BikeC"
+    private static let bike: SpelledName = "s:9IndexCore4BikeC"
     /// The file holding the inheritance clause and the extension adding a
     /// conformance.
     private static let references = "Sources/IndexCore/References.swift"
@@ -40,15 +40,16 @@ struct TypeOwnershipTests {
         let harness = try CouplingHarness()
         defer { harness.remove() }
         let ownership = harness.input.ownership
-        #expect(ownership.owner(of: try harness.usr(of: "IndexCore::Alpha::func partner() -> Beta")) == Self.alpha)
+        let usr = { (key: String) in SpelledName(try harness.usr(of: key)) }
+        #expect(ownership.owner(of: try usr("IndexCore::Alpha::func partner() -> Beta")) == Self.alpha)
         #expect(ownership.owner(of: "s:e:s:9IndexCore5AlphaV7partnerAA4BetaVyF") == Self.alpha)
         #expect(ownership.owner(of: "s:e:s:9IndexCore4BikeC11descriptionSSvp") == Self.bike)
-        let doubled = try harness.usr(of: "IndexCore::Array where Element == Int::func doubledAll() -> [Int]")
+        let doubled = try usr("IndexCore::Array where Element == Int::func doubledAll() -> [Int]")
         #expect(ownership.owner(of: doubled) == nil)
-        #expect(ownership.owner(of: try harness.usr(of: "IndexCore::Array::func secondItem() -> Element?")) == nil)
-        let entry = try harness.usr(of: "IndexCore::Ledger.Index::func entry(in: Ledger) -> Int")
+        #expect(ownership.owner(of: try usr("IndexCore::Array::func secondItem() -> Element?")) == nil)
+        let entry = try usr("IndexCore::Ledger.Index::func entry(in: Ledger) -> Int")
         #expect(ownership.owner(of: entry) == Self.ledgerIndex)
-        let index = try harness.usr(of: "IndexCore::Ledger::func index(at: Int) -> Index")
+        let index = try usr("IndexCore::Ledger::func index(at: Int) -> Index")
         #expect(ownership.owner(of: index) == Self.ledger)
         #expect(ownership.types.count == 26 && ownership.types.values.count(where: \.isProduction) == 24)
         #expect(ownership.unplaced.isEmpty)
@@ -72,7 +73,7 @@ struct TypeOwnershipTests {
         let vehicle = try harness.reference(to: "s:9IndexCore7VehicleC", in: Self.references, at: 13, 26)
         let base = resolver.container(of: vehicle)
         #expect(base.identity == .symbol(Self.bike) && base.owner == Self.bike && base.target == "IndexCore")
-        let head = resolver.container(of: try harness.reference(to: Self.bike, in: Self.references, at: 20, 11))
+        let head = resolver.container(of: try harness.reference(to: Self.bike.text, in: Self.references, at: 20, 11))
         #expect(head.identity == .symbol("s:e:s:9IndexCore4BikeC11descriptionSSvp") && head.owner == Self.bike)
         let argument = resolver.container(of: try harness.reference(
             to: "s:9IndexCore5casesSaySiGyF",

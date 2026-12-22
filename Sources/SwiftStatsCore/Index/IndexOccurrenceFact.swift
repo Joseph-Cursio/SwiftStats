@@ -7,7 +7,8 @@
 //  UTF-8 bytes, as SwiftSyntax counts), its roles, the symbol, and the
 //  symbols it relates to. Kinds, subkinds, properties and roles are the
 //  raw numbers the store holds; `IndexSymbolKind` names the ones
-//  SwiftStats reads. Its coding keys are those of
+//  SwiftStats reads. USRs are told apart by their bytes (`SpelledName`), as
+//  the compiler tells symbols apart. Its coding keys are those of
 //  `Scripts/index-check.py dump`.
 //
 
@@ -18,7 +19,7 @@ struct IndexOccurrenceFact: Decodable, Hashable, Sendable {
         /// The relation's role bits (`IndexSymbolKind.RelationRole`).
         let roles: UInt64
         /// The related symbol's USR.
-        let usr: String
+        let usr: SpelledName
         /// The related symbol's name.
         let name: String
         /// The related symbol's kind, raw.
@@ -37,7 +38,7 @@ struct IndexOccurrenceFact: Decodable, Hashable, Sendable {
     /// (`IndexSymbolKind.Role`, `IndexSymbolKind.RelationRole`).
     let roles: UInt64
     /// The symbol's USR.
-    let usr: String
+    let usr: SpelledName
     /// The symbol's name.
     let name: String
     /// The symbol's kind, raw (`IndexSymbolKind`).

@@ -30,22 +30,22 @@ struct OccurrenceFacts {
     ]
 
     /// The `childOf` relation of each USR's definition, by USR.
-    private(set) var childOf: [String: IndexOccurrenceFact.Relation] = [:]
+    private(set) var childOf: [SpelledName: IndexOccurrenceFact.Relation] = [:]
     /// The package targets whose files define each USR, by USR.
-    private(set) var definitionTargets: [String: Set<String>] = [:]
+    private(set) var definitionTargets: [SpelledName: Set<String>] = [:]
     /// The explicit definitions of structs, classes, enums and protocols
     /// in the scanned files that didn't change, in file and occurrence
     /// order.
     private(set) var typeDefinitions: [Located] = []
     /// Each extension's first definition, by its USR.
-    private(set) var extensionDefinitions: [String: Located] = [:]
+    private(set) var extensionDefinitions: [SpelledName: Located] = [:]
     /// The symbols of the occurrences overriding or witnessing each USR,
     /// by the overridden USR.
-    private(set) var overriding: [String: Set<String>] = [:]
+    private(set) var overriding: [SpelledName: Set<SpelledName>] = [:]
     /// Every symbol of an occurrence with an `overrideOf` relation.
-    private(set) var overridingSymbols: Set<String> = []
+    private(set) var overridingSymbols: Set<SpelledName> = []
     /// The type each extension's head names, by the extension's USR.
-    private(set) var extended: [String: String] = [:]
+    private(set) var extended: [SpelledName: SpelledName] = [:]
     /// The distinct reference occurrences in the scanned files that didn't
     /// change, in file and occurrence order.
     private(set) var references: [Located] = []

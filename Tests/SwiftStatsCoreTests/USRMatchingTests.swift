@@ -67,7 +67,7 @@ struct USRMatchingTests {
     )
 
     /// Rows for `files` (path → source) of module `Lib`.
-    private static func rows(_ files: [String: String]) -> [FunctionRow] {
+    static func rows(_ files: [String: String]) -> [FunctionRow] {
         files.flatMap { file, source in
             KeyCollisions.resolve(CollectorHarness.collect(source, file: file)).records
                 .map { FunctionRow($0, snapshotId: 0) }

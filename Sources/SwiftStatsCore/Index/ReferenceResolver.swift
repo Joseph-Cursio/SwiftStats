@@ -36,14 +36,14 @@ struct ReferenceResolver {
     /// What the graph reads.
     let input: ReferenceGraph.Input
     /// The record holding each USR as its primary, else secondary, USR.
-    private let recordByUSR: [String: String]
+    private let recordByUSR: [SpelledName: String]
     /// Each property's accessor records with their accessor kinds, by the
     /// property's USR, in record order.
-    private let accessorsOf: [String: [(key: String, accessor: String)]]
+    private let accessorsOf: [SpelledName: [(key: String, accessor: String)]]
     /// Each accessor record's property USR, by key.
-    private let propertyOf: [String: String]
+    private let propertyOf: [String: SpelledName]
     /// The overridden USRs that are requirements of package protocols.
-    private let requirements: Set<String>
+    private let requirements: Set<SpelledName>
     /// Each file's records.
     private let recordsByFile: [String: [FunctionRecord]]
     /// Each record, by key.
@@ -53,7 +53,7 @@ struct ReferenceResolver {
     init(_ input: ReferenceGraph.Input) {
         self.input = input
         let join = input.join
-        var holders: [String: String] = [:]
+        var holders: [SpelledName: String] = [:]
         for (key, usr) in join.primary {
             holders[usr] = key
         }
@@ -61,8 +61,8 @@ struct ReferenceResolver {
             holders[usr] = key
         }
         recordByUSR = holders
-        var accessors: [String: [(key: String, accessor: String)]] = [:]
-        var properties: [String: String] = [:]
+        var accessors: [SpelledName: [(key: String, accessor: String)]] = [:]
+        var properties: [String: SpelledName] = [:]
         for record in input.records where record.kind == .accessor {
             guard let definition = join.primaryDefinitions[record.key] else {
                 continue
@@ -98,11 +98,11 @@ struct ReferenceResolver {
     }
 
     /// The records a reference to `usr` with `roles` counts for.
-    func targets(of usr: String, roles: UInt64) -> Set<Target> {
+    func targets(of usr: SpelledName, roles: UInt64) -> Set<Target> {
         var targets: Set<Target> = []
         add(usr, via: .direct, roles: roles, to: &targets)
         if requirements.contains(usr) {
-            for witness in input.facts.overriding[usr, default: []].sorted(by: CodePointOrder.precedes) {
+            for witness in input.facts.overriding[usr, default: []] {
                 add(witness, via: .requirement, roles: roles, to: &targets)
             }
         }
@@ -142,7 +142,7 @@ struct ReferenceResolver {
     /// type (its USR's, else the type record holding its start).
     func recordContainer(_ key: String) -> ReferenceContainer {
         let record = recordsByKey[key]
-        let owner: String?
+        let owner: SpelledName?
         if let usr = input.join.primary[key] {
             owner = input.ownership.owner(of: usr)
         } else if let record, let index = input.ownership.innermostRecord(in: record.file, at: record.range.start) {
@@ -156,9 +156,9 @@ struct ReferenceResolver {
     /// `relation`'s symbol, or, for a local symbol that isn't a record, the
     /// first declaration up its `childOf` chain that is a record or isn't
     /// local.
-    private func enclosing(_ relation: IndexOccurrenceFact.Relation) -> (usr: String, name: String) {
+    private func enclosing(_ relation: IndexOccurrenceFact.Relation) -> (usr: SpelledName, name: String) {
         var (usr, name, properties) = (relation.usr, relation.name, relation.properties)
-        var walked: Set<String> = []
+        var walked: Set<SpelledName> = []
         while recordByUSR[usr] == nil, properties & IndexSymbolKind.Property.local != 0, walked.insert(usr).inserted {
             guard let parent = input.facts.childOf[usr] else {
                 break
@@ -202,7 +202,12 @@ struct ReferenceResolver {
 
     /// Adds to `targets` what a reference to `symbol` with `roles` reaches
     /// `via`: the record holding it, and its accessor records by role.
-    private func add(_ symbol: String, via: IndexFamilyReference.Via, roles: UInt64, to targets: inout Set<Target>) {
+    private func add(
+        _ symbol: SpelledName,
+        via: IndexFamilyReference.Via,
+        roles: UInt64,
+        to targets: inout Set<Target>
+    ) {
         if let key = recordByUSR[symbol] {
             targets.insert(Target(key: key, via: via))
         }

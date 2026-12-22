@@ -68,7 +68,7 @@ struct DeadDeclarations {
 
     /// The records `report`'s runs cover, with `usrs` the records' primary
     /// and secondary USRs (empty without the index).
-    init(_ report: DeadCodeReport, usrs: Set<String>) {
+    init(_ report: DeadCodeReport, usrs: Set<SpelledName>) {
         let unused = report.declarations.filter(\.isUnusedProduction)
         let production = Dictionary(unused.filter { $0.run == .production }.map { ($0.ordinal, $0) }) { first, _ in
             first
@@ -99,10 +99,11 @@ struct DeadDeclarations {
 
     /// The term of `declaration`, which `covers` records or not, with
     /// `usrs` the records' USRs.
-    private static func term(of declaration: DeadCodeDeclaration, covers: Bool, usrs: Set<String>) -> Term {
+    private static func term(of declaration: DeadCodeDeclaration, covers: Bool, usrs: Set<SpelledName>) -> Term {
         let kind = declaration.kind
         if kind.hasPrefix(functionPrefix) {
-            return covers || declaration.ids.contains(where: usrs.contains) ? .matchedFunction : .unmatchedFunction
+            let matches = covers || declaration.ids.contains { usrs.contains(SpelledName($0)) }
+            return matches ? .matchedFunction : .unmatchedFunction
         }
         if typeKinds.contains(kind) {
             return .typeEntry

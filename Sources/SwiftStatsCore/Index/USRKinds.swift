@@ -81,7 +81,7 @@ enum USRKinds {
     /// `accessorOf` relations name. `childOf` is on every accessor;
     /// `accessorOf` isn't on a `_read`, `_modify`, `init`, `borrow` or
     /// `mutate` one.
-    static func accessorOwners(of accessor: IndexOccurrenceFact) -> [String] {
+    static func accessorOwners(of accessor: IndexOccurrenceFact) -> [SpelledName] {
         let roles = IndexSymbolKind.RelationRole.childOf | IndexSymbolKind.RelationRole.accessorOf
         return accessor.relations.filter { $0.roles & roles != 0 }.map(\.usr)
     }

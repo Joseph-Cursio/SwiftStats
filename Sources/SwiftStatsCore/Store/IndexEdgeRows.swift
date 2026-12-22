@@ -43,8 +43,10 @@ struct IndexEdgeRows: Equatable {
     /// Throws a damaged report when two of `rows`, in snapshot
     /// `snapshotId`, share a pair: referenced USR, owner USR and container.
     private static func checkPairs(_ rows: [TypeEdgeRow], snapshotId: Int64) throws {
-        var pairs: Set<[String?]> = []
-        for row in rows where pairs.insert([row.toUsr, row.fromUsr, row.fromContainer]).inserted == false {
+        var pairs: Set<[SpelledName?]> = []
+        for row in rows where pairs.insert(
+            [row.toUsr, row.fromUsr, row.fromContainer].map { $0.map(SpelledName.init) }
+        ).inserted == false {
             throw StoreError.corruptReport("two typeEdge rows of snapshot \(snapshotId) share a pair")
         }
     }

@@ -33,9 +33,9 @@ struct ReferenceCounting {
     /// The production families' references to package types.
     private(set) var familyTypeReferences: Set<IndexFamilyTypeReference> = []
     /// Each production type's referrers, by USR.
-    private(set) var typeReferrers: [String: ReferenceGraph.Referrers<ReferenceGraph.TypeReferrer>] = [:]
+    private(set) var typeReferrers: [SpelledName: ReferenceGraph.Referrers<ReferenceGraph.TypeReferrer>] = [:]
     /// The edges between production types, by the referring type's USR.
-    private(set) var typeEdges: [String: Set<String>] = [:]
+    private(set) var typeEdges: [SpelledName: Set<SpelledName>] = [:]
     /// The evidence of each non-test referrer of a production type.
     private(set) var typeEdgeEvidence: [TypeEdgeEvidence.Pair: TypeEdgeEvidence] = [:]
     /// How many explicit type mentions had no token at their position.

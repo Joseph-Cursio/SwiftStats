@@ -54,7 +54,7 @@ extension TypeEdgeMaskTests {
             line: constructor.line,
             column: constructor.column,
             roles: constructor.roles,
-            usr: "s:NotInThePackage",
+            usr: SpelledName("s:NotInThePackage"),
             name: constructor.name,
             kind: constructor.kind,
             subkind: constructor.subkind,

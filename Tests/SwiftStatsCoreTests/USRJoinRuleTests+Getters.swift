@@ -99,7 +99,7 @@ extension USRJoinRuleTests {
             changedFiles: []
         )
 
-        #expect(join.primary == [Self.subscriptKey: Self.subscriptUSR])
+        #expect(join.primary == [Self.subscriptKey: SpelledName(Self.subscriptUSR)])
         #expect(join.secondary.isEmpty)
         #expect(Self.shown(join.withoutRecord) == [
             "noRecord s:get \(Self.subscriptKey) incompatibleKind", "noRecord s:free - outsideRecords"

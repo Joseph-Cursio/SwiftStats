@@ -16,7 +16,7 @@ struct CrossCheckFieldsModelRun {
     /// The syntax types that hold each key.
     let syntaxHolders: [CrossCheckReference.Key: [CrossCheckReference.Identity]]
     /// The USRs that hold each key.
-    let usrs: [CrossCheckReference.Key: Set<String>]
+    let usrs: [CrossCheckReference.Key: Set<[UInt8]>]
     /// Each key as an endpoint writes it (design erratum E14).
     let spellings: [CrossCheckReference.Key: CrossCheckReference.Key]
     /// The test targets' names.
@@ -28,7 +28,7 @@ struct CrossCheckFieldsModelRun {
     init(facts: CrossCheckReference.Facts) {
         self.facts = facts
         syntaxHolders = Dictionary(grouping: facts.syntaxTypes.map(\.identity), by: \.key)
-        usrs = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map(\.usr)) }
+        usrs = Dictionary(grouping: facts.indexTypes, by: \.key).mapValues { Set($0.map { Array($0.usr.utf8) }) }
         spellings = CrossCheckReference.spellings(facts)
         let tests = Set(facts.targets.filter(\.isTest).map(\.name))
         testTargets = tests

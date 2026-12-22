@@ -34,7 +34,7 @@ struct USRReasonTests {
             line: occurrence.line,
             column: occurrence.column,
             roles: occurrence.roles,
-            usr: usr,
+            usr: SpelledName(usr),
             name: occurrence.name,
             kind: occurrence.kind,
             subkind: occurrence.subkind,

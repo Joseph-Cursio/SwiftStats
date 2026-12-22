@@ -17,30 +17,27 @@
 struct DeadCodeIndex: Sendable {
     /// The records holding each USR as their primary or secondary USR, by
     /// USR.
-    let recordsByUSR: [String: Set<String>]
+    let recordsByUSR: [SpelledName: Set<String>]
     /// Each property's accessor records, by the property's USR.
-    let accessorsByProperty: [String: Set<String>]
+    let accessorsByProperty: [SpelledName: Set<String>]
     /// The scan's type record each package type is placed on, by the
     /// type's USR.
-    let typeRecords: [String: Int]
+    let typeRecords: [SpelledName: Int]
     /// Each package type's identity, by USR.
-    let identities: [String: TypeIdentity]
-    /// The other identities of the package types that stand for several, by
-    /// USR (`TypeOwnership.respelled`).
-    let respelled: [String: [TypeIdentity]]
+    let identities: [SpelledName: TypeIdentity]
     /// The records with a primary USR.
     let joined: Set<String>
     /// The owning package type of each record with a primary USR that has
     /// one, by key.
-    let owners: [String: String]
+    let owners: [String: SpelledName]
     /// The owning package type of each extension record that has one, by
     /// the record's index among the scan's type records.
-    let extensionOwners: [Int: String]
+    let extensionOwners: [Int: SpelledName]
 
     /// The facts `join` and `ownership` give for `records`, the scan's
     /// records.
     init(join: USRJoin, records: [FunctionRecord], ownership: TypeOwnership) {
-        var holders: [String: Set<String>] = [:]
+        var holders: [SpelledName: Set<String>] = [:]
         for (key, usr) in join.primary {
             holders[usr, default: []].insert(key)
         }
@@ -48,7 +45,7 @@ struct DeadCodeIndex: Sendable {
             holders[usr, default: []].insert(key)
         }
         recordsByUSR = holders
-        var accessors: [String: Set<String>] = [:]
+        var accessors: [SpelledName: Set<String>] = [:]
         for record in records where record.kind == .accessor {
             guard let definition = join.primaryDefinitions[record.key] else {
                 continue
@@ -60,10 +57,9 @@ struct DeadCodeIndex: Sendable {
         accessorsByProperty = accessors
         typeRecords = ownership.types.mapValues(\.record)
         identities = ownership.types.mapValues(\.identity)
-        respelled = ownership.respelled
         joined = Set(join.primary.keys)
         owners = join.primary.compactMapValues(ownership.owner(of:))
-        var extensions: [Int: String] = [:]
+        var extensions: [Int: SpelledName] = [:]
         for (index, type) in ownership.records.enumerated() where type.kind == .extensionDeclaration {
             extensions[index] = ownership.owner(ofRecord: index)
         }

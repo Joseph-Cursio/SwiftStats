@@ -115,14 +115,14 @@ struct DeadCodeRules {
     /// What `entry` covers by USR or as a property's accessors with
     /// `index`; nil when neither rule applies.
     private func indexCover(of entry: PeripheryEntry, index: DeadCodeIndex) -> DeadCodeCover? {
-        let keys = Set(entry.ids.flatMap { index.recordsByUSR[$0] ?? [] })
+        let keys = Set(entry.ids.flatMap { index.recordsByUSR[SpelledName($0)] ?? [] })
         if keys.isEmpty == false {
             return covering(keys, via: .usr)
         }
         guard entry.kind.hasPrefix(Self.variablePrefix) else {
             return nil
         }
-        let accessors = Set(entry.ids.flatMap { index.accessorsByProperty[$0] ?? [] })
+        let accessors = Set(entry.ids.flatMap { index.accessorsByProperty[SpelledName($0)] ?? [] })
         return accessors.isEmpty ? nil : covering(accessors, via: .property)
     }
 
@@ -148,7 +148,7 @@ struct DeadCodeRules {
         at position: SourcePosition
     ) -> DeadCodeCover? {
         if let index {
-            guard let usr = entry.ids.first(where: { index.typeRecords[$0] != nil }),
+            guard let usr = entry.ids.map(SpelledName.init).first(where: { index.typeRecords[$0] != nil }),
                   let record = index.typeRecords[usr] else {
                 return nil
             }
@@ -160,7 +160,7 @@ struct DeadCodeRules {
     /// What the type on the type record at `record` covers: every function
     /// record it owns, its lines and its extension records'. With `index`,
     /// the type is `usr`.
-    private func typeCover(of record: Int, usr: String?, index: DeadCodeIndex?) -> DeadCodeCover {
+    private func typeCover(of record: Int, usr: SpelledName?, index: DeadCodeIndex?) -> DeadCodeCover {
         let type = scan.types[record]
         let identity = identities[record]
         let extensions = scan.types.indices.filter { candidate in
@@ -176,9 +176,8 @@ struct DeadCodeRules {
                 && (identity.typeFile.isEmpty || identity.typeFile == extensionType.file)
         }
         .map { scan.types[$0] }
-        let covered = [identity] + (usr.flatMap { index?.respelled[$0] } ?? [])
         let keys = recordsByFile.values.flatMap(\.self)
-            .filter { owns(covered, usr: usr, index: index, record: $0) }
+            .filter { owns(identity, usr: usr, index: index, record: $0) }
             .map(\.key)
             .sorted(by: CodePointOrder.precedes)
         return DeadCodeCover(
@@ -192,11 +191,10 @@ struct DeadCodeRules {
     /// Whether the type `usr` (with `index`) or a type nested in it owns
     /// `record`: by the record's primary USR with the index, else (and for
     /// a record without a primary USR) by its target, type path and file.
-    /// `identities` are the type's: one, or each of those it stands for
-    /// (`DeadCodeIndex.respelled`).
+    /// `identity` is the type's.
     private func owns(
-        _ identities: [TypeIdentity],
-        usr: String?,
+        _ identity: TypeIdentity,
+        usr: SpelledName?,
         index: DeadCodeIndex?,
         record: FunctionRecord
     ) -> Bool {
@@ -207,13 +205,13 @@ struct DeadCodeRules {
             guard owner != usr, let inner = index.identities[owner] else {
                 return owner == usr
             }
-            return identities.contains { inner.isNested(in: $0) }
+            return inner.isNested(in: identity)
         }
         guard let typePath = record.typePath else {
             return false
         }
         let owner = TypeIdentity(module: record.module, typePath: typePath, typeFile: record.typeFile ?? "")
-        return identities.contains { owner.isSameType(as: $0) || owner.isNested(in: $0) }
+        return owner.isSameType(as: identity) || owner.isNested(in: identity)
     }
 
     /// What an extension entry at `position` of `file` covers: the

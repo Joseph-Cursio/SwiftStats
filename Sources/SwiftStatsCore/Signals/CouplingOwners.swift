@@ -15,12 +15,11 @@
 //  type the package doesn't declare (`Array`, or another module's type of
 //  a name a package target declares too) has no owner. A root without a
 //  Swift USR (none, or a `c:` one) is owned only by the production type
-//  its own target, type path and type file name: the one spelled with the
-//  same bytes, else an Objective-C one, which stands for every type whose
-//  USR `String`'s `==` reads as its own (`TypeOwnership`). Free functions, and the
-//  local functions and local types' members the scan gives no type path,
-//  have no owning type. A root's USR is its record's by key, the first
-//  record's holding one for a key several records hold.
+//  its own target, type path and type file name, its path spelled with the
+//  same bytes. Free functions, and the local functions and local types'
+//  members the scan gives no type path, have no owning type. A root's USR
+//  is its record's by key, the first record's holding one for a key several
+//  records hold.
 //
 
 /// The owning types of families' roots.
@@ -28,9 +27,9 @@ struct CouplingOwners {
     /// The prefix of a Swift USR.
     private static let swiftPrefix = "s:"
 
-    /// The production types and their USRs, by identity: several when only
-    /// the bytes of their type paths tell them apart.
-    private let types: [TypeIdentity: [(usr: String, identity: TypeIdentity)]]
+    /// The production types, by identity: several when only the bytes of
+    /// their type paths tell them apart.
+    private let types: [TypeIdentity: [TypeIdentity]]
     /// The production types by USR; the first by identity when several
     /// share one.
     private let typesByUSR: [String: TypeIdentity]
@@ -48,7 +47,7 @@ struct CouplingOwners {
                 identity: TypeIdentity(module: type.module, typePath: type.typePath, typeFile: type.typeFile ?? "")
             )
         }
-        types = Dictionary(grouping: identified, by: \.identity)
+        types = Dictionary(grouping: identified.map(\.identity)) { $0 }
         typesByUSR = Dictionary(identified.map { ($0.usr, $0.identity) }) { first, _ in first }
         lengths = Set(typesByUSR.keys.map(\.count)).sorted(by: >)
         usrs = Dictionary(index.records.compactMap { record in record.usr.map { (record.key, $0) } }) { first, _ in
@@ -60,48 +59,9 @@ struct CouplingOwners {
     /// §8.1's Y), as the type cycles read nesting (`TypeIdentity.isNested(in:)`):
     /// in the same target, one type path the other's followed by `.`, the
     /// outer type not file-scoped or file-scoped in the inner one's file, so
-    /// a `private` type nested in a plain one is nested in it. What is
-    /// nested in any of the types an Objective-C one stands for is nested in
-    /// it.
-    func isNested(_ first: TypeIdentity, _ second: TypeIdentity) -> Bool {
-        isEnclosed(first, by: second) || isEnclosed(second, by: first)
-    }
-
-    /// Whether `inner` is nested in `outer`, or in a type `outer` stands
-    /// for: not a type of `inner`'s own file, which stands for itself.
-    private func isEnclosed(_ inner: TypeIdentity, by outer: TypeIdentity) -> Bool {
-        if inner.isNested(in: outer) {
-            return true
-        }
-        guard outer.typeFile.isEmpty || outer.typeFile == inner.typeFile else {
-            return false
-        }
-        let components = EscapedPath.components(of: inner.typePath)
-        let depth = EscapedPath.components(of: outer.typePath).count
-        guard components.count > depth else {
-            return false
-        }
-        let path = components.prefix(depth).joined(separator: ".")
-        let inFile = TypeIdentity(module: inner.module, typePath: path, typeFile: inner.typeFile)
-        guard types[inFile, default: []].contains(where: { $0.identity.isSameType(as: inFile) }) == false else {
-            return false
-        }
-        let enclosing = TypeIdentity(module: inner.module, typePath: path, typeFile: outer.typeFile)
-        return kept(enclosing)?.isSameType(as: outer) == true
-    }
-
-    /// The production type `identity` names: the one spelled with the same
-    /// bytes, else the Objective-C one that stands for it; nil when there
-    /// is none. Of several, one whose USR ends with its name comes first:
-    /// `@objc(Name)` gives a class another's USR, not its own name's.
-    private func kept(_ identity: TypeIdentity) -> TypeIdentity? {
-        let candidates = types[identity, default: []]
-        if let same = candidates.first(where: { $0.identity.isSameType(as: identity) }) {
-            return same.identity
-        }
-        let name = EscapedPath.components(of: identity.typePath).last ?? identity.typePath
-        let objectiveC = candidates.filter { $0.usr.hasPrefix(Self.swiftPrefix) == false }
-        return (objectiveC.first { $0.usr.hasSuffix(")" + name) } ?? objectiveC.first)?.identity
+    /// a `private` type nested in a plain one is nested in it.
+    static func isNested(_ first: TypeIdentity, _ second: TypeIdentity) -> Bool {
+        first.isNested(in: second) || second.isNested(in: first)
     }
 
     /// The owning type of `family`'s root (a computed property's first
@@ -112,7 +72,8 @@ struct CouplingOwners {
             return nil
         }
         guard let usr = usrs[row.key], usr.hasPrefix(Self.swiftPrefix) else {
-            return kept(TypeIdentity(module: row.module, typePath: path, typeFile: row.typeFile ?? ""))
+            let identity = TypeIdentity(module: row.module, typePath: path, typeFile: row.typeFile ?? "")
+            return types[identity, default: []].first { $0.isSameType(as: identity) }
         }
         return owner(ofUSR: usr)
     }

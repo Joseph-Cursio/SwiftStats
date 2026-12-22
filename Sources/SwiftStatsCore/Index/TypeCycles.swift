@@ -23,16 +23,20 @@ struct TypeCycles {
 
     /// The cycles, numbered from 1 in this order, each one's members by
     /// identity, then USR.
-    let cycles: [[String]]
+    let cycles: [[SpelledName]]
     /// Each member's cycle number, by USR.
-    let numbers: [String: Int]
+    let numbers: [SpelledName: Int]
 
     /// The cycles of `edges` (each type's successors, by USR) among
     /// `nodes`, by USR, each type named by `identity`.
-    init(nodes: [String], edges: [String: Set<String>], identity: (String) -> TypeIdentity) {
-        let keys = Dictionary(nodes.map { ($0, identity($0).parts + [$0]) }) { first, _ in first }
-        let order: (String, String) -> Bool = { lhs, rhs in
-            CodePointOrder.precedes(keys[lhs] ?? [lhs], keys[rhs] ?? [rhs])
+    init(
+        nodes: [SpelledName],
+        edges: [SpelledName: Set<SpelledName>],
+        identity: (SpelledName) -> TypeIdentity
+    ) {
+        let keys = Dictionary(nodes.map { ($0, identity($0).parts + [$0.text]) }) { first, _ in first }
+        let order: (SpelledName, SpelledName) -> Bool = { lhs, rhs in
+            CodePointOrder.precedes(keys[lhs] ?? [lhs.text], keys[rhs] ?? [rhs.text])
         }
         let sorted = Array(Set(nodes)).sorted(by: order)
         let position = Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($1, $0) })
@@ -46,7 +50,7 @@ struct TypeCycles {
                 lhs.count != rhs.count ? lhs.count > rhs.count : order(lhs[0], rhs[0])
             }
         cycles = components
-        var numbered: [String: Int] = [:]
+        var numbered: [SpelledName: Int] = [:]
         for (offset, members) in components.enumerated() {
             for member in members {
                 numbered[member] = offset + 1

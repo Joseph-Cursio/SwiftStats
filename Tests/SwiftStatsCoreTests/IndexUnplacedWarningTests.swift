@@ -24,7 +24,7 @@ struct IndexUnplacedWarningTests {
         line: line,
         column: 37,
         roles: IndexSymbolKind.Role.definition,
-        usr: usr,
+        usr: SpelledName(usr),
         name: usr,
         kind: IndexSymbolKind.struct,
         subkind: IndexSymbolKind.Subkind.plain,

@@ -139,6 +139,43 @@ extension IndexCarryEdgesTests {
     }
 
     @Test("""
+        two edges from one container to types whose USRs differ only in Unicode form are two rows, written and \
+        read back
+        """)
+    func spelledPairs() throws {
+        let (package, workspace) = try CarrySamples.store()
+        defer { package.remove() }
+        let held = try IndexCarrySamples.held(
+            try IndexCarrySamples.scan(git: IndexCarrySamples.clean, date: SnapshotHarness.date)
+        )
+        let index = try #require(held.report.index)
+        let edge = try #require(index.edgeLists?.typeEdges.last)
+        let usrs = [SpelledFacts.composed, SpelledFacts.decomposed].map { "c:@M@Lib@objc(cs)" + $0 }
+        let edges = usrs.enumerated().map { place, usr in
+            IndexTypeEdge(
+                ordinal: place,
+                target: IndexTypeEdge.Endpoint(usr: usr, module: "Lib", typePath: "Hidden", typeFile: nil),
+                source: nil,
+                fromContainer: edge.fromContainer,
+                mask: edge.mask,
+                file: edge.file,
+                line: edge.line,
+                column: edge.column
+            )
+        }
+        let report = Self.replacing(index, edgeLists: IndexEdgeLists(typeEdges: edges, systemModules: []))
+        let status = try #require(held.report.collectors.first { $0.name == IndexAdapter.name })
+        let snapshot = ScannedSnapshot(
+            info: held.info,
+            report: held.report.with(index: IndexRows.normalized(report), status: status)
+        )
+        let stored = try workspace.store.load(id: try workspace.save(snapshot, drop: []).id)
+
+        #expect(usrs[0] == usrs[1])
+        #expect(stored.index?.edgeLists?.typeEdges.map { Array($0.target.usr.utf8) } == usrs.map { Array($0.utf8) })
+    }
+
+    @Test("""
         the rows keep the type edges' order, numbering them from 0 by place, and give the system modules by \
         target, then module, in NFC by bytes, code point order breaking a tie
         """)

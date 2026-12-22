@@ -30,7 +30,7 @@ enum IndexAdapter {
         /// The USRs whose definitions in the read records have the local
         /// property, which the `periphery` collector classes local
         /// variables by (design §5.3); empty unless it ran.
-        let localUSRs: Set<String>
+        let localUSRs: Set<SpelledName>
         /// Whether its quarantine moved the stale and other-module units
         /// out of the store; true even when it failed after that, so the
         /// `periphery` collector leaves the quarantine folder as it is.
@@ -45,7 +45,7 @@ enum IndexAdapter {
         /// The results mapped onto the scan.
         let report: IndexReport
         /// The USRs defined local.
-        let localUSRs: Set<String>
+        let localUSRs: Set<SpelledName>
         /// What the dead-code mapping reads.
         let deadCode: DeadCodeIndex
         /// The warnings describing the results.
@@ -253,8 +253,8 @@ enum IndexAdapter {
     }
 
     /// The USRs that `snapshot`'s records define with the local property.
-    static func localUSRs(in snapshot: IndexSnapshot) -> Set<String> {
-        var usrs: Set<String> = []
+    static func localUSRs(in snapshot: IndexSnapshot) -> Set<SpelledName> {
+        var usrs: Set<SpelledName> = []
         for record in snapshot.records {
             for occurrence in record.occurrences
             where occurrence.roles & IndexSymbolKind.Role.definition != 0
@@ -276,8 +276,8 @@ enum IndexAdapter {
         records.map { record in
             IndexRecordUSR(
                 key: record.key,
-                usr: join.primary[record.key],
-                usrAccessor: join.secondary[record.key],
+                usr: join.primary[record.key]?.text,
+                usrAccessor: join.secondary[record.key]?.text,
                 reason: join.primary[record.key] == nil ? USRReason.first(for: record, evidence: evidence) : nil,
                 coupling: coupling.records[record.key]
             )
@@ -297,7 +297,7 @@ enum IndexAdapter {
             joined: join.joinedCount,
             implicit: join.implicitCount,
             secondary: join.secondary.count,
-            objc: join.primary.values.count { $0.hasPrefix(objcPrefix) }
+            objc: join.primary.values.count { $0.text.hasPrefix(objcPrefix) }
         )
     }
 

@@ -16,7 +16,7 @@ struct ReferenceContainer {
         /// A record, by key.
         case record(String)
         /// A symbol that isn't a record, by USR.
-        case symbol(String)
+        case symbol(SpelledName)
         /// A type record holding the reference, by its identity.
         case type(TypeIdentity)
         /// The file, by path.
@@ -31,7 +31,7 @@ struct ReferenceContainer {
                 "record:" + key
 
             case .symbol(let usr):
-                "symbol:" + usr
+                "symbol:" + usr.text
 
             case .type(let identity):
                 "type:" + [identity.module, identity.typePath, identity.typeFile].joined(separator: "|")
@@ -50,7 +50,7 @@ struct ReferenceContainer {
     /// Its target; nil when its file is no read unit's.
     let target: String?
     /// Its owning package type; nil when it has none.
-    let owner: String?
+    let owner: SpelledName?
 
     /// The record's key when the container is a record.
     var recordKey: String? {

@@ -59,7 +59,7 @@ struct CrossCheckReferenceRun {
     /// The syntax types holding each key.
     let syntaxHolders: [Key: [CrossCheckReference.SyntaxType]]
     /// The USRs holding each key.
-    let indexHolders: [Key: Set<String>]
+    let indexHolders: [Key: Set<[UInt8]>]
     /// Each key as an item writes it (design erratum E14).
     let spellings: [Key: Key]
     /// The syntax types by identity.
@@ -73,7 +73,7 @@ struct CrossCheckReferenceRun {
         targets = Dictionary(facts.targets.map { ($0.name, $0) }) { first, _ in first }
         syntaxHolders = Dictionary(grouping: facts.syntaxTypes) { $0.identity.key }
         indexHolders = facts.indexTypes.reduce(into: [:]) { holders, row in
-            holders[row.key, default: []].insert(row.usr)
+            holders[row.key, default: []].insert(Array(row.usr.utf8))
         }
         spellings = CrossCheckReference.spellings(facts)
         types = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }

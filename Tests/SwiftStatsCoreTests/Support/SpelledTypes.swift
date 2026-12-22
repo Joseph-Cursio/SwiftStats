@@ -175,11 +175,10 @@ struct SpelledTypes {
     }
 
     /// The unused type `usr`, named `name` at `position` of `file`, as
-    /// outskirts lists it: a class when its USR is Objective-C's, else a
-    /// struct.
+    /// outskirts lists it, with its kind there.
     static func unused(
         _ usr: String,
-        name: String,
+        _ entry: (kind: String, name: String),
         at position: SourcePosition,
         of file: String,
         ordinal: Int
@@ -189,8 +188,8 @@ struct SpelledTypes {
             ordinal: ordinal,
             hint: DeadCodeMapper.unusedHint,
             hintText: nil,
-            kind: usr.hasPrefix("c:") ? "class" : "struct",
-            name: name,
+            kind: entry.kind,
+            name: entry.name,
             accessibility: "internal",
             attributes: [],
             modifiers: [],
@@ -229,7 +228,7 @@ struct SpelledTypes {
             line: position.line,
             column: position.column,
             roles: related == nil ? roles.own : roles.own | roles.related,
-            usr: symbol.usr,
+            usr: SpelledName(symbol.usr),
             name: symbol.name,
             kind: symbol.kind,
             subkind: IndexSymbolKind.Subkind.plain,
@@ -238,7 +237,7 @@ struct SpelledTypes {
                 [
                     IndexOccurrenceFact.Relation(
                         roles: roles.related,
-                        usr: other.usr,
+                        usr: SpelledName(other.usr),
                         name: other.name,
                         kind: other.kind,
                         subkind: IndexSymbolKind.Subkind.plain,
@@ -255,7 +254,7 @@ struct SpelledTypes {
         let name = isFirst ? firstName : secondName
         let file = isFirst ? Self.firstFile : Self.secondFile
         let position = try position(of: name, on: Line(file: file, text: "struct"))
-        return Self.unused(usr, name: name, at: position, of: file, ordinal: ordinal)
+        return Self.unused(usr, (kind: "struct", name: name), at: position, of: file, ordinal: ordinal)
     }
 
     /// Removes the package.

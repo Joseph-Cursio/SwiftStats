@@ -24,7 +24,7 @@ enum ModuleEdges {
         /// Its column.
         let column: Int
         /// Its symbol.
-        let usr: String
+        let usr: SpelledName
         /// Its roles.
         let roles: UInt64
     }

@@ -169,22 +169,18 @@ struct HiddenCouplingTests {
         a plain one counts, though only the inner one is file-scoped; one in another file's private type, or \
         whose name merely starts with the other's, doesn't
         """)
-    func nesting() throws {
+    func nesting() {
         let shared = TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "")
         let nested = TypeIdentity(module: "Lib", typePath: "Shared.Nested", typeFile: "")
         let hidden = TypeIdentity(module: "Lib", typePath: "Shared.Hidden", typeFile: "Sources/Lib/Lib.swift")
         let elsewhere = TypeIdentity(module: "Lib", typePath: "Shared", typeFile: "Sources/Lib/Other.swift")
         let more = TypeIdentity(module: "Lib", typePath: "SharedMore", typeFile: "")
-        let owners = CouplingOwners(index: try Harness.index(
-            of: [shared, nested, hidden, elsewhere, more],
-            objectiveC: []
-        ))
 
-        #expect(owners.isNested(nested, shared))
-        #expect(owners.isNested(shared, hidden))
-        #expect(owners.isNested(hidden, elsewhere) == false)
-        #expect(owners.isNested(elsewhere, nested) == false)
-        #expect(owners.isNested(more, shared) == false)
+        #expect(CouplingOwners.isNested(nested, shared))
+        #expect(CouplingOwners.isNested(shared, hidden))
+        #expect(CouplingOwners.isNested(hidden, elsewhere) == false)
+        #expect(CouplingOwners.isNested(elsewhere, nested) == false)
+        #expect(CouplingOwners.isNested(more, shared) == false)
     }
 
     @Test("""

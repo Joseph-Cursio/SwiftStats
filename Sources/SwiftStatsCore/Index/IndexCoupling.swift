@@ -173,14 +173,14 @@ struct IndexCoupling {
             ownership.types[usr]?.identity ?? TypeIdentity.unknown
         }
         return production
-            .sorted { CodePointOrder.precedes($0.identity.parts + [$0.usr], $1.identity.parts + [$1.usr]) }
+            .sorted { CodePointOrder.precedes($0.identity.parts + [$0.usr.text], $1.identity.parts + [$1.usr.text]) }
             .map { type in
                 let referrers = graph.typeReferrers[type.usr] ?? .init()
                 return IndexTypeRow(
                     module: type.identity.module,
                     typePath: type.identity.typePath,
                     typeFile: type.identity.writtenFile,
-                    usr: type.usr,
+                    usr: type.usr.text,
                     referrersSameModule: referrers.sameModule.count,
                     referrersOtherModules: referrers.otherModules.count,
                     referrersTests: referrers.tests.count,

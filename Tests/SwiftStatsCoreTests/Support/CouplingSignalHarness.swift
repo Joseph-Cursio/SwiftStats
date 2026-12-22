@@ -11,8 +11,8 @@
 //  library `App`, depending on none, extending another module's type of
 //  a name only `Lib` declares; and a test target `LibTests`. `Lib`'s
 //  `Shared` holds a `private` type, file-scoped while `Shared` isn't, and
-//  two of its types are named `Écho`, in NFC and in NFD; two classes named
-//  `Ếo` in two spellings are one type, and a struct has a third. Every
+//  two of its types are named `Écho`, in NFC and in NFD; two Objective-C
+//  classes and a struct are named `Ếo` in three spellings. Every
 //  record gets a USR shaped as Swift mangles one: its context's (the
 //  extended type's, then the extension's module and `E`, for an extension
 //  member), then its name; `unseen()` has none, and `bridged()` and the
@@ -45,7 +45,7 @@ enum CouplingSignalHarness {
     }
 
     /// `Ếo` in one scalar for `Ế` and in two: two Objective-C classes of
-    /// `Lib`, one type in the index, spelled as the first.
+    /// `Lib`.
     static let classNames = ["\u{1EBE}o", "\u{CA}\u{301}o"]
     /// `Ếo` in three scalars for `Ế`: a struct of `Lib`.
     static let structName = "E\u{302}\u{301}o"
@@ -205,8 +205,8 @@ enum CouplingSignalHarness {
         ("Lib", "Box"), ("Lib", "Holder"), ("Lib", "Shared"), ("Lib", "Shared.Nested"), ("Lib", "Twin"),
         ("Other", "Holder"), ("Other", "Holder.Inside"), ("Other", "Shared"), ("Third", "Twin"),
         ("Lib", "Shared.Hidden"), ("Lib", SpelledFacts.composed), ("Lib", SpelledFacts.decomposed),
-        ("Lib", SpelledFacts.decomposed + ".Deep"), ("Lib", classNames[0]), ("Lib", classNames[1] + ".Low"),
-        ("Lib", structName), ("Lib", structName + ".Far")
+        ("Lib", SpelledFacts.decomposed + ".Deep"), ("Lib", classNames[0]), ("Lib", classNames[1]),
+        ("Lib", classNames[1] + ".Low"), ("Lib", structName), ("Lib", structName + ".Far")
     ]
 
     /// The file of each file-scoped production type, by target and path:

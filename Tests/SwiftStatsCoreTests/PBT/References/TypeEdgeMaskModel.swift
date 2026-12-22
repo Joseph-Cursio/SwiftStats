@@ -85,7 +85,7 @@ enum TypeEdgeMaskModel {
             } else {
                 bits.insert(.member)
             }
-            masks[Pair(referenced: referenced, referrer: referrer), default: []].formUnion(bits)
+            masks[Pair(referenced: referenced.text, referrer: referrer), default: []].formUnion(bits)
         }
         return masks
     }

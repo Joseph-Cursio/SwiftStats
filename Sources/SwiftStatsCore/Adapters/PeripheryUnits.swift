@@ -27,10 +27,10 @@ struct PeripheryUnits: Sendable {
     /// order.
     let retained: [String]
     /// The USRs the index read as local; empty when it didn't run.
-    let localUSRs: Set<String>
+    let localUSRs: Set<SpelledName>
 
     /// What `index`, which ran with `report`, gives.
-    init(index report: IndexReport, localUSRs: Set<String>) {
+    init(index report: IndexReport, localUSRs: Set<SpelledName>) {
         retained = report.libraryModules
         self.localUSRs = localUSRs
     }
