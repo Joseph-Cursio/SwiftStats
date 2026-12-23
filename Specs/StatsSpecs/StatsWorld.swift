@@ -81,6 +81,9 @@ final class StatsWorld {
     var clearedBuild: ClearedBuild?
     /// The Sitrep-compatible counts.
     var counts: SitrepReport?
+    /// The public functions and their tests, by key; empty until they are
+    /// linked.
+    var linkedTests: [LinkedFunction] = []
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

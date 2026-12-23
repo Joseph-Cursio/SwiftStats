@@ -72,6 +72,37 @@ extension LinkRuleSources {
             """
     ]
 
+    /// A `Codable` type with its two members and an overload of each; and a
+    /// suite whose trait declares a function in a closure, named like one a
+    /// test calls.
+    static let codersAndClosures = [
+        "Sources/Lib/Shape.swift": """
+            public struct Shape: Codable {
+                public init(from decoder: any Decoder) throws {}
+                public init(from sides: Int) {}
+                public func encode(to encoder: Swift.Encoder) throws {}
+                public func encode(to sink: inout [Int]) {}
+            }
+            public func compute() -> Int { 1 }
+
+            """,
+        "Tests/LibTests/ShapeTests.swift": """
+            import Testing
+
+            func isReady(_ count: Int) -> Bool { true }
+
+            @Suite(.enabled(if: { func isReady(_ count: Int) -> Bool { compute() == count }; return isReady(1) }()))
+            struct ShapeTests {
+                @Test func converts() {
+                    var sink: [Int] = []
+                    Shape(from: 3).encode(to: &sink)
+                }
+                @Test func asks() { #expect(isReady(2)) }
+            }
+
+            """
+    ]
+
     /// A library and a test target whose names aren't identifiers, so
     /// their modules are written by their C99 names.
     static let moduleNames = [

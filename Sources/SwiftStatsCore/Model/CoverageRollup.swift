@@ -64,8 +64,9 @@ public struct CoverageRollup: Codable, Hashable, Sendable {
         public let noData: Int
     }
 
-    /// The scope's public functions by how their tests are linked (a
-    /// heuristic: the test's target ran it and the test names it).
+    /// The scope's public functions by how their tests are linked: the
+    /// test's target ran it and the test refers to it, by the coverage
+    /// build's index, or by names, a heuristic, when that wasn't read.
     public struct PublicFunctions: Codable, Hashable, Sendable {
         /// Public functions: production, non-generated `public` or `open`
         /// functions, initialisers and accessors, and subscripts that are
@@ -80,13 +81,17 @@ public struct CoverageRollup: Codable, Hashable, Sendable {
         /// Witnesses of standard protocols' requirements with coverage
         /// data, which tests reach generically: neither linked nor unlinked.
         public let reachedGenerically: Int
-        /// Protocol extension members with coverage data, linked by their
-        /// base name alone, the weaker rule; counted again within `linked`
-        /// and `unlinked`.
+        /// Protocol extension members with coverage data, for which the
+        /// rule by names is weaker, as it asks for no type; counted again
+        /// within `linked` and `unlinked`.
         public let extensionMembers: Int
         /// The linked tests of the public functions that have a count:
         /// those with coverage data, witnesses left out.
         public let linkedTests: Distribution
+        /// The tests that refer to each of them themselves, not only
+        /// through a helper or a fixture; nil when none has a count, as when
+        /// the tests were linked by names.
+        public let directTests: Distribution?
     }
 
     /// The coverage outside every function record, over the project.

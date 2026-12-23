@@ -2,22 +2,26 @@
 //  RecordedFixture.swift
 //  SwiftStatsCoreTests
 //
-//  The fixtures whose T1 build and index store are recorded (M7b, design
-//  §9.1 "Harness"): M7's Index fixture, recorded by
+//  The fixtures whose build and index store are recorded (M7b, design §9.1
+//  "Harness"): M7's Index fixture, recorded by
 //  `Scripts/record-index-fixture.sh`, and the Coupling fixture, recorded by
-//  `Scripts/record-coupling-fixture.sh`. Each names its folder, the folders
+//  `Scripts/record-coupling-fixture.sh`, as the T1 tier builds; and the
+//  Links fixture (issue 57), recorded by `Scripts/record-links-fixture.sh`
+//  as the coverage collector builds. Each names its folder, the folders
 //  a copy of it takes, its manifest's name and its recordings in
 //  `Recorded/index/`, which hold `IndexFixture`'s placeholders.
 //
 
 import Foundation
 
-/// A fixture whose T1 build and index store are recorded.
+/// A fixture whose build and index store are recorded.
 enum RecordedFixture: Sendable {
     /// M7b's Coupling fixture.
     case coupling
     /// M7's Index fixture.
     case index
+    /// Issue 57's Links fixture.
+    case links
 
     /// `Tests/Fixtures`.
     private static let fixtures = URL(fileURLWithPath: #filePath)
@@ -34,6 +38,9 @@ enum RecordedFixture: Sendable {
 
         case .coupling:
             Self.fixtures.appendingPathComponent("Coupling")
+
+        case .links:
+            Self.fixtures.appendingPathComponent("Links")
         }
     }
 
@@ -45,7 +52,7 @@ enum RecordedFixture: Sendable {
     /// The folders a copy of the fixture takes: those its targets live in.
     var parts: [String] {
         switch self {
-        case .index:
+        case .index, .links:
             ["Sources", "Tests"]
 
         case .coupling:
@@ -62,6 +69,9 @@ enum RecordedFixture: Sendable {
 
         case .coupling:
             "CouplingFixture"
+
+        case .links:
+            "LinksFixture"
         }
     }
 
@@ -73,6 +83,9 @@ enum RecordedFixture: Sendable {
 
         case .coupling:
             "Scripts/record-coupling-fixture.sh"
+
+        case .links:
+            "Scripts/record-links-fixture.sh"
         }
     }
 

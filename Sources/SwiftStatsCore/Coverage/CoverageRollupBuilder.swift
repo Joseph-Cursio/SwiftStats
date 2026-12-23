@@ -110,6 +110,7 @@ struct CoverageRollupBuilder {
         let publics = records.filter { $0.link != nil }
         let measured = publics.filter { $0.lines != nil }
         let counts = measured.compactMap(\.linkedTests)
+        let direct = measured.compactMap(\.directTests)
         return CoverageRollup.PublicFunctions(
             total: publics.count,
             withCoverage: measured.count,
@@ -117,7 +118,8 @@ struct CoverageRollupBuilder {
             unlinked: counts.count { $0 == 0 },
             reachedGenerically: measured.count { $0.link == .witness },
             extensionMembers: measured.count { $0.link == .extensionMember },
-            linkedTests: Distribution(counts)
+            linkedTests: Distribution(counts),
+            directTests: direct.isEmpty ? nil : Distribution(direct)
         )
     }
 

@@ -28,6 +28,8 @@ struct FakeToolchain {
         /// The test targets `swift package describe` lists; when empty, one
         /// for each of `bundles`.
         var testTargets: [String] = []
+        /// What `swift package describe` prints in place of those, when set.
+        var describe: String?
         /// The profiles `swift test` writes into the bin path's `codecov`,
         /// each with its size in bytes.
         var profiles: [(name: String, size: Int)]
@@ -72,6 +74,10 @@ struct FakeToolchain {
         /// with `$top` the toolchain directory.
         var testScript = ""
     }
+
+    /// The coverage run's option saying why the index wasn't read: the
+    /// toolchain holds no library to read one with.
+    static let unreadIndex = CoverageIndex.unreadLead + "the toolchain has no libIndexStore.dylib (<toolchain>/usr/lib)"
 
     /// The Coverage fixture's recorded tool output.
     static let recordedDirectory = URL(fileURLWithPath: #filePath)
@@ -196,6 +202,9 @@ struct FakeToolchain {
         }
         if let info = scenario.targetInfo {
             files["target-info"] = info
+        }
+        if let describe = scenario.describe {
+            files["describe"] = describe
         }
         if scenario.rejectsBuildSystem {
             files["rejects-build-system"] = ""

@@ -32,8 +32,10 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// coupling values, the `syntaxCoupling` block (types, type edges,
     /// type cycles, import pairs, unresolved extensions and the
     /// cross-check), the index's type edges and system modules, and the
-    /// roll-ups' coupling figures (M7b).
-    public static let currentSchemaVersion = 10
+    /// roll-ups' coupling figures (M7b); 11 adds the tests that refer to
+    /// each public function themselves (`directTests`), to its coverage and
+    /// the roll-ups' (issue 57).
+    public static let currentSchemaVersion = 11
 
     /// The output format version (`currentSchemaVersion` when written).
     public let schemaVersion: Int

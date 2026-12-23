@@ -52,7 +52,8 @@ struct CoverageFailureTests {
             swift: toolchain.proxy,
             root: package.root,
             arguments: [],
-            locator: toolchain.locator
+            locator: toolchain.locator,
+            opening: IndexStoreReader.open
         )
         let calls = Dictionary(uniqueKeysWithValues: ["swift", "llvm-profdata", "llvm-cov"].map { tool in
             (tool, toolchain.calls(of: tool))
@@ -209,7 +210,13 @@ struct CoverageFailureTests {
         defer { toolchain.remove() }
         let package = try TemporaryPackage(["Sources/Lib/Lib.swift": "public func one() -> Int { 1 }\n"])
         defer { package.remove() }
-        let run = CoverageAdapter.run(swift: toolchain.proxy, root: package.root, arguments: [], locator: .nowhere)
+        let run = CoverageAdapter.run(
+            swift: toolchain.proxy,
+            root: package.root,
+            arguments: [],
+            locator: .nowhere,
+            opening: IndexStoreReader.open
+        )
         #expect(run.status.reason
             == "the toolchain has no llvm-profdata and llvm-cov, and `xcrun` was not found on PATH")
         #expect(toolchain.calls(of: "swift").contains("--version") == false)
@@ -259,7 +266,8 @@ struct CoverageFailureTests {
             swift: missing,
             root: package.root,
             arguments: [],
-            locator: .nowhere
+            locator: .nowhere,
+            opening: IndexStoreReader.open
         )
 
         #expect(run.status.state == .failed)

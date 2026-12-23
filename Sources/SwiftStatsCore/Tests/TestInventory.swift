@@ -8,11 +8,14 @@
 //  the records, the base names each property test calls (§7.11), what
 //  every test writes, and what every test helper writes (M5,
 //  `TestReferences`). A helper is a function or initialiser of a test
-//  target that is no test and isn't nested in another record. A nested
-//  one's body is part of its parent's. Also kept out: each Swift Testing
+//  target that is no test, isn't nested in another record, whose body its
+//  own is part of, and isn't declared in a closure outside every record (a
+//  property's initial value, an attribute's argument), which nothing
+//  outside the closure can call. Also kept out: each Swift Testing
 //  test's identity and each target's `@Suite` types, which `--skip`
-//  regexes match (`SwiftTestingIdentity`), and the typealiases each test target declares, which name the types
-//  helpers are called on (`TestHelperExpansion`).
+//  regexes match (`SwiftTestingIdentity`), where each one's traits are
+//  written, and the typealiases each test target declares, which name the
+//  types helpers are called on (`TestHelperExpansion`).
 //
 
 import SwiftSyntax
@@ -32,6 +35,9 @@ enum TestInventory {
         let helperReferences: [String: TestReferences]
         /// Each Swift Testing test's identity, by test key.
         let identities: [String: SwiftTestingIdentity]
+        /// Where each Swift Testing test's traits and display name are
+        /// written, by test key; a test without any is absent.
+        let traits: [String: [SourceSpan]]
         /// The path's components of each type declared `@Suite`, by test
         /// target.
         let suites: [String: Set<[String]>]
@@ -47,6 +53,8 @@ enum TestInventory {
         var facts: [String: TestFacts] = [:]
         /// Each Swift Testing test's identity.
         var identities: [String: SwiftTestingIdentity] = [:]
+        /// Where each Swift Testing test's traits are written.
+        var traits: [String: [SourceSpan]] = [:]
         /// Each function and initialiser.
         var declarations: [String: Syntax] = [:]
         /// The simple names of the types each typealias names, by alias,
@@ -74,6 +82,15 @@ enum TestInventory {
                 facts[key] = TestFacts(function)
                 identities[key] = SwiftTestingIdentity(function, location: location)
                 declarations[key] = Syntax(function)
+                traits[key] = ParameterCases.traits(of: function).map { trait in
+                    let start = location(Syntax(trait))
+                    let end = converter.location(for: trait.endPositionBeforeTrailingTrivia)
+                    let offset = file.hasByteOrderMark && end.line == 1 ? ParsedFile.byteOrderMarkLength : 0
+                    return SourceSpan(
+                        start: SourcePosition(line: start.line, column: start.column),
+                        end: SourcePosition(line: end.line, column: end.column + offset - 1)
+                    )
+                }
             }
             for initializer in functions.initializers {
                 declarations[place(Syntax(initializer))] = Syntax(initializer)
@@ -92,8 +109,8 @@ enum TestInventory {
     /// each test writes, by test key; and what each test helper writes, by
     /// helper key.
     static func inventory(
-        records: [FunctionRecord],
-        parsed: [(module: String, file: ParsedFile)],
+        of records: [FunctionRecord],
+        in parsed: [(module: String, file: ParsedFile)],
         testModules: Set<String>,
         generatedFiles: Set<String>
     ) -> Inventory {
@@ -104,6 +121,7 @@ enum TestInventory {
         var callees: [String: Set<String>] = [:]
         var references: [String: TestReferences] = [:]
         var testIdentities: [String: SwiftTestingIdentity] = [:]
+        var traits: [String: [SourceSpan]] = [:]
         let tests = records.filter { $0.role == .test }.compactMap { record -> TestRecord? in
             let key = joinKey(record.file, line: record.range.start.line, column: record.range.start.column)
             guard let fact = found.facts[key] else {
@@ -114,6 +132,9 @@ enum TestInventory {
             }
             references[record.key] = fact.references
             testIdentities[record.key] = found.identities[key]
+            if let spans = found.traits[key], spans.isEmpty == false {
+                traits[record.key] = spans
+            }
             return TestRecord(
                 key: record.key,
                 module: record.module,
@@ -132,6 +153,7 @@ enum TestInventory {
             references: references,
             helperReferences: helperReferences(records: records, declarations: found.declarations),
             identities: testIdentities,
+            traits: traits,
             suites: found.suites,
             aliases: found.aliases
         )
@@ -144,7 +166,7 @@ enum TestInventory {
         declarations: [String: Syntax]
     ) -> [String: TestReferences] {
         var references: [String: TestReferences] = [:]
-        for record in records where record.role == .helper && record.parentKey == nil {
+        for record in records where record.role == .helper && record.parentKey == nil && record.access != .local {
             let key = joinKey(record.file, line: record.range.start.line, column: record.range.start.column)
             guard let declaration = declarations[key] else {
                 continue

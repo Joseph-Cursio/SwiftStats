@@ -48,6 +48,17 @@ enum ParameterCases {
         return list[start...].map(\.expression)
     }
 
+    /// What `function`'s `@Test` attribute passes before its `arguments:`,
+    /// if it has any: the display name and the traits; empty without the
+    /// attribute.
+    static func traits(of function: FunctionDeclSyntax) -> [ExprSyntax] {
+        guard let attribute = AttributeFacts.testAttribute(in: function.attributes),
+              case .argumentList(let list) = attribute.arguments else {
+            return []
+        }
+        return list.prefix { $0.label?.text != "arguments" }.map(\.expression)
+    }
+
     /// Whether `attribute` passes `arguments:`.
     static func isParameterized(_ attribute: AttributeSyntax) -> Bool {
         guard case .argumentList(let list) = attribute.arguments else {

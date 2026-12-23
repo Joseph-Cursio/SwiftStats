@@ -203,6 +203,22 @@ struct LinkRuleTests {
     }
 
     @Test("""
+        a Codable type's own `init(from:)` and `encode(to:)` are witnesses, with no tests counted, and their \
+        overloads aren't; a function declared in a closure outside every function is nobody's helper
+        """)
+    func codersAndClosures() throws {
+        let counts = try LinkRuleHarness.counts(LinkRuleSources.codersAndClosures)
+
+        #expect(counts == [
+            "Lib::Shape::init(from: Int)": 1,
+            "Lib::Shape::func encode(to: inout[Int])": 1,
+            // `isReady` in the suite's trait calls it, and `asks` calls the
+            // free `isReady`, which doesn't.
+            "Lib::func compute() -> Int": 0
+        ])
+    }
+
+    @Test("""
         a module is written by its C99 name, in a qualified call, read or type, and in the identifiers --skip \
         regexes match
         """)

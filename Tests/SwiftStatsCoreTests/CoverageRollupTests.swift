@@ -34,7 +34,8 @@ struct CoverageRollupTests {
             unlinked: 8,
             reachedGenerically: 0,
             extensionMembers: 0,
-            linkedTests: Distribution(Array(repeating: 0, count: 8) + Array(repeating: 1, count: 21) + [2, 2])
+            linkedTests: Distribution(Array(repeating: 0, count: 8) + Array(repeating: 1, count: 21) + [2, 2]),
+            directTests: nil
         ))
         #expect(probe.publicFunctions.linkedTests.median == 1 && probe.publicFunctions.linkedTests.max == 2)
         #expect(probe.unmapped == nil && probe.attached == nil)
@@ -94,7 +95,8 @@ struct CoverageRollupTests {
             unlinked: 1,
             reachedGenerically: 1,
             extensionMembers: 1,
-            linkedTests: Distribution([3, 0, 1])
+            linkedTests: Distribution([3, 0, 1]),
+            directTests: Distribution([2, 0])
         ))
         let kit = builder.rollup(of: ["Kit"], isProject: false)
         #expect(kit.lines == CoverageRollup.Share(covered: 0, total: 1))
@@ -172,6 +174,7 @@ struct CoverageRollupTests {
             "coverage.functions.executed": .neutral,
             "coverage.publicFunctions.reachedGenerically": .neutral,
             "coverage.publicFunctions.linkedTests.median": .neutral,
+            "coverage.publicFunctions.directTests.median": .neutral,
             "coverage.attached.lines.percent": .neutral
         ]
         for (path, direction) in directions {

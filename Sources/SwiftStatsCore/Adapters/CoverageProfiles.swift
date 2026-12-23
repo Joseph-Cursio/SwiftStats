@@ -24,4 +24,6 @@ struct CoverageProfiles: Sendable {
     /// By test target, the entry count of each function its own processes
     /// ran, by normalised mangled name; a function missing ran 0 times.
     let counts: [String: [String: Int64]]
+    /// The index the build wrote, or why it wasn't read.
+    var index: CoverageIndex = .unread("the run read none")
 }

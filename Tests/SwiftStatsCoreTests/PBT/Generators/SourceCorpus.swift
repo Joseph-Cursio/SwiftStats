@@ -3,9 +3,11 @@
 //  SwiftStatsCoreTests
 //
 //  The real Swift files the identity properties edit (design §3, §4.2):
-//  every `.swift` file under `Tests/Fixtures/`, the 150 files of the
-//  fifteen fixture packages (about 95 KB), and, for the soak only,
-//  every file of SwiftStats' own `Sources/` (design D5). A Swift grammar
+//  every `.swift` file under `Tests/Fixtures/`, the 150 files of
+//  fifteen fixture packages (about 95 KB), but for the `Links` package's,
+//  whose ten small files hold no kind of source the others lack and would
+//  only redraw every count pinned here; and, for the soak only, every file
+//  of SwiftStats' own `Sources/` (design D5). A Swift grammar
 //  generator was rejected: a corpus of real files plus edits reaches more
 //  of the language for far less code. Hidden folders (a fixture's
 //  `.build`, made when the suite builds it) are skipped. Each corpus is
@@ -32,9 +34,9 @@ enum SourceCorpus {
     /// SwiftStats' own sources' folder.
     static let sourcesFolder = checkout.appendingPathComponent("Sources")
 
-    /// Every Swift file of the fixture packages, smallest first, its path
-    /// relative to `Tests/Fixtures/`.
-    static let fixtures = files(under: fixturesFolder)
+    /// Every Swift file of the fixture packages but `Links`, smallest
+    /// first, its path relative to `Tests/Fixtures/`.
+    static let fixtures = files(under: fixturesFolder).filter { $0.path.hasPrefix("Links/") == false }
 
     /// Every Swift file of SwiftStats' own sources, smallest first, its
     /// path relative to `Sources/`; read only by the soak.

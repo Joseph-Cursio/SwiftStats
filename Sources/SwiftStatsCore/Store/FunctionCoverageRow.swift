@@ -7,7 +7,9 @@
 //  record with no coverage data, which carries its reason instead, and for
 //  a subscript whose accessors carry the coverage; `link` and
 //  `linkedTests` are null for what isn't a public function, and
-//  `linkedTests` also for a witness. `testTargets` is newline-joined.
+//  `linkedTests` also for a witness. `directTests` (v8) is null where
+//  `linkedTests` is, for tests linked by names, and in rows written before
+//  it. `testTargets` is newline-joined.
 //
 
 import GRDB
@@ -37,6 +39,8 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
     var link: CoverageLink?
     /// A public function's linked tests.
     var linkedTests: Int?
+    /// Those of them that refer to it themselves.
+    var directTests: Int?
 
     /// The record's coverage this row records.
     var record: CoverageRecord {
@@ -47,7 +51,8 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
             testTargets: testTargets.split(separator: "\n").map(String.init),
             reason: reason,
             link: link,
-            linkedTests: linkedTests
+            linkedTests: linkedTests,
+            directTests: directTests
         )
     }
 
@@ -63,6 +68,7 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
         reason = record.reason
         link = record.link
         linkedTests = record.linkedTests
+        directTests = record.directTests
     }
 
     /// The tally of `covered` of `total`; nil when either is null.

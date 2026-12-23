@@ -1,0 +1,64 @@
+{
+  "dependencies" : [
+
+  ],
+  "manifest_display_name" : "LinksFixture",
+  "name" : "LinksFixture",
+  "path" : "@ROOT@",
+  "platforms" : [
+
+  ],
+  "products" : [
+
+  ],
+  "targets" : [
+    {
+      "c99name" : "OtherTests",
+      "module_type" : "SwiftTarget",
+      "name" : "OtherTests",
+      "path" : "Tests/OtherTests",
+      "sources" : [
+        "OtherTests.swift"
+      ],
+      "target_dependencies" : [
+        "Kit"
+      ],
+      "type" : "test"
+    },
+    {
+      "c99name" : "KitTests",
+      "module_type" : "SwiftTarget",
+      "name" : "KitTests",
+      "path" : "Tests/KitTests",
+      "sources" : [
+        "CatTests.swift",
+        "EventTests.swift",
+        "InheritedTests.swift",
+        "MarkedTests.swift",
+        "MeterTests.swift",
+        "PadTests.swift",
+        "SetUpTests.swift",
+        "SetUpTwinTests.swift",
+        "SpeakerTests.swift",
+        "TraitTests.swift"
+      ],
+      "target_dependencies" : [
+        "Kit"
+      ],
+      "type" : "test"
+    },
+    {
+      "c99name" : "Kit",
+      "module_type" : "SwiftTarget",
+      "name" : "Kit",
+      "path" : "Sources/Kit",
+      "sources" : [
+        "Inherited.swift",
+        "Kit.swift",
+        "Speakers.swift"
+      ],
+      "type" : "library"
+    }
+  ],
+  "tools_version" : "6.0"
+}

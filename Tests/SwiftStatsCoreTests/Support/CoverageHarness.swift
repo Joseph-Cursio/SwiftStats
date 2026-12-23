@@ -61,7 +61,8 @@ enum CoverageHarness {
             swift: toolchain.proxy,
             root: package.root,
             arguments: arguments,
-            locator: toolchain.locator
+            locator: toolchain.locator,
+            opening: IndexStoreReader.open
         )
         try check(Outcome(run: run, toolchain: toolchain, root: package.root))
     }

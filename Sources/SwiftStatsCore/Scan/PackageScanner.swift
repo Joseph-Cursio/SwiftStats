@@ -254,11 +254,9 @@ public struct PackageScanner {
         let (joined, coupling) = reduction.finish(syntax)
         let (sitrep, sitrepWarnings) = sitrep(parsedByTarget)
         let generatedFiles = Set(collected.files.filter(\.generated).map(\.path))
+        let testModules = Set(targets.filter(\.isTest).map(\.name))
         let inventory = TestInventory.inventory(
-            records: joined.records,
-            parsed: parsed,
-            testModules: Set(targets.filter(\.isTest).map(\.name)),
-            generatedFiles: generatedFiles
+            of: joined.records, in: parsed, testModules: testModules, generatedFiles: generatedFiles
         )
         return ScanMeasurements(
             records: joined.records,
@@ -274,6 +272,7 @@ public struct PackageScanner {
             testReferences: inventory.references,
             helperReferences: inventory.helperReferences,
             testIdentities: inventory.identities,
+            testTraits: inventory.traits,
             testSuites: inventory.suites,
             testAliases: inventory.aliases,
             selectors: collected.selectors,

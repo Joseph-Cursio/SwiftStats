@@ -37,6 +37,9 @@ struct ScanMeasurements {
     /// Each Swift Testing test's identity, which `--skip` regexes match,
     /// by test key (`SwiftTestingIdentity`).
     let testIdentities: [String: SwiftTestingIdentity]
+    /// Where each Swift Testing test's display name and traits are
+    /// written, by test key (`TestInventory`).
+    let testTraits: [String: [SourceSpan]]
     /// The path's components of each type a test target declares
     /// `@Suite`, by target (`SwiftTestingIdentity`).
     let testSuites: [String: Set<[String]>]

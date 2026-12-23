@@ -244,7 +244,9 @@ struct CoverageMappingTests {
         defer { package.remove() }
 
         let status = report.collectors.first { $0.name == CoverageAdapter.name }
-        #expect(status?.options.suffix(2) == ["map: " + CoverageMapper.rule, "links: " + CoverageTestLinks.rule])
+        #expect(status?.options.suffix(3) == [
+            "map: " + CoverageMapper.rule, FakeToolchain.unreadIndex, "links: " + CoverageTestLinks.rule
+        ])
         #expect(try package.scan(tools: SnapshotHarness.noTools).coverage == nil)
     }
 }

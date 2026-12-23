@@ -82,6 +82,30 @@ struct CoverageCarryTests {
             == third.id)
     }
 
+    @Test("coverage whose tests the coverage build's index linked is carried too, with the tests that call each itself")
+    func indexLinkedCarry() throws {
+        let (package, workspace) = try CarrySamples.store()
+        defer { package.remove() }
+        let run = CoverageSnapshots.ran(
+            options: ["map: " + CoverageMapper.rule, "links: " + CoverageIndexLinks.rule]
+        )
+        let first = try CarrySamples.covered(try CarrySamples.scan(git: CarrySamples.clean), run: run)
+        _ = try workspace.save(first, drop: [])
+
+        let second = try workspace.save(
+            try CarrySamples.scan(git: CarrySamples.clean, date: SnapshotHarness.date + CarrySamples.day),
+            drop: []
+        )
+
+        #expect(second.snapshot.report.coverage == first.report.coverage)
+        #expect(second.snapshot.report.coverage?.records.compactMap(\.directTests).sorted() == [0, 2])
+        let lines = MarkdownCoverage.render(second.snapshot.report)
+        #expect(lines.contains("Public functions (\(CoverageIndexLinks.rule)):"))
+        // `Kit`'s one public function has no count of them.
+        #expect(lines.contains { $0.hasPrefix("| Lib | 5 |") && $0.hasSuffix("| 1 / 3 / 3 | 0 / 2 / 2 |") })
+        #expect(lines.contains { $0.hasPrefix("| Kit | 1 |") && $0.hasSuffix("| 2 / 2 / 2 | — / — / — |") })
+    }
+
     @Test("""
         a rescan over the same uncommitted changes carries the coverage, with the run that collected it and that \
         scan's date

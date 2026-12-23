@@ -9,7 +9,8 @@
 //  sets, so it doesn't depend on the order helpers are reached in.
 //
 //  A helper is a function or initialiser of the test's own target that is
-//  no test and isn't nested in another record (`TestInventory`). A call
+//  no test and isn't nested in another record or in a closure
+//  (`TestInventory`). A call
 //  reaches a helper function by its base name, and a helper initialiser by
 //  its type's name, unqualified or by a suffix of its path. In both cases
 //  the call's arguments must fit the helper's parameters

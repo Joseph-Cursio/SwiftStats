@@ -2,8 +2,11 @@
 //  CoverageLink.swift
 //  SwiftStatsCore
 //
-//  How the tests of a public function are found (M5, PRD §7.8 tests per
-//  public function), a heuristic labelled as one: a test counts when its
+//  What kind of function a public function's tests are linked to (M5, PRD
+//  §7.8 tests per public function). A witness gets no count. For the rest
+//  the kind matters only when the coverage build's index wasn't read, or has
+//  no symbol for the function (`CoverageLinker`): tests are then linked by
+//  names, a heuristic labelled as one. By names, a test counts when its
 //  target's own test process ran the function and the test writes it (in
 //  its body, its parameters, its `@Test` arguments or a test helper it
 //  calls), by the rule of the function's kind: a call whose labels fit a
@@ -12,7 +15,8 @@
 //  Operators are never names.
 //
 
-/// The link rule a public function's tests are counted by.
+/// The kind of a public function, and the rule its tests are linked by when
+/// names link them.
 public enum CoverageLink: String, Codable, CaseIterable, Sendable {
     /// A subscript or a subscript's accessor, whose name no body writes:
     /// the body names the type, or the test's file is named for the

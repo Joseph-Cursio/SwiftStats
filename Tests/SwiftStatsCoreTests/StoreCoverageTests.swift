@@ -128,15 +128,15 @@ struct StoreCoverageTests {
         let records = """
             SELECT key, ifnull(lineCovered, '-'), ifnull(lineTotal, '-'), ifnull(regionCovered, '-'),
                 ifnull(regionTotal, '-'), replace(testTargets, char(10), ','), ifnull(reason, '-'), ifnull(link, '-'),
-                ifnull(linkedTests, '-')
+                ifnull(linkedTests, '-'), ifnull(directTests, '-')
             FROM functionCoverage ORDER BY key
             """
         #expect(try Self.query(url, records) == """
-            Lib::Grid::subscript(_: Int) -> Int|-|-|-|-||-|-|-
-            Lib::Ring::func makeIterator() -> Ring.Iterator|0|1|0|1||-|witness|-
-            Lib::func one() -> Int|2|3|1|2|ATests,BTests|-|function|4
-            Lib::func two()|-|-|-|-||no coverage data|-|-
-            Lib::func é()|1|1|1|1|ATests|-|-|-
+            Lib::Grid::subscript(_: Int) -> Int|-|-|-|-||-|-|-|-
+            Lib::Ring::func makeIterator() -> Ring.Iterator|0|1|0|1||-|witness|-|-
+            Lib::func one() -> Int|2|3|1|2|ATests,BTests|-|function|4|1
+            Lib::func two()|-|-|-|-||no coverage data|-|-|-
+            Lib::func é()|1|1|1|1|ATests|-|-|-|-
 
             """)
         #expect(try Self.query(url, "SELECT file, lines, skipped FROM coverageLine ORDER BY file") == """
@@ -218,7 +218,7 @@ struct StoreCoverageTests {
         }
     }
 
-    @Test("a v3 store migrates to v7: old rows get no access, owning type or coverage, and new scans get them")
+    @Test("a v3 store migrates to v8: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -232,7 +232,7 @@ struct StoreCoverageTests {
         let store = try SnapshotStore(at: url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try Self.query(url, "PRAGMA user_version") == "7\n")
+        #expect(try Self.query(url, "PRAGMA user_version") == "8\n")
         #expect(migrated.functions.map(\.key) == old.functions.map(\.key))
         #expect(migrated.functions.allSatisfy { $0.access == nil && $0.typePath == nil && $0.typeFile == nil })
         #expect(migrated.functions.allSatisfy { $0.facts != nil })

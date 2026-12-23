@@ -21,9 +21,17 @@ extension PackageScanner {
         message: "coverage: `swift demangle` failed, so unmapped entries are listed without demangled names"
     )
 
+    /// The warning when the coverage build's index wasn't read, whose
+    /// reason the collector's options hold.
+    static let unreadIndexWarning = ScanWarning(
+        file: nil,
+        message: "coverage: the index its build wrote wasn't read (the collector's options say why), so tests are "
+            + "linked to public functions by name, which counts too many for overloads"
+    )
+
     /// The warnings mapping coverage can give, which describe the coverage
     /// and so go with it when a rescan carries it (`CoverageCarry`).
-    static let coverageMappingWarnings: Set<ScanWarning> = [undemangledWarning]
+    static let coverageMappingWarnings: Set<ScanWarning> = [undemangledWarning, unreadIndexWarning]
 
     /// `run`'s export mapped onto `measured`, the package at `root` with
     /// `targets` and `configuration`, as the store's rows hold it; nil
@@ -46,9 +54,10 @@ extension PackageScanner {
             excluded: configuration.excluded.map(GlobPattern.init),
             skipPatterns: CoverageArguments.skipPatterns(
                 in: configuration.collectors[CoverageAdapter.name]?.arguments ?? []
-            )
+            ),
+            index: profiles.index.snapshot
         )
-        var warnings: [ScanWarning] = []
+        var warnings = profiles.index.snapshot == nil ? [Self.unreadIndexWarning] : []
         let report = mapper.report(of: export, profiles: profiles) { names in
             guard names.isEmpty == false, let swift = run.executable else {
                 return [:]
@@ -77,6 +86,11 @@ extension PackageScanner {
         if let toolSkipReason {
             return BackgroundJob(finished: .skipped(toolSkipReason))
         }
-        return CollectorRun.startCoverage(root: root, configuration: configuration, locator: tools)
+        return CollectorRun.startCoverage(
+            root: root,
+            configuration: configuration,
+            locator: tools,
+            opening: indexSource
+        )
     }
 }
