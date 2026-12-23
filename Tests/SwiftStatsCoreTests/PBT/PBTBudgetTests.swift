@@ -4,8 +4,8 @@ import Testing
 /// How many inputs a property draws and how long it may take (design D4,
 /// D5): `SWIFTSTATS_PBT_SCALE` multiplies every base count, reads as 1 when
 /// unset, not a whole number or below 1, and is bounded above, even past
-/// what an `Int` holds; the time limit is a minute per unit of scale and
-/// never less than a minute, or than 30 when the property awaits a scan.
+/// what an `Int` holds; a check may work for a minute per unit of scale,
+/// and its test's time limit is thirty times that.
 @Suite("Property test budget")
 struct PBTBudgetTests {
     @Test(
@@ -53,35 +53,21 @@ struct PBTBudgetTests {
     }
 
     @Test(
-        "the time limit is a minute per unit of scale, and never less than a minute",
+        "a check may work a minute per unit of scale, never less, and its test's time limit is thirty times that",
         arguments: [
             (0, Duration.seconds(60)),
             (1, Duration.seconds(60)),
             (10, Duration.seconds(600)),
-            (100, Duration.seconds(6_000)),
             (10_000, Duration.seconds(600_000))
         ]
     )
-    func timeLimit(scale: Int, limit: Duration) {
+    func limits(scale: Int, work: Duration) {
+        let limits = PBTBudget.limits(scale: scale)
         let trait: TimeLimitTrait = .timeLimit(PBTBudget.timeLimit(scale: scale))
 
-        #expect(trait.timeLimit == limit)
-    }
-
-    @Test(
-        "the time limit of a property that awaits a scan is a minute per unit of scale, and never less than 30",
-        arguments: [
-            (0, Duration.seconds(1_800)),
-            (1, Duration.seconds(1_800)),
-            (30, Duration.seconds(1_800)),
-            (31, Duration.seconds(1_860)),
-            (10_000, Duration.seconds(600_000))
-        ]
-    )
-    func scanTimeLimit(scale: Int, limit: Duration) {
-        let trait: TimeLimitTrait = .timeLimit(PBTBudget.scanTimeLimit(scale: scale))
-
-        #expect(trait.timeLimit == limit)
+        #expect(limits.drawing == work)
+        #expect(limits.shrinking == .seconds(60))
+        #expect(trait.timeLimit == work * 30)
     }
 
     @Test("this process's budget is what its own environment reads")
@@ -91,6 +77,7 @@ struct PBTBudgetTests {
 
         #expect(PBTBudget.scale == scale)
         #expect(PBTBudget.runs(100) == 100 * scale)
-        #expect(trait.timeLimit == .seconds(60 * scale))
+        #expect(PBTBudget.limits.drawing == .seconds(60 * scale))
+        #expect(trait.timeLimit == .seconds(1_800 * scale))
     }
 }

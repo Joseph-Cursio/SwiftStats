@@ -4,14 +4,14 @@
 //
 //  What a property test prints about its inputs, to standard error. The
 //  engine reports a failure's seed only once shrinking ends, and replays
-//  the first failing input with its issues suppressed; a time limit that
-//  runs out while shrinking reports neither. So the first time a property's
-//  check fails, `firstFailure(_:latch:)` prints that input, always, once per
-//  check: the property makes a `FirstFailureLatch` outside `propertyCheck`.
-//  The engine suppresses the issues a run records until shrinking ends,
-//  so a check whose issues name the clauses that failed can pass those
-//  clauses too, printed after the input, one line each: a time limit that
-//  runs out while shrinking then still leaves the law's own diagnosis.
+//  the first failing input with its issues suppressed; a run killed while
+//  shrinking reports neither. So the first time a property's check fails,
+//  `firstFailure(_:latch:)` prints that input, always, once per check:
+//  the property makes a `FirstFailureLatch` outside `propertyCheck`. The
+//  engine suppresses the issues a run records until shrinking ends, so a
+//  check whose issues name the clauses that failed can pass those clauses
+//  too, printed after the input, one line each: a run killed while
+//  shrinking then still leaves the law's own diagnosis.
 //  And a subject that traps kills the process before the engine prints
 //  anything, so under `SWIFTSTATS_PBT_TRACE=1` `note(_:)` prints every input
 //  a property draws: run the one test with `--no-parallel`, and the last
