@@ -4,9 +4,9 @@
 //
 //  The T1 build's warnings as `swiftc` findings (M7, design §6.3): rules
 //  from diagnostic IDs, categories from groups, macro warnings at their
-//  origin notes, duplicates collapsed, places outside the package dropped,
-//  places in plugin targets counted apart, and the recorded fixture
-//  build's eight own warnings.
+//  origin notes, places outside the package dropped, places in plugin
+//  targets counted apart, and the recorded fixture build's eight own
+//  warnings. Which warnings are copies is in `WarningReaderTests+Copies`.
 //
 
 import Foundation
@@ -18,7 +18,7 @@ import Testing
 @Suite("Warning reader")
 struct WarningReaderTests {
     /// A package with a library and a plugin target, measured.
-    private struct Plugged {
+    struct Plugged {
         /// The package.
         let package: TemporaryPackage
         /// Its measurements.
@@ -42,7 +42,7 @@ struct WarningReaderTests {
     }
 
     /// A finding's rule, category, file, line and column.
-    private struct Identity: Hashable {
+    struct Identity: Hashable {
         /// The rule.
         let rule: String
         /// The category.
@@ -56,7 +56,7 @@ struct WarningReaderTests {
     }
 
     /// The package: a library `Lib` and a plugin `Gen`.
-    private static func plugged() throws -> Plugged {
+    static func plugged() throws -> Plugged {
         let targets = [
             DescribedTarget(
                 name: "Lib",
@@ -92,12 +92,12 @@ struct WarningReaderTests {
 
     /// A warning at `line` and `column` of `path`, with `identifier` and
     /// `message`.
-    private static func warning(
+    static func warning(
         _ path: String,
         line: Int,
         column: Int,
         identifier: String?,
-        message: String = "a warning"
+        message: String
     ) -> BuildDiagnostic {
         BuildDiagnostic(
             severity: .warning,
@@ -109,8 +109,13 @@ struct WarningReaderTests {
         )
     }
 
+    /// A warning at `line` and `column` of `path`, with `identifier`.
+    static func warning(_ path: String, line: Int, column: Int, identifier: String?) -> BuildDiagnostic {
+        warning(path, line: line, column: column, identifier: identifier, message: "a warning")
+    }
+
     /// The identities of `findings`.
-    private static func identities(_ findings: [RawFinding]) -> Set<Identity> {
+    static func identities(_ findings: [RawFinding]) -> Set<Identity> {
         Set(findings.map { finding in
             let place = finding.places.first
             return Identity(
@@ -171,34 +176,19 @@ struct WarningReaderTests {
         #expect(location.owner == "IndexCoreTests::IndexCoreTests::func needlessTry()")
     }
 
-    @Test("places under the build directory or outside the root are dropped, once per place and ID")
+    @Test("places under the build directory or outside the root are dropped, each warning counted once")
     func dropped() throws {
         let plugged = try Self.plugged()
         defer { plugged.package.remove() }
         let build = plugged.root + "/.swiftstats/index-build/checkouts/Dep/Dep.swift"
         let read = plugged.reader(changedFiles: []).read([
             Self.warning(build, line: 1, column: 1, identifier: "pbd_never_used"),
-            Self.warning(build, line: 1, column: 1, identifier: "pbd_never_used", message: "another copy"),
+            Self.warning(build, line: 1, column: 1, identifier: "pbd_never_used"),
+            Self.warning(build, line: 1, column: 1, identifier: "pbd_never_used", message: "another warning"),
             Self.warning("/elsewhere/IndexDep/Sources/A.swift", line: 4, column: 9, identifier: "pbd_never_used")
         ])
         #expect(read.findings.isEmpty)
-        #expect(read.dropped == 2)
-    }
-
-    @Test("copies of one warning at one place collapse on its ID, or its message when it has none")
-    func duplicates() throws {
-        let plugged = try Self.plugged()
-        defer { plugged.package.remove() }
-        let file = plugged.root + "/Sources/Lib/Lib.swift"
-        let read = plugged.reader(changedFiles: []).read([
-            Self.warning(file, line: 2, column: 9, identifier: "pbd_never_used", message: "first wording"),
-            Self.warning(file, line: 2, column: 9, identifier: "pbd_never_used", message: "second wording"),
-            Self.warning(file, line: 2, column: 9, identifier: "other_id"),
-            Self.warning(file, line: 2, column: 9, identifier: nil, message: "plain"),
-            Self.warning(file, line: 2, column: 9, identifier: nil, message: "plain")
-        ])
-        #expect(read.findings.map(\.rule) == ["other_id", "pbd_never_used", "unidentified"])
-        #expect(read.findings.first { $0.rule == "pbd_never_used" }?.message == "first wording")
+        #expect(read.dropped == 3)
     }
 
     @Test("a place in a file the scan didn't parse is kept, and FindingMapper marks it unscanned")
@@ -252,10 +242,12 @@ struct WarningReaderTests {
         let read = plugged.reader(changedFiles: ["Sources/Lib/Lib.swift"]).read([
             macro,
             unknown,
+            Self.warning(file, line: 2, column: 9, identifier: "pbd_never_used"),
+            Self.warning(file, line: 2, column: 9, identifier: "pbd_never_used", message: "another warning"),
             Self.warning(file, line: 2, column: 9, identifier: "pbd_never_used")
         ])
         #expect(read.findings.isEmpty)
-        #expect(read.unmapped == 3)
+        #expect(read.unmapped == 4)
     }
 
     @Test("errors, notes and remarks are not findings")

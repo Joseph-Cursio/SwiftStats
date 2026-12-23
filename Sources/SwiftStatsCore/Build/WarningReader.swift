@@ -12,19 +12,22 @@
 //  the code the macro was given (`MacroCopies`). Errors, notes and remarks
 //  aren't findings.
 //  Duplicates (the emit-module job, the dependency scan, the task log's
-//  copy) collapse on (place, ID or message). Places under the build
-//  directory or outside the root are dropped, and counted; a warning with
-//  no place in a file (a macro expansion without its origin note,
-//  `<unknown>`) or in a file that changed during the scan is unmapped, and
-//  counted; a place in a plugin target, which the build compiles without
-//  `-debug-diagnostic-names`, is kept and counted apart. A place's path is
-//  resolved and looked up among the scanned files' real paths, then the
-//  describe's other sources' (`SourcePaths`), so a file reached through a
-//  symbolic link or spelled in another case is the scanned file, or the
-//  source as the manifest spells it. The existing `FindingMapper` then
-//  attaches the places, a file the scan didn't parse `unscanned`. The
-//  findings are listed by place, rule and message, strings by their UTF-8
-//  bytes, as the scan orders findings (decided 2026-12-03).
+//  copy, a macro's code repeating one) collapse on (place, ID, message):
+//  the compiler can print different warnings with one ID at one place, as
+//  for a deprecated type and its deprecated initialiser (issue 124), and
+//  each is a finding. Places under the build directory or outside the root
+//  are dropped, and counted; a warning with no place in a file (a macro
+//  expansion without its origin note, `<unknown>`) or in a file that
+//  changed during the scan is unmapped, and counted; a place in a plugin
+//  target, which the build compiles without `-debug-diagnostic-names`, is
+//  kept and counted apart. A place's path is resolved and looked up among
+//  the scanned files' real paths, then the describe's other sources'
+//  (`SourcePaths`), so a file reached through a symbolic link or spelled in
+//  another case is the scanned file, or the source as the manifest spells
+//  it. The existing `FindingMapper` then attaches the places, a file the
+//  scan didn't parse `unscanned`. The findings are listed by place, rule
+//  and message, strings by their UTF-8 bytes, as the scan orders findings
+//  (decided 2026-12-03).
 //
 
 import Foundation
@@ -54,22 +57,25 @@ struct WarningReader {
         let line: Int
         /// Its column.
         let column: Int
-        /// The ID, or the message when there is none.
-        let text: String
+        /// The ID; nil when none was printed.
+        let identifier: String?
+        /// The message.
+        let message: String
 
         /// What the copies of `warning`, at `place`, share.
         init(_ warning: BuildDiagnostic, at place: BuildPlace) {
             path = place.path
             line = place.line
             column = place.column
-            text = warning.identifier ?? warning.message
+            identifier = warning.identifier
+            message = warning.message
         }
     }
 
     /// The rule the `warnings:` option records: what changes it changes
     /// the findings.
     static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group, continuation lines joined, "
-        + "deduplicated by place and ID, macro expansions at their origin note unless the code the macro was "
+        + "deduplicated by place, ID and message, macro expansions at their origin note unless the code the macro was "
         + "given has the warning too; dependencies and the build directory dropped; plugin targets counted apart"
     /// The findings' tool.
     static let tool = "swiftc"

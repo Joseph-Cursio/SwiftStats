@@ -179,7 +179,7 @@ with `--store`, with the rows of design section 9.1):
   - warnings (severity `warning`; a macro form at its origin note, none
     without one, and none when a warning of its ID and message is in the
     code the macro was given, `code_given`) deduplicated on (file, line,
-    column, ID or message);
+    column, ID, message);
     places under the build directory or outside the root dropped and
     counted; in a target of type `plugin` counted apart; others findings
     of tool `swiftc`, rule the ID (`unidentified` when none), category the
@@ -3685,7 +3685,7 @@ class Warnings:
             else:
                 self.without_origin.append(diagnostic)
                 continue
-            key = (path, line, column, diagnostic["id"] or diagnostic["message"])
+            key = (path, line, column, diagnostic["id"], diagnostic["message"])
             kind, relative = package.relative(path)
             if kind != "root":
                 self.dropped.add(key)
@@ -4040,7 +4040,7 @@ def own_figures(package, accounting, timings, warnings):
             "rollups": [{"scope": scope, "name": name, **figures} for (scope, name), figures in
                         sorted(timings.rollups(scan_scopes(package.scan)).items(), key=str)],
         },
-        "warnings": sorted(warnings.findings.values(), key=lambda f: (f["file"], f["line"], f["column"], f["rule"])),
+        "warnings": sorted(warnings.findings.values(), key=lambda f: (f["file"], f["line"], f["column"], f["rule"], f["message"])),
         "warningsDropped": len(warnings.dropped),
         "pluginWarnings": len(warnings.plugin),
         "warningsWithoutOrigin": len(warnings.without_origin),
