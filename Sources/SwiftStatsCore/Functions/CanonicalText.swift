@@ -5,9 +5,11 @@
 //  Renders syntax as text that ignores comments and formatting, so a key
 //  built from it survives reformatting. Tokens are joined with a space only
 //  where Swift needs one (between two words) or where it reads better (after
-//  `,` and `:`, around `->`, `=` and operators). Trailing commas are left
-//  out: one before `)`, `>` or `]`, and one ending a `where` clause
-//  (decided 2026-12-01).
+//  `,` and `:`, around `->`, `=` and operators). An `&` between two types
+//  and an `==` between the sides of a requirement are operators however
+//  they were spaced (since 2026-12-22). Trailing commas are left out: one
+//  before `)`, `>` or `]`, and one ending a `where` clause (decided
+//  2026-12-01).
 //
 
 import SwiftSyntax
@@ -25,7 +27,7 @@ enum CanonicalText {
         var text = ""
         var previous: TokenKind?
         for token in significant(tokens) {
-            let kind = token.tokenKind
+            let kind = spacingKind(of: token)
             if let previous, needsSpace(between: previous, and: kind) {
                 text += " "
             }
@@ -70,6 +72,24 @@ enum CanonicalText {
                 }
             }
             return token
+        }
+    }
+
+    /// The kind the spacing rule reads `token` as: its own, but a binary
+    /// operator for the `&` of a composition (`any P& Q`) and the `==` of a
+    /// requirement (`T.Element ==Int`). Swift takes either with a space on
+    /// one side only, and the parser then calls it a prefix or postfix
+    /// operator, which is layout, not code (issue 116).
+    private static func spacingKind(of token: TokenSyntax) -> TokenKind {
+        switch token.tokenKind {
+        case .postfixOperator(let text), .prefixOperator(let text):
+            let joins = token.parent.map { parent in
+                parent.is(CompositionTypeElementSyntax.self) || parent.is(SameTypeRequirementSyntax.self)
+            }
+            return joins == true ? .binaryOperator(text) : token.tokenKind
+
+        case let kind:
+            return kind
         }
     }
 
