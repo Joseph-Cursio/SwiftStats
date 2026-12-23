@@ -221,7 +221,8 @@ struct CoverageCollectorTests {
                 warnings: [],
                 executable: nil,
                 milliseconds: 0
-            )
+            ),
+            keysInFile: [:]
         )
 
         let info = SnapshotScanner.info(for: ran, outcome: outcome, toolchain: SnapshotHarness.toolchain)

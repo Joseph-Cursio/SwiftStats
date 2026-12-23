@@ -4,7 +4,9 @@
 //
 //  Parses past versions of a package's Swift files into function records,
 //  with the same collector and key rules as a scan, so a family's key at the
-//  analysed commit is the scan's key. Files are parsed in parallel.
+//  analysed commit is the scan's key, but for one that several files share:
+//  each file is parsed alone, so its key doesn't name the file as the scan's
+//  does (`KeyCollisions.keysInFile`). Files are parsed in parallel.
 //
 
 import Foundation

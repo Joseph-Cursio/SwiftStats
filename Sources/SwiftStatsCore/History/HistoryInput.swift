@@ -20,6 +20,9 @@ struct HistoryInput {
     let targets: [TargetSummary]
     /// The scan's function records.
     let records: [FunctionRecord]
+    /// The key history knows a record by, by its key in `records`, where
+    /// the two differ (`KeyCollisions.keysInFile`).
+    let keysInFile: [String: String]
     /// The scan's file records.
     let files: [FileRecord]
     /// Files the configuration excludes.

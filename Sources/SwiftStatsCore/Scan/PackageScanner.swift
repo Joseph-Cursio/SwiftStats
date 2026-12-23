@@ -262,6 +262,7 @@ public struct PackageScanner {
         )
         return ScanMeasurements(
             records: joined.records,
+            keysInFile: KeyCollisions.keysInFile(of: collected.records, resolved: resolved),
             types: collected.types,
             files: collected.files,
             declarations: collected.declarations,

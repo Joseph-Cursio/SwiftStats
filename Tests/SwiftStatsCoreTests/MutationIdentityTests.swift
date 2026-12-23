@@ -60,7 +60,8 @@ struct MutationIdentityTests {
                 warnings: [],
                 executable: nil,
                 milliseconds: 0
-            )
+            ),
+            keysInFile: [:]
         )
         return SnapshotScanner.info(for: ran, outcome: outcome, toolchain: SnapshotHarness.toolchain)
     }

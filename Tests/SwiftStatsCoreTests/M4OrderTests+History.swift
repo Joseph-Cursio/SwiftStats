@@ -108,7 +108,7 @@ extension M4OrderTests {
             testNames: []
         )
         return HistoryMeasures(
-            chain: HistoryChain(seeds: families, scan: families, events: events),
+            chain: HistoryChain(seeds: families, scan: families, keysInFile: [:], events: events),
             facts: Array(repeating: fact, count: commits.count),
             anchor: 0,
             options: .standard,

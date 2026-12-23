@@ -129,11 +129,14 @@ struct FunctionFamily {
 
     /// The family `rows[index]` belongs to: its root's index, or a computed
     /// property's key and file. A missing parent makes a record its own root.
+    /// A nested record is in its parent's file, so of several rows with the
+    /// parent's key, as history's files can hold, that file's is its parent.
     private static func group(of index: Int, in rows: [FunctionRow], byKey: [String: [Int]]) -> String {
         var current = index
         var seen: Set<Int> = [index]
         while let parent = rows[current].parentKey,
-              let parentIndex = byKey[parent]?.first,
+              let candidates = byKey[parent],
+              let parentIndex = candidates.first(where: { rows[$0].file == rows[current].file }) ?? candidates.first,
               seen.insert(parentIndex).inserted {
             current = parentIndex
         }
@@ -142,5 +145,21 @@ struct FunctionFamily {
             return "property\u{0}\(ownerKey(of: top))\u{0}\(top.file)"
         }
         return "record\u{0}\(current)"
+    }
+
+    /// This family with each key `keys` holds, its members' and their
+    /// parents', replaced by the one it gives.
+    func replacingKeys(_ keys: [String: String]) -> Self {
+        guard members.contains(where: { keys[$0.key] != nil }) else {
+            return self
+        }
+        let renamed = members.map { row in
+            var copy = row
+            copy.key = keys[row.key] ?? row.key
+            copy.parentKey = row.parentKey.map { keys[$0] ?? $0 }
+            return copy
+        }
+        let newRoot = root.flatMap { root in zip(members, renamed).first { $0.0.key == root.key }?.1 }
+        return Self(id: newRoot?.key ?? Self.ownerKey(of: renamed[0]), root: newRoot, members: renamed)
     }
 }

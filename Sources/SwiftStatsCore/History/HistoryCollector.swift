@@ -64,11 +64,7 @@ enum HistoryCollector {
         let facts = commits.map(classifier.facts(of:))
         let log = commitLog(commits, facts)
         let seeds = side(anchorFiles.map { (path: $0.key, blob: $0.value) }, parsed: parsed)
-        let chain = HistoryChain(
-            seeds: FunctionFamily.families(seeds.rows),
-            scan: FunctionFamily.families(input.records.map { FunctionRow($0, snapshotId: 0) }),
-            events: events
-        )
+        let chain = chain(of: input, seeds: seeds, events: events)
         let measures = HistoryMeasures(
             chain: chain,
             facts: facts,
@@ -93,6 +89,17 @@ enum HistoryCollector {
             families: measures.families(),
             coupling: measures.coupling(minimumSupport: input.options.couplingMinSupport),
             warnings: (shallowWarnings(top: top) + chain.warnings).sorted()
+        )
+    }
+
+    /// The lineages of `input`'s functions, from the analysed commit's
+    /// `seeds` back through `events`.
+    private static func chain(of input: HistoryInput, seeds: CommitSide, events: [[HistoryEvent]]) -> HistoryChain {
+        HistoryChain(
+            seeds: FunctionFamily.families(seeds.rows),
+            scan: FunctionFamily.families(input.records.map { FunctionRow($0, snapshotId: 0) }),
+            keysInFile: input.keysInFile,
+            events: events
         )
     }
 
@@ -211,6 +218,7 @@ enum HistoryCollector {
     ) -> [HistoryEvent] {
         var oldFiles: [(path: String, blob: String)] = []
         var newFiles: [(path: String, blob: String)] = []
+        var filePairs: [String: String] = [:]
         var moduleMoves: [String: String] = [:]
         for change in commit.changes {
             let oldPlace = change.oldPath.flatMap(modules.place)
@@ -220,6 +228,9 @@ enum HistoryCollector {
             }
             if let path = change.newPath, let blob = change.newBlob, newPlace != nil {
                 newFiles.append((path, blob))
+            }
+            if let path = change.oldPath, oldPlace != nil, newPlace != nil {
+                filePairs[path] = change.newPath
             }
             if let path = change.oldPath, let oldPlace, let newPlace, oldPlace.module != newPlace.module {
                 moduleMoves[path] = newPlace.module
@@ -231,6 +242,7 @@ enum HistoryCollector {
         return HistoryMatcher.events(
             old: side(oldFiles, parsed: parsed),
             new: side(newFiles, parsed: parsed),
+            filePairs: filePairs,
             moduleMoves: moduleMoves
         )
     }

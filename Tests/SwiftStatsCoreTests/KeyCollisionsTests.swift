@@ -134,4 +134,30 @@ struct KeyCollisionsTests {
             "Lib::func outer() / func help()"
         ])
     }
+
+    @Test("a key only shared across files, and the keys nested under it, can be read as its file alone gives them")
+    func keysInFile() {
+        let (outer, inner) = ("Lib::func outer()", "Lib::func outer() / func inner()")
+        let records = [
+            Self.record(outer, file: "A.swift", lines: 1...5, parent: nil),
+            Self.record(inner, file: "A.swift", lines: 2...4, parent: outer),
+            Self.record("Lib::func own()", file: "A.swift", lines: 7...7, parent: nil),
+            Self.record(outer, file: "B.swift", lines: 1...1, parent: nil),
+            Self.record(outer, file: "B.swift", lines: 3...3, parent: nil)
+        ]
+        let resolved = KeyCollisions.resolve(records).records
+        let keys = KeyCollisions.keysInFile(of: records, resolved: resolved)
+
+        // B.swift holds the key twice, so its two keep their locations alone too.
+        #expect(keys == [
+            "Lib::func outer() @ A.swift": outer,
+            "Lib::func outer() @ A.swift / func inner()": inner
+        ])
+        let families = FunctionFamily.families(resolved.map { FunctionRow($0, snapshotId: 0) })
+        let family = families.first { $0.id == "Lib::func outer() @ A.swift" }?.replacingKeys(keys)
+        #expect(family?.id == outer)
+        #expect(family?.root?.key == outer)
+        #expect(family?.members.map(\.key) == [outer, inner])
+        #expect(family?.members.map(\.parentKey) == [nil, outer])
+    }
 }
