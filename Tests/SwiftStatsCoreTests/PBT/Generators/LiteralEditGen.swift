@@ -24,7 +24,7 @@
 //  no such literal is drawn again, its branch included, and a draw from
 //  the file-scope statements never is, so the second branch takes
 //  1 / (2 - q) of the cases, q the share of files with no such literal:
-//  52 of the 150 fixture files, so about 60% of the cases change
+//  52 of the 153 fixture files, so about 60% of the cases change
 //  top-level code (592 of 1,000 drawn from one seed), not half. The
 //  change appends a digit `1` to an integer or a float and an `x` to a
 //  segment of a one-line string literal, and swaps `true` and `false`,

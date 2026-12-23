@@ -3,7 +3,8 @@
 //  SwiftStatsCore
 //
 //  The `coverageAttachment` table (store v4, M5): one row per type or file
-//  of a snapshot with coverage outside every function record.
+//  of a snapshot with coverage outside every function record. Store v9
+//  adds the regions using an instance runs and whether it is generated.
 //
 
 import GRDB
@@ -27,6 +28,20 @@ struct CoverageAttachmentRow: Codable, FetchableRecord, PersistableRecord {
     var regionCovered: Int
     /// Regions.
     var regionTotal: Int
+    /// Those that using an instance runs, that ran; nil in rows written before v9.
+    var useCovered: Int?
+    /// Those that using an instance runs; nil in rows written before v9.
+    var useTotal: Int?
+    /// Whether all of it is in generated files; false in rows written before v9.
+    var generated: Bool
+
+    /// The regions using an instance runs; nil in rows written before v9.
+    private var onUse: CoverageTally? {
+        guard let useCovered, let useTotal else {
+            return nil
+        }
+        return CoverageTally(covered: useCovered, total: useTotal)
+    }
 
     /// The attachment this row records.
     var attachment: CoverageAttachment {
@@ -34,7 +49,9 @@ struct CoverageAttachmentRow: Codable, FetchableRecord, PersistableRecord {
             owner: owner,
             attachedTo: attachedTo,
             lines: CoverageTally(covered: lineCovered, total: lineTotal),
-            regions: CoverageTally(covered: regionCovered, total: regionTotal)
+            regions: CoverageTally(covered: regionCovered, total: regionTotal),
+            onUse: onUse,
+            generated: generated
         )
     }
 
@@ -47,5 +64,8 @@ struct CoverageAttachmentRow: Codable, FetchableRecord, PersistableRecord {
         lineTotal = attachment.lines.total
         regionCovered = attachment.regions.covered
         regionTotal = attachment.regions.total
+        useCovered = attachment.onUse?.covered
+        useTotal = attachment.onUse?.total
+        generated = attachment.generated
     }
 }

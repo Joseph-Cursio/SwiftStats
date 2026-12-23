@@ -17,7 +17,8 @@
 //  record then gets its figures (`CoverageRecordLines`) and the test
 //  targets that ran it, or a reason for having none, and a public function
 //  its link kind and linked tests (`CoverageLinker`); attachments get
-//  the lines no record spans; each kept file gets its line data.
+//  the lines no record spans; each kept file gets its line data and its
+//  crash markers its counts don't settle (`CoverageMarkerLines`).
 //  Records, attachments, unmapped entries, saturated places and files are
 //  listed with keys, owners, paths and names compared in NFC by their
 //  bytes (decided 2026-12-08), the order the report's rows read them back
@@ -43,7 +44,7 @@ struct CoverageMapper {
         /// The entries mapped to each record, by key.
         var entries: [String: [MappedEntry]] = [:]
         /// The regions attached to types and files.
-        var attachments = CoverageAttachments()
+        var attachments: CoverageAttachments
         /// The unmapped entries, before demangling.
         var unmapped: [CoverageUnmapped] = []
         /// Each kept file's skipped ranges.
@@ -52,12 +53,16 @@ struct CoverageMapper {
         var saturated: Set<CoverageSaturation> = []
     }
 
+    /// The part of `rule` about crash markers. Coverage mapped by a rule
+    /// without it, from before issue 65, says nothing of them.
+    static let markerRule = "crash markers by the innermost region holding their `!`"
     /// The rule the `map:` option records: what changes it changes the
     /// figures.
     static let rule = "kept = scanned production files; entries by regions[0] start (line, column) to the "
         + "innermost record, top-level entry (async too) by statement lines; closures folded; regions deduplicated by "
         + "range, max count; record lines by llvm-cov's per-function line rule over the record's regions, "
-        + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule"
+        + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule; " + markerRule
+        + "; lazy getters and initial values' uncalled or kept closures apart"
     /// A record's reason when no test bundle has code for it.
     static let noData = "no coverage data"
     /// A record's reason when none of its module's files is in the export.
@@ -77,6 +82,10 @@ struct CoverageMapper {
     private let placement: PositionPlacement
     /// Links public functions to their tests.
     private let links: CoverageLinker
+    /// Each parsed file with its module, by path.
+    private let parsed: [String: (module: String, file: ParsedFile)]
+    /// The generated files.
+    private let generated: Set<String>
 
     /// A mapper onto `measured`, the package at `root` with `targets`,
     /// whose configuration excludes `excluded`; the coverage run skipped
@@ -101,6 +110,8 @@ struct CoverageMapper {
             excluded: excluded
         )
         placement = PositionPlacement(measured: measured)
+        parsed = Dictionary(measured.parsed.map { ($0.file.path, $0) }) { first, _ in first }
+        generated = Set(measured.files.filter(\.generated).map(\.path))
         links = CoverageLinker(
             measured: measured,
             targets: targets,
@@ -136,22 +147,6 @@ struct CoverageMapper {
         })
     }
 
-    /// The unmapped entry `function` of `path`, for `reason`.
-    private static func unmapped(_ function: CoverageExportFunction, path: String, reason: String) -> CoverageUnmapped {
-        let first = function.regions.first
-        return CoverageUnmapped(
-            file: path,
-            startLine: first?.start.line ?? 0,
-            startColumn: first?.start.column ?? 0,
-            endLine: first?.end.line ?? 0,
-            endColumn: first?.end.column ?? 0,
-            count: function.count,
-            name: function.name,
-            demangled: nil,
-            reason: reason
-        )
-    }
-
     /// `export` mapped, with `profiles`' bundles, test outcome and
     /// per-target counts; `demangle` demangles the unmapped entries' names.
     func report(
@@ -164,16 +159,21 @@ struct CoverageMapper {
         where classes[filename] == nil {
             classes[filename] = classifier.classify(filename)
         }
-        var gathered = Gathered()
+        var gathered = Gathered(attachments: CoverageAttachments(generated: generated, parsed: parsed))
         for function in export.functions {
             if let filename = function.filenames.first, let fileClass = classes[filename] {
                 gather(function, fileClass: fileClass, into: &gathered)
             }
         }
         var fileLines: [String: [CoverageLineIterator.Line]] = [:]
+        var markers: [String: [CoverageMarkerLine]] = [:]
+        let regions = CoverageFileRegions.byFile(export.functions)
         for file in export.files {
             if case let .kept(path, _) = classes[file.filename] {
-                fileLines[path] = CoverageLineIterator.lines(of: file.segments)
+                let lines = CoverageLineIterator.lines(of: file.segments)
+                fileLines[path] = lines
+                markers[path] = CoverageMarkerLines
+                    .lines(in: parsed[path], regions: regions[file.filename], lines: lines)
                 let counts = file.segments.map { (line: $0.line, count: $0.executionCount) }
                 gathered.saturated.formUnion(Self.saturation(counts, in: path))
             }
@@ -196,7 +196,9 @@ struct CoverageMapper {
                 CoverageFileLines(
                     file: path,
                     lines: CoverageFileRuns.runs(of: fileLines[path] ?? []),
-                    skipped: (gathered.skipped[path] ?? []).sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+                    skipped: (gathered.skipped[path] ?? []).sorted { ($0.start, $0.end) < ($1.start, $1.end) },
+                    markers: markers[path] ?? [],
+                    generated: generated.contains(path)
                 )
             }
         )
@@ -212,7 +214,7 @@ struct CoverageMapper {
         let module: String
         switch fileClass {
         case let .unmapped(file, _, reason):
-            gathered.unmapped.append(Self.unmapped(function, path: file, reason: reason))
+            gathered.unmapped.append(CoverageUnmapped(function, path: file, reason: reason))
             return
 
         case let .kept(file, owner):
@@ -234,7 +236,7 @@ struct CoverageMapper {
         let code = function.regions.filter(\.isCode)
         guard isExpansion == false, let anchor = code.first else {
             let reason = isExpansion ? Self.expansion : Self.noCode
-            gathered.unmapped.append(Self.unmapped(function, path: path, reason: reason))
+            gathered.unmapped.append(CoverageUnmapped(function, path: path, reason: reason))
             return
         }
         let entry = MappedEntry(name: function.name, regions: code, skipped: skipped)
@@ -247,13 +249,13 @@ struct CoverageMapper {
             gathered.entries[key, default: []].append(entry)
 
         case .type(let owner):
-            gathered.attachments.attach(code, in: path, to: .type, owner: owner)
+            gathered.attachments.attach(code, of: function, in: path, to: .type, owner: owner)
 
         case .file:
-            gathered.attachments.attach(code, in: path, to: .file, owner: path)
+            gathered.attachments.attach(code, of: function, in: path, to: .file, owner: path)
 
         case .unmapped(let reason):
-            gathered.unmapped.append(Self.unmapped(function, path: path, reason: reason))
+            gathered.unmapped.append(CoverageUnmapped(function, path: path, reason: reason))
         }
     }
 
@@ -280,7 +282,7 @@ struct CoverageMapper {
         }
         gathered.skipped[path, default: []].formUnion(CoverageLineRange.ranges(covering: uncompiled))
         let globals = entry.regions.filter { statements.contains($0.start.line) == false }
-        gathered.attachments.attach(globals, in: path, to: .file, owner: path)
+        gathered.attachments.attach(globals, of: function, in: path, to: .file, owner: path)
     }
 
     /// `record`'s coverage from `entries`, the test targets ran by

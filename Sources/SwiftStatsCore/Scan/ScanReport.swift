@@ -34,8 +34,11 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// cross-check), the index's type edges and system modules, and the
     /// roll-ups' coupling figures (M7b); 11 adds the tests that refer to
     /// each public function themselves (`directTests`), to its coverage and
-    /// the roll-ups' (issue 57).
-    public static let currentSchemaVersion = 11
+    /// the roll-ups' (issue 57); 12 adds to the coverage its crash markers
+    /// the lines' counts don't settle, the attached regions that using an
+    /// instance runs, and whether files and attachments are generated
+    /// (issue 65).
+    public static let currentSchemaVersion = 12
 
     /// The output format version (`currentSchemaVersion` when written).
     public let schemaVersion: Int

@@ -82,6 +82,8 @@ final class StatsWorld {
     var lastTimeLimit: Double?
     /// How long the tests of the last commit's mutant take, in seconds.
     var lastMutantSeconds: Double?
+    /// The markers `Given SwiftProjectLint finds:` gave.
+    var riskFindings: [CoveredRun.Finding] = []
 
     /// The functions `When SwiftStats collects the functions` found.
     var functions: Functions?
@@ -103,6 +105,8 @@ final class StatsWorld {
     var divergentClones: DivergentCopies?
     /// What became of the last commit's mutant.
     var lastMutant: MutationVerdict?
+    /// The risk markers and what the coverage says of them.
+    var riskMarkers: JudgedMarkers?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

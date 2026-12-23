@@ -43,14 +43,22 @@ enum RiskyUntested {
     /// The rule as reports state it, before the markers are counted.
     static let rule = "production functions, types and files holding a crash marker (swiftprojectlint "
         + "forceUnwrap, forceTry, forceCast; swiftstats implicitlyUnwrappedOptional) or a race marker "
-        + "(swiftprojectlint uncheckedSendable, nonisolatedUnsafe) no test ran: on a line that ran 0 times, or "
-        + "in a function that ran nothing; a race marker on a type is untested when none of the type's functions "
-        + "but its initialisers and deinitialisers ran, and has no coverage data when none of them has any (what "
-        + "is attached to the type, stored-property initialisers and lazy getters, isn't counted)"
+        + "(swiftprojectlint uncheckedSendable, nonisolatedUnsafe) no test ran: on a line that ran 0 times, a "
+        + "crash marker in code that ran 0 times on a line that ran, or in a function that ran nothing; a race "
+        + "marker on a type is untested when none of the type's functions and lazy getters ran, where what "
+        + "building or releasing an instance runs (initialisers, deinitialisers, initial values) counts only for "
+        + "a type with nothing else to run, and has no coverage data when nothing of the type has any"
 
     /// The limits the rule states after the counts.
-    static let limits = "a marker on a line where other code ran reads as tested, and one reached only by "
-        + "crashing exit tests reads as untested"
+    static let limits = "a race marker or implicitly unwrapped optional on a line where other code ran reads as "
+        + "tested, and so does a crash marker the compiler counts with code that ran: in a later condition of an if, "
+        + "guard or while, a case, catch or where clause, code `?.` skips, a branch in a defer, code after a getter, "
+        + "async let or for loop that can throw, or code after an if with no else in a result builder; the unsure are "
+        + "these; a marker reached only by crashing exit tests reads as untested"
+    /// The limit stated first over coverage from before issue 65.
+    static let olderLimit = "this coverage was collected before SwiftStats told apart the code on one line, so every "
+        + "crash marker on a line where other code ran reads as tested, and a type only built as untested; "
+        + "scan --coverage judges them; "
 
     /// The signal over `snapshot`; nil when it holds no coverage.
     static func compute(_ snapshot: StoredSnapshot) -> SignalComputation? {
@@ -73,7 +81,8 @@ enum RiskyUntested {
             item(subject, judged: judged, judge: judge, functions: functions)
         }
         return SignalComputation(
-            rule: rule + "; " + tally.text + "; " + leftOut(production) + "; " + limits,
+            rule: rule + "; " + tally.text + "; " + leftOut(production) + "; "
+                + (MarkerJudge.saysMarkers(snapshot) ? "" : olderLimit) + limits,
             candidates: pool,
             scored: scored
         )

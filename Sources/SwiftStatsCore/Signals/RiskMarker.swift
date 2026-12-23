@@ -32,6 +32,12 @@ struct RiskMarker: Hashable {
     let attachedTo: FindingTarget
     /// The function's key or the type's owner; nil for a file.
     let owner: String?
+    /// How many markers of its rule are listed before it on its line, when
+    /// no column tells them apart.
+    private(set) var ordinal = 0
+    /// How many markers of its rule its line has, itself included, when no
+    /// column tells them apart.
+    private(set) var sharing = 1
 
     /// Whether it marks a data race rather than a crash.
     var isRace: Bool {
@@ -71,6 +77,21 @@ struct RiskMarker: Hashable {
     /// when the column is known: without one (SwiftProjectLint gives
     /// none), two findings on one line are two markers.
     static func markers(in rows: [FindingRow]) -> [Self] {
+        let merged = merged(rows)
+        let counts = Dictionary(merged.map { ($0, 1) }, uniquingKeysWith: +)
+        var listed: [Self: Int] = [:]
+        return merged.map { marker in
+            var numbered = marker
+            numbered.ordinal = listed[marker, default: 0]
+            numbered.sharing = counts[marker] ?? 1
+            listed[marker, default: 0] += 1
+            return numbered
+        }
+    }
+
+    /// The markers among `rows`, merged as `markers(in:)` says and not
+    /// numbered yet.
+    private static func merged(_ rows: [FindingRow]) -> [Self] {
         var seen: Set<Self> = []
         var markers: [Self] = []
         for row in rows {

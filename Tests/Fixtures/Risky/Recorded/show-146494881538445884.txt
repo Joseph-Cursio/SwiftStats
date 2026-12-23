@@ -1,15 +1,15 @@
 Counters:
+  $s5Risky5PartsO5totalySiSaySiSgGFZ:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
   $s5Risky5CrashO4pairyS2iSg_AEtFZ:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
     Block counts: []
-  @ROOT@/Sources/Risky/Race.swift:$s5Risky9OnlyBuiltC5countSivpfi:
-    Hash: 0x0000000000000000
-    Counters: 1
-    Function count: 1
-    Block counts: []
-  @ROOT@/Sources/Risky/Race.swift:$s5Risky5BoxedC5valueSivpfi:
+  @ROOT@/Sources/Risky/Race.swift:$s5Risky8ReleasedC5countSivpfi:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
@@ -19,12 +19,7 @@ Counters:
     Counters: 2
     Function count: 1
     Block counts: [0]
-  $s5Risky8ReleasedCfd:
-    Hash: 0x0000000000000000
-    Counters: 1
-    Function count: 1
-    Block counts: []
-  $s5Risky6WorkedCACycfc:
+  @ROOT@/Sources/Risky/Race.swift:$s5Risky6WorkedC5countSivpfi:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
@@ -34,7 +29,42 @@ Counters:
     Counters: 2
     Function count: 1
     Block counts: [0]
+  $s5Risky8ReleasedCfd:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  $s5Risky11UnreadCacheCACycfc:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  $s5Risky6HolderCyACSicfc:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  $s10RiskyTests4usesyyF:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  $s5Risky6WorkedCACycfc:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
   $s5Risky5TallyO4bumpyyFZ:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  $s10RiskyTests5partsyyF:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  @ROOT@/Sources/Risky/Race.swift:$s5Risky9OnlyBuiltC5countSivpfi:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
@@ -45,6 +75,11 @@ Counters:
     Function count: 1
     Block counts: []
   $s10RiskyTests5racesyyF:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
+  @ROOT@/Sources/Risky/Crash.swift:$s5Risky5CrashO5outeryS2iSgFZSiyKXEfu_:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
@@ -64,11 +99,16 @@ Counters:
     Counters: 1
     Function count: 1
     Block counts: []
-  @ROOT@/Sources/Risky/Race.swift:$s5Risky8ReleasedC5countSivpfi:
+  $s5Risky5PartsO8fallbackyS2iSg_AEtFZ:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
     Block counts: []
+  $s5Risky5PartsO6parsedySiSSSg_SiSgtFZ:
+    Hash: 0x0000000000000000
+    Counters: 3
+    Function count: 1
+    Block counts: [1, 0]
   $s5Risky5CrashO5mixedyS2iSg_SbtFZ:
     Hash: 0x0000000000000000
     Counters: 2
@@ -79,16 +119,26 @@ Counters:
     Counters: 1
     Function count: 1
     Block counts: []
+  $s5Risky5PartsO14laterConditionyS2iSg_AEtFZ:
+    Hash: 0x0000000000000000
+    Counters: 2
+    Function count: 1
+    Block counts: [0]
   $s10RiskyTests7crashesyyF:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
     Block counts: []
-  @BUILD@/out/Intermediates.noindex/RiskyProbe.build/Debug/RiskyTests-p.build/DerivedSources/test_entry_point.swift:$s10RiskyTests28__SwiftPMGeneratedTestRunnerV14testingLibrary33_1F2EB4456274DF146BCD7DC1714EF4B0LLSSyFZ:
+  @ROOT@/Sources/Risky/Race.swift:$s5Risky5BoxedC5valueSivpfi:
     Hash: 0x0000000000000000
-    Counters: 3
+    Counters: 1
     Function count: 1
-    Block counts: [11, 1]
+    Block counts: []
+  $s5Risky5PartsO12firstElementySiSaySiGSgFZ:
+    Hash: 0x0000000000000000
+    Counters: 2
+    Function count: 1
+    Block counts: [1]
   $s5Risky9OnlyBuiltCACycfc:
     Hash: 0x0000000000000000
     Counters: 1
@@ -104,16 +154,41 @@ Counters:
     Counters: 1
     Function count: 1
     Block counts: []
+  $s5Risky9ReadCacheC5tableSDySiSSGvg:
+    Hash: 0x0000000000000000
+    Counters: 3
+    Function count: 1
+    Block counts: [0, 1]
+  $s5Risky9ReadCacheCACycfc:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
   $s5Risky5CrashO5outeryS2iSgFZ:
     Hash: 0x0000000000000000
     Counters: 1
     Function count: 1
     Block counts: []
+  @BUILD@/out/Intermediates.noindex/RiskyProbe.build/Debug/RiskyTests-p.build/DerivedSources/test_entry_point.swift:$s10RiskyTests28__SwiftPMGeneratedTestRunnerV14testingLibrary33_1F2EB4456274DF146BCD7DC1714EF4B0LLSSyFZ:
+    Hash: 0x0000000000000000
+    Counters: 3
+    Function count: 1
+    Block counts: [11, 1]
+  $s5Risky5PartsO6eitheryS2iSg_AESbtFZ:
+    Hash: 0x0000000000000000
+    Counters: 2
+    Function count: 1
+    Block counts: [1]
   $s10RiskyTests28__SwiftPMGeneratedTestRunnerV4mainyyYaFZ:
     Hash: 0x0000000000000000
     Counters: 2
     Function count: 1
     Block counts: [1]
+  @ROOT@/Sources/Risky/Boxes.generated.swift:$s5Risky12GeneratedBoxC5valueSivpfi:
+    Hash: 0x0000000000000000
+    Counters: 1
+    Function count: 1
+    Block counts: []
   $s5Risky8SettingsVACycfC:
     Hash: 0x0000000000000000
     Counters: 1
@@ -124,20 +199,15 @@ Counters:
     Counters: 2
     Function count: 1
     Block counts: [0]
-  @ROOT@/Sources/Risky/Crash.swift:$s5Risky5CrashO5outeryS2iSgFZSiyKXEfu_:
+  $s5Risky5PartsO4castySiypSgFZ:
     Hash: 0x0000000000000000
-    Counters: 1
+    Counters: 2
     Function count: 1
-    Block counts: []
-  @ROOT@/Sources/Risky/Race.swift:$s5Risky6WorkedC5countSivpfi:
-    Hash: 0x0000000000000000
-    Counters: 1
-    Function count: 1
-    Block counts: []
+    Block counts: [1]
 Instrumentation level: Front-end
-Functions shown: 27
-Total functions: 27
+Functions shown: 41
+Total functions: 41
 Maximum function count: 1
 Maximum internal block count: 11
-Total number of blocks: 35
-Total count: 40
+Total number of blocks: 57
+Total count: 59

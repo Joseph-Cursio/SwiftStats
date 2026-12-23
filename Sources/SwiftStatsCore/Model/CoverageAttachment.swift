@@ -20,13 +20,29 @@ public struct CoverageAttachment: Codable, Hashable, Sendable {
     /// The code regions of the entries attached to the owner, deduplicated
     /// by range with the largest count.
     public let regions: CoverageTally
+    /// Those of `regions` that using an instance runs and building one
+    /// doesn't: lazy getters', and those of closures in initial values that
+    /// nothing called. Nil in coverage collected before issue 65.
+    public let onUse: CoverageTally?
+    /// Whether all of it is in generated files; false in coverage collected
+    /// before issue 65, which doesn't say.
+    public let generated: Bool
 
     /// Creates an attachment. Fields are documented on their properties.
-    public init(owner: String, attachedTo: FindingTarget, lines: CoverageTally, regions: CoverageTally) {
+    public init(
+        owner: String,
+        attachedTo: FindingTarget,
+        lines: CoverageTally,
+        regions: CoverageTally,
+        onUse: CoverageTally?,
+        generated: Bool
+    ) {
         self.owner = owner
         self.attachedTo = attachedTo
         self.lines = lines
         self.regions = regions
+        self.onUse = onUse
+        self.generated = generated
     }
 
     /// Attachments by what they attach to, then owner in NFC by its bytes

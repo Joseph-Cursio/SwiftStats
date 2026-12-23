@@ -1,8 +1,14 @@
 $s10RiskyTests28__SwiftPMGeneratedTestRunnerV14testOutputPath33_1F2EB4456274DF146BCD7DC1714EF4B0LLSSSgyFZ	static RiskyTests.__SwiftPMGeneratedTestRunner.(testOutputPath in _1F2EB4456274DF146BCD7DC1714EF4B0)() -> Swift.String?
 $s10RiskyTests28__SwiftPMGeneratedTestRunnerV14testingLibrary33_1F2EB4456274DF146BCD7DC1714EF4B0LLSSyFZ	static RiskyTests.__SwiftPMGeneratedTestRunner.(testingLibrary in _1F2EB4456274DF146BCD7DC1714EF4B0)() -> Swift.String
 $s10RiskyTests28__SwiftPMGeneratedTestRunnerV4mainyyYaFZ	static RiskyTests.__SwiftPMGeneratedTestRunner.main() async -> ()
+$s10RiskyTests4usesyyF	RiskyTests.uses() -> ()
+$s10RiskyTests5partsyyF	RiskyTests.parts() -> ()
 $s10RiskyTests5racesyyF	RiskyTests.races() -> ()
 $s10RiskyTests7crashesyyF	RiskyTests.crashes() -> ()
+$s5Risky11UnreadCacheC5tableSDySiSSGvg	Risky.UnreadCache.table.getter : [Swift.Int : Swift.String]
+$s5Risky11UnreadCacheCACycfc	Risky.UnreadCache.init() -> Risky.UnreadCache
+$s5Risky12GeneratedBoxC5valueSivpfi	variable initialization expression of Risky.GeneratedBox.value : Swift.Int
+$s5Risky13UnbuiltHolderC5valueSivpfi	variable initialization expression of Risky.UnbuiltHolder.value : Swift.Int
 $s5Risky15GeneratedWorkerC4workyS2iSgF	Risky.GeneratedWorker.work(Swift.Int?) -> Swift.Int
 $s5Risky15GeneratedWorkerC5tallySivpfi	variable initialization expression of Risky.GeneratedWorker.tally : Swift.Int
 $s5Risky15GeneratedWorkerCACycfc	Risky.GeneratedWorker.init() -> Risky.GeneratedWorker
@@ -25,7 +31,18 @@ $s5Risky5CrashO8fallbackyS2iSg_AEtFZ	static Risky.Crash.fallback(Swift.Int?, Swi
 $s5Risky5CrashO8inactiveyS2iSgFZ	static Risky.Crash.inactive(Swift.Int?) -> Swift.Int
 $s5Risky5CrashO8neverRunyS2iSgFZ	static Risky.Crash.neverRun(Swift.Int?) -> Swift.Int
 $s5Risky5CrashO9unwrappedyS2iSgFZ	static Risky.Crash.unwrapped(Swift.Int?) -> Swift.Int
+$s5Risky5PartsO12firstElementySiSaySiGSgFZ	static Risky.Parts.firstElement([Swift.Int]?) -> Swift.Int
+$s5Risky5PartsO14laterConditionyS2iSg_AEtFZ	static Risky.Parts.laterCondition(Swift.Int?, Swift.Int?) -> Swift.Int
+$s5Risky5PartsO4castySiypSgFZ	static Risky.Parts.cast(Any?) -> Swift.Int
+$s5Risky5PartsO5totalySiSaySiSgGFZ	static Risky.Parts.total([Swift.Int?]) -> Swift.Int
+$s5Risky5PartsO5totalySiSaySiSgGFZS2i_AEtXEfU_	closure #1 (Swift.Int, Swift.Int?) -> Swift.Int in static Risky.Parts.total([Swift.Int?]) -> Swift.Int
+$s5Risky5PartsO6eitheryS2iSg_AESbtFZ	static Risky.Parts.either(Swift.Int?, Swift.Int?, Swift.Bool) -> Swift.Int
+$s5Risky5PartsO6parsedySiSSSg_SiSgtFZ	static Risky.Parts.parsed(Swift.String?, Swift.Int?) -> Swift.Int
+$s5Risky5PartsO6parsedySiSSSg_SiSgtFZSSyKXEfu_	implicit closure #1 () throws -> Swift.String in static Risky.Parts.parsed(Swift.String?, Swift.Int?) -> Swift.Int
+$s5Risky5PartsO8fallbackyS2iSg_AEtFZ	static Risky.Parts.fallback(Swift.Int?, Swift.Int?) -> Swift.Int
+$s5Risky5PartsO8fallbackyS2iSg_AEtFZSiyKXEfu_	implicit closure #1 () throws -> Swift.Int in static Risky.Parts.fallback(Swift.Int?, Swift.Int?) -> Swift.Int
 $s5Risky5TallyO4bumpyyFZ	static Risky.Tally.bump() -> ()
+$s5Risky6HolderCyACSicfc	Risky.Holder.init(Swift.Int) -> Risky.Holder
 $s5Risky6WorkedC4workyyF	Risky.Worked.work() -> ()
 $s5Risky6WorkedC5countSivpfi	variable initialization expression of Risky.Worked.count : Swift.Int
 $s5Risky6WorkedCACycfc	Risky.Worked.init() -> Risky.Worked
@@ -39,5 +56,7 @@ $s5Risky8SettingsVACycfC	Risky.Settings.init() -> Risky.Settings
 $s5Risky9OnlyBuiltC4workyyF	Risky.OnlyBuilt.work() -> ()
 $s5Risky9OnlyBuiltC5countSivpfi	variable initialization expression of Risky.OnlyBuilt.count : Swift.Int
 $s5Risky9OnlyBuiltCACycfc	Risky.OnlyBuilt.init() -> Risky.OnlyBuilt
+$s5Risky9ReadCacheC5tableSDySiSSGvg	Risky.ReadCache.table.getter : [Swift.Int : Swift.String]
+$s5Risky9ReadCacheCACycfc	Risky.ReadCache.init() -> Risky.ReadCache
 $s5Risky9UntouchedC4workSiyF	Risky.Untouched.work() -> Swift.Int
 $s5Risky9UntouchedCACycfc	Risky.Untouched.init() -> Risky.Untouched

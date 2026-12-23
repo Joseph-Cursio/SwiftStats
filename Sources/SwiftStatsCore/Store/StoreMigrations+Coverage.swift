@@ -5,7 +5,8 @@
 //  Store v4 (M5): each function row's access level and owning type, and
 //  the coverage tables. Rows written before it get nulls in the new
 //  columns and no coverage rows. Store v8 adds to each function's coverage
-//  the tests that refer to it themselves.
+//  the tests that refer to it themselves. Store v9 adds what risky +
+//  untested needs to judge a marker (issue 65).
 //
 
 import GRDB
@@ -58,6 +59,23 @@ extension StoreMigrations {
             table.add(column: "directTests", .integer)
         }
         try database.execute(sql: "PRAGMA user_version = 8")
+    }
+
+    /// Each kept file's crash markers its line counts don't settle, the
+    /// regions of each attachment that using an instance runs, and whether
+    /// either is generated. Rows written before it get no markers, null for
+    /// those regions, and count as not generated.
+    static func version9(_ database: Database) throws {
+        try database.alter(table: CoverageLineRow.databaseTableName) { table in
+            table.add(column: "markers", .text).notNull().defaults(to: "")
+            table.add(column: "generated", .boolean).notNull().defaults(to: false)
+        }
+        try database.alter(table: CoverageAttachmentRow.databaseTableName) { table in
+            table.add(column: "useCovered", .integer)
+            table.add(column: "useTotal", .integer)
+            table.add(column: "generated", .boolean).notNull().defaults(to: false)
+        }
+        try database.execute(sql: "PRAGMA user_version = 9")
     }
 
     /// The `coverageRun` table.

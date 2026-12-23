@@ -149,7 +149,15 @@ struct CoverageMappingTests {
                 lines: tally(1, 1),
                 regions: tally(1, 1)
             ),
-            CoverageAttachment(owner: "Probe::Box", attachedTo: .type, lines: tally(2, 2), regions: tally(4, 4)),
+            // Its lazy getter apart, its initial values and initialiser not.
+            CoverageAttachment(
+                owner: "Probe::Box",
+                attachedTo: .type,
+                lines: tally(2, 2),
+                regions: tally(4, 4),
+                onUse: tally(1, 1),
+                generated: false
+            ),
             CoverageAttachment(owner: "Probe::Counter", attachedTo: .type, lines: tally(1, 1), regions: tally(1, 1)),
             CoverageAttachment(
                 owner: "Probe::Secret @ Sources/Probe/Attached.swift",

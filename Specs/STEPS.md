@@ -27,6 +27,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given SwiftMutator gives the first commit's mutant a time limit of {float} seconds` | How long the mutant's tests may take in the first commit's run, unless SwiftStats gives another limit. Its tests take one second. | The limit a stand-in for SwiftMutator takes without `--timeout`. |
 | `Given SwiftMutator gives the last commit's mutant a time limit of {float} seconds` | The same, in the run of what changed since. | The same. |
 | `Given the tests of the last commit's mutant pass after {float} seconds` | The mutant survives when the limit is at least this long, and otherwise times out. | What the stand-in compares its limit with. |
+| `Given SwiftProjectLint finds:` and a `rule`, `place` table | The risk markers SwiftProjectLint finds, each by its rule and its file and line, such as `Sources/Kit/Kit.swift:3`. Two on one line are two rows. | What a stand-in for the tool prints. |
 
 ## When
 
@@ -43,6 +44,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats looks for the property tests of the functions` | Each function outside `Tests/` gets the property tests that check it, as a function swift-infer has a suggestion for does in a scan. Every test target depends on every library. Nothing is compiled. | `PropertyTestLinks.handwrittenTests`. |
 | `When SwiftStats compares the clones with the first commit's` | The first and the last commit are scanned, and the last one's report compares the two. There must be a clone with two copies in functions both commits have. | `SnapshotWorkspace.signals(id:)` on a git repository made of the commits, a day apart. |
 | `When SwiftStats runs the mutations of what changed since the first commit` | The first commit is scanned with `--mutation`, then the last one with `--mutation --since` the first. A stand-in for SwiftMutator reports one mutant of each, by the time limit it is given, and compiles nothing. | `SnapshotWorkspace.scanWorkingTree` on a git repository made of the commits, a day apart. |
+| `When SwiftStats judges the risk markers once tests have run:` and a `"""swift` doc string | The files are compiled for coverage with the code, which then runs as a program of its own in place of the tests, and the package is scanned with that coverage. | `xcrun swiftc` with a coverage mapping, `llvm-cov export`, `CoverageMapper`, then `MarkerJudge` on the stored snapshot. Needs Xcode. |
 
 ## Then
 
@@ -70,6 +72,7 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the divergent clones are:` and a table whose first column is `changed`, then `unchanged` | Every clone of which one copy was edited since the first commit and another wasn't, by the functions that hold them, their keys without the module, joined by `, `. | `SignalItem.Divergence`. |
 | `Then there are no divergent clones` | No clone is like that. | The same, empty. |
 | `Then the last commit's mutant {string}` | What became of it in the merged results: `survived` or `timed out`. | `Mutant.verdict`. |
+| `Then the risk markers are:` and a table whose first column is `place`, then any of `rule` and `verdict` | Every risk marker in production code outside generated files, by file, then line. `verdict` is `tested`, `tested, unsure`, `untested` or `no coverage data`. | `MarkerJudge.verdict`. |
 
 ## Tags
 

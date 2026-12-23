@@ -17,6 +17,7 @@ enum StatsSteps {
         try definePropertyTestSteps(in: &registry)
         try defineCloneSteps(in: &registry)
         try defineMutationSteps(in: &registry)
+        try defineRiskMarkerSteps(in: &registry)
         return registry
     }
 

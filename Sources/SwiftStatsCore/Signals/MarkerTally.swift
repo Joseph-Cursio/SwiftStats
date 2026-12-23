@@ -2,16 +2,16 @@
 //  MarkerTally.swift
 //  SwiftStatsCore
 //
-//  How risky + untested judged its markers (M5): tested, on partly run
-//  lines, untested, and with no coverage data by reason, as its rule
-//  states them.
+//  How risky + untested judged its markers (M5): tested, tested as far as
+//  code counted with them says, untested, and with no coverage data
+//  by reason, as its rule states them.
 //
 
 /// Risk markers judged, by verdict.
 struct MarkerTally {
     /// Markers tested.
     var tested = 0
-    /// Markers tested on partly run lines.
+    /// Those of them that may not have run, though code counted with them did.
     var partlyRun = 0
     /// Markers untested.
     var untested = 0
@@ -23,8 +23,8 @@ struct MarkerTally {
         let total = tested + untested + noData.values.reduce(0, +)
         let reasons = noData.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }
         let why = reasons.isEmpty ? "" : " (" + reasons.joined(separator: ", ") + ")"
-        return "\(total) markers: \(tested) tested (\(partlyRun) on partly run lines), \(untested) untested, "
-            + "\(noData.values.reduce(0, +)) with no coverage data\(why)"
+        return "\(total) markers: \(tested) tested (\(partlyRun) unsure, counted with other code), "
+            + "\(untested) untested, \(noData.values.reduce(0, +)) with no coverage data\(why)"
     }
 
     /// Counts `verdict`.

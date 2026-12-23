@@ -9,7 +9,7 @@
 //  fake SwiftProjectLint reporting a marker at each risky line, found by
 //  its text, so the signal is computed from a real coverage run without
 //  building or running anything. SwiftStats' own implicitly unwrapped
-//  optional markers are its real ones. One file is generated, by the
+//  optional markers are its real ones. Two files are generated, by the
 //  default `*.generated.swift` glob.
 //
 
@@ -39,8 +39,9 @@ enum RiskyFixture {
 
     /// The fixture's files, relative to its root.
     static let files = [
-        "Sources/Orphan/Orphan.swift", "Sources/Risky/Crash.swift", "Sources/Risky/Globals.swift",
-        "Sources/Risky/Race.swift", "Sources/Risky/Stubs.generated.swift", "Tests/RiskyTests/Support.swift",
+        "Sources/Orphan/Orphan.swift", "Sources/Risky/Boxes.generated.swift", "Sources/Risky/Crash.swift",
+        "Sources/Risky/Globals.swift", "Sources/Risky/Parts.swift", "Sources/Risky/Race.swift",
+        "Sources/Risky/Stubs.generated.swift", "Sources/Risky/Uses.swift", "Tests/RiskyTests/Support.swift",
         "Tests/RiskyTests/Unit/RiskyTests.swift"
     ]
 
@@ -58,7 +59,10 @@ enum RiskyFixture {
             type: "library",
             moduleType: "SwiftTarget",
             path: "Sources/Risky",
-            sources: ["Crash.swift", "Globals.swift", "Race.swift", "Stubs.generated.swift"]
+            sources: [
+                "Boxes.generated.swift", "Crash.swift", "Globals.swift", "Parts.swift", "Race.swift",
+                "Stubs.generated.swift", "Uses.swift"
+            ]
         ),
         DescribedTarget(
             name: "RiskyTests",
@@ -74,8 +78,8 @@ enum RiskyFixture {
     /// `try!`, `as!`, `@unchecked Sendable` and `nonisolated(unsafe)`, the
     /// two force unwraps on one line as two findings, a trap the signal
     /// leaves out, a force unwrap and a file's `nonisolated(unsafe)` global
-    /// in test code, and a function's, a type's and a file's marker in the
-    /// generated file.
+    /// in test code, a function's, a type's and a file's marker in a
+    /// generated file, and a type's in one holding no function.
     static let markers = [
         Marker(rule: "forceUnwrap", file: crash, text: "value!", after: "func unwrapped"),
         Marker(rule: "forceUnwrap", file: crash, text: "value!", after: "func neverRun("),
@@ -107,7 +111,21 @@ enum RiskyFixture {
         Marker(rule: "forceUnwrap", file: generated, text: "value!", after: ""),
         Marker(rule: "forceUnwrap", file: "Sources/Orphan/Orphan.swift", text: "value!", after: ""),
         Marker(rule: "forceUnwrap", file: "Tests/RiskyTests/Unit/RiskyTests.swift", text: "Worked()", after: ""),
-        Marker(rule: "nonisolatedUnsafe", file: support, text: "nonisolated(unsafe)", after: "")
+        Marker(rule: "nonisolatedUnsafe", file: support, text: "nonisolated(unsafe)", after: ""),
+        Marker(rule: "uncheckedSendable", file: boxes, text: "class GeneratedBox", after: ""),
+        Marker(rule: "forceUnwrap", file: parts, text: "list!", after: "func firstElement"),
+        Marker(rule: "forceUnwrap", file: parts, text: "first!", after: "func either"),
+        Marker(rule: "forceUnwrap", file: parts, text: "second!", after: "func either"),
+        Marker(rule: "forceUnwrap", file: parts, text: "second!", after: "func fallback"),
+        Marker(rule: "forceCast", file: parts, text: "as! Int", after: "func cast"),
+        Marker(rule: "forceUnwrap", file: parts, text: "number!", after: "func parsed"),
+        Marker(rule: "forceTry", file: parts, text: "try!", after: "func parsed"),
+        Marker(rule: "forceUnwrap", file: parts, text: "second!", after: "func laterCondition"),
+        Marker(rule: "forceUnwrap", file: parts, text: "$1!", after: "func total"),
+        Marker(rule: "uncheckedSendable", file: uses, text: "class ReadCache", after: ""),
+        Marker(rule: "uncheckedSendable", file: uses, text: "class UnreadCache", after: ""),
+        Marker(rule: "uncheckedSendable", file: uses, text: "class Holder", after: ""),
+        Marker(rule: "uncheckedSendable", file: uses, text: "class UnbuiltHolder", after: "")
     ]
 
     /// The file of the crash cases.
@@ -118,6 +136,12 @@ enum RiskyFixture {
     static let globals = "Sources/Risky/Globals.swift"
     /// The generated file.
     static let generated = "Sources/Risky/Stubs.generated.swift"
+    /// The generated file holding no function.
+    static let boxes = "Sources/Risky/Boxes.generated.swift"
+    /// The file of the crash cases on partly run lines.
+    static let parts = "Sources/Risky/Parts.swift"
+    /// The file of the race cases without a function that uses the type.
+    static let uses = "Sources/Risky/Uses.swift"
     /// The test file holding no function.
     static let support = "Tests/RiskyTests/Support.swift"
 
@@ -134,6 +158,27 @@ enum RiskyFixture {
     /// The fixture scanned with coverage and the fake SwiftProjectLint as
     /// a snapshot of a clean tree, stored in a new store and read back.
     static func stored() throws -> StoredSnapshot {
+        try stored { _ in
+            // Read back as it was stored.
+        }
+    }
+
+    /// The same snapshot as a SwiftStats from before store v9 stored it,
+    /// migrated: its coverage says nothing of crash markers (issue 65).
+    static func storedBeforeVersion9() throws -> StoredSnapshot {
+        try stored { store in
+            let rule = CoverageMapper.markerRule.replacingOccurrences(of: "'", with: "''")
+            let statements = StoreDowngrade.undoingVersion9 + [
+                "UPDATE collectorRun SET options = replace(options, '\(rule)', 'nothing of markers')",
+                "PRAGMA user_version = 8"
+            ]
+            try SnapshotHarness.sqlite(store, statements.joined(separator: ";"))
+        }
+    }
+
+    /// The fixture's snapshot, stored in a new store, which `alter` then
+    /// changes, and read back.
+    private static func stored(altering alter: (URL) throws -> Void) throws -> StoredSnapshot {
         let toolchain = try FakeToolchain.make(FakeToolchain.recorded(in: directory.appendingPathComponent("Recorded")))
         defer { toolchain.remove() }
         var contents: [String: String] = [:]
@@ -160,8 +205,10 @@ enum RiskyFixture {
         )
         let storeDirectory = try SnapshotHarness.temporaryDirectory("Risky")
         defer { try? FileManager.default.removeItem(at: storeDirectory) }
-        let store = try SnapshotStore(at: storeDirectory.appendingPathComponent("stats.sqlite"))
-        return try store.load(id: try store.save(snapshot))
+        let url = storeDirectory.appendingPathComponent("stats.sqlite")
+        let id = try SnapshotStore(at: url).save(snapshot)
+        try alter(url)
+        return try SnapshotStore(at: url).load(id: id)
     }
 
     /// SwiftProjectLint's JSON report of `markers`.

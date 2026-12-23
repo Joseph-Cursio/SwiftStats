@@ -25,3 +25,20 @@ import Testing
     #expect(boxed.value == 3)
     #expect(Released().count == 0)
 }
+
+@Test func parts() {
+    #expect(Parts.firstElement(nil) == 0)
+    #expect(Parts.either(1, nil, true) == 1)
+    #expect(Parts.fallback(1, nil) == 1)
+    #expect(Parts.cast(nil) == 0)
+    #expect(Parts.parsed(nil, 3) == 3)
+    #expect(Parts.laterCondition(nil, nil) == 0)
+    #expect(Parts.total([]) == 0)
+}
+
+@Test func uses() {
+    #expect(ReadCache().table.count == 1)
+    _ = UnreadCache()
+    #expect(Holder(4).value == 4)
+    #expect(GeneratedBox().value == 0)
+}

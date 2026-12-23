@@ -181,7 +181,7 @@ struct CoveragePBT {
         let exports = try Self.recordedData().map(CoverageExport.decode)
         let files = exports.flatMap(\.files)
 
-        #expect(files.count == 37)
+        #expect(files.count == 40)
         for file in files {
             #expect(Self.checkLines(file.segments, lines: CoverageLineIterator.lines(of: file.segments)))
         }

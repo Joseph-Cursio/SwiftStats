@@ -3,7 +3,7 @@
 //  SwiftStatsCoreTests
 //
 //  The real Swift files the identity properties edit (design §3, §4.2):
-//  every `.swift` file under `Tests/Fixtures/`, the 150 files of
+//  every `.swift` file under `Tests/Fixtures/`, the 153 files of
 //  fifteen fixture packages (about 95 KB), but for the `Links` package's,
 //  whose ten small files hold no kind of source the others lack and would
 //  only redraw every count pinned here; and, for the soak only, every file

@@ -13,8 +13,10 @@ public extension SignalItem {
         /// Per rule, the untested markers and all markers, as
         /// `[untested, total]`.
         public let byRule: [String: [Int]]
-        /// Markers on lines that ran while holding a region that didn't (an
-        /// unrun branch, closure or autoclosure), counted as tested.
+        /// Markers that may not have run though code counted with them did,
+        /// counted as tested: on lines that ran in part, when coverage
+        /// doesn't say which part holds them, or in a region that counts
+        /// more code than theirs.
         public let onPartlyRunLines: Int
     }
 
