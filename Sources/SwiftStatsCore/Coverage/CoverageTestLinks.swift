@@ -2,10 +2,12 @@
 //  CoverageTestLinks.swift
 //  SwiftStatsCore
 //
-//  Tests per public function (M5, PRD §7.8). This is a heuristic, and it
-//  is labelled as one. A test counts for a public function when two things
-//  hold: its target's own test process ran the function, and the test
-//  writes it. "The test" here includes its parameters, its `@Test`
+//  Tests per public function (M5, PRD §7.8) by the names tests write, used
+//  when the coverage build's index wasn't read, or has no symbol for the
+//  function; otherwise the index tells (`CoverageIndexLinks`). This is a
+//  heuristic, and it is labelled as one. A test counts for a public
+//  function when two things hold: its target's own test process ran the
+//  function, and the test writes it. "The test" here includes its parameters, its `@Test`
 //  arguments and the test helpers it calls (`TestHelperExpansion`). A test
 //  that the coverage run's `--skip` regexes left out never counts
 //  (`TestSkipFilter`).
@@ -43,8 +45,7 @@
 //
 //  Types are never read, so overloads that differ only in types (a
 //  `Sequence` and a `Collection` extension's `f(by:)`, `Int?` and a range
-//  parameter) each count every call of any of them; for generic libraries
-//  this is the main error left.
+//  parameter) each count every call of any of them, which the index avoids.
 //
 //  Witnesses of standard protocols' requirements are reached generically
 //  and get no count (`CoverageWitnesses`). Names are compared without the
@@ -54,8 +55,10 @@
 
 /// Links public functions to the tests that write them.
 struct CoverageTestLinks {
+    /// How the option recording a rule tests are linked by starts.
+    static let optionLead = "links: "
     /// The rule the report labels the counts with.
-    static let rule = "heuristic: the test's target ran it and the test, or a test helper it calls, "
+    static let rule = "heuristic, by name: the test's target ran it and the test, or a test helper it calls, "
         + "calls it with fitting labels or reads it (a subscript: names its type)"
     /// The kinds of record that can be public functions.
     private static let kinds: Set<FunctionKind> = [.function, .initializer, .accessor, .subscriptDeclaration]
@@ -85,25 +88,12 @@ struct CoverageTestLinks {
     /// `containers` are the subscripts whose accessors carry the coverage,
     /// and the tests `skipPatterns` (`--skip` regexes) match are left out.
     init(measured: ScanMeasurements, containers: Set<String>, skipPatterns: [String]) {
-        let skip = TestSkipFilter(patterns: skipPatterns)
         let expansion = TestHelperExpansion(measured: measured)
-        let records = Dictionary(measured.records.map { ($0.key, $0) }) { first, _ in first }
-        tests = measured.tests.compactMap { test in
-            // Every test record is built from the function record of its key.
-            guard let record = records[test.key] else {
-                return nil
-            }
-            let written = measured.testReferences[test.key] ?? .empty
-            let signature = measured.signatures[record.file]?[record.range.start]
-            let identity = measured.testIdentities[test.key]
-            let suites = measured.testSuites[test.module] ?? []
-            if skip.skips(test, record: record, signature: signature, identity: identity, suites: suites) {
-                return nil
-            }
-            return CoverageLinkTest(
-                module: test.module,
-                testName: TestNameMatcher.testName(of: test.file),
-                references: expansion.expanded(written, of: record)
+        tests = CoverageKeptTests.kept(in: measured, skipPatterns: skipPatterns).map { kept in
+            CoverageLinkTest(
+                module: kept.test.module,
+                testName: TestNameMatcher.testName(of: kept.test.file),
+                references: expansion.expanded(measured.testReferences[kept.test.key] ?? .empty, of: kept.record)
             )
         }
         byCall = Self.index(tests) { $0.references.calls.map(\.name) }

@@ -25,7 +25,8 @@ enum FakeToolchainScripts {
         """
 
     /// The toolchain's `swift`: `--version`, `demangle --compact`,
-    /// `package … describe` (the scenario's test targets, as JSON),
+    /// `package … describe` (the scenario's description, else
+    /// its test targets, as JSON),
     /// `build --show-bin-path`, `build --build-tests` (which runs the
     /// scenario's build script, then makes its bundles when it succeeds)
     /// and `test --skip-build` (which runs the scenario's test script, then
@@ -48,6 +49,7 @@ enum FakeToolchainScripts {
                 exit 0 ;;
             package)
                 if fails describe; then echo "error: unable to describe" >&2; exit 1; fi
+                if [ -f "$s/describe" ]; then cat "$s/describe"; exit 0; fi
                 separator=""
                 printf '{"name":"Fake","targets":['
                 while read -r target; do

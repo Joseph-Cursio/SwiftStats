@@ -81,7 +81,8 @@ struct CoverageOrderTests {
                     targets: small.targets,
                     root: small.package.root,
                     excluded: [],
-                    skipPatterns: []
+                    skipPatterns: [],
+                    index: nil
                 )
 
                 let report = mapper.report(

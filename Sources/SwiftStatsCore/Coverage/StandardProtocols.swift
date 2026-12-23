@@ -9,7 +9,8 @@
 //  protocols whose witnesses tests reach generically (`Sequence`,
 //  `Collection`, `BidirectionalCollection`, `RandomAccessCollection`,
 //  `IteratorProtocol`, `Equatable`, `Hashable`, `Comparable`,
-//  `CustomStringConvertible`), as `MemberSelector` writes them.
+//  `CustomStringConvertible`, `Decodable`, `Encodable`), as
+//  `MemberSelector` writes them.
 //
 
 /// The standard protocols the link rule knows.
@@ -28,11 +29,14 @@ enum StandardProtocols {
         "Equatable": ["static =="],
         "Hashable": ["hash(into:)", "hashValue"],
         "Comparable": ["static <", "static <=", "static >", "static >="],
-        "CustomStringConvertible": ["description"]
+        "CustomStringConvertible": ["description"],
+        "Decodable": ["init(from: Decoder)"],
+        "Encodable": ["encode(to: Encoder)"]
     ]
 
     /// The protocols each standard protocol refines, directly.
     static let refinements: [String: [String]] = [
+        "Codable": ["Decodable", "Encodable"],
         "Collection": ["Sequence"],
         "BidirectionalCollection": ["Collection"],
         "RandomAccessCollection": ["BidirectionalCollection"],

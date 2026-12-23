@@ -116,7 +116,8 @@ struct CoverageMapperTests {
             targets: small.targets,
             root: small.package.root,
             excluded: [],
-            skipPatterns: []
+            skipPatterns: [],
+            index: nil
         )
         return mapper.report(
             of: try export(files: files, functions: functions, root: small.realRoot),
@@ -298,6 +299,7 @@ struct CoverageMapperTests {
         #expect(mapped.report?.unmapped.map(\.reason) == ["not parsed"])
         #expect(mapped.report?.unmapped.first?.demangled == nil)
         #expect(mapped.warnings.map(\.message) == [
+            PackageScanner.unreadIndexWarning.message,
             "coverage: `swift demangle` failed, so unmapped entries are listed without demangled names"
         ])
     }

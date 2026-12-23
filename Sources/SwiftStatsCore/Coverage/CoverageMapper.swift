@@ -16,7 +16,7 @@
 //  of the file. Every production
 //  record then gets its figures (`CoverageRecordLines`) and the test
 //  targets that ran it, or a reason for having none, and a public function
-//  its link rule and linked tests (`CoverageTestLinks`); attachments get
+//  its link kind and linked tests (`CoverageLinker`); attachments get
 //  the lines no record spans; each kept file gets its line data.
 //  Records, attachments, unmapped entries, saturated places and files are
 //  listed with keys, owners, paths and names compared in NFC by their
@@ -76,17 +76,19 @@ struct CoverageMapper {
     /// Places entries.
     private let placement: PositionPlacement
     /// Links public functions to their tests.
-    private let links: CoverageTestLinks
+    private let links: CoverageLinker
 
     /// A mapper onto `measured`, the package at `root` with `targets`,
     /// whose configuration excludes `excluded`; the coverage run skipped
-    /// the tests `skipPatterns` (its `--skip` regexes) match.
+    /// the tests `skipPatterns` (its `--skip` regexes) match, and `index`
+    /// is what its build's index store holds, nil when it wasn't read.
     init(
         measured: ScanMeasurements,
         targets: [TargetSummary],
         root: URL,
         excluded: [GlobPattern],
-        skipPatterns: [String]
+        skipPatterns: [String],
+        index: IndexSnapshot?
     ) {
         records = measured.records.filter { $0.role == .production }.sorted { NFC.precedes($0.key, $1.key) }
         let parents = Set(records.filter { $0.kind == .accessor }.compactMap(\.parentKey))
@@ -99,7 +101,14 @@ struct CoverageMapper {
             excluded: excluded
         )
         placement = PositionPlacement(measured: measured)
-        links = CoverageTestLinks(measured: measured, containers: containers, skipPatterns: skipPatterns)
+        links = CoverageLinker(
+            measured: measured,
+            targets: targets,
+            root: root,
+            containers: containers,
+            skipPatterns: skipPatterns,
+            index: index
+        )
     }
 
     /// The places in `file` where `counts` (by line) are saturated.
@@ -112,17 +121,6 @@ struct CoverageMapper {
     /// module; `<module>_main` only starts it and isn't instrumented.
     private static func isTopLevelEntry(_ function: CoverageExportFunction, module: String) -> Bool {
         ["\(C99Identifier.moduleName(of: module))_main", "main", "async_Main"].contains(function.name)
-    }
-
-    /// How many of the files of `classes` were dropped, by why.
-    private static func dropped(_ classes: [PackageFileClass]) -> CoverageDropped {
-        CoverageDropped(
-            build: classes.count { $0 == .build },
-            outsideRoot: classes.count { $0 == .outsideRoot },
-            testFiles: classes.count { $0 == .testFile },
-            otherPackage: classes.count { $0 == .otherPackage },
-            otherLanguage: classes.count { $0 == .otherLanguage }
-        )
     }
 
     /// The modules of the production files among `classes`, kept or not.
@@ -190,7 +188,7 @@ struct CoverageMapper {
             },
             attachments: gathered.attachments.attachments(fileLines: fileLines, kept: kept, placement: placement),
             unmapped: gathered.unmapped.map { $0.with(demangled: names[$0.name]) }.sorted(by: CoverageUnmapped.order),
-            dropped: Self.dropped(fileClasses),
+            dropped: CoverageDropped(classes: fileClasses),
             bundles: profiles.bundles,
             tests: profiles.testStatus == 0 ? "passed" : "failing",
             saturated: gathered.saturated.sorted(by: CoverageSaturation.order),
@@ -307,7 +305,8 @@ struct CoverageMapper {
                 testTargets: [],
                 reason: reason,
                 link: link,
-                linkedTests: nil
+                linkedTests: nil,
+                directTests: nil
             )
         }
         let regions = CoverageRecordLines.deduplicated(entries.flatMap(\.regions))
@@ -326,6 +325,7 @@ struct CoverageMapper {
         let targets = profiles.bundles.filter { bundle in
             names.contains { name in (profiles.counts[bundle]?[name] ?? 0) > 0 }
         }
+        let tests = link.flatMap { links.linkedTests(of: record, link: $0, targets: targets) }
         return CoverageRecord(
             key: record.key,
             lines: CoverageRecordLines.tally(of: lines),
@@ -333,7 +333,8 @@ struct CoverageMapper {
             testTargets: targets,
             reason: nil,
             link: link,
-            linkedTests: link.flatMap { links.linkedTests(of: record, link: $0, targets: targets) }
+            linkedTests: tests?.all,
+            directTests: tests?.direct
         )
     }
 }

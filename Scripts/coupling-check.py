@@ -45,7 +45,7 @@ Modes (each is written in its plan step, before that step's real run):
   rows <scan.json> --store <store> [--snapshot <id>] [--all]
       Step 5 (design 7.1-7.5, 4, 8.3, and 5.4's two index tables from step
       6b): the v7 rows of the snapshot the scan saved equal the scan JSON.
-      Checks the v7 schema (user_version 7, migration v7, the six tables'
+      Checks the v7 schema (user_version 7 or later, migration v7, the six tables'
       columns, NULLs, keys, indexes and cascade, the 25 `function`
       columns); presence (`syntaxCoupling` exactly when
       `metrics.couplingDefinition` is set, no syntax rows otherwise, the
@@ -2142,12 +2142,12 @@ def table_shape(database, table):
 
 
 def check_rows_schema(verdict, database):
-    """Design 7.1 and 7.3's shape: user_version 7, migration v7, the six
+    """Design 7.1 and 7.3's shape: user_version 7 or later, migration v7, the six
     tables with their columns, NULLs, keys, indexes and cascade, and the 25
     function columns. Returns the tables that exist."""
     verdict.section("the v7 schema (design 7.1, 5.4)")
     version = database.execute("PRAGMA user_version").fetchone()[0]
-    verdict.result("PRAGMA user_version is 7", version == 7, str(version))
+    verdict.result("PRAGMA user_version is 7 or later", version >= 7, str(version))
     try:
         migrations = [row[0] for row in database.execute("SELECT identifier FROM grdb_migrations")]
     except sqlite3.Error:

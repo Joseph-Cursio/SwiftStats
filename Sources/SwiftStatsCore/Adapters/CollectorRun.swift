@@ -102,11 +102,13 @@ enum CollectorRun {
     /// Starts the coverage collector on the package at `root` on a
     /// background thread: it needs only the package's files to run, so it
     /// runs while the scan measures them. `collectors.coverage.path` names
-    /// the `swift` whose toolchain it uses.
+    /// the `swift` whose toolchain it uses; `opening` opens the index store
+    /// its build writes.
     static func startCoverage(
         root: URL,
         configuration: SwiftStatsConfiguration,
-        locator: ToolLocator
+        locator: ToolLocator,
+        opening: @escaping CoverageIndex.Opening
     ) -> BackgroundJob<CoverageRun> {
         let resolution = ToolResolution.resolve(
             CoverageAdapter.name,
@@ -119,7 +121,13 @@ enum CollectorRun {
         return BackgroundJob {
             switch resolution {
             case .found(let swift):
-                return CoverageAdapter.run(swift: swift, root: root, arguments: arguments, locator: locator)
+                return CoverageAdapter.run(
+                    swift: swift,
+                    root: root,
+                    arguments: arguments,
+                    locator: locator,
+                    opening: opening
+                )
 
             case .skip(let reason):
                 return CoverageRun.skipped(reason)

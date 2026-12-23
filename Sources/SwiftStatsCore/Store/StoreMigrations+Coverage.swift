@@ -4,7 +4,8 @@
 //
 //  Store v4 (M5): each function row's access level and owning type, and
 //  the coverage tables. Rows written before it get nulls in the new
-//  columns and no coverage rows.
+//  columns and no coverage rows. Store v8 adds to each function's coverage
+//  the tests that refer to it themselves.
 //
 
 import GRDB
@@ -48,6 +49,15 @@ extension StoreMigrations {
         }
         try createCoverageUnmappedTable(database)
         try database.execute(sql: "PRAGMA user_version = 4")
+    }
+
+    /// Each public function's tests that refer to it themselves. Rows
+    /// written before it get null: it wasn't counted.
+    static func version8(_ database: Database) throws {
+        try database.alter(table: FunctionCoverageRow.databaseTableName) { table in
+            table.add(column: "directTests", .integer)
+        }
+        try database.execute(sql: "PRAGMA user_version = 8")
     }
 
     /// The `coverageRun` table.

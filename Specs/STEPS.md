@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (code, commits, a configuration file, a report's values), never how SwiftStats is built. What a scan leaves in the package's `.swiftstats` folder counts as something a user sees.
 
-The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel, and none runs git or a build, or writes to the disk, but for the files of `Given the last scan's build directory holds:`, in a temporary folder.
+The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel. None runs git or a package build. Three steps write to the disk, each in a temporary folder removed with the scenario: `Given the last scan's build directory holds:` and the two that link tests to functions. `When SwiftStats links the tests to the functions` also runs the Swift compiler, since only the compiler knows which function a call means.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is SwiftGherkin's subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous. In a table, `\n` is a line break and `\|` a bar.
 
@@ -32,6 +32,8 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats reads the build's output` | The build's two outputs become diagnostics. | `BuildOutputReader.read(stderr:log:)`. |
 | `When SwiftStats clears the build directory for the next build` | What the last build compiled of the package itself, and of the local packages in its folder, is deleted, as before every index build. | `RootBuildProducts.remove()`, with the packages `NestedPackages.names` finds. |
 | `When SwiftStats counts as Sitrep does` | The files' counts for the report's `sitrep` block. | `SitrepFileVisitor.facts` for each file, in path order as a scan takes them, then `SitrepCounter.report`. |
+| `When SwiftStats links the tests to the functions` | The files are compiled, those under `Tests/` last, and each test is linked to the public functions it refers to, as a `scan --coverage` does whose test targets ran every function. | `xcrun swiftc` with an index store, read by `IndexWalk`, then `CoverageIndexLinks`. Needs Xcode. |
+| `When SwiftStats links the tests to the functions without an index` | The same, when the coverage build's index can't be read: by the names the tests write. Nothing is compiled. | `CoverageTestLinks`. |
 
 ## Then
 
@@ -54,6 +56,7 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the build directory holds:` and a one-column `file` table | Every file left in the build directory, by path from it, in order. | The files in the temporary folder. |
 | `Then the counts include:` and a `count`, `value` table | These counts have these values. A count has its name in the report's `sitrep` block; `UIViewController`, `UIView` and `SwiftUI.View` are the ones under `inheritances`. A longest file or type is `<name>: <lines>`. | `SitrepReport`. |
 | `Then the imports are:` and a `module`, `count` table | Every import, by the text after `import`, a comment on its line included, the most imported first, then by name. | `SitrepReport.imports`. |
+| `Then the tests of the public functions are:` and a table whose first column is `function`, then any of `tests` and `direct` | Every public function, by key. `tests` is how many tests are linked to it, or `reached generically`. `direct` is how many of them refer to it themselves, or `not counted`. | `CoverageTestCount`; `reached generically` is `CoverageLink.witness`. |
 
 ## Tags
 

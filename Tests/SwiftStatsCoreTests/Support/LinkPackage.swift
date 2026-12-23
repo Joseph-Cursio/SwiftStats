@@ -293,7 +293,8 @@ enum LinkPackage {
             targets: targets,
             root: package.root,
             excluded: [],
-            skipPatterns: []
+            skipPatterns: [],
+            index: nil
         )
         return mapper.report(of: try export(root: realPath(package.root)), profiles: profiles()) { _ in [:] }
     }

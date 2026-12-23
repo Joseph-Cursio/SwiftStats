@@ -119,7 +119,8 @@ extension StoreRoundTripPBT {
                     testTargets: record.testTargets,
                     reason: record.reason,
                     link: record.link,
-                    linkedTests: record.linkedTests
+                    linkedTests: record.linkedTests,
+                    directTests: record.directTests
                 )
             },
             attachments: report.attachments,

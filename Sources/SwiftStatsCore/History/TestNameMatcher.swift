@@ -77,9 +77,15 @@ struct TestNameMatcher {
         if topical.isEmpty == false {
             return topical
         }
-        guard let typeName, typeName.isEmpty == false else {
+        return typeName.map(matches(type:)) ?? []
+    }
+
+    /// The test names matching the type `name`: its own, or its own and a
+    /// topic.
+    func matches(type name: String) -> Set<String> {
+        guard name.isEmpty == false else {
             return []
         }
-        return testNames.filter { $0 == typeName || Self.isTopic($0, of: typeName) }
+        return testNames.filter { $0 == name || Self.isTopic($0, of: name) }
     }
 }

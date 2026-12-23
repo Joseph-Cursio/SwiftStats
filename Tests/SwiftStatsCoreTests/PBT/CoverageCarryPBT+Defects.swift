@@ -126,7 +126,8 @@ extension CoverageCarryPBT {
                 testTargets: [],
                 reason: nil,
                 link: record.link,
-                linkedTests: record.linkedTests
+                linkedTests: record.linkedTests,
+                directTests: record.directTests
             ) : record
         }
         let planted = Carry(

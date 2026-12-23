@@ -4,7 +4,7 @@
 //
 //  One production function record's coverage (M5, PRD §7.8): its lines
 //  and regions, which test targets ran it, and for a public function the
-//  link rule and how many tests it links (a heuristic). Null, never 0, for
+//  link kind and how many tests are linked to it. Null, never 0, for
 //  what coverage can't say: a record no test bundle has code for carries a
 //  reason instead, and a subscript whose accessors carry the coverage has
 //  neither data nor a reason.
@@ -32,13 +32,19 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
     public let reason: String?
     /// For a public function (a production, non-generated `public` or
     /// `open` function, initialiser or accessor, or a subscript that is
-    /// no container), the rule its tests are counted by; nil for any
-    /// other record.
+    /// no container), what kind of function its tests are linked to, which
+    /// is the rule when they are linked by names; nil for any other record.
     public let link: CoverageLink?
     /// The tests linked to a public function: those whose target ran it
-    /// (`testTargets`) and that name it by its `link` rule; nil
-    /// without data, for a witness, and for any other record.
+    /// (`testTargets`) and that refer to it by the coverage build's index,
+    /// themselves or through helpers and fixtures, or name it by its `link`
+    /// rule when the index wasn't read or has no symbol for it; nil without
+    /// data, for a witness, and for any other record.
     public let linkedTests: Int?
+    /// Of those, the tests that refer to it themselves, not only through a
+    /// helper or a fixture; nil where `linkedTests` is, and where the tests
+    /// were linked by names.
+    public let directTests: Int?
 
     /// Creates a record's coverage. Fields are documented on their properties.
     public init(
@@ -48,7 +54,8 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
         testTargets: [String],
         reason: String?,
         link: CoverageLink?,
-        linkedTests: Int?
+        linkedTests: Int?,
+        directTests: Int? = nil
     ) {
         self.key = key
         self.lines = lines
@@ -57,5 +64,6 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
         self.reason = reason
         self.link = link
         self.linkedTests = linkedTests
+        self.directTests = directTests
     }
 }

@@ -184,7 +184,7 @@ struct SyntaxCouplingStoreTests {
         #expect(try made.query(Self.rowCounts(id: stored.id)) == "3|2|1|0|0|0\n")
     }
 
-    @Test("a v6 store migrates to v7: old rows read back with no coupling and no block, and new scans store theirs")
+    @Test("a v6 store migrates to v8: old rows read back with no coupling and no block, and new scans store theirs")
     func migration() throws {
         let made = try TemporaryStore("SyntaxCouplingStore")
         defer { made.remove() }
@@ -204,7 +204,7 @@ struct SyntaxCouplingStoreTests {
         let store = try SnapshotStore(at: made.url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try made.query("PRAGMA user_version") == "7\n")
+        #expect(try made.query("PRAGMA user_version") == "8\n")
         #expect(try made.query(count) == "6\n")
         let nulls = StoreDowngrade.couplingFunctionColumns.map { "\($0) IS NULL" }.joined(separator: " AND ")
         #expect(try made.query("SELECT count(*) = (SELECT count(*) FROM function) FROM function WHERE \(nulls)")

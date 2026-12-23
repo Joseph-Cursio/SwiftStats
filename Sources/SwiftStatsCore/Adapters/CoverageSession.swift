@@ -12,7 +12,8 @@
 //  `Package@swift-<version>.swift` or `#if compiler(…)` can add a test
 //  target), run them on that build, accepting every exit status, then
 //  merge each bundle's profiles, tie them to their bundle and export every
-//  bundle over all of them.
+//  bundle over all of them. Last it reads the index store the build wrote
+//  (`CoverageIndex`), which tells which function each test calls.
 //  Every SwiftPM command passes `--build-system swiftbuild`, so the layout
 //  is Swift Build's, one bundle per test target, whatever the toolchain's
 //  default (native up to Swift 6.3, which makes one merged bundle); a
@@ -48,6 +49,8 @@ struct CoverageSession {
     let arguments: [String]
     /// Runs the commands in the package root and words their failures.
     let command: CoverageCommand
+    /// Opens the index store the build writes.
+    let opening: CoverageIndex.Opening
 
     /// The flags every `swift` command of the run passes for its build.
     private var buildFlags: [String] {
@@ -116,7 +119,9 @@ struct CoverageSession {
         let build = ["build", "--build-tests"] + buildFlags
         _ = try command.run(toolchain.swift, build, display: command.display(toolchain.swift, build))
         let bundles = try Self.bundles(in: bin)
-        if let unknown = CoverageBundles.unknownBundles(bundles.map(\.name), testTargets: try testTargets()) {
+        let package = try describe()
+        let testTargets = package.targets.filter { $0.type == "test" }.map(\.name)
+        if let unknown = CoverageBundles.unknownBundles(bundles.map(\.name), testTargets: testTargets) {
             throw CoverageFailure(description: unknown)
         }
         let test = ["test", "--skip-build"] + buildFlags + arguments
@@ -147,7 +152,13 @@ struct CoverageSession {
             bundles: bundles.map(\.name),
             testStatus: tested.status,
             hasExtraProfiles: groups.contains(where: \.hasExtraProfiles),
-            counts: counts
+            counts: counts,
+            index: CoverageIndex.read(
+                command: command,
+                library: toolchain.base.libIndexStore,
+                package: package,
+                opening: opening
+            )
         )
     }
 
@@ -180,17 +191,14 @@ struct CoverageSession {
         return URL(fileURLWithPath: line)
     }
 
-    /// The package's test targets, by name, as the toolchain's own
-    /// `swift package describe` gives them, its caches in the build
-    /// directory.
-    private func testTargets() throws -> [String] {
+    /// The package as the toolchain's own `swift package describe` gives
+    /// it, its caches in the build directory.
+    private func describe() throws -> DescribedPackage {
         let invocation = ["package", "--scratch-path", command.build.path, "describe", "--type", "json"]
         let display = command.display(toolchain.swift, invocation)
         let output = try command.run(toolchain.swift, invocation, display: display)
         do {
-            return try JSONDecoder().decode(DescribedPackage.self, from: output.output).targets
-                .filter { $0.type == "test" }
-                .map(\.name)
+            return try JSONDecoder().decode(DescribedPackage.self, from: output.output)
         } catch {
             let reason = SwiftInferTargetRun.reason(for: error, replacing: command.replacements)
             throw CoverageFailure(

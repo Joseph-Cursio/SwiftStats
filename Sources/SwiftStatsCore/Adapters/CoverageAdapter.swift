@@ -57,12 +57,13 @@ enum CoverageAdapter {
     /// Runs the tests of the package at `root` with coverage, using the
     /// toolchain `swift` resolves to there, with `arguments` added to
     /// `swift test`; `locator` finds `xcrun` when the toolchain lacks the
-    /// LLVM tools.
+    /// LLVM tools, and `opening` opens the index store the build writes.
     static func run(
         swift: URL,
         root: URL,
         arguments: [String],
-        locator: ToolLocator
+        locator: ToolLocator,
+        opening: @escaping CoverageIndex.Opening
     ) -> CoverageRun {
         let initial = options(arguments: arguments, root: root)
         var toolchain: CoverageToolchain?
@@ -70,7 +71,13 @@ enum CoverageAdapter {
             Result {
                 let (found, command) = try discover(swift: swift, root: root, locator: locator)
                 toolchain = found
-                let profiles = try CoverageSession(toolchain: found, arguments: arguments, command: command).collect()
+                let session = CoverageSession(
+                    toolchain: found,
+                    arguments: arguments,
+                    command: command,
+                    opening: opening
+                )
+                let profiles = try session.collect()
                 return (profiles, try readExport(profiles.export, command: command))
             }
         }
@@ -85,9 +92,8 @@ enum CoverageAdapter {
                 reason: passed ? nil : failingReason(profiles),
                 options: known + [
                     "tests: " + (passed ? "passed" : "failing"),
-                    "map: " + CoverageMapper.rule,
-                    "links: " + CoverageTestLinks.rule
-                ]
+                    "map: " + CoverageMapper.rule
+                ] + profiles.index.options
             )
             return CoverageRun(
                 status: status,

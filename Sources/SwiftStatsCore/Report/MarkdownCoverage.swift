@@ -6,8 +6,8 @@
 //  whether the coverage was carried from an earlier scan, the test
 //  bundles, line and region coverage of the production part and each
 //  production module, the function records with no coverage data, the
-//  public functions by how their tests are linked (a heuristic), the
-//  saturated counts, the files left out by design, and the first unmapped
+//  public functions by how their tests are linked, headed by the rule that
+//  linked them, the saturated counts, the files left out by design, and the first unmapped
 //  entries (all are in the JSON). When the collector didn't run, the
 //  section says why. Modules are listed by name, in NFC by its bytes.
 //
@@ -32,10 +32,18 @@ enum MarkdownCoverage {
             + "above, which also count code outside functions."
         lines += ["", partial]
         lines += [""] + noData(coverage)
-        lines += ["", "Public functions (\(CoverageTestLinks.rule)):", ""] + publicFunctions(scan)
+        lines += ["", "Public functions (\(linkRule(status))):", ""] + publicFunctions(scan)
         lines += ["", saturated(coverage), "", dropped(coverage.dropped)]
         lines += [""] + unmapped(coverage.unmapped)
         return lines
+    }
+
+    /// The rule the coverage run of `status` linked tests by, from its
+    /// options.
+    private static func linkRule(_ status: CollectorStatus?) -> String {
+        let lead = CoverageTestLinks.optionLead
+        let option = status?.options.first { $0.hasPrefix(lead) }
+        return option.map { String($0.dropFirst(lead.count)) } ?? CoverageTestLinks.rule
     }
 
     /// How the tests ran, whether the coverage was carried, and the bundles.
@@ -93,18 +101,21 @@ enum MarkdownCoverage {
 
     /// The public functions by how their tests are linked, per scope.
     private static func publicFunctions(_ scan: ScanReport) -> [String] {
-        var table = MarkdownTable(header: [
-            "", "Public", "With coverage", "Linked", "Unlinked", "Reached generically", "Extension members",
-            "Linked tests (median / p90 / max)"
-        ])
         let project = scan.rollups.filter { $0.scope == .project && $0.coverage != nil }
         let modules = scan.rollups.filter { $0.scope == .module && $0.coverage != nil }
             .sorted { NFC.precedes($0.name, $1.name) }
+        let hasDirect = (project + modules).contains { $0.coverage?.publicFunctions.directTests != nil }
+        var table = MarkdownTable(header: [
+            "", "Public", "With coverage", "Linked", "Unlinked", "Reached generically", "Extension members",
+            "Linked tests (median / p90 / max)"
+        ] + (hasDirect ? ["Direct tests (median / p90 / max)"] : []))
         for rollup in project + modules {
             guard let functions = rollup.coverage?.publicFunctions else {
                 continue
             }
-            let tests = functions.linkedTests
+            let spread = { (tests: Distribution?) in
+                [tests?.median, tests?.p90, tests?.max].map(MarkdownNumber.optional).joined(separator: " / ")
+            }
             table.rows.append([
                 rollup.name,
                 String(functions.total),
@@ -113,8 +124,8 @@ enum MarkdownCoverage {
                 String(functions.unlinked),
                 String(functions.reachedGenerically),
                 String(functions.extensionMembers),
-                [tests.median, tests.p90, tests.max].map(MarkdownNumber.optional).joined(separator: " / ")
-            ])
+                spread(functions.linkedTests)
+            ] + (hasDirect ? [spread(functions.directTests)] : []))
         }
         return table.lines(empty: "No production code.")
     }

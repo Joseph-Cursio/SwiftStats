@@ -136,7 +136,7 @@ enum LawWitnesses {
     /// typed `coder` (`Decoder` or `Encoder`), bare, `any`, `some` or
     /// `Swift.`-qualified, so a conversion such as `init(from other: Model)`
     /// isn't one.
-    private static func isCoder(_ parameters: FunctionParameterListSyntax, named coder: String) -> Bool {
+    static func isCoder(_ parameters: FunctionParameterListSyntax, named coder: String) -> Bool {
         guard parameters.count == 1, let type = parameters.first?.type else {
             return false
         }
