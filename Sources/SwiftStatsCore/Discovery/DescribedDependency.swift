@@ -17,6 +17,9 @@ public struct DescribedDependency: Codable, Hashable, Sendable {
         case branch, exact, range, revision
     }
 
+    /// The type of a dependency given by a path.
+    static let localType = "fileSystem"
+
     /// SwiftPM's identity for the package.
     public let identity: String
     /// `sourceControl`, `fileSystem` or `registry`.

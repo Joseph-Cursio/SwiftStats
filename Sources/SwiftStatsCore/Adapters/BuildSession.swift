@@ -12,8 +12,9 @@
 //  toolchain's own `swift`, the scratch path before the subcommand (after
 //  it, `describe` writes nothing), keeping the description in the build
 //  directory and mapping each C99 module name to its target; remove the
-//  root package's intermediates and compiled plugins (`RootBuildProducts`),
-//  so the build prints every root file's timings and warnings again while
+//  root package's intermediates and compiled plugins, and those of the
+//  local packages in its folder (`RootBuildProducts`, `NestedPackages`),
+//  so the build prints every file's timings and warnings again while other
 //  dependencies stay warm (noting when a build directory holds no root
 //  intermediates); build (§1.4), standard output and standard error
 //  written to files, never pipes; put
@@ -267,8 +268,18 @@ struct BuildSession {
     private func describeAndBuild(ranBuild: (URL) -> Void) throws -> Built {
         let package = try describe()
         let modules = try Self.moduleMap(of: package)
-        let stale = RootBuildProducts(build: command.build, package: package, replacements: command.replacements)
-        let notes = try stale.remove()
+        let local = try? NestedPackages.listed(in: command.build)
+        let stale = RootBuildProducts(
+            build: command.build,
+            package: package,
+            nested: NestedPackages.names(
+                of: local ?? [],
+                root: SourcePaths.resolve(command.root.path),
+                build: command.build.path
+            ),
+            replacements: command.replacements
+        )
+        let notes = try stale.remove() + (local == nil ? unlistedNotes(for: package) : [])
         try build(ranBuild: ranBuild)
         return Built(package: package, modules: modules, notes: notes)
     }
@@ -296,6 +307,20 @@ struct BuildSession {
                 description: MarkdownCode.span(display) + " printed no package description SwiftStats reads: \(reason)"
             )
         }
+    }
+
+    /// What the run notes when `package` may have local packages in its
+    /// folder but the list of what the last build compiled can't be
+    /// read: a warning of theirs may then be missing.
+    private func unlistedNotes(for package: DescribedPackage) -> [String] {
+        let store = command.build.appendingPathComponent(Self.storeDirectory)
+        guard NestedPackages.arePossible(in: package), FileClone.exists(store) else {
+            return []
+        }
+        return [
+            "warnings of local packages may be missing: "
+                + "\(CoverageCommand.buildPlaceholder)/\(NestedPackages.projectsName) doesn't list them"
+        ]
     }
 
     /// Runs the build in the package root, its standard output and

@@ -19,6 +19,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given the build's standard error:` and a doc string | What `scan --index`'s build printed on its standard error, where the compiler's diagnostics are. | The `stderr` of `BuildOutputReader.read`. |
 | `Given the build's task log:` and a doc string | What it printed on its standard output. | The `log` of `BuildOutputReader.read`. |
 | `Given the package {word} with the targets:` and a `name`, `type` table | The package and its targets, as `swift package describe` gives them. | A `DescribedPackage`. |
+| `Given the local packages it depends on:` and a `name`, `folder` table | Other packages the package reaches by a path, each at that folder from the package's own, which is `/pkg`. | The packages `NestedPackages.listed` reads from the build directory's `manifest.pif`. |
 | `Given the last scan's build directory holds:` and a one-column `file` table | What an earlier `scan --index` left in the build directory, by path from it. | Empty files at those paths in a temporary folder, removed with the scenario. |
 
 ## When
@@ -29,7 +30,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats classifies the commits` | Each commit is judged under the scenario's configuration and `.git-blame-ignore-revs`. The report also leaves out commits outside `history.window`, and those that changed none of the package's Swift files; a scenario can't show either. A configuration that is refused fails the step. | `CommitClassifier.facts(of:)`. |
 | `When SwiftStats reads the configuration` | `.swiftstats.yml` is read or refused. | `SwiftStatsConfiguration.parse`; the refusal is the reason `ScanError.configurationInvalid` gives. |
 | `When SwiftStats reads the build's output` | The build's two outputs become diagnostics. | `BuildOutputReader.read(stderr:log:)`. |
-| `When SwiftStats clears the build directory for the next build` | What the last build compiled of the package itself is deleted, as before every index build. | `RootBuildProducts.remove()`. |
+| `When SwiftStats clears the build directory for the next build` | What the last build compiled of the package itself, and of the local packages in its folder, is deleted, as before every index build. | `RootBuildProducts.remove()`, with the packages `NestedPackages.names` finds. |
 | `When SwiftStats counts as Sitrep does` | The files' counts for the report's `sitrep` block. | `SitrepFileVisitor.facts` for each file, in path order as a scan takes them, then `SitrepCounter.report`. |
 
 ## Then

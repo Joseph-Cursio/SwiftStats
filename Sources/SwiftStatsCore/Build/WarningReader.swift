@@ -76,7 +76,8 @@ struct WarningReader {
     /// the findings.
     static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group, continuation lines joined, "
         + "deduplicated by place, ID and message, macro expansions at their origin note unless the code the macro was "
-        + "given has the warning too; dependencies and the build directory dropped; plugin targets counted apart"
+        + "given has the warning too; places outside the package's folder and in the build directory dropped; "
+        + "plugin targets counted apart"
     /// The findings' tool.
     static let tool = "swiftc"
     /// The rule of a warning printed without an ID.

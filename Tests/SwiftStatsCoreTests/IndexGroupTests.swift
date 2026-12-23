@@ -21,7 +21,7 @@ struct IndexGroupTests {
             + "-Xswiftc -Xfrontend -Xswiftc -debug-time-function-bodies "
             + "-Xswiftc -Xfrontend -Xswiftc -debug-time-expression-type-checking "
             + "-Xswiftc -Xfrontend -Xswiftc -debug-diagnostic-names",
-        "rebuild: root package intermediates and plugins",
+        "rebuild: intermediates and plugins of the package and of local packages in its folder",
         ".swift-version: absent",
         "toolchain: Apple Swift version 9.9 (fake)",
         "map: " + TimingMapper.rule,

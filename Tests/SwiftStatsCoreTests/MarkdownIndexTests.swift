@@ -23,8 +23,8 @@ struct MarkdownIndexTests {
     /// The fixture's section from its status up to its USR tables.
     private static let head = [
         "Status: build ran; index ran.",
-        "Build options: toolchain: Apple Swift version 9.9 (fake); .swift-version: absent; rebuild: root package "
-            + "intermediates and plugins.",
+        "Build options: toolchain: Apple Swift version 9.9 (fake); .swift-version: absent; rebuild: "
+            + "intermediates and plugins of the package and of local packages in its folder.",
         "",
         "Index store units: 22 kept, 0 variants, 0 duplicates; 0 stale and 0 other-module units (0 moved out of "
             + "the store); 0 system and 4 other-package units not read. Index records read: 22, with 1166 "

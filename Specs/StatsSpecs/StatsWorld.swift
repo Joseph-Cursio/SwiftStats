@@ -65,6 +65,8 @@ final class StatsWorld {
     var taskLog: String?
     /// The package `Given the package … with the targets:` described.
     var package: DescribedPackage?
+    /// The packages `Given the local packages it depends on:` listed.
+    var localPackages: [NestedPackages.Package] = []
     /// The build directory `Given the last scan's build directory holds:`
     /// made, removed with the scenario.
     var buildDirectory: URL?
