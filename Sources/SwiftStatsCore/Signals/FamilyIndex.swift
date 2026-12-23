@@ -45,7 +45,8 @@ struct FamilyIndex {
                         lines: root.strippedLines,
                         start: root.startLine,
                         end: root.endLine,
-                        whole: true
+                        whole: true,
+                        fragment: nil
                     ))
                 }
             } else if family.accessors.allSatisfy({ covered.contains($0.key) }) {
@@ -54,7 +55,8 @@ struct FamilyIndex {
                     lines: family.strippedLines,
                     start: family.accessors.map(\.startLine).min() ?? family.startLine,
                     end: family.accessors.map(\.endLine).max() ?? family.startLine,
-                    whole: true
+                    whole: true,
+                    fragment: nil
                 ))
             }
         }
@@ -67,7 +69,8 @@ struct FamilyIndex {
                 lines: instance.strippedLines,
                 start: instance.range.start.line,
                 end: instance.range.end.line,
-                whole: false
+                whole: false,
+                fragment: instance.range
             )
         ]
     }

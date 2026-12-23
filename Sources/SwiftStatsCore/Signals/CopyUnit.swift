@@ -4,20 +4,24 @@
 //
 //  One unit of a clone copy in an earlier snapshot, matched to the family
 //  now holding it, and whether it changed since (PRD §8, divergent
-//  clones): a non-sweep commit since then changed the family, and a hunk
-//  of the diff since then lies in the unit's lines.
+//  clones): a non-sweep commit since then changed the family, a hunk of
+//  the diff since then lies in the unit's lines, and the code shows that
+//  the commit edited the unit (`CopyCode`).
 //
 
 /// A unit of an earlier copy, with its family now.
-struct CopyUnit {
+struct CopyUnit: Hashable, Sendable {
     /// The unit in the earlier snapshot.
     let unit: CloneUnit
     /// The family now holding it.
     let family: FunctionFamily
     /// The non-sweep commits since the earlier snapshot that changed that family.
     let commits: [HistoryLogEntry]
-    /// Whether it changed since the earlier snapshot.
-    let changed: Bool
+    /// Whether a sweep since the earlier snapshot changed that family too.
+    let swept: Bool
+    /// Whether it changed since the earlier snapshot; by history and the
+    /// diff alone until `judged(by:)`.
+    private(set) var changed: Bool
 
     /// The family now, as history names it.
     var ref: FamilyRef {
@@ -34,5 +38,15 @@ struct CopyUnit {
             changes: commits.count,
             lastChange: commits.map(\.date).max()
         )
+    }
+
+    /// The unit, changed only when `code` shows that a commit edited it too.
+    func judged(by code: CopyCode) -> Self {
+        guard changed else {
+            return self
+        }
+        var judged = self
+        judged.changed = code.isEdited(unit, now: family, by: commits, swept: swept)
+        return judged
     }
 }

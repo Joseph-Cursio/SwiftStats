@@ -58,7 +58,7 @@ enum CanonicalText {
 
     /// The present tokens, without trailing commas: since SE-0439 a comma
     /// before `)`, `>` or `]` is a formatting choice, not code.
-    private static func significant(_ tokens: some Sequence<TokenSyntax>) -> [TokenSyntax] {
+    static func significant(_ tokens: some Sequence<TokenSyntax>) -> [TokenSyntax] {
         let present = tokens.filter { $0.presence == .present }
         return present.indices.compactMap { index in
             let token = present[index]

@@ -11,18 +11,26 @@
 struct DivergentMember {
     /// The class, in the earlier snapshot.
     let cloneClass: CloneClass
-    /// Its copies with a production, non-generated family now.
+    /// Its copies with a unit in a diverging slot.
     let copies: Int
-    /// The stripped lines of the units in its diverging slots.
-    let lines: Int
+    /// The stripped lines of the units in its diverging slots, by how many
+    /// units their slot holds.
+    let linesBySlotSize: [Int: Int]
     /// The units in diverging slots that changed, one per family, in copy order.
     let changed: [CopyUnit]
     /// The units in diverging slots that didn't, one per family, in copy order.
     let unchanged: [CopyUnit]
 
-    /// The diverging lines per copy beyond the first.
+    /// The stripped lines of the units in its diverging slots.
+    var lines: Int {
+        linesBySlotSize.values.reduce(0, +)
+    }
+
+    /// The diverging lines per copy beyond the first, each slot's over its
+    /// own copies: a slot of alike functions can hold fewer than the class.
     var score: Double {
-        Double(lines) / Double(max(copies - 1, 1))
+        linesBySlotSize.sorted { $0.key < $1.key }
+            .reduce(0) { $0 + Double($1.value) / Double(max($1.key - 1, 1)) }
     }
 
     /// Where the class sorts among the strongest claims.

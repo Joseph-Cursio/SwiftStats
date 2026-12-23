@@ -71,6 +71,11 @@ final class StatsWorld {
     /// made, removed with the scenario.
     var buildDirectory: URL?
 
+    /// The clone `Given SwiftCloneDetector finds a … clone at:` gave.
+    var clone: FoundClone?
+    /// The commits after the first, oldest first, each with every file.
+    var laterCommits: [CloneStory.Version] = []
+
     /// The functions `When SwiftStats collects the functions` found.
     var functions: Functions?
     /// What each commit was judged to be, in the order written.
@@ -87,6 +92,8 @@ final class StatsWorld {
     /// The functions and the property tests that check them, by key; empty
     /// until they are looked for.
     var propertyTests: [PropertyCheckedFunction] = []
+    /// The clones whose copies diverged since the first commit.
+    var divergentClones: DivergentCopies?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

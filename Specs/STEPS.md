@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (code, commits, a configuration file, a report's values), never how SwiftStats is built. What a scan leaves in the package's `.swiftstats` folder counts as something a user sees.
 
-The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel. None runs git or a package build. Three steps write to the disk, each in a temporary folder removed with the scenario: `Given the last scan's build directory holds:` and the two that link tests to functions. `When SwiftStats links the tests to the functions` also runs the Swift compiler, since only the compiler knows which function a call means.
+The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel. None runs a package build. Four steps write to the disk, each in a temporary folder removed with the scenario: `Given the last scan's build directory holds:`, the two that link tests to functions, and `When SwiftStats compares the clones with the first commit's`, the only one that runs git. `When SwiftStats links the tests to the functions` also runs the Swift compiler, since only the compiler knows which function a call means.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is SwiftGherkin's subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous. In a table, `\n` is a line break and `\|` a bar.
 
@@ -21,6 +21,9 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given the package {word} with the targets:` and a `name`, `type` table | The package and its targets, as `swift package describe` gives them. | A `DescribedPackage`. |
 | `Given the local packages it depends on:` and a `name`, `folder` table | Other packages the package reaches by a path, each at that folder from the package's own, which is `/pkg`. | The packages `NestedPackages.listed` reads from the build directory's `manifest.pif`. |
 | `Given the last scan's build directory holds:` and a one-column `file` table | What an earlier `scan --index` left in the build directory, by path from it. | Empty files at those paths in a temporary folder, removed with the scenario. |
+| `Given SwiftCloneDetector finds a {word} clone at:` and a `file`, `lines` table | The copies of one clone that SwiftCloneDetector finds in the first commit, each by its file and its first and last lines, such as `3-5`. The kind is `near-miss`, `renamed` or `sequence`. | What a stand-in for the tool prints, on the pass for that kind. |
+| `Given the later commit {string} writes the file {word}:` and a `"""swift` doc string | A commit after those before it, by its subject, that makes the file hold this. Steps in a row with one subject are one commit. The scenario's files are the first commit. | Kept for the When step. |
+| `Given the later commit {string} replaces {string} with {string} in the file {word}` | The same, by the one text that changes, which the file must hold once. | Kept for the When step. |
 
 ## When
 
@@ -35,6 +38,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats links the tests to the functions` | The files are compiled, those under `Tests/` last, and each test is linked to the public functions it refers to, as a `scan --coverage` does whose test targets ran every function. | `xcrun swiftc` with an index store, read by `IndexWalk`, then `CoverageIndexLinks`. Needs Xcode. |
 | `When SwiftStats links the tests to the functions without an index` | The same, when the coverage build's index can't be read: by the names the tests write. Nothing is compiled. | `CoverageTestLinks`. |
 | `When SwiftStats looks for the property tests of the functions` | Each function outside `Tests/` gets the property tests that check it, as a function swift-infer has a suggestion for does in a scan. Every test target depends on every library. Nothing is compiled. | `PropertyTestLinks.handwrittenTests`. |
+| `When SwiftStats compares the clones with the first commit's` | The first and the last commit are scanned, and the last one's report compares the two. There must be a clone with two copies in functions both commits have. | `SnapshotWorkspace.signals(id:)` on a git repository made of the commits, a day apart. |
 
 ## Then
 
@@ -59,6 +63,8 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the imports are:` and a `module`, `count` table | Every import, by the text after `import`, a comment on its line included, the most imported first, then by name. | `SitrepReport.imports`. |
 | `Then the tests of the public functions are:` and a table whose first column is `function`, then any of `tests` and `direct` | Every public function, by key. `tests` is how many tests are linked to it, or `reached generically`. `direct` is how many of them refer to it themselves, or `not counted`. | `CoverageTestCount`; `reached generically` is `CoverageLink.witness`. |
 | `Then the property tests are:` and a `function`, `property tests` table | Every function outside `Tests/`, by key. `property tests` is the names of the tests that check it, sorted, with `, ` between them, or `none`. | `PropertyTestLinks.handwrittenTests`. |
+| `Then the divergent clones are:` and a table whose first column is `changed`, then `unchanged` | Every clone of which one copy was edited since the first commit and another wasn't, by the functions that hold them, their keys without the module, joined by `, `. | `SignalItem.Divergence`. |
+| `Then there are no divergent clones` | No clone is like that. | The same, empty. |
 
 ## Tags
 
