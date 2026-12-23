@@ -24,7 +24,7 @@ struct MarkdownIndexTests {
     private static let head = [
         "Status: build ran; index ran.",
         "Build options: toolchain: Apple Swift version 9.9 (fake); .swift-version: absent; rebuild: root package "
-            + "intermediates.",
+            + "intermediates and plugins.",
         "",
         "Index store units: 22 kept, 0 variants, 0 duplicates; 0 stale and 0 other-module units (0 moved out of "
             + "the store); 0 system and 4 other-package units not read. Index records read: 22, with 1166 "

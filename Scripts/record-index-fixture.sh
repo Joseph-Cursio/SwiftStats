@@ -191,7 +191,7 @@ t1_build() {
     t1_errors="$2"
     shift 2
     code=0
-    "$swift" build --build-tests --build-system swiftbuild -c debug -v --no-color-diagnostics \
+    "$swift" build --build-tests --build-system swiftbuild -c debug -v --no-color-diagnostics --manifest-cache none \
         --scratch-path "$build" \
         -Xswiftc -index-include-locals \
         -Xswiftc -Xfrontend -Xswiftc -debug-time-function-bodies \

@@ -14,7 +14,7 @@ struct BuildSessionTests {
     /// changed flag shows here.
     private static let buildCall = [
         "build", "--build-tests", "--build-system", "swiftbuild", "-c", "debug", "-v", "--no-color-diagnostics",
-        "--scratch-path", "<build>", "-Xswiftc", "-index-include-locals",
+        "--manifest-cache", "none", "--scratch-path", "<build>", "-Xswiftc", "-index-include-locals",
         "-Xswiftc", "-Xfrontend", "-Xswiftc", "-debug-time-function-bodies",
         "-Xswiftc", "-Xfrontend", "-Xswiftc", "-debug-time-expression-type-checking",
         "-Xswiftc", "-Xfrontend", "-Xswiftc", "-debug-diagnostic-names"
@@ -22,7 +22,8 @@ struct BuildSessionTests {
 
     /// The first option.
     private static let invocation = "swift build --build-tests --build-system swiftbuild -c debug -v "
-        + "--no-color-diagnostics --scratch-path .swiftstats/index-build -Xswiftc -index-include-locals "
+        + "--no-color-diagnostics --manifest-cache none --scratch-path .swiftstats/index-build "
+        + "-Xswiftc -index-include-locals "
         + "-Xswiftc -Xfrontend -Xswiftc -debug-time-function-bodies "
         + "-Xswiftc -Xfrontend -Xswiftc -debug-time-expression-type-checking "
         + "-Xswiftc -Xfrontend -Xswiftc -debug-diagnostic-names"
@@ -44,7 +45,7 @@ struct BuildSessionTests {
             #expect(status.reason == nil)
             #expect(status.version == "Apple Swift version 9.9 (fake)")
             #expect(status.options == [
-                Self.invocation, "rebuild: root package intermediates", ".swift-version: absent",
+                Self.invocation, "rebuild: root package intermediates and plugins", ".swift-version: absent",
                 "toolchain: Apple Swift version 9.9 (fake)", "map: " + TimingMapper.rule,
                 "warnings: " + WarningReader.rule
             ])

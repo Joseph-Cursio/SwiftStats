@@ -11,6 +11,7 @@ enum StatsSteps {
         try defineCommitSteps(in: &registry)
         try defineConfigurationSteps(in: &registry)
         try defineDiagnosticSteps(in: &registry)
+        try defineBuildDirectorySteps(in: &registry)
         try defineCountSteps(in: &registry)
         return registry
     }

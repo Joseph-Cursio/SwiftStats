@@ -40,6 +40,12 @@ final class StatsWorld {
         let facts: [CommitFacts]
     }
 
+    /// What a When step left in the build directory.
+    struct ClearedBuild {
+        /// Every file's path from it, sorted.
+        let files: [String]
+    }
+
     /// The name errors give the scenario's configuration.
     private static let configurationPath = SwiftStatsConfiguration.fileName
 
@@ -57,6 +63,11 @@ final class StatsWorld {
     var standardError: String?
     /// The build's standard output, its task log.
     var taskLog: String?
+    /// The package `Given the package … with the targets:` described.
+    var package: DescribedPackage?
+    /// The build directory `Given the last scan's build directory holds:`
+    /// made, removed with the scenario.
+    var buildDirectory: URL?
 
     /// The functions `When SwiftStats collects the functions` found.
     var functions: Functions?
@@ -64,6 +75,8 @@ final class StatsWorld {
     var judgements: Judgements?
     /// What the build's output held.
     var buildOutput: BuildOutput?
+    /// The build directory once it was cleared.
+    var clearedBuild: ClearedBuild?
     /// The Sitrep-compatible counts.
     var counts: SitrepReport?
 
@@ -101,6 +114,8 @@ final class StatsWorld {
     }
 
     deinit {
-        // Nothing to release beyond stored properties.
+        if let buildDirectory {
+            try? FileManager.default.removeItem(at: buildDirectory)
+        }
     }
 }
