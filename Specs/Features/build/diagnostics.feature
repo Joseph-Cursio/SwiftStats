@@ -348,12 +348,9 @@ Feature: Compiler warnings, read from a build's output
         | Sources/Shop/Till.swift:2:17 | availability_deprecated | 'guess()' is deprecated: count the coins |
         | Sources/Shop/Till.swift:3:27 | availability_deprecated | 'guess()' is deprecated: count the coins |
 
-  Rule: Warnings with one place and one ID are reported as one
+  Rule: Warnings with one place, one ID and one message are reported as one
 
-    # The rule is there for a warning that several jobs print. It also joins warnings that say different things, and
-    # the question is whether the message should count too: https://github.com/Joseph-Cursio/SwiftStats/issues/124
-    @undecided
-    Scenario: A type and its initialiser, both deprecated, used at one place
+    Scenario: A type and its initialiser, both deprecated, used at one place are two warnings
       Given the build's standard error:
         """
         /pkg/Sources/Shop/Till.swift:6:26: warning: 'OldTill' is deprecated: use Till [availability_deprecated] [#DeprecatedDeclaration]
@@ -361,6 +358,27 @@ Feature: Compiler warnings, read from a build's output
         """
       When SwiftStats reads the build's output
       Then the compiler warnings are:
-        | place                        | rule                    | message                           |
-        | Sources/Shop/Till.swift:6:26 | availability_deprecated | 'OldTill' is deprecated: use Till |
+        | place                        | rule                    | message                            |
+        | Sources/Shop/Till.swift:6:26 | availability_deprecated | 'OldTill' is deprecated: use Till  |
+        | Sources/Shop/Till.swift:6:26 | availability_deprecated | 'init()' is deprecated: use Till() |
       And 0 warnings are dropped and 0 are unmapped
+
+    Scenario: A macro's expansion has one warning twice, and another once
+      The warnings in the expansion of a #macro call are placed at the end of the call, whatever their places in it.
+
+      Given the build's standard error:
+        """
+        macro expansion #receipt:2:9: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Sources/Shop/Till.swift:4:21: note: expanded code originates here
+
+        macro expansion #receipt:3:9: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Sources/Shop/Till.swift:4:21: note: expanded code originates here
+
+        macro expansion #receipt:4:9: warning: 'peek()' is deprecated: open the till [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Sources/Shop/Till.swift:4:21: note: expanded code originates here
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                    | message                                  |
+        | Sources/Shop/Till.swift:4:21 | availability_deprecated | 'guess()' is deprecated: count the coins |
+        | Sources/Shop/Till.swift:4:21 | availability_deprecated | 'peek()' is deprecated: open the till    |
