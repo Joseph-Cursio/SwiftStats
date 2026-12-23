@@ -51,7 +51,24 @@ extension MacroWarningTests {
             "@Member struct S { var a = #same(‹guess()); var b = #same(3)›}"
         ),
         Use("a macro that adds an extension", "@Ext", "@Ext struct S {\n    var c = ‹guess()\n}›"),
+        Use(
+            "a macro that adds an extension, on a type in another",
+            "@Ext",
+            "enum Space {\n    @Ext struct S { var c = ‹guess() }\n\n    static let other = 1\n}›"
+        ),
+        Use("a macro two types' macros put on a member", "@Peer", "@Out struct S { struct In { var a = ‹guess()› } }"),
         Use("a call in what a member macro adds", "#same", "@Member struct S {\n    var b = ‹guess()\n›}"),
-        Use("a type's macro in what a call makes", "@Peer", "func f() { #make(‹guess())› }")
+        Use("a macro that adds an accessor", "@Acc", "struct S { @Acc var a: Int = ‹guess()› }"),
+        Use("an accessor beside another", "@Acc", "struct S { @Acc var a: Int {› get { ‹guess() } } }"),
+        Use(
+            "an accessor beside another, over lines",
+            "@Acc",
+            "struct S {\n    @Acc static var a: Int\n    {› // Read only.\n        get { ‹guess() }\n    }\n}"
+        ),
+        Use("an accessor of a subscript", "@Acc", "struct S { @Acc subscript(i: Int) -> Int {› get { ‹guess() } } }"),
+        Use("an accessor beside an observer", "@Acc", "@Acc var a: Int = ‹guess() {› didSet { } }"),
+        Use("an accessor a type's macro adds", "@Acc", "@Tracking struct S { var a: Int {›get{‹guess()}}}"),
+        Use("a type's macro in what a call makes", "@Peer", "func f() { #make(‹guess())› }"),
+        Use("a type's macro in what a call ending a variable makes", "@Peer", "struct S { var a = #make(‹guess())› }")
     ]
 }

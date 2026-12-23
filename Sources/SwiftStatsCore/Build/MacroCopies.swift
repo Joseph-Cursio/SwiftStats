@@ -12,14 +12,19 @@
 //
 //  The note's place says which code that is (Swift 6.4.4): just past a
 //  `#macro(…)` call, the outermost for nested ones, or the declaration the
-//  macro is attached to; or, for a macro that adds members, the closing
-//  brace of the type. Where no such code ends, nothing is a copy.
+//  macro is attached to; for a macro that adds an extension, past the
+//  outermost type around that; for one that adds members, the closing brace
+//  of the type; or, for one that adds an accessor to a property with
+//  braces, just past the opening one. At any other place nothing is a copy.
 //
-//  Two limits. A warning of code the macro itself wrote is taken for a
-//  copy when the code it was given has one with the same ID and message.
-//  And the argument of a macro that puts attributes on a type's members,
-//  repeated in those attributes, isn't in the code found, a member, so its
-//  copies stay.
+//  Two limits. A warning of code the macro itself wrote is taken for a copy
+//  when the code found has one with the same ID and message. That code can
+//  be more than the macro was given: the outermost type; the declaration a
+//  `#macro(…)` call ends, when it may have a macro too; or the type, when
+//  it may, whose closing brace is right after the member the macro is
+//  attached to. And the argument of a macro that puts attributes on a
+//  type's members, repeated in those attributes, isn't in the code found, a
+//  member, so its copies stay.
 //
 
 import SwiftSyntax
@@ -72,11 +77,10 @@ struct MacroCopies {
     /// Whether `warning`, in a macro expansion originating in `file`, is
     /// also placed in the code the macro was given.
     func contains(_ warning: BuildDiagnostic, in file: NFCPath) -> Bool {
-        guard case .macro(let name, _, _) = warning.location, let origin = warning.origin,
+        guard case .macro = warning.location, let origin = warning.origin,
               let written = places[Wording(file: file, identifier: warning.identifier, message: warning.message)],
               let given = sources[file]?.code(
-                  givenTo: name,
-                  originatingAt: SourcePosition(line: origin.line, column: origin.column)
+                  givenToMacroAt: SourcePosition(line: origin.line, column: origin.column)
               )
         else {
             return false

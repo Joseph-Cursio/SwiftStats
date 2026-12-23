@@ -306,6 +306,48 @@ Feature: Compiler warnings, read from a build's output
         | place                                | rule            | message                                                      |
         | Tests/ShopTests/TillTests.swift:4:30 | no_throw_in_try | no calls to throwing functions occur within 'try' expression |
 
+    Scenario: A warning a macro repeats in an accessor it adds is reported once, where it was written
+      The expansion's note names the place just after the property's opening brace, before the code it repeats.
+
+      Given the file Sources/Shop/Till.swift of module Shop:
+        """swift
+        struct Till {
+            @Logged var coins: Int {
+                get { guess() }
+            }
+        }
+        """
+      And the build's standard error:
+        """
+        macro expansion @Logged:2:9: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Sources/Shop/Till.swift:2:29: note: expanded code originates here
+
+        /pkg/Sources/Shop/Till.swift:3:15: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                    | message                                  |
+        | Sources/Shop/Till.swift:3:15 | availability_deprecated | 'guess()' is deprecated: count the coins |
+
+    Scenario: A warning a macro's own code has is reported beside the same one in another member
+      Given the file Sources/Shop/Till.swift of module Shop:
+        """swift
+        struct Till {
+            var coins = guess()
+            @Counted var notes = 1}
+        """
+      And the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:2:17: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        macro expansion @Counted:2:9: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+        `- /pkg/Sources/Shop/Till.swift:3:27: note: expanded code originates here
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                    | message                                  |
+        | Sources/Shop/Till.swift:2:17 | availability_deprecated | 'guess()' is deprecated: count the coins |
+        | Sources/Shop/Till.swift:3:27 | availability_deprecated | 'guess()' is deprecated: count the coins |
+
   Rule: Warnings with one place and one ID are reported as one
 
     # The rule is there for a warning that several jobs print. It also joins warnings that say different things, and

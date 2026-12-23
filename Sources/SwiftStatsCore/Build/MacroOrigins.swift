@@ -37,26 +37,40 @@ struct MacroOrigins {
         }
     }
 
-    /// The range of the code given to the macro printed as `name`, whose
-    /// expansion originates at `origin`; nil when no code fits. Up to three
-    /// pieces of code can, each in the next: the call that ends there, the
-    /// declaration that ends there, and the type whose closing brace is
-    /// there. The name doesn't tell which, since an expansion can hold
-    /// further uses of macros, printed with its own origin: the copy a peer
-    /// macro makes of `var a = #first(b) + #second(c)` holds a `#first`
-    /// that originates where `#second(c)` ends. So it is the widest of them,
-    /// but for a `#name` only the call when no macro can be attached to the
-    /// others.
-    func code(givenTo name: String, originatingAt origin: SourcePosition) -> Range<SourcePosition>? {
+    /// The property whose accessors `brace` opens; nil for any other token.
+    private static func property(openedBy brace: Syntax?) -> Syntax? {
+        guard let brace, brace.as(TokenSyntax.self)?.tokenKind == .leftBrace,
+              brace.parent?.is(AccessorBlockSyntax.self) == true else {
+            return nil
+        }
+        return sequence(first: brace, next: \.parent).first { $0.is(DeclSyntax.self) }
+    }
+
+    /// The range of the code given to the macro whose expansion originates
+    /// at `origin`; nil when no code fits. Just past the brace that opens a
+    /// property's accessors it is the property, whose accessors follow.
+    /// Elsewhere up to three pieces of code can fit, each in the next: the
+    /// call that ends there, the declaration that ends there, and the type
+    /// whose closing brace is there. The macro's name doesn't tell which,
+    /// since an expansion can hold further uses of macros, printed with its
+    /// own origin: the copy a peer macro makes of
+    /// `var a = #first(b) + #second(c)` holds a `#first` that originates
+    /// where `#second(c)` ends. So it is the widest of them a macro may be
+    /// attached to, else the call, else the widest: a macro that adds an
+    /// extension to a type in others originates where the outermost ends.
+    func code(givenToMacroAt origin: SourcePosition) -> Range<SourcePosition>? {
         guard let point = position(of: origin) else {
             return nil
         }
         let ending = nodes(endingAt: point)
-        let call = ending.first { $0.asProtocol((any FreestandingMacroExpansionSyntax).self) != nil }
         let declared = [type(closingAt: point), ending.first { $0.is(DeclSyntax.self) }].compactMap(\.self)
-        let isCall = name.hasPrefix("#") && call != nil
-        let given = declared.first { isCall == false || Self.mayHaveMacro($0) } ?? call
-        return given.map { place(of: $0.positionAfterSkippingLeadingTrivia)..<place(of: point) }
+        let given = Self.property(openedBy: ending.first)
+            ?? declared.first(where: Self.mayHaveMacro)
+            ?? ending.first { $0.asProtocol((any FreestandingMacroExpansionSyntax).self) != nil }
+            ?? declared.first
+        return given.map { code in
+            place(of: code.positionAfterSkippingLeadingTrivia)..<place(of: code.endPositionBeforeTrailingTrivia)
+        }
     }
 
     /// The nodes whose text ends at `point`, innermost first.

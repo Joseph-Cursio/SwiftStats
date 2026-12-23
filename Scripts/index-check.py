@@ -3525,13 +3525,14 @@ class Timings:
         return (max(timed) if timed else None, max(slowest) if slowest else None)
 
 
-def code_given(text, name, origin):
-    """The (start, end) in `text` of the code given to the macro `name`
-    whose expansion the compiler says originates at the index `origin`, or
-    None: the widest of the type whose closing brace is there, the
-    declaration that ends there and the `#name(...)` call that does; for a
-    `#name` whose call does, only that call unless a macro can be attached
-    to the others (it, or the type it is a member of, has an attribute).
+def code_given(text, origin):
+    """The (start, end) in `text` of the code given to the macro whose
+    expansion the compiler says originates at the index `origin`, or None:
+    the property whose accessors' opening brace ends there; else the widest
+    of the type whose closing brace is there and the declaration that ends
+    there that a macro can be attached to (it, or the type it is a member
+    of, has an attribute); else the `#name(...)` call that ends there; else
+    the widest of the two.
     Read from the brackets and the lines of the file, not from a syntax
     tree."""
     toks = source_tokens(text)
@@ -3542,7 +3543,7 @@ def code_given(text, name, origin):
                 held = source_tokens(text[inner - 1:stop])
                 close = inner - 1 + held[past_brackets(held, 0) - 1][2]
                 if origin <= close:
-                    given = code_given(text[inner:close], name, origin - inner)
+                    given = code_given(text[inner:close], origin - inner)
                     return given and (inner + given[0], inner + given[1])
             return None
     calls = []
@@ -3578,6 +3579,10 @@ def code_given(text, name, origin):
         if not items or block + items[-1][-1][3] != end:
             return None, None
         item = items[-1][past_label(items[-1]):]
+        # Its attributes in an `#if`, which `top_level_items` ends an item at.
+        while items[1:] and (items[-2][0][1] in DIRECTIVES or introducer(items[-2], 0)[0] == len(items[-2])):
+            items.pop()
+            item = [t for t in items[-1] if items[-1][0][1] not in DIRECTIVES] + item
         return [(line, token, block + start, block + stop) for line, token, start, stop in item], block
 
     def past_label(item):
@@ -3609,6 +3614,14 @@ def code_given(text, name, origin):
         return bool(outer and is_type(outer)
                     and any(token[0] == "@" for _, token, _, _ in outer[:introducer(outer, 0)[0]]))
 
+    for position, (_, token, _, stop) in enumerate(toks):
+        if token == "{" and stop == origin:
+            end = toks[past_brackets(toks, position) - 1][3]
+            item, _ = item_ending(end)
+            words = [t[1] for t in item[introducer(item, 0)[0]:][:2]] if item else []
+            if {"var", "subscript"} & set(words[:2 if words[0] == "class" else 1] if words else []):
+                return item[0][2], end
+
     declared = []
     if text[origin:origin + 1] == "}":
         item, block = item_ending(origin + 1)
@@ -3618,9 +3631,11 @@ def code_given(text, name, origin):
     if item:
         declared.append((item, block))
     for item, block in declared:
-        if not (name.startswith("#") and call) or may_have_macro(item, block):
+        if may_have_macro(item, block):
             return item[0][2], origin
-    return call
+    if call or not declared:
+        return call
+    return declared[0][0][0][2], origin
 
 
 def index_of(text, line, column):
@@ -3703,7 +3718,7 @@ class Warnings:
         end = index_of(text, origin["line"], origin["column"])
         if not places or end is None:
             return False
-        given = code_given(text, diagnostic["macro"], end)
+        given = code_given(text, end)
         if given is None:
             return False
         indexes = [index_of(text, *place) for place in places]

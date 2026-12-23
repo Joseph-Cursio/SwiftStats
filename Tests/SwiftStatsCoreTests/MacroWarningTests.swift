@@ -5,8 +5,9 @@
 //  Warnings the compiler prints twice, in the code a macro was given and
 //  again in the macro's expansion (issue 125). The places are those Swift
 //  6.4.4 prints for each kind of macro: just after a `#macro(…)` call or
-//  the declaration a macro is attached to, or at the closing brace of a
-//  type a member macro is attached to.
+//  the declaration a macro is attached to; at the closing brace of a type a
+//  member macro is attached to; or just after the opening brace of a
+//  property an accessor macro is attached to.
 //
 
 import Foundation
@@ -208,6 +209,31 @@ struct MacroWarningTests {
             [Self.warning(path, at: marked.warned[0]), Self.expanded(path, macro, from: origin)]
         }
         #expect(Self.places(read) == (isCopy ? marked.warned : marked.warned + [origin]))
+    }
+
+    @Test("a macro on a type's last member was given that member, unless the type may have one too", arguments: [
+        ("struct S { var a = ‹guess(); @Own var b = 1›}", false),
+        ("struct S {\n    var a = ‹guess()\n    @Own var b = 1›}", false),
+        ("struct S { var a = ‹guess(); struct In { @Own var b = 1›}}", false),
+        ("struct S { @Own var b = ‹guess()›}", true),
+        ("@Member struct S { var a = ‹guess(); @Own var b = 1›}", true)
+    ])
+    func lastMember(source: String, isCopy: Bool) throws {
+        let marked = Marked(source)
+        let origin = marked.origins[0]
+        let read = try Self.read(marked.source) { path in
+            [Self.warning(path, at: marked.warned[0]), Self.expanded(path, "@Own", from: origin)]
+        }
+        #expect(Self.places(read) == (isCopy ? marked.warned : marked.warned + [origin]))
+    }
+
+    @Test("a macro that adds an accessor was given only its property")
+    func accessorOfOneProperty() throws {
+        let marked = Marked("struct S { var a = ‹guess(); @Acc var b: Int {› get { 1 } }; var c = ‹guess() }")
+        let read = try Self.read(marked.source) { path in
+            marked.warned.map { Self.warning(path, at: $0) } + [Self.expanded(path, "@Acc", from: marked.origins[0])]
+        }
+        #expect(Self.places(read) == [marked.warned[0], marked.origins[0], marked.warned[1]])
     }
 
     @Test("a warning without an ID is compared by its message alone")
