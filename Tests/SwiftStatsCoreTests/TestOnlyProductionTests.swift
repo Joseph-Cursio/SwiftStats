@@ -7,7 +7,7 @@ import Testing
 /// first exclusion that applies (no USR by reason, public API of a
 /// library-product target by target name, witness, `@objc`, entry point
 /// of an executable target, deinitializer), the candidates split into
-/// listed, production-referenced and unreferenced, the funnel's parts
+/// listed, production-referenced, local and unreferenced, the funnel's parts
 /// summing, the items ordered by test referrers then key with their
 /// references, and the left-out reasons in order.
 @Suite("Test-only production code")
@@ -16,16 +16,16 @@ struct TestOnlyProductionTests {
     private typealias Harness = TestOnlyHarness
 
     /// The funnel the harness's cases give.
-    private static let funnel = "20 production functions = 3 without a USR (1 inactive #if branch, 1 top-level "
-        + "code, 1 no reason stored) + 17 with one; 17 = 2 public API of a library product + 2 witnesses or "
-        + "overrides + 1 @objc + 1 entry points + 1 deinitializers + 10 "
-        + "candidates; 10 = 6 listed + 2 with a production reference + 2 with no reference at all (not listed: "
-        + "fan-in 0 isn't dead, PRD §7.6a)"
+    private static let funnel = "26 production functions = 3 without a USR (1 inactive #if branch, 1 top-level "
+        + "code, 1 no reason stored) + 23 with one; 23 = 2 public API of a library product + 2 witnesses or "
+        + "overrides + 1 @objc + 1 entry points + 1 deinitializers + 16 "
+        + "candidates; 16 = 6 listed + 3 with a production reference + 3 local functions only the code around "
+        + "them can use + 4 with no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)"
 
     @Test("""
         each function is counted out by the first exclusion that applies, in order: no USR by reason, public API \
         of a library-product target only, a witness, @objc, a parameterless static main() of an executable target \
-        only, a deinitializer; the rest are listed, production-referenced or unreferenced
+        only, a deinitializer; the rest are listed, production-referenced, local or unreferenced
         """)
     func exclusions() throws {
         let made = try TemporaryStore("TestOnly")
@@ -49,6 +49,12 @@ struct TestOnlyProductionTests {
             "Lib::func used() -> Int": .production,
             "Lib::func crossUsed() -> Int": .production,
             "Lib::func unused() -> Int": .unreferenced,
+            "Lib::func outer() -> Int": .production,
+            "Lib::func outer() -> Int / func inner() -> Int": .local,
+            "Lib::func outer() -> Int / Local::func method() -> Int": .local,
+            "Lib::func outer() -> Int / Local::var size: Int { get }": .local,
+            "Lib::let first: Int = <initializer> / Row::subscript(_: Int) -> Int": .unreferenced,
+            "Lib::let first: Int = <initializer> / Row::subscript(_: Int) -> Int / { get }": .unreferenced,
             "Lib::func flagged() -> Int": .withoutUSR(.inactiveIfBranch),
             "Lib::func topLevel() -> Int": .withoutUSR(.topLevelCode),
             "Lib::func unjoined() -> Int": .withoutUSR(nil),
@@ -72,7 +78,7 @@ struct TestOnlyProductionTests {
 
         #expect(signal.leftOut == nil)
         #expect(signal.rule == TestOnlyProduction.rule + "; " + Self.funnel)
-        #expect(signal.candidates == 20)
+        #expect(signal.candidates == 26)
         #expect(signal.items.map(\.subject) == [
             "Lib::func alsoTests() -> Int",
             "Lib::func onlyTests() -> Int",
@@ -146,8 +152,9 @@ struct TestOnlyProductionTests {
     func emptyFunnel() {
         #expect(TestOnlyProduction.funnel(TestOnlyProduction.Tally([])) == "0 production functions = 0 without a "
             + "USR + 0 with one; 0 = 0 public API of a library product + 0 witnesses or overrides + 0 @objc + 0 "
-            + "entry points + 0 deinitializers + 0 candidates; 0 = 0 listed + 0 with a production reference + 0 with "
-            + "no reference at all (not listed: fan-in 0 isn't dead, PRD §7.6a)")
+            + "entry points + 0 deinitializers + 0 candidates; 0 = 0 listed + 0 with a production reference + 0 local "
+            + "functions only the code around them can use + 0 with no reference from other code (not listed: "
+            + "fan-in 0 isn't dead, PRD §7.6a)")
     }
 
     @Test("""

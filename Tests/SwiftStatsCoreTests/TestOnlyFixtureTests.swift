@@ -9,8 +9,8 @@ import Testing
 /// public API of `IndexCore` and `index-kit` (a dashed library-product
 /// target, by target name), the witness and the default implementation,
 /// `Tool.main()` and `Session`'s deinitializer are counted out; a nested
-/// function its parent calls has no reference, since references within a
-/// family don't count. Serialized: the fixture scan runs on a thread of
+/// function its parent calls is counted as local, since references within
+/// a family don't count. Serialized: the fixture scan runs on a thread of
 /// its own, as the index collector's tests do.
 @Suite("Test-only production code on the Index fixture", .serialized)
 struct TestOnlyFixtureTests {
@@ -19,8 +19,8 @@ struct TestOnlyFixtureTests {
     private static let funnel = "96 production functions = 3 without a USR (2 inactive #if branch, 1 top-level "
         + "code) + 93 with one; 93 = 58 public API of a library product + 2 witnesses or overrides + 0 @objc + 1 "
         + "entry points + 1 deinitializers + 31 "
-        + "candidates; 31 = 3 listed + 15 with a production reference + 13 with no reference at all (not listed: "
-        + "fan-in 0 isn't dead, PRD §7.6a)"
+        + "candidates; 31 = 3 listed + 15 with a production reference + 7 local functions only the code around "
+        + "them can use + 6 with no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)"
 
     /// Checks the signal and the verdicts on `snapshot`, the fixture's
     /// stored scan.
@@ -60,7 +60,7 @@ struct TestOnlyFixtureTests {
             )
         ])
         #expect(verdicts["IndexCore::Threshold::var level: Int { get }"] == .production)
-        #expect(verdicts["IndexCore::func layout(_: Int) -> Int / func padded(_: Int) -> Int"] == .unreferenced)
+        #expect(verdicts["IndexCore::func layout(_: Int) -> Int / func padded(_: Int) -> Int"] == .local)
         #expect(verdicts["IndexCore::func publicOnlyTests() -> Int"] == .excluded(.publicAPI))
         #expect(verdicts["index-kit::func kitOnlyTests() -> Int"] == .excluded(.publicAPI))
         #expect(verdicts["IndexCore::Tile::func area() -> Int"] == .excluded(.witness))

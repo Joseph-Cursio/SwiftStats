@@ -8983,11 +8983,14 @@ TEST_ONLY_FUNNEL = re.compile(
     r"(?P<K2>\d+) = (?P<P>\d+) public API of a library product \+ (?P<V>\d+) witnesses or overrides \+ "
     r"(?P<J>\d+) @objc \+ (?P<M>\d+) entry points \+ (?P<D>\d+) deinitializers \+ (?P<C>\d+) candidates; "
     r"(?P<C2>\d+) = (?P<L>\d+) listed \+ (?P<R>\d+) with a production reference \+ "
-    r"(?P<Z>\d+) with no reference at all \(not listed: fan-in 0 isn't dead, PRD §7\.6a\)")
+    r"(?P<F>\d+) local functions only the code around them can use \+ "
+    r"(?P<Z>\d+) with no reference from other code \(not listed: fan-in 0 isn't dead, PRD §7\.6a\)")
 FUNNEL_TERMS = (("N", "production functions"), ("W", "without a USR"), ("K", "with one"), ("K2", "K restated"),
                 ("P", "public API of a library product"), ("V", "witnesses or overrides"), ("J", "@objc"),
                 ("M", "entry points"), ("D", "deinitializers"), ("C", "candidates"), ("C2", "C restated"),
-                ("L", "listed"), ("R", "with a production reference"), ("Z", "with no reference at all"))
+                ("L", "listed"), ("R", "with a production reference"),
+                ("F", "local functions only the code around them can use"),
+                ("Z", "with no reference from other code"))
 ENTRY_POINT = re.compile(r"(?:^|\s)static func main\(\)(?:\s|$)")
 
 # Dead but tested (design 8.2): the collectors it needs, in order, and the payloads an item carries.
@@ -9414,6 +9417,7 @@ class TestOnlyProduction:
         if self.left_out is not None:
             return
         library = set(rows.library_modules)
+        parents = {row["key"]: row["parentKey"] for row in rows.functions}
         for row in rows.functions:
             self.counts["N"] += 1
             if row["usr"] is None:
@@ -9442,11 +9446,21 @@ class TestOnlyProduction:
                 self.items.append(row)
             elif (same or 0) + (other or 0) > 0:
                 self.counts["R"] += 1
+            elif self.inside(row, parents):
+                self.counts["F"] += 1
             else:
                 self.counts["Z"] += 1
                 self.members["Z"].append(row["key"])
         self.items.sort(key=lambda row: (-row["referrersTests"], nfc_bytes(row["key"]), nfc_bytes(row["file"]),
                                          row["startLine"]))
+
+    @staticmethod
+    def inside(row, parents):
+        """Whether a record other than its own subscript holds `row`: only code of its family can use it then."""
+        parent = row["parentKey"]
+        if row["kind"] == "accessor" and row["name"] == "subscript":
+            parent = parents.get(parent)
+        return parent is not None
 
     def exclusion(self, row, library):
         """The first exclusion of design 8.3 that applies after W: P, V, J, M, D; nil for a candidate."""
@@ -9478,7 +9492,8 @@ class TestOnlyProduction:
                 f"{counts['K']} = {counts['P']} public API of a library product + {counts['V']} witnesses or "
                 f"overrides + {counts['J']} @objc + {counts['M']} entry points + {counts['D']} deinitializers + "
                 f"{counts['C']} candidates; {counts['C']} = {counts['L']} listed + {counts['R']} with a production "
-                f"reference + {counts['Z']} with no reference at all (not listed: fan-in 0 isn't dead, PRD §7.6a)")
+                f"reference + {counts['F']} local functions only the code around them can use + {counts['Z']} with "
+                "no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)")
 
     def rule(self):
         return TEST_ONLY_PROSE if self.left_out is not None else TEST_ONLY_PROSE + "; " + self.funnel()
@@ -9624,9 +9639,9 @@ def compare_test_only(verdict, model, signal, expected):
                        for term, name in FUNNEL_TERMS if int(match.group(term)) != wanted[term]]
         verdict.result("every funnel number", not differences, model.funnel() if differences else "")
         verdict.listing(differences)
-        stated = [int(match.group(term)) for term in ("N", "W", "K", "P", "V", "J", "M", "D", "C", "L", "R", "Z")]
-        n, w, k, p, v, j, m, d, c, listed, r, z = stated
-        sums = n == w + k and k == p + v + j + m + d + c and c == listed + r + z \
+        stated = [int(match.group(term)) for term in ("N", "W", "K", "P", "V", "J", "M", "D", "C", "L", "R", "F", "Z")]
+        n, w, k, p, v, j, m, d, c, listed, r, f, z = stated
+        sums = n == w + k and k == p + v + j + m + d + c and c == listed + r + f + z \
             and int(match.group("K2")) == k and int(match.group("C2")) == c
         verdict.result("the funnel's parts add up as stated", sums)
         breakdown = match.group("wby")

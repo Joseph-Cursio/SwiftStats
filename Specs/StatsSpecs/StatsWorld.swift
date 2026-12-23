@@ -107,6 +107,8 @@ final class StatsWorld {
     var lastMutant: MutationVerdict?
     /// The risk markers and what the coverage says of them.
     var riskMarkers: JudgedMarkers?
+    /// The functions and what uses them.
+    var testOnly: TestOnlyFunctions?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.
