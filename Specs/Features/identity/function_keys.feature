@@ -372,7 +372,7 @@ Feature: Function keys
     # Neither function can be seen from the other's file, so each is a function of its own. The key misses that, as only
     # the where clause names something private. The question is whether such a key should name its file from the start,
     # as a private function's does. Each has its own history either way:
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/114
+    # https://github.com/Joseph-Cursio/SwiftStats/issues/133
     @undecided
     Scenario: Two functions that share a key have their files added
       Given the file Sources/Lib/Bag.swift of module Lib:
