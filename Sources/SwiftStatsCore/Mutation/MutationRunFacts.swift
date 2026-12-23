@@ -5,8 +5,8 @@
 //  What a results file's headers say about the run (M6, design §2 item
 //  11): the build, toolchain and settings from its first header, and from
 //  its last the ones a resume can change (fail-fast, how many mutants
-//  were discovered and dropped), and the workers and time limit from the
-//  last session that tested a mutant.
+//  were discovered and dropped), and the most workers and the longest
+//  time limit of the sessions that tested a mutant.
 //
 
 /// A SwiftMutator run's facts, from its results file's headers.
@@ -29,10 +29,10 @@ struct MutationRunFacts: Equatable, Sendable {
     let operators: [String]
     /// Whether coverage was off.
     let skipCoverage: Bool
-    /// How many mutants were tested at once, by the last session that
+    /// How many mutants were tested at once, the most of the sessions that
     /// tested any (else the first session's count).
     let workers: Int
-    /// The time limit per mutant, in seconds, of the last session that
+    /// The longest time limit per mutant, in seconds, of the sessions that
     /// tested any (else the first session's); nil when not recorded.
     let timeoutSeconds: Double?
     /// Whether the last session stopped a mutant's tests at the first

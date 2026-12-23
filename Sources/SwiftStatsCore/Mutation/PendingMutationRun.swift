@@ -17,7 +17,10 @@
 //  ran in a scan that stores its snapshot: then it names the results kept
 //  in `runs/<id>/` (`kept`) until the snapshot is stored, so a save that is
 //  refused can be resumed without running SwiftMutator again (design §6.4,
-//  as built); the copy has ended by then. It holds the git state
+//  as built); the copy has ended by then. While a `--since` run that ran
+//  has its timeouts tested again (`MutationSession+Timeouts`), the record
+//  names its results file, the command with the longer limit and the
+//  results it kept (`first`). It holds the git state
 //  the run's copy was made from, the mode and base, the copy's project
 //  folder inside `work/` (from which SwiftMutator's log folder follows),
 //  the command, the effective settings, how many files the copy fixed,
@@ -175,6 +178,10 @@ struct PendingMutationRun: Codable, Equatable, Sendable {
     /// The results of a run that ran, kept until its scan's snapshot is
     /// stored; nil for a run a resume continues.
     var kept: Kept?
+    /// The results of the finished `--since` run whose timeouts this run
+    /// tests again under its base's time limit, which stand when it fails;
+    /// nil for any other run.
+    var first: Kept?
 
     /// The record in `directory`; nil when there is none, a failure when
     /// it doesn't read.
@@ -200,14 +207,24 @@ struct PendingMutationRun: Codable, Equatable, Sendable {
 
     /// The record naming `resultsFile`, relative to `work/`.
     func naming(resultsFile file: String) -> Self {
-        Self(
+        with(resultsFile: file, command: command)
+    }
+
+    /// The record of a run of the arguments `command` instead.
+    func running(_ command: [String]) -> Self {
+        with(resultsFile: resultsFile, command: command)
+    }
+
+    /// The record with `resultsFile` and `command` in place of its own.
+    private func with(resultsFile: String?, command: [String]) -> Self {
+        var record = Self(
             startedAt: startedAt,
             commit: commit,
             dirtyHash: dirtyHash,
             packagePath: packagePath,
             mode: mode,
             base: base,
-            resultsFile: file,
+            resultsFile: resultsFile,
             project: project,
             command: command,
             settings: settings,
@@ -215,12 +232,23 @@ struct PendingMutationRun: Codable, Equatable, Sendable {
             ignoring: ignoring,
             scanned: scanned
         )
+        record.first = first
+        return record
     }
 
     /// The record of the run that ran and left `kept`.
     func keeping(_ kept: Kept) -> Self {
         var record = self
         record.kept = kept
+        record.first = nil
+        return record
+    }
+
+    /// The record of a run that tests again the timeouts of the finished
+    /// run that left `first`.
+    func retesting(_ first: Kept) -> Self {
+        var record = self
+        record.first = first
         return record
     }
 

@@ -15,7 +15,11 @@
 //  changed since its commit, since which files SwiftMutator compiles and
 //  mutates may have changed with it while their bytes didn't, so their
 //  carried results could hold rows a full run wouldn't, or lack rows it
-//  would. Once the run is over, its
+//  would. The run keeps SwiftMutator's own time limit, which comes from
+//  its tests and the machine's load; when the base's results were judged
+//  under a longer one (`timeLimit`), the run's timeouts are tested again
+//  under that (`MutationSession+Timeouts`), since a mutant can be killed
+//  under one limit and time out under another. Once the run is over, its
 //  header is checked against the base again (a binary replaced during the
 //  run): the same build, operators and test executable, and the merge
 //  base it compared with must be the base's commit. A resumed `--since`
@@ -79,6 +83,16 @@ struct MutationBase: Hashable, Sendable {
     /// SwiftMutator's version, as the base's runs record it.
     var version: String? {
         common(\.version)
+    }
+
+    /// The longest time limit per mutant, in seconds, that a run of the
+    /// base's results tested any under. A mutant whose tests ended in time
+    /// ends the same under a longer limit, so only the timeouts of a
+    /// `--since` run with a shorter one could differ, which are tested again
+    /// under this one (`MutationSession+Timeouts`). nil when no run that
+    /// tested a mutant recorded one.
+    var timeLimit: Double? {
+        report.runs.filter { $0.workers > 0 }.compactMap(\.timeoutSeconds).max()
     }
 
     /// The options a results header gives (`toolchain`, `test executable`,

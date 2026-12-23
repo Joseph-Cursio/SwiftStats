@@ -3,9 +3,9 @@ import Foundation
 import Testing
 
 /// What a results file says beyond each mutant's verdict (M6, design §2
-/// items 7 and 11), from hand-written lines: the run's workers and time
-/// limit, which a resumed session with nothing left to test doesn't
-/// record, and whether each mutant's `killedBy` list is whole, not
+/// items 7 and 11), from hand-written lines: the run's workers and its
+/// longest time limit, which a resumed session with nothing left to test
+/// doesn't record, and whether each mutant's `killedBy` list is whole, not
 /// recorded where nothing was collected; the toolchain facts come from a
 /// `provenance.toolchain` object, and a header where it is mistyped
 /// doesn't read; a `--since` run's header names what it chose.
@@ -21,7 +21,10 @@ struct MutationResultsFactsTests {
         MutantKey(path: path, operatorID: "RelationalBoundary", line: line, column: 9, occurrence: 0)
     }
 
-    @Test("the workers and time limit are the last session's that tested a mutant, not a resume's with none left")
+    @Test("""
+        the workers are the most, and the time limit the longest, of the sessions that tested a mutant, not a \
+        resume's with none left
+        """)
     func settingsOfTestingSession() throws {
         let tree = [Self.path: Self.firstHash]
         let nothingLeft = { (session: Int, discovered: Int) in
@@ -57,7 +60,26 @@ struct MutationResultsFactsTests {
         #expect(firstTested.sessions == 2 && firstTested.complete)
         #expect(firstTested.facts.workers == 4 && firstTested.facts.timeoutSeconds == 20)
         #expect(laterTested.sessions == 3 && laterTested.complete)
-        #expect(laterTested.facts.workers == 2 && laterTested.facts.timeoutSeconds == 30)
+        #expect(laterTested.facts.workers == 4 && laterTested.facts.timeoutSeconds == 30)
+    }
+
+    @Test("a later session with fewer workers, or a shorter time limit, leaves the run the first one's")
+    func smallerLaterSession() throws {
+        let tree = [Self.path: Self.firstHash]
+        let results = try ResultsLines.results([
+            ResultsLines.header(.init(discovered: 2, tree: tree, workers: 4, timeoutSeconds: 30)),
+            ResultsLines.mutant(.init(line: 3)),
+            ResultsLines.header(.init(
+                session: 2,
+                discovered: 2,
+                delta: .init(base: tree, files: [:]),
+                workers: 2
+            )),
+            ResultsLines.mutant(.init(line: 5, session: 2)),
+            ResultsLines.end(.init(session: 2))
+        ])
+
+        #expect(results.facts.workers == 4 && results.facts.timeoutSeconds == 30)
     }
 
     /// The first pair is a resume with nothing left and

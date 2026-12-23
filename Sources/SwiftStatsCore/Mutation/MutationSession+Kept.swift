@@ -45,13 +45,28 @@ extension MutationSession {
               outcome.results != nil else {
             return
         }
-        let kept = PendingMutationRun.Kept(
-            resultsFile: file,
-            reason: outcome.exit.reason,
-            warnings: outcome.warnings,
-            selection: outcome.changes?.selection ?? []
+        try pending.keeping(PendingMutationRun.Kept(outcome, in: file)).write(in: directory)
+    }
+
+    /// The outcome of the run that ran and that `pending` records, from the
+    /// results `kept` says it kept; a failure when they no longer read.
+    func outcome(
+        keptAs kept: PendingMutationRun.Kept,
+        of pending: PendingMutationRun
+    ) throws(MutationFailure) -> Outcome {
+        let (file, results) = try MutationResume.results(in: kept, root: job.root)
+        let report = file.deletingLastPathComponent().appendingPathComponent(MutationCommand.reportName)
+        return Outcome(
+            exit: MutationExit(state: .ran, reason: kept.reason, resumable: false),
+            results: results,
+            suspects: (try? Data(contentsOf: report)).flatMap { try? SuspectReport.decode($0) } ?? .unjudged,
+            resultsFile: kept.resultsFile,
+            fixedFiles: pending.copyFixed,
+            warmBuildMilliseconds: nil,
+            mutatorMilliseconds: 0,
+            warnings: kept.warnings,
+            changes: pending.mode == .since ? MutationChanges(selection: kept.selection, tree: [:]) : nil
         )
-        try pending.keeping(kept).write(in: directory)
     }
 
     /// The outcome of the run that ran and whose snapshot wasn't stored,
@@ -69,26 +84,29 @@ extension MutationSession {
         guard pending.mode == .full ? job.base == nil : job.base?.commit == pending.base?.commit else {
             throw MutationFailure(description: PendingMutationRun.noBaseReason)
         }
-        let (file, results) = try MutationResume.keptResults(of: pending, root: job.root)
-        let kept = pending.kept
+        guard let kept = pending.kept else {
+            throw MutationFailure(description: MutationResume.noResultsReason)
+        }
+        var outcome = try outcome(keptAs: kept, of: pending)
         log.note("storing the results of the run of \(pending.startedAt), whose snapshot wasn't stored")
-        let report = file.deletingLastPathComponent().appendingPathComponent(MutationCommand.reportName)
-        var outcome = Outcome(
-            exit: MutationExit(state: .ran, reason: kept?.reason, resumable: false),
-            results: results,
-            suspects: (try? Data(contentsOf: report)).flatMap { try? SuspectReport.decode($0) } ?? .unjudged,
-            resultsFile: kept?.resultsFile,
-            fixedFiles: pending.copyFixed,
-            warmBuildMilliseconds: nil,
-            mutatorMilliseconds: 0,
-            warnings: kept?.warnings ?? [],
-            changes: pending.mode == .since ? MutationChanges(selection: kept?.selection ?? [], tree: [:]) : nil
-        )
         // Stored again later, it would fail the same way.
-        if let refusal = job.base?.postRunRefusal(results.facts) {
+        if let results = outcome.results, let refusal = job.base?.postRunRefusal(results.facts) {
             outcome = outcome.ending(MutationExit.failed(refusal))
             try PendingMutationRun.remove(in: directory)
         }
         return outcome
+    }
+}
+
+extension PendingMutationRun.Kept {
+    /// What `outcome`, a run's that ran, kept in `file`, from the package
+    /// root, and what the step said of it.
+    init(_ outcome: MutationSession.Outcome, in file: String) {
+        self.init(
+            resultsFile: file,
+            reason: outcome.exit.reason,
+            warnings: outcome.warnings,
+            selection: outcome.changes?.selection ?? []
+        )
     }
 }

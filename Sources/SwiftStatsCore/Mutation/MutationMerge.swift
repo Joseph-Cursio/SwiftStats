@@ -77,6 +77,27 @@ struct MutationMerge {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
 
+    /// The note that some of `report`'s timeouts were judged under a
+    /// shorter time limit than another of its runs had, so might not have
+    /// timed out under that one; none when none was. Every other verdict
+    /// holds under a longer limit, since the tests had ended.
+    private static func shorterLimitNotes(_ report: MutationReport) -> [String] {
+        let limits = report.runs.filter { $0.workers > 0 }.compactMap { run in
+            run.timeoutSeconds.map { (run.ordinal, $0) }
+        }
+        let longest = limits.map(\.1).max()
+        let shorter = Set(limits.filter { $0.1 != longest }.map(\.0))
+        let count = report.mutants.count { $0.verdict == .timedOut && shorter.contains($0.run) }
+        guard count > 0 else {
+            return []
+        }
+        return [
+            "\(counted(count, "timeout")) came from a run with a shorter time limit than another's here, so "
+                + "\(count == 1 ? "it" : "they") might not time out under the longer one; a full scan --mutation "
+                + "judges every mutant under one limit"
+        ]
+    }
+
     /// `mutant`, placed as `placed`, as run `ordinal`'s carried row.
     private static func carried(_ mutant: Mutant, placed: MutationMapper.Placed, run ordinal: Int) -> Mutant {
         Mutant(
@@ -161,7 +182,7 @@ struct MutationMerge {
                 + (run == nil ? [] : MutationMapper.suspectTests(suspects, run: ordinal)),
             mutants: carriedRows + fresh
         )
-        return Merged(report: MutationRows.normalized(report), notes: notes(files))
+        return Merged(report: MutationRows.normalized(report), notes: notes(files) + Self.shorterLimitNotes(report))
     }
 
     /// What becomes of the path whose NFC spelling is `path`, given

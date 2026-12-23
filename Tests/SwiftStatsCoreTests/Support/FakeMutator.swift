@@ -30,8 +30,8 @@
 //  (design §11 step 3d), `run` appends the scenario's appended lines to
 //  that file and leaves a note naming it in a run folder of its own,
 //  `Nov 21, 2026 at 7:40 AM`, as SwiftMutator's resumed session does, or
-//  writes the scenario's results file there instead, as a resume that
-//  stopped before its first mutant writes its `stopped` line; the
+//  when there are none writes the scenario's results file there, as a
+//  resume that stopped before its first mutant writes its `stopped` line; the
 //  interrupt mode doesn't resume. `run` also keeps a copy of
 //  `pending.json` as it was when it started, from the mutation folder two
 //  levels above the project (the harness's packages are outside git, so
@@ -84,6 +84,8 @@ struct FakeMutator {
         /// The lines `run --resume <file>` appends to that file; nil when
         /// it appends none.
         var appended: String?
+        /// `run --resume`'s exit status; `run`'s when nil.
+        var resumeStatus: Int32?
         /// What `swift --version` prints.
         var swiftVersion = FakeMutator.recordedToolchain
         /// Whether the results and report name the fake `swift-mutator`
@@ -104,7 +106,7 @@ struct FakeMutator {
     /// The files a scenario writes beside the tools.
     private static let scenarioFiles = [
         "log.txt", "err.txt", "status", "report-status", "build-status", "build-output.txt", "results.jsonl",
-        "report.json", "signal", "end.jsonl", "interrupt", "appended.jsonl", "version.txt"
+        "report.json", "signal", "end.jsonl", "interrupt", "appended.jsonl", "version.txt", "resume-status"
     ]
     /// The words of a `status.txt` line: `run: exit 0`.
     static let statusWords = 3
@@ -166,8 +168,7 @@ struct FakeMutator {
                     if [ -f "$here/appended.jsonl" ]; then
                         expand "$here/appended.jsonl" >> "$resume"
                         printf '%s\n' "$resume" > "$next/resumed session.txt"
-                    fi
-                    if [ -f "$here/results.jsonl" ]; then expand "$here/results.jsonl" > "$next/results.jsonl"; fi
+                    elif [ -f "$here/results.jsonl" ]; then expand "$here/results.jsonl" > "$next/results.jsonl"; fi
                 elif [ -f "$here/results.jsonl" ]; then
                     mkdir -p "$folder"
                     expand "$here/results.jsonl" > "$folder/results.jsonl"
@@ -176,6 +177,7 @@ struct FakeMutator {
                 cat "$here/err.txt" >&2
                 if [ -f "$here/interrupt" ]; then awaitStop; fi
                 if [ -f "$here/signal" ]; then kill -"$(cat "$here/signal")" $$; sleep 5; fi
+                if [ -n "$resume" ] && [ -f "$here/resume-status" ]; then exit "$(cat "$here/resume-status")"; fi
                 exit "$(cat "$here/status")"
                 ;;
             report)
@@ -325,6 +327,7 @@ struct FakeMutator {
         files["report.json"] = named(scenario.report)
         files["signal"] = scenario.signal.map { "\($0)" }
         files["appended.jsonl"] = named(scenario.appended)
+        files["resume-status"] = scenario.resumeStatus.map { "\($0)" }
         if let ending = scenario.interrupt, let results = named(scenario.results) {
             var lines = results.split(separator: "\n").map(String.init)
             let end = lines.popLast() ?? ""
