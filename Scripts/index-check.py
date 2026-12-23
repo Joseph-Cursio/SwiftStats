@@ -3577,7 +3577,22 @@ def code_given(text, name, origin):
         items = top_level_items(text[block:end])
         if not items or block + items[-1][-1][3] != end:
             return None, None
-        return [(line, token, block + start, block + stop) for line, token, start, stop in items[-1]], block
+        item = items[-1][past_label(items[-1]):]
+        return [(line, token, block + start, block + stop) for line, token, start, stop in item], block
+
+    def past_label(item):
+        """The position past a closure's `… in` or a `case …:` or `default:`
+        label, which `top_level_items` joins to the item after it."""
+        words = [t[1] for t in item]
+        label = ":" if {"case", "default"} & set(words[:2]) else None if words[0] == "for" else "in"
+        depth = 0
+        for position, word in enumerate(words[:-1]):
+            if depth == 0 and word == label:
+                return position + 1
+            if depth == 0 and word in ("{", "="):
+                return 0
+            depth += (word in OPENING) - (word in CLOSING)
+        return 0
 
     def is_type(item):
         position, _ = introducer(item, 0)

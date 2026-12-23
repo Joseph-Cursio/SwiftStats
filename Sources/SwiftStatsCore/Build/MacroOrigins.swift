@@ -28,8 +28,9 @@ struct MacroOrigins {
     /// attribute, or the type it is a member of does, whose macro may put
     /// one on it.
     private static func mayHaveMacro(_ declaration: Syntax) -> Bool {
+        // A local declaration, in any body or closure, is in a list of code.
         let block = sequence(first: declaration, next: \.parent)
-            .first { $0.is(MemberBlockSyntax.self) || $0.is(CodeBlockSyntax.self) }
+            .first { $0.is(MemberBlockSyntax.self) || $0.is(CodeBlockItemListSyntax.self) }
         let type = block?.as(MemberBlockSyntax.self)?.parent
         return [declaration, type].contains { node in
             node?.asProtocol((any WithAttributesSyntax).self)?.attributes.isEmpty == false

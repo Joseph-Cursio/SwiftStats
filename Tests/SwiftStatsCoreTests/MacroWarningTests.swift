@@ -195,6 +195,8 @@ struct MacroWarningTests {
         ("struct S { var a = ‹guess() + #same(1)›}", "#same", false),
         ("@MainActor func f() { let a = ‹guess() + #same(1)› }", "#same", false),
         ("@MainActor struct S { func f() { let a = ‹guess() + #same(1)› } }", "#same", false),
+        ("@Tracking struct S { var b: Int { let a = ‹guess() + #same(1)›; return a } }", "#same", false),
+        ("@Tracking struct S { var b = { let a = ‹guess() + #same(1)›; return a } }", "#same", false),
         ("struct S { @Peer var a = ‹guess() + #same(1)› }", "#same", true),
         ("@Tracking struct S { var a = ‹guess() + #same(1)› }", "#same", true),
         ("struct S { @Peer var a = ‹guess() + #same(1)› }", "@Peer", true)
