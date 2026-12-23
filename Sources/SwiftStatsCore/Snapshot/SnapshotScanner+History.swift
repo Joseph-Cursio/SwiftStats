@@ -5,14 +5,20 @@
 //  Where a scan's history comes from (PRD §7.13). History is read from the
 //  repository, never from the scanned directory, so a scan of an exported
 //  revision can still read it; `diff` and `backfill` choose not to, for
-//  speed. A scan outside git, or of no commit, has none.
+//  speed. Only which files uncommitted changes removed is asked of a dirty
+//  tree. A scan outside git, or of no commit, has none.
 //
 
 import Foundation
 
 extension SnapshotScanner {
     /// `outcome` with history read from `source` attached, and the run.
-    static func addHistory(to outcome: ScanOutcome, source: HistorySource) -> (ScanOutcome, HistoryRun) {
+    /// `changedTree` is the scanned directory when it has uncommitted changes.
+    static func addHistory(
+        to outcome: ScanOutcome,
+        source: HistorySource,
+        changedTree: URL?
+    ) -> (ScanOutcome, HistoryRun) {
         var result = outcome
         guard case let .commit(top, commit, packagePath) = source else {
             if case let .skipped(reason) = source {
@@ -31,6 +37,7 @@ extension SnapshotScanner {
             keysInFile: outcome.keysInFile,
             files: outcome.report.files,
             excluded: outcome.configuration.excluded,
+            changedTree: changedTree,
             options: options
         )
         let (collected, milliseconds) = Stopwatch.time { Result { try HistoryCollector.collect(input) } }

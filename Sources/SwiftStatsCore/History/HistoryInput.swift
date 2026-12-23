@@ -27,6 +27,9 @@ struct HistoryInput {
     let files: [FileRecord]
     /// Files the configuration excludes.
     let excluded: [String]
+    /// The scanned package's directory when it holds uncommitted changes
+    /// to `commit`; nil when the scan read the commit as it is.
+    let changedTree: URL?
     /// How to read the history.
     let options: HistoryOptions
 }
