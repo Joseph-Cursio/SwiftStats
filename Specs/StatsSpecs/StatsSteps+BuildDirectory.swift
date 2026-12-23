@@ -12,6 +12,14 @@ extension StatsSteps {
         case type
     }
 
+    /// The columns of `Given the local packages it depends on:`.
+    enum LocalPackageColumn: String, CaseIterable {
+        /// The package's name.
+        case name
+        /// Its folder, from the package's own.
+        case folder
+    }
+
     /// The column of a table of files.
     enum FileColumn: String, CaseIterable {
         /// A file's path from the build directory.
@@ -35,6 +43,13 @@ extension StatsSteps {
             }
             try world.keep(DescribedPackage(name: try text(context), targets: targets), at: \.package)
         }
+        try registry.define("the local packages it depends on:") { world, context in
+            let table = try context.dataTable()
+            _ = try checkedColumns(of: table, as: LocalPackageColumn.self)
+            let packages = try includedRows(of: table).map { StatsWorld.localPackage($0[0], in: $0[1]) }
+            try world.expectFirst(world.localPackages.isEmpty)
+            world.localPackages = packages
+        }
         try registry.define("the last scan's build directory holds:") { world, context in
             let table = try context.dataTable()
             _ = try columns(of: table, as: FileColumn.self)
@@ -43,7 +58,8 @@ extension StatsSteps {
         try registry.define("SwiftStats clears the build directory for the next build") { world, _ in
             let build = try world.require(world.buildDirectory)
             let package = try world.require(world.package)
-            _ = try RootBuildProducts(build: build, package: package, replacements: []).remove()
+            let nested = world.nestedPackages()
+            _ = try RootBuildProducts(build: build, package: package, nested: nested, replacements: []).remove()
             world.clearedBuild = StatsWorld.ClearedBuild(files: try StatsWorld.files(in: build))
         }
         try registry.define("the build directory holds:") { world, context in
@@ -65,6 +81,19 @@ extension StatsWorld {
         try FileManager.default.subpathsOfDirectory(atPath: directory.path)
             .filter { FileClone.isDirectory(directory.appendingPathComponent($0)) == false }
             .sorted()
+    }
+
+    /// The package `name` whose folder is `folder` from the scenario's
+    /// package.
+    static func localPackage(_ name: String, in folder: String) -> NestedPackages.Package {
+        let url = URL(fileURLWithPath: packageRoot + "/" + folder)
+        return NestedPackages.Package(name: name, path: url.standardizedFileURL.path)
+    }
+
+    /// The names of the scenario's local packages in the package's folder.
+    func nestedPackages() -> [String] {
+        let build = Self.packageRoot + "/.swiftstats/index-build"
+        return NestedPackages.names(of: localPackages, root: Self.packageRoot, build: build)
     }
 
     /// Makes the scenario's build directory, in a temporary folder, with

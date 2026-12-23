@@ -95,7 +95,7 @@ struct UnitFilter: Sendable {
         sources = SourcePaths(root: self.root, package: package)
         let base = self.root
         dependencyRoots = package.dependencies
-            .filter { $0.type == "fileSystem" }
+            .filter { $0.type == DescribedDependency.localType }
             .map { NFC.normalized(Self.realPath(of: $0.location, from: base)) }
             .sorted()
     }

@@ -69,6 +69,36 @@ enum BuildHarness {
         }
     }
 
+    /// Writes the list of what the last build of the package at `root`
+    /// compiled, `packages` by name and folder, as SwiftPM leaves it: a
+    /// workspace, a project for each, its targets, and the project that
+    /// builds them all.
+    static func list(_ packages: [NestedPackages.Package], root: URL) throws {
+        var entries = [#"{"type":"workspace","contents":{"guid":"Workspace:x","name":"IndexFixture","projects":[]}}"#]
+        for package in packages {
+            entries.append(project(package, guid: "PACKAGE:" + URL(fileURLWithPath: package.path).lastPathComponent))
+            entries.append(#"{"type":"target","contents":{"guid":"PACKAGE-TARGET:x","name":"x"}}"#)
+        }
+        if let first = packages.first {
+            entries.append(project(NestedPackages.Package(name: "Aggregate", path: first.path), guid: "AGGREGATE"))
+        }
+        try write(list: "[" + entries.joined(separator: ",") + "]", root: root)
+    }
+
+    /// The project of `package`, identified by `guid`.
+    private static func project(_ package: NestedPackages.Package, guid: String) -> String {
+        #"{"type":"project","contents":{"guid":"\#(guid)","path":"\#(package.path)/Package.swift","#
+            + #""projectDirectory":"\#(package.path)","projectName":"\#(package.name)","targets":[]}}"#
+    }
+
+    /// Writes `list` where SwiftPM leaves the list for the package at
+    /// `root`.
+    static func write(list: String, root: URL) throws {
+        let build = root.appendingPathComponent(".swiftstats/index-build")
+        try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
+        try Data(list.utf8).write(to: build.appendingPathComponent("manifest.pif"))
+    }
+
     /// Runs the collector as `run(_:linked:prepare:adding:check:)` does,
     /// with no file records added.
     static func run(

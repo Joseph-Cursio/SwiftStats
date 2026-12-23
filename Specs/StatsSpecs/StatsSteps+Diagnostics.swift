@@ -169,7 +169,7 @@ extension StatsSteps {
 
 extension StatsWorld {
     /// Where the scenario's package is.
-    private static let packageRoot = "/pkg"
+    static let packageRoot = "/pkg"
 
     /// The warnings a report lists of what the build's output held, for a
     /// package whose files the build names under `/pkg` and hold what the

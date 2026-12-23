@@ -4,9 +4,11 @@
 //
 //  What a T1 build must compile again, so that it prints the whole root
 //  package's timings and warnings each time while dependencies stay built
-//  (M7, design §1.3): a build prints none for code it doesn't compile. (A
-//  plugin has warnings but no timings, since SwiftPM compiles it without
-//  the flags for them.) `Package.swift` isn't here: an option of the build
+//  (M7, design §1.3): a build prints none for code it doesn't compile. The
+//  local packages in its folder (`NestedPackages`) are compiled again too,
+//  since a warning in one is a finding. (A plugin has warnings but no
+//  timings, since SwiftPM compiles it without the flags for them.)
+//  `Package.swift` isn't here: an option of the build
 //  has it compiled every time (`BuildSession.arguments`). Two places in the
 //  build directory hold the root package's compiled code: Swift Build's
 //  intermediates,
@@ -16,7 +18,10 @@
 //  name (`my-gen` → `my_gen`), and beside it `<name>-state.json`, the
 //  command that compiled it, `<name>.dia` and `<name>.dSYM`. SwiftPM
 //  compiles the plugin again when the executable or the state is missing
-//  (6.4.4, measured); all four go, so none outlives the others.
+//  (6.4.4, measured); all four go, so none outlives the others. When there
+//  are local packages in the folder the whole cache goes, since a file's name
+//  doesn't say which package its plugin is from: a dependency's plugin is
+//  then compiled again too, which costs time but gives no finding.
 //
 
 import Foundation
@@ -37,36 +42,54 @@ struct RootBuildProducts {
     let build: URL
     /// The root package.
     let package: DescribedPackage
+    /// The names of the local packages in its folder, as the last build
+    /// had them.
+    let nested: [String]
     /// The directories a failure's reason names by placeholder.
     let replacements: [(URL, String)]
 
-    /// The root package's plugins' files in the cache, present or not.
+    /// What to remove of the plugin cache, present or not: the root
+    /// package's plugins' files, or all of it when there are local packages
+    /// in the package's folder.
     private var pluginFiles: [URL] {
         let cache = build.appendingPathComponent(Self.pluginCache)
+        guard nested.isEmpty else {
+            return [cache]
+        }
         return package.targets
             .filter { $0.type == WarningReader.pluginType }
             .flatMap { plugin in Self.pluginSuffixes.map { cache.appendingPathComponent(plugin.c99name + $0) } }
     }
 
     /// Removes the root package's intermediates and compiled plugins, and
-    /// returns what the run notes: that the store's directory exists
-    /// without root intermediates, since a later Swift Build layout would
-    /// otherwise leave timings silently partial. A plugin with nothing
+    /// those of the local packages in its folder, and returns what the run
+    /// notes: that the store's directory exists without root intermediates,
+    /// since a later Swift Build layout would otherwise leave timings
+    /// silently partial. A plugin with nothing
     /// cached isn't noted: it may be new, or never have been built.
     func remove() throws -> [String] {
-        for file in pluginFiles {
-            try remove(file, called: "the root package's compiled plugins")
-        }
         let out = build.appendingPathComponent(BuildSession.storeDirectory)
-        let folderName = "\(package.name).\(Self.intermediatesExtension)"
-        let folder = out.appendingPathComponent(Self.intermediatesDirectory).appendingPathComponent(folderName)
-        guard FileClone.exists(folder) else {
-            return FileClone.exists(out)
-                ? ["\(BuildSession.incompleteLead): no root intermediates named \(folderName) to remove"]
-                : []
+        let folder = intermediates(of: package.name)
+        // Looked for first: a local package's folder is the same one when
+        // the two names differ only in case.
+        let isIncomplete = FileClone.exists(out) && FileClone.exists(folder) == false
+        for file in pluginFiles {
+            try remove(file, called: "the package's compiled plugins")
+        }
+        for name in nested {
+            try remove(intermediates(of: name), called: "the intermediates of the local package \(name)")
         }
         try remove(folder, called: "the root package's intermediates")
-        return []
+        return isIncomplete
+            ? ["\(BuildSession.incompleteLead): no root intermediates named \(folder.lastPathComponent) to remove"]
+            : []
+    }
+
+    /// The folder of the intermediates of the package named `name`.
+    private func intermediates(of name: String) -> URL {
+        build.appendingPathComponent(BuildSession.storeDirectory)
+            .appendingPathComponent(Self.intermediatesDirectory)
+            .appendingPathComponent("\(name).\(Self.intermediatesExtension)")
     }
 
     /// Removes what is at `url`, if anything; a failure says that `name`

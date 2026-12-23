@@ -387,8 +387,9 @@ Feature: Compiler warnings, read from a build's output
   Rule: Every scan compiles the whole package again, so none of its warnings goes missing
 
     # The compiler prints a warning only when it compiles the code, and the build directory is kept from scan to scan.
-    # So before each build, SwiftStats deletes what the last one compiled of the package itself. Package.swift is
-    # compiled every time too, by an option of the build.
+    # So before each build, SwiftStats deletes what the last one compiled of the package itself, and of the local
+    # packages in its folder, whose warnings are in the report too. Package.swift is compiled every time by an option of
+    # the build.
     Scenario: The package's own code goes, its plugins included, and its dependencies' stays built
       SwiftPM keeps compiled plugins in a folder of their own, by name with - as _.
 
@@ -410,3 +411,25 @@ Feature: Compiler warnings, read from a build's output
         | out/Intermediates.noindex/Coins.build/Coin.o |
         | plugins/cache/CoinPlugin                     |
         | plugins/cache/CoinPlugin-state.json          |
+
+    Scenario: A local package in the package's folder is compiled again too, and one elsewhere isn't
+      SwiftStats measures none of its functions, but a warning in it is in the package's folder, so it is in the report.
+      The plugins of all packages go with it, since SwiftPM keeps them in one folder and names none's package.
+
+      Given the package Shop with the targets:
+        | name | type    |
+        | Till | library |
+      And the local packages it depends on:
+        | name  | folder         |
+        | Coins | Packages/Coins |
+        | Tax   | ../Tax         |
+      And the last scan's build directory holds:
+        | file                                         |
+        | out/Intermediates.noindex/Shop.build/Till.o  |
+        | out/Intermediates.noindex/Coins.build/Coin.o |
+        | out/Intermediates.noindex/Tax.build/Rate.o   |
+        | plugins/cache/CoinPlugin                     |
+      When SwiftStats clears the build directory for the next build
+      Then the build directory holds:
+        | file                                       |
+        | out/Intermediates.noindex/Tax.build/Rate.o |

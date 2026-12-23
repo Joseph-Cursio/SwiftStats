@@ -45,7 +45,9 @@ struct BuildSessionTests {
             #expect(status.reason == nil)
             #expect(status.version == "Apple Swift version 9.9 (fake)")
             #expect(status.options == [
-                Self.invocation, "rebuild: root package intermediates and plugins", ".swift-version: absent",
+                Self.invocation,
+                "rebuild: intermediates and plugins of the package and of local packages in its folder",
+                ".swift-version: absent",
                 "toolchain: Apple Swift version 9.9 (fake)", "map: " + TimingMapper.rule,
                 "warnings: " + WarningReader.rule
             ])
@@ -172,6 +174,7 @@ struct BuildSessionTests {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try Data().write(to: folder.appendingPathComponent(file))
             }
+            try BuildHarness.list([NestedPackages.Package(name: "IndexFixture", path: root.path)], root: root)
         }
         try BuildHarness.run(try FakeToolchain.recordedBuild(), prepare: plant) { outcome in
             #expect(outcome.run.status.state == .ran && outcome.run.status.reason == nil)
@@ -194,6 +197,7 @@ struct BuildSessionTests {
                 at: root.appendingPathComponent(".swiftstats/index-build/out"),
                 withIntermediateDirectories: true
             )
+            try BuildHarness.list([NestedPackages.Package(name: "IndexFixture", path: root.path)], root: root)
         }
         try BuildHarness.run(try FakeToolchain.recordedBuild(), prepare: plant) { outcome in
             let note = "timings may be incomplete: no root intermediates named IndexFixture.build to remove"

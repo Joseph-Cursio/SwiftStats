@@ -96,7 +96,9 @@ struct BuildSessionFailureTests {
             #expect(outcome.swiftCalls.isEmpty)
             #expect(outcome.run.identity == nil && outcome.run.executable == outcome.toolchain.proxy)
             #expect(outcome.run.status.options == [
-                BuildAdapter.invocation, "rebuild: root package intermediates and plugins", ".swift-version: absent"
+                BuildAdapter.invocation,
+                "rebuild: intermediates and plugins of the package and of local packages in its folder",
+                ".swift-version: absent"
             ])
         }
     }
