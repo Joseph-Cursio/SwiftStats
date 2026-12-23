@@ -22,8 +22,9 @@
 //  (`MutationSession+Kept`). A run discards a pending run it finds, with a
 //  warning; a resume continues it instead, or stores the kept results. A `--since` run (design §6.1) works out
 //  SwiftMutator's selection in the copy first, runs with `--since` and its
-//  base's full commit, records its mode and base in `pending.json`, and is
-//  failed, nothing of it kept, when its results header no longer matches
+//  base's full commit, tests its timeouts again when the base had a longer
+//  time limit (`MutationSession+Timeouts`), records its mode and base in
+//  `pending.json`, and is failed, nothing of it kept, when its results header no longer matches
 //  the base (`MutationBase.postRunRefusal`).
 //
 
@@ -184,7 +185,8 @@ struct MutationSession {
     /// Writes the configuration, warms the build, records the pending run,
     /// runs SwiftMutator with `command` and reads what it left. A
     /// `--since` run first works out SwiftMutator's selection in the copy,
-    /// and runs with `--since` and the base's full commit.
+    /// and runs with `--since` and the base's full commit, and its timeouts
+    /// are tested again when the base's results had a longer time limit.
     private func tested(with command: MutationCommand) throws(MutationFailure) -> Outcome {
         let settings = job.settings
         let configuration = directory.configuration
@@ -214,7 +216,8 @@ struct MutationSession {
         try pending.write(in: directory)
         let finished = try command.run(arguments, afterStop: afterInterruption(of: pending, in: command.copy))
         let file = try command.resultsFile(output: finished.output)
-        let outcome = try judged(finished, file: file, command: command, warmBuild: build)
+        let first = try judged(finished, file: file, command: command, warmBuild: build)
+        let outcome = retestingTimeouts(after: first, of: pending, in: file, with: command)
         try record(pending, after: outcome, file: file, work: command.copy.work)
         let complete = try outcome.with(changes: withTree(changed, after: outcome, in: command.copy.project))
         try keepUntilStored(pending, after: complete)

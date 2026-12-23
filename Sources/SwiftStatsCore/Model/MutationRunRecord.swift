@@ -51,9 +51,11 @@ public struct MutationRunRecord: Codable, Hashable, Sendable {
     public let skipCoverage: Bool
     /// Whether its last header lists the mutants of code no test ran.
     public let listsNotCovered: Bool
-    /// How many mutants it tested at once.
+    /// How many mutants it tested at once, the most of its sessions' when
+    /// they differ.
     public let workers: Int
-    /// Its time limit per mutant, in seconds; nil when not recorded.
+    /// Its time limit per mutant, in seconds, the longest of its sessions'
+    /// when they differ; nil when not recorded.
     public let timeoutSeconds: Double?
     /// Whether it stopped a mutant's tests at the first failure.
     public let stopsAtFirstFailure: Bool

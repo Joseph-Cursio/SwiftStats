@@ -138,15 +138,19 @@ enum MutationResultsFile {
     /// The run's facts from `headers`, its readable sessions' headers in
     /// order; nil when there are none. The build, toolchain and settings
     /// come from the first, and from the last the ones a resume can change,
-    /// but for the workers and time limit: those are the last session's
-    /// that tested a mutant (`workers` above 0 and `timeoutSeconds`
-    /// written), or else the first's, since a resumed session with nothing
-    /// left to test writes `workers` 0 and no `timeoutSeconds`.
+    /// but for the workers and time limit. Those are the most and the
+    /// longest of the sessions that tested a mutant (`workers` above 0 and
+    /// `timeoutSeconds` written), or else the first's, since a resumed
+    /// session with nothing left to test writes `workers` 0 and no
+    /// `timeoutSeconds`. A session never has more workers than mutants to
+    /// test, so one that tests a timeout again has 1. A session under
+    /// SwiftMutator's default sets its own limit, and only the longest is
+    /// no shorter than what judged any result.
     static func facts(of headers: [HeaderLine]) -> MutationRunFacts? {
         guard let first = headers.first, let last = headers.last else {
             return nil
         }
-        let tested = headers.last { $0.workers > 0 && $0.timeoutSeconds != nil } ?? first
+        let testing = headers.filter { $0.workers > 0 && $0.timeoutSeconds != nil }
         return MutationRunFacts(
             startedAt: first.startedAt,
             executableSHA256: first.provenance.executableSHA256,
@@ -156,8 +160,8 @@ enum MutationResultsFile {
             sdkEnvironment: first.provenance.environment,
             operators: first.operators,
             skipCoverage: first.skipCoverage,
-            workers: tested.workers,
-            timeoutSeconds: tested.timeoutSeconds,
+            workers: testing.map(\.workers).max() ?? first.workers,
+            timeoutSeconds: testing.compactMap(\.timeoutSeconds).max() ?? first.timeoutSeconds,
             stopsAtFirstFailure: last.stopsAtFirstFailure,
             mutantsDiscovered: last.mutantsDiscovered,
             mutantsDropped: last.mutantsDropped,

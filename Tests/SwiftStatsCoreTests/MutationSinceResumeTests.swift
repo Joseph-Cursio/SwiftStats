@@ -19,7 +19,12 @@ struct MutationSinceResumeTests {
     /// results file with those lines left out and an `aborted` end, and
     /// SwiftMutator's exit for an abort.
     private static func aborted() throws -> FakeMutator.Scenario {
-        var scenario = try SinceHarness.scenario("since")
+        aborted(try SinceHarness.scenario("since"))
+    }
+
+    /// `recorded`, a run that finished, aborted before its last mutants.
+    private static func aborted(_ recorded: FakeMutator.Scenario) -> FakeMutator.Scenario {
+        var scenario = recorded
         let lines = (scenario.results ?? "").split(separator: "\n").map(String.init)
         let end = (lines.last ?? "").replacingOccurrences(
             of: #""reason":"finished""#,
@@ -75,6 +80,31 @@ struct MutationSinceResumeTests {
         #expect(status?.state == .ran)
         #expect(status?.reason?.hasPrefix("merged: 2 files retested since 37124375f4, 5 carried") == true)
         #expect(try PendingMutationRun.read(in: directory) == nil)
+    }
+
+    @Test("an aborted run's timeouts aren't tested again until its resume has finished, and then are")
+    func retested() throws {
+        let harness = try SinceHarness()
+        defer { harness.remove() }
+        var full = try SinceHarness.scenario("full")
+        full.results = MutationSinceTimeoutTests.limited(full.results, to: "28.69", workers: 4)
+        _ = try harness.scan("main", acting: full, request: .full, in: harness.workspace)
+        var aborted = try MutationSinceTimeoutTests.since(timingOut: true, resumedUnder: "28.69")
+        aborted = Self.aborted(aborted)
+        let before = harness.runs()
+
+        _ = try harness.scan("since", acting: aborted, request: .since("main"), in: harness.workspace)
+        let directory = MutationDirectory(lookingIn: harness.root)
+        let pending = try #require(try PendingMutationRun.read(in: directory))
+        let aborting = harness.runs() - before
+        _ = try harness.scan("since", acting: Self.resuming(), request: .resume, in: harness.workspace)
+
+        #expect(aborting == 1)
+        #expect(pending.command.contains("--timeout") == false && pending.first == nil)
+        let resuming = harness.fake.calls(of: "swift-mutator").filter { $0.first == "run" }.suffix(2)
+        #expect(harness.runs() - before == 3)
+        #expect(resuming.first?.contains("--timeout") == false)
+        #expect(resuming.last?.suffix(4).prefix(3) == ["--timeout", "28.69", "--resume"])
     }
 
     @Test(

@@ -13,7 +13,9 @@
 //  command and `--resume <results file>`, with no warm build, since the
 //  copy keeps the run's own; the command is the run's own, so a `--since`
 //  run is resumed with its `--since`, and its selection is worked out in
-//  the copy again for the merge. The record names the file before
+//  the copy again for the merge, and its timeouts are tested again as a
+//  run's are (`MutationSession+Timeouts`); when it was stopped while it
+//  tested them again and that fails now, the first run's results stand. The record names the file before
 //  SwiftMutator starts, when the scan that left it couldn't (a scan
 //  killed outright, or an older SwiftStats). SwiftMutator
 //  appends a session to that file, or, when it stops before its first
@@ -77,17 +79,28 @@ extension MutationSession {
             before: before
         )
         var outcome = try judged(finished, file: file, command: command, warmBuild: nil)
-        // A run its header no longer lets merge with the base would fail
-        // the same way when resumed again, so it isn't kept for one.
-        if outcome.exit.state == .failed, outcome.exit.resumable == false, refusedAfterRun(outcome) == false,
-           case .results = Self.read(resume.resultsFile).1 {
-            outcome = outcome.ending(outcome.exit.keepingCopy(
-                hinting: finished.termination != .exited(MutationExit.resumeRefusedStatus)
-            ))
+        if let retested = retested(resume.pending, endingAs: outcome) {
+            outcome = retested
+        } else {
+            outcome = keepingResumable(outcome, finished: finished, file: resume.resultsFile)
+            outcome = retestingTimeouts(after: outcome, of: resume.pending, in: resume.resultsFile, with: command)
         }
         try record(resume.pending, after: outcome, file: resume.resultsFile, work: copy.work)
         outcome = try outcome.with(changes: withTree(changed, after: outcome, in: copy.project))
         try keepUntilStored(resume.pending, after: outcome)
         return ended(outcome, copy: copy)
+    }
+    /// `outcome`, what a resume that ended as `finished` left, still
+    /// resumable when it failed and `file`, the results it continued, still
+    /// reads. A run its header no longer lets merge with the base would
+    /// fail the same way when resumed again, so it isn't kept for one.
+    private func keepingResumable(_ outcome: Outcome, finished: MutationCommand.Finished, file: URL) -> Outcome {
+        guard outcome.exit.state == .failed, outcome.exit.resumable == false, refusedAfterRun(outcome) == false,
+              case .results = Self.read(file).1 else {
+            return outcome
+        }
+        return outcome.ending(outcome.exit.keepingCopy(
+            hinting: finished.termination != .exited(MutationExit.resumeRefusedStatus)
+        ))
     }
 }
