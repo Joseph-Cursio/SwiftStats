@@ -63,6 +63,7 @@ enum HistoryCollector {
         }
         let facts = commits.map(classifier.facts(of:))
         let log = commitLog(commits, facts)
+        let dateWarnings = commits.indices.filter { facts[$0].files > 0 }.compactMap { commits[$0].dateWarning }
         let seeds = side(anchorFiles.map { (path: $0.key, blob: $0.value) }, parsed: parsed)
         let chain = chain(of: input, seeds: seeds, events: events)
         let measures = HistoryMeasures(
@@ -88,7 +89,7 @@ enum HistoryCollector {
             sweepCommits: notes(commits, facts, events, reason: \.sweepReason) { $0.isSweep },
             families: measures.families(),
             coupling: measures.coupling(minimumSupport: input.options.couplingMinSupport),
-            warnings: (shallowWarnings(top: top) + placingWarnings + chain.warnings).sorted()
+            warnings: (shallowWarnings(top: top) + placingWarnings + dateWarnings + chain.warnings).sorted()
         )
     }
 
@@ -113,7 +114,7 @@ enum HistoryCollector {
         let entries = logged.map { index in
             HistoryLogEntry(
                 hash: commits[index].hash,
-                date: date(commits[index].time),
+                date: date(commits[index].timeOrEpoch),
                 sweep: facts[index].isSweep,
                 fix: facts[index].isFix
             )
@@ -262,7 +263,7 @@ enum HistoryCollector {
         commits.indices.filter { facts[$0].files > 0 && facts[$0].inWindow && include(facts[$0]) }.map { index in
             HistoryCommitNote(
                 commit: commits[index].hash,
-                date: date(commits[index].time),
+                date: date(commits[index].timeOrEpoch),
                 subject: commits[index].subject,
                 files: facts[index].files,
                 families: events[index].filter { $0.changed && $0.new != nil }.count,

@@ -9,8 +9,9 @@
 struct HistoryCommit: Hashable, Sendable {
     /// The commit hash.
     let hash: String
-    /// Its committer time, in seconds since 1970.
-    let time: Int
+    /// Its committer time, in seconds since 1970; nil when the commit holds
+    /// none that git can read, as a damaged or badly imported one may.
+    let time: Int?
     /// The first paragraph of its message, its lines joined by spaces
     /// (git's `%s`).
     let subject: String
@@ -20,4 +21,15 @@ struct HistoryCommit: Hashable, Sendable {
     let body: String
     /// The files it changed in the package.
     let changes: [FileChange]
+
+    /// Its committer time, or 1970's start when that can't be read, so the
+    /// commit counts as an old one.
+    var timeOrEpoch: Int {
+        time ?? 0
+    }
+
+    /// The warning that its committer time can't be read, or nil when it can.
+    var dateWarning: String? {
+        time == nil ? "git can't read the date of commit \(hash), so it counts as made in 1970" : nil
+    }
 }

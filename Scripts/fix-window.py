@@ -15,8 +15,8 @@ Tests/Fixtures/FixLabels/<name>.window.json:
 - subject and body: git's %s and %b, as SwiftStats' history walk reads them
   (GitHistoryWalk): the body keeps its trailers and the line break ending its
   last line (a GitHub squash merge's message can end without one), and is
-  empty for a subject-only message. A message that isn't UTF-8 is read as
-  Latin-1, as the walk reads it.
+  empty for a subject-only message. A subject or body that isn't UTF-8 is read
+  as Latin-1, as the walk reads it.
 - swiftFiles: the files the commit changed that match the pathspec, a rename
   counting once, by whichever of its paths the pathspec keeps. The walk diffs
   the whole package directory and counts a change by its new path (its old
@@ -37,13 +37,16 @@ for example `Scripts/fix-window.py SwiftProjectLintRules ~/xcode_projects/SwiftP
 
 import json
 import os
+import re
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX_LABELS = os.path.join(ROOT, "Tests", "Fixtures", "FixLabels")
-# Starts each commit in git's output; the fields within it end in NUL.
-COMMIT_MARKER = b"\x01"
+# The first field of each commit in git's output, whose fields end in NUL. A
+# message can hold the same text, so it is looked for only after the fields a
+# message is in.
+COMMIT_START = re.compile(rb"\x01[0-9a-f]{40}")
 # Hash, time, subject, body and the empty field ending the format.
 FIELDS_BEFORE_FILES = 5
 ABOUT = ("Every commit in the fix-label window of {name}.json, as Scripts/fix-window.py lists it: "
@@ -53,7 +56,7 @@ ABOUT = ("Every commit in the fix-label window of {name}.json, as Scripts/fix-wi
 
 
 def decoded(data):
-    """The text of one commit's output, read as the history walk reads it."""
+    """The text of one field, read as the history walk reads it."""
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
@@ -74,14 +77,18 @@ def window(repo, labels):
     ]
     output = subprocess.run(arguments, cwd=repo, check=True, capture_output=True).stdout
     commits = []
-    for chunk in output.split(COMMIT_MARKER)[1:]:
-        fields = decoded(chunk).split("\0")
-        if len(fields) < FIELDS_BEFORE_FILES:
-            sys.exit(f"unexpected git output: {fields!r}")
+    rest = output.split(b"\0")[:-1]
+    while rest:
+        start, rest = rest[:FIELDS_BEFORE_FILES], rest[FIELDS_BEFORE_FILES:]
+        if len(start) < FIELDS_BEFORE_FILES or not COMMIT_START.fullmatch(start[0]):
+            sys.exit(f"unexpected git output: {start!r}")
+        count = next((index for index, field in enumerate(rest) if COMMIT_START.fullmatch(field)), len(rest))
+        names, rest = rest[:count], rest[count:]
+        fields = [decoded(field) for field in start]
         # The first file name follows the format's line break.
-        files = [name.removeprefix("\n") for name in fields[FIELDS_BEFORE_FILES:]]
+        files = [decoded(name).removeprefix("\n") for name in names]
         commits.append({
-            "commit": fields[0], "time": int(fields[1]), "subject": fields[2], "body": fields[3],
+            "commit": fields[0][1:], "time": int(fields[1]), "subject": fields[2], "body": fields[3],
             "swiftFiles": len([name for name in files if name]),
         })
     return pathspec, commits
