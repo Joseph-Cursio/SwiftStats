@@ -2,8 +2,9 @@ Feature: Compiler warnings, read from a build's output
   scan --index builds the package and reads what the compiler prints. SwiftStats turns each diagnostic into its place,
   its severity, its message, the stable ID the compiler ends it with (such as pbd_never_used) and its group (such as
   NoUsage), so that warnings can be counted by ID and placed on functions. Everything else the compiler prints, mostly
-  pictures of the source and the time each function took to check, has to be told apart from it. The last three rules
-  say which of the diagnostics the report then lists as compiler warnings.
+  pictures of the source and the time each function took to check, has to be told apart from it. Three of the
+  last four rules say which of the diagnostics the report then lists as compiler warnings, and the last says how every
+  scan gets all of them.
 
   The samples follow what Swift 6.4 prints with -debug-diagnostic-names, which SwiftStats' build passes, with paths and
   long lines shortened. Lines with the ID some_id are made up.
@@ -382,3 +383,30 @@ Feature: Compiler warnings, read from a build's output
         | place                        | rule                    | message                                  |
         | Sources/Shop/Till.swift:4:21 | availability_deprecated | 'guess()' is deprecated: count the coins |
         | Sources/Shop/Till.swift:4:21 | availability_deprecated | 'peek()' is deprecated: open the till    |
+
+  Rule: Every scan compiles the whole package again, so none of its warnings goes missing
+
+    # The compiler prints a warning only when it compiles the code, and the build directory is kept from scan to scan.
+    # So before each build, SwiftStats deletes what the last one compiled of the package itself. Package.swift is
+    # compiled every time too, by an option of the build.
+    Scenario: The package's own code goes, its plugins included, and its dependencies' stays built
+      SwiftPM keeps compiled plugins in a folder of their own, by name with - as _.
+
+      Given the package Shop with the targets:
+        | name     | type    |
+        | Till     | library |
+        | make-tax | plugin  |
+      And the last scan's build directory holds:
+        | file                                         |
+        | out/Intermediates.noindex/Shop.build/Till.o  |
+        | out/Intermediates.noindex/Coins.build/Coin.o |
+        | plugins/cache/make_tax                       |
+        | plugins/cache/make_tax-state.json            |
+        | plugins/cache/CoinPlugin                     |
+        | plugins/cache/CoinPlugin-state.json          |
+      When SwiftStats clears the build directory for the next build
+      Then the build directory holds:
+        | file                                         |
+        | out/Intermediates.noindex/Coins.build/Coin.o |
+        | plugins/cache/CoinPlugin                     |
+        | plugins/cache/CoinPlugin-state.json          |

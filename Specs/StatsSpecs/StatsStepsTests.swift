@@ -32,7 +32,7 @@ struct StatsStepsTests {
 
     /// Every failing scenario.
     static let failing = failingForKeys + failingForCommits + failingForConfiguration
-        + failingForDiagnostics + failingForCounts
+        + failingForDiagnostics + failingForBuildDirectory + failingForCounts
 
     /// Every phrase the step definitions match.
     private static func phrases() throws -> [String] {

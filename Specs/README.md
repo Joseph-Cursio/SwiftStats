@@ -19,7 +19,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/identity/function_keys.feature](Features/identity/function_keys.feature) | The key every metric is attached to a function by: what is in it, what stays out, and when it names the file |
 | [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, and why one doesn't |
 | [Features/configuration/signal_thresholds.feature](Features/configuration/signal_thresholds.feature) | The limits under `signals:` in `.swiftstats.yml`, their defaults and their ranges |
-| [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, and which of them the report lists |
+| [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |
 | [Features/sitrep/counts.feature](Features/sitrep/counts.feature) | The counts taken by Sitrep's rules |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [StatsSpecs](StatsSpecs) | The `StatsSpecs` target: the step definitions, their own tests, and the tests that run every feature |

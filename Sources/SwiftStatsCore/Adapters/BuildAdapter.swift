@@ -40,7 +40,7 @@ enum BuildAdapter {
     static let invocation = (["swift"] + BuildSession.arguments(scratch: ".swiftstats/\(BuildSession.directoryName)"))
         .joined(separator: " ")
     /// The second option: what each build deletes first.
-    static let rebuildOption = "rebuild: root package intermediates"
+    static let rebuildOption = "rebuild: root package intermediates and plugins"
     /// What the options naming the mapping rules start with: a run that
     /// ran records them, after the toolchain.
     static let ruleOptionLeads = ["map: ", "warnings: "]

@@ -1,8 +1,8 @@
 # Step vocabulary
 
-The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (code, commits, a configuration file, a report's values), never how SwiftStats is built.
+The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (code, commits, a configuration file, a report's values), never how SwiftStats is built. What a scan leaves in the package's `.swiftstats` folder counts as something a user sees.
 
-The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel, and none writes to the disk, or runs git or a build.
+The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel, and none runs git or a build, or writes to the disk, but for the files of `Given the last scan's build directory holds:`, in a temporary folder.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is SwiftGherkin's subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous. In a table, `\n` is a line break and `\|` a bar.
 
@@ -18,6 +18,8 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given .git-blame-ignore-revs holds:` and a doc string | The repository's file of commits to ignore, as the scanned commit holds it. | `CommitClassifier.ignoreRevs(in:)`. |
 | `Given the build's standard error:` and a doc string | What `scan --index`'s build printed on its standard error, where the compiler's diagnostics are. | The `stderr` of `BuildOutputReader.read`. |
 | `Given the build's task log:` and a doc string | What it printed on its standard output. | The `log` of `BuildOutputReader.read`. |
+| `Given the package {word} with the targets:` and a `name`, `type` table | The package and its targets, as `swift package describe` gives them. | A `DescribedPackage`. |
+| `Given the last scan's build directory holds:` and a one-column `file` table | What an earlier `scan --index` left in the build directory, by path from it. | Empty files at those paths in a temporary folder, removed with the scenario. |
 
 ## When
 
@@ -27,6 +29,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats classifies the commits` | Each commit is judged under the scenario's configuration and `.git-blame-ignore-revs`. The report also leaves out commits outside `history.window`, and those that changed none of the package's Swift files; a scenario can't show either. A configuration that is refused fails the step. | `CommitClassifier.facts(of:)`. |
 | `When SwiftStats reads the configuration` | `.swiftstats.yml` is read or refused. | `SwiftStatsConfiguration.parse`; the refusal is the reason `ScanError.configurationInvalid` gives. |
 | `When SwiftStats reads the build's output` | The build's two outputs become diagnostics. | `BuildOutputReader.read(stderr:log:)`. |
+| `When SwiftStats clears the build directory for the next build` | What the last build compiled of the package itself is deleted, as before every index build. | `RootBuildProducts.remove()`. |
 | `When SwiftStats counts as Sitrep does` | The files' counts for the report's `sitrep` block. | `SitrepFileVisitor.facts` for each file, in path order as a scan takes them, then `SitrepCounter.report`. |
 
 ## Then
@@ -47,6 +50,7 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then {int} other warning lines are counted` | How many lines start with `warning: ` and aren't diagnostics. | `BuildOutput.otherWarningLines`. |
 | `Then the compiler warnings are:` and a table whose first column is `place`, then any of `rule`, `group` and `message` | The compiler warnings a report lists, by place. The package is in `/pkg`, and SwiftStats builds it in `/pkg/.swiftstats/index-build`. `place` is given from the package's root. `rule` is the ID, or `unidentified`. | `WarningReader.read`, for a package with no targets, so no warning is taken for a plugin's, and the scenario's Swift files, if it wrote any. |
 | `Then {int} warnings are dropped and {int} are unmapped` | How many warnings the report leaves out: those outside the package or in its build directory, then those with no place in a file. | `WarningReader.Read.dropped` and `unmapped`. |
+| `Then the build directory holds:` and a one-column `file` table | Every file left in the build directory, by path from it, in order. | The files in the temporary folder. |
 | `Then the counts include:` and a `count`, `value` table | These counts have these values. A count has its name in the report's `sitrep` block; `UIViewController`, `UIView` and `SwiftUI.View` are the ones under `inheritances`. A longest file or type is `<name>: <lines>`. | `SitrepReport`. |
 | `Then the imports are:` and a `module`, `count` table | Every import, by the text after `import`, a comment on its line included, the most imported first, then by name. | `SitrepReport.imports`. |
 

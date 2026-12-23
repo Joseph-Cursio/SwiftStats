@@ -12,11 +12,11 @@
 //  toolchain's own `swift`, the scratch path before the subcommand (after
 //  it, `describe` writes nothing), keeping the description in the build
 //  directory and mapping each C99 module name to its target; remove the
-//  root package's intermediates, named after the manifest, so the build
-//  re-times and re-diagnoses every root file while dependencies stay warm
-//  (noting when a build directory holds none, since a later Swift Build
-//  layout would otherwise leave timings silently partial); build (§1.4),
-//  standard output and standard error written to files, never pipes; put
+//  root package's intermediates and compiled plugins (`RootBuildProducts`),
+//  so the build prints every root file's timings and warnings again while
+//  dependencies stay warm (noting when a build directory holds no root
+//  intermediates); build (§1.4), standard output and standard error
+//  written to files, never pipes; put
 //  `Package.resolved` back, whether the build succeeded, failed or was
 //  interrupted (`ScratchRegistry` does on an interruption); hash the
 //  scanned files again, listing those changed since they were parsed; and
@@ -112,9 +112,6 @@ struct BuildSession {
     static let storeDirectory = "out"
     /// What the store holds when the build wrote one.
     static let unitsPath = "v5/units"
-    /// Where Swift Build keeps each package's intermediates, in the store's
-    /// directory.
-    static let intermediatesDirectory = "Intermediates.noindex"
     /// What the note of a run that found no root intermediates to remove
     /// starts with.
     static let incompleteLead = "timings may be incomplete"
@@ -129,8 +126,6 @@ struct BuildSession {
     private static let frontendFlags = [
         "-debug-time-function-bodies", "-debug-time-expression-type-checking", "-debug-diagnostic-names"
     ]
-    /// The extension Swift Build gives a package's intermediates folder.
-    private static let intermediatesExtension = "build"
     /// The status SwiftPM exits with when its argument parser refuses an
     /// argument (`EX_USAGE`), as Swift 6.1.2 refuses `--build-system
     /// swiftbuild`; a build that ran and failed exits 1 (6.4.1, measured).
@@ -145,10 +140,14 @@ struct BuildSession {
     let files: [FileRecord]
 
     /// The build's arguments after `swift`, with `scratch` as the scratch
-    /// path: each flag its own element (design §1.4).
+    /// path: each flag its own element (design §1.4). Without
+    /// `--manifest-cache none`, SwiftPM compiles a `Package.swift` only when
+    /// its text is new to the user's shared cache, outside the build
+    /// directory, and a manifest's warnings are printed only then.
     static func arguments(scratch: String) -> [String] {
         ["build", "--build-tests"] + CoverageSession.buildSystemFlags
-            + ["-c", "debug", "-v", "--no-color-diagnostics", "--scratch-path", scratch]
+            + ["-c", "debug", "-v", "--no-color-diagnostics"]
+            + ["--manifest-cache", "none", "--scratch-path", scratch]
             + ["-Xswiftc", "-index-include-locals"]
             + frontendFlags.flatMap { ["-Xswiftc", "-Xfrontend", "-Xswiftc", $0] }
     }
@@ -262,12 +261,14 @@ struct BuildSession {
         )
     }
 
-    /// Describes the package, maps its modules, removes its intermediates
-    /// and builds it, calling `ranBuild` as `build(ranBuild:)` does.
+    /// Describes the package, maps its modules, removes what an earlier
+    /// build compiled of it and builds it, calling `ranBuild` as
+    /// `build(ranBuild:)` does.
     private func describeAndBuild(ranBuild: (URL) -> Void) throws -> Built {
         let package = try describe()
         let modules = try Self.moduleMap(of: package)
-        let notes = try removeRootIntermediates(named: package.name)
+        let stale = RootBuildProducts(build: command.build, package: package, replacements: command.replacements)
+        let notes = try stale.remove()
         try build(ranBuild: ranBuild)
         return Built(package: package, modules: modules, notes: notes)
     }
@@ -295,29 +296,6 @@ struct BuildSession {
                 description: MarkdownCode.span(display) + " printed no package description SwiftStats reads: \(reason)"
             )
         }
-    }
-
-    /// Removes the root package's intermediates, `out/Intermediates.noindex/<name>.build`;
-    /// a note when the store's directory exists without them.
-    private func removeRootIntermediates(named name: String) throws -> [String] {
-        let fileManager = FileManager.default
-        let out = command.build.appendingPathComponent(Self.storeDirectory)
-        let folderName = "\(name).\(Self.intermediatesExtension)"
-        let folder = out.appendingPathComponent(Self.intermediatesDirectory).appendingPathComponent(folderName)
-        guard fileManager.fileExists(atPath: folder.path) else {
-            return fileManager.fileExists(atPath: out.path)
-                ? ["\(Self.incompleteLead): no root intermediates named \(folderName) to remove"]
-                : []
-        }
-        do {
-            try fileManager.removeItem(at: folder)
-        } catch {
-            throw CoverageFailure(
-                description: "could not remove the root package's intermediates: "
-                    + SwiftInferTargetRun.reason(for: error, replacing: command.replacements)
-            )
-        }
-        return []
     }
 
     /// Runs the build in the package root, its standard output and

@@ -17,11 +17,11 @@ struct IndexGroupTests {
     /// fake's and the package pinning no toolchain (design §1.8).
     private static let ranOptions = [
         "swift build --build-tests --build-system swiftbuild -c debug -v --no-color-diagnostics "
-            + "--scratch-path .swiftstats/index-build -Xswiftc -index-include-locals "
+            + "--manifest-cache none --scratch-path .swiftstats/index-build -Xswiftc -index-include-locals "
             + "-Xswiftc -Xfrontend -Xswiftc -debug-time-function-bodies "
             + "-Xswiftc -Xfrontend -Xswiftc -debug-time-expression-type-checking "
             + "-Xswiftc -Xfrontend -Xswiftc -debug-diagnostic-names",
-        "rebuild: root package intermediates",
+        "rebuild: root package intermediates and plugins",
         ".swift-version: absent",
         "toolchain: Apple Swift version 9.9 (fake)",
         "map: " + TimingMapper.rule,

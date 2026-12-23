@@ -167,7 +167,7 @@ fi
 "$swift" package --scratch-path "$build" describe --type json > "$build/swiftstats-describe.json"
 cp "$build/swiftstats-describe.json" "$work/describe.json"
 code=0
-"$swift" build --build-tests --build-system swiftbuild -c debug -v --no-color-diagnostics \
+"$swift" build --build-tests --build-system swiftbuild -c debug -v --no-color-diagnostics --manifest-cache none \
     --scratch-path "$build" \
     -Xswiftc -index-include-locals \
     -Xswiftc -Xfrontend -Xswiftc -debug-time-function-bodies \
