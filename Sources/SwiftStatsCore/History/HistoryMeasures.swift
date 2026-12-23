@@ -159,7 +159,8 @@ struct HistoryMeasures {
     /// Pairs of families changed together by at least `minimumSupport`
     /// non-sweep commits in the window. A pair's first family is the first
     /// by id, then file; pairs go by support, most first, then by their
-    /// families. Ids and paths compare in NFC by their bytes.
+    /// families. Two families with one lineage are one property the scan
+    /// split (`HistoryChain`), not a pair. Ids and paths compare in NFC by their bytes.
     func coupling(minimumSupport: Int) -> [CouplingPair] {
         var byCommit: [Int: [Int]] = [:]
         var changeCounts: [Int: Int] = [:]
@@ -177,7 +178,8 @@ struct HistoryMeasures {
         for positions in byCommit.values {
             let sorted = positions.sorted()
             for (offset, first) in sorted.enumerated() {
-                for second in sorted[(offset + 1)...] {
+                for second in sorted[(offset + 1)...]
+                where chain.families[first].lineage != chain.families[second].lineage {
                     support[first, default: [:]][second, default: 0] += 1
                 }
             }

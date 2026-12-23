@@ -28,6 +28,7 @@ extension SnapshotScanner {
             packagePath: packagePath,
             targets: outcome.report.targets,
             records: outcome.report.records,
+            keysInFile: outcome.keysInFile,
             files: outcome.report.files,
             excluded: outcome.configuration.excluded,
             options: options

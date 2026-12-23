@@ -11,6 +11,9 @@ struct ScanMeasurements {
     /// Function records, keys resolved and scores joined; side effects are
     /// joined after measuring.
     var records: [FunctionRecord]
+    /// The key history knows a record by, by its key in `records`, where
+    /// the two differ (`KeyCollisions.keysInFile`).
+    let keysInFile: [String: String]
     /// Type records.
     let types: [TypeRecord]
     /// File records.

@@ -111,8 +111,7 @@ extension PackageScanner {
             measured: measured
         )
         let dependencies = dependencies(of: package, root: root, configuration: configuration)
-        let warnings = measured.warnings + Self.unusedKeyWarnings(configuration) + external.warnings
-            + Self.unbuiltTests(package, root: root) + dependencies.warnings
+        let own = measured.warnings + Self.unusedKeyWarnings(configuration) + Self.unbuiltTests(package, root: root)
         return ScanOutcome(
             report: ScanReport(
                 schemaVersion: ScanReport.currentSchemaVersion,
@@ -130,7 +129,7 @@ extension PackageScanner {
                 findings: external.findings.sorted(by: Self.findingOrder),
                 tests: measured.tests.sorted(by: Self.testOrder),
                 dependencies: dependencies.report,
-                warnings: warnings.sorted(by: Self.warningOrder),
+                warnings: (own + external.warnings + dependencies.warnings).sorted(by: Self.warningOrder),
                 effects: effects.summary,
                 properties: external.properties,
                 clones: external.clones?.report,
@@ -143,7 +142,8 @@ extension PackageScanner {
             measureMilliseconds: scan.milliseconds,
             adapters: external.timed,
             effects: effects,
-            dependencies: dependencies
+            dependencies: dependencies,
+            keysInFile: measured.keysInFile
         )
     }
 

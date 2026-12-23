@@ -65,7 +65,8 @@ struct BinaryIdentityTests {
                 warnings: [],
                 executable: nil,
                 milliseconds: 0
-            )
+            ),
+            keysInFile: [:]
         )
     }
 

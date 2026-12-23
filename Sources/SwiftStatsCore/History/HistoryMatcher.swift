@@ -6,7 +6,9 @@
 //  the families of the old and new versions of the changed files, matched
 //  with diff's rules (§6.6) plus three that only history uses: the same key
 //  across a move to another target, the same name after a signature change,
-//  and a similar body. A family's change is any §6.6 status but a pure move.
+//  and a similar body. Before them, a key several of the commit's files hold,
+//  file parts aside, is matched file by file, as git paired the files
+//  (`FilePairing`). A family's change is any §6.6 status but a pure move.
 //
 
 /// Matches families across one commit.
@@ -17,9 +19,16 @@ enum HistoryMatcher {
     private static let maximumSimilarPairs = 250_000
 
     /// The events of a commit whose changed files were `old` before and `new`
-    /// after. `moduleMoves` maps an old file to its new module when a rename
-    /// moved it to another target.
-    static func events(old: CommitSide, new: CommitSide, moduleMoves: [String: String]) -> [HistoryEvent] {
+    /// after. `filePairs` maps each old file to the new one git paired it
+    /// with, which is itself unless a rename moved it, and `moduleMoves`
+    /// maps an old file to its new module when a rename moved it to another
+    /// target.
+    static func events(
+        old: CommitSide,
+        new: CommitSide,
+        filePairs: [String: String],
+        moduleMoves: [String: String]
+    ) -> [HistoryEvent] {
         let (movedSide, originalModules) = moved(old, moduleMoves: moduleMoves)
         let oldFamilies = FunctionFamily.families(movedSide.rows)
         var originalIDs: [FamilyRef: String] = [:]
@@ -29,10 +38,11 @@ enum HistoryMatcher {
             }
         }
         let newFamilies = FunctionFamily.families(new.rows)
-        let base = FamilyMatcher.match(old: oldFamilies, new: newFamilies)
+        let shared = FilePairing.match(oldFamilies, newFamilies, originalIDs: originalIDs) { filePairs[$0] }
+        let base = FamilyMatcher.match(old: shared.unmatchedOld, new: shared.unmatchedNew)
         // A key that only matched because its module was rewritten is a
         // module-moved key, however git saw the move.
-        var matches = base.matches.map { match -> FamilyMatcher.Match in
+        var matches = (shared.matches + base.matches).map { match -> FamilyMatcher.Match in
             guard originalModules[match.old.file] != nil,
                   match.method.uncertainty < MatchMethod.moduleMovedKey.uncertainty else {
                 return match

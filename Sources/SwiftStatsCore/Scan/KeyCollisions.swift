@@ -52,6 +52,25 @@ enum KeyCollisions {
         return (resolved, warnings)
     }
 
+    /// The key each record of `records`, whose keys a scan made unique as
+    /// `resolved` (in the same order), would have were its file scanned
+    /// alone, by its key in `resolved`; only where the two differ, which
+    /// takes a key that several files share. History reads one file at a
+    /// time (PRD §7.13), so these are the keys it knows such records by.
+    static func keysInFile(of records: [FunctionRecord], resolved: [FunctionRecord]) -> [String: String] {
+        let files = Set(records.indices.filter { records[$0].key != resolved[$0].key }.map { records[$0].file })
+        let members = records.indices.filter { files.contains(records[$0].file) }
+        let byFile = Dictionary(grouping: members) { records[$0].file }
+        var keys: [String: String] = [:]
+        for indices in byFile.values {
+            let alone = resolve(indices.map { records[$0] }).records
+            for (index, record) in zip(indices, alone) where record.key != resolved[index].key {
+                keys[resolved[index].key] = record.key
+            }
+        }
+        return keys
+    }
+
     /// The location suffix that tells `index` apart from the other members:
     /// the file, then `:line` if another member shares the file, then
     /// `:column` if another shares the line too. A key that already names

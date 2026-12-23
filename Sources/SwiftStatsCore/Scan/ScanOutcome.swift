@@ -22,17 +22,22 @@ struct ScanOutcome {
     let identities: [String: String]
     /// The configuration the scan used.
     let configuration: SwiftStatsConfiguration
+    /// The key history knows a record of the report by, by its key there,
+    /// where the two differ (`KeyCollisions.keysInFile`).
+    let keysInFile: [String: String]
 
     /// The outcome of a scan that gave `report` under `configuration`,
     /// measured in `measureMilliseconds`, with the external collectors'
-    /// timed runs, the side-effect step and the dependency step.
+    /// timed runs, the side-effect step and the dependency step, and the
+    /// keys history knows its records by.
     init(
         report: ScanReport,
         configuration: SwiftStatsConfiguration,
         measureMilliseconds: Int,
         adapters: [TimedAdapterResult],
         effects: PackageScanner.EffectScan,
-        dependencies: PackageScanner.DependencyScan
+        dependencies: PackageScanner.DependencyScan,
+        keysInFile: [String: String]
     ) {
         var times = [
             SwiftStatsCollector.name: measureMilliseconds,
@@ -52,5 +57,6 @@ struct ScanOutcome {
         executables = binaries
         identities = reported
         self.configuration = configuration
+        self.keysInFile = keysInFile
     }
 }
