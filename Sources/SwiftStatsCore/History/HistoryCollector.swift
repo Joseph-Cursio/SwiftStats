@@ -46,7 +46,7 @@ enum HistoryCollector {
     static func collect(_ input: HistoryInput) throws -> HistoryReport {
         let top = input.top
         let tree = try GitHistoryWalk.files(top: top, commit: input.commit, packagePath: input.packagePath)
-        let modules = ModuleMap(targets: input.targets, anchorTree: Set(tree.keys), excluded: input.excluded)
+        let (modules, placingWarnings) = moduleMap(of: input, tree: tree)
         let commits = try GitHistoryWalk.commits(top: top, commit: input.commit, packagePath: input.packagePath)
         let anchor = try anchorTime(of: input)
         let windowStart = anchor - input.options.windowDays * day
@@ -70,7 +70,7 @@ enum HistoryCollector {
             facts: facts,
             anchor: anchor,
             options: input.options,
-            tests: TestNameMatcher(testFiles: anchorFiles.keys.filter { modules.place($0)?.isTest == true }),
+            tests: tests(among: anchorFiles.keys, modules: modules, targets: input.targets),
             generated: Set(input.files.filter(\.generated).map(\.path)),
             logOrdinals: log.ordinals
         )
@@ -88,7 +88,7 @@ enum HistoryCollector {
             sweepCommits: notes(commits, facts, events, reason: \.sweepReason) { $0.isSweep },
             families: measures.families(),
             coupling: measures.coupling(minimumSupport: input.options.couplingMinSupport),
-            warnings: (shallowWarnings(top: top) + chain.warnings).sorted()
+            warnings: (shallowWarnings(top: top) + placingWarnings + chain.warnings).sorted()
         )
     }
 

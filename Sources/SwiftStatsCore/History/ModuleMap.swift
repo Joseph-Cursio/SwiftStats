@@ -6,8 +6,9 @@
 //  (PRD §7.13). A file the analysed commit holds counts only when a target
 //  of the scan compiles it, so fixtures, files a target excludes and files
 //  of commented-out targets are not package code. Only an old path, one the
-//  analysed commit no longer holds, is placed by the target directories and
-//  the `Sources/<X>/` and `Tests/<X>/` convention for past layouts.
+//  analysed commit no longer holds, or that uncommitted changes removed
+//  (issue 132), is placed by the target directories and the `Sources/<X>/`
+//  and `Tests/<X>/` convention for past layouts.
 //
 
 /// Which module a package path belongs to, and whether it is test code.
@@ -29,13 +30,13 @@ struct ModuleMap: Sendable {
     private let entries: [Entry]
     /// The files the scan's targets compile, with their places.
     private let compiled: [String: Entry]
-    /// The paths the analysed commit holds.
+    /// The paths the analysed commit holds and the scanned tree still does.
     private let anchorTree: Set<String>
     /// Files `excluded` leaves out.
     private let excluded: [GlobPattern]
 
-    /// The map of `targets`, for a commit holding `anchorTree`, leaving out
-    /// files matching `excluded`.
+    /// The map of `targets`, for a commit holding `anchorTree` (without the
+    /// files uncommitted changes removed), leaving out files matching `excluded`.
     init(targets: [TargetSummary], anchorTree: Set<String>, excluded: [String]) {
         entries = targets
             .map { Entry(directory: $0.path, module: $0.name, isTest: $0.isTest) }

@@ -114,6 +114,22 @@ enum GitHistoryWalk {
         return String(path.dropFirst(prefix.count))
     }
 
+    /// The Swift files `commit` holds that uncommitted changes removed from
+    /// the package at `root`, relative to it: the ones that committing every
+    /// change to a tracked file would remove. A moved file's old path is
+    /// one, staged or not; a file a sparse checkout leaves out isn't. Git
+    /// may run a changed file's filters, so only Swift files are asked for:
+    /// a missing `git-lfs` or a broken submodule has no say here.
+    static func removedFiles(from root: URL, since commit: String) throws -> Set<String> {
+        let arguments = [
+            "--no-optional-locks", "-c", "core.quotepath=off", "diff", "--name-only", "-z", "--no-renames",
+            "--diff-filter=D", "--no-ext-diff", "--no-color", "--ignore-submodules=all", "--relative", commit,
+            "--", "*.swift"
+        ]
+        let data = try ProcessRunner.run(executable: GitReader.git, arguments: arguments, in: root)
+        return Set(data.split(separator: 0).compactMap(GitReader.text(of:)))
+    }
+
     /// The files of the package at `commit`, with their blobs, relative to
     /// the package root; none when the commit doesn't hold the package's
     /// directory yet, whose code is then all uncommitted.

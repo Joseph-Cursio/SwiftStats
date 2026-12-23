@@ -20,6 +20,13 @@ struct TestNameMatcher {
         testNames = Set(paths.map(Self.testName(of:)))
     }
 
+    /// A matcher over the analysed commit's test files, at `committed`,
+    /// whose test names the test files the scan read, at `scanned`, still
+    /// have: one moved without a commit does, one deleted doesn't.
+    init(committed: [String], scanned: [String]) {
+        testNames = Set(committed.map(Self.testName(of:))).intersection(scanned.map(Self.testName(of:)))
+    }
+
     /// The test name of the test file at `path`.
     static func testName(of path: String) -> String {
         var name = baseName(path)

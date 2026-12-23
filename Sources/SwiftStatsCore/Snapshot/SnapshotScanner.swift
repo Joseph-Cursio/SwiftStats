@@ -158,7 +158,8 @@ public struct SnapshotScanner {
         )
         let (outcome, historyRun) = Self.addHistory(
             to: scanned,
-            source: history.resolved(packageRoot: packageRoot, git: gitState)
+            source: history.resolved(packageRoot: packageRoot, git: gitState),
+            changedTree: gitState.isDirty ? packageRoot : nil
         )
         let tools = toolchain ?? ToolchainReader.read(packageRoot: packageRoot, tools: scanner.tools)
         let own = CollectorRunInfo(
