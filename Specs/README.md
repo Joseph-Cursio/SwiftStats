@@ -24,6 +24,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/properties/property_tests.feature](Features/properties/property_tests.feature) | Which property tests are taken to check a function, by what they write |
 | [Features/clones/divergent_clones.feature](Features/clones/divergent_clones.feature) | When a copy of a clone counts as edited since an earlier commit |
 | [Features/clones/paired_functions.feature](Features/clones/paired_functions.feature) | Which functions of two near copies are compared |
+| [Features/risk/untested_markers.feature](Features/risk/untested_markers.feature) | When a force unwrap, `try!`, `as!` or `@unchecked Sendable` counts as run by a test |
 | [Features/sitrep/counts.feature](Features/sitrep/counts.feature) | The counts taken by Sitrep's rules |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [StatsSpecs](StatsSpecs) | The `StatsSpecs` target: the step definitions, their own tests, and the tests that run every feature |

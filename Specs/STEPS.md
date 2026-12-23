@@ -24,6 +24,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given SwiftCloneDetector finds a {word} clone at:` and a `file`, `lines` table | The copies of one clone that SwiftCloneDetector finds in the first commit, each by its file and its first and last lines, such as `3-5`. The kind is `near-miss`, `renamed` or `sequence`. | What a stand-in for the tool prints, on the pass for that kind. |
 | `Given the later commit {string} writes the file {word}:` and a `"""swift` doc string | A commit after those before it, by its subject, that makes the file hold this. Steps in a row with one subject are one commit. The scenario's files are the first commit. | Kept for the When step. |
 | `Given the later commit {string} replaces {string} with {string} in the file {word}` | The same, by the one text that changes, which the file must hold once. | Kept for the When step. |
+| `Given SwiftProjectLint finds:` and a `rule`, `place` table | The risk markers SwiftProjectLint finds, each by its rule and its file and line, such as `Sources/Kit/Kit.swift:3`. Two on one line are two rows. | What a stand-in for the tool prints. |
 
 ## When
 
@@ -39,6 +40,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats links the tests to the functions without an index` | The same, when the coverage build's index can't be read: by the names the tests write. Nothing is compiled. | `CoverageTestLinks`. |
 | `When SwiftStats looks for the property tests of the functions` | Each function outside `Tests/` gets the property tests that check it, as a function swift-infer has a suggestion for does in a scan. Every test target depends on every library. Nothing is compiled. | `PropertyTestLinks.handwrittenTests`. |
 | `When SwiftStats compares the clones with the first commit's` | The first and the last commit are scanned, and the last one's report compares the two. There must be a clone with two copies in functions both commits have. | `SnapshotWorkspace.signals(id:)` on a git repository made of the commits, a day apart. |
+| `When SwiftStats judges the risk markers once tests have run:` and a `"""swift` doc string | The files are compiled for coverage with the code, which then runs as a program of its own in place of the tests, and the package is scanned with that coverage. | `xcrun swiftc` with a coverage mapping, `llvm-cov export`, `CoverageMapper`, then `MarkerJudge` on the stored snapshot. Needs Xcode. |
 
 ## Then
 
@@ -65,6 +67,7 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the property tests are:` and a `function`, `property tests` table | Every function outside `Tests/`, by key. `property tests` is the names of the tests that check it, sorted, with `, ` between them, or `none`. | `PropertyTestLinks.handwrittenTests`. |
 | `Then the divergent clones are:` and a table whose first column is `changed`, then `unchanged` | Every clone of which one copy was edited since the first commit and another wasn't, by the functions that hold them, their keys without the module, joined by `, `. | `SignalItem.Divergence`. |
 | `Then there are no divergent clones` | No clone is like that. | The same, empty. |
+| `Then the risk markers are:` and a table whose first column is `place`, then any of `rule` and `verdict` | Every risk marker in production code outside generated files, by file, then line. `verdict` is `tested`, `tested, unsure`, `untested` or `no coverage data`. | `MarkerJudge.verdict`. |
 
 ## Tags
 

@@ -1,0 +1,107 @@
+//
+//  CoverageMarkerLines.swift
+//  SwiftStatsCore
+//
+//  What coverage says of a kept file's crash markers, on the lines whose own
+//  count doesn't say it (PRD §7.8, issue 65). The compiler gives each side
+//  of `?:`, the right side of `??`, `&&` and `||`, each closure and the code
+//  after an early exit a region of its own, so a marker ran when the
+//  innermost region holding its `!` did. Where the region says less
+//  (`MarkerBasis`), a marker in one that ran is unsure, and so is one the
+//  compiler miscounts in a result builder (`BlockPath`). A marker in no
+//  region, such as one in a default argument, has no count.
+//
+
+/// Finds what the lines' own counts don't say of crash markers.
+enum CoverageMarkerLines {
+    /// What groups markers: the line and rule SwiftProjectLint reports.
+    private struct Key: Hashable {
+        /// The rule.
+        let rule: String
+        /// The line.
+        let line: Int
+    }
+
+    /// What coverage says of one marker.
+    private enum Outcome: Hashable {
+        /// It ran.
+        case ran
+        /// No region holds it.
+        case uncounted
+        /// It didn't run.
+        case unrun
+        /// It may have run.
+        case unsure
+    }
+
+    /// The marker lines of the file `source` with the code `regions` and the
+    /// mapped `lines`; none when it wasn't parsed or has no region.
+    static func lines(
+        in source: (module: String, file: ParsedFile)?,
+        regions: CoverageFileRegions?,
+        lines mapped: [CoverageLineIterator.Line]
+    ) -> [CoverageMarkerLine] {
+        guard let source, let regions else {
+            return []
+        }
+        return lines(
+            of: CrashMarkerPositions.markers(of: source.file, module: source.module),
+            regions: regions,
+            lines: mapped
+        )
+    }
+
+    /// The marker lines of a file with the crash markers `markers`, the
+    /// code `regions` and the mapped `lines`, by line, then rule. A line whose
+    /// count says it all is left out: one that ran whole with markers that
+    /// ran, or one that didn't with markers that didn't.
+    static func lines(
+        of markers: [CrashMarkerPositions.Marker],
+        regions: CoverageFileRegions,
+        lines: [CoverageLineIterator.Line]
+    ) -> [CoverageMarkerLine] {
+        guard markers.isEmpty == false else {
+            return []
+        }
+        let mapped = Dictionary(lines.map { ($0.line, $0) }) { first, _ in first }
+        return Dictionary(grouping: markers) { Key(rule: $0.rule, line: $0.line) }
+            .compactMap { key, sharing -> CoverageMarkerLine? in
+                guard let line = mapped[key.line] else {
+                    return nil
+                }
+                let outcomes = sharing.map { outcome(of: $0, regions: regions) }
+                let implied: Outcome = line.ran ? .ran : .unrun
+                guard line.partlyRun || outcomes.contains(where: { $0 != implied }) else {
+                    return nil
+                }
+                let counts = Dictionary(outcomes.map { ($0, 1) }, uniquingKeysWith: +)
+                return CoverageMarkerLine(
+                    line: key.line,
+                    rule: key.rule,
+                    unrun: counts[.unrun] ?? 0,
+                    uncounted: counts[.uncounted] ?? 0,
+                    unsure: counts[.unsure] ?? 0,
+                    total: outcomes.count
+                )
+            }
+            .sorted { ($0.line, $0.rule) < ($1.line, $1.rule) }
+    }
+
+    /// What `regions` say of `marker`.
+    private static func outcome(of marker: CrashMarkerPositions.Marker, regions: CoverageFileRegions) -> Outcome {
+        let deciding = if case .label(let start) = marker.basis { start } else { marker.position }
+        guard let count = regions.count(at: deciding) else {
+            return .uncounted
+        }
+        let isRun = count > 0
+        // Code beside the wrong count, and not in a side worked out from
+        // it, still ran when its count says so.
+        if marker.path.isOtherSide || isRun == false, regions.isMiscounted(marker.path) {
+            return .unsure
+        }
+        guard isRun else {
+            return .unrun
+        }
+        return marker.basis == .region ? .ran : .unsure
+    }
+}

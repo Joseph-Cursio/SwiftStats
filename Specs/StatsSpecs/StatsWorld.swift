@@ -75,6 +75,8 @@ final class StatsWorld {
     var clone: FoundClone?
     /// The commits after the first, oldest first, each with every file.
     var laterCommits: [CloneStory.Version] = []
+    /// The markers `Given SwiftProjectLint finds:` gave.
+    var riskFindings: [CoveredRun.Finding] = []
 
     /// The functions `When SwiftStats collects the functions` found.
     var functions: Functions?
@@ -94,6 +96,8 @@ final class StatsWorld {
     var propertyTests: [PropertyCheckedFunction] = []
     /// The clones whose copies diverged since the first commit.
     var divergentClones: DivergentCopies?
+    /// The risk markers and what the coverage says of them.
+    var riskMarkers: JudgedMarkers?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

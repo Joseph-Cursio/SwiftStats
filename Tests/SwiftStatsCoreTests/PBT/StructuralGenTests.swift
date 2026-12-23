@@ -93,13 +93,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a file with top-level statements": 257,
-            "a record ending right above the blank lines": 234,
-            "a record left in place": 482,
-            "a record moved down": 598,
-            "a record stretched": 222,
-            "a top-level statement moved down": 248,
-            "blank lines above a marked line 1": 282,
+            "a file with top-level statements": 256,
+            "a record ending right above the blank lines": 231,
+            "a record left in place": 473,
+            "a record moved down": 590,
+            "a record stretched": 209,
+            "a top-level statement moved down": 246,
+            "blank lines above a marked line 1": 283,
             "blank lines kept": 1_000
         ])
     }
@@ -156,13 +156,13 @@ struct StructuralGenTests {
         }
 
         #expect(counts == [
-            "a comma a record's range holds": 818,
-            "a comma in a body": 426,
-            "a comma in a declaration": 574,
+            "a comma a record's range holds": 817,
+            "a comma in a body": 405,
+            "a comma in a declaration": 595,
             "a trailing comma added": 1_000,
-            "before )": 895,
-            "before >": 11,
-            "before ]": 94
+            "before )": 891,
+            "before >": 10,
+            "before ]": 99
         ])
     }
 }

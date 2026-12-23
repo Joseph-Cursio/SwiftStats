@@ -6,17 +6,18 @@
 //  the first case that applies:
 //  1. no coverage data: the marker's function has none, or its line is in
 //     an inactive `#if` branch;
-//  2. a race marker on a type: untested when none of the type's functions
-//     but its initialisers and deinitialisers ran anything (building an
-//     instance runs both) and one of its functions has coverage data; no
-//     function with data, no coverage data. Its
-//     attachments neither clear it nor give it data: a type's attachments
-//     are summed, so a lazy getter can't be told from a stored-property
-//     initialiser, which runs with the initialisers;
-//  3. a mapped line: its count, 0 untested, above 0 tested, a partly run
-//     line counting as tested; but a marker whose function has data and
-//     ran nothing is untested whatever its line says;
-//  4. an unmapped line in a function that ran nothing: untested;
+//  2. a race marker on a type: tested when one of its functions or lazy
+//     getters, or a closure it keeps, ran, leaving out what building and releasing an instance
+//     runs (initialisers, deinitialisers, stored properties' initial
+//     values); a type with nothing else to run is tested when those ran;
+//     else untested, or no coverage data when nothing of it has any;
+//  3. a mapped line whose own count doesn't settle its crash markers: what
+//     the regions holding them say (`CoverageMarkerLines`), one that no
+//     region holds as on an unmapped line, and one that may not have run
+//     though its region did as tested, unsure;
+//  4. any other line in a function that has data and ran nothing: untested;
+//     a mapped line: its count, 0 untested, above 0 tested, unsure when it
+//     ran in part;
 //  5. otherwise no coverage data, by reason (a signature in a function that
 //     ran, a stored property without an initialiser, a global).
 //  It also says which markers lie in production code outside generated
@@ -44,6 +45,9 @@ struct MarkerJudge {
     private let generatedFiles: Set<String>
     /// The files the export holds line data for.
     private let keptFiles: [String]
+    /// Whether the coverage says which code ran on a line and which only
+    /// using a type runs; none collected before issue 65 does.
+    private let saysMarkers: Bool
 
     /// A judge of `snapshot`'s markers by `coverage`.
     init(_ snapshot: StoredSnapshot, coverage: CoverageReport) {
@@ -60,8 +64,21 @@ struct MarkerJudge {
         let tests = snapshot.functions.filter { $0.role != .production }
         testModules = Set(tests.map(\.module))
         testDirectories = Self.testDirectories(tests: tests, production: production)
+        // The scan's own rows say which files are generated now; coverage
+        // carried from an earlier scan says it of files with no function.
+        let scannedFiles = Set(snapshot.functions.map(\.file))
         generatedFiles = Set(snapshot.functions.filter { $0.facts?.generated == true }.map(\.file))
+            .union(coverage.files.filter(\.generated).map(\.file).filter { scannedFiles.contains($0) == false })
         keptFiles = coverage.files.map(\.file)
+        saysMarkers = Self.saysMarkers(snapshot)
+    }
+
+    /// Whether `snapshot`'s coverage was mapped by a rule that says which
+    /// crash markers ran (issue 65).
+    static func saysMarkers(_ snapshot: StoredSnapshot) -> Bool {
+        snapshot.info.collectors
+            .filter { $0.name == CoverageAdapter.name }
+            .contains { run in run.options.contains { $0.contains(CoverageMapper.markerRule) } }
     }
 
     /// The directory of the file at `path`, relative to the package root;
@@ -114,7 +131,8 @@ struct MarkerJudge {
     /// a file is production when it is outside the test directories (the
     /// directories of test targets' functions and those above them that
     /// hold no production function), and a type also when its module has
-    /// no test code; a file holding no function is taken as not generated.
+    /// no test code; a file holding no function and no coverage is taken
+    /// as not generated.
     /// A test target holding no function at all passes as production.
     func isProduction(_ row: FindingRow) -> Bool {
         guard generatedFiles.contains(row.file) == false else {
@@ -152,19 +170,45 @@ struct MarkerJudge {
             return typeVerdict(marker.subject)
         }
         let ranNothing = record?.regions.map { $0.covered == 0 } == true
-        if let run = lines.run(marker.file, line: line) {
-            if ranNothing || run.ran == false {
-                return .untested
-            }
-            return .tested(partlyRun: run.partlyRun)
+        let uncounted = ranNothing ? .untested : verdictWithoutRegion(marker)
+        guard let run = lines.run(marker.file, line: line) else {
+            return uncounted
         }
-        if ranNothing {
-            return .untested
+        if marker.isRace == false, let known = lines.markers(marker.file, line: line, rule: marker.rule) {
+            return verdict(marker, known: known, uncounted: uncounted)
         }
+        return ranNothing || run.ran == false ? .untested : .tested(partlyRun: run.partlyRun)
+    }
+
+    /// The verdict on `marker`, which no code region holds, in a function
+    /// that ran or outside functions.
+    private func verdictWithoutRegion(_ marker: RiskMarker) -> MarkerVerdict {
         if marker.attachedTo == .function {
             return .noData(MarkerVerdict.signature)
         }
         return .noData(lines.holds(marker.file) ? MarkerVerdict.declaration : MarkerVerdict.fileWithoutData)
+    }
+
+    /// The verdict on `marker`, of whose line coverage says `known`, and
+    /// `uncounted` of those no region holds. SwiftProjectLint doesn't say
+    /// which of the markers on a line it means, so as many of its findings
+    /// get each verdict as the line has; when it reports another number of
+    /// them, all are unsure unless every marker there has one verdict.
+    private func verdict(
+        _ marker: RiskMarker,
+        known: CoverageMarkerLine,
+        uncounted: MarkerVerdict
+    ) -> MarkerVerdict {
+        let ran = known.total - known.unrun - known.uncounted - known.unsure
+        let unsure = MarkerVerdict.tested(partlyRun: true)
+        let verdicts = Array(repeating: MarkerVerdict.untested, count: known.unrun)
+            + Array(repeating: uncounted, count: known.uncounted)
+            + Array(repeating: unsure, count: known.unsure)
+            + Array(repeating: .tested(partlyRun: false), count: max(ran, 0))
+        guard marker.sharing == verdicts.count else {
+            return Set(verdicts).count == 1 ? verdicts[0] : unsure
+        }
+        return verdicts[marker.ordinal]
     }
 
     /// The coverage of `subject`: a function's own; the sum over a type's
@@ -196,14 +240,16 @@ struct MarkerJudge {
     }
 
     /// The types with coverage data: those with a production function that
-    /// has data, outside generated files, or with coverage attached, unless
-    /// all their production functions lie in generated files. The store
-    /// keeps no file for a type, so one with coverage attached and no
-    /// function is counted wherever it is declared.
+    /// has data, outside generated files, or with coverage attached there,
+    /// unless all their production functions lie in generated files.
+    /// Coverage collected before issue 65 doesn't say where it is attached,
+    /// so there a type with no function is counted wherever it is declared.
     func typesWithData() -> Set<String> {
         var types: Set<String> = []
-        for subject in attachments.keys where subject.target == .type && isGenerated(type: subject.name) == false {
-            types.insert(subject.name)
+        for (subject, attached) in attachments where subject.target == .type {
+            if attached.contains(where: { $0.generated == false }), isGenerated(type: subject.name) == false {
+                types.insert(subject.name)
+            }
         }
         for (owner, rows) in members where rows.contains(where: hasData) {
             types.insert(owner)
@@ -243,18 +289,33 @@ struct MarkerJudge {
         return testDirectories.contains("")
     }
 
-    /// The verdict on a race marker on the type `subject`, by its
-    /// functions alone: building an instance runs an initialiser and,
-    /// when it is released, the deinitialiser, so neither clears it.
+    /// The verdict on a race marker on the type `subject`. Building an
+    /// instance runs an initialiser and the stored properties' initial
+    /// values and, when it is released, the deinitialiser, so these clear
+    /// it only when the type has nothing else that could run.
     private func typeVerdict(_ subject: RiskSubject) -> MarkerVerdict {
         let rows = members[subject.name] ?? []
-        let withData = rows.filter { records[$0.key]?.regions != nil }
-        guard withData.isEmpty == false else {
+        let building = rows.filter { $0.kind == .initializer || $0.kind == .deinitializer }
+        let using = rows.filter { $0.kind != .initializer && $0.kind != .deinitializer }
+        let attached = attachments[subject] ?? []
+        let onUse = attached.compactMap(\.onUse)
+        let used = regions(of: using) + onUse
+        if used.contains(where: { $0.covered > 0 }) {
+            return .tested(partlyRun: false)
+        }
+        // Coverage collected before issue 65 doesn't say what of the
+        // attached code building an instance runs, nor whether there is a
+        // lazy getter that didn't run.
+        let built = regions(of: building) + (saysMarkers ? attached.map(\.regions) : [])
+        guard (used + built).contains(where: { $0.total > 0 }) else {
             return .noData(MarkerVerdict.typeWithoutData)
         }
-        let ran = withData.contains { row in
-            row.kind != .initializer && row.kind != .deinitializer && (records[row.key]?.regions?.covered ?? 0) > 0
-        }
-        return ran ? .tested(partlyRun: false) : .untested
+        let hasOnlyBuilding = saysMarkers && using.isEmpty && onUse.allSatisfy { $0.total == 0 }
+        return hasOnlyBuilding && built.contains { $0.covered > 0 } ? .tested(partlyRun: false) : .untested
+    }
+
+    /// The region tallies of those of `rows` with coverage data.
+    private func regions(of rows: [FunctionRow]) -> [CoverageTally] {
+        rows.compactMap { records[$0.key]?.regions }
     }
 }

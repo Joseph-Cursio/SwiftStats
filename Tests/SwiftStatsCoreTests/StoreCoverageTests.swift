@@ -9,6 +9,14 @@ import Testing
 /// and a store written before v4 migrates with nulls and no coverage.
 @Suite("Store v4 rows")
 struct StoreCoverageTests {
+    /// The sample's line data as `columns` queries it.
+    private static let storedLines = """
+        Sources/Lib/Empty.swift||||1
+        Sources/Lib/Lib.swift|1-3:5*,4-4:0,5-6:9223372036854775807|9-9,11-12|\
+        forceTry:2:0:0:1:1,forceUnwrap:2:1:2:0:3|0
+
+        """
+
     /// A small library to scan when the coverage is made by hand, with a
     /// file-scoped type.
     private static let files = [
@@ -139,9 +147,12 @@ struct StoreCoverageTests {
             Lib::func é()|1|1|1|1|ATests|-|-|-|-
 
             """)
-        #expect(try Self.query(url, "SELECT file, lines, skipped FROM coverageLine ORDER BY file") == """
-            Sources/Lib/Empty.swift||
-            Sources/Lib/Lib.swift|1-3:5*,4-4:0,5-6:9223372036854775807|9-9,11-12
+        let lines = "SELECT file, lines, skipped, markers, generated FROM coverageLine ORDER BY file"
+        #expect(try Self.query(url, lines) == Self.storedLines)
+        let attachments = "SELECT attachedTo, useCovered, useTotal, generated FROM coverageAttachment ORDER BY owner"
+        #expect(try Self.query(url, attachments) == """
+            type|1|2|0
+            file|0|0|1
 
             """)
         let unmapped = "SELECT ordinal, file, count, ifnull(demangled, '-') FROM coverageUnmapped ORDER BY ordinal"
@@ -181,6 +192,16 @@ struct StoreCoverageTests {
         #expect(throws: StoreError.corruptReport("the coverage line data of Sources/Lib/Lib.swift")) {
             try store.load(id: id)
         }
+        for damaged in ["forceTry:2:0:0:1", "forceTry:2:0:0:0:1:4", "forceTry:x:0:0:0:1", "forceTry:2:0:0:0:"] {
+            try SnapshotHarness.sqlite(
+                url,
+                "UPDATE coverageLine SET skipped = '', markers = '\(damaged)' WHERE \(Self.libFile)"
+            )
+
+            #expect(throws: StoreError.corruptReport("the coverage line data of Sources/Lib/Lib.swift"), "\(damaged)") {
+                try store.load(id: id)
+            }
+        }
     }
 
     @Test("""
@@ -218,7 +239,7 @@ struct StoreCoverageTests {
         }
     }
 
-    @Test("a v3 store migrates to v8: old rows get no access, owning type or coverage, and new scans get them")
+    @Test("a v3 store migrates to v9: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -232,7 +253,7 @@ struct StoreCoverageTests {
         let store = try SnapshotStore(at: url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try Self.query(url, "PRAGMA user_version") == "8\n")
+        #expect(try Self.query(url, "PRAGMA user_version") == "9\n")
         #expect(migrated.functions.map(\.key) == old.functions.map(\.key))
         #expect(migrated.functions.allSatisfy { $0.access == nil && $0.typePath == nil && $0.typeFile == nil })
         #expect(migrated.functions.allSatisfy { $0.facts != nil })

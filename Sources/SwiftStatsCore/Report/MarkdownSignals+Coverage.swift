@@ -14,7 +14,7 @@ extension MarkdownSignals {
     static var riskyUntestedColumns: [Column] {
         [
             ("Untested by rule", markers(untestedByRule)),
-            ("On partly run lines", markers { String($0.onPartlyRunLines) }),
+            ("Unsure", markers { String($0.onPartlyRunLines) }),
             ("Lines", coverage { tally($0.lines) }),
             ("Regions", coverage { tally($0.regions) })
         ]

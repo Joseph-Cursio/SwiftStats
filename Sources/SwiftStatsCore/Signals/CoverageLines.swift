@@ -4,8 +4,8 @@
 //
 //  A snapshot's per-file line coverage (M5), looked up by file and line
 //  for the coverage signals: a marker's line, a clone copy's range and the
-//  lines in it no test ran, and whether a line lies in a skipped `#if`
-//  range.
+//  lines in it no test ran, whether a line lies in a skipped `#if` range,
+//  and what coverage says of a line's crash markers.
 //
 
 /// Each kept file's line data, by file.
@@ -14,6 +14,8 @@ struct CoverageLines {
     private let runs: [String: [CoverageLineRun]]
     /// Each file's skipped ranges.
     private let skipped: [String: [CoverageLineRange]]
+    /// Each file's marker lines.
+    private let markers: [String: [CoverageMarkerLine]]
 
     /// The line data of `report`.
     init(_ report: CoverageReport) {
@@ -25,6 +27,7 @@ struct CoverageLines {
         }
         runs = runsByFile
         skipped = skippedByFile
+        markers = Dictionary(report.files.map { ($0.file, $0.markers) }) { first, _ in first }
     }
 
     /// Whether the export holds line data for `file`.
@@ -44,6 +47,12 @@ struct CoverageLines {
     /// Whether `line` of `file` lies in a range an inactive `#if` skips.
     func isSkipped(_ file: String, line: Int) -> Bool {
         (skipped[file] ?? []).contains { $0.start <= line && line <= $0.end }
+    }
+
+    /// What coverage says of the crash markers of `rule` on `line` of
+    /// `file`; nil when the line's own count says, or nothing does.
+    func markers(_ file: String, line: Int, rule: String) -> CoverageMarkerLine? {
+        markers[file]?.first { $0.line == line && $0.rule == rule }
     }
 
     /// The mapped lines of `file` within `lines` that didn't run, in order.

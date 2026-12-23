@@ -210,7 +210,7 @@ extension CoveragePBT {
     func recordedEntriesGiveInnermostCounts() throws {
         let entries = try Self.recordedData().map(CoverageExport.decode).flatMap(\.functions)
 
-        #expect(entries.count == 140)
+        #expect(entries.count == 159)
         for entry in entries {
             let regions = entry.regions.filter { $0.fileID == 0 }
             let segments = CoverageSegmentBuilder.segments(of: regions)

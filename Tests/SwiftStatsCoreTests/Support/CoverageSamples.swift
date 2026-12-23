@@ -81,8 +81,8 @@ enum CoverageSamples {
     /// record with data, a record with none for a reason, a container, a
     /// witness, a saturated count in a run and an unmapped entry, an entry
     /// no name was demangled for, a partly run run, an empty file, skipped
-    /// ranges, and unmapped entries out of their sorted order, which the
-    /// report keeps. Records are in key order, as a scan gives them.
+    /// ranges, crash markers, lazy getters, generated files, and unmapped
+    /// entries out of their sorted order, which the report keeps. Records are in key order, as a scan gives them.
     private static let storedJSON = """
         {"records": [
            {"key": "Lib::Grid::subscript(_: Int) -> Int", "testTargets": []},
@@ -97,9 +97,9 @@ enum CoverageSamples {
          ],
          "attachments": [
            {"owner": "Sources/Lib/Lib.swift", "attachedTo": "file", "lines": {"covered": 0, "total": 1},
-            "regions": {"covered": 0, "total": 2}},
+            "regions": {"covered": 0, "total": 2}, "onUse": {"covered": 0, "total": 0}, "generated": true},
            {"owner": "Lib::Grid @ Sources/Lib/Lib.swift", "attachedTo": "type", "lines": {"covered": 1, "total": 1},
-            "regions": {"covered": 3, "total": 3}}
+            "regions": {"covered": 3, "total": 3}, "onUse": {"covered": 1, "total": 2}, "generated": false}
          ],
          "unmapped": [
            {"file": "Sources/Lib/Z.swift", "startLine": 9, "startColumn": 1, "endLine": 9, "endColumn": 20,
@@ -112,12 +112,15 @@ enum CoverageSamples {
          "tests": "failing",
          "saturated": [{"file": "Sources/Lib/Lib.swift", "line": 5}],
          "files": [
-           {"file": "Sources/Lib/Empty.swift", "lines": [], "skipped": []},
+           {"file": "Sources/Lib/Empty.swift", "lines": [], "skipped": [], "markers": [], "generated": true},
            {"file": "Sources/Lib/Lib.swift",
             "lines": [{"start": 1, "end": 3, "count": 5, "partlyRun": true},
                       {"start": 4, "end": 4, "count": 0, "partlyRun": false},
                       {"start": 5, "end": 6, "count": 9223372036854775807, "partlyRun": false}],
-            "skipped": [{"start": 9, "end": 9}, {"start": 11, "end": 12}]}
+            "skipped": [{"start": 9, "end": 9}, {"start": 11, "end": 12}],
+            "markers": [{"line": 2, "rule": "forceTry", "unrun": 0, "uncounted": 0, "unsure": 1, "total": 1},
+                        {"line": 2, "rule": "forceUnwrap", "unrun": 1, "uncounted": 2, "unsure": 0, "total": 3}],
+            "generated": false}
          ]}
         """
 
@@ -149,9 +152,9 @@ enum CoverageSamples {
          ],
          "attachments": [
            {"owner": "Sources/Kit/Kit.swift", "attachedTo": "file", "lines": {"covered": 0, "total": 1},
-            "regions": {"covered": 0, "total": 1}},
+            "regions": {"covered": 0, "total": 1}, "generated": false},
            {"owner": "Lib::Bag", "attachedTo": "type", "lines": {"covered": 1, "total": 1},
-            "regions": {"covered": 2, "total": 2}}
+            "regions": {"covered": 2, "total": 2}, "generated": false}
          ],
          "unmapped": [
            {"file": "Sources/Lib/Lib.swift", "startLine": 2, "startColumn": 5, "endLine": 2, "endColumn": 9,
@@ -163,12 +166,12 @@ enum CoverageSamples {
          "saturated": [{"file": "Sources/Lib/Lib.swift", "line": 5}],
          "files": [
            {"file": "Sources/Kit/Kit.swift", "lines": [{"start": 1, "end": 1, "count": 0, "partlyRun": false}],
-            "skipped": []},
+            "skipped": [], "markers": [], "generated": false},
            {"file": "Sources/Lib/Lib.swift",
             "lines": [{"start": 1, "end": 3, "count": 5, "partlyRun": true},
                       {"start": 4, "end": 4, "count": 0, "partlyRun": false},
                       {"start": 5, "end": 6, "count": 9223372036854775807, "partlyRun": false}],
-            "skipped": [{"start": 9, "end": 9}]}
+            "skipped": [{"start": 9, "end": 9}], "markers": [], "generated": false}
          ]}
         """
 

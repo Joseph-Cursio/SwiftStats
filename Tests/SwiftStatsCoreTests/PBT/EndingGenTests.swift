@@ -122,15 +122,15 @@ struct EndingGenTests {
         }
 
         #expect(counts == [
-            "a body of exactly the fewest lines": 282,
-            "a body on a last line with no line break": 511,
+            "a body of exactly the fewest lines": 280,
+            "a body on a last line with no line break": 510,
             "a file cut after a closing line": 518,
-            "a file with body lines": 813,
+            "a file with body lines": 823,
             "a hunk adding lines alone": 436,
-            "a hunk removing several lines": 709,
-            "a hunk removing the file's last line": 89,
-            "a line comment in a body": 275,
-            "several hunks of the file": 642
+            "a hunk removing several lines": 711,
+            "a hunk removing the file's last line": 86,
+            "a line comment in a body": 279,
+            "several hunks of the file": 646
         ])
     }
 }

@@ -23,16 +23,68 @@ struct CoverageAttachments {
         let owner: String
     }
 
+    /// What the mangled name of a getter ends with. Of what is attached,
+    /// only lazy properties have one: a computed property's is a record.
+    private static let getterSuffix = "vg"
+
+    /// The generated files.
+    private let generated: Set<String>
+    /// Each parsed file with its module, by path.
+    private let parsed: [String: (module: String, file: ParsedFile)]
+    /// Where the closures types keep start, in each file asked for.
+    private var closures: [String: Set<SourcePosition>] = [:]
     /// The attached regions by key, then by file.
     private var regions: [Key: [String: [CoverageRegion]]] = [:]
+    /// Those that using an instance runs (`isOnUse`), by key, then by file.
+    private var useRegions: [Key: [String: [CoverageRegion]]] = [:]
 
-    /// Attaches `attached`, code regions of `file`, to what `target` and
-    /// `owner` name; none attaches nothing.
-    mutating func attach(_ attached: [CoverageRegion], in file: String, to target: FindingTarget, owner: String) {
-        guard attached.isEmpty == false else {
+    /// Nothing attached yet, in a scan of the files `parsed`, by path, with
+    /// their modules, whose `generated` files are these.
+    init(generated: Set<String>, parsed: [String: (module: String, file: ParsedFile)]) {
+        self.generated = generated
+        self.parsed = parsed
+    }
+
+    /// The tally of `regions`, by file, each range of a file once.
+    private static func tally(_ regions: [String: [CoverageRegion]]) -> CoverageTally {
+        CoverageRecordLines.tally(of: regions.values.flatMap(CoverageRecordLines.deduplicated))
+    }
+
+    /// Whether using an instance of a type runs `function`, attached to it,
+    /// rather than building one: a lazy property's getter, or a closure in
+    /// an initial value that building one doesn't call, as one the type
+    /// keeps (`isKept`), or didn't.
+    private static func isOnUse(_ function: CoverageExportFunction, isKept: Bool) -> Bool {
+        function.name.hasSuffix(getterSuffix)
+            || ((function.count < 1 || isKept) && function.name.contains(/fU\d*_$/))
+    }
+
+    /// Attaches `attached`, code regions of `file` from the entry
+    /// `function`, to what `target` and `owner` name; none attaches nothing.
+    mutating func attach(
+        _ attached: [CoverageRegion],
+        of function: CoverageExportFunction,
+        in file: String,
+        to target: FindingTarget,
+        owner: String
+    ) {
+        guard let start = attached.first?.start else {
             return
         }
-        regions[Key(attachedTo: target, owner: owner), default: [:]][file, default: []] += attached
+        let key = Key(attachedTo: target, owner: owner)
+        regions[key, default: [:]][file, default: []] += attached
+        if target == .type, Self.isOnUse(function, isKept: isKept(start, in: file)) {
+            useRegions[key, default: [:]][file, default: []] += attached
+        }
+    }
+
+    /// Whether a closure a type keeps starts at `start` in `file`.
+    private mutating func isKept(_ start: SourcePosition, in file: String) -> Bool {
+        let starts = closures[file]
+            ?? parsed[file].map { StoredClosures.starts(in: $0.file, module: $0.module) }
+            ?? []
+        closures[file] = starts
+        return starts.contains(start)
     }
 
     /// The attachments, with the lines of the `kept` files (`fileLines`)
@@ -44,6 +96,7 @@ struct CoverageAttachments {
         placement: PositionPlacement
     ) -> [CoverageAttachment] {
         var lines: [Key: [CoverageLineIterator.Line]] = [:]
+        var files = regions.mapValues { Set($0.keys) }
         for path in kept {
             let spanned = placement.records(in: path).reduce(into: Set<Int>()) { spans, record in
                 spans.formUnion(placement.span(of: record))
@@ -52,16 +105,18 @@ struct CoverageAttachments {
                 let owner = placement.typeOwner(holding: line.line, in: path)
                 let key = owner.map { Key(attachedTo: .type, owner: $0) } ?? Key(attachedTo: .file, owner: path)
                 lines[key, default: []].append(line)
+                files[key, default: []].insert(path)
             }
         }
         return Set(regions.keys).union(lines.keys)
             .map { key in
-                let deduplicated = (regions[key] ?? [:]).values.flatMap(CoverageRecordLines.deduplicated)
-                return CoverageAttachment(
+                CoverageAttachment(
                     owner: key.owner,
                     attachedTo: key.attachedTo,
                     lines: CoverageRecordLines.tally(of: lines[key] ?? []),
-                    regions: CoverageRecordLines.tally(of: deduplicated)
+                    regions: Self.tally(regions[key] ?? [:]),
+                    onUse: Self.tally(useRegions[key] ?? [:]),
+                    generated: (files[key] ?? []).isSubset(of: generated)
                 )
             }
             .sorted(by: CoverageAttachment.order)

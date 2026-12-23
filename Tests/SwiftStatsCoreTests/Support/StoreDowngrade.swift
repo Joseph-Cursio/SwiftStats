@@ -2,7 +2,7 @@
 //  StoreDowngrade.swift
 //  SwiftStatsCoreTests
 //
-//  SQL that takes a store back to before migration v8 (issue 57), v7 (M7b),
+//  SQL that takes a store back to before migration v9 (issue 65), v8 (issue 57), v7 (M7b),
 //  v6 (M7), v5 (M6) or v4 (M5), so tests can check that a store written by an earlier
 //  SwiftStats migrates.
 //  Each later migration has to be undone before an earlier one, or GRDB
@@ -13,9 +13,21 @@
 
 /// Statements undoing store migrations.
 enum StoreDowngrade {
-    /// Statements dropping the column v8 adds and forgetting it ran,
+    /// The columns v9 adds, by table.
+    static let markerColumns = [
+        "coverageLine": ["markers", "generated"],
+        "coverageAttachment": ["useCovered", "useTotal", "generated"]
+    ]
+
+    /// Statements dropping the columns v9 adds and forgetting it ran,
     /// leaving `user_version` for the caller to set.
-    static let undoingVersion8 = [
+    static let undoingVersion9 = markerColumns.flatMap { table, columns in
+        columns.map { "ALTER TABLE \(table) DROP COLUMN \($0)" }
+    } + ["DELETE FROM grdb_migrations WHERE identifier = 'v9'"]
+
+    /// Statements dropping what v9 and v8 add and forgetting they ran,
+    /// leaving `user_version` for the caller to set.
+    static let undoingVersion8 = undoingVersion9 + [
         "ALTER TABLE functionCoverage DROP COLUMN directTests",
         "DELETE FROM grdb_migrations WHERE identifier = 'v8'"
     ]
@@ -34,7 +46,7 @@ enum StoreDowngrade {
         "mutableStaticRefs", "singletonRefs", "commonCouplingNames"
     ]
 
-    /// Statements dropping what v8 and v7 add (their indexes go with their
+    /// Statements dropping what v9 to v7 add (their indexes go with their
     /// table) and forgetting they ran, leaving `user_version` for the
     /// caller to set.
     static let undoingVersion7 = undoingVersion8 + couplingTables.map { "DROP TABLE \($0)" }
@@ -53,7 +65,7 @@ enum StoreDowngrade {
         "referrersTests", "testReferrers", "typeCheckMilliseconds", "slowestExpressionMilliseconds"
     ]
 
-    /// Statements dropping what v8, v7 and v6 add (their indexes go with their
+    /// Statements dropping what v9 to v6 add (their indexes go with their
     /// table) and forgetting they ran, leaving `user_version` for the
     /// caller to set.
     static let undoingVersion6 = undoingVersion7 + indexTables.map { "DROP TABLE \($0)" }
@@ -63,7 +75,7 @@ enum StoreDowngrade {
     /// The tables v5 adds.
     static let mutationTables = ["mutationScan", "mutationRun", "mutationFile", "mutationSuspect", "mutant"]
 
-    /// Statements dropping what v8 to v5 add (their indexes go with
+    /// Statements dropping what v9 to v5 add (their indexes go with
     /// their table) and forgetting they ran, leaving `user_version` for the
     /// caller to set.
     static let undoingVersion5 = undoingVersion6 + mutationTables.map { "DROP TABLE \($0)" }
@@ -76,7 +88,7 @@ enum StoreDowngrade {
     /// The columns v4 adds to `function`.
     static let functionColumns = ["access", "typePath", "typeFile"]
 
-    /// Statements dropping what v8 to v4 add and forgetting they
+    /// Statements dropping what v9 to v4 add and forgetting they
     /// ran, leaving `user_version` for the caller to set.
     static let undoingVersion4 = undoingVersion5 + coverageTables.map { "DROP TABLE \($0)" }
         + functionColumns.map { "ALTER TABLE function DROP COLUMN \($0)" }

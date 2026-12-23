@@ -36,7 +36,7 @@ struct IdentityGenTests {
     /// 20 s limit for load and noise.
     static let triviaDraws = 1_000
     /// The attempts allowed per draw: a file without an allowed literal is
-    /// drawn again, and 52 of the 150 fixture files have none.
+    /// drawn again, and 52 of the 153 fixture files have none.
     static let attempts = 50
     /// The fixed seed the meta-tests draw from, the trivia meta-test's.
     static let seeded = Xoshiro(seed: (1, 2, 3, 4))
@@ -156,17 +156,17 @@ struct IdentityGenTests {
         #expect(counts == [
             "a Boolean literal": 64,
             "a float literal": 20,
-            "a literal an accessor's body holds": 36,
-            "a literal in a file-scope expression": 259,
-            "a literal in a file-scope loop, if, guard or other statement": 348,
-            "a literal in a file-scope statement": 607,
-            "a literal in a statement of a file-scope #if clause": 407,
-            "a literal on line 1": 3,
+            "a literal an accessor's body holds": 33,
+            "a literal in a file-scope expression": 256,
+            "a literal in a file-scope loop, if, guard or other statement": 352,
+            "a literal in a file-scope statement": 608,
+            "a literal in a statement of a file-scope #if clause": 408,
+            "a literal on line 1": 5,
             "a literal one record's body holds": 1_000,
-            "a literal several records' bodies hold": 15,
-            "a literal top-level code holds": 607,
-            "a string literal's segment": 292,
-            "an integer literal": 624
+            "a literal several records' bodies hold": 12,
+            "a literal top-level code holds": 608,
+            "a string literal's segment": 278,
+            "an integer literal": 638
         ])
     }
 
@@ -190,10 +190,10 @@ struct IdentityGenTests {
         }
 
         #expect(counts == [
-            "an edit kept beside a range's end": 317,
-            "an edit kept in a file with records": 841,
-            "an edit kept inside a key part": 468,
-            "an edit kept inside an #if condition or extension header": 225
+            "an edit kept beside a range's end": 321,
+            "an edit kept in a file with records": 840,
+            "an edit kept inside a key part": 482,
+            "an edit kept inside an #if condition or extension header": 233
         ])
     }
 }

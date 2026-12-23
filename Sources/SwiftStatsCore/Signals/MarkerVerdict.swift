@@ -10,8 +10,9 @@
 enum MarkerVerdict: Hashable {
     /// Coverage can't say, for the reason given.
     case noData(String)
-    /// A test ran it; on a line that ran while holding a region that
-    /// didn't, when `partlyRun` is set.
+    /// A test ran it; or, when `partlyRun` is set, a test ran code counted
+    /// with it that can run without it: its line ran while holding a region
+    /// that didn't, or its region holds more than it.
     case tested(partlyRun: Bool)
     /// No test ran it.
     case untested
@@ -20,8 +21,7 @@ enum MarkerVerdict: Hashable {
     static let functionWithoutData = "in a function with no coverage data"
     /// Its line is in an inactive `#if` branch.
     static let inactive = "in an inactive #if branch"
-    /// Its type's functions have no coverage data, whatever is attached
-    /// to the type.
+    /// Nothing its type can run has coverage data.
     static let typeWithoutData = "on a type with no coverage data"
     /// Its line holds no code region, in a function that ran: a signature,
     /// a type annotation, a default argument.

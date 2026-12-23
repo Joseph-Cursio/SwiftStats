@@ -1,0 +1,116 @@
+import Foundation
+@testable import SwiftStatsCore
+import Testing
+
+/// The blocks around a crash marker whose statements must all run, by which
+/// a result builder's wrong counts show (issue 65).
+@Suite("Block paths")
+struct BlockPathTests {
+    /// The path of the one crash marker in `code`, a function's body on line
+    /// 2: each level as its block's and its statement's column, the
+    /// function's own block (on line 1) as 0; and whether it is in an other
+    /// side.
+    private static func path(_ code: String) throws -> (levels: [[Int]], isOtherSide: Bool) {
+        let text = "func f() {\n" + code + "\n}"
+        let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
+        let markers = CrashMarkerPositions.markers(of: file, module: "Lib")
+        let path = try #require(markers.count == 1 ? markers.first?.path : nil)
+        let levels = path.levels.map { level in
+            [level.block, level.statement].map { $0.line == 1 ? 0 : $0.column }
+        }
+        return (levels, path.isOtherSide)
+    }
+
+    /// Which of the markers at `column` of line 1, on a path of one level
+    /// from the block at column 1 to the statement at 10, are unsure in code
+    /// whose `regions` are these columns and counts.
+    private static func isUnsure(
+        _ column: Int,
+        isOtherSide: Bool,
+        in regions: [(columns: Range<Int>, count: Int64)]
+    ) -> Bool {
+        let level = BlockPath.Level(
+            block: SourcePosition(line: 1, column: 1),
+            statement: SourcePosition(line: 1, column: 10)
+        )
+        let marker = CrashMarkerPositions.Marker(
+            rule: "forceUnwrap",
+            line: 1,
+            position: SourcePosition(line: 1, column: column),
+            basis: .region,
+            path: BlockPath(
+                levels: [level],
+                isOtherSide: isOtherSide
+            )
+        )
+        let entries = regions.map { region in
+            CoverageFileRegions.Entry(name: "$s3Lib", region: RegionFixture.region(region.columns, region.count))
+        }
+        let line = CoverageLineIterator.Line(line: 1, executionCount: 1, partlyRun: true)
+        return CoverageMarkerLines.lines(of: [marker], regions: CoverageFileRegions(entries), lines: [line])
+            .contains { $0.unsure == 1 }
+    }
+
+    @Test("each block is listed out to the first with a counter of its own", arguments: [
+        ("a; b!", [[0, 4]]),
+        ("a { b; c! }", [[3, 8]]),
+        ("if a { b; c! }", [[6, 11]]),
+        ("switch a { case 1: b; c! }", [[20, 23]]),
+        ("for a in b { c! }", [[12, 14]]),
+        ("do { a! }", [[4, 6], [0, 1]]),
+        ("if a { } else if b { c! }", [[20, 22]]),
+        ("a; b ? c! : d", [])
+    ] as [(String, [[Int]])])
+    func levels(code: String, levels: [[Int]]) throws {
+        let path = try Self.path(code)
+
+        #expect(path.levels == levels)
+        #expect(path.isOtherSide == false)
+    }
+
+    @Test("an else and the second side of a ?: are other sides", arguments: [
+        ("if a { b } else { c; d! }", [[17, 22], [0, 1]]),
+        ("if a { } else if b! { }", [[0, 1]]),
+        ("a; b ? c : d!", [[0, 4]])
+    ] as [(String, [[Int]])])
+    func otherSides(code: String, levels: [[Int]]) throws {
+        let path = try Self.path(code)
+
+        #expect(path.levels == levels)
+        #expect(path.isOtherSide)
+    }
+
+    @Test("a function something can leave early has none, whatever a function or closure in it does", arguments: [
+        ("if a { return }; b!", false),
+        ("if a { throw b }; c!", false),
+        ("while a { break }; b!", false),
+        ("while a { continue }; b!", false),
+        ("guard a else { b() }; c!", false),
+        ("try a(); b!", false),
+        ("if a { b! }; return", false),
+        ("try? a(); b!", true),
+        ("a { return }; b!", true),
+        ("func a() { return }; b!", true)
+    ])
+    func exits(code: String, hasLevels: Bool) throws {
+        #expect(try Self.path(code).levels.isEmpty != hasLevels)
+    }
+
+    @Test("a marker is unsure when its statement's count isn't its block's, unless it ran beside the wrong count")
+    func unsure() {
+        let wrong = [(1..<40, Int64(3)), (9..<40, 0)]
+        #expect(Self.isUnsure(12, isOtherSide: false, in: wrong))
+        #expect(Self.isUnsure(12, isOtherSide: true, in: wrong))
+
+        // An other side's count is worked out from the wrong one.
+        let less = [(1..<40, Int64(3)), (9..<40, 1), (20..<30, 0)]
+        #expect(Self.isUnsure(12, isOtherSide: false, in: less) == false)
+        #expect(Self.isUnsure(22, isOtherSide: true, in: less))
+        let below = [(1..<40, Int64(3)), (9..<40, 0), (20..<30, Int64.max)]
+        #expect(Self.isUnsure(22, isOtherSide: true, in: below))
+
+        let right = [(1..<40, Int64(3)), (20..<30, 0)]
+        #expect(Self.isUnsure(22, isOtherSide: true, in: right) == false)
+        #expect(Self.isUnsure(22, isOtherSide: false, in: right) == false)
+    }
+}
