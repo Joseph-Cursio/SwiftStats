@@ -1201,6 +1201,11 @@ class Checker:
         run = runs[0] if runs else {}
         first, last = results.first, results.last
         provenance = first.get("provenance", {}).get("swiftMutator", {})
+        # The longest limit and the most workers of the sessions that tested a mutant.
+        testing = [header for header in results.headers.values()
+                   if header.get("workers", 0) > 0 and header.get("timeoutSeconds") is not None]
+        limits = [header["timeoutSeconds"] for header in testing]
+        workers = [header["workers"] for header in testing]
         wanted = {
             "complete": (mutation.get("complete"), results.complete),
             "listsNotCovered": (mutation.get("listsNotCovered"), results.lists_not_covered),
@@ -1219,8 +1224,8 @@ class Checker:
             "operators": (run.get("operators"), sorted(first.get("operators", []))),
             "skipCoverage": (run.get("skipCoverage"), first.get("skipCoverage")),
             "run listsNotCovered": (run.get("listsNotCovered"), results.lists_not_covered),
-            "workers": (run.get("workers"), last.get("workers")),
-            "timeoutSeconds": (run.get("timeoutSeconds"), last.get("timeoutSeconds")),
+            "workers": (run.get("workers"), max(workers, default=first.get("workers"))),
+            "timeoutSeconds": (run.get("timeoutSeconds"), max(limits, default=first.get("timeoutSeconds"))),
             "stopsAtFirstFailure": (run.get("stopsAtFirstFailure"), last.get("stopsAtFirstFailure")),
             "mutantsDiscovered": (run.get("mutantsDiscovered"), last.get("mutantsDiscovered")),
             "mutantsDropped": (run.get("mutantsDropped"), last.get("mutantsDropped")),

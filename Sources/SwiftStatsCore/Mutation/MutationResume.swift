@@ -114,6 +114,15 @@ struct MutationResume {
         guard let kept = record.kept else {
             throw MutationFailure(description: noResultsReason)
         }
+        return try results(in: kept, root: root)
+    }
+
+    /// The results file `kept` names in the package at `root`, with what
+    /// it holds; a failure when it no longer reads.
+    static func results(
+        in kept: PendingMutationRun.Kept,
+        root: URL
+    ) throws(MutationFailure) -> (file: URL, results: MutationResults) {
         let file = root.appendingPathComponent(kept.resultsFile)
         guard case .results(let results) = MutationSession.read(file).1 else {
             throw MutationFailure(description: keptGoneReason)

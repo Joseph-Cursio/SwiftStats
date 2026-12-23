@@ -34,6 +34,7 @@ struct StatsStepsTests {
     static let failing = failingForKeys + failingForCommits + failingForConfiguration
         + failingForDiagnostics + failingForBuildDirectory + failingForCounts
         + failingForLinkedTests + failingForPropertyTests + failingForClones
+        + failingForMutation
         + failingForRiskMarkers
 
     /// Every phrase the step definitions match.

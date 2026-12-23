@@ -145,7 +145,12 @@ struct MutationCommand {
     static func runArguments(configuration: URL, workers: Int?, timeout: Double?) -> [String] {
         ["run", "-c", configuration.path, "--skip-update-check"]
             + (workers.map { ["--workers", String($0)] } ?? [])
-            + (timeout.map { ["--timeout", MutationAdapter.seconds($0)] } ?? [])
+            + (timeout.map(timeLimit) ?? [])
+    }
+
+    /// The arguments that set the time limit per mutant to `seconds`.
+    static func timeLimit(_ seconds: Double) -> [String] {
+        ["--timeout", MutationAdapter.seconds(seconds)]
     }
 
     /// The path the last `💾 … in <path>` line of `output` names; nil when

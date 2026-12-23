@@ -75,6 +75,13 @@ final class StatsWorld {
     var clone: FoundClone?
     /// The commits after the first, oldest first, each with every file.
     var laterCommits: [CloneStory.Version] = []
+    /// The time limit SwiftMutator gives the first commit's mutant when it
+    /// is told none, in seconds.
+    var firstTimeLimit: Double?
+    /// The one it gives the last commit's mutant.
+    var lastTimeLimit: Double?
+    /// How long the tests of the last commit's mutant take, in seconds.
+    var lastMutantSeconds: Double?
     /// The markers `Given SwiftProjectLint finds:` gave.
     var riskFindings: [CoveredRun.Finding] = []
 
@@ -96,6 +103,8 @@ final class StatsWorld {
     var propertyTests: [PropertyCheckedFunction] = []
     /// The clones whose copies diverged since the first commit.
     var divergentClones: DivergentCopies?
+    /// What became of the last commit's mutant.
+    var lastMutant: MutationVerdict?
     /// The risk markers and what the coverage says of them.
     var riskMarkers: JudgedMarkers?
 
