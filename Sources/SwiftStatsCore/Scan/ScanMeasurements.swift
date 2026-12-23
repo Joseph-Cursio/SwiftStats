@@ -28,8 +28,6 @@ struct ScanMeasurements {
     let fileScopedTypes: [String: FileScopedPaths]
     /// The test inventory.
     let tests: [TestRecord]
-    /// The base names each property test calls, by test key.
-    let propertyCallees: [String: Set<String>]
     /// What each test writes, by test key.
     let testReferences: [String: TestReferences]
     /// What each test helper writes, by helper key (`TestInventory`).
@@ -46,6 +44,8 @@ struct ScanMeasurements {
     /// The simple names of the types each typealias of a test target
     /// names, by alias, by target (`TestInventory`).
     let testAliases: [String: [String: Set<String>]]
+    /// The properties of each test target, by target (`TestProperty`).
+    let testProperties: [String: [TestProperty]]
     /// Each file's member records' selectors (`MemberSelector`), by the
     /// record's start, by path.
     let selectors: [String: [SourcePosition: String]]

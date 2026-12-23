@@ -88,7 +88,7 @@ struct TestFactsTests {
 
     @Test("""
         every test keeps the paths of the names it writes, the members it reads and the calls it makes, an \
-        initialiser's by its type for T(…), T<U>(…), T.init(…) and T<U>.init(…); operators are none of them
+        initialiser's by its type for T(…), T<U>(…), T.init(…) and T<U>.init(…); operators are kept apart
         """)
     func references() throws {
         let facts = try Self.facts("""
@@ -114,7 +114,7 @@ struct TestFactsTests {
         #expect(facts.references.renderedCalls == [
             "Shelf(size:)", "Bin(items:)", "Kit.Crate.init(count:)", "Tray.init(size:)", "shelf.grow()", "(expr).map(_)"
         ])
-        #expect(facts.callees.isEmpty)
+        #expect(facts.references.operators == ["+", "=="])
     }
 
     @Test("""

@@ -40,7 +40,7 @@
 /// Extends tests' references with those of the test helpers they call.
 struct TestHelperExpansion {
     /// One helper.
-    private struct Helper {
+    struct Helper {
         /// Its base name, or its type's simple name for an initialiser.
         let name: String
         /// Whether it is an initialiser.
@@ -61,11 +61,11 @@ struct TestHelperExpansion {
     }
 
     /// The helpers, in record order.
-    private let helpers: [Helper]
+    let helpers: [Helper]
     /// The helpers of each test target, by name.
     private let byName: [String: [String: [Int]]]
     /// The helpers each helper calls.
-    private let callees: [[Int]]
+    let callees: [[Int]]
     /// The test targets' types, by target.
     private let targets: [String: HelperTarget]
 
@@ -133,7 +133,14 @@ struct TestHelperExpansion {
             CallReference(name: call.name, receiver: .selfReference, isInitializer: false, shape: call.shape)
         }
         let named = components.indices.map { components[...$0].joined(separator: ".") }
-        return resolved.union(TestReferences(paths: Set(named), members: [], calls: Set(onSelf)))
+        return resolved.union(TestReferences(
+            paths: Set(named),
+            members: [],
+            calls: Set(onSelf),
+            operators: [],
+            values: [],
+            locals: []
+        ))
     }
 
     /// The helpers among `helpers`, by target and name `named`, that
@@ -183,6 +190,46 @@ struct TestHelperExpansion {
         case .expression, .implicit:
             return true
         }
+    }
+
+    /// The helpers, by index, that `references`, written where `caller`
+    /// says, call.
+    func called(by references: TestReferences, from caller: HelperCaller) -> [Int] {
+        let target = targets[caller.module] ?? .empty
+        return Self.called(by: references, from: caller, among: helpers, named: byName, target: target)
+    }
+
+    /// `references`, written where `caller` says, without the calls written
+    /// bare or on the enclosing type that a helper function takes, and the
+    /// names alone that are a helper function's: they never mean a function
+    /// or global of the same name elsewhere.
+    func withoutOwnNames(_ references: TestReferences, from caller: HelperCaller) -> TestReferences {
+        let target = targets[caller.module] ?? .empty
+        let named = byName[caller.module] ?? [:]
+        let calls = references.calls.filter { call in
+            guard call.receiver == .bare || call.receiver == .selfReference else {
+                return true
+            }
+            return (named[call.name] ?? []).contains { index in
+                helpers[index].isInitializer == false && Self.reaches(call, helpers[index], from: caller, in: target)
+            } == false
+        }
+        let isElsewhere = { (name: String) in
+            (named[name] ?? []).contains { index in
+                let helper = helpers[index]
+                return helper.isInitializer == false
+                    && (helper.scopedFile == nil || helper.scopedFile == caller.file)
+                    && helper.typeName.map(caller.types.contains) != false
+            } == false
+        }
+        return TestReferences(
+            paths: references.paths.filter(isElsewhere),
+            members: references.members,
+            calls: calls,
+            operators: references.operators,
+            values: references.values.filter(isElsewhere),
+            locals: references.locals
+        )
     }
 
     /// `references`, written by the test `record` declares, with what each

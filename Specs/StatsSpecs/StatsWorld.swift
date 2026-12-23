@@ -84,6 +84,9 @@ final class StatsWorld {
     /// The public functions and their tests, by key; empty until they are
     /// linked.
     var linkedTests: [LinkedFunction] = []
+    /// The functions and the property tests that check them, by key; empty
+    /// until they are looked for.
+    var propertyTests: [PropertyCheckedFunction] = []
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

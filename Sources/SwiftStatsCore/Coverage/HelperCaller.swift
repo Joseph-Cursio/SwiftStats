@@ -17,16 +17,31 @@ struct HelperCaller {
     let module: String
     /// The caller's file.
     let file: String
+    /// The names, without backticks, of the types and extensions around it,
+    /// outermost first; empty at top level.
+    let typePath: [String]
     /// The simple names, without backticks, of the types whose members it
     /// calls bare or on `self` / `Self`.
     let types: Set<String>
 
     /// The caller declared by `record`, in the test target `target`.
     init(_ record: FunctionRecord, target: HelperTarget) {
-        module = record.module
-        file = record.file
+        self.init(
+            module: record.module,
+            file: record.file,
+            typePath: record.typePath.map(TypePathMatch.components(of:)) ?? [],
+            target: target
+        )
+    }
+
+    /// The caller in the file at `file`, inside the types `typePath` names,
+    /// outermost first, in the test target `target` called `module`.
+    init(module: String, file: String, typePath: [String], target: HelperTarget) {
+        self.module = module
+        self.file = file
+        self.typePath = typePath
         var reached = Set<String>()
-        var pending = record.typePath.map(TypePathMatch.components(of:)) ?? []
+        var pending = typePath
         while let name = pending.popLast() {
             guard reached.insert(name).inserted else {
                 continue

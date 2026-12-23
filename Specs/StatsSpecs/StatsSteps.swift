@@ -14,6 +14,7 @@ enum StatsSteps {
         try defineBuildDirectorySteps(in: &registry)
         try defineCountSteps(in: &registry)
         try defineLinkedTestsSteps(in: &registry)
+        try definePropertyTestSteps(in: &registry)
         return registry
     }
 

@@ -86,8 +86,10 @@ public struct PropertyCandidate: Codable, Hashable, Sendable {
         /// SwiftInferProperties generates do; exact.
         case generated
         /// A property test outside generated files, in a test target that
-        /// depends on the function's module, directly or not, calls the
-        /// function or its partner by base name; a heuristic.
+        /// depends on the function's module, directly or not, writes the
+        /// function or its partner: a call whose receiver and labels fit,
+        /// by a test that names its type; a heuristic, since types aren't
+        /// read.
         case handwritten
         /// `@CheckProperty` on the function or its partner expands into a
         /// property test.
