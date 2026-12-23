@@ -177,7 +177,9 @@ with `--store`, with the rows of design section 9.1):
     function is nested, and a local type's members are not (the step-2b
     review's rules, as the compiler prints them). Nothing is deduplicated;
   - warnings (severity `warning`; a macro form at its origin note, none
-    without one) deduplicated on (file, line, column, ID or message);
+    without one, and none when a warning of its ID and message is in the
+    code the macro was given, `code_given`) deduplicated on (file, line,
+    column, ID or message);
     places under the build directory or outside the root dropped and
     counted; in a target of type `plugin` counted apart; others findings
     of tool `swiftc`, rule the ID (`unidentified` when none), category the
@@ -2736,6 +2738,7 @@ CONTEXTUAL_WORDS = {"actor", "operator", "precedencegroup", "macro", "associated
 NEVER_NAMES = {"(", ")", "[", "]", "{", "}", ",", ":", ";", "\"", "is", "as"}
 # The declarations that can have generic parameters or a parameter list.
 PARAMETERIZED = {"func", "macro", "struct", "class", "enum", "actor", "protocol", "typealias"}
+TYPE_WORDS = {"struct", "class", "enum", "actor", "extension", "protocol"}
 DIRECTIVES = {"#if", "#elseif", "#else", "#endif", "#sourceLocation", "#warning", "#error"}
 # The words that start a statement which is no expression: a `return` above ends.
 STATEMENT_WORDS = {
@@ -3522,6 +3525,131 @@ class Timings:
         return (max(timed) if timed else None, max(slowest) if slowest else None)
 
 
+def code_given(text, origin):
+    """The (start, end) in `text` of the code given to the macro whose
+    expansion the compiler says originates at the index `origin`, or None:
+    the property whose accessors' opening brace ends there; else the widest
+    of the type whose closing brace is there and the declaration that ends
+    there that a macro can be attached to (it, or the type it is a member
+    of, has an attribute); else the `#name(...)` call that ends there; else
+    the widest of the two.
+    Read from the brackets and the lines of the file, not from a syntax
+    tree."""
+    toks = source_tokens(text)
+    for _, token, start, stop in toks:
+        if token == '"' and start < origin < stop:  # in a string: what one of its `\(…)` holds
+            for opening in reversed(list(re.finditer(r"\\#*\(", text[start:origin]))):
+                inner = start + opening.end()
+                held = source_tokens(text[inner - 1:stop])
+                close = inner - 1 + held[past_brackets(held, 0) - 1][2]
+                if origin <= close:
+                    given = code_given(text[inner:close], origin - inner)
+                    return given and (inner + given[0], inner + given[1])
+            return None
+    calls = []
+    for position, (_, token, start, _) in enumerate(toks):
+        if start >= origin or token[0] != "#" or len(token) < 2 or token in DIRECTIVES:
+            continue
+        end = past_generics(toks, position + 1)
+        if toks[end:] and toks[end][1] == "(":
+            end = past_brackets(toks, end)
+        while toks[end:] and toks[end][1] == "{" and toks[end - 1][3] <= origin - 1:
+            end = past_brackets(toks, end)
+            if [t[1] for t in toks[end + 1:end + 3]] == [":", "{"]:
+                end += 2
+        if toks[end - 1][3] == origin:
+            calls.append((start, origin))
+    call = max(calls, default=None)
+
+    def item_ending(end):
+        """The tokens of the statement or declaration that ends at `end`,
+        with their places in `text`, and where the block it is in opens."""
+        opened = []
+        for _, token, start, stop in toks:
+            if stop > end:
+                break
+            if token in OPENING:
+                opened.append((token, stop))
+            elif token in CLOSING and opened:
+                opened.pop()
+        if opened and opened[-1][0] != "{":
+            return None, None
+        block = opened[-1][1] if opened else 0
+        items = top_level_items(text[block:end])
+        if not items or block + items[-1][-1][3] != end:
+            return None, None
+        item = items[-1][past_label(items[-1]):]
+        # Its attributes in an `#if`, which `top_level_items` ends an item at.
+        while items[1:] and (items[-2][0][1] in DIRECTIVES or introducer(items[-2], 0)[0] == len(items[-2])):
+            items.pop()
+            item = [t for t in items[-1] if items[-1][0][1] not in DIRECTIVES] + item
+        return [(line, token, block + start, block + stop) for line, token, start, stop in item], block
+
+    def past_label(item):
+        """The position past a closure's `… in` or a `case …:` or `default:`
+        label, which `top_level_items` joins to the item after it."""
+        words = [t[1] for t in item]
+        label = ":" if {"case", "default"} & set(words[:2]) else None if words[0] == "for" else "in"
+        depth = 0
+        for position, word in enumerate(words[:-1]):
+            if depth == 0 and word == label:
+                return position + 1
+            if depth == 0 and word in ("{", "="):
+                return 0
+            depth += (word in OPENING) - (word in CLOSING)
+        return 0
+
+    def is_type(item):
+        position, _ = introducer(item, 0)
+        return [t[1] for t in item[position:position + 1]] and item[position][1] in TYPE_WORDS
+
+    def may_have_macro(item, block):
+        """Whether the item, or the type whose block it is in, has an attribute."""
+        if any(token[0] == "@" for _, token, _, _ in item[:introducer(item, 0)[0]]):
+            return True
+        if not block:
+            return False
+        closing = past_brackets(toks, next(i for i, t in enumerate(toks) if t[3] == block))
+        outer, _ = item_ending(toks[closing - 1][3])
+        return bool(outer and is_type(outer)
+                    and any(token[0] == "@" for _, token, _, _ in outer[:introducer(outer, 0)[0]]))
+
+    for position, (_, token, _, stop) in enumerate(toks):
+        if token == "{" and stop == origin:
+            end = toks[past_brackets(toks, position) - 1][3]
+            item, _ = item_ending(end)
+            words = [t[1] for t in item[introducer(item, 0)[0]:][:2]] if item else []
+            if {"var", "subscript"} & set(words[:2 if words[0] == "class" else 1] if words else []):
+                return item[0][2], end
+
+    declared = []
+    if text[origin:origin + 1] == "}":
+        item, block = item_ending(origin + 1)
+        if item and is_type(item):
+            declared.append((item, block))
+    item, block = item_ending(origin)
+    if item:
+        declared.append((item, block))
+    for item, block in declared:
+        if may_have_macro(item, block):
+            return item[0][2], origin
+    if call or not declared:
+        return call
+    return declared[0][0][0][2], origin
+
+
+def index_of(text, line, column):
+    """The index in `text` of the compiler's 1-based line and UTF-8 column,
+    or None when the text has no such place."""
+    lines = text.split("\n")
+    if not 1 <= line <= len(lines):
+        return None
+    before = lines[line - 1].encode()[:column - 1]
+    if len(before) != column - 1:
+        return None
+    return sum(len(each) + 1 for each in lines[:line - 1]) + len(before.decode(errors="ignore"))
+
+
 class Warnings:
     """design section 6.3 reimplemented: warning diagnostics as swiftc findings."""
 
@@ -3532,8 +3660,19 @@ class Warnings:
         self.plugin = set()
         self.unscanned = set()
         self.without_origin = []
+        self.copies = 0
+        written = defaultdict(list)
+        for diagnostic in diagnostics:
+            if diagnostic["severity"] == "warning" and diagnostic["place"] in ("file", "buffer"):
+                kind, relative = package.relative(diagnostic["file"])
+                if kind == "root":
+                    written[relative, diagnostic["id"], diagnostic["message"]].append(
+                        (diagnostic["line"], diagnostic["column"]))
         for diagnostic in diagnostics:
             if diagnostic["severity"] != "warning":
+                continue
+            if self.is_copy(diagnostic, written):
+                self.copies += 1
                 continue
             if diagnostic["place"] == "macro":
                 origin = diagnostic["origin"]
@@ -3563,6 +3702,27 @@ class Warnings:
                 "kind": "defect", "severity": "warning", "message": diagnostic["message"],
                 "file": relative, "line": line, "column": column,
             }
+
+    def is_copy(self, diagnostic, written):
+        """Whether a macro expansion's warning is also in the code the macro was given."""
+        origin = diagnostic["origin"]
+        if diagnostic["place"] != "macro" or origin is None:
+            return False
+        kind, relative = self.package.relative(origin["file"])
+        if kind != "root" or relative in self.package.changed:
+            return False
+        if relative not in self.package.files and not os.path.isfile(os.path.join(self.package.root, relative)):
+            return False
+        text = self.package.source(relative)
+        places = written[relative, diagnostic["id"], diagnostic["message"]]
+        end = index_of(text, origin["line"], origin["column"])
+        if not places or end is None:
+            return False
+        given = code_given(text, end)
+        if given is None:
+            return False
+        indexes = [index_of(text, *place) for place in places]
+        return any(index is not None and given[0] <= index < given[1] for index in indexes)
 
     def identities(self):
         return {(f["rule"], f["category"], f["message"], f["file"], f["line"], f["column"])

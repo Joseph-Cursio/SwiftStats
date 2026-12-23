@@ -172,7 +172,8 @@ extension StatsWorld {
     private static let packageRoot = "/pkg"
 
     /// The warnings a report lists of what the build's output held, for a
-    /// package whose files the build names under `/pkg`.
+    /// package whose files the build names under `/pkg` and hold what the
+    /// scenario wrote.
     func compilerWarnings() throws -> WarningReader.Read {
         let measured = PackageScanner.measure(
             [],
@@ -181,13 +182,14 @@ extension StatsWorld {
             moduleNames: ModuleNames(targets: []),
             platformTable: .candidates([])
         )
-        return WarningReader(
+        var reader = WarningReader(
             measured: measured,
             targets: [],
             root: Self.packageRoot,
             build: Self.packageRoot + "/.swiftstats/index-build",
             changedFiles: []
         )
-        .read(try require(buildOutput).diagnostics)
+        reader.parsed = files.compactMap { SourceDecoding.parsedFile(Data($0.source.utf8), path: $0.path) }
+        return reader.read(try require(buildOutput).diagnostics)
     }
 }
