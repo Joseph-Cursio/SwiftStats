@@ -112,8 +112,8 @@ struct CommitClassifier {
             sweepReason = "sweep"
         }
         return CommitFacts(
-            time: commit.time,
-            inWindow: commit.time >= windowStart,
+            time: commit.timeOrEpoch,
+            inWindow: commit.timeOrEpoch >= windowStart,
             files: files,
             sweepReason: sweepReason,
             subjectMatchesFix: Self.matches(fixPatterns, commit.subject),

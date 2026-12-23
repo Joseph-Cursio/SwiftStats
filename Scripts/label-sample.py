@@ -103,7 +103,7 @@ def fixes(name, repo, package_path, scan):
     pathspec = os.path.join(package_path, "*.swift") if package_path else "*.swift"
     log = run(["git", "log", history["commit"], "--no-merges", f"--since={history['windowStart']}",
                "--format=%H%x00%s", "--", pathspec], cwd=repo)
-    window = [line.split("\0", 1) for line in log.splitlines() if "\0" in line]
+    window = [line.split("\0", 1) for line in log.split("\n") if "\0" in line]
     unmatched = [entry for entry in window if entry[0] not in matched]
     room = max(0, SAMPLE_SIZE - len(matched))
     step = max(1, len(unmatched) // room) if room else len(unmatched) + 1

@@ -193,6 +193,30 @@ Feature: Which commits are fixes
         | subject         | fix |
         | Print the total | yes |
 
+  Rule: Every commit is read, whatever characters its message holds
+
+    # git's output marks where each commit starts with U+0001, a control character that a message can hold too, for
+    # instance when a terminal's output was pasted into it.
+    Scenario: A message that holds the control character that starts each commit in git's output
+      Given the configuration:
+        """yaml
+        history:
+          fix_body_patterns: ['^closes #\d+']
+        """
+      And the commits:
+        | subject                  | body                          |
+        | Fix one <U+0001> total   |                               |
+        | Round to the penny       | It read <U+0001>.\nCloses #12 |
+        | <U+0001>Print the total  | <U+0001>                      |
+        | Fix the receipt          |                               |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                  | fix |
+        | Fix one <U+0001> total   | yes |
+        | Round to the penny       | yes |
+        | <U+0001>Print the total  | no  |
+        | Fix the receipt          | yes |
+
   Rule: An exclusion always wins
 
     Scenario: An excluded subject or body, whichever part said the commit is a fix
