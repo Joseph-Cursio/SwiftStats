@@ -96,20 +96,11 @@ struct FunctionIdentityPBT {
     /// 100 on the user's decision of 2026-11-30. That decision raised the
     /// cap of a property in a plain run, where the soak never runs; tying
     /// the soak to 100 would make two walks from scale 8 to 14, so the
-    /// scale-10 run the design calls for would fit its 10 minutes by about
-    /// 1.1 times the slowest pair of walks seen (530 s), not D5's over
-    /// twice. At 25 it makes one walk below scale 29, as `soakMinutes`
-    /// was sized for (`soakMinimumMinutes`).
+    /// scale-10 run the design calls for would do twice the work. At 25 it
+    /// makes one walk below scale 29. A walk took 33 to 35 s unloaded (step
+    /// 18's review), and the first always runs whole: `PBTBudget.limits` are
+    /// read between walks.
     static let soakRuns = 25
-    /// The fewest minutes the soak may take: one whole walk of the 720 files
-    /// of `Sources/` must fit, whatever the scale, since its work doesn't
-    /// grow with the scale below 29 (`soakWalks(runs:files:)`, 25
-    /// `soakRuns` a unit of scale). A walk took 33 to 35 s unloaded (step
-    /// 18's review), 70 s at a load average of 85, and 228 to 265 s at 90
-    /// to 100 on 8 cores (review of PR 4), past the 2 minutes
-    /// `PBTBudget.timeLimit` gives at scale 2; 10 minutes is over twice the
-    /// slowest walk seen.
-    static let soakMinimumMinutes = 10
 
     /// What identity compares of a record under a trivia edit: its raw key,
     /// kind, parent link and body hash.
@@ -221,12 +212,6 @@ struct FunctionIdentityPBT {
             .map(\.0)
         let turned = trivia.kept.flatMap { TriviaEditor.feeds(turnedBy: $0, in: source) }
         return (inserted + turned).contains { besides.contains($0) }
-    }
-
-    /// The soak's time limit, in minutes, at `scale`: a minute per unit of
-    /// scale, as every property's, and never under `soakMinimumMinutes`.
-    static func soakMinutes(scale: Int) -> Int {
-        max(soakMinimumMinutes, scale)
     }
 
     /// The walks the soak makes over a corpus of `files` files for `runs`
@@ -355,15 +340,14 @@ struct FunctionIdentityPBT {
     /// seed replays only on the commit that printed it; the walk stops at
     /// its first failing file, which the first failing input names (the
     /// engine's report shows the drawn edits alone); it runs only in a
-    /// long run (design D5), `soakWalks(runs:files:)` times, with its own
-    /// time limit (`soakMinutes(scale:)`), since one walk is its least work.
+    /// long run (design D5), `soakWalks(runs:files:)` times.
     /// Oracle: metamorphic, as P4.1; planted defect: as P4.1's.
     /// Tier: Strict (stop-ship), soak only.
     @Test(
         "trivia-only edits of every file of SwiftStats' own sources change no record's key, kind, parent, hash or ends",
         .tags(.pbt, .soak),
         .enabled(if: PBTBudget.scale > 1),
-        .timeLimit(.minutes(Self.soakMinutes(scale: PBTBudget.scale)))
+        .timeLimit(PBTBudget.timeLimit)
     )
     func ownSourcesKeepIdentity() async {
         let corpus = SourceCorpus.ownSources

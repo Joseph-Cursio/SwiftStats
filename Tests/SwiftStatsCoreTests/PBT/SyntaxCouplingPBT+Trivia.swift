@@ -185,19 +185,18 @@ extension SyntaxCouplingPBT {
     /// Why it might not: as that property; the corpus moves with the
     /// sources, so a seed replays only on the commit that printed it; the
     /// walk stops at its first failing file; it runs only in a long run,
-    /// as often and as long as P4.1's soak (`FunctionIdentityPBT.soakWalks`
-    /// and `soakMinutes`). Each file is measured alone, and no file of
-    /// SwiftStats' sources, mostly one declaration each, stores a type
-    /// edge alone (at scale 100 the edges antecedent fired for no file,
-    /// the fan-out one 2,788 times): it is counted, not required; the
-    /// corpus property covers edges.
+    /// as often as P4.1's soak (`FunctionIdentityPBT.soakWalks`). Each file is
+    /// measured alone, and no file of SwiftStats' sources, mostly one
+    /// declaration each, stores a type edge alone (at scale 100 the edges
+    /// antecedent fired for no file, the fan-out one 2,788 times): it is
+    /// counted, not required; the corpus property covers edges.
     /// Oracle: metamorphic; planted defects: as that property's.
     /// Tier: Strict (stop-ship), soak only.
     @Test(
         "trivia-only edits of every file of SwiftStats' own sources change no coupling value, edge or cycle",
         .tags(.pbt, .soak),
         .enabled(if: PBTBudget.scale > 1),
-        .timeLimit(.minutes(FunctionIdentityPBT.soakMinutes(scale: PBTBudget.scale)))
+        .timeLimit(PBTBudget.timeLimit)
     )
     func ownSourcesKeepCoupling() async {
         let corpus = SourceCorpus.ownSources

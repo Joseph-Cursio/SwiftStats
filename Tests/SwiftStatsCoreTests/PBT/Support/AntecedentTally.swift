@@ -13,7 +13,8 @@
 //  at its first failing input, so its tally covers only the runs before
 //  it: a property passes its `FirstFailureLatch`, and once the latch is
 //  claimed nothing is required, so the failure's report holds the law's
-//  issue and the engine's seed and no antecedent noise. A class behind an
+//  issue and the engine's seed and no antecedent noise. Nor is anything
+//  required of a check a limit stopped (`PropertyRunOut`). A class behind an
 //  `NSLock`, safe for the engine's parallel runs; `Mutex` needs macOS 15.
 //
 
@@ -68,9 +69,10 @@ final class AntecedentTally: @unchecked Sendable { // every `var` is behind `loc
     /// fired, as `requireFired(_:sourceLocation:)` does, unless `latch` is
     /// claimed: its check failed, so the tally covers only the runs before
     /// the failure, and an antecedent that hadn't fired by then says
-    /// nothing.
+    /// nothing. The same goes for a check a limit stopped.
     func requireFired(_ labels: [String], unlessFailed latch: FirstFailureLatch, sourceLocation: SourceLocation) {
-        guard latch.hasFailed == false else {
+        let wasStopped = PropertyRunOut.clear()
+        guard latch.hasFailed == false, wasStopped == false else {
             return
         }
         requireFired(labels, sourceLocation: sourceLocation)

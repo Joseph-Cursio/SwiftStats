@@ -193,8 +193,8 @@ struct SyntaxMetamorphicPBT {
             let failures = Self.renameFailures(renamed.coupling, original: original.coupling, map: map)
             failures.forEach { Issue.record(Comment(rawValue: $0)) }
             if failures.isEmpty == false {
-                // The clauses too: a time limit that runs out while
-                // shrinking suppresses these issues (`PBTTrace`).
+                // The clauses too: a run killed while shrinking
+                // reports none of these issues (`PBTTrace`).
                 PBTTrace.firstFailure(edit, latch: latch, clauses: failures)
             }
         }
