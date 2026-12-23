@@ -263,11 +263,18 @@ Feature: Compiler warnings, read from a build's output
 
   Rule: A warning in a macro's expansion is reported where the macro was written
 
-    # The compiler prints this one warning twice, at the call and in the expansion, and the two places on the line
-    # differ. The question is how to count it once: https://github.com/Joseph-Cursio/SwiftStats/issues/125
-    @undecided
-    Scenario: A deprecated call inside #expect is reported twice
-      Given the build's standard error:
+    Scenario: A deprecated call inside #expect is reported once, at the call
+      The compiler prints this one warning twice, at the call and in the expansion, whose note names the end of #expect.
+
+      Given the file Tests/ShopTests/TillTests.swift of module ShopTests:
+        """swift
+        import Shop
+        import Testing
+        @Test func counting() {
+            #expect(guess() == 1)
+        }
+        """
+      And the build's standard error:
         """
         macro expansion #expect:1:32: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
         `- /pkg/Tests/ShopTests/TillTests.swift:4:26: note: expanded code originates here
@@ -276,9 +283,28 @@ Feature: Compiler warnings, read from a build's output
         """
       When SwiftStats reads the build's output
       Then the compiler warnings are:
-        | place                                | rule                    | message                                    |
-        | Tests/ShopTests/TillTests.swift:4:13 | availability_deprecated | 'guess()' is deprecated: count the coins   |
-        | Tests/ShopTests/TillTests.swift:4:26 | availability_deprecated | 'guess()' is deprecated: count the coins   |
+        | place                                | rule                    | message                                  |
+        | Tests/ShopTests/TillTests.swift:4:13 | availability_deprecated | 'guess()' is deprecated: count the coins |
+      And 0 warnings are dropped and 0 are unmapped
+
+    Scenario: A warning only the expansion has is reported at the end of the macro's use
+      Given the file Tests/ShopTests/TillTests.swift of module ShopTests:
+        """swift
+        import Shop
+        import Testing
+        @Test func counting() {
+            #expect(try count() == 1)
+        }
+        """
+      And the build's standard error:
+        """
+        macro expansion #expect:1:9: warning: no calls to throwing functions occur within 'try' expression [no_throw_in_try]
+        `- /pkg/Tests/ShopTests/TillTests.swift:4:30: note: expanded code originates here
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                                | rule            | message                                                      |
+        | Tests/ShopTests/TillTests.swift:4:30 | no_throw_in_try | no calls to throwing functions occur within 'try' expression |
 
   Rule: Warnings with one place and one ID are reported as one
 

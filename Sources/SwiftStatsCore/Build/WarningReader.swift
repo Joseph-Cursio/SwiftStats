@@ -8,7 +8,9 @@
 //  the group (none for an ungrouped warning), kind `defect`, the message
 //  without its bracket suffixes, continuation lines kept, and one place. A
 //  warning in a macro expansion takes the place of its `expanded code
-//  originates here` note. Errors, notes and remarks aren't findings.
+//  originates here` note, and is left out when the build also printed it in
+//  the code the macro was given (`MacroCopies`). Errors, notes and remarks
+//  aren't findings.
 //  Duplicates (the emit-module job, the dependency scan, the task log's
 //  copy) collapse on (place, ID or message). Places under the build
 //  directory or outside the root are dropped, and counted; a warning with
@@ -54,13 +56,21 @@ struct WarningReader {
         let column: Int
         /// The ID, or the message when there is none.
         let text: String
+
+        /// What the copies of `warning`, at `place`, share.
+        init(_ warning: BuildDiagnostic, at place: BuildPlace) {
+            path = place.path
+            line = place.line
+            column = place.column
+            text = warning.identifier ?? warning.message
+        }
     }
 
     /// The rule the `warnings:` option records: what changes it changes
     /// the findings.
     static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group, continuation lines joined, "
-        + "deduplicated by place and ID, macro expansions at their origin note; dependencies and the build "
-        + "directory dropped; plugin targets counted apart"
+        + "deduplicated by place and ID, macro expansions at their origin note unless the code the macro was "
+        + "given has the warning too; dependencies and the build directory dropped; plugin targets counted apart"
     /// The findings' tool.
     static let tool = "swiftc"
     /// The rule of a warning printed without an ID.
@@ -78,6 +88,9 @@ struct WarningReader {
     private let changed: Set<NFCPath>
     /// The scanned files' paths, by their NFC spelling.
     private let spellings: [NFCPath: String]
+    /// The scanned files, parsed, to find the code a macro was given. A
+    /// spec, which has no files on disk to measure, sets its own.
+    var parsed: [ParsedFile]
 
     /// A reader for the package with `targets` measured as `measured`,
     /// whose root's real path is `root`, built in the directory whose real
@@ -109,6 +122,7 @@ struct WarningReader {
         self.targets = targets.sorted { ($0.path.count, $0.name) > ($1.path.count, $1.name) }
         changed = Set(changedFiles.map(NFCPath.init))
         spellings = Dictionary(measured.files.map { (NFCPath($0.path), $0.path) }) { first, _ in first }
+        parsed = measured.parsed.map(\.file)
     }
 
     /// Where `diagnostic` is: its file place, or its origin note's for a
@@ -158,25 +172,22 @@ struct WarningReader {
         var unmapped = 0
         var plugin = 0
         var findings: [RawFinding] = []
-        for diagnostic in diagnostics where diagnostic.severity == .warning {
+        let warnings = diagnostics.filter { $0.severity == .warning }
+        let copies = MacroCopies(among: warnings, files: parsed, path: unchangedPath, read: unscanned)
+        for diagnostic in warnings {
             guard let place = Self.place(of: diagnostic) else {
                 unmapped += 1
                 continue
             }
-            let copy = Copy(
-                path: place.path,
-                line: place.line,
-                column: place.column,
-                text: diagnostic.identifier ?? diagnostic.message
-            )
+            let copy = Copy(diagnostic, at: place)
             guard let relative = relative(place.path) else {
                 dropped.insert(copy)
                 continue
             }
-            guard seen.insert(copy).inserted else {
+            let nfc = NFCPath(relative)
+            guard copies.contains(diagnostic, in: nfc) == false, seen.insert(copy).inserted else {
                 continue
             }
-            let nfc = NFCPath(relative)
             if changed.contains(nfc) {
                 unmapped += 1
                 continue
@@ -211,6 +222,19 @@ struct WarningReader {
             return nil
         }
         return paths.packagePath(of: path, in: nil)
+    }
+
+    /// `path` as a path in the package, in NFC; nil also when the file
+    /// changed during the scan, so what was parsed may not be what was built.
+    private func unchangedPath(_ path: String) -> NFCPath? {
+        relative(path).map(NFCPath.init).flatMap { changed.contains($0) ? nil : $0 }
+    }
+
+    /// The file at `path` that the scan didn't parse, as one the
+    /// configuration excludes: the build compiles it all the same.
+    private func unscanned(_ path: NFCPath) -> ParsedFile? {
+        let file = URL(fileURLWithPath: paths.root, isDirectory: true).appendingPathComponent(path.spelling)
+        return (try? Data(contentsOf: file)).flatMap { SourceDecoding.parsedFile($0, path: path.spelling) }
     }
 
     /// The target holding the file at `path`: the one listing it, else the
