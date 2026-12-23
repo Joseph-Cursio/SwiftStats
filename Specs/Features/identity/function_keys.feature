@@ -94,9 +94,10 @@ Feature: Function keys
         | Lib::Sum::static func reset() |
         | Lib::Sum::class func make()   |
 
-    # An operator with a space on one side only is read as part of the word beside it: https://github.com/Joseph-Cursio/SwiftStats/issues/116
-    @wip
+    # Scans before 2026-12-22 left out both spaces where the code had only one, so the stored keys of such functions
+    # changed: PRD §6.1.
     Scenario Outline: Uneven spaces around an operator don't change the key: <written>
+      Swift takes `&` with a space after it only, and `==` with a space on either side only.
       Given the file Sources/Lib/File.swift of module Lib:
         """swift
         func load<Item>(_ item: Item) where <written> {}
@@ -105,9 +106,14 @@ Feature: Function keys
       Then the key is "Lib::func load<Item>(_: Item) where <key>"
 
       Examples:
-        | written                          | key                               |
-        | Item: Sequence& Equatable        | Item: Sequence & Equatable        |
-        | Item: Sequence, Item.Element ==Int | Item: Sequence, Item.Element == Int |
+        | written                             | key                                 |
+        | Item: Sequence & Equatable          | Item: Sequence & Equatable          |
+        | Item: Sequence&Equatable            | Item: Sequence & Equatable          |
+        | Item: Sequence& Equatable           | Item: Sequence & Equatable          |
+        | Item: Sequence, Item.Element == Int | Item: Sequence, Item.Element == Int |
+        | Item: Sequence, Item.Element==Int   | Item: Sequence, Item.Element == Int |
+        | Item: Sequence, Item.Element ==Int  | Item: Sequence, Item.Element == Int |
+        | Item: Sequence, Item.Element== Int  | Item: Sequence, Item.Element == Int |
 
     # An operator's operands have no labels, so by the rule above their names shouldn't be in the key. The question is
     # whether to take them out, which changes the stored key of nearly every operator:
