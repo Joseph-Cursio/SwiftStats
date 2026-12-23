@@ -247,14 +247,14 @@ struct PropertyTestLinkTests {
         #expect(PropertyTestLinks.baseName("!(aggregate:)") == "!")
     }
 
-    @Test("prefix, infix and postfix operators in a property test's body count as its callees")
-    func operatorCallees() {
+    @Test("prefix, infix and postfix operators in a test's body are the operators it uses")
+    func operators() {
         let scan = TestBodyScan(viewMode: .sourceAccurate)
         let source = "let total = -left + right.value!\nlet flag = !(total < limit)\nlet tail = total...\n"
         scan.walk(Parser.parse(source: source))
 
         // The force unwrap is no operator.
-        #expect(scan.callees == ["-", "+", "<", "!", "..."])
+        #expect(scan.references.operators == ["-", "+", "<", "!", "..."])
     }
 
     @Test("an identity counts only on a comment line of its own before the first token, in uppercase hex")

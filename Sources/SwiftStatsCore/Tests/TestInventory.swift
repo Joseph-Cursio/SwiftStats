@@ -5,9 +5,9 @@
 //  Builds the test inventory (PRD §7.8): a test record for every function
 //  record whose role is `test`, from the facts of its declaration, joined
 //  on file and start position as complexity scores are; and, kept out of
-//  the records, the base names each property test calls (§7.11), what
-//  every test writes, and what every test helper writes (M5,
-//  `TestReferences`). A helper is a function or initialiser of a test
+//  the records, what every test writes (M5, §7.11), what every test helper
+//  writes (`TestReferences`), and each test target's properties
+//  (`TestProperty`). A helper is a function or initialiser of a test
 //  target that is no test, isn't nested in another record, whose body its
 //  own is part of, and isn't declared in a closure outside every record (a
 //  property's initial value, an attribute's argument), which nothing
@@ -26,8 +26,6 @@ enum TestInventory {
     struct Inventory {
         /// A test record for each test.
         let tests: [TestRecord]
-        /// The base names each property test calls, by test key.
-        let callees: [String: Set<String>]
         /// What each test writes, by test key.
         let references: [String: TestReferences]
         /// What each test helper writes, its body and parameter clause, by
@@ -44,6 +42,8 @@ enum TestInventory {
         /// The simple names of the types each typealias of a test target
         /// names, by alias, by target.
         let aliases: [String: [String: Set<String>]]
+        /// The properties of each test target, by target.
+        let properties: [String: [TestProperty]]
     }
 
     /// What the test targets' files declare, by where each declaration
@@ -62,6 +62,8 @@ enum TestInventory {
         var aliases: [String: [String: Set<String>]] = [:]
         /// The path of each `@Suite` type, by target.
         var suites: [String: Set<[String]>] = [:]
+        /// The properties, by target.
+        var properties: [String: [TestProperty]] = [:]
 
         /// Adds what `file`, of the test target `module`, declares.
         mutating func add(_ file: ParsedFile, module: String) {
@@ -96,6 +98,9 @@ enum TestInventory {
                 declarations[place(Syntax(initializer))] = Syntax(initializer)
             }
             suites[module, default: []].formUnion(functions.suites)
+            properties[module, default: []] += functions.variables.flatMap { variable in
+                TestProperty.properties(in: variable, path: file.path)
+            }
             for alias in functions.aliases {
                 if let named = CallReferenceBuilder.path(of: alias.initializer.value).last {
                     aliases[module, default: [:]][CallSignature.name(of: alias.name), default: []].insert(named)
@@ -105,9 +110,8 @@ enum TestInventory {
     }
 
     /// A test record for each test among `records`, from the test targets'
-    /// parsed files; the base names each property test calls, and what
-    /// each test writes, by test key; and what each test helper writes, by
-    /// helper key.
+    /// parsed files; what each test writes, by test key; what each test
+    /// helper writes, by helper key; and the test targets' properties.
     static func inventory(
         of records: [FunctionRecord],
         in parsed: [(module: String, file: ParsedFile)],
@@ -118,7 +122,6 @@ enum TestInventory {
         for (module, file) in parsed where testModules.contains(module) {
             found.add(file, module: module)
         }
-        var callees: [String: Set<String>] = [:]
         var references: [String: TestReferences] = [:]
         var testIdentities: [String: SwiftTestingIdentity] = [:]
         var traits: [String: [SourceSpan]] = [:]
@@ -126,9 +129,6 @@ enum TestInventory {
             let key = joinKey(record.file, line: record.range.start.line, column: record.range.start.column)
             guard let fact = found.facts[key] else {
                 return nil
-            }
-            if fact.callees.isEmpty == false {
-                callees[record.key] = fact.callees
             }
             references[record.key] = fact.references
             testIdentities[record.key] = found.identities[key]
@@ -149,13 +149,13 @@ enum TestInventory {
         }
         return Inventory(
             tests: tests,
-            callees: callees,
             references: references,
             helperReferences: helperReferences(records: records, declarations: found.declarations),
             identities: testIdentities,
             traits: traits,
             suites: found.suites,
-            aliases: found.aliases
+            aliases: found.aliases,
+            properties: found.properties
         )
     }
 

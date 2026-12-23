@@ -18,9 +18,12 @@ import SwiftSyntax
 
 /// Reads calls and chains of names from syntax.
 enum CallReferenceBuilder {
-    /// The call `node` writes; nil when its callee is not a name.
+    /// The call `node` writes; nil when its callee is not a name. A callee
+    /// written with labels (`T.f(by:)(value)`) is known by those.
     static func call(_ node: FunctionCallExprSyntax) -> CallReference? {
-        named(node.calledExpression, shape: .applied(arguments(of: node)), call: node)
+        let callee = unspecialized(node.calledExpression)
+        let name = callee.as(MemberAccessExprSyntax.self)?.declName ?? callee.as(DeclReferenceExprSyntax.self)
+        return named(callee, shape: name.flatMap(labelled) ?? .applied(arguments(of: node)), call: node)
     }
 
     /// The unapplied reference `node` writes with labels (`x.f(a:)`,
@@ -90,6 +93,17 @@ enum CallReferenceBuilder {
         }
         let prefix = path(of: base)
         return prefix.isEmpty ? [] : prefix + [CallSignature.name(of: member.declName.baseName)]
+    }
+
+    /// The chain of names `node` is; `Self.name` for a member of the
+    /// enclosing type, read on `self`, `Self` or `super`; empty for any
+    /// other expression.
+    static func memberPath(of node: MemberAccessExprSyntax) -> [String] {
+        if let base = node.base, isEnclosing(base) || base.is(SuperExprSyntax.self),
+           case .identifier = node.declName.baseName.tokenKind {
+            return [CallReference.enclosingType, CallSignature.name(of: node.declName.baseName)]
+        }
+        return path(of: ExprSyntax(node))
     }
 
     /// The chain of names `type` is (`A.B`, an optional's wrapped type's

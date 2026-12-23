@@ -3,11 +3,10 @@
 //  SwiftStatsCore
 //
 //  What a test function's syntax says about it (PRD §7.8): its framework,
-//  kind, cases, assertions and trials, for a property test the base
-//  names of the functions it calls (§7.11), and for every test what it
-//  writes (M5, `TestReferences`): its body, its parameter clause and its
-//  `@Test` `arguments:` collections, where a parameterized test often
-//  names its subject; the display name and traits are not read.
+//  kind, cases, assertions and trials, and what it writes (M5, §7.11,
+//  `TestReferences`): its body, its parameter clause and its `@Test`
+//  `arguments:` collections, where a parameterized test often names its
+//  subject; the display name and traits are not read.
 //
 
 import SwiftSyntax
@@ -26,9 +25,6 @@ struct TestFacts: Equatable {
     let cases: Int?
     let assertions: Int
     let trials: Int?
-    /// The base names of the functions a property test calls; empty for
-    /// any other kind.
-    let callees: Set<String>
     /// What the body, the parameter clause and the `@Test` `arguments:`
     /// collections write, for every kind (`TestReferences`).
     let references: TestReferences
@@ -54,7 +50,6 @@ struct TestFacts: Equatable {
         cases = kind == .parameterized ? test.flatMap(ParameterCases.count(in:)) : nil
         assertions = body.assertions
         trials = kind == .property && body.hasUnreadableTrials == false ? body.trials : nil
-        callees = kind == .property ? body.callees : []
         // Only names: a parameter's default or a `@Test` argument is no
         // assertion and makes no property test. Only the `arguments:`
         // collections: a trait such as `.timeLimit(.minutes(1))` names no

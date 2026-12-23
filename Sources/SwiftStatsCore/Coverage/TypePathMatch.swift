@@ -20,9 +20,20 @@ enum TypePathMatch {
         [C99Identifier.moduleName(of: module)] + components(of: path).dropLast()
     }
 
-    /// `path`'s components, without backticks.
+    /// `path`'s components, without backticks and the generic arguments an
+    /// extension may write (`Stack<Int>`), which tests' names have dropped.
     static func components(of path: String) -> [String] {
-        path.split(separator: ".").map { TestReferences.unescaped(String($0)) }
+        var depth = 0
+        var previous: Character?
+        let plain = path.filter { character in
+            // The `>` of a function type's `->` closes nothing.
+            let closes = character == ">" && previous != "-"
+            previous = character
+            depth += character == "<" ? 1 : 0
+            defer { depth -= closes ? 1 : 0 }
+            return depth == 0
+        }
+        return plain.split(separator: ".").map { TestReferences.unescaped(String($0)) }
     }
 
     /// Whether `written` ends `allowed`; an empty one always does.

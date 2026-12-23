@@ -34,6 +34,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats counts as Sitrep does` | The files' counts for the report's `sitrep` block. | `SitrepFileVisitor.facts` for each file, in path order as a scan takes them, then `SitrepCounter.report`. |
 | `When SwiftStats links the tests to the functions` | The files are compiled, those under `Tests/` last, and each test is linked to the public functions it refers to, as a `scan --coverage` does whose test targets ran every function. | `xcrun swiftc` with an index store, read by `IndexWalk`, then `CoverageIndexLinks`. Needs Xcode. |
 | `When SwiftStats links the tests to the functions without an index` | The same, when the coverage build's index can't be read: by the names the tests write. Nothing is compiled. | `CoverageTestLinks`. |
+| `When SwiftStats looks for the property tests of the functions` | Each function outside `Tests/` gets the property tests that check it, as a function swift-infer has a suggestion for does in a scan. Every test target depends on every library. Nothing is compiled. | `PropertyTestLinks.handwrittenTests`. |
 
 ## Then
 
@@ -57,6 +58,7 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the counts include:` and a `count`, `value` table | These counts have these values. A count has its name in the report's `sitrep` block; `UIViewController`, `UIView` and `SwiftUI.View` are the ones under `inheritances`. A longest file or type is `<name>: <lines>`. | `SitrepReport`. |
 | `Then the imports are:` and a `module`, `count` table | Every import, by the text after `import`, a comment on its line included, the most imported first, then by name. | `SitrepReport.imports`. |
 | `Then the tests of the public functions are:` and a table whose first column is `function`, then any of `tests` and `direct` | Every public function, by key. `tests` is how many tests are linked to it, or `reached generically`. `direct` is how many of them refer to it themselves, or `not counted`. | `CoverageTestCount`; `reached generically` is `CoverageLink.witness`. |
+| `Then the property tests are:` and a `function`, `property tests` table | Every function outside `Tests/`, by key. `property tests` is the names of the tests that check it, sorted, with `, ` between them, or `none`. | `PropertyTestLinks.handwrittenTests`. |
 
 ## Tags
 

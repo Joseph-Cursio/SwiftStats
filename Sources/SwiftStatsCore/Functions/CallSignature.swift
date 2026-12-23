@@ -29,6 +29,11 @@ struct CallSignature: Equatable, Sendable {
         let hasDefault: Bool
         /// Whether it is variadic.
         let isVariadic: Bool
+        /// The simple name of its type, when it is written as one (`Array`
+        /// for `[T]`, `Dictionary` for `[K: V]`); nil for any other type.
+        let typeName: String?
+        /// Whether an unlabelled trailing closure may be its argument.
+        var takesClosure = true
 
         /// Whether a call may leave it out.
         var isOptional: Bool {
@@ -48,7 +53,7 @@ struct CallSignature: Equatable, Sendable {
     }
 
     /// The parameters, in order.
-    let parameters: [Parameter]
+    private(set) var parameters: [Parameter]
 
     /// The signature of the function or initialiser `node` declares; nil
     /// for any other declaration, an operator included, whose labels calls
@@ -66,7 +71,8 @@ struct CallSignature: Equatable, Sendable {
             Parameter(
                 label: parameter.firstName.tokenKind == .wildcard ? nil : Self.name(of: parameter.firstName),
                 hasDefault: parameter.defaultValue != nil,
-                isVariadic: parameter.ellipsis != nil
+                isVariadic: parameter.ellipsis != nil,
+                typeName: Self.typeName(of: parameter.type)
             )
         }
     }
@@ -75,6 +81,27 @@ struct CallSignature: Equatable, Sendable {
     /// written with.
     static func name(of token: TokenSyntax) -> String {
         token.identifier?.name ?? token.text
+    }
+
+    /// The simple name `type` is written by (`Parameter.typeName`).
+    private static func typeName(of type: TypeSyntax) -> String? {
+        if type.is(ArrayTypeSyntax.self) {
+            return "Array"
+        }
+        if type.is(DictionaryTypeSyntax.self) {
+            return "Dictionary"
+        }
+        return CallReferenceBuilder.path(of: type).last
+    }
+
+    /// These parameters, where no unlabelled trailing closure goes to one
+    /// whose type is among `types`, which are no functions.
+    func refusingClosures(for types: Set<String>) -> Self {
+        var refusing = self
+        for index in refusing.parameters.indices {
+            refusing.parameters[index].takesClosure = refusing.parameters[index].typeName.map(types.contains) != true
+        }
+        return refusing
     }
 
     /// Whether a call writing `arguments` fits these parameters.
@@ -125,7 +152,7 @@ struct CallSignature: Equatable, Sendable {
             return next(State(argument: argument, parameter: parameter + 1, absorbing: false))
         }
         let current = parameters[parameter]
-        if given.isTrailingClosure || given.label == current.label {
+        if given.isTrailingClosure ? current.takesClosure : given.label == current.label {
             let taken = current.isVariadic
                 ? State(argument: argument + 1, parameter: parameter, absorbing: true)
                 : State(argument: argument + 1, parameter: parameter + 1, absorbing: false)

@@ -59,9 +59,10 @@ extension StatsWorld {
     }
 
     /// The scenario's files as a package: a test target for each module
-    /// with files under `Tests/`, a library for each other, the libraries
-    /// first, each in the order written.
-    private func describedTargets() throws -> [DescribedTarget] {
+    /// with files under `Tests/`, which depends on every library, and a
+    /// library for each other, the libraries first, each in the order
+    /// written.
+    func describedTargets() throws -> [DescribedTarget] {
         var sources: [(module: String, paths: [String])] = []
         for file in try requireFiles() {
             if let index = sources.firstIndex(where: { $0.module == file.module }) {
@@ -70,13 +71,16 @@ extension StatsWorld {
                 sources.append((file.module, [file.path]))
             }
         }
+        let isTest = { (paths: [String]) in paths.allSatisfy { $0.hasPrefix("Tests/") } }
+        let libraries = sources.filter { isTest($0.paths) == false }.map(\.module)
         let targets = sources.map { module, paths in
             DescribedTarget(
                 name: module,
-                type: paths.allSatisfy { $0.hasPrefix("Tests/") } ? "test" : "library",
+                type: isTest(paths) ? "test" : "library",
                 moduleType: "SwiftTarget",
                 path: "",
-                sources: paths
+                sources: paths,
+                targetDependencies: isTest(paths) ? libraries : []
             )
         }
         return targets.filter { $0.type != "test" } + targets.filter { $0.type == "test" }

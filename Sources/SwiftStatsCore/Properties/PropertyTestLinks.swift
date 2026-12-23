@@ -12,10 +12,11 @@
 //  `.roundTrip` on the function paired with its partner, or on the
 //  resolved partner paired with the function. Handwritten, a heuristic: a
 //  property test outside generated files, in a test target depending on the
-//  function's module directly or through other targets, calls the function
-//  or its partner by base name, or uses it as an operator. A suggestion's
-//  tests are listed by key in NFC by its bytes (`NFC.precedes`, decided
-//  2026-12-08).
+//  function's module directly or through other targets, writes the function
+//  or its partner as `PropertyTestMatcher` says. A partner the mapper
+//  couldn't place is the one production function of the module with its
+//  name and labels, if there is only one. A suggestion's tests are listed
+//  by key in NFC by its bytes (`NFC.precedes`, decided 2026-12-08).
 //
 
 import SwiftSyntax
@@ -26,10 +27,12 @@ struct PropertyTestLinks {
     private struct PropertyTest {
         /// The test's key.
         let key: String
-        /// The test's module.
+        /// Its test target.
         let module: String
-        /// The base names it calls.
-        let callees: Set<String>
+        /// Its file's test name (`TestNameMatcher.testName(of:)`).
+        let testName: String
+        /// What it runs, itself first.
+        let pieces: [PropertyTestPiece]
     }
 
     /// The comment before a generated file's identity.
@@ -51,6 +54,10 @@ struct PropertyTestLinks {
     private let macroChecks: [String: Set<CheckPropertyKind>]
     /// Function records by key.
     private let records: [String: FunctionRecord]
+    /// The production functions and getters, by base name.
+    private let production: [String: [FunctionRecord]]
+    /// Tells which tests check a function.
+    private let matcher: PropertyTestMatcher
     /// Property tests outside generated files.
     private let propertyTests: [PropertyTest]
     /// Each target's own targets, direct dependencies and theirs.
@@ -78,10 +85,35 @@ struct PropertyTestLinks {
         }
         macroChecks = checks
         records = Dictionary(measured.records.map { ($0.key, $0) }) { first, _ in first }
-        propertyTests = measured.tests
-            .filter { $0.kind == .property && $0.generated == false }
-            .map { PropertyTest(key: $0.key, module: $0.module, callees: measured.propertyCallees[$0.key] ?? []) }
+        production = Dictionary(
+            grouping: measured.records.filter { $0.role == .production && [.accessor, .function].contains($0.kind) },
+            by: \.name
+        )
+        matcher = PropertyTestMatcher(measured: measured)
+        propertyTests = Self.propertyTests(in: measured, records: records)
         reach = Self.reach(targets)
+    }
+
+    /// The property tests of `measured` outside generated files.
+    private static func propertyTests(
+        in measured: ScanMeasurements,
+        records: [String: FunctionRecord]
+    ) -> [PropertyTest] {
+        let tests = measured.tests.filter { $0.kind == .property && $0.generated == false }
+        guard tests.isEmpty == false else {
+            return []
+        }
+        let pieces = PropertyTestPieces(measured: measured)
+        return tests.compactMap { test in
+            records[test.key].map { record in
+                PropertyTest(
+                    key: test.key,
+                    module: test.module,
+                    testName: TestNameMatcher.testName(of: test.file),
+                    pieces: pieces.pieces(of: record, writing: measured.testReferences[test.key] ?? .empty)
+                )
+            }
+        }
     }
 
     /// The identities the leading comments of `tree` carry.
@@ -158,6 +190,44 @@ struct PropertyTestLinks {
         }
     }
 
+    /// The function `candidate` pairs with `primary`: the one the mapper
+    /// found, or else the one function or getter of `primary`'s module with
+    /// the partner's base name, and its labels when the partner gives them;
+    /// nil when there are none or several.
+    private func partner(of candidate: PropertyCandidate, primary: FunctionRecord) -> FunctionRecord? {
+        if let key = candidate.partnerKey {
+            return records[key]
+        }
+        guard let partner = candidate.partner else {
+            return nil
+        }
+        let labels = CandidateMapper.labels(named: partner)
+        let matches = (production[Self.baseName(partner)] ?? []).filter { record in
+            guard record.module == primary.module, record.key != primary.key else {
+                return false
+            }
+            if record.kind == .accessor {
+                return record.accessorKind == "get" && (labels == nil || labels == "()")
+            }
+            return labels == nil || CandidateMapper.labels(inKey: record.key, name: record.name) == labels
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    /// The keys, sorted in NFC by their bytes, of the property tests outside
+    /// generated files that check one of `functions`, in a test target that
+    /// depends on `module`.
+    func handwrittenTests(checkingAnyOf functions: [FunctionRecord], in module: String) -> [String] {
+        let checks = functions.compactMap(matcher.check)
+        return propertyTests
+            .filter { property in
+                reach[property.module]?.contains(module) == true
+                    && checks.contains { $0(property.pieces, property.testName) }
+            }
+            .map(\.key)
+            .sorted(by: NFC.precedes)
+    }
+
     /// `candidate` with the first link that finds a property test checking it.
     func linked(_ candidate: PropertyCandidate) -> PropertyCandidate {
         var linked = candidate
@@ -174,13 +244,8 @@ struct PropertyTestLinks {
             linked.testedBy = .macro
             return linked
         }
-        let names = Set([primary.name] + [candidate.partner.map(Self.baseName)].compactMap(\.self))
-        let tests = propertyTests
-            .filter { test in
-                reach[test.module]?.contains(primary.module) == true && test.callees.isDisjoint(with: names) == false
-            }
-            .map(\.key)
-            .sorted(by: NFC.precedes)
+        let checked = [primary] + [partner(of: candidate, primary: primary)].compactMap(\.self)
+        let tests = handwrittenTests(checkingAnyOf: checked, in: primary.module)
         if tests.isEmpty == false {
             linked.testedBy = .handwritten
             linked.testKeys = tests

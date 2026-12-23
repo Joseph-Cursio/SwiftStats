@@ -3,11 +3,10 @@
 //  SwiftStatsCore
 //
 //  Walks a test body for assertions and property or idempotency checks
-//  (PRD §7.8), noting every callee's base name and every operator used,
-//  which link a property test to the suggestions it may check (§7.11),
-//  and, to link any test to the public functions it may test (M5), the
-//  paths of the names it writes, the members it reads and the calls it
-//  makes with their labels (`TestReferences`, `CallReferenceBuilder`).
+//  (PRD §7.8), noting, to link the test to the functions it may test (M5,
+//  §7.11), the paths of the names it writes, the members it reads, the
+//  calls it makes with their labels and the operators it uses
+//  (`TestReferences`, `CallReferenceBuilder`).
 //  Names are kept without backticks (`` `default` `` is `default`), as
 //  records' names are compared.
 //
@@ -26,9 +25,6 @@ final class TestBodyScan: SyntaxVisitor {
     var trials: Int?
     /// Whether a `propertyCheck` call's `count:` isn't a literal.
     var hasUnreadableTrials = false
-    /// The base names of the functions called, for `f(…)` and `x.f(…)`,
-    /// and the operators used, infix, prefix or postfix.
-    var callees: Set<String> = []
     /// The paths of the names written (`TestReferences.paths`).
     var paths: Set<String> = []
     /// The names read as members (`TestReferences.members`).
@@ -36,10 +32,23 @@ final class TestBodyScan: SyntaxVisitor {
     /// The calls, and the unapplied references written with labels
     /// (`CallReference`).
     var calls: Set<CallReference> = []
+    /// The operators used, infix, prefix or postfix.
+    var operators: Set<String> = []
+    /// The paths written without a call or labels (`TestReferences.values`).
+    var values: Set<String> = []
+    /// The names declared (`TestReferences.locals`).
+    var locals: Set<String> = []
 
     /// What the scan found to link tests to public functions.
     var references: TestReferences {
-        TestReferences(paths: paths, members: members, calls: calls)
+        TestReferences(
+            paths: paths,
+            members: members,
+            calls: calls,
+            operators: operators,
+            values: values,
+            locals: locals
+        )
     }
 
     /// The called function's base name, for `f(…)` and `x.f(…)`.
@@ -84,9 +93,6 @@ final class TestBodyScan: SyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let name = Self.calleeName(node)
-        if name.isEmpty == false {
-            callees.insert(name)
-        }
         if let call = CallReferenceBuilder.call(node) {
             calls.insert(call)
         }
@@ -110,14 +116,18 @@ final class TestBodyScan: SyntaxVisitor {
         if case .identifier = node.baseName.tokenKind {
             paths.insert(CallSignature.name(of: node.baseName))
         }
-        if CallReferenceBuilder.isCalled(node) == false, let reference = CallReferenceBuilder.reference(node) {
-            calls.insert(reference)
+        if CallReferenceBuilder.isCalled(node) == false {
+            if let reference = CallReferenceBuilder.reference(node) {
+                calls.insert(reference)
+            } else if case .identifier = node.baseName.tokenKind {
+                values.insert(CallSignature.name(of: node.baseName))
+            }
         }
         return .visitChildren
     }
 
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        let path = CallReferenceBuilder.path(of: ExprSyntax(node))
+        let path = CallReferenceBuilder.memberPath(of: node)
         if path.isEmpty == false {
             paths.insert(path.joined(separator: "."))
         }
@@ -134,7 +144,13 @@ final class TestBodyScan: SyntaxVisitor {
         if let reference = CallReferenceBuilder.reference(node) {
             calls.insert(reference)
         } else if case .identifier = node.declName.baseName.tokenKind {
-            members.insert(CallSignature.name(of: node.declName.baseName))
+            let name = CallSignature.name(of: node.declName.baseName)
+            members.insert(name)
+            if node.base == nil {
+                values.insert("." + name)
+            } else if path.isEmpty == false {
+                values.insert(path.joined(separator: "."))
+            }
         }
         return .visitChildren
     }
@@ -162,17 +178,43 @@ final class TestBodyScan: SyntaxVisitor {
     }
 
     override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        callees.insert(node.operator.text)
+        operators.insert(node.operator.text)
         return .visitChildren
     }
 
     override func visit(_ node: PrefixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        callees.insert(node.operator.text)
+        operators.insert(node.operator.text)
         return .visitChildren
     }
 
     override func visit(_ node: PostfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        callees.insert(node.operator.text)
+        operators.insert(node.operator.text)
+        return .visitChildren
+    }
+
+    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+        locals.insert(CallSignature.name(of: node.identifier))
+        return .visitChildren
+    }
+
+    override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind {
+        locals.insert(CallSignature.name(of: node.name))
+        return .visitChildren
+    }
+
+    override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
+        locals.insert(CallSignature.name(of: node.secondName ?? node.firstName))
+        return .visitChildren
+    }
+
+    override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+        locals.insert(CallSignature.name(of: node.secondName ?? node.firstName))
+        return .visitChildren
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        // Only declarations nested in the one read are walked whole.
+        locals.insert(CallSignature.name(of: node.name))
         return .visitChildren
     }
 

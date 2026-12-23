@@ -46,9 +46,25 @@ struct TestNameMatcher {
     }
 
     /// `path`'s last component without `.swift`.
-    private static func baseName(_ path: String) -> String {
+    static func baseName(_ path: String) -> String {
         let last = path.split(separator: "/").last.map(String.init) ?? path
         return last.hasSuffix(".swift") ? String(last.dropLast(".swift".count)) : last
+    }
+
+    /// Whether the test file whose test name is `testName` is named for the
+    /// file at `path` or the type `typeName`: by its name, or by its name
+    /// and a topic. A name and topic that is itself among `subjects`, the
+    /// names of other files and types, is named for that one instead.
+    static func isNamed(
+        _ testName: String,
+        forFile path: String,
+        typeName: String,
+        among subjects: Set<String>
+    ) -> Bool {
+        let base = baseName(path)
+        let names = [base.filter { $0 != "+" && $0 != "." }, String(base.prefix { $0 != "+" && $0 != "." }), typeName]
+        return names.contains(testName)
+            || (subjects.contains(testName) == false && names.contains { isTopic(testName, of: $0) })
     }
 
     /// The enclosing type named in a family id (`Module::Type::func f()`),
