@@ -56,6 +56,22 @@ enum TestOnlyHarness {
             func flagged() -> Int { 12 }
             func topLevel() -> Int { 13 }
             func unjoined() -> Int { 14 }
+            func outer() -> Int {
+                func inner() -> Int { 15 }
+                struct Local {
+                    var size: Int { 16 }
+                    func method() -> Int { size }
+                }
+                return inner() + Local().method()
+            }
+            let first: Int = {
+                struct Row {
+                    subscript(index: Int) -> Int {
+                        get { index }
+                    }
+                }
+                return Row()[0]
+            }()
 
             """,
         "Sources/Inner/Inner.swift": """
@@ -117,6 +133,7 @@ enum TestOnlyHarness {
         "func unused() -> Int": Facts(usr: "s:unused"),
         "func flagged() -> Int": Facts(reason: .inactiveIfBranch),
         "func topLevel() -> Int": Facts(reason: .topLevelCode),
+        "func outer() -> Int": Facts(usr: "s:outer", sameModule: 1),
         "func helper() -> Int": Facts(usr: "s:helper", tests: 1)
     ]
 

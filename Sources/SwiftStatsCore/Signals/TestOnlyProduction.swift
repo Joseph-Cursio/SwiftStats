@@ -16,11 +16,15 @@
 //  (C), listed when tests reference them and no production code does:
 //  references within a function's own family don't count, and a
 //  property's reads and writes count for its reading and writing
-//  accessors (design §4.1). Items score by their distinct test referrers
-//  and sort by score, highest first, then subject, file and line; each
-//  carries its references and, when the snapshot holds them, its coverage
-//  and its mutation results. Types and properties aren't judged. The
-//  signal isn't ranked.
+//  accessors (design §4.1). A function inside another, or in top-level
+//  code, is in its family, whose code is the only code that can use it,
+//  so one with no other reference is counted apart from the functions no
+//  other code refers to (issue 67). One in a property's initial value has
+//  no such family: references from that value count. Items score by their
+//  distinct test referrers and sort by score, highest first, then
+//  subject, file and line; each carries its references and, when the
+//  snapshot holds them, its coverage and its mutation results. Types and
+//  properties aren't judged. The signal isn't ranked.
 //
 
 import Foundation
@@ -49,9 +53,12 @@ enum TestOnlyProduction {
         case excluded(Exclusion)
         /// A candidate referenced from tests only: listed.
         case listed
+        /// A candidate inside another record with no reference from
+        /// outside the code around it, whose own don't count.
+        case local
         /// A candidate with a production reference.
         case production
-        /// A candidate with no reference at all.
+        /// Any other candidate with no reference from outside its family.
         case unreferenced
         /// No primary USR, for this reason (none when the index results
         /// list no record of its key).
@@ -83,7 +90,11 @@ enum TestOnlyProduction {
         var listed = 0
         /// The candidates with a production reference.
         var production = 0
-        /// The candidates with no reference at all.
+        /// The candidates inside another record with no reference from
+        /// outside the code around them.
+        var local = 0
+        /// The other candidates with no reference from outside their
+        /// family.
         var unreferenced = 0
 
         /// The functions with a primary USR.
@@ -93,7 +104,7 @@ enum TestOnlyProduction {
 
         /// The candidates: functions with a USR no exclusion counted out.
         var candidates: Int {
-            listed + production + unreferenced
+            listed + production + local + unreferenced
         }
 
         /// `verdicts` counted.
@@ -110,6 +121,9 @@ enum TestOnlyProduction {
 
                 case .listed:
                     listed += 1
+
+                case .local:
+                    local += 1
 
                 case .production:
                     production += 1
@@ -149,6 +163,8 @@ enum TestOnlyProduction {
     private static let keySeparator = "::"
     /// The separator of a collided key's location suffix.
     private static let suffixSeparator = " @ "
+    /// The name of a subscript's explicit accessors.
+    private static let subscriptName = "subscript"
     /// What the funnel calls the reason of a function whose key the index
     /// results list no record of.
     static let noReasonStored = "no reason stored"
@@ -175,6 +191,7 @@ enum TestOnlyProduction {
         let usrs = Dictionary(index.records.map { ($0.key, $0) }) { first, _ in first }
         let library = Set(index.libraryModules)
         let executables = inputs.snapshot.executableTargets
+        let parents = Dictionary(inputs.snapshot.functions.map { ($0.key, $0.parentKey) }) { first, _ in first }
         return ProductionFunctions(inputs.snapshot).rows.map { row in
             guard let record = usrs[row.key], let usr = record.usr else {
                 return Judged(row: row, verdict: .withoutUSR(usrs[row.key]?.reason), references: nil)
@@ -186,9 +203,21 @@ enum TestOnlyProduction {
             }
             let tests = references?.tests ?? 0
             let production = (references?.sameModule ?? 0) + (references?.otherModules ?? 0)
-            let verdict: Verdict = production > 0 ? .production : tests > 0 ? .listed : .unreferenced
+            let unused: Verdict = isInside(row, parents: parents) ? .local : .unreferenced
+            let verdict: Verdict = production > 0 ? .production : tests > 0 ? .listed : unused
             return Judged(row: row, verdict: verdict, references: references)
         }
+    }
+
+    /// Whether `row` is inside another record that isn't its own
+    /// subscript, with `parents` each record's parent, by key. A
+    /// subscript's explicit accessors, which are named `subscript`, are
+    /// where the subscript is.
+    private static func isInside(_ row: FunctionRow, parents: [String: String?]) -> Bool {
+        guard row.kind == .accessor, row.name == subscriptName, let subscriptKey = row.parentKey else {
+            return row.parentKey != nil
+        }
+        return parents[subscriptKey].flatMap(\.self) != nil
     }
 
     /// The funnel from the production functions to the listed ones, each
@@ -202,8 +231,8 @@ enum TestOnlyProduction {
             + "\(tally.count(.witness)) witnesses or overrides + \(tally.count(.objc)) @objc + "
             + "\(tally.count(.entryPoint)) entry points + \(tally.count(.deinitializer)) deinitializers + "
             + "\(candidates) candidates; \(candidates) = \(tally.listed) listed + \(tally.production) with a "
-            + "production reference + \(tally.unreferenced) with no reference at all (not listed: fan-in 0 isn't "
-            + "dead, PRD §7.6a)"
+            + "production reference + \(tally.local) local functions only the code around them can use + "
+            + "\(tally.unreferenced) with no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)"
     }
 
     /// The functions without a primary USR by reason, in parentheses, in

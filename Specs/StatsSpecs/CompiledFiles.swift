@@ -18,7 +18,7 @@ struct CompiledFiles {
 
     /// The index store.
     private var store: URL {
-        build.appendingPathComponent("index")
+        build.appendingPathComponent(BuildSession.storeDirectory)
     }
 
     /// `files`, the sources of `package`, written to a new folder.
@@ -48,8 +48,9 @@ struct CompiledFiles {
         }
     }
 
-    /// Compiles every module, in the package's order, and reads the index.
-    func index() throws -> IndexSnapshot {
+    /// Compiles every module, in the package's order, with `options`; the
+    /// toolchain's `usr`.
+    private func compile(_ options: [String] = []) throws -> URL {
         let compiler = URL(fileURLWithPath: try Self.xcrun(["-f", "swiftc"], in: root))
         let usr = compiler.deletingLastPathComponent().deletingLastPathComponent()
         let platform = try Self.xcrun(["--show-sdk-platform-path"], in: root)
@@ -67,13 +68,55 @@ struct CompiledFiles {
                     "-I", modules.path, "-index-store-path", store.path,
                     "-F", platform + "/Developer/Library/Frameworks", "-I", platform + "/Developer/usr/lib",
                     "-plugin-path", usr.path + "/lib/swift/host/plugins/testing"
-                ] + target.sources.map { root.appendingPathComponent($0).path },
+                ] + options + target.sources.map { root.appendingPathComponent($0).path },
                 in: objects
             )
         }
+        return usr
+    }
+
+    /// Compiles the files, and reads the index as `scan --coverage` does.
+    func index() throws -> IndexSnapshot {
+        let usr = try compile()
         let filter = try UnitFilter(root: root.path, scratch: build.path, package: package)
         let library = usr.appendingPathComponent("lib/libIndexStore.dylib")
         return try IndexWalk.walk(try IndexStoreReader.open(store: store, library: library), filter: filter)
+    }
+
+    /// Compiles the files, which `measured` and `targets` are measured from,
+    /// and gives what the `index` collector of `scan --index` does.
+    func indexReport(of measured: ScanMeasurements, targets: [TargetSummary]) throws -> IndexReport {
+        let usr = try compile(["-index-include-locals"])
+        let toolchain = try SwiftToolchain(
+            swift: usr.appendingPathComponent("bin/swift"),
+            runtimeResources: usr.appendingPathComponent("lib/swift"),
+            command: CoverageCommand(root: root, build: build, toolchain: nil)
+        )
+        let products = BuildSession.Products(
+            toolchain: toolchain,
+            scratch: build,
+            package: package,
+            modules: Dictionary(uniqueKeysWithValues: package.targets.map { ($0.c99name, $0.name) }),
+            changedFiles: [],
+            hashes: [:],
+            notes: [],
+            storeFailure: nil
+        )
+        let scan = IndexAdapter.Scan(
+            root: root,
+            records: measured.records.sorted(by: PackageScanner.recordOrder),
+            types: measured.types,
+            files: measured.files,
+            targets: targets,
+            topLevelLines: measured.topLevelLines,
+            fileScopedTypes: measured.fileScopedTypes,
+            warnings: measured.warnings
+        )
+        let run = IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
+        guard let report = run.report else {
+            throw StepFailure("The index doesn't read: \(run.timed.result.status.reason ?? "no reason given")")
+        }
+        return report
     }
 
     /// Removes the folder.
