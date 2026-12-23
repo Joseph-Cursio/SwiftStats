@@ -9,7 +9,7 @@
 //
 
 /// One family a clone copy covers whole, or the family holding a fragment.
-struct CloneUnit {
+struct CloneUnit: Hashable, Sendable {
     /// The family.
     let family: FunctionFamily
     /// Its stripped lines when covered whole; the copy's own for a fragment.
@@ -20,6 +20,9 @@ struct CloneUnit {
     let end: Int
     /// Whether the copy covers the family whole.
     let whole: Bool
+    /// The copy's exact range for a fragment; nil when the family is
+    /// covered whole, whose range is the family's own.
+    let fragment: SourceSpan?
 
     /// What the unit pairs on across copies: its family's key without the
     /// module, types and file, such as `func visit(_: EnumDeclSyntax) -> SyntaxVisitorContinueKind`.

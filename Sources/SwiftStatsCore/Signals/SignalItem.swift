@@ -112,8 +112,8 @@ public struct SignalItem: Codable, Hashable, Sendable {
         /// copies at most 20% covered, and for its mutation part, those of
         /// its copies at most the low limit killed.
         public let lines: Int
-        /// Its copies: for divergent clones, those with a production family
-        /// outside generated files now.
+        /// Its copies: for divergent clones, those with a unit in one of
+        /// its diverging slots.
         public let copies: Int
         /// Distinct non-sweep commits in the window that edited its
         /// families, the ones creating them aside; nil when the signal

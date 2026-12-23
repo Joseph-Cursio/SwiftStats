@@ -50,7 +50,7 @@ extension SnapshotWorkspace {
         }
         let earlier = try store.load(id: chosen.id)
         do {
-            return SignalInputs(
+            let inputs = SignalInputs(
                 snapshot: snapshot,
                 earlier: earlier,
                 earlierNote: note,
@@ -62,12 +62,49 @@ extension SnapshotWorkspace {
                     in: root
                 )
             )
+            let copies = EarlierCopies(of: earlier, inputs: inputs)
+            let code = try copyCode(
+                CopyCodeFiles(copies),
+                earlier: chosen.commit,
+                now: commit,
+                packagePath: snapshot.info.git.packagePath
+            )
+            return inputs.judging(copies, by: code)
         } catch {
             let reason = "git could not compare \(chosen.commit.prefix(MarkdownSignals.shortLength)) with "
                 + "\(commit.prefix(MarkdownSignals.shortLength))"
             let failure = Self.failure(reason, error)
             return SignalInputs(snapshot: snapshot, earlier: earlier, earlierNote: note, gitFailure: failure)
         }
+    }
+
+    /// The code of `files`, as the commits `earlier` and `now` hold them, in
+    /// the package at `packagePath`, and what the commits between did to
+    /// them; unread when git can't say where the repository is.
+    private func copyCode(
+        _ files: CopyCodeFiles,
+        earlier: String,
+        now: String,
+        packagePath: String
+    ) throws -> CopyCode {
+        guard let path = GitReader.line(["rev-parse", "--show-toplevel"], in: root) else {
+            return .unread
+        }
+        let top = URL(fileURLWithPath: path)
+        let sides = Parallel.map([(files.earlier, earlier), (files.now, now)]) { modules, commit in
+            Result { try CopyCodeReader.read(modules, commit: commit, packagePath: packagePath, top: top) }
+        }
+        return CopyCode(
+            earlier: try sides[0].get(),
+            now: try sides[1].get(),
+            between: try CopyCodeReader.readSteps(
+                files.between,
+                from: earlier,
+                to: now,
+                packagePath: packagePath,
+                top: top
+            )
+        )
     }
 
     /// The clean snapshots of `info`'s package, where `info` places it, of

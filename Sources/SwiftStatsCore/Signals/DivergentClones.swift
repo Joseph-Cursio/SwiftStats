@@ -7,17 +7,19 @@
 //  made in one place only. The pool is the earlier snapshot's clone
 //  classes with two or more copies whose units all match a production
 //  family outside generated files with known history now. A unit changed
-//  when a non-sweep commit since then changed its family and a hunk of
-//  the diff since then lies in its lines; so an edit elsewhere in the
-//  host, a sweep, or an edit later reverted reads as unchanged. Units
-//  pair into slots across copies: by position for subtree and sequence
+//  when a non-sweep commit since then changed its family, a hunk of the
+//  diff since then lies in its lines, and the code shows that such a
+//  commit edited it; so an edit elsewhere in the host, a sweep, code that
+//  only moved, or, when no sweep edited it too, an edit later reverted
+//  reads as unchanged. Units pair into slots across copies (`CloneSlots`): by position for subtree and sequence
 //  classes with equal unit counts, else by signature when a copy has
-//  several, else one slot of each copy's unit. A class is listed when a
-//  slot has a changed and an unchanged unit, scored by those slots' lines
-//  per copy beyond the first; nested classes fold into the class holding
-//  them. The signal isn't ranked. On a snapshot with uncommitted
-//  changes, only commits are compared: the changes since run to its
-//  commit, and the rule says uncommitted changes aren't compared.
+//  several and the functions are alike, else one slot of each copy's unit.
+//  A class is listed when a slot has a changed and an unchanged unit,
+//  scored by those slots' lines per copy beyond the first; nested classes
+//  fold into the class holding them. The signal isn't ranked. On a
+//  snapshot with uncommitted changes, only commits are compared: the
+//  changes since run to its commit, and the rule says uncommitted changes
+//  aren't compared.
 //
 
 /// The divergent-clones signal.
@@ -32,12 +34,9 @@ enum DivergentClones {
     /// changes since run to its commit.
     static let uncommitted = "uncommitted changes aren't compared"
 
-    /// The fewest copies with a family now that put a class in the pool.
-    static let minimumCopies = 2
-
     /// The rule as reports state it, before the classes are counted.
-    static let rule = "clone classes of an earlier snapshot with a copy changed since (a non-sweep commit to "
-        + "its family and a diff hunk in its lines) and a copy unchanged"
+    static let rule = "clone classes of an earlier snapshot with a copy changed since (its code edited by a "
+        + "non-sweep commit, not only moved) and an alike copy unchanged"
 
     /// The signal over `inputs`; nil without an earlier snapshot.
     static func compute(_ inputs: SignalInputs) -> SignalComputation? {
@@ -45,35 +44,8 @@ enum DivergentClones {
             return nil
         }
         let sinceCommit = earlier.info.git.commit ?? ""
-        let old = FamilyIndex(earlier.functions)
-        let matched = Dictionary(
-            FamilyMatcher.match(old: old.families, new: FamilyIndex(inputs.snapshot.functions).families)
-                .matches.map { ($0.old.identity, $0.new) }
-        ) { first, _ in first }
-        let history = FamilyCommits(inputs.snapshot)
-        var skipped = 0
-        var pool = 0
-        var members: [DivergentMember] = []
-        for cloneClass in earlier.cloneClasses {
-            let copies = cloneClass.instances.map { instance in
-                copyUnits(
-                    old.units(of: instance),
-                    matched: matched,
-                    history: history,
-                    since: inputs.since,
-                    hunks: inputs.hunks[instance.file] ?? []
-                )
-            }
-            .filter { $0.isEmpty == false }
-            skipped += cloneClass.instances.count - copies.count
-            guard copies.count >= minimumCopies else {
-                continue
-            }
-            pool += 1
-            if let member = member(cloneClass, copies: copies) {
-                members.append(member)
-            }
-        }
+        let copies = inputs.copies ?? EarlierCopies(of: earlier, inputs: inputs)
+        let members = copies.classes.compactMap { member($0.cloneClass, copies: $0.units, code: inputs.code) }
         let kept = CloneFolding.folded(members, cloneClass: \.cloneClass) { $0.holds($1) }
         let foldedCount = kept.reduce(0) { $0 + $1.folded.count }
         var since = inputs.earlierNote ?? String(sinceCommit.prefix(MarkdownSignals.shortLength))
@@ -82,85 +54,42 @@ enum DivergentClones {
                 + uncommitted
         }
         return SignalComputation(
-            rule: rule + "; since \(since); \(skipped) copies with no production family outside generated "
+            rule: rule + "; since \(since); \(copies.skipped) copies with no production family outside generated "
                 + "files with known history now are skipped; \(foldedCount) classes nested in a listed one are "
                 + "folded into it",
-            candidates: pool,
+            candidates: copies.classes.count,
             scored: kept.map { item($0.member, folded: $0.folded, sinceCommit: sinceCommit) }
         )
     }
 
-    /// The units of a copy matched to their families now, with whether
-    /// each changed; none when the copy has none, or when a unit has no
-    /// production family outside generated files now, or one whose history
-    /// isn't known (uncommitted), so the copy is skipped rather than read
-    /// as unchanged.
-    private static func copyUnits(
-        _ units: [CloneUnit],
-        matched: [String: FunctionFamily],
-        history: FamilyCommits,
-        since: Set<String>,
-        hunks: [DiffHunk]
-    ) -> [CopyUnit] {
-        var copy: [CopyUnit] = []
-        for unit in units {
-            guard let family = matched[unit.family.identity],
-                  history.isProduction(family),
-                  history.row(FamilyRef(family))?.changes != nil else {
-                return []
-            }
-            let commits = history.commits(of: FamilyRef(family)).filter { since.contains($0.hash) }
-            let touched = hunks.contains { $0.overlaps(lower: unit.start, upper: unit.end) }
-            let changed = commits.isEmpty == false && touched
-            copy.append(CopyUnit(unit: unit, family: family, commits: commits, changed: changed))
-        }
-        return copy
-    }
-
     /// `cloneClass` as a member, when one of its slots has a changed and an
     /// unchanged unit; nil when none does.
-    private static func member(_ cloneClass: CloneClass, copies: [[CopyUnit]]) -> DivergentMember? {
-        let diverging = slots(cloneClass.pass, copies: copies).filter { slot in
-            slot.contains(where: \.changed) && slot.contains { $0.changed == false }
+    private static func member(
+        _ cloneClass: CloneClass,
+        copies: [[CopyUnit]],
+        code: CopyCode
+    ) -> DivergentMember? {
+        let diverging = CloneSlots.slots(cloneClass.pass, copies: copies, code: code).filter { slot in
+            let units = slot.compactMap(\.self)
+            return units.contains(where: \.changed) && units.contains { $0.changed == false }
         }
         guard diverging.isEmpty == false else {
             return nil
         }
         // Copy by copy, so the lists read in the copies' order.
-        let units = copies.indices.flatMap { index in diverging.map { $0[index] } }
+        let byCopy = copies.indices.map { index in diverging.compactMap { $0[index] } }
+        let units = byCopy.flatMap(\.self)
+        let slots = diverging.map { $0.compactMap(\.self) }
         return DivergentMember(
             cloneClass: cloneClass,
-            copies: copies.count,
-            lines: units.reduce(0) { $0 + $1.unit.lines },
+            copies: byCopy.filter { $0.isEmpty == false }.count,
+            linesBySlotSize: Dictionary(
+                slots.map { ($0.count, $0.reduce(0) { $0 + $1.unit.lines }) },
+                uniquingKeysWith: +
+            ),
             changed: unique(units.filter(\.changed)),
             unchanged: unique(units.filter { $0.changed == false })
         )
-    }
-
-    /// The slots of a class's copies, each holding one unit per copy in
-    /// copy order: by position for subtree and sequence classes whose
-    /// copies have equal unit counts; else, when a copy has several units,
-    /// by signature, a unit without one partner in every other copy taking
-    /// no slot; else one slot of each copy's unit.
-    private static func slots(_ pass: CloneClass.Pass, copies: [[CopyUnit]]) -> [[CopyUnit]] {
-        let counts = Set(copies.map(\.count))
-        if pass != .nearMiss, counts.count == 1, let count = counts.first {
-            return (0..<count).map { position in copies.map { $0[position] } }
-        }
-        guard copies.contains(where: { $0.count > 1 }), let first = copies.first else {
-            return [copies.compactMap(\.first)]
-        }
-        let bySignature = copies.map { copy in Dictionary(grouping: copy, by: \.unit.signature) }
-        return first
-            .map { unit in
-                bySignature.compactMap { units -> CopyUnit? in
-                    guard let found = units[unit.unit.signature], found.count == 1 else {
-                        return nil
-                    }
-                    return found[0]
-                }
-            }
-            .filter { $0.count == copies.count }
     }
 
     /// `units` with each family once, in order.

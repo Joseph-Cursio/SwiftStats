@@ -11,7 +11,7 @@
 //
 
 /// A family of function records.
-struct FunctionFamily {
+struct FunctionFamily: Hashable, Sendable {
     /// The root's key, or the property's key without its accessor part.
     let id: String
     /// The record with no parent row (no parent key, or one naming no
