@@ -63,12 +63,21 @@ extension BuildOutputGen {
     static let groupCharacters = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
     /// Real diagnostic IDs.
     static let identifiers = ["pbd_never_used", "unreachable_code_after_stmt", "bridged_warning", "no_throw_in_try"]
-    /// Real diagnostic groups.
+    /// Real diagnostic groups, as a footnote names them: each on its own.
     static let groups = ["NoUsage", "DeprecatedDeclaration", "UnnecessaryEffectMarker"]
+    /// Groups inside others, as a diagnostic's suffix names them: two real
+    /// ones and one deeper.
+    static let nestedGroups = [
+        "RegionIsolation::SendingRisksDataRace", "RegionIsolation::SendingClosureRisksDataRace", "A::B2::C"
+    ]
     /// ID parts no suffix reads: capitals, a space, nothing, a dash.
     static let malformedIdentifiers = [" [Bad]", " [has space]", " []", " [dash-ed]"]
-    /// Group parts no suffix reads: a dash, nothing, a space.
-    static let malformedGroups = [" [#Bad-Group]", " [#]", " [#No Usage]"]
+    /// Group parts no suffix reads: a dash, nothing, a space, one colon,
+    /// three, and no name before, after or between two `::`.
+    static let malformedGroups = [
+        " [#Bad-Group]", " [#]", " [#No Usage]", " [#One:Colon]", " [#Three:::Colons]", " [#::Last]", " [#First::]",
+        " [#A::::B]"
+    ]
     /// What a continuation line may start with: nothing, spaces, a tab, or
     /// Arabic-Indic or fullwidth digits and a bar, which aren't an
     /// excerpt's gutter (only spaces and ASCII digits are).
@@ -133,7 +142,7 @@ extension BuildOutputGen {
     /// A group part: mostly none, sometimes well formed or malformed.
     static let groupPart = Gen.frequency(
         (noGroupWeight, Gen.always(SuffixedText.Part.absent)),
-        (classWeight, Pick.element(of: groups).map { SuffixedText.Part.valid($0) }),
+        (classWeight, Pick.element(of: groups + nestedGroups).map { SuffixedText.Part.valid($0) }),
         (classWeight, UnicodeGen.word(from: groupCharacters).map { SuffixedText.Part.valid($0) }),
         (classWeight, Pick.element(of: malformedGroups).map { SuffixedText.Part.malformed($0) })
     )

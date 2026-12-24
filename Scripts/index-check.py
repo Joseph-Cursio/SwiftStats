@@ -2065,14 +2065,16 @@ def spliced_entry(text):
 
 def split_suffixes(message):
     """(message without its trailing ` [id]` and ` [#Group]`, id, group);
-    the id comes before the group (`[shared_mutable_state_decl] [#MutableGlobalVariable]`).
+    the id comes before the group (`[shared_mutable_state_decl] [#MutableGlobalVariable]`),
+    whose name follows those of the groups it is in, joined by `::`
+    (`[#RegionIsolation::SendingRisksDataRace]`; issue 137).
     Only trailing WHITE_SPACE is dropped first, as DiagnosticText drops it."""
     text = message.rstrip(WHITE_SPACE)
     group = None
     if text.endswith("]"):
         start = text.rfind(" [#")
         name = text[start + 3:-1] if start >= 0 else ""
-        if name and name.isascii() and name.isalnum():
+        if all(part.isascii() and part.isalnum() for part in name.split("::")):
             group = name
             text = text[:start]
     identifier = None
