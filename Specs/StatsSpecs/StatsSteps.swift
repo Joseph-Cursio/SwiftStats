@@ -9,6 +9,7 @@ enum StatsSteps {
         var registry = StepRegistry<StatsWorld>()
         try defineKeySteps(in: &registry)
         try defineCommitSteps(in: &registry)
+        try defineHistorySteps(in: &registry)
         try defineConfigurationSteps(in: &registry)
         try defineDiagnosticSteps(in: &registry)
         try defineBuildDirectorySteps(in: &registry)

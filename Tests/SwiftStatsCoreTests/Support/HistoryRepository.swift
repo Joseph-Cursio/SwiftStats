@@ -103,6 +103,41 @@ struct HistoryRepository {
         return try git(["rev-parse", "HEAD"])
     }
 
+    /// Commits what is staged with `message`, whatever its encoding, and
+    /// with `time` as its committer time whether or not git can read it.
+    func commitByHand(_ message: Data, time: String) throws {
+        let tree = try git(["write-tree"])
+        let parent = try git(["rev-parse", "HEAD"])
+        let person = "A <a@example.invalid>"
+        let head = """
+            tree \(tree)
+            parent \(parent)
+            author \(person) \(Self.dayZero) +0000
+            committer \(person) \(time) +0000
+
+
+            """
+        let object = root.appendingPathComponent(".git/commit-by-hand")
+        try (Data(head.utf8) + message).write(to: object)
+        let hash = try git(["hash-object", "-t", "commit", "-w", "--literally", object.path])
+        try git(["update-ref", "HEAD", hash])
+    }
+
+    /// Stages a file holding `contents` at `path`, whose bytes needn't be
+    /// UTF-8, which macOS can't write to disk.
+    func stage(_ contents: String, at path: Data) throws {
+        let scratch = root.appendingPathComponent(".git/staged-by-hand")
+        try Data(contents.utf8).write(to: scratch)
+        let blob = try git(["hash-object", "-w", scratch.path])
+        try (Data("100644 \(blob)\t".utf8) + path + [0]).write(to: scratch)
+        _ = try ProcessRunner.run(
+            executable: GitReader.git,
+            arguments: ["update-index", "-z", "--index-info"],
+            in: root,
+            input: scratch
+        )
+    }
+
     /// Runs git in the repository with a fixed identity.
     @discardableResult
     func git(_ arguments: [String]) throws -> String {

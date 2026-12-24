@@ -57,8 +57,11 @@ final class StatsWorld {
     var configuration: ConfigurationReading?
     /// The commits `Given the commits:` wrote, newest first.
     var commits: [HistoryCommit] = []
-    /// The text `Given .git-blame-ignore-revs holds:` wrote.
-    var ignoreRevsText: String?
+    /// What `Given .git-blame-ignore-revs holds:` wrote.
+    var ignoreRevs: Data?
+    /// The repository `Given the commits, oldest first, that each change
+    /// total():` made, removed with the scenario.
+    var historyStory: HistoryStory?
     /// The build's standard error.
     var standardError: String?
     /// The build's standard output, its task log.
@@ -91,6 +94,8 @@ final class StatsWorld {
     var functions: Functions?
     /// What each commit was judged to be, in the order written.
     var judgements: Judgements?
+    /// The history of the repository's package.
+    var history: HistoryReport?
     /// What the build's output held.
     var buildOutput: BuildOutput?
     /// The build directory once it was cleared.
@@ -153,6 +158,7 @@ final class StatsWorld {
 
     deinit {
         firstScan?.remove()
+        historyStory?.remove()
         if let buildDirectory {
             try? FileManager.default.removeItem(at: buildDirectory)
         }

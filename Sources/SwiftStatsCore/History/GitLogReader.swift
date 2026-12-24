@@ -65,25 +65,18 @@ struct GitLogReader {
         return commits
     }
 
-    /// The text of `field`, as Latin-1 when it isn't UTF-8. Each field is
-    /// decoded on its own, so a message in another encoding spoils neither
-    /// other commits nor its own commit's paths.
-    private static func text(_ field: Data) -> String {
-        GitReader.text(of: field) ?? String(bytes: field, encoding: .isoLatin1) ?? ""
-    }
-
     /// Reads one commit: its four fields, the empty one ending the format,
     /// and its changed files.
     private mutating func commit() throws -> HistoryCommit {
         let start = try next()
-        let time = Self.text(try next())
+        let time = GitReader.anyText(of: try next())
         // Git gives no time, or one too large for an Int, when it can't read
         // the commit's date. That is the commit's fault, not the layout's.
         guard start.first == Self.commitMarker, Int(time) != nil || time.allSatisfy(\.isNumber) else {
             throw unexpected()
         }
-        let subject = Self.text(try next())
-        let body = Self.text(try next())
+        let subject = GitReader.anyText(of: try next())
+        let body = GitReader.anyText(of: try next())
         guard try next().isEmpty else {
             throw unexpected()
         }
@@ -93,7 +86,7 @@ struct GitLogReader {
             changes.append(try change(entry))
         }
         return HistoryCommit(
-            hash: Self.text(start.dropFirst()),
+            hash: GitReader.anyText(of: start.dropFirst()),
             time: Int(time),
             subject: subject,
             body: body,
@@ -115,12 +108,12 @@ struct GitLogReader {
     /// The change `entry` starts, reading its path, or its two paths for a
     /// rename or a copy.
     private mutating func change(_ entry: Data) throws -> FileChange {
-        let parts = Self.text(entry).split(separator: " ")
+        let parts = GitReader.anyText(of: entry).split(separator: " ")
         guard parts.count == Self.rawPartCount, let status = parts[Self.statusPart].first else {
             throw unexpected()
         }
-        let before = Self.text(try next())
-        let after = status == "R" || status == "C" ? Self.text(try next()) : before
+        let before = GitReader.anyText(of: try next())
+        let after = status == "R" || status == "C" ? GitReader.anyText(of: try next()) : before
         let oldBlob = parts[Self.oldBlobPart] == Self.missingBlob ? nil : String(parts[Self.oldBlobPart])
         let newBlob = parts[Self.newBlobPart] == Self.missingBlob ? nil : String(parts[Self.newBlobPart])
         return FileChange(

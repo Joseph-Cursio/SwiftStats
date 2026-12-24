@@ -18,6 +18,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | --- | --- |
 | [Features/identity/function_keys.feature](Features/identity/function_keys.feature) | The key every metric is attached to a function by: what is in it, what stays out, and when it names the file |
 | [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, and why one doesn't |
+| [Features/history/git_text.feature](Features/history/git_text.feature) | That names and messages that aren't UTF-8, and git's settings, leave the history as it is |
 | [Features/configuration/signal_thresholds.feature](Features/configuration/signal_thresholds.feature) | The limits under `signals:` in `.swiftstats.yml`, their defaults and their ranges |
 | [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |
 | [Features/coverage/linked_tests.feature](Features/coverage/linked_tests.feature) | Which tests are linked to each public function, and which of them call it themselves |

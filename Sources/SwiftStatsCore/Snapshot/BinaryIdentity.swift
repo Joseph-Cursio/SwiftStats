@@ -68,7 +68,10 @@ enum BinaryIdentity {
     /// When HEAD last moved, from its reflog; nil without one.
     private static func headMoved(in package: URL) -> Date? {
         // `%gd` with `--date=unix` prints `HEAD@{<seconds>}`.
-        guard let entry = GitReader.line(["reflog", "-n", "1", "--date=unix", "--format=%gd", "HEAD"], in: package),
+        let arguments = [
+            "reflog", "-n", "1", "--date=unix", "--no-show-signature", GitReader.utf8Messages, "--format=%gd", "HEAD"
+        ]
+        guard let entry = GitReader.line(arguments, in: package),
               let seconds = TimeInterval(entry.filter(\.isNumber)) else {
             return nil
         }

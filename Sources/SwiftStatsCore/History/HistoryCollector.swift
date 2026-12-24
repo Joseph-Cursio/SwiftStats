@@ -52,7 +52,7 @@ enum HistoryCollector {
         let windowStart = anchor - input.options.windowDays * day
         let classifier = CommitClassifier(
             options: input.options,
-            ignored: CommitClassifier.ignoreRevs(in: ignoreFileText(of: input)),
+            ignored: CommitClassifier.ignoreRevs(in: ignoreFile(of: input)),
             windowStart: windowStart,
             modules: modules
         )
@@ -133,15 +133,18 @@ enum HistoryCollector {
     }
 
     /// The git arguments printing `commit`'s committer time alone, whatever
-    /// the user's configuration says about signatures.
+    /// the user's configuration says about signatures, encodings and the
+    /// order of files, which `show` reads though it prints none.
     static func committerTimeArguments(of commit: String) -> [String] {
-        ["-c", "log.showSignature=false", "show", "-s", "--no-show-signature", "--no-color", "--format=%ct", commit]
+        [
+            "-c", "log.showSignature=false", "show", "-s", "--no-show-signature", "--no-color",
+            GitReader.utf8Messages, GitReader.pathOrder, "--format=%ct", commit
+        ]
     }
 
-    /// The text of the analysed commit's `.git-blame-ignore-revs`, empty when it has none.
-    private static func ignoreFileText(of input: HistoryInput) -> String {
-        GitReader.output(["show", "\(input.commit):.git-blame-ignore-revs"], in: input.top)
-            .flatMap { data in String(bytes: data, encoding: .utf8) } ?? ""
+    /// The analysed commit's `.git-blame-ignore-revs`, empty when it has none.
+    private static func ignoreFile(of input: HistoryInput) -> Data {
+        GitReader.output(["show", "\(input.commit):.git-blame-ignore-revs"], in: input.top) ?? Data()
     }
 
     /// A warning when the repository is a shallow clone.
@@ -277,11 +280,11 @@ enum HistoryCollector {
     private static func mergeStyle(top: URL, commit: String, since: Int) -> MergeStyle {
         let arguments = [
             "-c", "log.showSignature=false", "log", "--first-parent", "--no-show-signature", "--no-color",
-            "--no-mailmap", "--format=%ct%x00%P%x00%s", commit
+            "--no-mailmap", GitReader.utf8Messages, "--format=%ct%x00%P%x00%s", commit
         ]
-        let lines = GitReader.output(arguments, in: top)
-            .map { data in (String(bytes: data, encoding: .utf8) ?? "").split(separator: "\n") } ?? []
-        let entries = lines.map { line in line.split(separator: "\u{0}", omittingEmptySubsequences: false) }
+        let lines = (GitReader.output(arguments, in: top) ?? Data()).split(separator: UInt8(ascii: "\n"))
+        let entries = lines
+            .map { line in line.split(separator: 0, omittingEmptySubsequences: false).map(GitReader.anyText(of:)) }
             .filter { fields in fields.count == mergeLogFieldCount }
         let recent = entries.filter { fields in (Int(fields[0]) ?? 0) >= since }
         let sample = recent.isEmpty ? entries : recent

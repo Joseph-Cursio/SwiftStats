@@ -93,7 +93,21 @@ struct HistoryMeasuresTests {
         #expect(commit("Fix the mechanical SwiftLint warnings", "1111111").isFix == false)
         #expect(commit("Fix the parser", "abcdef1234").isFix == false)
         #expect(commit("Revert \"Add it\"", "1111111").isRevert)
-        #expect(CommitClassifier.ignoreRevs(in: "# sweeps\nABCDEF1234 # format\n\nnot-a-hash\n") == ["abcdef1234"])
+    }
+
+    @Test("every hash in .git-blame-ignore-revs is read, whatever its comments and line ends are")
+    func ignoreRevs() {
+        let written = Data("# sweeps\nABCDEF1234 # format\n\nnot-a-hash\n".utf8)
+        #expect(CommitClassifier.ignoreRevs(in: written) == ["abcdef1234"])
+
+        // Comments in Latin-1; 0x85 would be a line break if it were read so.
+        let latin1 = Data("# caf".utf8) + [0xE9] + Data("\nabcdef1 # ".utf8) + [0x85] + Data("2222222\n3333333".utf8)
+        #expect(CommitClassifier.ignoreRevs(in: latin1) == ["abcdef1", "3333333"])
+        // A line that isn't a comment and isn't UTF-8 names nothing.
+        #expect(CommitClassifier.ignoreRevs(in: Data([0xE9]) + Data("abcdef1\n2222222".utf8)) == ["2222222"])
+        #expect(CommitClassifier.ignoreRevs(in: Data("\u{FEFF}abcdef1\r\n2222222\r3333333 ".utf8))
+            == ["abcdef1", "2222222", "3333333"])
+        #expect(CommitClassifier.ignoreRevs(in: Data()).isEmpty)
     }
 
     @Test("the fix rate keeps four places, and some but not all fixes never read 0 or 1")

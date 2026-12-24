@@ -62,7 +62,7 @@ extension SnapshotWorkspace {
             executable: GitReader.git,
             arguments: [
                 "--no-optional-locks", "-c", "log.showSignature=false", "log", "--first-parent",
-                "--no-show-signature", "--no-color", "--format=%H %ct", revision, "--"
+                "--no-show-signature", "--no-color", GitReader.utf8Messages, "--format=%H %ct", revision, "--"
             ],
             in: root
         )

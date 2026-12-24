@@ -87,7 +87,8 @@ enum GitChanges {
             "--no-optional-locks", "-c", "core.quotepath=off", "-c", "diff.renames=true",
             "diff", "-M", "-l\(renameLimit)", "-w", "-U0", "--inter-hunk-context=0", "--diff-algorithm=myers",
             "--indent-heuristic", "--no-ext-diff", "--no-textconv", "--text", "--no-color", "--no-relative",
-            "--ignore-submodules", "--src-prefix=a/", "--dst-prefix=b/", earlier, later, "--", swiftFiles
+            "--ignore-submodules", "--src-prefix=a/", "--dst-prefix=b/", GitReader.pathOrder, earlier, later,
+            "--", swiftFiles
         ]
         let data = try ProcessRunner.run(
             executable: GitReader.git,

@@ -63,10 +63,13 @@ struct CommitClassifier {
         self.modules = modules
     }
 
-    /// The hashes listed in a `.git-blame-ignore-revs` file.
-    static func ignoreRevs(in text: String) -> [String] {
-        text.split(whereSeparator: \.isNewline).compactMap { line in
-            let content = line.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+    /// The hashes listed in `file`, the bytes of a `.git-blame-ignore-revs`.
+    /// Only what comes before a line's comment is decoded, so a comment in
+    /// another encoding spoils nothing.
+    static func ignoreRevs(in file: Data) -> [String] {
+        let lineBreaks = [UInt8(ascii: "\n"), UInt8(ascii: "\r")]
+        return file.split(whereSeparator: lineBreaks.contains).compactMap { line in
+            let content = String(bytes: line.prefix { $0 != UInt8(ascii: "#") }, encoding: .utf8) ?? ""
             let hash = content.trimmingCharacters(in: .whitespaces).lowercased()
             return hash.count >= minimumHashLength && hash.allSatisfy(\.isHexDigit) ? hash : nil
         }
