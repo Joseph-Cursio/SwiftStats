@@ -269,7 +269,9 @@ struct FakeMutator {
         pwd -P >> "$here/\(tool)-cwd.log"
         echo "${NO_COLOR-unset}" >> "$here/\(tool)-env.log"
         if [ "$(/usr/bin/stat -L -f '%Hr,%Lr' /dev/stdin 2>/dev/null)" = "$(/usr/bin/stat -f '%Hr,%Lr' /dev/null)" ]
-        then input=null; else input=inherited; fi
+        then input=null
+        elif [ -f /dev/stdin ] && [ -z "$(cat)" ]; then input="empty file $(/usr/bin/stat -L -f %i /dev/stdin)"
+        else input=inherited; fi
         echo "$input" >> "$here/\(tool)-stdin.log"
         """
     }
@@ -283,7 +285,8 @@ struct FakeMutator {
 
     /// The lines `tool` wrote about each call: `cwd` (its real working
     /// directory), `env` (`NO_COLOR`) or `stdin` (`null` when it was
-    /// `/dev/null`, else `inherited`).
+    /// `/dev/null`, `empty file` and its inode when it was a file read to
+    /// its end, else `inherited`).
     func facts(_ fact: String, of tool: String) -> [String] {
         lines("\(tool)-\(fact).log")
     }

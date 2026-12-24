@@ -3,7 +3,7 @@
 //  SwiftStatsCore
 //
 //  The T1 build's commands (M7, design §1.3), once the toolchain is known,
-//  in order, under `.swiftstats/index.lock` (`IndexLock`, which
+//  in order, under `.swiftstats/index.lock` (`StepLock`, which
 //  `BuildAdapter.run` takes before the session and holds until the
 //  products are read): resolve the build directory,
 //  `.swiftstats/index-build`, to its real path, which every later use takes (the build's `--scratch-path`, the
@@ -98,9 +98,6 @@ struct BuildSession {
 
     /// The build directory's name, in the package's `.swiftstats`.
     static let directoryName = "index-build"
-    /// The lock's file name, in the package's `.swiftstats`, outside the
-    /// build directory, so it never meets SwiftPM's own lock.
-    static let lockName = "index.lock"
     /// The file the T1 describe's output is kept in, in the build
     /// directory.
     static let describeName = "swiftstats-describe.json"
@@ -116,8 +113,6 @@ struct BuildSession {
     /// What the note of a run that found no root intermediates to remove
     /// starts with.
     static let incompleteLead = "timings may be incomplete"
-    /// Why a build couldn't take the lock because another holds it.
-    static let heldReason = "another scan --index is running in this package"
     /// What Swift Build's informational lines start with.
     private static let infoPrefix = "info: "
     /// What Swift Build's own error lines start with.
@@ -337,8 +332,8 @@ struct BuildSession {
                 executable: toolchain.swift.path,
                 arguments: arguments,
                 in: command.root,
-                writingOutputTo: log,
-                writingErrorTo: stderr
+                holding: command.lock,
+                writingTo: (output: log, error: stderr)
             )
         } catch {
             let display = command.display(toolchain.swift, arguments)

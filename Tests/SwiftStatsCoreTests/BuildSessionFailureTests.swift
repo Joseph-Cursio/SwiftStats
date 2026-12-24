@@ -9,19 +9,14 @@ import Testing
 /// lines, and a toolchain that refuses Swift Build.
 @Suite("Build session failures")
 struct BuildSessionFailureTests {
-    /// The package at `root`'s `.swiftstats/index.lock`, its folder made.
-    private static func lockFile(of root: URL) throws -> URL {
-        try StoreLocation.ignoreDirectory(packageRoot: root).appendingPathComponent("index.lock")
-    }
-
-    /// Why `file`'s lock can't be taken now; nil when it can, after
-    /// releasing it again.
-    private static func refusal(taking file: URL) -> String? {
+    /// Why the index lock in `directory`, a package's `.swiftstats/`, can't
+    /// be taken now; nil when it can, after releasing it again.
+    private static func refusal(takingIn directory: URL) -> String? {
         do {
-            try IndexLock(file: file).release()
+            try StepLock(.index, in: directory).release()
             return nil
         } catch {
-            return (error as? CoverageFailure)?.description ?? "\(error)"
+            return error.description
         }
     }
 
@@ -31,12 +26,12 @@ struct BuildSessionFailureTests {
         defer { toolchain.remove() }
         let package = try TemporaryPackage(BuildHarness.files)
         defer { package.remove() }
-        let lock = try Self.lockFile(of: package.root)
+        let directory = try StoreLocation.ignoreDirectory(packageRoot: package.root)
 
-        let first = try IndexLock(file: lock)
+        let first = try StepLock(.index, in: directory)
         let held = BuildAdapter.run(swift: toolchain.proxy, root: package.root, files: []) { $0 }
         // The refused run leaves the first scan's lock held.
-        let stillHeld = Self.refusal(taking: lock)
+        let stillHeld = Self.refusal(takingIn: directory)
         first.release()
 
         // The toolchain is found first, then the lock stops the run.
@@ -59,16 +54,16 @@ struct BuildSessionFailureTests {
         defer { toolchain.remove() }
         let package = try TemporaryPackage(BuildHarness.files)
         defer { package.remove() }
-        let lock = try Self.lockFile(of: package.root)
+        let directory = try StoreLocation.ignoreDirectory(packageRoot: package.root)
 
         let (run, whileReading) = BuildAdapter.run(swift: toolchain.proxy, root: package.root, files: []) { run in
-            (run, Self.refusal(taking: lock))
+            (run, Self.refusal(takingIn: directory))
         }
 
         #expect(run.status.state == .ran)
         #expect(run.products != nil)
         #expect(whileReading == "another scan --index is running in this package")
-        #expect(Self.refusal(taking: lock) == nil)
+        #expect(Self.refusal(takingIn: directory) == nil)
     }
 
     @Test("a failing describe fails the build with its command, status and standard error, building nothing")

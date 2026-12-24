@@ -31,7 +31,12 @@ struct CollectorReasonSpanTests {
     @Test("a coverage command that can't be started, its arguments holding a backtick, is one code span")
     func coverageLaunch() {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoPackage-\(UUID().uuidString)")
-        let command = CoverageCommand(root: root, build: root.appendingPathComponent("build"), toolchain: nil)
+        let command = CoverageCommand(
+            root: root,
+            build: root.appendingPathComponent("build"),
+            toolchain: nil,
+            lock: nil
+        )
         let missing = root.appendingPathComponent("bin/swift")
         let invocation = ["test"] + Self.arguments
 

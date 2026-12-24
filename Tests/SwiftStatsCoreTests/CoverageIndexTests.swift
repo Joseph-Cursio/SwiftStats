@@ -44,7 +44,7 @@ struct CoverageIndexTests {
         }
         let recorded = try LinksFixture.source(for: fixture)
         return CoverageIndex.read(
-            command: CoverageCommand(root: fixture.package.root, build: build, toolchain: toolchain),
+            command: CoverageCommand(root: fixture.package.root, build: build, toolchain: toolchain, lock: nil),
             library: toolchain.appendingPathComponent(library),
             package: try JSONDecoder().decode(
                 DescribedPackage.self,

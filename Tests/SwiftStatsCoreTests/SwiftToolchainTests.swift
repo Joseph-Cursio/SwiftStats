@@ -39,7 +39,8 @@ struct SwiftToolchainTests {
         let command = CoverageCommand(
             root: package.root,
             build: package.root.appendingPathComponent(".swiftstats/index-build"),
-            toolchain: nil
+            toolchain: nil,
+            lock: nil
         )
         try body(try SwiftToolchain.discover(swift: fake.proxy, command: command), fake)
     }

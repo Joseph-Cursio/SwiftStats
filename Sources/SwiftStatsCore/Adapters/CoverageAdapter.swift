@@ -58,6 +58,9 @@ enum CoverageAdapter {
     /// toolchain `swift` resolves to there, with `arguments` added to
     /// `swift test`; `locator` finds `xcrun` when the toolchain lacks the
     /// LLVM tools, and `opening` opens the index store the build writes.
+    /// `coverage.lock` is taken after the toolchain is found and held until
+    /// the export has been read; the run fails when another scan, or what a
+    /// killed one left running, holds it (`StepLock`).
     static func run(
         swift: URL,
         root: URL,
@@ -67,10 +70,21 @@ enum CoverageAdapter {
     ) -> CoverageRun {
         let initial = options(arguments: arguments, root: root)
         var toolchain: CoverageToolchain?
+        var lock: StepLock?
+        defer { lock?.release() }
         let (outcome, milliseconds) = Stopwatch.time {
             Result {
-                let (found, command) = try discover(swift: swift, root: root, locator: locator)
+                let directory = try StoreLocation.ignoreDirectory(packageRoot: root)
+                let build = directory.appendingPathComponent(buildDirectory)
+                let found = try CoverageToolchain.discover(
+                    swift: swift,
+                    command: CoverageCommand(root: root, build: build, toolchain: nil, lock: nil),
+                    locator: locator
+                )
                 toolchain = found
+                let taken = try StepLock(.coverage, in: directory)
+                lock = taken
+                let command = CoverageCommand(root: root, build: build, toolchain: found.directory, lock: taken)
                 let session = CoverageSession(
                     toolchain: found,
                     arguments: arguments,
@@ -84,19 +98,8 @@ enum CoverageAdapter {
         let known = initial + (toolchain?.options ?? [])
         switch outcome {
         case let .success((profiles, export)):
-            let passed = profiles.testStatus == 0
-            let status = CollectorStatus(
-                name: name,
-                state: .ran,
-                version: toolchain?.covVersion,
-                reason: passed ? nil : failingReason(profiles),
-                options: known + [
-                    "tests: " + (passed ? "passed" : "failing"),
-                    "map: " + CoverageMapper.rule
-                ] + profiles.index.options
-            )
             return CoverageRun(
-                status: status,
+                status: ranStatus(profiles, version: toolchain?.covVersion, options: known),
                 executable: toolchain?.swift,
                 identity: toolchain.map { identity(versionLine: $0.swiftVersion) },
                 milliseconds: milliseconds,
@@ -118,21 +121,24 @@ enum CoverageAdapter {
         }
     }
 
-    /// The toolchain `swift` resolves to for the package at `root`, and
-    /// the command runner of a run there, which redacts it; `locator`
-    /// finds `xcrun` when the toolchain lacks the LLVM tools.
-    private static func discover(
-        swift: URL,
-        root: URL,
-        locator: ToolLocator
-    ) throws -> (CoverageToolchain, CoverageCommand) {
-        let build = try StoreLocation.ignoreDirectory(packageRoot: root).appendingPathComponent(buildDirectory)
-        let found = try CoverageToolchain.discover(
-            swift: swift,
-            command: CoverageCommand(root: root, build: build, toolchain: nil),
-            locator: locator
+    /// The status of a run that left `profiles`, passing or not, whose
+    /// `llvm-cov` is `version` and whose options begin with `options`.
+    private static func ranStatus(
+        _ profiles: CoverageProfiles,
+        version: String?,
+        options: [String]
+    ) -> CollectorStatus {
+        let passed = profiles.testStatus == 0
+        return CollectorStatus(
+            name: name,
+            state: .ran,
+            version: version,
+            reason: passed ? nil : failingReason(profiles),
+            options: options + [
+                "tests: " + (passed ? "passed" : "failing"),
+                "map: " + CoverageMapper.rule
+            ] + profiles.index.options
         )
-        return (found, CoverageCommand(root: root, build: build, toolchain: found.directory))
     }
 
     /// The export at `url`; a reason naming one of the export's files

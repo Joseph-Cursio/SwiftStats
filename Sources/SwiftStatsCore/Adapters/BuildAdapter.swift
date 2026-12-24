@@ -98,7 +98,8 @@ enum BuildAdapter {
     /// toolchain is found and held until `readProducts` returns, so the
     /// whole T1 group (reading the build's output, the index store and
     /// outskirts) runs under it (design §1.2); `readProducts` is called
-    /// with the failed run when another scan holds it.
+    /// with the failed run when another scan, or a command a killed one left
+    /// running, holds it.
     static func run<Value>(
         swift: URL,
         root: URL,
@@ -106,7 +107,7 @@ enum BuildAdapter {
         then readProducts: (BuildRun) throws -> Value
     ) rethrows -> Value {
         var toolchain: SwiftToolchain?
-        var lock: IndexLock?
+        var lock: StepLock?
         var log: URL?
         defer { lock?.release() }
         let (outcome, milliseconds) = Stopwatch.time {
@@ -115,12 +116,13 @@ enum BuildAdapter {
                 let build = directory.appendingPathComponent(BuildSession.directoryName)
                 let found = try SwiftToolchain.discover(
                     swift: swift,
-                    command: CoverageCommand(root: root, build: build, toolchain: nil)
+                    command: CoverageCommand(root: root, build: build, toolchain: nil, lock: nil)
                 )
                 toolchain = found
-                lock = try IndexLock(file: directory.appendingPathComponent(BuildSession.lockName))
+                let taken = try StepLock(.index, in: directory)
+                lock = taken
                 let scratch = try BuildSession.realPath(creating: build)
-                let command = CoverageCommand(root: root, build: scratch, toolchain: found.directory)
+                let command = CoverageCommand(root: root, build: scratch, toolchain: found.directory, lock: taken)
                 return try BuildSession(toolchain: found, command: command, files: files).run { log = $0 }
             }
         }

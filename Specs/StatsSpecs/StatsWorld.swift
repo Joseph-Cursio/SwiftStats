@@ -84,6 +84,8 @@ final class StatsWorld {
     var lastMutantSeconds: Double?
     /// The markers `Given SwiftProjectLint finds:` gave.
     var riskFindings: [CoveredRun.Finding] = []
+    /// The scan an earlier Given step started, removed with the scenario.
+    var firstScan: KilledScanStory?
 
     /// The functions `When SwiftStats collects the functions` found.
     var functions: Functions?
@@ -113,6 +115,8 @@ final class StatsWorld {
     var typeDependencies: TypeDependencies?
     /// What the report makes of the scan before the last file was written.
     var report: WorkingTreeStory.Report?
+    /// What became of the step the scan after the first one asked for.
+    var secondScan: KilledScanStory.Outcome?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.
@@ -148,6 +152,7 @@ final class StatsWorld {
     }
 
     deinit {
+        firstScan?.remove()
         if let buildDirectory {
             try? FileManager.default.removeItem(at: buildDirectory)
         }
