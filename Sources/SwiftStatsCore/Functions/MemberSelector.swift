@@ -28,7 +28,7 @@ enum MemberSelector {
         }
         if let function = node.as(FunctionDeclSyntax.self) {
             let head = DeclarationRenderer.typeLevelPrefix(function.modifiers) + function.name.text
-            if case .identifier = function.name.tokenKind {
+            if DeclarationRenderer.isOperator(function) == false {
                 if let parameter = coding(function.signature) {
                     return head + "(" + parameter + ")"
                 }

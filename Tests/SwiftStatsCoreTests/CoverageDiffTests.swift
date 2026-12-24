@@ -107,7 +107,7 @@ struct CoverageDiffTests {
         #expect(diff.isEmpty == false)
         let markdown = MarkdownDiff.render(diff)
         #expect(markdown.contains("Test bundles added `NewTests`; removed `SwiftTestKitTests`."))
-        #expect(markdown.contains("| \(Self.helper) | coverage.lines.percent | 100 | 33.33 |"))
+        #expect(markdown.contains("| `\(Self.helper)` | coverage.lines.percent | 100 | 33.33 |"))
     }
 
     @Test("""

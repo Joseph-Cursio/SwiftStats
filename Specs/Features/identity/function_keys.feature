@@ -115,11 +115,7 @@ Feature: Function keys
         | Item: Sequence, Item.Element ==Int  | Item: Sequence, Item.Element == Int |
         | Item: Sequence, Item.Element== Int  | Item: Sequence, Item.Element == Int |
 
-    # An operator's operands have no labels, so by the rule above their names shouldn't be in the key. The question is
-    # whether to take them out, which changes the stored key of nearly every operator:
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/117
-    @undecided
-    Scenario: Operators, by where they stand, and with their operands' names
+    Scenario: Operators, by where they stand
       Given the file Sources/Lib/File.swift of module Lib:
         """swift
         struct Sum {
@@ -129,8 +125,27 @@ Feature: Function keys
         """
       When SwiftStats collects the functions
       Then the keys are:
-        | Lib::Sum::static prefix func -(sum: Sum) -> Sum       |
-        | Lib::Sum::static func -(left: Sum, right: Sum) -> Sum |
+        | Lib::Sum::static prefix func -(_: Sum) -> Sum  |
+        | Lib::Sum::static func -(_: Sum, _: Sum) -> Sum |
+
+    # Scans before 2026-12-24 took the names for labels, so the stored key of nearly every operator changed: PRD §6.1.
+    Scenario Outline: An operator's operands have no labels, so their names aren't in the key: <operands>
+      Swift takes these for the same function.
+
+      Given the file Sources/Lib/File.swift of module Lib:
+        """swift
+        struct Sum {
+            static func + (<operands>) -> Sum { Sum() }
+        }
+        """
+      When SwiftStats collects the functions
+      Then the key is "Lib::Sum::static func +(_: Sum, _: Sum) -> Sum"
+
+      Examples:
+        | operands              |
+        | left: Sum, right: Sum |
+        | lhs: Sum, rhs: Sum    |
+        | _: Sum, _: Sum        |
 
     Scenario: Initialisers, deinitialisers and subscripts
       A subscript's parameter has a label only when it is written with two names.

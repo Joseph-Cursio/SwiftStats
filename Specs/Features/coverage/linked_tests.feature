@@ -79,7 +79,7 @@ Feature: Tests per public function
       Then the tests of the public functions are:
         | function                                                | tests | direct |
         | Kit::Event::init(name: String)                          | 2     | 2      |
-        | Kit::Event::static func +(lhs: Event, rhs: Event) -> Event | 1  | 1      |
+        | Kit::Event::static func +(_: Event, _: Event) -> Event  | 1     | 1      |
         | Kit::func emit(_: Event)                                | 2     | 2      |
 
   Rule: What a test reaches through helpers and fixtures counts, but not as direct

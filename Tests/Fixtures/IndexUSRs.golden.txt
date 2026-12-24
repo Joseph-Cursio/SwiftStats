@@ -35,7 +35,7 @@ IndexCore::Session::deinit	s:9IndexCore7SessionCfd	-	-
 IndexCore::Session::func open() -> String	s:9IndexCore7SessionC4openSSyF	-	-
 IndexCore::Session::func close() -> String	s:9IndexCore7SessionC5closeSSyF	-	-
 IndexCore::Version::init(major: Int)	s:9IndexCore7VersionV5majorACSi_tcfc	-	-
-IndexCore::Version::static func ==(lhs: Version, rhs: Version) -> Bool	s:9IndexCore7VersionV2eeoiySbAC_ACtFZ	-	-
+IndexCore::Version::static func ==(_: Version, _: Version) -> Bool	s:9IndexCore7VersionV2eeoiySbAC_ACtFZ	-	-
 IndexCore::func layout(_: Int) -> Int	s:9IndexCore6layoutyS2iF	-	-
 IndexCore::func layout(_: Int) -> Int / func padded(_: Int) -> Int	s:9IndexCore6layoutyS2iF6paddedL_yS2iF	-	-
 IndexCore::func layout(_: Int) -> Int / Square::func area() -> Int	s:9IndexCore6layoutyS2iF6SquareL_V4areaSiyF	-	-

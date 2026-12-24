@@ -90,7 +90,7 @@ enum MatcherPackage {
         "CacheRows.normal": "Lib::CacheRows::static func normal(_: String) -> String",
         "Entry.encode": "Lib::Entry::func encode(to: any Encoder) throws",
         "Date.encode": "Lib::Date::func encode(to: any Encoder) throws",
-        "Weight.+": "Lib::Weight::static func +(lhs: Weight, rhs: Weight) -> Weight",
+        "Weight.+": "Lib::Weight::static func +(_: Weight, _: Weight) -> Weight",
         "Sequence.tally": "Lib::Sequence::func tally() -> Int",
         "Sequence.nowhere": "Lib::Sequence::static var nowhere: Int { get }",
         "Sequence.nothing": "Lib::Sequence::static func nothing() -> Int",
@@ -100,7 +100,7 @@ enum MatcherPackage {
         "BuildRows.contains": "Lib::BuildRows::func contains(_: Int) -> Bool",
         "BuildRows.each": "Lib::BuildRows::func each(_: (Int) -> Void)",
         "String.trimmed": "Lib::String::func trimmed() -> String",
-        "String.+": "Lib::String::static func +(lhs: String, rhs: Weight) -> String",
+        "String.+": "Lib::String::static func +(_: String, _: Weight) -> String",
         "Stack.composed": "Lib::Stack<(Int) -> Int>::func composed() -> Int",
         "origin": "Lib::var origin: Int { get }",
         "Stack.summed": "Lib::Stack<Int>::func summed() -> Int"
