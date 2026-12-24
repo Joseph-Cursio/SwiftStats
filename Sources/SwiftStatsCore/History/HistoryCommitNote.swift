@@ -17,7 +17,7 @@ public struct HistoryCommitNote: Codable, Hashable, Sendable {
     public let files: Int
     /// The function families it changed.
     public let families: Int
-    /// Why it doesn't count, when it doesn't: `sweep`, `ignored`,
+    /// Why it doesn't count, when it doesn't: `ignored`, `sweep`,
     /// `excluded-subject` or `excluded-body`, the first that applies. The
     /// last two are given only for fixes; a revert or sweep gives `sweep`
     /// or `ignored`.
