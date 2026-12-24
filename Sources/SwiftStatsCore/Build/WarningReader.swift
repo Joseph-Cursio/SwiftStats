@@ -9,8 +9,10 @@
 //  without its bracket suffixes, continuation lines kept, and one place. A
 //  warning in a macro expansion takes the place of its `expanded code
 //  originates here` note, and is left out when the build also printed it in
-//  the code the macro was given (`MacroCopies`). Errors, notes and remarks
-//  aren't findings.
+//  the code the macro was given (`MacroCopies`). One in code the macro
+//  repeats under a `#sourceLocation`, such as a `didSet` in an `@Observable`
+//  class, is placed where that code was written (`MacroSources`). Errors,
+//  notes and remarks aren't findings.
 //  Duplicates (the emit-module job, the dependency scan, the task log's
 //  copy, a macro's code repeating one) collapse on (place, ID, message):
 //  the compiler can print different warnings with one ID at one place, as
@@ -76,7 +78,8 @@ struct WarningReader {
     /// the findings.
     static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group (names joined by ::), "
         + "continuation lines joined, deduplicated by place, ID and message, macro expansions at their origin note "
-        + "unless the code the macro was given has the warning too; places outside the package's folder and in the "
+        + "unless the code the macro was given has the warning too, code repeated under #sourceLocation where it was "
+        + "written; places outside the package's folder and in the "
         + "build directory dropped; plugin targets counted apart"
     /// The findings' tool.
     static let tool = "swiftc"
@@ -179,8 +182,10 @@ struct WarningReader {
         var unmapped = 0
         var plugin = 0
         var findings: [RawFinding] = []
-        let warnings = diagnostics.filter { $0.severity == .warning }
-        let copies = MacroCopies(among: warnings, files: parsed, path: unchangedPath, read: unscanned)
+        let printed = diagnostics.filter { $0.severity == .warning }
+        let sources = MacroSources(of: printed, files: parsed, path: unchangedPath, read: unscanned)
+        let warnings = sources.written(printed)
+        let copies = MacroCopies(among: warnings, sources: sources)
         for diagnostic in warnings {
             guard let place = Self.place(of: diagnostic) else {
                 unmapped += 1

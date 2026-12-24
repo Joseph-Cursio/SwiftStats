@@ -10,7 +10,7 @@
 //  is crossed) or long without a suffix until an ID on a line past the
 //  limit, which the message never reaches. A header's message is sometimes
 //  empty: the line ends at `<severity>:`. An origin note follows any
-//  header; only a macro header's message reads it, and only when the note
+//  header; all but one at `<unknown>` read it, and only when the note
 //  comes right after the lines the message took. Its text may end in
 //  spaces, a tab or a no-break space, which are trimmed; a near miss, a
 //  decorated line with the origin text and another severity or a trailing

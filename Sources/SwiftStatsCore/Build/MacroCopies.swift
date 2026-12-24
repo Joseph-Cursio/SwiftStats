@@ -45,33 +45,21 @@ struct MacroCopies {
     /// Where each warning placed in the source is.
     private let places: [Wording: [SourcePosition]]
     /// The files that hold the origin of an expansion with a warning.
-    private let sources: [NFCPath: MacroOrigins]
+    private let sources: MacroSources
 
-    /// The copies among `warnings`, in the package's `files`; `path` gives
-    /// the path from the package's root of a path the build printed, nil
-    /// for one whose file isn't to be read, and `read` a file that isn't
-    /// among `files`, such as one the configuration excludes.
-    init(
-        among warnings: [BuildDiagnostic],
-        files: [ParsedFile],
-        path: (String) -> NFCPath?,
-        read: (NFCPath) -> ParsedFile?
-    ) {
+    /// The copies among `warnings`, each where its code was written, whose
+    /// expansions originate in `sources`.
+    init(among warnings: [BuildDiagnostic], sources: MacroSources) {
         var written: [Wording: [SourcePosition]] = [:]
-        let origins = Set(warnings.compactMap(\.origin).compactMap { path($0.path) })
         for warning in warnings {
-            if case .file(let place) = warning.location, let file = path(place.path), origins.contains(file) {
+            if case .file(let place) = warning.location, let file = sources.path(place.path),
+               sources.origins[file] != nil {
                 let wording = Wording(file: file, identifier: warning.identifier, message: warning.message)
                 written[wording, default: []].append(SourcePosition(line: place.line, column: place.column))
             }
         }
         places = written
-        let needed = files.map { (NFCPath($0.path), $0) }.filter { origins.contains($0.0) }
-        let known = Dictionary(needed) { first, _ in first }
-        let wanted = Set(written.keys.map(\.file)).subtracting(known.keys).compactMap { file in
-            read(file).map { (file, $0) }
-        }
-        sources = known.merging(wanted) { first, _ in first }.mapValues(MacroOrigins.init)
+        self.sources = sources
     }
 
     /// Whether `warning`, in a macro expansion originating in `file`, is
@@ -79,7 +67,7 @@ struct MacroCopies {
     func contains(_ warning: BuildDiagnostic, in file: NFCPath) -> Bool {
         guard case .macro = warning.location, let origin = warning.origin,
               let written = places[Wording(file: file, identifier: warning.identifier, message: warning.message)],
-              let given = sources[file]?.code(
+              let given = sources.origins[file]?.code(
                   givenToMacroAt: SourcePosition(line: origin.line, column: origin.column)
               )
         else {

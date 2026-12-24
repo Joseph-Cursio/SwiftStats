@@ -95,9 +95,10 @@ none may be unaccounted:
     with `@` and the place), or, in a combined file only, a line the other
     stream broke (`spliced`);
   - every line holding `warning:` (and every line holding a severity
-    marker) must be a diagnostic (`<path>:<l>:<c>: <severity>: ...`, a
-    macro form `macro expansion #name:<l>:<c>:` or `@name`, a place in an
-    interface buffer `<Module>.<Type>.<member>:<l>:<c>:`, or `<unknown>:<l>:`),
+    marker) must be a diagnostic (`<path>:<l>:<c>: <severity>: ...`, the
+    path absolute or, as a `#sourceLocation` gives it, a short one ending
+    in a source file's extension, a macro form `macro expansion
+    #name:<l>:<c>:` or `@name`, a place in an interface buffer `<Module>.<Type>.<member>:<l>:<c>:`, or `<unknown>:<l>:`),
     a continuation of one, a decorated note (the origin note `` `- ...:
     note: expanded code originates here`` among them), an excerpt line or
     an excerpt's echo of a diagnostic (and the echo's own continuation
@@ -119,8 +120,8 @@ no such line ends it so, it has no continuation if its first line ends so,
 and otherwise takes all of those lines, as the reader does (design B8,
 decided U10). A diagnostic's first line and a group footnote end a message
 as the reader reads them, even when this script refuses the line (a
-relative path, a macro name of another class, a footnote name with a
-dash): the line is then classed on its own, and one holding a severity
+relative path with no source file's extension, a macro name of another
+class, a footnote name with a dash): the line is then classed on its own, and one holding a severity
 marker fails the check, so a line the reader reads as the next diagnostic
 is never joined to the message before it. Each excerpt echo of the diagnostic just read must repeat
 its whole joined message, taking as many lines as the message did. A line
@@ -132,7 +133,11 @@ matches them on Unicode scalars (U13), so a combining mark after one, or a
 Prepend scalar before it, moves no boundary. An origin note's text is
 compared trimmed of TAB, the Zs spaces and U+200B (Foundation's
 whitespaces), as the reader trims it, so a trailing form feed or U+0085
-leaves a macro diagnostic with no origin on both sides. Two name classes still differ
+leaves a diagnostic with no origin on both sides. A diagnostic in a file
+with an origin note after it is in code a macro repeated under a
+`#sourceLocation`: the code pictured after it is read too, and the place it
+is compared at is where that code was written (`Warnings.where_written`,
+issue 138). Two name classes still differ
 from the reader's, both open for a decision: a macro name's characters
 (the reader takes a letter followed by a combining mark, such as `e` and
 U+0301, as one letter; this script takes letters and digits code point by
@@ -2115,10 +2120,61 @@ def diagnostic_header(text):
                 return ("unknown", "<unknown>", int(prefix[len("<unknown>:"):]), None, severity, message)
             else:
                 place = split_place(prefix)
-                if place is not None and plausible_path(place[0]):
+                if place is not None and (plausible_path(place[0]) or short_path(place[0])):
                     return ("file", place[0], place[1], place[2], severity, message)
         position = text.find(": ", position + 1)
     return None
+
+
+def short_path(path):
+    """A source file named without its folder's whole path, as a
+    `#sourceLocation` names one: `Shop/Till.swift`, which a macro writes for
+    `<module>/<file name>`, or whatever a hand-written directive says."""
+    return path[:1] not in ("", "/", "@", "<") and path == path.lstrip() \
+        and path.rpartition(".")[2] in SOURCE_EXTENSIONS and "." in path
+
+
+def expansion_excerpt(texts, start, severity, first, continuation):
+    """The code pictured after a diagnostic whose message's first line is
+    `first` (suffixes and all) and goes on for `continuation` lines, when a
+    box holds it: (the lines of the expansion around the diagnostic's, as far
+    as the box, a `#sourceLocation` or a row that stands for lines left out,
+    which of them is its own, and its number), else None. `start` is the
+    picture's first line. A line of code is `  12 | …` after one `|` for each box it is in; the
+    diagnostic is echoed under its own. A blank line or another diagnostic
+    ends the picture; any other line that is no row of it is passed over."""
+    border, gap = object(), object()
+    rows, own, index = [], None, start
+    while index < len(texts) and not is_blank(texts[index]) \
+            and (gutter(texts[index]) is not None or decorated(texts[index]) is not None
+                 or diagnostic_header(texts[index]) is None):
+        text = texts[index]
+        index += 1
+        code = re.match(r"((?: *\|)*) *([0-9][0-9 ]*)\| ?(.*)$", text, re.S)
+        boxed = re.match(r"((?: *\|)*) *\+-", text)
+        elided = re.fullmatch(r"((?: *\|)*) *: *", text)
+        if code:
+            rows.append((code.group(1).count("|"), code.group(3), int(code.group(2).replace(" ", ""))))
+        elif boxed:
+            rows.append((boxed.group(1).count("|"), border))
+        elif elided:
+            rows.append((elided.group(1).count("|"), gap))
+        elif own is None and rows and text.endswith(tuple(f"{mark}{severity}: {first}" for mark in ("`- ", "|- "))):
+            own = len(rows) - 1
+            index += continuation
+    if own is None or rows[own][1] in (border, gap) or rows[own][0] == 0:
+        return None
+    depth = rows[own][0]
+
+    def ends(row):
+        if row[1] is border:
+            return row[0] < depth
+        return row[0] == depth and (row[1] is gap or row[1].lstrip().startswith("#sourceLocation("))
+
+    low = max((i for i in range(own) if ends(rows[i])), default=-1)
+    high = min((i for i in range(own + 1, len(rows)) if ends(rows[i])), default=len(rows))
+    kept = [i for i in range(low + 1, high) if rows[i][0] == depth and rows[i][1] is not border]
+    return [rows[i][1] for i in kept], kept.index(own), rows[own][2]
 
 
 def reader_place(prefix):
@@ -2452,21 +2508,23 @@ class BuildLines:
             assigned[index + 1 + offset] = "continuation"
         joined = "\n".join([message] + texts[index + 1:index + 1 + count])
         text, identifier, group = split_suffixes(joined)
-        origin = None
-        if kind == "macro":
+        origin = excerpt = None
+        if kind in ("macro", "file", "buffer"):
             following = index + 1 + count
             inner = decorated(texts[following]) if following < len(texts) else None
             note = diagnostic_header(inner) if inner is not None else None
             if note is not None and note[0] == "file" and note[4] == "note" \
                     and note[5].strip(FOUNDATION_WHITESPACES) == ORIGIN_NOTE:
                 origin = {"file": note[1], "line": note[2], "column": note[3]}
+                if kind != "macro":
+                    excerpt = expansion_excerpt(texts, following + 1, severity, message, count)
         self.diagnostics.append({
             "severity": severity, "place": kind,
             "file": path if kind in ("file", "buffer") else None,
             "macro": path if kind == "macro" else None,
             "line": line, "column": column,
             "text": joined, "message": text, "id": identifier, "group": group,
-            "origin": origin, "continuationLines": count,
+            "origin": origin, "excerpt": excerpt, "continuationLines": count,
             "stream": self.stream, "lineNumber": index + 1,
         })
         return {"file": "diagnostic", "macro": "macroDiagnostic", "buffer": "bufferDiagnostic",
@@ -2556,6 +2614,9 @@ class Accounting:
                 diagnostics.setdefault(diagnostic_identity(diagnostic), diagnostic)
         # Unique diagnostics, in the order first seen (stderr before stdout).
         self.diagnostics = list(diagnostics.values())
+        # Those with another picture too: two warnings can be printed alike.
+        self.pictured = list({(diagnostic_identity(d), repr(d["excerpt"])): d
+                              for f in reversed(self.files) for d in reversed(f.diagnostics)}.values())[::-1]
         self.occurrences = sum(len(f.diagnostics) for f in self.files)
 
     def counters(self):
@@ -3663,6 +3724,8 @@ class Warnings:
         self.unscanned = set()
         self.without_origin = []
         self.copies = 0
+        self.searches, self.tokens = {}, {}
+        diagnostics = self.where_written([d for d in diagnostics if d["severity"] == "warning"])
         written = defaultdict(list)
         for diagnostic in diagnostics:
             if diagnostic["severity"] == "warning" and diagnostic["place"] in ("file", "buffer"):
@@ -3705,17 +3768,99 @@ class Warnings:
                 "file": relative, "line": line, "column": column,
             }
 
+    def where_written(self, diagnostics):
+        """The warnings, each that a macro's `#sourceLocation` places in a file
+        moved to where its code was written: a place in the code the macro was
+        given that has the pictured lines, white space aside and not in a
+        comment, or the origin note's place when none has. Two on different
+        lines of the expansion can be printed at one place, and one whose
+        picture shows no line goes with the first of those. Alike warnings take places of their own
+        while there are any, those that fit the fewest first, by the line
+        printed: the last at or before it, else the first."""
+        def key(diagnostic):
+            origin = diagnostic["origin"]
+            return (diagnostic["line"], diagnostic["column"], origin["line"], origin["column"], origin["file"],
+                    diagnostic["id"] or "", diagnostic["message"])
+
+        def numbered(diagnostic):
+            return key(diagnostic)[:4] + ((diagnostic["excerpt"] or [0])[-1],) + key(diagnostic)[4:]
+
+        repeated = [d for d in diagnostics if d["origin"] is not None and d["place"] != "macro"]
+        options = {}
+        for diagnostic in repeated:
+            if diagnostic["excerpt"] is not None and not options.get(numbered(diagnostic)):
+                options[numbered(diagnostic)] = self.places_of(diagnostic)
+        places, taken = {}, set()
+        for each in sorted((option for option in options if options[option]), key=lambda o: (len(options[o]), o)):
+            free = [place for place in options[each] if (each[5:], place) not in taken] or options[each]
+            places[each] = max((place for place in free if place[0] <= each[0]), default=free[0])
+            taken.add((each[5:], places[each]))
+            places.setdefault(each[:4] + each[5:], places[each])
+        out = []
+        for diagnostic in diagnostics:
+            if diagnostic["origin"] is not None and diagnostic["place"] != "macro":
+                origin = diagnostic["origin"]
+                line, column = places.get(numbered(diagnostic)) or places.get(key(diagnostic)) \
+                    or (origin["line"], origin["column"])
+                diagnostic = {**diagnostic, "place": "file", "file": origin["file"], "line": line, "column": column,
+                              "origin": None}
+            out.append(diagnostic)
+        return out
+
+    def places_of(self, diagnostic):
+        """Every (line, UTF-8 column) of the pictured code in the code the macro was given, in order."""
+        lines, own, _ = diagnostic["excerpt"]
+        search = (*diagnostic["origin"].values(), diagnostic["column"], own, *lines)
+        if search not in self.searches:
+            self.searches[search] = self.search(diagnostic["origin"], lines, own, diagnostic["column"])
+        return self.searches[search]
+
+    def search(self, origin, lines, own, column):
+        """`places_of` a diagnostic at `column` of the line `own` of `lines`."""
+        text = self.given_source(origin["file"])
+        end = None if text is None else index_of(text, origin["line"], origin["column"])
+        given = None if end is None else code_given(text, end)
+        if given is None:
+            return []
+        ahead = lines[own].encode()[:max(0, column - 1)].decode(errors="ignore")
+        if origin["file"] not in self.tokens:
+            self.tokens[origin["file"]] = [(start, stop) for _, _, start, stop in source_tokens(text) if start < stop]
+        tokens = self.tokens[origin["file"]]
+        for before, line, after in (("".join(lines[:own]), lines[own], "".join(lines[own + 1:])), ("", lines[own], "")):
+            code = [c for c in before + line + after if c not in " \t\n\v\f\r"]
+            skipped = sum(c not in " \t\n\v\f\r" for c in before + ahead)
+            if not code or skipped >= len(code):
+                continue
+            word = [r"(?<!\w)" if re.match(r"\w", code[0]) else "", r"(?!\w)" if re.match(r"\w", code[-1]) else ""]
+            parts = [re.escape(c) for c in code]
+            pattern = word[0] + r"(?=" + r"\s*".join(parts[:skipped] + ["()" + parts[skipped]] + parts[skipped + 1:]) \
+                + word[1] + ")"
+            found = [m.start(1) for m in re.finditer(pattern, text[:given[1]]) if m.start() >= given[0]]
+            # A comment is in no token.
+            found = [at for at in found if tokens[bisect.bisect_right(tokens, (at, len(text))) - 1][1] > at]
+            if found:
+                return [(text.count("\n", 0, at) + 1, len(text[text.rfind("\n", 0, at) + 1:at].encode()) + 1)
+                        for at in found]
+        return []
+
+    def given_source(self, path):
+        """The text of the package's file at `path`; None for one outside it, changed or gone."""
+        kind, relative = self.package.relative(path)
+        if kind != "root" or relative in self.package.changed:
+            return None
+        if relative not in self.package.files and not os.path.isfile(os.path.join(self.package.root, relative)):
+            return None
+        return self.package.source(relative)
+
     def is_copy(self, diagnostic, written):
         """Whether a macro expansion's warning is also in the code the macro was given."""
         origin = diagnostic["origin"]
         if diagnostic["place"] != "macro" or origin is None:
             return False
-        kind, relative = self.package.relative(origin["file"])
-        if kind != "root" or relative in self.package.changed:
+        text = self.given_source(origin["file"])
+        if text is None:
             return False
-        if relative not in self.package.files and not os.path.isfile(os.path.join(self.package.root, relative)):
-            return False
-        text = self.package.source(relative)
+        relative = self.package.relative(origin["file"])[1]
         places = written[relative, diagnostic["id"], diagnostic["message"]]
         end = index_of(text, origin["line"], origin["column"])
         if not places or end is None:
@@ -4082,7 +4227,7 @@ def build_mode(arguments):
               f"({', '.join(sorted(package.changed, key=nfc_bytes)[:5])})")
     report_accounting(verdict, accounting)
     timings = Timings(package, accounting.entries)
-    warnings = Warnings(package, accounting.diagnostics)
+    warnings = Warnings(package, accounting.pictured)
     report_timings(verdict, timings, warnings)
     if arguments.dump:
         write_json(arguments.dump, own_figures(package, accounting, timings, warnings))

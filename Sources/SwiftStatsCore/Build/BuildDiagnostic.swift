@@ -7,14 +7,18 @@
 //  joined and its trailing ` [<diagnostic ID>]` and ` [#<group>]` taken
 //  off, the ID `-debug-diagnostic-names` appends and the group, and, for a
 //  diagnostic inside a macro expansion, the place of its `expanded code
-//  originates here` note.
+//  originates here` note. One in code the macro repeated under a
+//  `#sourceLocation` is placed in a file, by that directive, and has such a
+//  note too, and the lines of the expansion pictured after it.
 //
 
 /// A diagnostic the build printed.
 struct BuildDiagnostic: Hashable, Sendable {
     /// Where the compiler put a diagnostic.
     enum Location: Hashable, Sendable {
-        /// A file, or a module interface's buffer named like one.
+        /// A file, or a module interface's buffer named like one. With an
+        /// `origin`, a place a `#sourceLocation` in a macro expansion makes
+        /// up (`MacroSources`).
         case file(BuildPlace)
         /// A macro expansion's buffer: the macro's name (`#expect`,
         /// `@Test`), a line and a column in the expansion.
@@ -49,4 +53,8 @@ struct BuildDiagnostic: Hashable, Sendable {
     /// For a diagnostic in a macro expansion, the place its origin note
     /// names; nil otherwise, or when no origin note followed.
     let origin: BuildPlace?
+    /// For a diagnostic a `#sourceLocation` in a macro expansion places in
+    /// a file, the lines of the expansion around it; nil otherwise, or when
+    /// no picture shows them.
+    var excerpt: ExpansionExcerpt?
 }

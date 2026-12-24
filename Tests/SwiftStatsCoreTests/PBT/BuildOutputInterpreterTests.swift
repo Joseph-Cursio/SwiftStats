@@ -146,7 +146,10 @@ struct BuildOutputInterpreterTests {
         #expect(draft.traits == [.decoyPlace])
     }
 
-    @Test("a macro diagnostic's origin is the note right after the lines its message took, and only that")
+    @Test("""
+        the origin of a diagnostic in a macro or a file is the note right after the lines its message took, and \
+        only that; one at an unknown place has none
+        """)
     func originNote() {
         let macro = BuildDiagnostic.Location.macro(name: "#expect", line: 1, column: 2)
         let note = "`- /p/a.swift:3:4: note: expanded code originates here"
@@ -158,11 +161,13 @@ struct BuildOutputInterpreterTests {
         let afterSurplus = [completeMacro, Self.plain(SuffixedText("more")), origin]
         let afterFile = [Self.header(complete, location: .file(Self.place), severity: .warning), origin]
 
-        let origins = [afterTaken, afterSurplus, afterFile].map { drafts in
+        let unknown = Self.header(complete, location: .unknown(line: 0), severity: .warning)
+
+        let origins = [afterTaken, afterSurplus, afterFile, [unknown, origin]].map { drafts in
             BuildOutputInterpreter.message(at: 0, in: drafts)?.diagnostic.origin
         }
 
-        #expect(origins == [Self.place, nil, nil])
+        #expect(origins == [Self.place, nil, Self.place, nil])
     }
 
     @Test("a malformed timing line a message might take gets a blank line before it, or under the decided rules a mark")

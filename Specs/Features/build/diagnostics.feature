@@ -366,6 +366,41 @@ Feature: Compiler warnings, read from a build's output
         | Sources/Shop/Till.swift:2:17 | availability_deprecated | 'guess()' is deprecated: count the coins |
         | Sources/Shop/Till.swift:3:27 | availability_deprecated | 'guess()' is deprecated: count the coins |
 
+    # @Observable moves the bodies of didSet and willSet into its expansion, under a #sourceLocation. The compiler then
+    # names the file <module>/<file>, and the place is the expansion's: here one line down, since each statement got its
+    # own. The code pictured shows where it was written.
+    Scenario: A warning in a didSet of an @Observable class is reported where the code was written
+      Given the file Sources/Shop/Till.swift of module Shop:
+        """swift
+        import Observation
+        @Observable final class Till {
+            var coins = 0 { didSet { count(); sort() } }
+        }
+        """
+      And the build's standard error:
+        """
+        Shop/Till.swift:4:9: warning: result of call to 'sort()' is unused [expression_unused_result_call] [#NoUsage]
+        `- /pkg/Sources/Shop/Till.swift:3:49: note: expanded code originates here
+        1 | import Observation
+        2 | @Observable final class Till {
+        3 |     var coins = 0 { didSet { count(); sort() } }
+          +--- macro expansion @ObservationTracked ----------------------------
+          |3 |     didSet {
+          |4 |         #sourceLocation(file: "Shop/Till.swift", line: 3)
+          |5 |         count();
+          |6 |         sort()
+          |  |         `- warning: result of call to 'sort()' is unused [expression_unused_result_call] [#NoUsage]
+          |7 |         #sourceLocation()
+          |8 |     }
+          +--------------------------------------------------------------------
+        4 | }
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                          | message                              |
+        | Sources/Shop/Till.swift:3:39 | expression_unused_result_call | result of call to 'sort()' is unused |
+      And 0 warnings are dropped and 0 are unmapped
+
   Rule: Warnings with one place, one ID and one message are reported as one
 
     Scenario: A type and its initialiser, both deprecated, used at one place are two warnings
