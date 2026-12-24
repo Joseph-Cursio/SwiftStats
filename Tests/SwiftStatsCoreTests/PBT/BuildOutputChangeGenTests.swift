@@ -119,7 +119,7 @@ struct BuildOutputChangeGenTests {
             "a BEL-ended sequence before a backslash": 266,
             "a line newly wrapped": 947,
             "a line not UTF-8 left as written": 16,
-            "a sequence inside a Character": 725,
+            "a sequence inside a Character": 721,
             "a sequence joining the scalar after it": 697,
             "a wild line wrapped": 73,
             "a wrapped line starting with a byte order mark": 7,

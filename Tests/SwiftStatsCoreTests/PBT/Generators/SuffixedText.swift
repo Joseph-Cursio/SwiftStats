@@ -6,9 +6,9 @@
 //  a body that ends in a word, then an ID part and a group part, each
 //  absent, well formed or malformed, then maybe trailing white space. How
 //  it reads is stated from `DiagnosticText`'s doc comment, not by calling
-//  it: trailing white space is dropped first, then a trailing ` [#<letters
-//  and digits>]` is the group, a trailing ` [<lowercase letters, digits
-//  and _>]` before it the ID. A malformed group ends the text with `]`
+//  it: trailing white space is dropped first, then a trailing ` [#<names>]`
+//  is the group, one name of letters and digits or several joined by `::`,
+//  and a trailing ` [<lowercase letters, digits and _>]` before it the ID. A malformed group ends the text with `]`
 //  that no suffix reads, so nothing is taken off; a malformed ID stays in
 //  the message. The body never ends in white space or `]`, so only the
 //  parts the generator chose can read as suffixes. Trailing white space

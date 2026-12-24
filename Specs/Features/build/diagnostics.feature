@@ -79,6 +79,23 @@ Feature: Compiler warnings, read from a build's output
         | [some_id] the total                 | check [some_id] the total  |           |         |
         | the type [Int]                      | check the type [Int]       |           |         |
 
+    # A group can be in another. The suffix names both, though the compiler's footnotes name each on its own.
+    Scenario: A data race's group is inside another
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:3:55: warning: sending 'x' risks causing data races; this is an error in the Swift 6 language mode [regionbasedisolation_named_send_yields_race] [#RegionIsolation::SendingRisksDataRace]
+        3 | func send(_ k: Keeper) async { let x = Box(); await k.keep(x); x.n = 1 }
+          |                                                       |            `- note: access can happen concurrently [regionbasedisolation_maybe_race]
+          |                                                       `- warning: sending 'x' risks causing data races; this is an error in the Swift 6 language mode [regionbasedisolation_named_send_yields_race] [#RegionIsolation::SendingRisksDataRace]
+
+        [#RegionIsolation]: <https://docs.swift.org/compiler/documentation/diagnostics/region-isolation>
+        [#SendingRisksDataRace]: <https://docs.swift.org/compiler/documentation/diagnostics/sending-risks-data-race>
+        """
+      When SwiftStats reads the build's output
+      Then the compiler warnings are:
+        | place                        | rule                                       | group                                 | message                                                                             |
+        | Sources/Shop/Till.swift:3:55 | regionbasedisolation_named_send_yields_race | RegionIsolation::SendingRisksDataRace | sending 'x' risks causing data races; this is an error in the Swift 6 language mode |
+
     Scenario Outline: A path can hold spaces and colons: <path>
       Given the build's standard error:
         """
