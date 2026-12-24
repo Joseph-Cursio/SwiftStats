@@ -3,7 +3,8 @@
 //  SwiftStatsCore
 //
 //  Finds the code a macro was given from the place the compiler says its
-//  expansion originates at (`MacroCopies` says where that is).
+//  expansion originates at (`MacroCopies` says where that is), and where in
+//  that code the expansion got a line it repeats (`ExpansionExcerpt`).
 //
 
 import SwiftSyntax
@@ -59,18 +60,54 @@ struct MacroOrigins {
     /// attached to, else the call, else the widest: a macro that adds an
     /// extension to a type in others originates where the outermost ends.
     func code(givenToMacroAt origin: SourcePosition) -> Range<SourcePosition>? {
+        given(toMacroAt: origin).map { code in
+            place(of: code.positionAfterSkippingLeadingTrivia)..<place(of: code.endPositionBeforeTrailingTrivia)
+        }
+    }
+
+    /// The text of the code given to the macro whose expansion originates
+    /// at `origin`, without its white space and what is around it; nil when
+    /// no code fits.
+    func text(givenToMacroAt origin: SourcePosition) -> SquashedCode? {
+        given(toMacroAt: origin).map { SquashedCode($0) }
+    }
+
+    /// Where the code of `excerpt`, with a diagnostic at `column` of its
+    /// line, is in `given`, the text a macro was given: each place it was
+    /// written at, in order.
+    ///
+    /// White space aside, an expansion repeats code as it was, so the
+    /// excerpt's lines are looked for together, then, when they aren't
+    /// there, the diagnostic's alone. A diagnostic is never in a comment,
+    /// so a copy of the code in one is left out.
+    func positions(of excerpt: ExpansionExcerpt, column: Int, in given: SquashedCode) -> [SourcePosition] {
+        let line = excerpt.lines[excerpt.index]
+        let ahead = SquashedCode(line.utf8.prefix(max(0, column - 1))).bytes.count
+        let before = SquashedCode(excerpt.lines[..<excerpt.index].joined(separator: "\n").utf8).bytes.count
+        let searches = [(excerpt.lines.joined(separator: "\n"), before + ahead), (line, ahead)]
+        return searches.lazy
+            .map { text, skipped in
+                let part = SquashedCode(text.utf8)
+                let starts = skipped < part.bytes.count ? given.starts(of: part) : []
+                return starts.map { $0 + skipped }
+                    .filter { given.commented[$0] == false }
+                    .map { place(of: AbsolutePosition(utf8Offset: given.offsets[$0])) }
+            }
+            .first { $0.isEmpty == false } ?? []
+    }
+
+    /// The code given to the macro whose expansion originates at `origin`
+    /// (`code(givenToMacroAt:)` says which); nil when no code fits.
+    private func given(toMacroAt origin: SourcePosition) -> Syntax? {
         guard let point = position(of: origin) else {
             return nil
         }
         let ending = nodes(endingAt: point)
         let declared = [type(closingAt: point), ending.first { $0.is(DeclSyntax.self) }].compactMap(\.self)
-        let given = Self.property(openedBy: ending.first)
+        return Self.property(openedBy: ending.first)
             ?? declared.first(where: Self.mayHaveMacro)
             ?? ending.first { $0.asProtocol((any FreestandingMacroExpansionSyntax).self) != nil }
             ?? declared.first
-        return given.map { code in
-            place(of: code.positionAfterSkippingLeadingTrivia)..<place(of: code.endPositionBeforeTrailingTrivia)
-        }
     }
 
     /// The nodes whose text ends at `point`, innermost first.

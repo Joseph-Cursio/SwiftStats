@@ -1,0 +1,93 @@
+import Foundation
+import Observation
+
+@available(*, deprecated, message: "count the coins")
+func guess() -> Int { 3 }
+func use(_ coins: Int = 0) -> Int { coins }
+struct Sale { @available(*, deprecated) var old: Int { 1 } }
+
+// Every call of `use` that is a statement is warned of, and every call of
+// `guess`, `old` and the names `spare` and `text`.
+@Observable final class Till {
+    var plain = 0 {
+        willSet {
+            use()
+        }
+        didSet {
+            use()
+            let spare = 1
+        }
+    }
+    var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+    var branches = 0 {
+        didSet {
+            if plain > 1 { use() } else { use(); use() }
+            use()
+        }
+    }
+    var comments = 0 { willSet(next) { // the first
+
+        /* one */ use() ; use()
+
+        // another
+        [1, 2].forEach { coin in use(); _ = coin }
+        let text = """
+          two  lines
+          \(use())
+          """
+        use()
+    } didSet { use() } }
+	var tabs = 0 {
+		didSet {
+			use()
+		}
+	}
+    var alike = 0 {
+        didSet {
+            Task { print("moves the lines after it") }
+            use()
+            use()
+            use()
+            use()
+            use()
+            use()
+            use()
+        }
+    }
+    var conditional = 0 {
+        didSet {
+#if DEBUG
+            use()
+#endif
+            use(
+                guess())
+        }
+    }
+    var macro = 0 {
+        didSet {
+            let sales = #Predicate<Sale> { sale in sale.old == 1 }
+            print(sales)
+        }
+    }
+    @ObservationIgnored var ignored = 0 { didSet { use() } }
+    var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+    var neighbours = 0 {
+        willSet { use(1); use(1) }
+        didSet { use(1); use(1) }
+    }
+    var commented = 0 {
+        didSet {
+            if plain > 1 { use() }
+            // if plain > 1 { use() }
+        }
+    }
+    var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+    var endings = 0 {
+        willSet { if plain > 1 { use(2) } }
+        didSet { print(1); if plain > 1 { use(2) } }
+    }
+}
+#sourceLocation(file: "Elsewhere.swift", line: 100)
+func elsewhere() { use() }
+#sourceLocation()
+func here() { use() }

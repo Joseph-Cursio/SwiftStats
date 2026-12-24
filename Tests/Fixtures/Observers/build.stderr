@@ -1,0 +1,1239 @@
+Shop/Till.swift:17:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:20:6: note: expanded code originates here
+18 |             let spare = 1
+19 |         }
+20 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |         didSet {
+   |11 |             #sourceLocation(file: "Shop/Till.swift", line: 17)
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |                         let spare = 1
+   |14 |             #sourceLocation()
+   +--------------------------------------------------------------------
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+22 |     var branches = 0 {
+
+Shop/Till.swift:18:29: warning: initialization of immutable value 'spare' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:20:6: note: expanded code originates here
+18 |             let spare = 1
+19 |         }
+20 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |             #sourceLocation(file: "Shop/Till.swift", line: 17)
+   |12 |                         use()
+   |13 |                         let spare = 1
+   |   |                             `- warning: initialization of immutable value 'spare' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+   |14 |             #sourceLocation()
+   |15 |         }
+   +--------------------------------------------------------------------
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+22 |     var branches = 0 {
+
+Shop/Till.swift:21:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 3 |     didSet {
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 6 |         use(guess());
+   | 7 |         print("é", guess())
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:22:13: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   |   |             `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   | 7 |         print("é", guess())
+   | 8 |         #sourceLocation()
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:22:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |         print("é", guess())
+   | 8 |         #sourceLocation()
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:23:21: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   | 7 |         print("é", guess())
+   |   |                    `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   | 8 |         #sourceLocation()
+   | 9 |     }
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:25:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 24)
+   | 6 |                         if plain > 1 {
+   | 7 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             } else {
+   | 9 |                 use();
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:27:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                 use()
+   | 8 |             } else {
+   | 9 |                 use();
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                 use()
+   |11 |             }
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:28:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             } else {
+   | 9 |                 use();
+   |10 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |11 |             }
+   |12 |                         use()
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:30:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |                 use()
+   |11 |             }
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |             #sourceLocation()
+   |14 |         }
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:39:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |21 |     didSet {
+   |22 |         #sourceLocation(file: "Shop/Till.swift", line: 39)
+   |23 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |24 |         #sourceLocation()
+   |25 |     }
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:42:10: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:44:3: note: expanded code originates here
+42 | 			use()
+43 | 		}
+44 | 	}
+   +--- macro expansion @ObservationTracked ----------------------------
+   |4 | 		didSet {
+   |5 | 		    #sourceLocation(file: "Shop/Till.swift", line: 42)
+   |6 | 		    			use()
+   |  |          `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |7 | 		    #sourceLocation()
+   |8 | 		}
+   +--------------------------------------------------------------------
+45 |     var alike = 0 {
+46 |         didSet {
+
+Shop/Till.swift:50:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                 print("moves the lines after it")
+   | 8 |             }
+   | 9 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                         use()
+   |11 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:51:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             }
+   | 9 |                         use()
+   |10 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |11 |                         use()
+   |12 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:52:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |                         use()
+   |10 |                         use()
+   |11 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |                         use()
+   |13 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:53:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |                         use()
+   |11 |                         use()
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |                         use()
+   |14 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:54:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |                         use()
+   |12 |                         use()
+   |13 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |14 |                         use()
+   |15 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:55:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |12 |                         use()
+   |13 |                         use()
+   |14 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |15 |                         use()
+   |16 |             #sourceLocation()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:56:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |13 |                         use()
+   |14 |                         use()
+   |15 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |16 |             #sourceLocation()
+   |17 |         }
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:60:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 59)
+   | 6 |             #if DEBUG
+   | 7 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             #endif
+   | 9 |                         use(
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+Shop/Till.swift:63:29: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             #endif
+   | 9 |                         use(
+   |10 |                             guess())
+   |   |                             `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   |11 |             #sourceLocation()
+   |12 |         }
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+Shop/Till.swift:62:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                         use()
+   | 8 |             #endif
+   | 9 |                         use(
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                             guess())
+   |11 |             #sourceLocation()
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+macro expansion #Predicate:5:24: warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:71:6: note: expanded code originates here
+69 |             print(sales)
+70 |         }
+71 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         didSet {
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 68)
+   | 6 |                         let sales = #Predicate<Sale> { sale in
+   |   |                                     `- note: in expansion of macro 'Predicate' here [in_macro_expansion]
+   | 7 |                 sale.old == 1
+   | 8 |             }
+   |   +--- macro expansion #Predicate ---------------------------------
+   |   |3 |         lhs: PredicateExpressions.Foundation::build_KeyPath(
+   |   |4 |             root: PredicateExpressions.Foundation::build_Arg(sale),
+   |   |5 |             keyPath: \.old
+   |   |  |                        `- warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+   |   |6 |         ),
+   |   |7 |         rhs: PredicateExpressions.Foundation::build_Arg(1)
+   |   +----------------------------------------------------------------
+   | 9 |                         print(sales)
+   |10 |             #sourceLocation()
+   +--------------------------------------------------------------------
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+
+Shop/Till.swift:69:22: warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:71:6: note: expanded code originates here
+69 |             print(sales)
+70 |         }
+71 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 68)
+   | 6 |                         let sales = #Predicate<Sale> { sale in
+   | 7 |                 sale.old == 1
+   |   |                      `- warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+   | 8 |             }
+   | 9 |                         print(sales)
+   +--------------------------------------------------------------------
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+
+@ROOT@/Sources/Shop/Till.swift:72:52: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+70 |         }
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+   |                                                    `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+74 |     var neighbours = 0 {
+
+Shop/Till.swift:73:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |     didSet {
+   |10 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   |11 |         use();
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |         use()
+   |13 |         #sourceLocation()
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:74:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   |11 |         use();
+   |12 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |         #sourceLocation()
+   |14 |     }
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:76:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |         didSet {
+   |12 |             #sourceLocation(file: "Shop/Till.swift", line: 76)
+   |13 |             use(1);
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |14 |             use(1)
+   |15 |             #sourceLocation()
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:77:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |12 |             #sourceLocation(file: "Shop/Till.swift", line: 76)
+   |13 |             use(1);
+   |14 |             use(1)
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |15 |             #sourceLocation()
+   |16 |         }
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:81:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:83:6: note: expanded code originates here
+81 |             // if plain > 1 { use() }
+82 |         }
+83 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 80)
+   | 6 |                         if plain > 1 {
+   | 7 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             }
+   | 9 |             #sourceLocation()
+   +--------------------------------------------------------------------
+84 |     var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+85 |     var endings = 0 {
+
+Shop/Till.swift:85:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:84:70: note: expanded code originates here
+82 |         }
+83 |     }
+84 |     var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |         #sourceLocation(file: "Shop/Till.swift", line: 84)
+   |10 |         print(1);
+   |11 |         use(2)
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |         #sourceLocation()
+   |13 |     }
+   +--------------------------------------------------------------------
+85 |     var endings = 0 {
+86 |         willSet { if plain > 1 { use(2) } }
+
+Shop/Till.swift:89:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:88:6: note: expanded code originates here
+86 |         willSet { if plain > 1 { use(2) } }
+87 |         didSet { print(1); if plain > 1 { use(2) } }
+88 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |14 |             print(1);
+   |15 |             if plain > 1 {
+   |16 |                 use(2)
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |17 |             }
+   |18 |             #sourceLocation()
+   +--------------------------------------------------------------------
+89 | }
+90 | #sourceLocation(file: "Elsewhere.swift", line: 100)
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+Shop/Till.swift:17:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:20:6: note: expanded code originates here
+18 |             let spare = 1
+19 |         }
+20 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |         didSet {
+   |11 |             #sourceLocation(file: "Shop/Till.swift", line: 17)
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |                         let spare = 1
+   |14 |             #sourceLocation()
+   +--------------------------------------------------------------------
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+22 |     var branches = 0 {
+
+Shop/Till.swift:18:29: warning: initialization of immutable value 'spare' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:20:6: note: expanded code originates here
+18 |             let spare = 1
+19 |         }
+20 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |             #sourceLocation(file: "Shop/Till.swift", line: 17)
+   |12 |                         use()
+   |13 |                         let spare = 1
+   |   |                             `- warning: initialization of immutable value 'spare' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+   |14 |             #sourceLocation()
+   |15 |         }
+   +--------------------------------------------------------------------
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+22 |     var branches = 0 {
+
+Shop/Till.swift:21:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 3 |     didSet {
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 6 |         use(guess());
+   | 7 |         print("é", guess())
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:22:13: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   |   |             `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   | 7 |         print("é", guess())
+   | 8 |         #sourceLocation()
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:22:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 21)
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |         print("é", guess())
+   | 8 |         #sourceLocation()
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:23:21: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:21:78: note: expanded code originates here
+19 |         }
+20 |     }
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |         use(1);
+   | 6 |         use(guess());
+   | 7 |         print("é", guess())
+   |   |                    `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   | 8 |         #sourceLocation()
+   | 9 |     }
+   +--------------------------------------------------------------------
+22 |     var branches = 0 {
+23 |         didSet {
+
+Shop/Till.swift:25:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 24)
+   | 6 |                         if plain > 1 {
+   | 7 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             } else {
+   | 9 |                 use();
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:27:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                 use()
+   | 8 |             } else {
+   | 9 |                 use();
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                 use()
+   |11 |             }
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:28:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             } else {
+   | 9 |                 use();
+   |10 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |11 |             }
+   |12 |                         use()
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:30:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:27:6: note: expanded code originates here
+25 |             use()
+26 |         }
+27 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |                 use()
+   |11 |             }
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |             #sourceLocation()
+   |14 |         }
+   +--------------------------------------------------------------------
+28 |     var comments = 0 { willSet(next) { // the first
+29 | 
+
+Shop/Till.swift:39:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |21 |     didSet {
+   |22 |         #sourceLocation(file: "Shop/Till.swift", line: 39)
+   |23 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |24 |         #sourceLocation()
+   |25 |     }
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:42:10: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:44:3: note: expanded code originates here
+42 | 			use()
+43 | 		}
+44 | 	}
+   +--- macro expansion @ObservationTracked ----------------------------
+   |4 | 		didSet {
+   |5 | 		    #sourceLocation(file: "Shop/Till.swift", line: 42)
+   |6 | 		    			use()
+   |  |          `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |7 | 		    #sourceLocation()
+   |8 | 		}
+   +--------------------------------------------------------------------
+45 |     var alike = 0 {
+46 |         didSet {
+
+Shop/Till.swift:50:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                 print("moves the lines after it")
+   | 8 |             }
+   | 9 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                         use()
+   |11 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:51:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             }
+   | 9 |                         use()
+   |10 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |11 |                         use()
+   |12 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:52:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |                         use()
+   |10 |                         use()
+   |11 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |                         use()
+   |13 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:53:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |                         use()
+   |11 |                         use()
+   |12 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |                         use()
+   |14 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:54:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |                         use()
+   |12 |                         use()
+   |13 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |14 |                         use()
+   |15 |                         use()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:55:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |12 |                         use()
+   |13 |                         use()
+   |14 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |15 |                         use()
+   |16 |             #sourceLocation()
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:56:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:56:6: note: expanded code originates here
+54 |             use()
+55 |         }
+56 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |13 |                         use()
+   |14 |                         use()
+   |15 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |16 |             #sourceLocation()
+   |17 |         }
+   +--------------------------------------------------------------------
+57 |     var conditional = 0 {
+58 |         didSet {
+
+Shop/Till.swift:60:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 59)
+   | 6 |             #if DEBUG
+   | 7 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             #endif
+   | 9 |                         use(
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+Shop/Till.swift:63:29: warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 8 |             #endif
+   | 9 |                         use(
+   |10 |                             guess())
+   |   |                             `- warning: 'guess()' is deprecated: count the coins [availability_deprecated] [#DeprecatedDeclaration]
+   |11 |             #sourceLocation()
+   |12 |         }
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+Shop/Till.swift:62:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:65:6: note: expanded code originates here
+63 |                 guess())
+64 |         }
+65 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 7 |                         use()
+   | 8 |             #endif
+   | 9 |                         use(
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |10 |                             guess())
+   |11 |             #sourceLocation()
+   +--------------------------------------------------------------------
+66 |     var macro = 0 {
+67 |         didSet {
+
+macro expansion #Predicate:5:24: warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:71:6: note: expanded code originates here
+69 |             print(sales)
+70 |         }
+71 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         didSet {
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 68)
+   | 6 |                         let sales = #Predicate<Sale> { sale in
+   |   |                                     `- note: in expansion of macro 'Predicate' here [in_macro_expansion]
+   | 7 |                 sale.old == 1
+   | 8 |             }
+   |   +--- macro expansion #Predicate ---------------------------------
+   |   |3 |         lhs: PredicateExpressions.Foundation::build_KeyPath(
+   |   |4 |             root: PredicateExpressions.Foundation::build_Arg(sale),
+   |   |5 |             keyPath: \.old
+   |   |  |                        `- warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+   |   |6 |         ),
+   |   |7 |         rhs: PredicateExpressions.Foundation::build_Arg(1)
+   |   +----------------------------------------------------------------
+   | 9 |                         print(sales)
+   |10 |             #sourceLocation()
+   +--------------------------------------------------------------------
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+
+Shop/Till.swift:69:22: warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+`- @ROOT@/Sources/Shop/Till.swift:71:6: note: expanded code originates here
+69 |             print(sales)
+70 |         }
+71 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 68)
+   | 6 |                         let sales = #Predicate<Sale> { sale in
+   | 7 |                 sale.old == 1
+   |   |                      `- warning: 'old' is deprecated [availability_deprecated] [#DeprecatedDeclaration]
+   | 8 |             }
+   | 9 |                         print(sales)
+   +--------------------------------------------------------------------
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+
+@ROOT@/Sources/Shop/Till.swift:72:52: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+70 |         }
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+   |                                                    `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+74 |     var neighbours = 0 {
+
+Shop/Till.swift:73:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |     didSet {
+   |10 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   |11 |         use();
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |         use()
+   |13 |         #sourceLocation()
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:74:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |10 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   |11 |         use();
+   |12 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |13 |         #sourceLocation()
+   |14 |     }
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:76:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |11 |         didSet {
+   |12 |             #sourceLocation(file: "Shop/Till.swift", line: 76)
+   |13 |             use(1);
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |14 |             use(1)
+   |15 |             #sourceLocation()
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:77:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |12 |             #sourceLocation(file: "Shop/Till.swift", line: 76)
+   |13 |             use(1);
+   |14 |             use(1)
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |15 |             #sourceLocation()
+   |16 |         }
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:81:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:83:6: note: expanded code originates here
+81 |             // if plain > 1 { use() }
+82 |         }
+83 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 80)
+   | 6 |                         if plain > 1 {
+   | 7 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             }
+   | 9 |             #sourceLocation()
+   +--------------------------------------------------------------------
+84 |     var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+85 |     var endings = 0 {
+
+Shop/Till.swift:85:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:84:70: note: expanded code originates here
+82 |         }
+83 |     }
+84 |     var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |         #sourceLocation(file: "Shop/Till.swift", line: 84)
+   |10 |         print(1);
+   |11 |         use(2)
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |         #sourceLocation()
+   |13 |     }
+   +--------------------------------------------------------------------
+85 |     var endings = 0 {
+86 |         willSet { if plain > 1 { use(2) } }
+
+Shop/Till.swift:89:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:88:6: note: expanded code originates here
+86 |         willSet { if plain > 1 { use(2) } }
+87 |         didSet { print(1); if plain > 1 { use(2) } }
+88 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |14 |             print(1);
+   |15 |             if plain > 1 {
+   |16 |                 use(2)
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |17 |             }
+   |18 |             #sourceLocation()
+   +--------------------------------------------------------------------
+89 | }
+90 | #sourceLocation(file: "Elsewhere.swift", line: 100)
+
+Shop/Till.swift:14:25: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:20:6: note: expanded code originates here
+18 |             let spare = 1
+19 |         }
+20 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         willSet {
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 14)
+   | 6 |                         use()
+   |   |                         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |             #sourceLocation()
+   | 8 |         }
+   +--------------------------------------------------------------------
+21 |     var oneLine = 0 { didSet { use(1); use(guess()); print("é", guess()) } }
+22 |     var branches = 0 {
+
+Shop/Till.swift:31:27: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 30)
+   | 5 | 
+   | 6 |                 /* one */ use() ;
+   |   |                           `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |         use()
+   | 8 | 
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:32:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 | 
+   | 6 |                 /* one */ use() ;
+   | 7 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 | 
+   | 9 |                 // another
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:36:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 9 |                 // another
+   |10 |                 [1, 2].forEach { coin in
+   |11 |             use();
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |12 |             _ = coin
+   |13 |         }
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:43:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |16 |                   \(use())
+   |17 |                   """
+   |18 |                 use()
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   |19 |         #sourceLocation()
+   |20 |         }
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:39:21: warning: initialization of immutable value 'text' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:39:25: note: expanded code originates here
+37 |           """
+38 |         use()
+39 |     } didSet { use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   |12 |             _ = coin
+   |13 |         }
+   |14 |                 let text = """
+   |   |                     `- warning: initialization of immutable value 'text' was never used; consider replacing with assignment to '_' or removing it [pbd_never_used] [#NoUsage]
+   |15 |                   two  lines
+   |16 |                   \(use())
+   +--------------------------------------------------------------------
+40 | 	var tabs = 0 {
+41 | 		didSet {
+
+Shop/Till.swift:73:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 3 |     willSet {
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   | 5 |         use();
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 6 |         use()
+   | 7 |         #sourceLocation()
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:74:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:73:70: note: expanded code originates here
+71 |     }
+72 |     @ObservationIgnored var ignored = 0 { didSet { use() } }
+73 |     var both = 0 { willSet { use(); use() } didSet { use(); use() } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 73)
+   | 5 |         use();
+   | 6 |         use()
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |         #sourceLocation()
+   | 8 |     }
+   +--------------------------------------------------------------------
+74 |     var neighbours = 0 {
+75 |         willSet { use(1); use(1) }
+
+Shop/Till.swift:75:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 4 |         willSet {
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 75)
+   | 6 |             use(1);
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 7 |             use(1)
+   | 8 |             #sourceLocation()
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:76:13: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:77:6: note: expanded code originates here
+75 |         willSet { use(1); use(1) }
+76 |         didSet { use(1); use(1) }
+77 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 75)
+   | 6 |             use(1);
+   | 7 |             use(1)
+   |   |             `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             #sourceLocation()
+   | 9 |         }
+   +--------------------------------------------------------------------
+78 |     var commented = 0 {
+79 |         didSet {
+
+Shop/Till.swift:84:9: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:84:70: note: expanded code originates here
+82 |         }
+83 |     }
+84 |     var ending = 0 { willSet { use(2) } didSet { print(1); use(2) } }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 3 |     willSet {
+   | 4 |         #sourceLocation(file: "Shop/Till.swift", line: 84)
+   | 5 |         use(2)
+   |   |         `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 6 |         #sourceLocation()
+   | 7 |     }
+   +--------------------------------------------------------------------
+85 |     var endings = 0 {
+86 |         willSet { if plain > 1 { use(2) } }
+
+Shop/Till.swift:87:17: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+`- @ROOT@/Sources/Shop/Till.swift:88:6: note: expanded code originates here
+86 |         willSet { if plain > 1 { use(2) } }
+87 |         didSet { print(1); if plain > 1 { use(2) } }
+88 |     }
+   +--- macro expansion @ObservationTracked ----------------------------
+   | 5 |             #sourceLocation(file: "Shop/Till.swift", line: 86)
+   | 6 |             if plain > 1 {
+   | 7 |                 use(2)
+   |   |                 `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+   | 8 |             }
+   | 9 |             #sourceLocation()
+   +--------------------------------------------------------------------
+89 | }
+90 | #sourceLocation(file: "Elsewhere.swift", line: 100)
+
+Elsewhere.swift:100:20: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+89 | }
+90 | #sourceLocation(file: "Elsewhere.swift", line: 100)
+91 | func elsewhere() { use() }
+   |                    `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+92 | #sourceLocation()
+93 | func here() { use() }
+
+@ROOT@/Sources/Shop/Till.swift:93:15: warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+91 | func elsewhere() { use() }
+92 | #sourceLocation()
+93 | func here() { use() }
+   |               `- warning: result of call to 'use' is unused [expression_unused_result_call] [#NoUsage]
+94 | 
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>

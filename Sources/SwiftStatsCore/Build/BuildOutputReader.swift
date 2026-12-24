@@ -16,7 +16,9 @@
 //  an ID or a group (all of them when none does), which are read from that
 //  end (`DiagnosticText`), so a quoted source line ending ` [word]` doesn't
 //  end it early; a macro diagnostic's place is the origin note on the line
-//  after its message. A line starting `warning: ` that is none of these
+//  after its message, and one that a `#sourceLocation` in the expansion
+//  places in a file has the note too, its code read from the picture after
+//  it (`ExpansionExcerpt`). A line starting `warning: ` that is none of these
 //  (Swift Build's summary form, a manifest command `-v` prints as a
 //  warning, SwiftPM's own package warnings) is counted; every other line
 //  is ignored. The two files' diagnostics are kept once each, standard
@@ -121,7 +123,8 @@ enum BuildOutputReader {
 
     /// The diagnostic `header` begins, and how many of the `following`
     /// lines its message's continuation took (the origin note after a
-    /// macro diagnostic is read, not taken).
+    /// diagnostic in a macro expansion, and the picture after that, are
+    /// read, not taken).
     private static func diagnostic(
         _ header: DiagnosticHeader,
         following: ArraySlice<String>
@@ -147,12 +150,13 @@ enum BuildOutputReader {
             joined = complete.text
             consumed = complete.consumed
         }
-        var origin: BuildPlace?
-        if case .macro = header.location, let next = following.dropFirst(consumed).first {
-            origin = BuildLineGrammar.originPlace(next)
+        let rest = following.dropFirst(consumed)
+        var origin = rest.first.flatMap(BuildLineGrammar.originPlace)
+        if case .unknown = header.location {
+            origin = nil
         }
         let text = DiagnosticText(joined)
-        let diagnostic = BuildDiagnostic(
+        var diagnostic = BuildDiagnostic(
             severity: header.severity,
             location: header.location,
             message: text.message,
@@ -160,6 +164,14 @@ enum BuildOutputReader {
             group: text.group,
             origin: origin
         )
+        if case .file = header.location, origin != nil {
+            diagnostic.excerpt = ExpansionExcerpt(
+                rows: rest.dropFirst(),
+                severity: header.severity,
+                message: header.message,
+                continuation: consumed
+            )
+        }
         return (diagnostic, consumed)
     }
 }

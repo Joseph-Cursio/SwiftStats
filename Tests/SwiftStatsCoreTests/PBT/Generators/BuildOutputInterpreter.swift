@@ -20,8 +20,8 @@
 //  (standard error only); structure is skipped; a header takes the plain
 //  lines after it, at most `continuationLimit`, up to the last after which
 //  its text ends with an ID or a group (all of them when none does), and
-//  reads its ID and group from that line; a macro header's origin is the
-//  note right after what it took; a `warning: ` line is counted; anything
+//  reads its ID and group from that line; the origin of any header but one
+//  at `<unknown>` is the note right after what it took; a `warning: ` line is counted; anything
 //  else is ignored. Nothing here calls the reader.
 //
 
@@ -99,9 +99,12 @@ enum BuildOutputInterpreter {
         let taken = candidates[...consumed]
         let last = taken[consumed]
         var origin: BuildPlace?
-        if case .macro = location, drafts.indices.contains(index + 1 + consumed),
+        if drafts.indices.contains(index + 1 + consumed),
            case .origin(let place) = drafts[index + 1 + consumed].shape {
             origin = place
+        }
+        if case .unknown = location {
+            origin = nil
         }
         let diagnostic = BuildDiagnostic(
             severity: severity,
@@ -160,7 +163,7 @@ enum BuildOutputInterpreter {
         if diagnostic.identifier == nil, diagnostic.group == nil {
             traits.insert(.noSuffix)
         }
-        if diagnostic.origin != nil {
+        if case .macro = diagnostic.location, diagnostic.origin != nil {
             traits.insert(.macroOrigin)
         }
         if case .unknown = diagnostic.location {
