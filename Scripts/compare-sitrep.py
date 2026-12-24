@@ -9,6 +9,9 @@ files of the package's targets. To give both the same input, this script
 builds a temporary tree of symlinks to exactly the files SwiftStats scanned
 and runs Sitrep on that.
 
+Sitrep must report `uiKitLinesOfCode` and `swiftUILinesOfCode`, as its commit
+ae446f9 does; older versions don't.
+
 Usage:
     Scripts/compare-sitrep.py <package-dir> [--sitrep <path-to-Sitrep>]
                               [--swiftstats <path-to-swiftstats>]
@@ -78,9 +81,8 @@ def main():
 
     package = os.path.abspath(args.package)
     scan = run_json([os.path.abspath(args.swiftstats), "scan", package, "--no-store"])
-    files = [file for target in scan["targets"] for file in target["files"]]
-    unreadable = {warning["file"] for warning in scan["warnings"] if warning.get("file")}
-    files = [file for file in files if file not in unreadable]
+    # The files the block counts: the targets' files but the unreadable ones.
+    files = [file["path"] for file in scan["files"]]
 
     with tempfile.TemporaryDirectory(prefix="compare-sitrep-") as tree:
         for file in files:
