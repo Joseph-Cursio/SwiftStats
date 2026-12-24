@@ -79,6 +79,7 @@ struct CrossCheckShapeTests {
             targetClass: nil,
             aliasOnly: false,
             references: 1,
+            conditionalReferences: 0,
             file: nil,
             line: nil
         )

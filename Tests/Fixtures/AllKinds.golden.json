@@ -185,8 +185,8 @@
   },
   "metrics" : {
     "complexityDefinition" : "complexity-1",
-    "couplingDefinition" : "coupling-3",
-    "library" : "0.3.1",
+    "couplingDefinition" : "coupling-4",
+    "library" : "0.3.2",
     "platformTable" : "27.2",
     "swiftLintIgnoresCaseStatements" : false,
     "swiftLintReference" : "0.65.1",
@@ -4137,7 +4137,7 @@
       }
     }
   ],
-  "schemaVersion" : 12,
+  "schemaVersion" : 13,
   "sitrep" : {
     "imports" : [
       {
@@ -4346,6 +4346,7 @@
     "typeEdges" : [
       {
         "aliasOnly" : false,
+        "conditionalReferences" : 0,
         "file" : "Sources/AllKinds/Shapes.swift",
         "from" : {
           "kindClass" : "nominal",
@@ -4371,6 +4372,7 @@
       },
       {
         "aliasOnly" : false,
+        "conditionalReferences" : 0,
         "file" : "Tests/AllKindsTests/XCTestTests.swift",
         "from" : {
           "kindClass" : "nominal",

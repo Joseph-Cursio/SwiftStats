@@ -81,6 +81,7 @@ struct CrossCheckFieldsProductTests {
                 targetClass: targetClass,
                 aliasOnly: false,
                 references: 1,
+                conditionalReferences: 0,
                 file: "Ring.swift",
                 line: facts.syntaxEdges.count + 1
             ))

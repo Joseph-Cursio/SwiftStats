@@ -46,6 +46,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats runs the mutations of what changed since the first commit` | The first commit is scanned with `--mutation`, then the last one with `--mutation --since` the first. A stand-in for SwiftMutator reports one mutant of each, by the time limit it is given, and compiles nothing. | `SnapshotWorkspace.scanWorkingTree` on a git repository made of the commits, a day apart. |
 | `When SwiftStats judges the risk markers once tests have run:` and a `"""swift` doc string | The files are compiled for coverage with the code, which then runs as a program of its own in place of the tests, and the package is scanned with that coverage. | `xcrun swiftc` with a coverage mapping, `llvm-cov export`, `CoverageMapper`, then `MarkerJudge` on the stored snapshot. Needs Xcode. |
 | `When SwiftStats looks for functions that only tests use` | The files are compiled, those under `Tests/` last, and the package is scanned with the compiler's index, as `scan --index` does. No library product offers its functions to other packages. | `xcrun swiftc` with an index store, read by `IndexAdapter`, then `TestOnlyProduction` on the stored snapshot. Needs Xcode. |
+| `When SwiftStats compares the type dependencies with the index` | The files are compiled, and the package is scanned with the compiler's index, as `scan --index` does. The types each type names in the source are compared with those the index gives. | The same, then the report's `syntaxCoupling.crossCheck`. Needs Xcode. |
 
 ## Then
 
@@ -76,6 +77,9 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the risk markers are:` and a table whose first column is `place`, then any of `rule` and `verdict` | Every risk marker in production code outside generated files, by file, then line. `verdict` is `tested`, `tested, unsure`, `untested` or `no coverage data`. | `MarkerJudge.verdict`. |
 | `Then the functions are used by:` and a `function`, `used by` table | Every function outside `Tests/` and generated files, by key. `used by` is `tests only`, which the report lists, `production code`, `only the code around it` (a function inside another, whether or not that one uses it), `no other code`, or `left out` for one the report doesn't judge. | `TestOnlyProduction.judged`, whose `tests only` must be the signal's items. |
 | `Then the report on them counts {string}` | The report's rule for these functions, which counts those it doesn't list, says this. | `SignalResult.rule`. |
+| `Then the type dependencies are:` and a table whose first column is `type`, then any of `depends on`, `found in` and `why` | Every pair of the package's types of which one names the other, by path, without the module. `found in` is `both`, `the source only` or `the index only`. `why` is the kind the report gives a difference, and empty for `both`. Pairs with a type under `Tests/` are left out. | `CrossCheckReport.items`, and `SyntaxCouplingReport.typeEdges` for `both`. |
+| `Then there are no type dependencies` | No type of the package names another. | The same, empty. |
+| `Then the type {word} names {int} types from outside the package` | How many different names of types it uses that the package doesn't declare, by path, without the module. | `SyntaxType.externalNameCount` and `platformNameCount`. |
 
 ## Tags
 

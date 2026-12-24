@@ -65,6 +65,7 @@ extension SyntaxMetamorphicPBT {
             weakOrUnowned: edge.weakOrUnowned,
             references: edge.references,
             aliasOnly: edge.aliasOnly,
+            conditionalReferences: edge.conditionalReferences,
             file: edge.file,
             line: edge.line
         )

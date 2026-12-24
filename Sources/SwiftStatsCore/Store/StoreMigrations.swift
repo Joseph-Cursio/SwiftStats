@@ -23,6 +23,7 @@ enum StoreMigrations {
         steps.registerMigration("v7", migrate: version7)
         steps.registerMigration("v8", migrate: version8)
         steps.registerMigration("v9", migrate: version9)
+        steps.registerMigration("v10", migrate: version10)
         return steps
     }
 

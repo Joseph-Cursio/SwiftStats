@@ -10,7 +10,7 @@ let kPackage = Package(
     dependencies: [
         .package(
             url: "https://github.com/Joseph-Cursio/SwiftCodeMetrics.git",
-            exact: "0.3.1"
+            exact: "0.3.2"
         ),
         .package(
             url: "https://github.com/swiftlang/swift-syntax.git",

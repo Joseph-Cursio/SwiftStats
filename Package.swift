@@ -32,7 +32,7 @@ let kPackage = Package(
         // Complexity (PRD §7.3), shared with SwiftProjectLint; pinned to a release (D3).
         .package(
             url: "https://github.com/Joseph-Cursio/SwiftCodeMetrics.git",
-            exact: "0.3.1"
+            exact: "0.3.2"
         ),
         // `.swiftstats.yml` (PRD §10.1), as SwiftMutator reads its configuration.
         .package(

@@ -101,6 +101,7 @@ enum CrossCheckFieldsSamples {
             targetClass: targetClass,
             aliasOnly: alias,
             references: 1,
+            conditionalReferences: 0,
             file: place?.file,
             line: place?.line
         )

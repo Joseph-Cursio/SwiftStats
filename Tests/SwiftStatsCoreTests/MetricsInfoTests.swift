@@ -49,7 +49,7 @@ struct MetricsInfoTests {
     func filled() throws {
         let metrics = ComplexityScorer.metricsInfo(ignoresCaseStatements: false, platformTable: "27.2")
 
-        #expect(metrics.couplingDefinition == "coupling-3")
+        #expect(metrics.couplingDefinition == "coupling-4")
         #expect(metrics.swiftSyntax == "603.0.2")
         #expect(metrics.platformTable == "27.2")
         #expect(try JSONDecoder().decode(MetricsInfo.self, from: Data(Self.encoded(metrics).utf8)) == metrics)

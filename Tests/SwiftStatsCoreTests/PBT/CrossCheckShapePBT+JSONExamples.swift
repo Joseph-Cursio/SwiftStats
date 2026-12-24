@@ -34,6 +34,7 @@ extension CrossCheckShapePBT {
                 targetClass: nil,
                 aliasOnly: false,
                 references: 0,
+                conditionalReferences: 0,
                 file: nil,
                 line: nil
             )

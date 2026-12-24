@@ -133,6 +133,7 @@ extension CrossCheckShapePBT {
                 targetClass: "concrete",
                 aliasOnly: evidence.aliasOnly,
                 references: evidence.references,
+                conditionalReferences: 0,
                 file: "Free.swift",
                 line: evidence.line
             )

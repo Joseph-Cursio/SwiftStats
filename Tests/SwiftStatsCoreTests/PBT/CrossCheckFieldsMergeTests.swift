@@ -91,6 +91,7 @@ struct CrossCheckFieldsMergeTests {
                 targetClass: "protocol",
                 aliasOnly: true,
                 references: 2,
+                conditionalReferences: 0,
                 file: "a.swift",
                 line: 1
             ),
@@ -101,6 +102,7 @@ struct CrossCheckFieldsMergeTests {
                 targetClass: "protocol",
                 aliasOnly: false,
                 references: 3,
+                conditionalReferences: 0,
                 file: "Z.swift",
                 line: 8
             )

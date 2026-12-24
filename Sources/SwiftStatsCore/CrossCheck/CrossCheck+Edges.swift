@@ -18,7 +18,8 @@
 //  its kinds and alias flag (rule 25), or a `typealias` edge into its
 //  target from a type enclosing its source (rule 25, design erratum
 //  E8: a member spelled through an enclosing type's same-name
-//  alias).
+//  alias). One nothing else explains is `buildConfiguration` when every
+//  reference behind it is inside an `#if` (issue 147).
 //
 
 extension CrossCheck {
@@ -109,6 +110,12 @@ extension CrossCheck {
     /// Whether `edge` has the edge kind `typealias`.
     private static func isAliasEdge(_ edge: CrossCheckFacts.SyntaxEdge) -> Bool {
         edge.kinds.contains(SyntaxTypeEdge.Kind.typeAlias.rawValue)
+    }
+
+    /// Whether every reference credited to `edge` is inside an `#if`; false
+    /// when it has none, or they weren't counted.
+    private static func isUnderIfConfig(_ edge: CrossCheckFacts.SyntaxEdge) -> Bool {
+        edge.references > 0 && edge.conditionalReferences == edge.references
     }
 
     /// Whether the nominal type `outer` encloses `inner`: one target, the
@@ -209,6 +216,7 @@ extension CrossCheck {
             return (lhs.line ?? 0) < (rhs.line ?? 0)
         }
         let kind = syntaxEdgeKind(key, kinds: kinds, aliased: aliasOnly || aliasedOutside)
+            ?? (merged.allSatisfy(Self.isUnderIfConfig) ? .buildConfiguration : .unclassified)
         let detail = CrossCheckSyntaxEdge(
             source: endpoint(key.source),
             target: endpoint(key.target),
@@ -257,8 +265,8 @@ extension CrossCheck {
     /// extension group source, 13 for an unshared local source whose
     /// owner's index edge reaches the target, 25 for a `typealias` kind or
     /// alias-only references, or an enclosing type's `typealias` edge into
-    /// the target (`aliased` covers the last two).
-    private func syntaxEdgeKind(_ key: EdgeKey, kinds: [String], aliased: Bool) -> CrossCheckKind {
+    /// the target (`aliased` covers the last two); nil when none holds.
+    private func syntaxEdgeKind(_ key: EdgeKey, kinds: [String], aliased: Bool) -> CrossCheckKind? {
         var found = memberKinds(key.source) + memberKinds(key.target)
         if key.source.isGroup {
             found.append(.extensionPlacement)
@@ -269,6 +277,6 @@ extension CrossCheck {
         if kinds.contains(SyntaxTypeEdge.Kind.typeAlias.rawValue) || aliased {
             found.append(.typealiasExpansion)
         }
-        return CrossCheckKind.first(of: found) ?? .unclassified
+        return CrossCheckKind.first(of: found)
     }
 }

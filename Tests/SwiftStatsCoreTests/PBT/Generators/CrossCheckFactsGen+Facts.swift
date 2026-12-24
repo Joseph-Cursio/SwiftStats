@@ -63,7 +63,8 @@ extension CrossCheckFactsGen {
                 + facts.indexTypes.map { "index \($0.module).\($0.typePath) \($0.usr) cycle \($0.cycle ?? 0)" }
             let edges = facts.syntaxEdges.map { edge in
                 "edge \(Self.name(edge.source)) -> \(Self.name(edge.target)) \(edge.kinds) alias \(edge.aliasOnly) "
-                    + "\(edge.targetClass ?? "?") x\(edge.references) \(Place(edge))"
+                    + "\(edge.targetClass ?? "?") x\(edge.references) "
+                    + "under if \(edge.conditionalReferences.map(String.init) ?? "?") \(Place(edge))"
             }
             let rows = facts.typeEdges.map { row in
                 "row \(row.source.map { "\($0.module).\($0.typePath)" } ?? row.container ?? "?") -> "
@@ -180,6 +181,7 @@ extension CrossCheckFactsGen {
                     targetClass: CrossCheckFactsGen.targetClass(ofPlace: draw.target),
                     aliasOnly: draw.aliasOnly,
                     references: draw.detail.references,
+                    conditionalReferences: CrossCheckFactsGen.conditionalReferences(of: draw),
                     file: draw.detail.place.file,
                     line: draw.detail.place.line
                 ))

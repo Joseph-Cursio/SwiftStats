@@ -1,5 +1,5 @@
 {
-  "originHash" : "cdb8236a7041cb19173da58378e7758c54e004456aa782fda21881097164213f",
+  "originHash" : "16d0fd8be866785f1cd4fb91fed71add28bb9a61e1cce43ca42a3bbed4ff3aac",
   "pins" : [
     {
       "identity" : "swift-syntax",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Joseph-Cursio/SwiftCodeMetrics.git",
       "state" : {
-        "revision" : "5e0b730aa90b6b13a9cc985b06e3390678eec71d",
-        "version" : "0.3.1"
+        "revision" : "a248e3c9fc17efe62219b6fd9f6e63fdff39f882",
+        "version" : "0.3.2"
       }
     }
   ],
