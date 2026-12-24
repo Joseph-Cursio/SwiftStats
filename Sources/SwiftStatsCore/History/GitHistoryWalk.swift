@@ -24,9 +24,9 @@ enum GitHistoryWalk {
     static func commits(top: URL, commit: String, packagePath: String) throws -> [HistoryCommit] {
         let arguments = [
             "--no-optional-locks", "-c", "core.quotepath=off", "-c", "diff.renames=true",
-            "log", commit, "--no-merges", "--topo-order", "--root", "--no-relative", "--raw", "-M",
+            "log", commit, "--no-merges", "--topo-order", "--no-follow", "--root", "--no-relative", "--raw", "-M",
             "-l\(renameLimit)", "--no-abbrev", "-z", "--no-show-signature", "--no-color", "--no-mailmap",
-            "--no-ext-diff", "--no-textconv",
+            "--no-ext-diff", "--no-textconv", GitReader.pathOrder, GitReader.utf8Messages,
             "--format=\(GitLogReader.format)",
             "--", packagePath.isEmpty ? "." : packagePath
         ]
@@ -37,22 +37,31 @@ enum GitHistoryWalk {
     /// The Swift files `commit` holds that uncommitted changes removed from
     /// the package at `root`, relative to it: the ones that committing every
     /// change to a tracked file would remove. A moved file's old path is
-    /// one, staged or not; a file a sparse checkout leaves out isn't. Git
+    /// one, staged or not; a file a sparse checkout leaves out isn't. Nor is
+    /// a name that isn't UTF-8 when the file it reads as is there. Git
     /// may run a changed file's filters, so only Swift files are asked for:
     /// a missing `git-lfs` or a broken submodule has no say here.
     static func removedFiles(from root: URL, since commit: String) throws -> Set<String> {
         let arguments = [
             "--no-optional-locks", "-c", "core.quotepath=off", "diff", "--name-only", "-z", "--no-renames",
-            "--diff-filter=D", "--no-ext-diff", "--no-color", "--ignore-submodules=all", "--relative", commit,
-            "--", "*.swift"
+            "--diff-filter=D", "--no-ext-diff", "--no-color", "--ignore-submodules=all", GitReader.pathOrder,
+            "--relative", commit, "--", "*.swift"
         ]
         let data = try ProcessRunner.run(executable: GitReader.git, arguments: arguments, in: root)
-        return Set(data.split(separator: 0).compactMap(GitReader.text(of:)))
+        let names = data.split(separator: 0).compactMap { name -> String? in
+            let path = GitReader.anyText(of: name)
+            let isThere = GitReader.text(of: name) == nil
+                && FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path)
+            return isThere ? nil : path
+        }
+        return Set(names)
     }
 
     /// The files of the package at `commit`, with their blobs, relative to
     /// the package root; none when the commit doesn't hold the package's
-    /// directory yet, whose code is then all uncommitted.
+    /// directory yet, whose code is then all uncommitted. A name that isn't
+    /// UTF-8 is read as Latin-1, as the commits' names are, unless another
+    /// file has the name that gives.
     static func files(top: URL, commit: String, packagePath: String) throws -> [String: String] {
         let tree = packagePath.isEmpty ? commit : "\(commit):\(packagePath)"
         guard packagePath.isEmpty || GitReader.output(["cat-file", "-e", tree], in: top) != nil else {
@@ -64,17 +73,20 @@ enum GitHistoryWalk {
             in: top
         )
         var files: [String: String] = [:]
-        let listing = String(bytes: data, encoding: .utf8) ?? ""
-        for entry in listing.split(separator: "\u{0}") {
+        for entry in data.split(separator: 0) {
             // `<mode> blob <hash>\t<path>`
-            guard let tab = entry.firstIndex(of: "\t") else {
+            guard let tab = entry.firstIndex(of: UInt8(ascii: "\t")) else {
                 continue
             }
-            let head = entry[..<tab].split(separator: " ")
+            let head = GitReader.anyText(of: entry[..<tab]).split(separator: " ")
             guard head.count == treeEntryPartCount, head[1] == "blob", let blob = head.last else {
                 continue
             }
-            files[String(entry[entry.index(after: tab)...])] = String(blob)
+            let name = entry[entry.index(after: tab)...]
+            let path = GitReader.anyText(of: name)
+            if files[path] == nil || GitReader.text(of: name) != nil {
+                files[path] = String(blob)
+            }
         }
         return files
     }

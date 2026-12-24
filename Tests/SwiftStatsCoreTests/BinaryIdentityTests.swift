@@ -106,6 +106,10 @@ struct BinaryIdentityTests {
         let identity = try #require(BinaryIdentity.of(built.tool, tagged: true))
 
         #expect(identity.label == "git:\(built.commit)")
+        // Whatever encoding git is set to print its log in.
+        try SnapshotHarness.runGit(["config", "i18n.logOutputEncoding", "UTF-16"], in: root)
+        let encoded = try #require(BinaryIdentity.of(built.tool, tagged: true))
+        #expect(encoded == identity)
     }
 
     @Test("""

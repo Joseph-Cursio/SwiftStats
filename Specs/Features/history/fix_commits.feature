@@ -297,6 +297,21 @@ Feature: Which commits are fixes
         | Fix the indents            | no  | ignored |
         | Fix the receipt            | yes |         |
 
+    # <0xE9> stands for that single byte, which is é in Latin-1 and is not valid UTF-8.
+    Scenario: A comment in .git-blame-ignore-revs that isn't UTF-8
+      Given .git-blame-ignore-revs holds:
+        """
+        # The caf<0xE9> menu, reformatted
+        5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80
+        """
+      And the commits:
+        | subject         | hash                                     |
+        | Fix the indents | 5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80 |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject         | fix | why not |
+        | Fix the indents | no  | ignored |
+
     # The PRD's list of reasons (§7.13) starts with sweep, "the first that applies", but a sweep that is named to be
     # ignored too is given as ignored. The question is which of the two should come first:
     # https://github.com/Joseph-Cursio/SwiftStats/issues/121

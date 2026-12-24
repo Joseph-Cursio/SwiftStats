@@ -23,26 +23,6 @@ struct GitLogTests {
         try repository.git(["log", "--format=%H"]).split(separator: "\n").map(String.init)
     }
 
-    /// Commits what is staged with `message`, and with `time` as its
-    /// committer time whether or not git can read it.
-    private static func commitByHand(_ message: Data, time: String, in repository: HistoryRepository) throws {
-        let tree = try repository.git(["write-tree"])
-        let parent = try repository.git(["rev-parse", "HEAD"])
-        let person = "A <a@example.invalid>"
-        let head = """
-            tree \(tree)
-            parent \(parent)
-            author \(person) \(HistoryRepository.dayZero) +0000
-            committer \(person) \(time) +0000
-
-
-            """
-        let object = repository.root.appendingPathComponent(".git/commit-by-hand")
-        try (Data(head.utf8) + message).write(to: object)
-        let hash = try repository.git(["hash-object", "-t", "commit", "-w", "--literally", object.path])
-        try repository.git(["update-ref", "HEAD", hash])
-    }
-
     /// Git's output, written with a bar for each NUL.
     private static func output(_ written: String) -> Data {
         Data(written.replacingOccurrences(of: "|", with: "\0").utf8)
@@ -114,7 +94,7 @@ struct GitLogTests {
         // `git commit` stores such a message as UTF-8, but other tools may
         // not, so the commit is written by hand: "Fix the café" in Latin-1.
         let time = String(HistoryRepository.dayZero + HistoryCollector.day)
-        try Self.commitByHand(Data("Fix the caf".utf8) + [0xE9, 0x0A], time: time, in: repository)
+        try repository.commitByHand(Data("Fix the caf".utf8) + [0xE9, 0x0A], time: time)
 
         let commits = try GitHistoryWalk.commits(top: repository.root, commit: "HEAD", packagePath: "")
 
@@ -132,10 +112,10 @@ struct GitLogTests {
         defer { repository.remove() }
         try repository.write(["README.md": "Shapes.\n"])
         try repository.git(["add", "-A"])
-        try Self.commitByHand(Data("Write the readme\n".utf8), time: time, in: repository)
+        try repository.commitByHand(Data("Write the readme\n".utf8), time: time)
         try repository.write([Self.shape: HistorySources.area(extra: "_ = 1\n        ")])
         try repository.git(["add", "-A"])
-        try Self.commitByHand(Data("Fix the area\n".utf8), time: time, in: repository)
+        try repository.commitByHand(Data("Fix the area\n".utf8), time: time)
         let damaged = try repository.git(["rev-parse", "HEAD"])
         try repository.write([Self.shape: HistorySources.area(extra: "_ = 2\n        ")])
         try repository.commit("Tidy the area", day: 10)

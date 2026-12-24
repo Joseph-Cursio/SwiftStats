@@ -47,15 +47,61 @@ struct StoryRepository {
         try git(["commit", "-q", "-m", version.subject], day: day)
     }
 
+    /// Makes the file at `path` hold `text`, and commits it on day `day`
+    /// with `message` as its bytes are, which `git commit` would turn into
+    /// UTF-8.
+    func commit(_ text: String, at path: String, message: Data, day: Int) throws {
+        let url = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+        try git(["add", "-A"], day: day)
+        try commitStaged(message: message, day: day)
+    }
+
+    /// Commits a file of one line at `path` on day `day`. Its bytes needn't
+    /// be UTF-8, so it is never written to disk, where macOS allows no such
+    /// name.
+    func commitFile(at path: Data, day: Int) throws {
+        let entry = tools.appendingPathComponent("entry")
+        try Data("A line.\n".utf8).write(to: entry)
+        let blob = try git(["hash-object", "-w", entry.path], day: day)
+        try (Data("100644 \(blob)\t".utf8) + path + [0]).write(to: entry)
+        _ = try ProcessRunner.run(
+            executable: GitReader.git,
+            arguments: ["update-index", "-z", "--index-info"],
+            in: root,
+            input: entry
+        )
+        try commitStaged(message: Data("Add a file".utf8), day: day)
+    }
+
+    /// Commits what is staged on day `day`, with `message`.
+    private func commitStaged(message: Data, day: Int) throws {
+        let tree = try git(["write-tree"], day: day)
+        let parent = (try? git(["rev-parse", "--verify", "--quiet", "HEAD"], day: day)).map { "parent \($0)\n" } ?? ""
+        let person = "Specs <specs@example.invalid> \(Self.firstDay + day * HistoryCollector.day) +0000"
+        let head = "tree \(tree)\n\(parent)author \(person)\ncommitter \(person)\n\n"
+        let object = tools.appendingPathComponent("commit")
+        try (Data(head.utf8) + message + Data("\n".utf8)).write(to: object)
+        let hash = try git(["hash-object", "-t", "commit", "-w", object.path], day: day)
+        try git(["update-ref", "HEAD", hash], day: day)
+    }
+
+    /// Sets the repository's git setting `name` to `value`.
+    func set(_ name: String, to value: String) throws {
+        try git(["config", name, value], day: 0)
+    }
+
     /// Removes the repository and the stand-ins.
     func remove() {
         try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
     }
 
-    /// Runs git in the repository, on day `day`.
-    private func git(_ arguments: [String], day: Int) throws {
+    /// Runs git in the repository, on day `day`, and gives what it prints.
+    @discardableResult
+    private func git(_ arguments: [String], day: Int) throws -> String {
         let date = "@\(Self.firstDay + day * HistoryCollector.day) +0000"
-        _ = try ProcessRunner.run(
+        let output = try ProcessRunner.run(
             executable: GitReader.git,
             arguments: [
                 "-c", "user.name=Specs", "-c", "user.email=specs@example.invalid", "-c", "commit.gpgsign=false"
@@ -63,5 +109,6 @@ struct StoryRepository {
             in: root,
             environment: ["GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date]
         )
+        return (String(bytes: output, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

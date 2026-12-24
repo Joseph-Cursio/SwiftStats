@@ -18,13 +18,22 @@ enum GitReader {
     /// lock file names the process that took it last, so there every SwiftPM
     /// command, a scan's or the user's, would count as a change.
     private static let packagePathspecs = ["--", ".", ":(exclude).swiftstats", ":(exclude).build"]
+    /// Makes git write messages in UTF-8, and its own format around them,
+    /// whatever `i18n.logOutputEncoding` or `i18n.commitEncoding` says.
+    static let utf8Messages = "--encoding=UTF-8"
+    /// Makes git list a diff's files by path, not in the order
+    /// `diff.orderFile` gives; a diff fails when that names no file.
+    static let pathOrder = "-O/dev/null"
     /// Options that make `git diff`'s output depend on the trees alone, not
     /// on the user's diff configuration (external tools, text conversion,
-    /// prefixes, rename detection, colour). The mutation collector's copy
-    /// lists the changes it overlays with them too (M6, design §1.2).
+    /// prefixes, rename detection, file order, context, colour). They ask for
+    /// git's own defaults where it has one, so they change no hash already
+    /// stored. The mutation collector's copy lists the changes it overlays
+    /// with them too (M6, design §1.2).
     static let plainDiff = [
         "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--full-index",
-        "--src-prefix=a/", "--dst-prefix=b/"
+        "--src-prefix=a/", "--dst-prefix=b/", pathOrder,
+        "-U3", "--inter-hunk-context=0", "--diff-algorithm=myers", "--indent-heuristic"
     ]
     /// The UTF-8 byte order mark.
     private static let byteOrderMark = Array("\u{FEFF}".utf8)
@@ -112,12 +121,22 @@ enum GitReader {
         String(bytes: bytes, encoding: .utf8).map { bytes.starts(with: byteOrderMark) ? "\u{FEFF}" + $0 : $0 }
     }
 
+    /// `bytes` as text whether or not they are UTF-8: as Latin-1 when they
+    /// aren't. Each message and each path is decoded on its own, so one in
+    /// another encoding spoils nothing beside it.
+    static func anyText(of bytes: Data) -> String {
+        text(of: bytes) ?? String(bytes: bytes, encoding: .isoLatin1) ?? ""
+    }
+
     /// A hash of the package directory's changes against HEAD: the binary
     /// diff of tracked files, staged or not, then each untracked file that
     /// isn't ignored, by path and content (a symlink by its target). Nil
     /// when there are none.
     private static func changesHash(in root: URL, pathspecs: [String]) -> String? {
-        let command = ["--no-optional-locks", "-c", "core.quotepath=off", "diff", "HEAD"] + plainDiff + pathspecs
+        let command = [
+            "--no-optional-locks", "-c", "core.quotepath=off", "-c", "diff.suppressBlankEmpty=false",
+            "diff", "HEAD", "--no-relative"
+        ] + plainDiff + pathspecs
         let diff = output(command, in: root) ?? Data()
         let untracked = output(["ls-files", "-z", "--others", "--exclude-standard"] + pathspecs, in: root)
             .map { data in

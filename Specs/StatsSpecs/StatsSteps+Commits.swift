@@ -44,7 +44,7 @@ extension StatsSteps {
             world.commits = try GitLogReader.commits(in: Data(output.joined().utf8), packagePath: "")
         }
         try registry.define(".git-blame-ignore-revs holds:") { world, context in
-            try world.keep(context.docString().content, at: \.ignoreRevsText)
+            try world.keep(WrittenBytes.data(of: context.docString().content), at: \.ignoreRevs)
         }
         try registry.define("SwiftStats classifies the commits") { world, _ in
             world.judgements = try world.judgeCommits()
@@ -112,7 +112,7 @@ extension StatsWorld {
         }
         let classifier = CommitClassifier(
             options: configuration.history,
-            ignored: CommitClassifier.ignoreRevs(in: ignoreRevsText ?? ""),
+            ignored: CommitClassifier.ignoreRevs(in: ignoreRevs ?? Data()),
             windowStart: 0,
             modules: ModuleMap(targets: [], anchorTree: [], excluded: [])
         )
