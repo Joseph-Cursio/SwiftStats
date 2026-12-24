@@ -70,6 +70,7 @@ extension CrossCheckFactsGen {
                 targetClass: edge.targetClass,
                 aliasOnly: edge.aliasOnly,
                 references: edge.references,
+                conditionalReferences: edge.conditionalReferences,
                 file: edge.file,
                 line: edge.line
             )
@@ -252,6 +253,7 @@ extension CrossCheckFactsGen {
         labels.formUnion(localLabels(of: drawn, items: items))
         labels.formUnion(attributeLabels(of: drawn.reference, items: items))
         labels.formUnion(positionLabels(of: drawn.facts, items: items))
+        labels.formUnion(conditionalLabels(of: drawn.facts, items: items))
         labels.formUnion(maskLabels(of: drawn.reference, items: items))
         labels.formUnion(nameLabels(of: drawn.reference, items: items))
         labels.formUnion(spellingLabels(of: drawn.reference, items: items))

@@ -24,6 +24,9 @@
 //  Rule 16, `attributeName` (design erratum E10): the type is named as an
 //  attribute, at any site beside it that SwiftCodeMetrics doesn't walk, but
 //  nowhere at a plain site, which SwiftCodeMetrics should have seen.
+//  Design erratum E15: a syntax-only edge no rule explains is
+//  `buildConfiguration` when each stored edge under its key pair has
+//  references and all of them are inside an `#if`.
 //
 
 /// Type edges and test modules.
@@ -42,6 +45,9 @@ extension CrossCheckReferenceRun {
         var kinds: Set<String> = []
         /// `aliasOnly`, AND-ed.
         var aliasOnly = true
+        /// Whether each edge has references, every one inside an `#if`,
+        /// AND-ed.
+        var allUnderIf = true
     }
 
     /// Both sides' edges and the edge items.
@@ -95,6 +101,8 @@ extension CrossCheckReferenceRun {
             var merge = sets.syntax[key] ?? SyntaxMerge()
             merge.kinds.formUnion(edge.kinds)
             merge.aliasOnly = merge.aliasOnly && edge.aliasOnly
+            let isUnderIf = edge.references != 0 && edge.conditionalReferences.map { $0 == edge.references } ?? false
+            merge.allUnderIf = merge.allUnderIf && isUnderIf
             sets.syntax[key] = merge
         }
         for (key, mask) in sets.index where sets.syntax[key] == nil {
@@ -148,7 +156,7 @@ extension CrossCheckReferenceRun {
             (merge.kinds.contains("typealias") || merge.aliasOnly || enclosingAlias, .typealiasExpansion)
         ]
         let kinds = memberRules(key.source) + memberRules(key.target) + rules.filter(\.applies).map(\.kind)
-        return Kind.first(of: kinds)
+        return kinds.isEmpty && merge.allUnderIf ? .buildConfiguration : Kind.first(of: kinds)
     }
 
     /// Rule 13's twin: `key`'s source is held by one syntax type and no

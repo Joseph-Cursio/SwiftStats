@@ -93,6 +93,7 @@ extension SyntaxMetamorphicPBT {
             weakOrUnowned: edge.weakOrUnowned,
             references: references,
             aliasOnly: edge.aliasOnly,
+            conditionalReferences: edge.conditionalReferences,
             file: nil,
             line: nil
         )

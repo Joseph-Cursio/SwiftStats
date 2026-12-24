@@ -10,7 +10,8 @@
 //  index's referrer pairs and each target's system modules, written with
 //  the `index` rows. Snapshots stored before it get nulls in the new
 //  columns and no rows in the new tables: never zero for what wasn't
-//  collected.
+//  collected. Store v10 adds to each syntax edge its references inside an
+//  `#if` (issue 147), null in the rows before it.
 //
 
 import GRDB
@@ -83,6 +84,15 @@ extension StoreMigrations {
             table.primaryKey(["snapshotId", "ordinal"])
             table.uniqueKey(["snapshotId", "module", "typePath", "typeFile", "kindClass", "localTo"])
         }
+    }
+
+    /// Each syntax type edge's references inside an `#if`. Rows written
+    /// before it get null: they weren't counted.
+    static func version10(_ database: Database) throws {
+        try database.alter(table: SyntaxTypeEdgeRow.databaseTableName) { table in
+            table.add(column: "conditionalReferences", .integer)
+        }
+        try database.execute(sql: "PRAGMA user_version = 10")
     }
 
     /// The `syntaxTypeEdge`, `syntaxModuleEdge` and

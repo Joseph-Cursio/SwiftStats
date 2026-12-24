@@ -149,6 +149,7 @@ enum CrossCheckSamples {
             targetClass: "concrete",
             aliasOnly: aliasOnly,
             references: 1,
+            conditionalReferences: 0,
             file: nil,
             line: nil
         )

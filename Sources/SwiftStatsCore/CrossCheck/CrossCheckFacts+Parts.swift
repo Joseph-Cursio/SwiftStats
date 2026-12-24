@@ -51,6 +51,8 @@ extension CrossCheckFacts {
         let aliasOnly: Bool
         /// Its credited references.
         let references: Int
+        /// Those inside an `#if`; nil when they weren't counted.
+        let conditionalReferences: Int?
         /// Its first credited reference's file.
         let file: String?
         /// That reference's line.

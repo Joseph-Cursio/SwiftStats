@@ -60,7 +60,8 @@ struct ModuleProbe {
                 decoded: source.tree != nil,
                 byteOrderMark: source.hasByteOrderMark,
                 records: recordFiles.counts[source.path] ?? 0,
-                typeDeclarations: Self.typeDeclarations(of: source)
+                typeDeclarations: Self.typeDeclarations(of: source),
+                ifConfigBlocks: source.tree.map(IfConfigBlocks.ranges) ?? []
             )
         }
         let functions = analysis.functions.enumerated().map { index, record in

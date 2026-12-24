@@ -216,6 +216,7 @@ enum SyntaxCouplingBuilder {
                 weakOrUnowned: facts.weakOrUnowned,
                 references: credit.references,
                 aliasOnly: credit.references > 0 && credit.aliases == credit.references,
+                conditionalReferences: credit.conditional,
                 file: first?.file,
                 line: first.flatMap { offsets.line(of: $0.offset, in: $0.file) }
             )

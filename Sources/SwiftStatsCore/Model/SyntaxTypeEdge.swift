@@ -7,7 +7,8 @@
 //  within one module, with why the source depends on the target and the
 //  target's class, as SwiftCodeMetrics gives them. Its type references are
 //  credited to it: how many, whether every one spells the target through a
-//  typealias, and the first one that has a position. SwiftCodeMetrics'
+//  typealias, how many are inside an `#if`, and the first one that has a
+//  position. SwiftCodeMetrics'
 //  provenance and resolution are constant on the syntax side and aren't
 //  kept.
 //
@@ -53,6 +54,7 @@ public struct SyntaxTypeEdge: Codable, Hashable, Sendable {
     /// The JSON keys: the endpoints are `from` and `to`.
     private enum CodingKeys: String, CodingKey {
         case aliasOnly
+        case conditionalReferences
         case file
         case kinds
         case line
@@ -78,6 +80,10 @@ public struct SyntaxTypeEdge: Codable, Hashable, Sendable {
     /// Whether at least one reference is credited and every one spells the
     /// target through a typealias.
     public let aliasOnly: Bool
+    /// The credited references written inside an `#if`, whichever clause;
+    /// nil in a snapshot from before scan schema 13, which didn't count
+    /// them.
+    public let conditionalReferences: Int?
     /// The file of the first credited reference that has a position, by
     /// file in code point order, then offset; nil when none has one.
     public let file: String?

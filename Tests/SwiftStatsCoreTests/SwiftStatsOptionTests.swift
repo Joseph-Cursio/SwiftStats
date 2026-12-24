@@ -69,7 +69,7 @@ struct SwiftStatsOptionTests {
         ])
         let report = try SnapshotStore(at: directory.appendingPathComponent("stats.sqlite")).report(id: snapshot.id)
         #expect(report.metrics.platformTable == "fixture")
-        #expect(report.metrics.couplingDefinition == "coupling-3")
+        #expect(report.metrics.couplingDefinition == "coupling-4")
         #expect(report.metrics.swiftSyntax == "603.0.2")
         #expect(report.warnings.isEmpty)
     }

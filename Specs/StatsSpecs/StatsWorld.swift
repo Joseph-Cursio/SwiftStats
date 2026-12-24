@@ -109,6 +109,8 @@ final class StatsWorld {
     var riskMarkers: JudgedMarkers?
     /// The functions and what uses them.
     var testOnly: TestOnlyFunctions?
+    /// The types each type depends on.
+    var typeDependencies: TypeDependencies?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

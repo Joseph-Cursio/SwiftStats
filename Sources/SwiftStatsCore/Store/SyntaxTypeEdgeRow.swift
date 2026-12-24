@@ -6,7 +6,8 @@
 //  per syntax type edge of a snapshot, its endpoints named by their
 //  `syntaxType` ordinals in the same snapshot, its kinds a JSON array of
 //  raw values in order, its target class a raw value. `file` and `line`
-//  are null when no credited reference has a position.
+//  are null when no credited reference has a position. Store v10 adds
+//  `conditionalReferences` (issue 147).
 //
 
 import GRDB
@@ -34,6 +35,8 @@ struct SyntaxTypeEdgeRow: Codable, Equatable, FetchableRecord, PersistableRecord
     /// Whether every credited reference spells the target through a
     /// typealias.
     var aliasOnly: Bool
+    /// Those inside an `#if`; null in a row from before store v10.
+    var conditionalReferences: Int?
     /// The first positioned reference's file.
     var file: String?
     /// Its line.
@@ -50,6 +53,7 @@ struct SyntaxTypeEdgeRow: Codable, Equatable, FetchableRecord, PersistableRecord
         weakOrUnowned = edge.weakOrUnowned
         references = edge.references
         aliasOnly = edge.aliasOnly
+        conditionalReferences = edge.conditionalReferences
         file = edge.file
         line = edge.line
     }
@@ -66,6 +70,7 @@ struct SyntaxTypeEdgeRow: Codable, Equatable, FetchableRecord, PersistableRecord
             weakOrUnowned: weakOrUnowned,
             references: references,
             aliasOnly: aliasOnly,
+            conditionalReferences: conditionalReferences,
             file: file,
             line: line
         )

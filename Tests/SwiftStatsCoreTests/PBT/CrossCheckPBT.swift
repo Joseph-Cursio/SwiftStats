@@ -63,7 +63,7 @@ struct CrossCheckPBT {
     ] + CrossCheckFactsGen.ownerLabels.values.sorted() + CrossCheckFactsGen.attributeLabels + drawnAntecedents
 
     /// The shapes the generator draws on purpose beyond the kinds: rows and
-    /// stored edges that merge, mixed masks, names that nearly match, type
+    /// stored edges that merge, references inside an `#if`, mixed masks, names that nearly match, type
     /// records on one line, cycles drawn whole, module values off by one,
     /// and local types whose owner is easily mistaken. Requiring them shows
     /// that they were compared, not that each decides a kind. Where a merged
@@ -72,8 +72,9 @@ struct CrossCheckPBT {
     /// earlier rule takes a merged edge with mixed `aliasOnly` (rule 5
     /// before 25) and one outermost name in two modules (rule 7 before 12).
     static let drawnAntecedents = CrossCheckFactsGen.positionLabels + CrossCheckFactsGen.maskLabels
-        + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.spellingLabels + CrossCheckFactsGen.crowdingLabels
-        + CrossCheckFactsGen.cycleLabels + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
+        + CrossCheckFactsGen.conditionalLabels + CrossCheckFactsGen.nameLabels + CrossCheckFactsGen.spellingLabels
+        + CrossCheckFactsGen.crowdingLabels + CrossCheckFactsGen.cycleLabels
+        + CrossCheckFactsGen.valueLabels + CrossCheckFactsGen.ownerShapeLabels
 
     /// Invariant: the items are exactly the one-sided members of each
     /// family's two sets: module pairs less self and implicit ones;

@@ -30,9 +30,14 @@ struct TreeOffsets {
 
     /// Line starts by file path.
     private let lines: [String: Lines]
-    /// The trees of the files that hold a backtick, by path: the only ones
-    /// where a name can hold a dot (`TreeOffsets+Names.swift`).
-    let escapedTrees: [String: SourceFileSyntax]
+    /// The trees, by path, for the names in them (`TreeOffsets+Names.swift`).
+    let trees: [String: SourceFileSyntax]
+    /// The files that hold a backtick: the only ones where a name can hold a
+    /// dot.
+    let escapedFiles: Set<String>
+    /// The outermost `#if` blocks of the files that have one, by path
+    /// (`TreeOffsets+Conditional.swift`).
+    let conditionalBlocks: [String: [Range<Int>]]
 
     /// The offsets of `files`, as parsed.
     init(_ files: [ParsedFile]) {
@@ -41,8 +46,9 @@ struct TreeOffsets {
             byPath[file.path] = Lines(starts: Self.lineStarts(of: file.source), hasByteOrderMark: file.hasByteOrderMark)
         }
         lines = byPath
-        let escaped = files.filter { $0.source.utf8.contains(UInt8(ascii: "`")) }
-        escapedTrees = Dictionary(escaped.map { ($0.path, $0.tree) }) { _, last in last }
+        trees = Dictionary(files.map { ($0.path, $0.tree) }) { _, last in last }
+        escapedFiles = Set(files.filter { $0.source.utf8.contains(UInt8(ascii: "`")) }.map(\.path))
+        conditionalBlocks = Self.conditionalBlocks(of: files)
     }
 
     /// The offset each line of `source` starts at, line 1 first.

@@ -4,7 +4,8 @@
 //
 //  One file of a target, in the probe's order: whether it read, whether it
 //  starts with a byte order mark, how many records SwiftCodeMetrics gave
-//  it, and its type declarations with their file-scope facts.
+//  it, its type declarations with their file-scope facts, and where its
+//  `#if` blocks are.
 //
 
 /// A file's facts.
@@ -19,4 +20,7 @@ struct FileOutput: Encodable {
     let records: Int
     /// Every type declaration in the file, in source order.
     let typeDeclarations: [TypeDeclarationOutput]
+    /// Its outermost `#if` blocks, each as its first UTF-8 offset and the
+    /// one after its last, a byte order mark left out.
+    let ifConfigBlocks: [[Int]]
 }

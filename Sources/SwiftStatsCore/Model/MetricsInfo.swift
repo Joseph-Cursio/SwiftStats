@@ -21,7 +21,7 @@ public struct MetricsInfo: Codable, Hashable, Sendable {
     /// `cyclomatic_complexity.ignores_case_statements`, which the
     /// SwiftLint-compatible count honours.
     public let swiftLintIgnoresCaseStatements: Bool
-    /// The coupling definition version, such as `coupling-3`; nil in a
+    /// The coupling definition version, such as `coupling-4`; nil in a
     /// report written before M7b, so its presence marks a scan by an M7b
     /// build.
     public let couplingDefinition: String?

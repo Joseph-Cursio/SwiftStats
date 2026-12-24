@@ -133,6 +133,7 @@ enum SyntaxTypeSamples {
             weakOrUnowned: false,
             references: 1,
             aliasOnly: false,
+            conditionalReferences: 0,
             file: nil,
             line: nil
         )

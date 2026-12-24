@@ -20,7 +20,8 @@
 //  nor `Self`; where a name in backticks may hold a dot, that component is
 //  read from the source (`TreeOffsets.lastName`). The edge's first
 //  position is its first positioned reference by file in code point order,
-//  then offset.
+//  then offset. A reference inside an `#if` counts as a conditional one
+//  too, by the files that spell it at its offset (issue 147).
 //
 
 import SwiftCodeMetrics
@@ -33,15 +34,19 @@ enum TypeReferenceAttribution {
         var references = 0
         /// Those that spell the target through a typealias.
         var aliases = 0
+        /// Those inside an `#if`.
+        var conditional = 0
         /// The first positioned reference's file and tree offset; nil when
         /// none has a position.
         var first: Place?
 
         /// The credit with `reference` added, spelling through an alias
-        /// when `isAlias`, at `place` when it has one.
-        mutating func add(isAlias: Bool, at place: Place?) {
+        /// when `isAlias`, at `place` when it has one, inside an `#if` when
+        /// `isConditional`.
+        mutating func add(isAlias: Bool, isConditional: Bool, at place: Place?) {
             references += 1
             aliases += isAlias ? 1 : 0
+            conditional += isConditional ? 1 : 0
             if let place, first.map({ place.precedes($0) }) ?? true {
                 first = place
             }
@@ -87,7 +92,8 @@ enum TypeReferenceAttribution {
         guard spelling.contains(".") else {
             return spellsThroughAlias(spelling, name: name)
         }
-        let written = Set(files.compactMap { offsets.lastName(of: spelling, at: reference.utf8Offset, in: $0) })
+        let escaped = files.filter(offsets.escapedFiles.contains)
+        let written = Set(escaped.compactMap { offsets.lastName(of: spelling, at: reference.utf8Offset, in: $0) })
         guard written.count == 1, let last = written.first else {
             return spellsThroughAlias(spelling, name: name)
         }
@@ -115,7 +121,9 @@ enum TypeReferenceAttribution {
             }
             let place = files.count == 1 ? Place(file: files[0], offset: reference.utf8Offset) : nil
             let isAlias = isAlias(reference, name: target.path.last ?? "", in: files, offsets: context.offsets)
-            credits[pair, default: Credit()].add(isAlias: isAlias, at: place)
+            let isConditional = context.offsets
+                .isConditional(reference.spelling, at: reference.utf8Offset, in: files)
+            credits[pair, default: Credit()].add(isAlias: isAlias, isConditional: isConditional, at: place)
         }
         for (index, module) in syntax.modules.enumerated() {
             for file in module.files {

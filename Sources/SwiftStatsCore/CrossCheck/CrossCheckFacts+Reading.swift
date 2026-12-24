@@ -59,6 +59,7 @@ extension CrossCheckFacts.SyntaxEdge {
             targetClass: edge.targetClass?.rawValue,
             aliasOnly: edge.aliasOnly,
             references: edge.references,
+            conditionalReferences: edge.conditionalReferences,
             file: edge.file,
             line: edge.line
         )

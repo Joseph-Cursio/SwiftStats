@@ -88,9 +88,14 @@ extension StatsWorld {
         }
     }
 
-    /// The snapshot, read back from a store, of a scan with the index the
-    /// compiler writes for `files`, the sources of `package`.
-    private static func indexed(package: DescribedPackage, files: [SwiftFile]) throws -> StoredSnapshot {
+    /// What `read` reads back from the store holding a scan with the index
+    /// the compiler writes for `files`, the sources of `package`, given the
+    /// snapshot's ID.
+    static func indexed<Reading>(
+        package: DescribedPackage,
+        files: [SwiftFile],
+        read: (SnapshotStore, Int64) throws -> Reading
+    ) throws -> Reading {
         let folder = try CompiledFiles(package: package, files: files)
         defer { folder.remove() }
         let targets = TargetResolver.resolve(package)
@@ -121,7 +126,7 @@ extension StatsWorld {
         )
         let status = CollectorStatus(name: run.name, state: run.state, version: nil, reason: nil, options: run.options)
         let store = try SnapshotStore(at: folder.root.appendingPathComponent("stats.sqlite"))
-        return try store.load(id: try store.save(ScannedSnapshot(
+        return try read(store, try store.save(ScannedSnapshot(
             info: scanned.info.with(run: run),
             report: scanned.report.with(index: IndexRows.normalized(index), status: status)
         )))
@@ -132,7 +137,9 @@ extension StatsWorld {
     func findTestOnly() async throws -> TestOnlyFunctions {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
         let files = try requireFiles()
-        let snapshot = try await OwnThread.run { try Self.indexed(package: package, files: files) }
+        let snapshot = try await OwnThread.run {
+            try Self.indexed(package: package, files: files) { store, id in try store.load(id: id) }
+        }
         let inputs = SignalInputs(snapshot: snapshot)
         let signal = SignalEngine.signals(of: inputs, thresholds: SignalThresholds())
             .first { $0.name == .testOnlyProduction }

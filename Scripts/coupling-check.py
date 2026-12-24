@@ -847,7 +847,9 @@ SIZE_COLUMNS = ["nom", "instanceMembers", "staticMembers", "initialisers", "comp
 COUPLING_COLUMNS = ["ceTotal", "ceConcrete", "ceProtocol", "ceView", "ceNamespace", "ceFamily", "internalRefs",
                     "externalNameCount", "platformNameCount", "caWithinModule"]
 # Design 2.4 / 7.1: syntaxTypeEdge's value columns.
-EDGE_COLUMNS = ["kinds", "targetClass", "weakOrUnowned", "references", "aliasOnly", "file", "line"]
+# `conditionalReferences` is store v10's and scan schema 13's (erratum E15).
+EDGE_COLUMNS = ["kinds", "targetClass", "weakOrUnowned", "references", "aliasOnly", "file", "line",
+                "conditionalReferences"]
 # Design 2.5 / 7.1: syntaxModuleEdge's value columns.
 MODULE_EDGE_COLUMNS = ["facts", "conditionalFacts", "exportedFacts", "conditions", "files"]
 UNRESOLVED_COLUMNS = ["module", "extendedType", "file", "line"]
@@ -1462,6 +1464,7 @@ class TypeModel:
                     "weakOrUnowned": edge["isWeakOrUnowned"],
                     "references": 0,
                     "aliasOnly": False,
+                    "conditionalReferences": 0,
                     "file": None,
                     "line": None,
                 }
@@ -1481,7 +1484,17 @@ class TypeModel:
         for index, fact in self.fact_of.items():
             if fact.holder is not None and fact.holder.identity is not None:
                 identity_of_record[index] = fact.holder.identity
-        credited = defaultdict(list)  # edge -> [(alias, position or None)]
+        credited = defaultdict(list)  # edge -> [(alias, position or None, in an #if)]
+
+        # Erratum E15: inside an `#if` block of the probe's, whichever clause, in
+        # each file that may hold the reference and has its name at its offset;
+        # in each that may hold it, when none has.
+        blocks = {file["path"]: file["ifConfigBlocks"] for module in probe["modules"] for file in module["files"]}
+
+        def is_conditional(files, offset, spelling):
+            named = [file for file in files if self.sources.text(file).last_name(offset, spelling) is not None]
+            return bool(files) and all(any(low <= offset < high for low, high in blocks[file])
+                                       for file in (named or files))
 
         def credit(target, source, reference, files, how):
             destination = self.identity_of_key.get((target, key_tuple(reference["target"])))
@@ -1503,7 +1516,8 @@ class TypeModel:
                 alias = spelling not in (last, "Self")
             else:
                 alias = not any(("." + spelling).endswith("." + name) for name in (last, "Self"))
-            credited[(source, destination)].append((alias, position))
+            conditional = is_conditional(files, reference["utf8Offset"], nfc(reference["spelling"]))
+            credited[(source, destination)].append((alias, position, conditional))
             self.tallies[f"{how} references credited" + ("" if position else " without a position")] += 1
 
         for module in probe["modules"]:
@@ -1536,9 +1550,10 @@ class TypeModel:
                        [candidate[0] for candidate in holding], "declaration")
         for edge, references in credited.items():
             values = self.edges[edge]
+            values["conditionalReferences"] = sum(conditional for _, _, conditional in references)
             values["references"] = len(references)
-            values["aliasOnly"] = all(alias for alias, _ in references)
-            positioned = sorted(position for _, position in references if position is not None)
+            values["aliasOnly"] = all(alias for alias, _, _ in references)
+            positioned = sorted(position for _, position, _ in references if position is not None)
             if positioned:
                 file, offset = positioned[0]
                 values["file"], values["line"] = file, self.sources.text(file).line_of(offset)
@@ -2062,7 +2077,7 @@ V7_TABLES = {
     },
     "syntaxTypeEdge": {
         "columns": ["snapshotId", "fromOrdinal", "toOrdinal"] + EDGE_COLUMNS,
-        "nullable": {"file", "line"},
+        "nullable": {"file", "line", "conditionalReferences"},
         "primaryKey": ["snapshotId", "fromOrdinal", "toOrdinal"],
         "unique": [],
         "indexes": [["snapshotId", "toOrdinal"]],
@@ -2098,6 +2113,8 @@ V7_TABLES = {
         "indexes": [],
     },
 }
+# The columns a migration after v7 adds, and the user_version they come with.
+ADDED_COLUMNS = {("syntaxTypeEdge", "conditionalReferences"): 10}
 SYNTAX_TABLES = ["syntaxType", "syntaxTypeEdge", "syntaxModuleEdge", "syntaxUnresolvedExtension"]
 INDEX_EDGE_TABLES = ["typeEdge", "indexSystemModule"]
 # Design 7.1: the stored couplingStatus values, and the two TEXT columns
@@ -2161,7 +2178,9 @@ def check_rows_schema(verdict, database):
             continue
         present.add(table)
         columns, indexes, keys = table_shape(database, table)
-        problems = [f"no column {name}" for name in shape["columns"] if name not in columns]
+        # An older store has no column a later migration adds.
+        expected = [name for name in shape["columns"] if version >= ADDED_COLUMNS.get((table, name), 7)]
+        problems = [f"no column {name}" for name in expected if name not in columns]
         problems += [f"{name} is NOT NULL, the design stores nulls in it" for name in sorted(shape["nullable"])
                      if name in columns and columns[name]["notnull"]]
         primary = [name for name, info in sorted(columns.items(), key=lambda item: item[1]["pk"]) if info["pk"]]
@@ -2526,6 +2545,9 @@ def check_rows_edges(verdict, block, database, snapshot, identity_of):
             problems.append(f"{name}: targetClass {row['targetClass']!r}")
         if row["aliasOnly"] and not row["references"]:
             problems.append(f"{name}: aliasOnly with {row['references']!r} references (design 2.4)")
+        conditional = row.get("conditionalReferences")
+        if conditional is not None and not 0 <= conditional <= row["references"]:
+            problems.append(f"{name}: {conditional!r} of {row['references']!r} references in an #if (erratum E15)")
         if (row["file"] is None) != (row["line"] is None):
             problems.append(f"{name}: file {row['file']!r} with line {row['line']!r}")
     verdict.result("the stored rows are well formed (ordinals of this snapshot, kinds, targetClass, aliasOnly "
@@ -2553,8 +2575,9 @@ def check_rows_edges(verdict, block, database, snapshot, identity_of):
         if pair not in stored or pair not in by_pair:
             differences.append(f"{name}: {'stored' if pair in stored else 'scan JSON'} only")
             continue
-        differences += [f"{name}: {column} stored {stored[pair][column]!r}, scan JSON {by_pair[pair].get(column)!r}"
-                        for column in EDGE_COLUMNS if stored[pair][column] != normalized(column, by_pair[pair].get(column))]
+        differences += [f"{name}: {column} stored {stored[pair].get(column)!r}, scan JSON "
+                        f"{by_pair[pair].get(column)!r}" for column in EDGE_COLUMNS
+                        if stored[pair].get(column) != normalized(column, by_pair[pair].get(column))]
     verdict.result("every edge and every column equal the scan JSON's", not differences,
                    f"{len(stored)} edges" if not differences else f"{len(differences)} differences")
     verdict.listing(differences)
@@ -3523,7 +3546,7 @@ def mode_edges(args):
 # (else from the scan JSON, said in the output):
 # - syntax: `syntaxType` (identity, isTest, file, line, cycle),
 #   `syntaxTypeEdge` (endpoints, kinds, targetClass, aliasOnly, references,
-#   first position), `syntaxModuleEdge`, and the module-scope
+#   those in an `#if`, first position), `syntaxModuleEdge`, and the module-scope
 #   `coupling.module.*` roll-up metrics;
 # - index: the `index` collector's state, reason and options, `typeIndex`,
 #   `typeEdge`, `indexSystemModule`, `moduleEdge`, and `function.usrReason`
@@ -3557,6 +3580,8 @@ def mode_edges(args):
 # in several spellings in the one that comes first by code points. A container's
 # description follows the same rule among the rows of its one referrer. Module
 # pairs compare as they are.
+# Design 6.3's erratum E15 (issue 147): a syntax-only edge no rule explains is
+# `buildConfiguration` when every reference behind it is in an `#if`.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
     ("buildConfiguration", "A"), ("pluginTarget", "A"), ("noIndexValue", "A"), ("noSyntaxValue", "A"),
     ("identityShared", "A"), ("crossModuleCycle", "B"), ("crossModule", "B"), ("systemModule", "B"),
@@ -3688,6 +3713,7 @@ def facts_from_scan(scan):
             "from": CrossFacts.identity(item["from"]), "to": CrossFacts.identity(item["to"]),
             "kinds": list(item.get("kinds", [])), "targetClass": item.get("targetClass"),
             "aliasOnly": bool(item.get("aliasOnly")), "references": item.get("references", 0),
+            "conditionalReferences": item.get("conditionalReferences"),
             "file": item.get("file"), "line": item.get("line")})
     for cycle in block.get("typeCycles", []):
         facts.syntax_cycles.append([CrossFacts.identity(member) for member in cycle.get("members", [])])
@@ -3768,7 +3794,7 @@ def facts_from_store(database, snapshot):
         facts.syntax_edges.append({
             "from": by_ordinal[row["fromOrdinal"]], "to": by_ordinal[row["toOrdinal"]], "kinds": kinds,
             "targetClass": row["targetClass"], "aliasOnly": bool(row["aliasOnly"]), "references": row["references"],
-            "file": row["file"], "line": row["line"]})
+            "conditionalReferences": row.get("conditionalReferences"), "file": row["file"], "line": row["line"]})
     for row in store_rows(database, "syntaxModuleEdge", snapshot):
         item = dict(row)
         item.pop("snapshotId", None)
@@ -4250,6 +4276,12 @@ class CrossModel:
                       "references": sum(edge["references"] for edge in merged),
                       "file": first[0] if first else None, "line": first[1] if first else None}
             kind = self.syntax_edge_kind(source, target, kinds, alias_only)
+            # Erratum E15: what no rule explains, when every edge merged here has
+            # references and each of them is in an `#if`. Where the count is
+            # absent (before scan schema 13), nothing is known.
+            if kind == UNCLASSIFIED and all(edge["references"] and edge["conditionalReferences"] == edge["references"]
+                                            for edge in merged):
+                kind = KIND_NUMBER["buildConfiguration"]
             self.edge_items[(source, target)] = self.add(
                 "edges", "syntax", kind, fields, self.texts(self.parts(source) + self.parts(target)), first or ())
 

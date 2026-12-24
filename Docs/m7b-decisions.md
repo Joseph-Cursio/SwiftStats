@@ -100,6 +100,13 @@ The owner asked for issue 111 to be fixed.
 
 Not taken: the issue's own suggestion, the type at the member's target, type path and file. It would leave out members of extensions in other targets.
 
+## Decided 2026-12-23, types in brackets and references in an `#if` (issue 147)
+
+The issue asked for both.
+
+1. **A type written in sugar in an expression** (`[Release].self`, `[Release]()`, `Release?.self`) is a reference. The fix is in SwiftCodeMetrics 0.3.2, whose coupling definition is `coupling-4`. Before a call, `.self`, `.init` or an upper-case member, the name counts as any other does. Before another member (`[EPERM].contains(code)`) it counts only when the module declares a type of that name, since a constant can stand there too. Not taken: counting every upper-case name in brackets, which would add C constants to the external and unresolved names.
+2. **A syntax-only edge no rule explains is `buildConfiguration`** when every reference behind it is in an `#if` (design erratum E15). Not taken: trying it before the other rules, which would relabel edges that have a kind; and evaluating the conditions, which D7 rules out.
+
 ## Decided 2026-12-22, two accepted limits fixed (issue 70)
 
 The owner asked for issue 70 to be fixed, which supersedes two Known limits of 2026-12-18.

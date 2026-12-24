@@ -1,6 +1,6 @@
 ## Coupling (T0)
 
-SwiftCodeMetrics: coupling coupling-3, platform table fixture, swift-syntax 603.0.2.
+SwiftCodeMetrics: coupling coupling-4, platform table fixture, swift-syntax 603.0.2.
 
 Modules:
 

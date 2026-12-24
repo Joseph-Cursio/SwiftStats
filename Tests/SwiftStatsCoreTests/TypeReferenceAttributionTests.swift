@@ -9,7 +9,7 @@
 //  reference in an extension in another file placed in that file, a
 //  reference two candidate ranges hold credited without a position, and
 //  a reference in a nested type's method credited from the innermost
-//  type. This file imports SwiftCodeMetrics, so it spells none of the
+//  type; and the references inside an `#if` (issue 147). This file imports SwiftCodeMetrics, so it spells none of the
 //  four names both modules declare.
 //
 
@@ -111,6 +111,82 @@ struct TypeReferenceAttributionTests {
         #expect(edge.aliasOnly == false)
         // The second fact joins the same record, which keeps the first.
         #expect(built.warnings.isEmpty)
+    }
+
+    /// Each source holds one type `Check` and the types it names.
+    @Test("a reference inside an #if counts as conditional, in any clause and any kind of block", arguments: [
+        ("struct Check { func run() throws {\n#if !os(macOS)\nthrow Target()\n#endif\n} }", 1),
+        ("struct Check { func run() throws {\n#if os(Linux)\n#else\nthrow Target()\n#endif\n} }", 1),
+        ("struct Check {\n#if os(Linux)\n#if DEBUG\nvar held: Target?\n#endif\n#endif\n}", 1),
+        ("struct Check {}\n#if os(Linux)\nextension Check { func run() { _ = Target() } }\n#endif", 1),
+        ("struct Check { func run() -> Any { [1]\n#if os(Linux)\n.map { _ in Target() }\n#endif\n} }", 1),
+        ("struct Check { func run() {\n#if DEBUG\n#endif\n_ = Target()\n} }", 0),
+        ("struct Check { func run() { _ = \"#if\"\n_ = Target() } }", 0),
+        ("struct Check { func run() {\n// #if DEBUG\n_ = Target()\n// #endif\n} }", 0)
+    ])
+    func conditional(_ source: String, _ expected: Int) throws {
+        let report = try SyntaxCouplingHarness.single("struct Target: Error {}\n" + source).built().report
+        let edge = try #require(report.typeEdges.first { $0.source.typePath == "Check" })
+
+        #expect(edge.references == 1)
+        #expect(edge.conditionalReferences == expected)
+    }
+
+    @Test("only the references inside the #if count, in a file with a byte order mark too")
+    func partlyConditional() throws {
+        let source = "\u{FEFF}struct Target {}\nstruct Check { let held: Target\n"
+            + "#if DEBUG\nlet other: Target\n#endif\nlet third: Target\n#if DEBUG\nlet fourth: Target\n#endif\n}"
+        let report = try SyntaxCouplingHarness.single(source).built().report
+        let edge = try #require(report.typeEdges.first)
+
+        #expect(edge.references == 4)
+        #expect(edge.conditionalReferences == 2)
+    }
+
+    /// `Check` names `Target` in one file, at an offset its extension in
+    /// another covers too, so the reference has no position.
+    @Test("a reference two files could hold is conditional by the one that spells it", arguments: [
+        // The extension's file has no #if.
+        (
+            "struct Check {\n#if DEBUG\nvar held: Target?\n#endif\n}",
+            "extension Check {\nfunc run() {\n_ = 1 + 2 + 3\n}\n}",
+            1
+        ),
+        // Only the extension's file has one.
+        (
+            "struct Check {\n\n\n\n\n\nvar held: Target?\n}",
+            "extension Check {\n#if DEBUG\nfunc run() {}\n#endif\n}",
+            0
+        )
+    ])
+    func conditionalInOneOfTwoFiles(_ declaration: String, _ other: String, _ expected: Int) throws {
+        let harness = try SyntaxCouplingHarness.files([
+            (name: "Check.swift", source: declaration),
+            (name: "Other.swift", source: other),
+            (name: "Target.swift", source: "struct Target {}\n")
+        ])
+        let edge = try #require(harness.built().report.typeEdges.first)
+
+        #expect(edge.references == 1)
+        #expect(edge.file == nil)
+        #expect(edge.conditionalReferences == expected)
+    }
+
+    @Test("references two files spell at one offset are conditional when both files have them in an #if", arguments: [
+        ("#if DEBUG", "#endif", 2),
+        ("//DEBUG!", "", 0)
+    ])
+    func conditionalInBothFiles(_ opening: String, _ closing: String, _ expected: Int) throws {
+        let harness = try SyntaxCouplingHarness.files([
+            (name: "Check.swift", source: "struct Check {}\nprotocol Target {}\n"),
+            (name: "One.swift", source: "#if DEBUG\nextension Check: Target {}\n#endif\n"),
+            (name: "Two.swift", source: "\(opening)\nextension Check: Target {}\n\(closing)\n")
+        ])
+        let edge = try #require(harness.built().report.typeEdges.first)
+
+        #expect(edge.references == 2)
+        #expect(edge.file == nil)
+        #expect(edge.conditionalReferences == expected)
     }
 
     @Test("a reference in a nested type's method is credited from the innermost type holding it")
