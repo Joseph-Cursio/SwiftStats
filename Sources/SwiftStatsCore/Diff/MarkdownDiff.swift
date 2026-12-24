@@ -8,7 +8,9 @@
 //  syntax types added, removed or changed (M7b), the test bundles that
 //  came or went,
 //  where merged mutation results came from, metric deltas grouped into
-//  worse, better and neutral, and what couldn't be compared.
+//  worse, better and neutral, and what couldn't be compared. Keys are code
+//  spans: in plain text, the underscores of two `(_: Int, _: Int)` in one
+//  cell would read as emphasis.
 //
 
 /// Renders a diff as Markdown.
@@ -34,7 +36,7 @@ public enum MarkdownDiff {
         }
         lines += bundles(diff.bundles) + mutationSources(diff)
         let deltas = diff.functions.flatMap { function in
-            function.metrics.map { (place: function.key, delta: $0) }
+            function.metrics.map { (place: MarkdownCode.span(function.key), delta: $0) }
         } + diff.rollups.map { (place: "\($0.scope.rawValue) \($0.name)", delta: $0.delta) }
         for verdict in [DeltaVerdict.worse, .better, .neutral] {
             let rows = deltas.filter { $0.delta.verdict == verdict }
@@ -73,9 +75,9 @@ public enum MarkdownDiff {
             } else {
                 file = family.newFile ?? family.oldFile ?? ""
             }
-            let renamed = family.oldKey.map { $0 == family.key ? "" : " (was \($0))" } ?? ""
+            let renamed = family.oldKey.map { $0 == family.key ? "" : " (was \(MarkdownCode.span($0)))" } ?? ""
             return [
-                family.key + renamed,
+                MarkdownCode.span(family.key) + renamed,
                 family.statuses.map(\.rawValue).joined(separator: ", "),
                 file,
                 family.matchedBy?.rawValue ?? ""
@@ -92,7 +94,7 @@ public enum MarkdownDiff {
             return []
         }
         var table = MarkdownTable(header: ["Record", "USR before", "USR after"])
-        table.rows = changes.map { [$0.key, MarkdownCode.span($0.before), MarkdownCode.span($0.after)] }
+        table.rows = changes.map { [$0.key, $0.before, $0.after].map(MarkdownCode.span) }
         return ["", "Records whose key now names another declaration (the index's USR changed):", ""]
             + table.lines(empty: "")
     }

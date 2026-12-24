@@ -46,7 +46,7 @@ struct CoverageLinkTests {
         #expect(linked["Lib::Bag::var total: Int { get }"] == Linked(link: .member, tests: 1))
         #expect(linked["Lib::Bag::func index(of: Int) -> Int?"] == Linked(link: .member, tests: 1))
         #expect(linked["Lib::Bag::subscript(offset: Int) -> Int"] == Linked(link: .subscript, tests: 2))
-        #expect(linked["Lib::Bag::static func +(lhs: Bag, rhs: Bag) -> Bag"] == Linked(link: .member, tests: 0))
+        #expect(linked["Lib::Bag::static func +(_: Bag, _: Bag) -> Bag"] == Linked(link: .member, tests: 0))
         // Run by no test process: no test counts, but it has data.
         #expect(linked["Lib::Bag::func never() -> Int"] == Linked(link: .member, tests: 0))
         // A container's accessors count through the type's name; only the
@@ -67,7 +67,7 @@ struct CoverageLinkTests {
         #expect(linked["Lib::Bag::var startIndex: Int { get }"] == witness)
         #expect(linked["Lib::Bag::func index(after: Int) -> Int"] == witness)
         #expect(linked["Lib::Bag::func hash(into: inout Hasher)"] == witness)
-        #expect(linked["Lib::Bag::static func ==(lhs: Bag, rhs: Bag) -> Bool"] == witness)
+        #expect(linked["Lib::Bag::static func ==(_: Bag, _: Bag) -> Bool"] == witness)
         #expect(linked["Lib::Bag::var endIndex: Int { get }"] == witness)
         #expect(linked["Lib::Bag::subscript(_: Int) -> Int"] == witness)
         #expect(linked["Lib::Loop::func index(before: Int) -> Int"] == witness)

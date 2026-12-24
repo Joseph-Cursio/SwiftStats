@@ -51,12 +51,18 @@ struct CandidateMapper {
 
     /// The labels part of a name as SwiftInferProperties writes it,
     /// `(_:)` for `decode(_:)` and `()` for `encoded()`; nil for a bare
-    /// name, which gives no labels to match.
+    /// name, which gives no labels to match. An operator's operands have no
+    /// labels, whatever names it writes: `(_:_:)` for `+(lhs:rhs:)`.
     static func labels(named name: String) -> String? {
         guard let open = name.firstIndex(of: "("), name.last == ")" else {
             return nil
         }
-        return String(name[open...])
+        let labels = String(name[open...])
+        if let function = function(in: "func " + PropertyTestLinks.baseName(name) + "()"),
+           DeclarationRenderer.isOperator(function) {
+            return "(" + labels.filter { $0 == ":" }.map { _ in "_:" }.joined() + ")"
+        }
+        return labels
     }
 
     /// The labels part, as `labels(named:)` gives it, of the `func` record
@@ -70,11 +76,14 @@ struct CandidateMapper {
         guard let start else {
             return nil
         }
-        let tree = Parser.parse(source: String(key[start.lowerBound...]))
-        let function = tree.statements.first?.item.as(DeclSyntax.self)?.as(FunctionDeclSyntax.self)
-        return function.map { declaration in
-            "(" + declaration.signature.parameterClause.parameters.map { $0.firstName.text + ":" }.joined() + ")"
+        return function(in: String(key[start.lowerBound...])).map { declaration in
+            "(" + DeclarationRenderer.labels(of: declaration).map { $0 + ":" }.joined() + ")"
         }
+    }
+
+    /// The function `source` starts with; nil when it starts with none.
+    private static func function(in source: String) -> FunctionDeclSyntax? {
+        Parser.parse(source: source).statements.first?.item.as(DeclSyntax.self)?.as(FunctionDeclSyntax.self)
     }
 
     /// The candidates of `merged`, each passed with its row through

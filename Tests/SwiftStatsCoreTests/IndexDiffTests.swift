@@ -125,11 +125,11 @@ struct IndexDiffTests {
 
         let markdown = MarkdownDiff.render(diff)
         #expect(markdown.contains(
-            "| \(Self.totalAfter) (was \(Self.totalBefore)) | renamed | Sources/Spelling/Spelling.swift | usr |"
+            "| `\(Self.totalAfter)` (was `\(Self.totalBefore)`) | renamed | Sources/Spelling/Spelling.swift | usr |"
         ))
-        #expect(markdown.contains("| \(Self.doubled) | usr-changed | Sources/Spelling/Spelling.swift | key |"))
+        #expect(markdown.contains("| `\(Self.doubled)` | usr-changed | Sources/Spelling/Spelling.swift | key |"))
         #expect(markdown.contains("Records whose key now names another declaration (the index's USR changed):"))
-        #expect(markdown.contains("| \(Self.doubled) | `\(Self.doubledInt)` | `\(Self.doubledDouble)` |"))
+        #expect(markdown.contains("| `\(Self.doubled)` | `\(Self.doubledInt)` | `\(Self.doubledDouble)` |"))
         #expect(markdown.contains("1 usr-changed"))
     }
 

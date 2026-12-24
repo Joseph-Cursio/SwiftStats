@@ -128,7 +128,7 @@ struct ReferenceGraphTests {
     func standardRequirements() async throws {
         try await IndexFixtureScan().run { _, outcome in
             let index = try #require(outcome.report.index)
-            let equals = "IndexCore::Version::static func ==(lhs: Version, rhs: Version) -> Bool"
+            let equals = "IndexCore::Version::static func ==(_: Version, _: Version) -> Bool"
             #expect(Self.coupling(index)[equals] == IndexRecordCoupling(
                 witness: true,
                 references: Self.production(same: 0, other: 0)

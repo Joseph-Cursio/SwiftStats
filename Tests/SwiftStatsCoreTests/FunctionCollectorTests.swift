@@ -122,8 +122,26 @@ struct FunctionCollectorTests {
 
         #expect(keys.count == 10)
         #expect(Set(keys).count == keys.count)
-        #expect(keys.contains("Lib::Counter::static prefix func ++(value: inout Counter) -> Counter"))
-        #expect(keys.contains("Lib::Counter::static postfix func ++(value: inout Counter) -> Counter"))
+        #expect(keys.contains("Lib::Counter::static prefix func ++(_: inout Counter) -> Counter"))
+        #expect(keys.contains("Lib::Counter::static postfix func ++(_: inout Counter) -> Counter"))
+    }
+
+    @Test("an operator's operands count by type alone, a function's labels by name, whatever word names it")
+    func operandNames() {
+        let keys = { (name: String, parameters: String) in
+            CollectorHarness.keys("struct Sum { static func \(name) (\(parameters)) -> Sum { Sum() } }")
+        }
+        for name in ["+", "==", "<", "/", "..<", "&", "&&", "|", "!=", "~>", "<<", "∘", "√√", "⊕"] {
+            let expected = ["Lib::Sum::static func \(name)(_: Sum, _: Int) -> Sum"]
+            #expect(keys(name, "left: Sum, right: Int") == expected)
+            #expect(keys(name, "_ lhs: Sum, _ rhs: Int") == expected)
+        }
+        for name in ["plus", "get", "async", "open", "`+`", "`self`", "prefix"] {
+            #expect(keys(name, "left: Sum, _ right: Int")
+                == ["Lib::Sum::static func \(name)(left: Sum, _: Int) -> Sum"])
+        }
+        #expect(CollectorHarness.keys("prefix func ! (sum: Sum) -> Sum { sum }\nprefix func & (sum: Sum) {}")
+            == ["Lib::prefix func !(_: Sum) -> Sum", "Lib::prefix func &(_: Sum)"])
     }
 
     @Test("#if conditions are part of the key and recorded on the record")

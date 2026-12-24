@@ -46,8 +46,8 @@ struct CoverageIndexLinksTests {
         // and `adds` use the global it builds, `recurses` a helper.
         #expect(counts["Event::init(name: String)"] == Self.tests(6, direct: 3))
         #expect(counts["func emit(_: Event)"] == Self.tests(2, direct: 2))
-        #expect(counts["Event::static func +(lhs: Event, rhs: Event) -> Event"] == Self.tests(1, direct: 1))
-        #expect(counts["Event::static func -(lhs: Event, rhs: Event) -> Event"] == Self.tests(0, direct: 0))
+        #expect(counts["Event::static func +(_: Event, _: Event) -> Event"] == Self.tests(1, direct: 1))
+        #expect(counts["Event::static func -(_: Event, _: Event) -> Event"] == Self.tests(0, direct: 0))
         // `readsGlobal` itself, `recurses` through two helpers that call
         // each other.
         #expect(counts["Event::subscript(_: Int) -> Int"] == Self.tests(2, direct: 1))

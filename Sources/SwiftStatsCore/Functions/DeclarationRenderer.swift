@@ -6,7 +6,8 @@
 //  Swift lets overloads differ by — `static`/`class`, operator fixity, name,
 //  generic signature and constraints, external labels and parameter types,
 //  effects and return type — and nothing they can't, such as internal
-//  parameter names, default values or the body.
+//  parameter names (an operator's operands have no others), default values
+//  or the body.
 //
 
 import SwiftSyntax
@@ -15,8 +16,8 @@ import SwiftSyntax
 enum DeclarationRenderer {
     /// `[static ][prefix ]func name<T>(label: Type) async throws -> R where …`
     static func function(_ node: FunctionDeclSyntax) -> String {
-        let parameters = node.signature.parameterClause.parameters.map { parameter in
-            Self.parameter(label: parameter.firstName.text, type: parameter.type, ellipsis: parameter.ellipsis)
+        let parameters = zip(labels(of: node), node.signature.parameterClause.parameters).map { label, parameter in
+            Self.parameter(label: label, type: parameter.type, ellipsis: parameter.ellipsis)
         }
         let head = typeLevelPrefix(node.modifiers) + fixityPrefix(node.modifiers) + "func " + node.name.text
         return join(
@@ -25,6 +26,22 @@ enum DeclarationRenderer {
             node.signature.returnClause.map(CanonicalText.render),
             node.genericWhereClause.map(CanonicalText.render(whereClause:))
         )
+    }
+
+    /// The external label of each of the function's parameters, `_` for none.
+    /// An operator's operands never have one, so the names they are written
+    /// with are internal: Swift takes `+ (left: V, right: V)` and
+    /// `+ (lhs: V, rhs: V)` for one function.
+    static func labels(of node: FunctionDeclSyntax) -> [String] {
+        node.signature.parameterClause.parameters.map { isOperator(node) ? "_" : $0.firstName.text }
+    }
+
+    /// Whether `node` declares an operator.
+    static func isOperator(_ node: FunctionDeclSyntax) -> Bool {
+        if case .identifier = node.name.tokenKind {
+            return false
+        }
+        return true
     }
 
     /// `init[?]<T>(label: Type) async throws where …`

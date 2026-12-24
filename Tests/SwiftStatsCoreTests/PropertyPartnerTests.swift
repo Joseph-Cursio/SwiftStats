@@ -180,12 +180,19 @@ struct PropertyPartnerTests {
     @Test("a record's labels come from its key's declaration, whatever its generics, effects, suffixes or parents")
     func labelsInKeys() {
         #expect(CandidateMapper.labels(named: "decode(_:)") == "(_:)")
-        #expect(CandidateMapper.labels(named: "Money.+(lhs:rhs:)") == "(lhs:rhs:)")
+        #expect(CandidateMapper.labels(named: "Money.+(lhs:rhs:)") == "(_:_:)")
+        #expect(CandidateMapper.labels(named: "Money...<(left:right:)") == "(_:_:)")
+        #expect(CandidateMapper.labels(named: "Money.-(_:)") == "(_:)")
+        #expect(CandidateMapper.labels(named: "Money.∘(lhs:rhs:)") == "(_:_:)")
+        #expect(CandidateMapper.labels(named: "`+`(lhs:rhs:)") == "(lhs:rhs:)")
+        #expect(CandidateMapper.labels(named: "Money.plus(lhs:rhs:)") == "(lhs:rhs:)")
         #expect(CandidateMapper.labels(named: "encoded()") == "()")
         #expect(CandidateMapper.labels(named: "decode") == nil)
         let labels = { (key: String, name: String) in CandidateMapper.labels(inKey: key, name: name) }
         #expect(labels("Core::TokenCodec::func decode(from: [UInt8]) -> Token", "decode") == "(from:)")
-        #expect(labels("Core::Money::static func ==(lhs: Money, rhs: Money) -> Bool", "==") == "(lhs:rhs:)")
+        #expect(labels("Core::Money::static func ==(_: Money, _: Money) -> Bool", "==") == "(_:_:)")
+        // As stored before 2026-12-24.
+        #expect(labels("Core::Money::static func ==(lhs: Money, rhs: Money) -> Bool", "==") == "(_:_:)")
         #expect(labels("Core::func pick<T>(_: T, or: T) -> T where T: Equatable", "pick") == "(_:or:)")
         #expect(labels("Core::func apply(_: (Int) -> Int, to: Int) async throws -> Int #2", "apply") == "(_:to:)")
         #expect(labels("Core::func flagged(_: Int) -> Int #if DEBUG", "flagged") == "(_:)")

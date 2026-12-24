@@ -270,7 +270,7 @@ struct MarkdownCodeSpanSitesTests {
 
         let markdown = MarkdownDiff.render(diff).components(separatedBy: "\n")
 
-        #expect(markdown.contains("| Lib::func f() -> Int | ``s:a`b`` | ```s:a``c``` |"))
+        #expect(markdown.contains("| `Lib::func f() -> Int` | ``s:a`b`` | ```s:a``c``` |"))
         #expect(markdown.contains("Test bundles added ``New`Tests``; removed `OldTests`."))
     }
 }

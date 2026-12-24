@@ -87,7 +87,7 @@ struct MutationDiffTests {
         #expect(diff.older.mutation?.mode == .full && diff.newer.mutation?.carried == 0)
         #expect(diff.isEmpty == false)
         let markdown = MarkdownDiff.render(diff)
-        #expect(markdown.contains("| \(Self.helper) | mutation.score.percent | 100 | 50 |"))
+        #expect(markdown.contains("| `\(Self.helper)` | mutation.score.percent | 100 | 50 |"))
         #expect(markdown.contains("Mutation results:") == false)
     }
 
