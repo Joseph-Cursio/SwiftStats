@@ -114,12 +114,14 @@ enum ProcessRunner {
     }
 
     /// Runs `executable` as `runToEnd(executable:arguments:in:)` does, with
-    /// standard output written to the file at `output` (created or
+    /// `lock`, when given, as its standard input, so it holds the lock too,
+    /// and with standard output written to the file at `output` (created or
     /// replaced) rather than kept in memory: the returned output is empty.
     static func runToEnd(
         executable: String,
         arguments: [String],
         in directory: URL,
+        holding lock: StepLock?,
         writingOutputTo output: URL
     ) throws -> ProcessOutput {
         try run(
@@ -128,6 +130,7 @@ enum ProcessRunner {
             in: directory,
             accepting: { _ in true },
             environment: .inherited,
+            holding: lock,
             output: output
         )
     }
@@ -156,8 +159,9 @@ enum ProcessRunner {
     }
 
     /// Runs `executable` with `arguments` in `directory` to its end, with
-    /// standard input empty (`/dev/null`), standard output written to the
-    /// file at `output` and standard error to the file at `errorFile` (each
+    /// standard input empty (`lock`, which it then holds too, or
+    /// `/dev/null` without one), standard output written to the
+    /// file `files.output` and standard error to the file `files.error` (each
     /// created or replaced), never kept in memory: the T1 build (M7,
     /// design §1.3) prints a hundred megabytes of task log on a large
     /// package. Registered with `ScratchRegistry` under the standard stop
@@ -168,23 +172,23 @@ enum ProcessRunner {
         executable: String,
         arguments: [String],
         in directory: URL,
-        writingOutputTo output: URL,
-        writingErrorTo errorFile: URL
+        holding lock: StepLock?,
+        writingTo files: (output: URL, error: URL)
     ) throws -> ProcessTermination {
         let command = ([executable] + arguments).joined(separator: " ")
         guard let nothing = FileHandle(forReadingAtPath: "/dev/null") else {
             throw ScanError.commandFailed(command, -1, "could not open /dev/null")
         }
         defer { try? nothing.close() }
-        let outputHandle = try handle(writingTo: output, command: command)
+        let outputHandle = try handle(writingTo: files.output, command: command)
         defer { try? outputHandle.close() }
-        let errorHandle = try handle(writingTo: errorFile, command: command)
+        let errorHandle = try handle(writingTo: files.error, command: command)
         defer { try? errorHandle.close() }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        process.standardInput = nothing
+        process.standardInput = lock?.standardInput ?? nothing
         process.standardOutput = outputHandle
         process.standardError = errorHandle
         do {
@@ -197,62 +201,10 @@ enum ProcessRunner {
         return ProcessTermination(process)
     }
 
-    /// Runs `executable` with `arguments` in `directory` to its end, in this
-    /// process's environment changed by `environment`, with standard input
-    /// empty (`/dev/null`) and standard output and standard error both
-    /// appended to `logging`'s log, which must exist: a run that prints
-    /// for hours (SwiftMutator, M6) never fills memory or a pipe. An
-    /// interruption stops it by `logging`'s policy, then does its
-    /// `afterStop` work. Returns how it ended,
-    /// whatever its status; throws `ScanError.commandFailed` only when it
-    /// can't start or the log can't be opened.
-    static func runLogged(
-        executable: String,
-        arguments: [String],
-        in directory: URL,
-        environment: ProcessEnvironment,
-        logging: LoggedRun
-    ) throws -> ProcessTermination {
-        let command = ([executable] + arguments).joined(separator: " ")
-        let log = logging.log
-        // Opened to append, so whatever else writes the log between runs
-        // is never overwritten.
-        let descriptor = open(log.path, O_WRONLY | O_APPEND)
-        guard descriptor >= 0, let nothing = FileHandle(forReadingAtPath: "/dev/null") else {
-            if descriptor >= 0 {
-                close(descriptor)
-            }
-            throw ScanError.commandFailed(command, -1, "could not open \(log.path)")
-        }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        defer {
-            try? handle.close()
-            try? nothing.close()
-        }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.currentDirectoryURL = directory
-        if environment.isInherited == false {
-            process.environment = environment.applied(to: ProcessInfo.processInfo.environment)
-        }
-        process.standardInput = nothing
-        process.standardOutput = handle
-        process.standardError = handle
-        do {
-            try ScratchRegistry.shared.start(process, stop: logging.stop, afterStop: logging.afterStop)
-        } catch {
-            throw ScanError.commandFailed(command, -1, error.localizedDescription)
-        }
-        process.waitUntilExit()
-        ScratchRegistry.shared.finished(process)
-        return ProcessTermination(process)
-    }
-
     /// Runs `executable` as `run(executable:arguments:in:accepting:)` does,
     /// in this process's environment changed by `environment`, standard
-    /// input read from `input` and standard output written to the file at
-    /// `output` when given; `accepts` says which exit statuses succeed.
+    /// input read from `input`, or from `lock` when given, and standard
+    /// output written to the file at `output` when given; `accepts` says which exit statuses succeed.
     private static func run(
         executable: String,
         arguments: [String],
@@ -260,6 +212,7 @@ enum ProcessRunner {
         accepting accepts: (Int32) -> Bool,
         environment: ProcessEnvironment,
         input: URL? = nil,
+        holding lock: StepLock? = nil,
         output outputFile: URL? = nil
     ) throws -> ProcessOutput {
         let process = Process()
@@ -268,6 +221,8 @@ enum ProcessRunner {
                 throw ScanError.commandFailed(executable, -1, "could not read \(input.path)")
             }
             process.standardInput = handle
+        } else if let lock {
+            process.standardInput = lock.standardInput
         }
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments

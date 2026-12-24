@@ -16,6 +16,8 @@ struct LoggedRun {
     let log: URL
     /// How an interruption stops the run.
     let stop: StopPolicy
+    /// The lock the run holds too, as its standard input; nil for none.
+    var lock: StepLock?
     /// What an interruption does once it has stopped the run, before the
     /// command ends; nil for nothing.
     var afterStop: (@Sendable () -> Void)?

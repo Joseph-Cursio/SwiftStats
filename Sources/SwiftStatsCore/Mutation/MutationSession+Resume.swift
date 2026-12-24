@@ -61,7 +61,8 @@ extension MutationSession {
             packageRoot: job.root,
             directory: directory,
             copy: copy,
-            log: log
+            log: log,
+            lock: lock
         )
         let changed = try changes(in: copy.project)
         try MutationConfigFile.write(

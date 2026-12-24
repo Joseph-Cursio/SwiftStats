@@ -3,8 +3,9 @@
 //  SwiftStatsCore
 //
 //  The commands of one mutation step (M6, design §1.2 and §1.4), each run
-//  in the copy's project folder with `NO_COLOR=1`, standard input
-//  `/dev/null`, its output appended to the step's log, and without the
+//  in the copy's project folder with `NO_COLOR=1`, an empty
+//  standard input (the step's lock for the warm build, `/dev/null` for
+//  SwiftMutator's commands), its output appended to the step's log, and without the
 //  variables that would point git at another repository: the warm build
 //  (`<swift> build --build-tests`, which keeps `build-cache/` current,
 //  since SwiftMutator builds only in copies of its own), the SwiftMutator
@@ -83,6 +84,8 @@ struct MutationCommand {
     let copy: MutationWorkCopy
     /// The step's log.
     let log: MutationLog
+    /// The package's mutation lock, which the warm build holds too.
+    let lock: StepLock
 
     /// The directories and tools a reason redacts, innermost first: the
     /// run folders SwiftMutator made, the copy, its folder, the package
@@ -209,7 +212,7 @@ struct MutationCommand {
     /// a failure with the build's last lines.
     func warmBuild() throws(MutationFailure) -> Int {
         let display = "swift build --build-tests"
-        let finished = try logged(swift, ["build", "--build-tests"], display: display, stop: .standard)
+        let finished = try logged(swift, ["build", "--build-tests"], display: display, stop: .standard, holding: lock)
         guard finished.termination == .exited(0) else {
             let lines = lastLines(of: finished.output)
             let ending = Self.ended(finished.termination)
@@ -318,13 +321,14 @@ struct MutationCommand {
     /// Runs `tool` with `arguments` in the project, its output appended to
     /// the log between lines naming it as `display` and saying how it
     /// ended, an interruption stopping it by `policy`, then doing
-    /// `afterStop`'s work when given: how it ended, its output and its
+    /// `afterStop`'s work when given, and `held` held by it too when given: how it ended, its output and its
     /// milliseconds; a failure when it can't start.
     private func logged(
         _ tool: URL,
         _ arguments: [String],
         display: String,
         stop policy: StopPolicy,
+        holding held: StepLock? = nil,
         afterStop: (@Sendable () -> Void)? = nil
     ) throws(MutationFailure) -> Finished {
         log.note(display)
@@ -339,7 +343,7 @@ struct MutationCommand {
                         added: Self.environment,
                         removed: MutationWorkCopy.repositoryVariables
                     ),
-                    logging: LoggedRun(log: log.url, stop: policy, afterStop: afterStop)
+                    logging: LoggedRun(log: log.url, stop: policy, lock: held, afterStop: afterStop)
                 )
             }
         }

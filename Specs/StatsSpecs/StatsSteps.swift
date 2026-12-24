@@ -21,6 +21,7 @@ enum StatsSteps {
         try defineTestOnlySteps(in: &registry)
         try defineCouplingSteps(in: &registry)
         try defineWorkingTreeSteps(in: &registry)
+        try defineKilledScanSteps(in: &registry)
         return registry
     }
 

@@ -138,13 +138,11 @@ struct FailedBuildLogTests {
         no log, though a log written during the scan is there
         """)
     func noLogWhenTheCommandDidNotRun() throws {
-        var otherLock: IndexLock?
+        var otherLock: StepLock?
         defer { otherLock?.release() }
         let held = try Self.scan(try Self.brokenBuild(), extra: "", tiers: RequestedTiers(index: true)) { root in
             try Self.writeFreshLog(in: root)
-            otherLock = try IndexLock(
-                file: try StoreLocation.ignoreDirectory(packageRoot: root).appendingPathComponent("index.lock")
-            )
+            otherLock = try StepLock(.index, in: try StoreLocation.ignoreDirectory(packageRoot: root))
         }
         otherLock?.release()
         otherLock = nil

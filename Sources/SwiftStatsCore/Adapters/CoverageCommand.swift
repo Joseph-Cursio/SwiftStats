@@ -27,6 +27,9 @@ struct CoverageCommand {
     let build: URL
     /// The toolchain's directory; nil before it is known.
     let toolchain: URL?
+    /// The lock on the step, which every command holds too; nil when the
+    /// step has none yet.
+    let lock: StepLock?
 
     /// Each directory a reason redacts, innermost first, with its placeholder.
     var replacements: [(URL, String)] {
@@ -60,7 +63,10 @@ struct CoverageCommand {
     /// a failure shown as `display` only when it can't start.
     func runToEnd(_ tool: URL, _ arguments: [String], display: String) throws -> ProcessOutput {
         do {
-            return try ProcessRunner.runToEnd(executable: tool.path, arguments: arguments, in: root)
+            guard let lock else {
+                return try ProcessRunner.runToEnd(executable: tool.path, arguments: arguments, in: root)
+            }
+            return try ProcessRunner.runToEnd(executable: tool.path, arguments: arguments, in: root, holding: lock)
         } catch {
             throw launchFailure(display, tool: tool, error: error)
         }
@@ -76,6 +82,7 @@ struct CoverageCommand {
                 executable: tool.path,
                 arguments: arguments,
                 in: root,
+                holding: lock,
                 writingOutputTo: output
             )
         } catch {

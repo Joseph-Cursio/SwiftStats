@@ -2,7 +2,7 @@
 
 The phrases the feature files in `Features/` may use, what each one means to a reader, and what its step definition does. Keep the list small: a new phrase belongs here only when no existing one can say it. Steps describe what a user sees (code, commits, a configuration file, a report's values), never how SwiftStats is built. What a scan leaves in the package's `.swiftstats` folder counts as something a user sees.
 
-The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel. None runs a package build. These steps write to the disk, each in a temporary folder removed with the scenario: `Given the last scan's build directory holds:`, the two that link tests to functions, `When SwiftStats looks for functions that only tests use`, `When SwiftStats judges the risk markers once tests have run:`, `When SwiftStats compares the clones with the first commit's` and `When SwiftStats runs the mutations of what changed since the first commit`. The last two run git. Those whose row below says "Needs Xcode" run the Swift compiler, since only it knows which function a call means, or what ran.
+The step definitions are in `StatsSpecs/StatsSteps.swift` and its extensions, one per area, exactly the phrases below: a test compares the two, and another fails for a phrase no feature uses. The state a scenario builds up is in `StatsSpecs/StatsWorld.swift`. `StatsSpecs/StatsStepsTests.swift` and its extensions run each Then against a scenario that says something false, so a check that stopped checking would fail there. The steps need `@testable import SwiftStatsCore`, since most of what they call is internal. Each scenario gets a world of its own, so scenarios run in parallel. None runs a package build. The two that start with `Given a scan`, and `When SwiftStats scans the package again with --{word}`, run the built `swiftstats`, since only a real process can be killed, on a package in a temporary folder, with a stand-in for the toolchain whose build only waits. These steps write to the disk, each in a temporary folder removed with the scenario: `Given the last scan's build directory holds:`, the two that link tests to functions, `When SwiftStats looks for functions that only tests use`, `When SwiftStats judges the risk markers once tests have run:`, `When SwiftStats compares the clones with the first commit's` and `When SwiftStats runs the mutations of what changed since the first commit`. The last two run git. Those whose row below says "Needs Xcode" run the Swift compiler, since only it knows which function a call means, or what ran.
 
 A phrase is literal text with four parameters: `{int}`, `{float}`, `{word}` (anything up to whitespace) and `{string}` (in double or single quotes, which the value leaves out). That is SwiftGherkin's subset of Cucumber Expressions: `(s)` and `/` are literal, not optional text or alternatives, and `\{` stands for a brace. A phrase matches a step's whole text, whatever its keyword. A step two phrases match fails as ambiguous. In a table, `\n` is a line break and `\|` a bar.
 
@@ -28,6 +28,9 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given SwiftMutator gives the last commit's mutant a time limit of {float} seconds` | The same, in the run of what changed since. | The same. |
 | `Given the tests of the last commit's mutant pass after {float} seconds` | The mutant survives when the limit is at least this long, and otherwise times out. | What the stand-in compares its limit with. |
 | `Given SwiftProjectLint finds:` and a `rule`, `place` table | The risk markers SwiftProjectLint finds, each by its rule and its file and line, such as `Sources/Kit/Kit.swift:3`. Two on one line are two rows. | What a stand-in for the tool prints. |
+| `Given a scan --{word} that was killed while its build ran` | An earlier scan with this flag, `index` or `coverage`, reached its build and was then ended with `kill -9`, which leaves the build running. | A `swiftstats` process sent SIGKILL. |
+| `Given a scan --{word} whose build is still running` | The same scan, not killed. | The same process, left alone. |
+| `Given that build has ended since` | The build that scan started no longer runs. | It is ended, and waited for. |
 
 ## When
 
@@ -48,6 +51,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats looks for functions that only tests use` | The files are compiled, those under `Tests/` last, and the package is scanned with the compiler's index, as `scan --index` does. No library product offers its functions to other packages. | `xcrun swiftc` with an index store, read by `IndexAdapter`, then `TestOnlyProduction` on the stored snapshot. Needs Xcode. |
 | `When SwiftStats compares the type dependencies with the index` | The files are compiled, and the package is scanned with the compiler's index, as `scan --index` does. The types each type names in the source are compared with those the index gives. | The same, then the report's `syntaxCoupling.crossCheck`. Needs Xcode. |
 | `When SwiftStats scans the package, and the file {word} is written after that` | The files are committed and scanned, then that file is written: a new one, or other text in one of them. The repository has no `.gitignore`. | `SnapshotWorkspace.scanWorkingTree` on a git repository of one commit, then `reportSnapshotID(revision:)`. |
+| `When SwiftStats scans the package again with --{word}` | A second scan of the package, with this flag, `index` or `coverage`. | Another `swiftstats` process, until it ends or starts a build. |
 
 ## Then
 
@@ -83,6 +87,8 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the type {word} names {int} types from outside the package` | How many different names of types it uses that the package doesn't declare, by path, without the module. | `SyntaxType.externalNameCount` and `platformNameCount`. |
 | `Then the report shows that scan` | `swiftstats report` shows the scan: the working tree is still what was scanned. | The scan's snapshot. |
 | `Then the report asks for a new scan` | It refuses, since the working tree has changed since the scan. | `StoreError.workingTreeChanged`. |
+| `Then that step fails, since {string}` | The second scan's step fails, and this is the whole reason the report gives. `N` stands for the number of the first scan's build. | The `reason` of the collector `build` or `coverage` in the scan's JSON. |
+| `Then that step runs a build of its own` | It isn't held up. | The stand-in's build has started again. |
 
 ## Tags
 

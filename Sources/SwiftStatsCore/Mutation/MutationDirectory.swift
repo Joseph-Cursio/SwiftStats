@@ -50,11 +50,6 @@ struct MutationDirectory: Sendable {
         root.appendingPathComponent(Self.buildCacheName)
     }
 
-    /// The file locked while a mutation step runs.
-    var lock: URL {
-        root.appendingPathComponent(Self.lockName)
-    }
-
     /// The configuration SwiftMutator is given.
     var configuration: URL {
         root.appendingPathComponent(Self.configurationName)

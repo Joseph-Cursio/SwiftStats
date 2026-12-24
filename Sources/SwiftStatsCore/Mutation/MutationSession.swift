@@ -104,6 +104,8 @@ struct MutationSession {
     let job: MutationJob
     /// The package's mutation folder.
     let directory: MutationDirectory
+    /// The package's mutation lock, held.
+    let lock: StepLock
 
     /// Runs `job`'s step, holding the package's mutation lock; a failure
     /// when it couldn't run SwiftMutator or read what it left.
@@ -114,8 +116,8 @@ struct MutationSession {
         } catch {
             throw MutationWorkCopy.failure("make .swiftstats/mutation", error)
         }
-        return try MutationLock.holding(folder.lock) { () throws(MutationFailure) -> Outcome in
-            try Self(job: job, directory: folder).locked()
+        return try MutationLock.holding(folder) { lock throws(MutationFailure) -> Outcome in
+            try Self(job: job, directory: folder, lock: lock).locked()
         }
     }
 
@@ -169,7 +171,8 @@ struct MutationSession {
             packageRoot: job.root,
             directory: directory,
             copy: copy,
-            log: log
+            log: log,
+            lock: lock
         )
         let outcome: Outcome
         do {

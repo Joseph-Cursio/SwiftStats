@@ -18,7 +18,7 @@ struct MutationRunFailureTests {
         defer { harness.remove() }
         let directory = try MutationDirectory(packageRoot: harness.package.root)
 
-        let run = try MutationLock.holding(directory.lock) { () -> MutationRun in
+        let run = try MutationLock.holding(directory) { _ -> MutationRun in
             harness.run()
         }
 

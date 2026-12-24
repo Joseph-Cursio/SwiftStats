@@ -192,7 +192,7 @@ extension SnapshotWorkspace {
     /// step holds the lock, whose run replaces it anyway.
     private func forget(_ file: String) {
         let directory = MutationDirectory(lookingIn: root)
-        try? MutationLock.holding(directory.lock) { () throws(MutationFailure) in
+        try? MutationLock.holding(directory) { _ throws(MutationFailure) in
             guard try PendingMutationRun.read(in: directory)?.kept?.resultsFile == file else {
                 return
             }

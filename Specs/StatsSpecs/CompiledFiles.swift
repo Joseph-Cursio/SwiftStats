@@ -90,7 +90,7 @@ struct CompiledFiles {
         let toolchain = try SwiftToolchain(
             swift: usr.appendingPathComponent("bin/swift"),
             runtimeResources: usr.appendingPathComponent("lib/swift"),
-            command: CoverageCommand(root: root, build: build, toolchain: nil)
+            command: CoverageCommand(root: root, build: build, toolchain: nil, lock: nil)
         )
         let products = BuildSession.Products(
             toolchain: toolchain,
