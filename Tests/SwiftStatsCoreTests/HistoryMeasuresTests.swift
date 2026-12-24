@@ -93,6 +93,11 @@ struct HistoryMeasuresTests {
         #expect(commit("Fix the mechanical SwiftLint warnings", "1111111").isFix == false)
         #expect(commit("Fix the parser", "abcdef1234").isFix == false)
         #expect(commit("Revert \"Add it\"", "1111111").isRevert)
+        // Quoting a fix undoes it; a revert in its own words may be one.
+        let quoting = commit("Revert \"Work around a bug\"", "1111111")
+        #expect(quoting.isRevert && quoting.matchesFix && quoting.isFix == false)
+        #expect(quoting.exclusion == "excluded-subject")
+        #expect(commit("Revert the cache, which had a bug", "1111111").isFix)
     }
 
     @Test("every hash in .git-blame-ignore-revs is read, whatever its comments and line ends are")

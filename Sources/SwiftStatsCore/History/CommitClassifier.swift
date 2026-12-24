@@ -108,6 +108,7 @@ struct CommitClassifier {
             }
         }
         let hash = commit.hash.lowercased()
+        // Being named says more of a commit than its size does.
         var sweepReason: String?
         if ignored.contains(where: { hash.hasPrefix($0) }) {
             sweepReason = "ignored"

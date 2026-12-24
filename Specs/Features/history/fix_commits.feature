@@ -56,19 +56,33 @@ Feature: Which commits are fixes
         | Debug the till                  | no  |         |
         | Close three bugs                | no  |         |
 
-    # The PRD doesn't say whether undoing a commit can be a fix. Today it depends on how the undone commit was worded:
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/122
-    @undecided
-    Scenario: A revert is a fix when the subject it quotes holds the word bug, and not when it starts with fix
+    Scenario: A revert isn't a fix for what the commit it undoes said
+      The words in quotes, as git revert writes them, or after revert: are the undone commit's.
+
       Given the commits:
         | subject                                 |
         | Revert "Work around a bug in the till"  |
         | Revert "Fix the total"                  |
+        | revert: work around a bug in the till   |
+        | revert(till): work around a bug         |
       When SwiftStats classifies the commits
       Then the commits are judged:
-        | subject                                 | fix | why not |
-        | Revert "Work around a bug in the till"  | yes |         |
-        | Revert "Fix the total"                  | no  |         |
+        | subject                                 | fix | why not          |
+        | Revert "Work around a bug in the till"  | no  | excluded-subject |
+        | Revert "Fix the total"                  | no  |                  |
+        | revert: work around a bug in the till   | no  | excluded-subject |
+        | revert(till): work around a bug         | no  | excluded-subject |
+
+    Scenario: A revert is a fix when its own words say so
+      Given the commits:
+        | subject                                 | body                       |
+        | Revert the new rounding and fix the bug |                            |
+        | Fix the crash on an empty basket        | This reverts commit 1a2b3. |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                                 | fix |
+        | Revert the new rounding and fix the bug | yes |
+        | Fix the crash on an empty basket        | yes |
 
     Scenario: Lint and warning cleanups, and style: and chore: commits, aren't fixes
       Given the commits:
@@ -312,10 +326,6 @@ Feature: Which commits are fixes
         | subject         | fix | why not |
         | Fix the indents | no  | ignored |
 
-    # The PRD's list of reasons (§7.13) starts with sweep, "the first that applies", but a sweep that is named to be
-    # ignored too is given as ignored. The question is which of the two should come first:
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/121
-    @undecided
     Scenario: The report gives the first reason that applies: ignored, sweep, then excluded
       Given the configuration:
         """yaml

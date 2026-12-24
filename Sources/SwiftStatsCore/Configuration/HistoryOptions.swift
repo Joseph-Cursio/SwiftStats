@@ -15,10 +15,13 @@ import Foundation
 public struct HistoryOptions: Hashable, Sendable {
     /// The default subject patterns of a fix commit.
     public static let defaultFixPatterns = [#"^(fix|fixes|fixed)\b"#, #"\bbug\b"#, #"\bregression\b"#, #"^hotfix\b"#]
-    /// The default subject patterns that stop a matching commit counting as a fix.
+    /// The default subject patterns that stop a matching commit counting as
+    /// a fix. A subject that quotes the commit it undoes, as `git revert`
+    /// writes it, says nothing of its own; a revert's own words may.
     public static let defaultFixExcludePatterns = [
         #"\b(swiftlint|lint|violations?|warnings?)\b"#,
-        #"^(style|chore)(\(.*\))?:"#
+        #"^(style|chore|revert)(\(.*\))?:"#,
+        #"^revert ""#
     ]
     /// The default churn window, in days.
     private static let defaultWindowDays = 90

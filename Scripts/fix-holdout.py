@@ -88,7 +88,8 @@ SEED = "{name} fix holdout 2026-12-08"
 # HistoryOptions' defaults, for a list or value the config leaves out.
 DEFAULTS = {
     "fix_patterns": [r"^(fix|fixes|fixed)\b", r"\bbug\b", r"\bregression\b", r"^hotfix\b"],
-    "fix_exclude_patterns": [r"\b(swiftlint|lint|violations?|warnings?)\b", r"^(style|chore)(\(.*\))?:"],
+    "fix_exclude_patterns": [r"\b(swiftlint|lint|violations?|warnings?)\b", r"^(style|chore|revert)(\(.*\))?:",
+                             r'^revert "'],
     "fix_body_patterns": [],
     "fix_body_exclude_patterns": [],
     "ignore_revs": [],
