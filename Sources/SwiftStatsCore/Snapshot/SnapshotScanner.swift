@@ -3,8 +3,7 @@
 //  SwiftStatsCore
 //
 //  A scan with its snapshot metadata (PRD §6.2). Git state is read before
-//  any collector runs, since SwiftPM's own commands write untracked files
-//  into `.build`.
+//  any collector runs, so nothing one writes in the package is in it.
 //
 
 import Foundation

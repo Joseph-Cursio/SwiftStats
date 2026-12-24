@@ -111,6 +111,8 @@ final class StatsWorld {
     var testOnly: TestOnlyFunctions?
     /// The types each type depends on.
     var typeDependencies: TypeDependencies?
+    /// What the report makes of the scan before the last file was written.
+    var report: WorkingTreeStory.Report?
 
     /// The configuration's reading; the default configuration when the
     /// scenario wrote none.

@@ -47,6 +47,33 @@ struct GitStateTests {
         #expect(untracked.dirtyHash?.count == 64)
     }
 
+    @Test("SwiftPM's build folder is no change, though git doesn't ignore it, whether untracked or committed")
+    func buildFolder() throws {
+        let root = try Self.repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let package = root.appendingPathComponent("Pkg")
+        let clean = GitReader.read(packageRoot: package)
+
+        try Self.write("1", ".build/.lock", in: package)
+        let untracked = GitReader.read(packageRoot: package)
+        try Self.write("func edited() {}\n", "Sources/Lib/a.swift", in: package)
+        let edited = GitReader.read(packageRoot: package)
+        try Self.write("2", ".build/.lock", in: package)
+        let locked = GitReader.read(packageRoot: package)
+        try SnapshotHarness.runGit(["add", "--all"], in: root)
+        try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
+        try Self.write("3", ".build/.lock", in: package)
+        let committed = GitReader.read(packageRoot: package)
+        try Self.write("x", ".builds/notes.txt", in: package)
+        let another = GitReader.read(packageRoot: package)
+
+        #expect(untracked == clean)
+        #expect(edited.isDirty)
+        #expect(locked == edited)
+        #expect(committed.isDirty == false)
+        #expect(another.isDirty)
+    }
+
     @Test("the dirty check ignores the user's diff configuration, and a store kept in the package")
     func dirtyCheckIndependence() throws {
         let root = try Self.repository()

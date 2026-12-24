@@ -47,6 +47,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `When SwiftStats judges the risk markers once tests have run:` and a `"""swift` doc string | The files are compiled for coverage with the code, which then runs as a program of its own in place of the tests, and the package is scanned with that coverage. | `xcrun swiftc` with a coverage mapping, `llvm-cov export`, `CoverageMapper`, then `MarkerJudge` on the stored snapshot. Needs Xcode. |
 | `When SwiftStats looks for functions that only tests use` | The files are compiled, those under `Tests/` last, and the package is scanned with the compiler's index, as `scan --index` does. No library product offers its functions to other packages. | `xcrun swiftc` with an index store, read by `IndexAdapter`, then `TestOnlyProduction` on the stored snapshot. Needs Xcode. |
 | `When SwiftStats compares the type dependencies with the index` | The files are compiled, and the package is scanned with the compiler's index, as `scan --index` does. The types each type names in the source are compared with those the index gives. | The same, then the report's `syntaxCoupling.crossCheck`. Needs Xcode. |
+| `When SwiftStats scans the package, and the file {word} is written after that` | The files are committed and scanned, then that file is written: a new one, or other text in one of them. The repository has no `.gitignore`. | `SnapshotWorkspace.scanWorkingTree` on a git repository of one commit, then `reportSnapshotID(revision:)`. |
 
 ## Then
 
@@ -80,6 +81,8 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the type dependencies are:` and a table whose first column is `type`, then any of `depends on`, `found in` and `why` | Every pair of the package's types of which one names the other, by path, without the module. `found in` is `both`, `the source only` or `the index only`. `why` is the kind the report gives a difference, and empty for `both`. Pairs with a type under `Tests/` are left out. | `CrossCheckReport.items`, and `SyntaxCouplingReport.typeEdges` for `both`. |
 | `Then there are no type dependencies` | No type of the package names another. | The same, empty. |
 | `Then the type {word} names {int} types from outside the package` | How many different names of types it uses that the package doesn't declare, by path, without the module. | `SyntaxType.externalNameCount` and `platformNameCount`. |
+| `Then the report shows that scan` | `swiftstats report` shows the scan: the working tree is still what was scanned. | The scan's snapshot. |
+| `Then the report asks for a new scan` | It refuses, since the working tree has changed since the scan. | `StoreError.workingTreeChanged`. |
 
 ## Tags
 
