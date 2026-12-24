@@ -37,7 +37,7 @@ struct TargetResolverTests {
         #expect(target.files == ["Util.swift", "main.swift"])
     }
 
-    @Test("SwiftPM's own file choice is used: resources, symlinks, bundles, Sources-based tests")
+    @Test("SwiftPM's own file choice is used: resources, symlinks, bundles, Sources-based tests; it writes nothing")
     func againstSwiftPM() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("TargetResolverTests-\(UUID().uuidString)")
@@ -73,7 +73,10 @@ struct TargetResolverTests {
         """
         try Data(manifest.utf8).write(to: root.appendingPathComponent("Package.swift"))
 
-        let targets = TargetResolver.resolve(try SwiftPMPackageDescriber().describePackage(at: root))
+        let before = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
+        let scratch = "SwiftStats-\(UUID().uuidString)"
+        let described = try SwiftPMPackageDescriber().describePackage(at: root, scratchName: scratch)
+        let targets = TargetResolver.resolve(described)
 
         #expect(targets.map(\.name) == ["Lib", "LibTests"])
         #expect(targets[0].files == [
@@ -83,6 +86,12 @@ struct TargetResolverTests {
             "Sources/Lib/bundle/AlsoKept.swift"
         ])
         #expect(targets[1].files == ["Sources/LibTests/T.swift"])
+        // SwiftPM makes a `.build/` where it runs, unless it is given another
+        // place, and a lock file named after that place: a scan leaves none.
+        let temporary = FileManager.default.temporaryDirectory.path
+        let left = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.contains(scratch) }
+        #expect(left.isEmpty)
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted() == before)
     }
 
     @Test("path normalisation drops . and empty segments and applies ..")

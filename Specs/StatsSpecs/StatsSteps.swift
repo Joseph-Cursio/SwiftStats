@@ -20,6 +20,7 @@ enum StatsSteps {
         try defineRiskMarkerSteps(in: &registry)
         try defineTestOnlySteps(in: &registry)
         try defineCouplingSteps(in: &registry)
+        try defineWorkingTreeSteps(in: &registry)
         return registry
     }
 

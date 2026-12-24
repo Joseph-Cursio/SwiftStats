@@ -13,8 +13,11 @@ import Foundation
 enum GitReader {
     /// The git executable.
     static let git = "/usr/bin/git"
-    /// Pathspecs for the package directory without SwiftStats' own store.
-    private static let packagePathspecs = ["--", ".", ":(exclude).swiftstats"]
+    /// Pathspecs for the package directory without SwiftStats' own store or
+    /// SwiftPM's build folder. A repository needn't ignore `.build`, whose
+    /// lock file names the process that took it last, so there every SwiftPM
+    /// command, a scan's or the user's, would count as a change.
+    private static let packagePathspecs = ["--", ".", ":(exclude).swiftstats", ":(exclude).build"]
     /// Options that make `git diff`'s output depend on the trees alone, not
     /// on the user's diff configuration (external tools, text conversion,
     /// prefixes, rename detection, colour). The mutation collector's copy
@@ -58,8 +61,9 @@ enum GitReader {
     }
 
     /// Pathspecs for the package directory without SwiftStats' own store,
-    /// the files at `ignored` (paths relative to the package root) or
-    /// SQLite's companions of them: the files whose changes `read` hashes.
+    /// SwiftPM's build folder, the files at `ignored` (paths relative to the
+    /// package root) or SQLite's companions of them: the files whose changes
+    /// `read` hashes.
     static func pathspecs(ignoring ignored: [String]) -> [String] {
         packagePathspecs + companions(of: ignored).map { ":(exclude)\($0)" }
     }

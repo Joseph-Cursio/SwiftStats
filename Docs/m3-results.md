@@ -86,7 +86,7 @@ So the default patterns barely find fixes in these repositories. Their subjects 
 
 Each labelled repository now has its own lists in `Tests/Fixtures/FixLabels/<name>.swiftstats.yml`. The product's defaults are unchanged. **Every number in this section is in-sample.** The 30 labels per repository were read while the lists were written, so they are spent as a design set. Treat the figures as the design sample's estimates, not a measurement, until the holdout below is labelled.
 
-**How to use them.** Scan a scratch clone of the repository rather than the working copy, since a scan writes `.swiftstats/` and SwiftPM's `.build` into the package. The package is `.` for SwiftInferProperties and `Packages/SwiftProjectLintRules` in a clone of SwiftProjectLint:
+**How to use them.** Scan a scratch clone of the repository rather than the working copy, since a scan writes `.swiftstats/` into the package (and, until issue 61, SwiftPM's `.build`). The package is `.` for SwiftInferProperties and `Packages/SwiftProjectLintRules` in a clone of SwiftProjectLint:
 
 ```sh
 swiftstats scan <package> \

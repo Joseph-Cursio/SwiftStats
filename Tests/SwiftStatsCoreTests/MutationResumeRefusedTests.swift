@@ -116,6 +116,31 @@ struct MutationResumeRefusedTests {
         #expect(try store.latestSnapshotID(package: "Probe", packagePath: "") == nil)
     }
 
+    @Test("a .build/ that git doesn't ignore, made or changed since the run started, doesn't refuse its resume")
+    func buildFolder() throws {
+        let harness = try MutationRunHarness(try FakeMutator.recorded("interrupted"))
+        defer { harness.remove() }
+        let root = harness.package.root
+        try SnapshotHarness.runGit(["init", "--quiet", "--initial-branch=main"], in: root)
+        try SnapshotHarness.runGit(["add", "--all"], in: root)
+        try SnapshotHarness.runGit(["commit", "--quiet", "--message", "one"], in: root)
+        let workspace = try MutationResumeTests.workspace(harness)
+        let tiers = RequestedTiers(mutation: .full)
+        _ = try workspace.scanWorkingTree(history: .skipped("test"), tiers: tiers)
+        let pending = try #require(harness.pending)
+        try harness.fake.act(try FakeMutator.resuming())
+        let build = root.appendingPathComponent(".build")
+        try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
+        try Data("1".utf8).write(to: build.appendingPathComponent(".lock"))
+
+        let resumed = try MutationResumeTests.resume(harness).snapshot
+
+        #expect(pending.commit != nil && pending.dirtyHash == nil)
+        #expect(resumed.info.collectors.first { $0.name == MutationAdapter.name }?.state == .ran)
+        #expect(resumed.info.git.isDirty == false)
+        #expect(harness.pending == nil)
+    }
+
     @Test("""
         scan --mutation --resume is refused before anything is scanned, run or stored when the pending run left \
         only a stopped line, which a resume can't continue, and when its copy is gone
