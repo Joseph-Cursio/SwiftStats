@@ -99,7 +99,9 @@ extension SwiftStatsConfiguration {
         return minSupport ?? standard
     }
 
-    /// The `signals:` thresholds, or the defaults when absent.
+    /// The `signals:` thresholds, or the defaults when absent. The ranked
+    /// signals' are checked first, in the order of their names, so of
+    /// several invalid values the error always names the same one.
     static func signalThresholds(_ value: Node?, path: String) throws -> SignalThresholds {
         guard let value else {
             return SignalThresholds()
@@ -107,7 +109,7 @@ extension SwiftStatsConfiguration {
         let allowed = SignalThresholds.rankedSignals.union(SignalThresholds.limitKinds.keys)
         let mapping = try Self.mapping(value, key: "signals", allowed: allowed, path: path)
         var percents: [String: Double] = [:]
-        for name in SignalThresholds.rankedSignals {
+        for name in SignalThresholds.rankedSignals.sorted() {
             guard let entry = Self.value(name, in: mapping) else {
                 continue
             }

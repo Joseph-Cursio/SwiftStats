@@ -160,6 +160,29 @@ Feature: The limits under signals:
         | genuinely-under-tested | ratio | 0     | a number above 0 |
         | genuinely-under-tested | ratio | -0.5  | a number above 0 |
 
+    Scenario Outline: With <first> and <second> both out of range, the error names <named>
+      Only one key is named, the same one every time: the ranked lists' first, then the others', each by name. The order
+      in the file doesn't matter.
+
+      Given the configuration:
+        """yaml
+        signals:
+          <first>:
+            <limit>: 0
+          <second>:
+            <other limit>: 0
+        """
+      When SwiftStats reads the configuration
+      Then the configuration is refused with "`signals.<named>` must be <range>"
+
+      Examples:
+        | first           | limit     | second          | other limit | named                   | range                            |
+        | hotspot         | threshold | bug-prone       | threshold   | bug-prone.threshold     | a percent in (0, 100]            |
+        | clone-hotspot   | threshold | bug-prone       | threshold   | bug-prone.threshold     | a percent in (0, 100]            |
+        | hotspot         | threshold | clone-hotspot   | threshold   | clone-hotspot.threshold | a percent in (0, 100]            |
+        | hidden-coupling | support   | hotspot         | threshold   | hotspot.threshold       | a percent in (0, 100]            |
+        | weak-tests      | mutants   | hidden-coupling | support     | hidden-coupling.support | a whole number from 1 to 1000000 |
+
   Rule: Uneven clone mutation's high limit is above its low one
 
     One copy's score must be at least high and another's at most low, so the two can't meet.

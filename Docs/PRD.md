@@ -958,7 +958,7 @@ The M6 and M7 signals' limits (§8) are read when a report is made, so they can 
 | `signals.hidden-coupling.support` | commits changing both families in the history window, at least (pairs exist only at or above `history.coupling.min_support`) | 3 | a whole number from 1 to 1,000,000 |
 | `signals.hidden-coupling.confidence` | support as a share of the less-changed family's changes, at least (percent) | 50 | 0 to 100 |
 
-Unknown keys under these signals, and invalid values, are errors naming the key.
+Unknown keys under these signals, and invalid values, are errors naming the key. When several signals are wrong, the error names the first one checked: the ranked signals before these, each in name order.
 
 ## 11. Milestones
 
