@@ -75,7 +75,7 @@ extension LawScopeTests {
             "Core::Alpha\(segment) Hashable declared synthesized notRun - Sources/Core/A.swift:1",
             "Core::Alpha.Inner\(segment) Equatable declared synthesized notRun - Sources/Core/A.swift:1",
             "Core::Bravo Codable declared synthesized run call Sources/Core/A.swift:2",
-            "Core::Bravo Comparable declared synthesized run call Sources/Core/A.swift:7",
+            "Core::Bravo Comparable declared custom run call Sources/Core/A.swift:7",
             "Core::Bravo Equatable declared custom run call Sources/Core/A.swift:3",
             "Core::Bravo.Inner Hashable declared synthesized run call Sources/Core/A.swift:2",
             "Core::Plain Equatable declared synthesized run call Sources/Core/A.swift:9"

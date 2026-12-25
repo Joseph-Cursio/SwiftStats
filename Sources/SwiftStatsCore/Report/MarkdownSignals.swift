@@ -117,7 +117,7 @@ public enum MarkdownSignals {
             table.rows.append([
                 String(note.commit.prefix(shortLength)),
                 String(note.date.prefix(shortLength)),
-                note.subject,
+                MarkdownCode.lines(note.subject),
                 String(note.files),
                 String(note.families),
                 note.excluded.map { "no: \($0)" } ?? "yes"

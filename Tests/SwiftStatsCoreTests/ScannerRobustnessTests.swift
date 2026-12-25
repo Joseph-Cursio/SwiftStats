@@ -141,6 +141,22 @@ struct ScannerRobustnessTests {
         }
     }
 
+    @Test("a failing command's reason shows though it holds a byte that isn't UTF-8, on either output")
+    func failureReasonNotUTF8() throws {
+        let directory = FileManager.default.temporaryDirectory
+        for output in ["1", "2"] {
+            let script = "printf 'caf\\303\\251: no \\351.txt' >&\(output); exit 1"
+            #expect(throws: ScanError.commandFailed("/bin/sh -c \(script)", 1, "café: no \u{FFFD}.txt")) {
+                try ProcessRunner.run(executable: "/bin/sh", arguments: ["-c", script], in: directory)
+            }
+            let tool = URL(fileURLWithPath: "/bin/sh")
+            let command = CoverageCommand(root: directory, build: directory, toolchain: nil, lock: nil)
+            #expect(throws: CoverageFailure(description: "`sh` exited with status 1: `café: no \u{FFFD}.txt`")) {
+                _ = try command.run(tool, ["-c", script], display: "sh")
+            }
+        }
+    }
+
     @Test("a Swift file left in Tests/Generated/ and in no target is reported as never built")
     func unbuiltGeneratedTests() throws {
         let package = try TemporaryPackage([

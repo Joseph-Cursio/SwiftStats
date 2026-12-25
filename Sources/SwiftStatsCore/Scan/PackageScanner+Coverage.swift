@@ -9,7 +9,9 @@
 //  Once the package is measured, a run that ran is mapped onto its
 //  records, the unmapped entries' names demangled by the run's toolchain,
 //  and passed through the store's rows (`CoverageRows`), so the scan JSON
-//  is what a carried copy would give.
+//  is what a carried copy would give. A run that failed since llvm-cov
+//  couldn't read the coverage data names the files whose line endings are
+//  the likely cause.
 //
 
 import Foundation
@@ -32,6 +34,40 @@ extension PackageScanner {
     /// The warnings mapping coverage can give, which describe the coverage
     /// and so go with it when a rescan carries it (`CoverageCarry`).
     static let coverageMappingWarnings: Set<ScanWarning> = [undemangledWarning, unreadIndexWarning]
+
+    /// What llvm-cov says of coverage data it can't read.
+    private static let malformedCoverage = "malformed coverage data"
+    /// The most files with old Mac line endings a failure's reason names.
+    private static let namedOldFiles = 5
+
+    /// `run`, its reason saying which of `files` have old Mac line endings,
+    /// when it failed since llvm-cov couldn't read the coverage data: the
+    /// Swift compiler doesn't count a carriage return alone as a new line
+    /// there, so it can write a region that ends before it starts, and
+    /// llvm-cov then refuses the data of every file. The same run otherwise.
+    static func namingOldLineEndings(_ run: CoverageRun, in files: [ParsedFile]) -> CoverageRun {
+        guard run.status.state == .failed, let reason = run.status.reason, reason.contains(malformedCoverage) else {
+            return run
+        }
+        let old = Set(files.filter { hasLoneCarriageReturn($0.source) }.map(\.path)).sorted(by: NFC.precedes)
+        guard old.isEmpty == false else {
+            return run
+        }
+        let more = old.count - namedOldFiles
+        let named = old.prefix(namedOldFiles).map(MarkdownCode.span).joined(separator: ", ")
+            + (more > 0 ? " and \(more) more" : "")
+        return run.with(
+            reason: reason + "; the likely cause is the old Mac line endings (a carriage return alone) in \(named), "
+                + "which the Swift compiler's coverage data can't describe; change them to line feeds"
+        )
+    }
+
+    /// Whether `source` has a carriage return that no line feed follows.
+    private static func hasLoneCarriageReturn(_ source: String) -> Bool {
+        source.utf8.split(separator: UInt8(ascii: "\r"), omittingEmptySubsequences: false)
+            .dropFirst()
+            .contains { $0.first != UInt8(ascii: "\n") }
+    }
 
     /// `run`'s export mapped onto `measured`, the package at `root` with
     /// `targets` and `configuration`, as the store's rows hold it; nil

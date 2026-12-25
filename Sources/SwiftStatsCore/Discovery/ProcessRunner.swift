@@ -227,8 +227,9 @@ enum ProcessRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        if environment.isInherited == false {
-            process.environment = environment.applied(to: ProcessInfo.processInfo.environment)
+        let inherited = ProcessInfo.processInfo.environment
+        if environment.changes(inherited) {
+            process.environment = environment.applied(to: inherited)
         }
 
         // Standard error goes to a file, so only one stream is read while
@@ -262,15 +263,26 @@ enum ProcessRunner {
         process.waitUntilExit()
         ScratchRegistry.shared.finished(process)
 
-        let errorText = (try? String(contentsOf: errorFile, encoding: .utf8)) ?? ""
+        let errorText = text(of: (try? Data(contentsOf: errorFile)) ?? Data())
         guard accepts(process.terminationStatus) else {
             // Some tools (swiftly, for one) explain failures on standard
             // output, so fall back to it when standard error is empty.
-            let outputText = String(bytes: output, encoding: .utf8) ?? ""
+            let outputText = text(of: output)
             let reason = errorText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? outputText : errorText
             throw ScanError.commandFailed(command, process.terminationStatus, lastLines(of: reason))
         }
         return ProcessOutput(process: process, output: output, errorText: errorText)
+    }
+
+    /// `bytes`, what a command printed, as text, so a reason is never lost.
+    /// A byte that isn't UTF-8, as when it names a file whose name isn't,
+    /// becomes the replacement character.
+    static func text(of bytes: Data) -> String {
+        var scalars = String.UnicodeScalarView()
+        _ = transcode(bytes.makeIterator(), from: UTF8.self, to: UTF32.self, stoppingOnError: false) { unit in
+            scalars.append(UTF32.decode(CollectionOfOne(unit)))
+        }
+        return String(scalars)
     }
 
     /// A handle writing to `file`, created or emptied, for `command`'s

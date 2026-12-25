@@ -11,6 +11,9 @@ import Foundation
 
 /// A finished coverage run's data, before it is mapped to records.
 struct CoverageProfiles: Sendable {
+    /// What `llvm-profdata` writes between a source path and a name.
+    private static let pathSeparators = [":", ";"]
+
     /// `llvm-cov export` of every bundle over the merged profiles, as JSON:
     /// `<build>/swiftstats-export.json`.
     let export: URL
@@ -22,8 +25,22 @@ struct CoverageProfiles: Sendable {
     /// test's child), so a crash after it may have gone unseen.
     let hasExtraProfiles: Bool
     /// By test target, the entry count of each function its own processes
-    /// ran, by normalised mangled name; a function missing ran 0 times.
+    /// ran, by the name `ProfileShow` gives it; a function missing ran 0
+    /// times.
     let counts: [String: [String: Int64]]
     /// The index the build wrote, or why it wasn't read.
     var index: CoverageIndex = .unread("the run read none")
+
+    /// How often `bundle`'s own processes entered `function`. A name that
+    /// isn't a Swift mangled one, such as a program's `async_Main`, can be
+    /// in several files, and the profile then gives it with its source path
+    /// in front: that count is `function`'s when there is one, else the
+    /// plain name's is.
+    func count(of function: CoverageExportFunction, in bundle: String) -> Int64 {
+        let counted = counts[bundle] ?? [:]
+        let located = function.filenames.first.flatMap { path in
+            Self.pathSeparators.compactMap { counted[path + $0 + function.name] }.max()
+        }
+        return located ?? counted[function.name] ?? 0
+    }
 }

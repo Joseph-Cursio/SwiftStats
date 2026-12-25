@@ -47,4 +47,22 @@ struct CoverageRun: Sendable {
             export: nil
         )
     }
+
+    /// The same run, with `reason` as its status's.
+    func with(reason: String) -> Self {
+        Self(
+            status: CollectorStatus(
+                name: status.name,
+                state: status.state,
+                version: status.version,
+                reason: reason,
+                options: status.options
+            ),
+            executable: executable,
+            identity: identity,
+            milliseconds: milliseconds,
+            profiles: profiles,
+            export: export
+        )
+    }
 }

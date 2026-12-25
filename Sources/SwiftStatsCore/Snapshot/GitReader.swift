@@ -3,7 +3,9 @@
 //  SwiftStatsCore
 //
 //  Reads a package's git state with read-only git (PRD §6.2): no command
-//  takes git's optional locks, so a scan never writes into `.git`.
+//  takes git's optional locks, so a scan never writes into `.git`. An
+//  exported setting for how git reads pathspecs doesn't reach it, since
+//  SwiftStats' own pathspecs are written for git's defaults.
 //
 
 import CryptoKit
@@ -13,6 +15,12 @@ import Foundation
 enum GitReader {
     /// The git executable.
     static let git = "/usr/bin/git"
+    /// The variables that change how git reads every pathspec it is given:
+    /// with them, `:(exclude)` can be read as part of a file's name, and
+    /// `*.swift` can match nothing below the top folder.
+    static let pathspecVariables: Set<String> = [
+        "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"
+    ]
     /// Pathspecs for the package directory without SwiftStats' own store or
     /// SwiftPM's build folder. A repository needn't ignore `.build`, whose
     /// lock file names the process that took it last, so there every SwiftPM
@@ -111,7 +119,21 @@ enum GitReader {
 
     /// What `git <arguments>` prints in `directory`, or nil when it fails.
     static func output(_ arguments: [String], in directory: URL) -> Data? {
-        try? ProcessRunner.run(executable: git, arguments: arguments, in: directory)
+        try? run(arguments, in: directory)
+    }
+
+    /// What `git <arguments>` prints in `directory`, run without
+    /// `pathspecVariables` but with the rest of this process's environment:
+    /// a hook's GIT_DIR, say, names the repository to read. Throws
+    /// `ScanError.commandFailed` when it fails.
+    static func run(_ arguments: [String], in directory: URL) throws -> Data {
+        try ProcessRunner.run(
+            executable: git,
+            arguments: arguments,
+            in: directory,
+            environment: [:],
+            removing: pathspecVariables
+        )
     }
 
     /// `bytes`, as git prints a name or a path, as text; nil when they

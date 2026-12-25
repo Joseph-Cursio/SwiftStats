@@ -53,7 +53,7 @@ struct LawCheckTests {
         "Core::Tier RawRepresentable rawType synthesized notRun - Sources/Core/Nested.swift:20",
         "Core::Tone CaseIterable declared synthesized notRun - Sources/Core/Numbers.swift:10",
         "Core::Tone Codable declared synthesized notRun - Sources/Core/Numbers.swift:16",
-        "Core::Tone Comparable declared synthesized run macro Sources/Core/Numbers.swift:10",
+        "Core::Tone Comparable declared custom run macro Sources/Core/Numbers.swift:10",
         "Core::Tone RawRepresentable rawType synthesized notRun - Sources/Core/Numbers.swift:10",
         "Core::Width Hashable declared synthesized notRun - Sources/Core/Numbers.swift:29",
         "Extras::Team Equatable declared synthesized notRun - Sources/Extras/Extras.swift:7",

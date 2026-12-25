@@ -21,7 +21,7 @@ extension SnapshotWorkspace {
             return reason
         }
         let said = message.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        return said.isEmpty ? reason : "\(reason): \(said)"
+        return said.isEmpty ? reason : "\(reason): " + MarkdownCode.span(said)
     }
 
     /// The inputs of `snapshot`'s signals.

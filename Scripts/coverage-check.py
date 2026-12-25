@@ -1311,6 +1311,9 @@ class Mapping:
         containers = package.containers
         records = []
         self.lines_by_record = {}
+        functions = defaultdict(list)
+        for function, _, key in self.placed:
+            functions[key].append(function)
         for record in sorted(package.records, key=lambda r: nfc_bytes(r["key"])):
             entries = self.entries.get(record["key"], [])
             if not entries:
@@ -1322,8 +1325,8 @@ class Mapping:
                 continue
             lines, regions = self.record_lines(record, entries)
             self.lines_by_record[record["key"]] = lines
-            names = {entry[0] for entry in entries}
-            targets = sorted(b for b, counts in profiles.items() if any(counts.get(n, 0) > 0 for n in names))
+            targets = sorted(b for b, counts in profiles.items()
+                             if any(entry_count(counts, function) > 0 for function in functions[record["key"]]))
             records.append({
                 "key": record["key"],
                 "lines": tally(count for count, _ in lines.values()),
@@ -1414,10 +1417,20 @@ def normalised(name):
     return match.group(1) if match else name
 
 
+def entry_count(counts, function):
+    """How often `counts`, {name: entry count}, says the export's `function`
+    was entered. Two programs can each have an `async_Main`, which
+    llvm-profdata tells apart by the source path in front, so the name with
+    its path is looked up before the name alone."""
+    located = [f"{function['filenames'][0]}{separator}{function['name']}" for separator in ":;"]
+    found = [counts[name] for name in located if name in counts]
+    return max(found) if found else counts.get(function["name"], 0)
+
+
 def profiles_by_bundle(package):
-    """{bundle: {mangled name: entry count}} from the per-process profiles
-    the collector merged (`<signature>.profdata`), each tied to the bundle
-    whose test module's functions it ran most."""
+    """{bundle: {name: entry count}}, by the names `normalised` gives, from
+    the per-process profiles the collector merged (`<signature>.profdata`),
+    each tied to the bundle whose test module's functions it ran most."""
     show = defaultdict(dict)
     for path in sorted(glob.glob(os.path.join(package.build, "*.profdata"))):
         signature = os.path.basename(path)[: -len(".profdata")]

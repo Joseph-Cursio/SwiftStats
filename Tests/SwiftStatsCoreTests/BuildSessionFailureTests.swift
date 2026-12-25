@@ -74,7 +74,7 @@ struct BuildSessionFailureTests {
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason
                 == "`swift package --scratch-path <build> describe --type json` exited with status 1: "
-                + "error: unable to describe")
+                + "`error: unable to describe`")
             #expect(outcome.built == false)
             #expect(outcome.run.products == nil)
         }
@@ -87,7 +87,7 @@ struct BuildSessionFailureTests {
         try BuildHarness.run(scenario) { outcome in
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason
-                == "`swift -print-target-info` exited with status 1: error: unable to load the target info")
+                == "`swift -print-target-info` exited with status 1: `error: unable to load the target info`")
             #expect(outcome.swiftCalls.isEmpty)
             #expect(outcome.run.identity == nil && outcome.run.executable == outcome.toolchain.proxy)
             #expect(outcome.run.status.options == [
@@ -121,12 +121,12 @@ struct BuildSessionFailureTests {
             #expect(reason.hasPrefix(prefix))
             let lines = reason.dropFirst(prefix.count).split(separator: "\n").map(String.init)
             #expect(lines == [
-                "error: <package>/Sources/IndexCore/Formatting.swift:8:1 expected expression in list of expressions "
-                    + "[expected_expr_in_expr_list]",
-                "warning: <package>/Sources/IndexCore/Warnings.swift:19:10 remember to finish this [pound_warning]",
-                "error: SwiftDriver IndexCore normal arm64 com.apple.xcode.tools.swift.compiler failed with a nonzero "
-                    + "exit code. Command line:",
-                "error: Build failed"
+                "`error: <package>/Sources/IndexCore/Formatting.swift:8:1 expected expression in list of expressions "
+                    + "[expected_expr_in_expr_list]`",
+                "`warning: <package>/Sources/IndexCore/Warnings.swift:19:10 remember to finish this [pound_warning]`",
+                "`error: SwiftDriver IndexCore normal arm64 com.apple.xcode.tools.swift.compiler failed with a nonzero "
+                    + "exit code. Command line:`",
+                "`error: Build failed`"
             ])
             #expect(reason.contains("@ROOT@") == false && reason.contains(outcome.realRoot.path) == false)
             #expect(reason.contains(outcome.build.path) == false)
@@ -149,8 +149,8 @@ struct BuildSessionFailureTests {
             replacing: [(URL(fileURLWithPath: "/p"), "<package>")]
         )
 
-        #expect(reason == "swift build exited 2: <package>/Sources/A.swift:2:3: error: boom [id]\n"
-            + "2 | boom()\n| `- error: boom [id]\nerror: Build failed")
+        #expect(reason == "swift build exited 2: `<package>/Sources/A.swift:2:3: error: boom [id]`\n"
+            + "`2 | boom()`\n``| `- error: boom [id]``\n`error: Build failed`")
         #expect(BuildSession.failureReason(status: 1, stderr: "0.5ms\t<invalid loc>\n", replacing: [])
             == "swift build exited 1")
     }
@@ -173,8 +173,9 @@ struct BuildSessionFailureTests {
             replacing: []
         )
 
-        #expect(unerrored == "swift build exited 1: Compiling Lib\n2ms\tnot a place\nwarning: something odd")
-        #expect(many == "swift build exited 1: " + errors.prefix(CoverageStderr.keptLines).joined(separator: "\n"))
+        #expect(unerrored == "swift build exited 1: `Compiling Lib`\n`2ms\tnot a place`\n`warning: something odd`")
+        let kept = errors.prefix(CoverageStderr.keptLines).map { "`\($0)`" }
+        #expect(many == "swift build exited 1: " + kept.joined(separator: "\n"))
     }
 
     @Test("a toolchain whose swift rejects --build-system swiftbuild fails, saying so in M5's words")
@@ -185,9 +186,9 @@ struct BuildSessionFailureTests {
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason
                 == "this toolchain's swift doesn't accept `--build-system swiftbuild`, and the index build needs "
-                + "Swift Build (Swift 6.2 or later): swift build exited 64: error: The value 'swiftbuild' is "
-                + "invalid for '--build-system <build-system>'. Please provide one of 'native' and 'xcode'.\n"
-                + "Usage: swift build <options>")
+                + "Swift Build (Swift 6.2 or later): swift build exited 64: `error: The value 'swiftbuild' is "
+                + "invalid for '--build-system <build-system>'. Please provide one of 'native' and 'xcode'.`\n"
+                + "`Usage: swift build <options>`")
             #expect(outcome.swiftCalls.count == 3 && outcome.built)
         }
     }
@@ -198,7 +199,7 @@ struct BuildSessionFailureTests {
         scenario.stderr = "error: no such module 'Missing'\n"
         scenario.status = 1
         try BuildHarness.run(scenario) { outcome in
-            #expect(outcome.run.status.reason == "swift build exited 1: error: no such module 'Missing'")
+            #expect(outcome.run.status.reason == "swift build exited 1: `error: no such module 'Missing'`")
         }
     }
 
@@ -220,7 +221,7 @@ struct BuildSessionFailureTests {
         try BuildHarness.run(scenario) { outcome in
             let reason = try #require(outcome.run.status.reason)
             #expect(reason.hasPrefix(
-                "swift build exited 1: <package>/Sources/IndexCore/Formatting.swift:2:1: error: cannot find"
+                "swift build exited 1: `<package>/Sources/IndexCore/Formatting.swift:2:1: error: cannot find"
             ))
             #expect(reason.contains("1 | let flags = [\"--build-system\", \"swiftbuild\"]"))
             #expect(reason.contains("doesn't accept") == false)

@@ -83,7 +83,7 @@ struct CoverageLayoutTests {
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason == """
                 `swift package --scratch-path <build> describe --type json` exited with status 1: \
-                error: unable to describe
+                `error: unable to describe`
                 """)
             #expect(outcome.toolchain.calls(of: "swift").contains { $0.hasPrefix("test") } == false)
         }
@@ -107,10 +107,10 @@ struct CoverageLayoutTests {
             #expect(outcome.run.status.reason == """
                 this toolchain's swift doesn't accept `--build-system swiftbuild`, and coverage needs Swift Build's \
                 test bundles, one per test target (Swift 6.2 or later): `swift build --show-bin-path --build-system \
-                swiftbuild --enable-code-coverage --scratch-path <build>` exited with status 64: error: The value \
+                swiftbuild --enable-code-coverage --scratch-path <build>` exited with status 64: `error: The value \
                 'swiftbuild' is invalid for '--build-system <build-system>'. Please provide one of 'native' and \
-                'xcode'.
-                Usage: swift build <options>
+                'xcode'.`
+                `Usage: swift build <options>`
                 """)
             #expect(outcome.toolchain.calls(of: "swift").contains { $0.hasPrefix("build\t--build-tests") } == false)
         }

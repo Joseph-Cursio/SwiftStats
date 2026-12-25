@@ -189,7 +189,7 @@ struct MutationWorkCopyLifecycleTests {
 
         // git's own message follows; its wording and language vary, so
         // only that there is one is checked.
-        let failed = "making the copy failed: git checkout exited 128: "
+        let failed = "making the copy failed: git checkout exited 128: `"
         #expect(failure.description.hasPrefix(failed))
         #expect(failure.description.count > failed.count)
         #expect(failure.description.contains(WorkCopyHarness.realPath(repository.root)) == false)

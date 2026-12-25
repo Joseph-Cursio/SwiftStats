@@ -70,7 +70,7 @@ enum DependencyGraphAdapter {
         do {
             return try JSONDecoder().decode(Node.self, from: data[start...])
         } catch {
-            throw AdapterError.unreadableOutput(name, String(describing: error))
+            throw AdapterError.unreadableOutput(name, MarkdownCode.lines(String(describing: error)))
         }
     }
 

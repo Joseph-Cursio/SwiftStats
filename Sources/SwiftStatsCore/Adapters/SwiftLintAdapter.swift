@@ -105,7 +105,7 @@ enum SwiftLintAdapter {
         do {
             return try JSONDecoder().decode([SwiftLintViolationRecord].self, from: data)
         } catch {
-            throw AdapterError.unreadableOutput(name, String(describing: error))
+            throw AdapterError.unreadableOutput(name, MarkdownCode.lines(String(describing: error)))
         }
     }
 

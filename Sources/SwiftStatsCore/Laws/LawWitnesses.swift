@@ -25,6 +25,20 @@ enum LawWitnesses {
         }
     }
 
+    /// Whether an enum case declared directly in `members`, `#if` branches
+    /// included, has associated values, which keep an enum from being
+    /// `Equatable` and `Hashable` without saying so.
+    static func hasAssociatedValues(in members: MemberBlockItemListSyntax) -> Bool {
+        members.contains { item in
+            if let cases = item.decl.as(EnumCaseDeclSyntax.self) {
+                return cases.elements.contains { $0.parameterClause != nil }
+            }
+            return item.decl.as(IfConfigDeclSyntax.self)?.clauses.contains { clause in
+                clause.elements?.as(MemberBlockItemListSyntax.self).map(hasAssociatedValues) ?? false
+            } ?? false
+        }
+    }
+
     /// The witness a file-scope function is: an `==` or `<` whose two
     /// parameters have one type, a dotted path once generic arguments,
     /// attributes and specifiers are stripped.

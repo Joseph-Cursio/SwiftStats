@@ -119,7 +119,7 @@ struct CoverageRunTests {
 
         scenario.failing = ["xcrun"]
         #expect(try CoverageHarness.failure(scenario)
-            == "`xcrun --find llvm-profdata` exited with status 1: xcrun: error: unable to find utility")
+            == "`xcrun --find llvm-profdata` exited with status 1: `xcrun: error: unable to find utility`")
     }
 
     @Test("without the LLVM tools in the toolchain and no xcrun on PATH, the run fails saying so")
@@ -197,10 +197,10 @@ struct CoverageRunTests {
             #expect(outcome.run.status.reason == """
                 `swift build --build-tests --build-system swiftbuild --enable-code-coverage --scratch-path <build>` \
                 exited with status 1: \
-                error: <package>/Sources/Lib/Lib.swift:1:21 expected parameter name followed by ':'
-                error: SwiftDriver Lib normal arm64 com.apple.xcode.tools.swift.compiler failed with a nonzero exit \
-                code. Command line:
-                error: Build failed
+                `error: <package>/Sources/Lib/Lib.swift:1:21 expected parameter name followed by ':'`
+                `error: SwiftDriver Lib normal arm64 com.apple.xcode.tools.swift.compiler failed with a nonzero exit \
+                code. Command line:`
+                `error: Build failed`
                 """)
             #expect(outcome.run.status.options == Self.invocation + Self.llvmOptions)
             #expect(outcome.run.identity == "swift:Apple Swift version 9.9 (fake)")
@@ -270,7 +270,7 @@ struct CoverageRunTests {
         #expect(try CoverageHarness.failure(scenario) == """
             `swift test --skip-build --build-system swiftbuild --enable-code-coverage --scratch-path <build>` \
             exited with status 1: \
-            error: no tests found at <build>/out/Products/Debug
+            `error: no tests found at <build>/out/Products/Debug`
             """)
     }
 }

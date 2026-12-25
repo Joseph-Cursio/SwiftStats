@@ -46,7 +46,7 @@ struct SwiftInferIndex: Decodable {
         do {
             header = try decoder.decode(Header.self, from: data)
         } catch {
-            throw AdapterError.unreadableOutput(name, String(describing: error))
+            throw AdapterError.unreadableOutput(name, MarkdownCode.lines(String(describing: error)))
         }
         guard header.schemaVersion == schemaVersion else {
             let found = header.schemaVersion.map(String.init) ?? "none"
@@ -55,7 +55,7 @@ struct SwiftInferIndex: Decodable {
         do {
             return try decoder.decode(Self.self, from: data)
         } catch {
-            throw AdapterError.unreadableOutput(name, String(describing: error))
+            throw AdapterError.unreadableOutput(name, MarkdownCode.lines(String(describing: error)))
         }
     }
 

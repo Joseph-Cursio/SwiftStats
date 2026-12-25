@@ -12,7 +12,9 @@
 //  `fileprivate`, and what caps them is the type it extends, when the
 //  module declares it (`TypeAccessIndex`), as Swift caps them: an explicit
 //  `public` member of a `private` extension of a public type is exported,
-//  one of a plain extension of an internal type is not.
+//  one of a plain extension of an internal type is not. A `where` clause
+//  with a requirement that is a private type of the file caps them at
+//  `fileprivate`.
 //
 
 import SwiftSyntax
@@ -48,11 +50,16 @@ struct AccessScope {
         return Self(defaultLevel: .internal, defaultIsWritten: false, cap: typeCap)
     }
 
-    /// The scope of the members of an extension declared here with
-    /// `modifiers`, of a type whose members `typeCap` caps; nil when the
-    /// module declares no such type.
-    func members(ofExtensionWith modifiers: DeclModifierListSyntax, typeCap: AccessLevel?) -> Self {
-        members(ofExtensionWritten: AccessLevel.written(in: modifiers), typeCap: typeCap)
+    /// The scope of the members of `node`, an extension declared here, of
+    /// a type whose members `typeCap` caps; nil when the module declares no
+    /// such type. A `where` clause that requires one of `fileScopedNames`,
+    /// the names of its file's private types, caps them too.
+    func members(of node: ExtensionDeclSyntax, typeCap: AccessLevel?, fileScopedNames: FileScopedNames) -> Self {
+        let isLimited = fileScopedNames.areRequired(by: node)
+        return members(
+            ofExtensionWritten: AccessLevel.written(in: node.modifiers),
+            typeCap: isLimited ? min(typeCap ?? .open, .fileprivate) : typeCap
+        )
     }
 
     /// The scope of the members of an extension declared here that writes

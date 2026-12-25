@@ -195,7 +195,7 @@ struct SwiftInferRunTests {
         let reason = try #require(PropertyHarness.status(first)?.reason)
         #expect(reason == PropertyHarness.status(second)?.reason)
         #expect(reason.contains("index --target Core` exited with status 64:"))
-        #expect(reason.contains("note: scratch at <tmp>/manifest\nerror: no target at <copy>/Sources/Core"))
+        #expect(reason.contains("`note: scratch at <tmp>/manifest`\n`error: no target at <copy>/Sources/Core"))
         #expect(reason.contains("/targets/") == false)
         #expect(PropertyHarness.status(unknown)?.reason
             == "swiftinferproperties wrote schemaVersion 6; SwiftStats reads 5")

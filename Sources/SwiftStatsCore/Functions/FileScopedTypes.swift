@@ -135,7 +135,7 @@ final class FileScopedTypes: SyntaxVisitor {
     /// A typealias is a name, not a type of its own, so it has no path.
     override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
         if FunctionCollector.isFileScoped(node.modifiers) || stack.last?.isFileScoped == true {
-            insertName(stack.flatMap(\.path) + [EscapedPath.bare(node.name.text)])
+            insertName(stack.flatMap(\.path) + [EscapedPath.bare(node.name.text)], isType: false)
         }
         return .skipChildren
     }
@@ -157,9 +157,10 @@ final class FileScopedTypes: SyntaxVisitor {
         .skipChildren
     }
 
-    /// Records the name at `path`, from the outermost enclosing type on.
-    private func insertName(_ path: [String]) {
-        names.insert(path, isInExtension: stack.first?.isExtension == true)
+    /// Records the name at `path`, from the outermost enclosing type on,
+    /// a type's or a typealias's.
+    private func insertName(_ path: [String], isType: Bool) {
+        names.insert(path, isType: isType, isInExtension: stack.first?.isExtension == true)
     }
 
     /// Records a type and opens its scope.
@@ -167,7 +168,7 @@ final class FileScopedTypes: SyntaxVisitor {
         let isFileScoped = FunctionCollector.isFileScoped(modifiers) || stack.last?.isFileScoped == true
         stack.append(Enclosing(name: name, path: [EscapedPath.bare(name)], isFileScoped: isFileScoped))
         if isFileScoped {
-            insertName(stack.flatMap(\.path))
+            insertName(stack.flatMap(\.path), isType: true)
             paths.insert(stack.map(\.name).joined(separator: "."))
         }
     }

@@ -40,7 +40,7 @@ struct MutationRunFailureTests {
 
         #expect(run.status.state == .failed)
         #expect(run.status.reason == "the warm build (`swift build --build-tests`) exited 1: "
-            + "Compiling Lib\n<copy>/Sources/Lib/Lib.swift:1:1: error: boom")
+            + "`Compiling Lib`\n`<copy>/Sources/Lib/Lib.swift:1:1: error: boom`")
         #expect(harness.fake.calls(of: "swift-mutator").isEmpty)
         #expect(FileClone.exists(harness.directory.appendingPathComponent("work")) == false)
         #expect(run.identity == nil && run.status.version == nil)

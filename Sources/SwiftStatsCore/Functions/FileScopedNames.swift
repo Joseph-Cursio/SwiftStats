@@ -14,6 +14,10 @@
 //  type nested in a superclass (`Dog.Tag` for `Animal.Tag`), or one that a
 //  protocol the extended type conforms to declares.
 //
+//  Swift also caps such members' access (PRD §7.5), in fewer cases: when a
+//  requirement of the `where` clause is such a name, not when one has it
+//  inside another type (`Element == [Coin]`).
+//
 
 import SwiftSyntax
 
@@ -65,6 +69,8 @@ struct FileScopedNames {
     /// Each path's components, without backticks, as UTF-8 bytes: Swift
     /// tells names apart by them.
     private var paths: Set<[[UInt8]]> = []
+    /// Those of `paths` that are types', not typealiases'.
+    private var typePaths: Set<[[UInt8]]> = []
 
     /// No names, in a file of `module`.
     init(module: String?) {
@@ -76,14 +82,59 @@ struct FileScopedNames {
         path.map { Array($0.utf8) }
     }
 
-    /// Adds the declaration at `path`, which may start with the module when
-    /// it starts with an extension's type (`extension Lib.Plain`); a type
-    /// called like the module is no module.
-    mutating func insert(_ path: [String], isInExtension: Bool) {
-        paths.insert(Self.bytes(path))
-        if isInExtension {
-            paths.insert(Self.bytes(withoutModule(path)))
+    /// The type on the right of `requirement`. The left is what is being
+    /// constrained: the `Key` of `Key == String` is a parameter of the
+    /// extended type, whatever else in the file is called that.
+    private static func requiredType(_ requirement: GenericRequirementSyntax.Requirement) -> TypeSyntax? {
+        switch requirement {
+        case .conformanceRequirement(let conformance):
+            conformance.rightType
+
+        case .sameTypeRequirement(let sameType):
+            sameType.rightType.as(TypeSyntax.self)
+
+        case .layoutRequirement:
+            nil
         }
+    }
+
+    /// The types `type` is composed of with `&`, out of any parentheses;
+    /// `type` itself when it isn't a composition.
+    private static func parts(of type: TypeSyntax) -> [TypeSyntax] {
+        if let composition = type.as(CompositionTypeSyntax.self) {
+            return composition.elements.flatMap { parts(of: $0.type) }
+        }
+        if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
+            return parts(of: only.type)
+        }
+        return [type]
+    }
+
+    /// Adds the declaration at `path`, a type or a typealias, which may
+    /// start with the module when it starts with an extension's type
+    /// (`extension Lib.Plain`); a type called like the module is no module.
+    mutating func insert(_ path: [String], isType: Bool, isInExtension: Bool) {
+        let spellings = isInExtension ? [path, withoutModule(path)] : [path]
+        paths.formUnion(spellings.map(Self.bytes))
+        if isType {
+            typePaths.formUnion(spellings.map(Self.bytes))
+        }
+    }
+
+    /// Whether a requirement of the `where` clause of `node` is one of
+    /// them, or a type nested in one, which caps its members' access at
+    /// `fileprivate`. As the compiler does, this looks into `&`, but not at
+    /// what a type is made of: a generic argument, the element of an array,
+    /// an optional or a tuple, a function's types, the protocol of an `any`.
+    func areRequired(by node: ExtensionDeclSyntax) -> Bool {
+        guard paths.isEmpty == false, let whereClause = node.genericWhereClause else {
+            return false
+        }
+        let scope = path(of: node.extendedType)
+        return whereClause.requirements
+            .compactMap { Self.requiredType($0.requirement) }
+            .flatMap(Self.parts)
+            .contains { isOne($0, in: scope) }
     }
 
     /// Whether `node` names one of them in the type it extends, that type's
@@ -132,9 +183,33 @@ struct FileScopedNames {
         return base.isEmpty ? [] : base + [EscapedPath.bare(member.name.text)]
     }
 
+    /// Whether `type` is one of them or nested in one that is a type, by
+    /// its whole name or, for one nested in the type at `scope`, by the
+    /// rest of it. A type reached through a private typealias isn't
+    /// private.
+    private func isOne(_ type: TypeSyntax, in scope: [String]) -> Bool {
+        guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self) else {
+            return false
+        }
+        let written = path(of: type)
+        guard written.isEmpty == false else {
+            return false
+        }
+        return [[], scope].contains { outer in
+            contains(outer + written) || written.indices.dropFirst().contains { count in
+                contains(outer + written.prefix(count), in: typePaths)
+            }
+        }
+    }
+
     /// Whether `path` is one of them, with or without its module.
     private func contains(_ path: [String]) -> Bool {
-        paths.contains(Self.bytes(path)) || paths.contains(Self.bytes(withoutModule(path)))
+        contains(path, in: paths)
+    }
+
+    /// Whether `path` is in `known`, with or without its module.
+    private func contains(_ path: [String], in known: Set<[[UInt8]]>) -> Bool {
+        known.contains(Self.bytes(path)) || known.contains(Self.bytes(withoutModule(path)))
     }
 
     /// `path` without the module it starts with; `path` itself when it

@@ -67,7 +67,7 @@ struct PeripheryRetentionTests {
             let periphery = try #require(outcome.statuses["periphery"])
             #expect(periphery.state == .failed)
             #expect(periphery.reason
-                == "outskirts scan (production) was stopped by signal 15: fatal error: out of memory")
+                == "outskirts scan (production) was stopped by signal 15: `fatal error: out of memory`")
             #expect(fake.calls == ["version", "roots", "production"])
             #expect(outcome.report.deadCode == nil)
             #expect(outcome.statuses["index"]?.state == .ran)

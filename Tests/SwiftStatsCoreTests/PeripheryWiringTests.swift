@@ -127,7 +127,7 @@ struct PeripheryWiringTests {
         try await scan.run { _, outcome in
             #expect(outcome.statuses["periphery"]?.state == .failed)
             #expect(outcome.statuses["periphery"]?.reason
-                == "outskirts scan (roots) exited 1: error: explained on standard output at <package>/x")
+                == "outskirts scan (roots) exited 1: `error: explained on standard output at <package>/x`")
             #expect(fake.calls == ["version", "roots"])
         }
     }

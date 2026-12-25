@@ -15,7 +15,7 @@ struct ProcessOutput {
     let termination: ProcessTermination
     /// Standard output.
     let output: Data
-    /// Standard error, decoded as UTF-8 (empty when it isn't).
+    /// Standard error, as text (`ProcessRunner.text(of:)`).
     let errorText: String
 
     /// What `process`, which has exited, left: `output` and `errorText`.

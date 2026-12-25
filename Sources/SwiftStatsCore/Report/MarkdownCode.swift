@@ -17,7 +17,9 @@
 //  should have no line endings, since CommonMark reads one in a span as a
 //  space: keys, names, paths, USRs and signatures hold none, and a
 //  command holds one only if a path or argument in it does (a `--skip`
-//  regex can).
+//  regex can). Words that others wrote, where `<Int>` or `*` isn't meant
+//  as Markdown, can hold them, so each line gets a span of its own: what a
+//  failed tool printed, a commit's subject and a compiler's message.
 //
 
 /// Writes code spans.
@@ -40,6 +42,13 @@ enum MarkdownCode {
         let fence = String(repeating: "`", count: longest + 1)
         let padding = isPadded(scalars) ? " " : ""
         return fence + padding + text + padding + fence
+    }
+
+    /// `text` with each line that isn't empty as one code span, line
+    /// breaks between them, so it shows as it was written; empty when
+    /// `text` is.
+    static func lines(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).map { span(String($0)) }.joined(separator: "\n")
     }
 
     /// Whether a span of `scalars` needs a space inside each fence: when it

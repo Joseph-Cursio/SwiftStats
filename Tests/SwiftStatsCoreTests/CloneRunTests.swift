@@ -90,8 +90,8 @@ struct CloneRunTests {
         #expect(ran.clones?.classes.count == 11)
         #expect(CloneHarness.status(failed)?.state == .failed)
         #expect(CloneHarness.status(failed)?.reason == """
-            `swift-clone-detector --type3` over 8 files exited with status 64: Error: no .swift files found
-            Usage: swift-clone-detector [<options>]
+            `swift-clone-detector --type3` over 8 files exited with status 64: `Error: no .swift files found`
+            `Usage: swift-clone-detector [<options>]`
             """)
         #expect(CloneHarness.status(failed)?.options == SwiftCloneDetectorAdapter.options)
         #expect(CloneHarness.status(misnamed)?.state == .failed)
@@ -118,7 +118,7 @@ struct CloneRunTests {
         let report = try Self.scan(package, tool)
 
         #expect(CloneHarness.status(report)?.reason
-            == "`swift-clone-detector` over 1 file exited with status 64: Error: unreadable")
+            == "`swift-clone-detector` over 1 file exited with status 64: `Error: unreadable`")
     }
 
     @Test("with no file to read the tool isn't run, and the collector ran with no classes; disabled, it is skipped")

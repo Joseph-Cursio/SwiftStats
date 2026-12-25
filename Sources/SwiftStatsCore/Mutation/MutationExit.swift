@@ -119,7 +119,7 @@ struct MutationExit: Equatable, Sendable {
     /// `swift-mutator exited <status>`, followed by `tail` when it isn't
     /// empty.
     private static func exitedReason(_ status: Int32, tail: String) -> String {
-        "swift-mutator exited \(status)" + (tail.isEmpty ? "" : ": \(tail)")
+        "swift-mutator exited \(status)" + (tail.isEmpty ? "" : ": " + MarkdownCode.lines(tail))
     }
 
     /// The state after an interruption by signal `number`: failed, and
@@ -194,7 +194,8 @@ struct MutationExit: Equatable, Sendable {
             let total = max(stop.failedTestCount ?? stop.failedTests.count, stop.failedTests.count)
             let listed = stop.failedTests.prefix(listedFailedTests)
             let more = total - listed.count
-            words += "; failing: " + listed.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
+            words += "; failing: " + listed.map(MarkdownCode.span).joined(separator: ", ")
+                + (more > 0 ? " and \(more) more" : "")
         }
         return words + "; " + baselineAdvice
     }
