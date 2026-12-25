@@ -12,7 +12,8 @@ struct ProbeOptions {
     /// The usage line, printed with any argument error.
     static let usage = "usage: coupling-probe <package root> [--table <PlatformTable.json>] "
         + "[--ignores-case-statements] [--output <file>]\n"
-        + "       coupling-probe sites <positions.json> [--output <file>]"
+        + "       coupling-probe sites <positions.json> [--output <file>]\n"
+        + "       coupling-probe spans <files.json> [--output <file>]"
 
     /// The package to describe and analyse.
     let root: String

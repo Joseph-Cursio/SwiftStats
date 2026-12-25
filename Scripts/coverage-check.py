@@ -34,8 +34,13 @@ build directory, and what llvm-cov itself prints, and runs these checks
       name the record holding them. Names are read from the demangler's
       node tree (`swift demangle --tree-only`). Every exception is listed.
   1e  a reimplementation of the mapping rules (design section 2) gives
-      exactly the scan JSON's `coverage`: records, attachments, unmapped
-      entries, dropped files, bundles, saturation and per-file lines.
+      exactly the scan JSON's `coverage`: records (but not their `link`,
+      `linkedTests` and `directTests`), attachments, unmapped entries,
+      dropped files, bundles, saturation, per-file lines and, from scan
+      schema 12 on, each file's `markers` and `generated` and each
+      attachment's `onUse` and `generated` (PRD section 7.8, "Figures" and
+      "JSON"). A difference names the fields that differ, with this script's
+      value and the scan's.
   2   unmapped entries are listed, and at least 95% of the code regions of
       kept files' entries that fall inside records are mapped; attached
       entries and entries of unscanned files are counted separately.
@@ -46,10 +51,43 @@ SwiftStats' Swift code. One input is approximate: a file with top-level code
 needs its top-level statement lines, which this script finds with a small
 tokenizer (`statement_lines`); no other file needs them.
 
+The crash marks (`markers`) and `onUse` need a real parse of the source:
+where each `!`, closure, block and condition is. `swiftc -dump-parse` gives
+expressions no positions, so the checker's own SwiftSyntax program lists them
+(the `spans` mode of `Scripts/coupling-probe`, which shares no code with
+SwiftStats), and every judgement on them is made here (`SourceMarks`). What
+the compiler counts was read from its own coverage maps and checked against
+programs that record what ran. What this script can't tell:
+
+  - which call or getter under a `try` threw. What PRD §7.8 names is taken
+    to throw: a member with the name of a property the package declares with
+    `get throws`, a task's awaited `value`, and an awaited `async let`. When a region
+    starts after a call there, or none can because the call ends a `try?` or
+    a `return`, nothing else is, so a getter of another package that threw
+    goes unnoticed, as does one read by its bare name (`count` for
+    `self.count`);
+  - that the compiler counts wrong in the second side of a `?:` in a
+    `while`'s later condition or a `for`'s `where`, or in a result builder
+    after an `if` whose own body a `try` may have left: a mark there that ran
+    can read as not run. In a builder, one after a call that threw can read
+    as run, its count being below 0, which reads as the largest;
+  - which type an `.init(…)` inside a list makes: `onUse` leaves out the
+    closure given to it;
+  - that an initialiser can only call its closure when the type inherits it,
+    or writes the closure's type as an alias of another module: `onUse`
+    counts the closure. One in an `#if` branch that isn't compiled is taken
+    to be there, so `onUse` can leave a closure out.
+
+A file's `generated` is the scan's own (`files`), as are its records and
+types. A scan whose `schemaVersion` is newer than this script knows
+(KNOWN_SCHEMA) is refused, since it can hold fields this script would have to
+check; one older than 12 is checked without the four fields, and without the
+probe.
+
 Usage:
     Scripts/coverage-check.py <package-dir> <scan.json> [--tools <bin dir>]
                               [--build <coverage build dir>] [--all]
-                              [--dump <path>]
+                              [--dump <path>] [--probe <binary>]
 
 <scan.json> is `swiftstats scan --coverage --format json` of <package-dir>,
 run right before, so the build directory still holds that run's export,
@@ -63,25 +101,38 @@ the build directory as its scratch path,
 and each test process's profile (`<signature>.profdata`, which the collector
 leaves there) is tied to the bundle whose test module's functions it ran. `--all` lists
 every difference instead of the first 20 of each kind; `--dump` writes the
-reimplementation's coverage report as JSON.
+reimplementation's coverage report as JSON. `--probe` names a built
+`coupling-probe`; without it the script builds one, in a copy in the
+temporary folder (`TMPDIR`), which takes some minutes the first time and is
+used again until the probe's source changes.
 
 Exit status is 0 when every check passes, 1 when one fails, 2 on bad input.
 """
 
 import argparse
+import bisect
 import glob
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 INT64_MAX = 2**63 - 1
 BUILD_DIRECTORY = ".swiftstats/coverage-build"
 CODE, EXPANSION, SKIPPED, GAP = 0, 1, 2, 3
 LIMIT = 20
+# The newest scan `schemaVersion` this script knows. 12 brought the four
+# fields of ADDED_FIELDS; 13 only `conditionalReferences` on syntax type
+# edges, which are no part of the coverage.
+KNOWN_SCHEMA = 13
+# The fields 1e compares only from a `schemaVersion` on.
+ADDED_FIELDS = {"files": {"markers": 12, "generated": 12}, "attachments": {"onUse": 12, "generated": 12}}
 
 NO_DATA = "no coverage data"
 NOT_LINKED = "not linked into any test bundle"
@@ -918,6 +969,14 @@ class Package:
         self.real_root = os.path.realpath(root)
         with open(scan_path) as handle:
             self.scan = json.load(handle)
+        self.schema = self.scan.get("schemaVersion")
+        if type(self.schema) is not int:  # `true` is an int to Python
+            fail(f"{scan_path} has no schemaVersion that is a whole number ({self.schema!r}); it isn't a "
+                 "`swiftstats scan --format json`")
+        if self.schema > KNOWN_SCHEMA:
+            fail(f"{scan_path} has schemaVersion {self.schema}, and this script knows up to {KNOWN_SCHEMA}: read what "
+                 "the new version brought to `coverage` in Docs/PRD.md, teach this script to check it, and raise "
+                 "KNOWN_SCHEMA")
         self.coverage = self.scan.get("coverage")
         if self.coverage is None:
             fail(f"{scan_path} has no coverage report; run `swiftstats scan --coverage --format json`")
@@ -1151,12 +1210,495 @@ def record_range(record):
     return position(record["range"]["start"]), position(record["range"]["end"])
 
 
+# --------------------------------------------------------------------------
+# Crash marks: the force unwraps, `try!` and `as!` a line's count doesn't
+# settle (PRD §7.8, "Figures"), and the regions using an instance runs
+# ("JSON", `onUse`). What the compiler counts, and with which counter, was
+# read from `swiftc -emit-silgen -profile-coverage-mapping`, whose coverage
+# maps give each region's counter as an expression.
+
+# The spans whose code the compiler counts, if at all, in entries of its own:
+# no region around one counts what is in it.
+SCOPES = {"body", "closure", "default argument", "initial value"}
+# The code with a counter of its own, which is right whatever ran before it.
+COUNTED = {"then", "guard else", "loop body", "repeat body", "repeat condition", "switch case", "catch body",
+           "ternary then"}
+# The code whose count is worked out from the count before the statement.
+WORKED_OUT = {"otherwise", "ternary else"}
+# The code the compiler counts with the code before it, which can run alone.
+SKIPPABLE = {"skipped", "later condition", "for filter", "catch item"}
+# The spans that hold statements.
+BLOCKS = {"body", "closure", "then", "otherwise", "guard else", "loop body", "repeat body", "do body", "catch body",
+          "switch case", "defer body"}
+# The blocks nothing runs on from when their last statement leaves them, so
+# the compiler takes their whole count off the code after.
+CLOSABLE = {"then", "otherwise", "guard else", "do body", "catch body", "switch case"}
+# How an entry's name ends when it is a closure's, and an autoclosure's.
+CLOSURE = re.compile(r"fU\d*_$")
+AUTOCLOSURE = re.compile(r"fu\d*_$")
+
+
+class Span:
+    """A piece of syntax the probe found: its kind and place, and the name,
+    label, partner and flag `SpanKind.swift` gives it."""
+
+    __slots__ = ("kind", "start", "end", "name", "label", "partner", "flag")
+
+    def __init__(self, raw):
+        self.kind = raw["kind"]
+        self.start = position(raw["start"])
+        self.end = position(raw["end"])
+        self.name = raw.get("name")
+        self.label = raw.get("label")
+        self.partner = position(raw["partner"]) if raw.get("partner") else None
+        self.flag = raw["flag"]
+
+    def holds(self, point):
+        return self.start <= point < self.end
+
+    def order(self):
+        """Sorts an outer span before those in it. The only spans of one
+        range whose order matters are an initial value and its closure."""
+        return self.start, _negated(self.end), self.kind == "closure"
+
+    def surrounds(self, other):
+        return self is not other and self.start <= other.start and other.end <= self.end
+
+
+class Entry:
+    """An export entry's code regions in its file, from the first's start to
+    the last end: a function's first region holds the others, but top-level
+    code has a region for each statement."""
+
+    __slots__ = ("name", "code", "start", "end")
+
+    def __init__(self, name, code):
+        self.name = name
+        self.code = code
+        self.start = min(r.start for r in code)
+        self.end = max(r.end for r in code)
+
+
+class SourceMarks:
+    """One file's syntax beside its entries: whether each crash mark ran."""
+
+    def __init__(self, spans, entries, inactive, throwing):
+        """`inactive` holds the ranges the compiler skipped, whose code
+        neither leaves a function nor throws, and `throwing` the names of the
+        properties the package declares with `get throws`."""
+        self.spans = [s for s in spans if not any(start <= s.start < end for start, end in inactive)]
+        self.entries = entries
+        self.throwing = throwing
+        self.starts = {s.start for s in self.spans if s.kind != "mark"}  # no region starts at a `!` for its sake
+        self.by_kind = defaultdict(list)
+        for span in self.spans:
+            self.by_kind[span.kind].append(span)
+        self.scopes = sorted(self.of(SCOPES), key=Span.order)  # an outer one before those in it
+        self.scope_starts = [s.start for s in self.scopes]
+        self.outer = {}  # scope -> the one around it
+        for index, span in enumerate(self.scopes):
+            around = self.scopes[index - 1] if index else None
+            while around is not None and not around.surrounds(span):
+                around = self.outer[around]
+            self.outer[span] = around
+        self.calm = {}
+        self.uncounted = {}
+
+    def of(self, kinds):
+        return [s for kind in sorted(kinds) for s in self.by_kind[kind]]
+
+    @staticmethod
+    def innermost(spans):
+        return max(spans, key=Span.order, default=None)
+
+    def scope(self, point):
+        """The innermost span of SCOPES holding `point`. Of an initial value
+        and the closure that is all of it, the closure."""
+        index = bisect.bisect_right(self.scope_starts, point)
+        found = self.scopes[index - 1] if index else None
+        while found is not None and not found.holds(point):
+            found = self.outer[found]
+        return found
+
+    @staticmethod
+    def region_at(point, entries):
+        """The innermost region holding `point`, with its entry. Of regions
+        with one range, such as an initial value's and that of the closure
+        that is all of it, the innermost closure's says; else the largest
+        count, as for a record's regions."""
+        def rank(found):
+            region, entry = found
+            depth = len(entry.name) if CLOSURE.search(entry.name) else 0
+            return region.start, _negated(region.end), depth, region.count
+        holding = [(r, e) for e in entries if e.start <= point < e.end for r in e.code if r.start <= point < r.end]
+        return max(holding, key=rank, default=(None, None))
+
+    def verdict(self, point):
+        """`ran`, `unrun`, `uncounted` (no region counts the code there) or
+        `unsure` (its region counts more than it, or its count is wrong)."""
+        scope = self.scope(point)
+        entries = self.entries
+        if scope is not None:
+            entries = [e for e in entries if scope.start <= e.start and e.end <= scope.end]
+        region, entry = self.region_at(point, entries)
+        if region is None:
+            # The compiler leaves out what no code reaches, too.
+            region, _ = self.region_at(point, self.entries)
+            return "uncounted" if region is None or region.count > 0 else "unrun"
+        around = [s for s in self.spans if s.holds(point) and entry.start <= s.start and s.end <= entry.end]
+        around.sort(key=Span.order)
+        deferred = min((i for i, s in enumerate(around) if s.kind == "defer body"), default=len(around))
+        is_calm = scope is not None and scope.start == entry.start and self.is_calm(scope)
+        since = entry.start  # where the code counted with this began
+        can_skip = False
+        is_worked_out = False  # from another count than its statement's
+        for index in range(len(around) - 1, -1, -1):
+            span = around[index]
+            in_defer = index > deferred
+            if span.kind == "statement" and is_calm and self.is_miscounted(span, entry):
+                # Its block began, so it ran, whatever its count: a count
+                # above 0 is right to say so, but one worked out from it, and
+                # 0, can be wrong.
+                if region.count == 0 or is_worked_out:
+                    return "unsure"
+            elif span.kind == "statement" and not is_calm:
+                # After a `break` its count can be below 0 too, which reads as
+                # the largest.
+                if (region.count in (0, INT64_MAX) or is_worked_out) and self.follows_break(span, entry):
+                    return "unsure"
+                if (region.count == 0 or is_worked_out) and self.follows_miscount(span, entry):
+                    return "unsure"
+            if span.kind in SKIPPABLE:
+                can_skip = True
+            elif span.kind == "case label" and not in_defer:
+                # The case's region counts its body, not its label.
+                return "unrun" if self.verdict(span.partner) == "unrun" else "unsure"
+            elif in_defer:
+                # The compiler starts no region in a `defer`.
+                can_skip = can_skip or span.kind in (COUNTED | WORKED_OUT) - {"repeat body", "repeat condition"}
+            elif span.kind == "repeat condition":
+                since = span.partner
+                can_skip = can_skip or self.skips_condition(since)
+                break
+            elif span.kind in COUNTED:
+                since = span.start
+                break
+            is_worked_out = is_worked_out or span.kind in WORKED_OUT
+        if region.count == 0:
+            return "unrun"
+        can_skip = can_skip or any(self.error_skips(error, since, point, region) for error in self.errors(entry))
+        return "unsure" if can_skip else "ran"
+
+    def skips_condition(self, start):
+        """Whether the `repeat` body at `start` can be left without coming
+        to its condition, which the compiler counts with it."""
+        body = next(s for s in self.of({"repeat body"}) if s.start == start)
+        for leave in self.leaving():
+            if body.surrounds(leave) and self.scope(leave.start) is self.scope(start):
+                loop = self.innermost(s for s in self.of({"loop body", "repeat body"}) if s.surrounds(leave))
+                if leave.name == "continue" and not leave.flag and loop is body:
+                    continue
+                if leave.name not in ("break", "continue") or self.breaks_out(leave, body):
+                    return True
+        return False
+
+    # ---- counts that can't be right
+
+    def leaving(self):
+        """The spans that can leave the block they are in: `return` and the
+        like, and what can throw."""
+        return self.of({"leave", "throwing loop"}) + [s for s in self.of({"attempt"}) if s.name == ""]
+
+    def is_calm(self, scope):
+        """Whether `scope` is a function or closure that nothing can leave
+        early. A `break` or `continue` only leaves a block in it."""
+        if scope not in self.calm:
+            self.calm[scope] = scope.kind in ("body", "closure") and not any(
+                self.scope(s.start) is scope and self.is_early(s, scope) for s in self.leaving())
+        return self.calm[scope]
+
+    def is_early(self, leave, scope):
+        """Whether what can leave `scope` there can skip a statement of it. A
+        `return` can't when nothing comes after the statement it is in, nor
+        after those that one is in."""
+        if leave.name in ("break", "continue"):
+            return False
+        if leave.name != "return":
+            return True
+        block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(leave))
+        while block is not None and block is not scope:
+            if block.kind in ("loop body", "repeat body", "defer body"):
+                return True
+            around = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(block))
+            own = self.innermost(s for s in self.of({"statement"}) if s.surrounds(block) and around.surrounds(s))
+            if own is None or any(s.start >= own.end and around.surrounds(s) for s in self.of({"statement"})):
+                return True
+            block = around
+        return False
+
+    def breaks_out(self, leave, block):
+        """Whether a `break` or `continue` leaves `block`, which it is in: a
+        loop or `case` in the block isn't what it leaves."""
+        if leave.flag:  # it names what it leaves, which can be anything around it
+            return True
+        kinds = {"loop body", "repeat body"} | ({"switch case"} if leave.name == "break" else set())
+        left = self.innermost(s for s in self.of(kinds) if s.surrounds(leave))
+        return left is None or not block.surrounds(left)
+
+    def is_miscounted(self, statement, entry):
+        """Whether a statement has another count than its block's start, in
+        a function nothing leaves early. In a result builder, the code after
+        an `if` with no `else` gets twice the count of the `if`'s body; and
+        in any function, a `break` is taken off the code after a `repeat`."""
+        block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
+        if block is None or any(block.surrounds(s) and s.start < statement.start and self.breaks_out(s, block)
+                                for s in self.of({"leave"}) if self.scope(s.start) is self.scope(statement.start)):
+            return False
+        own, _ = self.region_at(statement.start, [entry])
+        begun, _ = self.region_at(block.start, [entry])
+        return own is not None and begun is not None and own.count != begun.count
+
+    def follows_break(self, statement, entry):
+        """Whether a `break` or `continue` of a `repeat` before `statement`
+        in its block ran: the compiler takes each off the code after."""
+        block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
+        before = [b for b in self.of({"repeat body"}) if block is not None and block.surrounds(b)
+                  and b.end <= statement.start and self.scope(b.start) is self.scope(statement.start)]
+        return any(leave.name in ("break", "continue") and body.surrounds(leave) and self.breaks_out(leave, body)
+                   and self.has_run(leave, body, entry) for body in before for leave in self.of({"leave"}))
+
+    def follows_miscount(self, statement, entry):
+        """Whether `statement` is, or comes after, one with another count
+        than the one before it in the block, which nothing left there: as
+        after an `if` with no `else` in a result builder."""
+        block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
+        before = [(s, self.region_at(s.start, [entry])[0]) for s in self.of({"statement"})
+                  if block is not None and block.surrounds(s) and s.start <= statement.start
+                  and self.innermost(b for b in self.of(BLOCKS) if b.surrounds(s)) is block]
+        return any(own is not None and after is not None and own.count != after.count and not any(
+            one.surrounds(s) and self.has_run(s, one, entry)
+            and (s.name not in ("break", "continue") or self.breaks_out(s, block)) for s in self.leaving())
+            for (one, own), (_, after) in zip(before, before[1:]))
+
+    def has_run(self, leave, around, entry):
+        """Whether the code of `leave` ran, in the scope of `around`."""
+        region, _ = self.region_at(leave.start, [entry])
+        return region is not None and region.count > 0 and self.scope(leave.start) is self.scope(around.start)
+
+    # ---- errors the compiler doesn't count
+
+    def errors(self, entry):
+        """(span, places): what can throw in `entry` without a call that
+        does, and each place it can throw at. The compiler starts a region
+        after a call that can throw, taking the errors off its count, but
+        none after a getter, an `async let` or a `for try await`."""
+        if entry in self.uncounted:
+            return self.uncounted[entry]
+        found = self.uncounted[entry] = []
+        for span in self.of({"attempt", "throwing loop"}):
+            if not entry.start <= span.start < entry.end:
+                continue
+            if span.kind == "throwing loop":
+                found.append((span, [span.end]))
+            elif span.name != "!":
+                places = [s.end for s in self.under({"member", "name"}, span) if self.can_throw(s)]
+                if not self.is_counted(span, entry):
+                    kinds = {"member", "call"} if self.in_defer(span) else {"member"}
+                    places += [s.end for s in self.under(kinds, span) or self.under({"name"}, span)]
+                found.append((span, places))
+        return found
+
+    def can_throw(self, read):
+        """Whether what is read there is taken to throw, whatever is called
+        beside it: a member named like a property the package declares with
+        `get throws`, a task's awaited `value`, or an awaited `async let`."""
+        is_awaited = any(s.surrounds(read) for s in self.of({"awaited"}))
+        if read.kind == "member":
+            return read.name in self.throwing or (read.name == "value" and is_awaited)
+        return is_awaited and any(s.name == read.name and s.surrounds(read) for s in self.of({"async let"}))
+
+    def in_defer(self, span):
+        scope = self.scope(span.start)
+        return any(s.surrounds(span) and self.scope(s.start) is scope for s in self.of({"defer body"}))
+
+    def under(self, kinds, attempt):
+        """The spans of `kinds` under `attempt` itself: those in a closure or
+        under a `try` in it aren't."""
+        nested = [s for s in self.of({"attempt"}) if attempt.surrounds(s)]
+        scope = self.scope(attempt.start)
+        return [s for s in self.of(kinds) if attempt.start <= s.start and s.end <= attempt.end
+                and self.scope(s.start) is scope and not any(n.surrounds(s) for n in nested)]
+
+    def is_counted(self, attempt, entry):
+        """Whether a call under `attempt` itself throws: a region starts
+        after it, or would, but for the end of the region it is in, which
+        leaves it empty and out of the export. None starts after a call that
+        ends a `return`, `throw` or `try?`, whether it throws or not: it is
+        taken to."""
+        if self.in_defer(attempt):
+            return False
+        nested = [s for s in self.of({"attempt"}) if attempt.surrounds(s)]
+        if any(attempt.start < r.start <= attempt.end and r.start not in self.starts
+               and not any(n.start < r.start <= n.end for n in nested) for r in entry.code):
+            return True
+        last = {r.end for r in entry.code} | {s.end for s in self.of({"leave"})}
+        if attempt.name == "?":
+            last.add(attempt.end)
+        return any(call.end in last for call in self.under({"call"}, attempt))
+
+    def error_skips(self, error, since, point, region):
+        """Whether an error thrown after `since` can skip the code at
+        `point`, whose region counts it all the same."""
+        thrower, places = error
+        scope = self.scope(thrower.start)
+        if scope is not self.scope(point) or not any(since <= place <= point for place in places):
+            return False  # an error in a closure leaves the closure, and its call throws it on
+        if thrower.name == "?":
+            return thrower.holds(point)
+        around = [s for s in self.spans if s.surrounds(thrower) and self.scope(s.start) is scope]
+        if any(s.holds(point) and any(o.start == s.partner for o in around) for s in self.of(WORKED_OUT)):
+            return False  # the other side of the same `if` or `?:`
+        for span in sorted(around, key=Span.order, reverse=True):
+            if span.kind == "attempt" and span.name != "":  # `try?` goes on after it, `try!` ends the process
+                return span.name == "?" and span.holds(point)
+            if span.holds(point):
+                if span.kind == "do body":
+                    return True
+                continue
+            if span.kind == "defer body" or (span.kind in CLOSABLE and span.flag):
+                return False
+            if span.kind == "do body":
+                whole = next((s for s in self.of({"do statement"}) if s.start == span.partner), None)
+                if whole is not None and whole.flag:
+                    return self.catch_skips(whole, point, region)
+        return True
+
+    def catch_skips(self, whole, point, region):
+        """The same when the `do` statement `whole` catches the error."""
+        scope = self.scope(whole.start)
+        bodies = [s for s in self.of({"catch body"}) if s.partner == whole.start]
+        words = {s.name for s in self.leaving()
+                 if self.scope(s.start) is scope and any(b.surrounds(s) for b in bodies)}
+        if not words:
+            # Every way through it goes on after it, but the error is counted
+            # twice there. That count is above 0 rightly, unless something
+            # else is taken off it: what left after it or a call in the
+            # `try?` around `point`, or an `if`'s body, from which its `else`
+            # is worked out.
+            after = [s for s in self.leaving() + self.of({"attempt"}) if whole.end <= s.start]
+            is_less = any(s.holds(point) if s.name == "?" else s.end <= point and self.scope(s.start) is scope
+                          for s in after)
+            is_worked_out = any(whole.end <= s.start and s.holds(point) for s in self.of(WORKED_OUT))
+            return (is_less or is_worked_out) and region.start != whole.end and not self.in_defer(whole)
+        loop = self.innermost(s for s in self.of({"loop body", "repeat body"}) if s.surrounds(whole))
+        return not words <= {"break", "continue"} or loop is None or loop.holds(point)
+
+    # ---- the figures
+
+    def lines(self, counted):
+        """The scan's `markers`: for each rule on a mapped line whose count
+        doesn't say of all its marks that they ran, or that none did, how
+        many there are of each verdict. `counted` is the file's line data."""
+        by_line = defaultdict(list)
+        for mark in self.of({"mark"}):
+            if mark.partner[0] in counted:  # SwiftProjectLint gives the line the expression starts on
+                by_line[(mark.partner[0], mark.name)].append(self.verdict(mark.start))
+        out = []
+        for (line, rule), verdicts in sorted(by_line.items()):
+            count, partly = counted[line]
+            if not partly and set(verdicts) == {"ran" if count > 0 else "unrun"}:
+                continue
+            out.append({"line": line, "rule": rule, "total": len(verdicts),
+                        **{name: verdicts.count(name) for name in ("uncounted", "unrun", "unsure")}})
+        return out
+
+    def runs_on_use(self, entry, record, called):
+        """Whether PRD §7.8 counts `entry`, which is attached to the type
+        `record`, among what using an instance runs and building one
+        doesn't: it is a lazy property's getter, or a closure that nothing
+        called or that the type keeps. An autoclosure is neither, and nor is
+        a closure in one that the type keeps, which no list there names.
+        `called` holds the labels of the closures the type's initialisers
+        can only call."""
+        if AUTOCLOSURE.search(entry.name):
+            return False
+        if not CLOSURE.search(entry.name):
+            return any(s.flag and (s.start, s.end) == (entry.start, entry.end) for s in self.of({"initial value"}))
+        if entry.code[0].count == 0:
+            return True
+        own = self.innermost(s for s in self.of({"closure"}) if s.start <= entry.start and entry.end <= s.end)
+        return own is not None and self.is_kept(own, record, called)
+
+    def is_kept(self, closure, record, called):
+        """Whether the type `record` keeps a closure in an initial value: it
+        is the whole value, or an argument of the type's own initialiser,
+        when none can only call a closure with its label (`called`). A first
+        trailing closure can have any label."""
+        value = self.innermost(s for s in self.of({"initial value"}) if s.surrounds(closure))
+        if value is None:
+            return False
+        if closure.flag and self.outer[closure] is value:
+            return True
+        if closure.name is None or (closure.label in called if closure.label else called):
+            return False
+        name = plain_names(record["name"])
+        made = plain_names(closure.name).removesuffix(".init")
+        if closure.name == ".init":
+            # It makes what the property's type says when it is the whole
+            # value; in an argument or a list, the source doesn't say what.
+            call = self.innermost(s for s in self.of({"call"}) if s.surrounds(closure))
+            if call is None or (call.start, call.end) != (value.start, value.end):
+                return False
+            made = plain_names((value.name or "").strip("()?! "))
+        return made in ("Self", name, f"{record['module']}.{name}") or (made and name.endswith("." + made))
+
+
+def read_spans(probe, root, files):
+    """{file: spans} of the package's `files`, from the probe's `spans` mode."""
+    with tempfile.TemporaryDirectory(prefix="coverage-check-") as scratch:
+        request, answer = os.path.join(scratch, "files.json"), os.path.join(scratch, "spans.json")
+        with open(request, "w", encoding="utf-8") as handle:
+            json.dump({"root": root, "files": files}, handle)
+        run([probe, "spans", request, "--output", answer])
+        with open(answer, encoding="utf-8") as handle:
+            read = json.load(handle)["files"]
+    unread = [file["path"] for file in read if not file["readable"]]
+    if unread:
+        fail(f"the probe can't read {', '.join(unread)}")
+    return {file["path"]: [Span(raw) for raw in file["spans"]] for file in read}
+
+
+def build_probe():
+    """The probe's binary, built from `Scripts/coupling-probe` in a copy
+    outside the repository, which later runs use again until it changes."""
+    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coupling-probe")
+    paths = [os.path.join(source, name) for name in ("Package.swift", "Package.resolved")]
+    paths += sorted(glob.glob(os.path.join(source, "Sources", "**", "*.swift"), recursive=True))
+    digest = hashlib.sha256()
+    for path in paths:
+        with open(path, "rb") as handle:
+            digest.update(os.path.relpath(path, source).encode() + b"\0" + handle.read() + b"\0")
+    copy = os.path.join(tempfile.gettempdir(), f"swiftstats-coupling-probe-{digest.hexdigest()[:16]}")
+    binary = os.path.join(copy, ".build", "release", "coupling-probe")
+    if not os.path.exists(binary):
+        print(f"building the probe in {copy}, which takes some minutes", file=sys.stderr)
+        for path in paths:
+            target = os.path.join(copy, os.path.relpath(path, source))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(path, target)
+        run(["swift", "build", "-c", "release"], cwd=copy)
+    return binary
+
+
 class Mapping:
     """Entries placed on records, types and files, and the figures."""
 
     def __init__(self, package, demangle):
         self.package = package
         self.demangle = demangle
+        self.entries_by_file = defaultdict(list)  # every entry with code in a kept file, mapped or not
+        self.inactive = defaultdict(set)  # file -> the ranges of its skipped regions
+        self.attached_types = defaultdict(list)  # type -> [(file, entry, type record)] attached to it
         self.classes = {}
         self.entries = defaultdict(list)  # record key -> [(name, code, skipped, regions of the entry)]
         self.placed = []  # (function, file, record key) of every entry mapped to a record
@@ -1215,6 +1757,10 @@ class Mapping:
         skipped = [r for r in regions if r.kind == SKIPPED]
         for region in skipped:
             self.skipped[path].add((region.start[0], region.end[0]))
+            self.inactive[path].add((region.start, region.end))
+        in_file = [r for r in regions if r.kind == CODE and self.classify(function["filenames"][r.file_id])[1] == path]
+        if in_file:
+            self.entries_by_file[path].append(Entry(function["name"], in_file))
         expansion = len(function["filenames"]) > 1 or any(
             r.file_id != 0 or r.expanded_id != 0 or r.kind == EXPANSION for r in regions
         )
@@ -1264,20 +1810,76 @@ class Mapping:
             self.entries[record["key"]].append((function["name"], code, skipped, regions))
             self.placed.append((function, path, record["key"]))
             return
-        holding_types = []
-        for record in self.package.types_by_file[path]:
-            start, end = record_range(record)
-            if start <= anchor <= end:
-                holding_types.append(record)
-        if holding_types:
-            record = min(holding_types, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], nfc_bytes(r["name"])))
-            key = ("type", self.package.type_owner(record))
-        else:
-            key = ("file", path)
+        record = self.type_at(path, anchor)
+        key = ("file", path) if record is None else ("type", self.package.type_owner(record))
+        if record is not None:
+            self.attached_types[key].append((path, Entry(function["name"], code), record))
         self.attached_regions[key][path] += code
         self.attached_entries.append((function, path))
 
+    def type_at(self, path, point):
+        """The innermost type record of `path` holding `point`, or None."""
+        holding = [r for r in self.package.types_by_file[path] if record_range(r)[0] <= point <= record_range(r)[1]]
+        return min(holding, key=lambda r: (_negated(record_range(r)[0]), record_range(r)[1], nfc_bytes(r["name"])),
+                   default=None)
+
     # ---- figures
+
+    def add_marks(self, report, spans):
+        """Adds what `report` holds from scan schema 12 on: each file's
+        `markers` and `generated`, and each attachment's `onUse` and
+        `generated`. `spans` is the probe's reading of the production files."""
+        throwing = {s.name for per_file in spans.values() for s in per_file if s.kind == "throwing getter"}
+        marks = {path: SourceMarks(spans[path], self.entries_by_file[path], self.inactive[path], throwing)
+                 for path in self.file_lines}
+        called = self.called_labels(spans)
+        generated = {file["path"] for file in self.package.scan["files"] if file["generated"]}
+        for item in report["files"]:
+            item["markers"] = marks[item["file"]].lines(self.file_lines[item["file"]])
+            item["generated"] = item["file"] in generated
+        for item in report["attachments"]:
+            key = (item["attachedTo"], item["owner"])
+            files = set(self.attached_regions.get(key, ())) | {path for path, _ in self.attachment_lines[key]}
+            item["generated"] = files <= generated
+            regions = defaultdict(list)
+            for path, entry, record in self.attached_types[key]:
+                if marks[path].runs_on_use(entry, record, called[key[1]]):
+                    regions[path] += entry.code
+            item["onUse"] = tally(r.count for per_file in regions.values() for r in deduplicated(per_file))
+
+    def called_labels(self, spans):
+        """{type: labels} of the closures an initialiser of the type, in any
+        file of its module, can only call: those whose type, or what it is an
+        alias of, is a function's without `@escaping`."""
+        def type_path(path, span):
+            record = self.type_at(path, span.start)
+            return written_path(record["name"].partition(" where ")[0]).split(".") if record else []
+
+        modules = {file["path"]: file["module"] for file in self.package.scan["files"]}
+        aliases = {}  # (module, path of names) -> (file, span)
+        for path, per_file in spans.items():
+            for span in per_file:
+                if span.kind == "type alias":
+                    aliases[(modules[path], *type_path(path, span), plain_word(span.label))] = path, span
+
+        def only_calls(path, span, tried=()):
+            if span.flag or span.name is None or span in tried:
+                return span.flag
+            around, names = type_path(path, span), written_path(span.name).split(".")
+            # The nearest type around that has the name, then the module.
+            places = [(*around[:end], *names) for end in range(len(around), -1, -1)]
+            places += [tuple(names[1:])] if names[0] == self.package.modules[modules[path]] else []
+            found = next((aliases[(modules[path], *p)] for p in places if (modules[path], *p) in aliases), None)
+            return found is not None and only_calls(*found, (*tried, span))
+
+        called = defaultdict(set)
+        for path, per_file in spans.items():
+            for span in per_file:
+                if span.kind == "parameter" and only_calls(path, span):
+                    record = self.type_at(path, span.start)
+                    if record is not None:
+                        called[self.package.type_owner(record)].add(span.label)
+        return called
 
     def linked_modules(self):
         return {module for kind, _, module, _ in self.classes.values() if kind in ("kept", "unmapped")}
@@ -1899,7 +2501,7 @@ def skip_generic_clause(text):
 # types can hold too (`Swift::Int`, a module selector).
 DECLARATION = re.compile(
     r"(?:^|::)(?=(?:(?:static|class|prefix|postfix|infix) )*"
-    r"(?:(?:func|let|var) |(?:init|subscript)[?!(<]|deinit$|<(?:attributes|top-level code)>))"
+    r"(?:(?:func|let|var) |case .* <default>|(?:init|subscript)[?!(<]|deinit$|<(?:attributes|top-level code)>))"
 )
 def function_name(text):
     """The name `text`, what follows `func`, starts with. As swiftc reads
@@ -2070,28 +2672,36 @@ def type_agreement(package, parsed, record, written):
 
 def value_agreement(package, parsed, record, key):
     """Why the context `parsed` isn't that of code in the initial value or
-    the attributes of the stored property or global `key` names (no record).
+    the attributes of the stored property or global `key` names (no record),
+    or in a default value of the enum case it names.
     A lazy property's value is in its getter, a wrapped one's is that of the
     wrapper, `_<name>`, and a global's in `main.swift` is top-level code."""
     module, chain = key_chain(record, key)
     type_path, declaration = chain[-1]
     match = re.fullmatch(r"(?:static |class )?(?:let|var) (.*) (= <initializer>|<attributes>)", declaration)
-    if match is None:
+    enum_case = re.fullmatch(r"case (.*) <default>", declaration)
+    if match is None and enum_case is None:
         return f"no record {key}"
-    names = bound_names([match.group(1)] if match.group(2)[0] == "=" else split_top(match.group(1), ", "))
+    if enum_case:
+        names = bound_names([enum_case.group(1)])
+    else:
+        names = bound_names([match.group(1)] if match.group(2)[0] == "=" else split_top(match.group(1), ", "))
     if parsed["kind"] == "topLevel" and parsed["inClosure"] and len(chain) == 1 and not type_path:
         if not package.has_top_level_code(record):
             return f"top-level code is not the initializer of {', '.join(names) or '_'}"
         return module_agreement(parsed["module"], module)
     allowed = []
     if parsed["kind"] in ("member", "localMember"):
-        if parsed["initial"]:
+        if enum_case:
+            allowed = [] if parsed["initial"] or parsed["accessor"] else names
+        elif parsed["initial"]:
             allowed = names + [backing_name(name) for name in names]
         elif parsed["accessor"] == "getter":
             allowed = names
     if parsed.get("base") not in allowed:
         context = parsed.get("base") or parsed.get("text") or "top-level code"
-        return f"context {context} is not the initializer of {', '.join(names) or '_'}"
+        what = "a default value" if enum_case else "the initializer"
+        return f"context {context} is not {what} of {', '.join(names) or '_'}"
     if len(chain) > 1:
         if parsed["kind"] != "localMember" or parsed["typePath"] != type_path:
             return f"type {parsed['typePath'] or '(none)'} is not the local type {type_path or '(none)'}"
@@ -2190,6 +2800,28 @@ def agreement(package, parsed, record):
 # The checks
 
 
+def differing_fields(mine, theirs):
+    """(name, mine, the scan's) of each field in which two entries differ,
+    `None` for a field one lacks. Of a file's lines, and of any other list,
+    only what differs."""
+    found = []
+    for name in sorted(set(mine) | set(theirs)):
+        a, b = mine.get(name), theirs.get(name)
+        if a == b:
+            continue
+        if name == "lines" and isinstance(a, list) and isinstance(b, list):
+            la, lb = expand_runs(a), expand_runs(b)
+            lines = sorted(line for line in set(la) | set(lb) if la.get(line) != lb.get(line))
+            if lines:
+                name += " (line: count, partly run)"
+                a, b = ({line: of.get(line) for line in lines[:10]} for of in (la, lb))
+        elif isinstance(a, list) and isinstance(b, list):
+            only = [i for i in a if i not in b], [i for i in b if i not in a]
+            a, b = only if any(only) else (a, b)
+        found.append((name, a, b))
+    return found
+
+
 class Checker:
     def __init__(self, package, show_all):
         self.package = package
@@ -2222,7 +2854,13 @@ class Checker:
         def keyed(items, key):
             return {key(i): i for i in items}
 
-        record_differences = []
+        def repeated(own, other, key):
+            """A line for each entry the scan lists more often than here."""
+            expected, counts = Counter(map(key, own)), Counter(map(key, other))
+            return [f"{k}: listed {count} times in the scan" for k, count in sorted(counts.items())
+                    if count > max(expected[k], 1)]
+
+        record_differences = repeated(mine["records"], theirs["records"], lambda r: r["key"])
         ours = keyed(mine["records"], lambda r: r["key"])
         scans = keyed(theirs["records"], lambda r: r["key"])
         for key in sorted(set(ours) | set(scans)):
@@ -2240,25 +2878,28 @@ class Checker:
         order = [r["key"] for r in theirs["records"]] == [r["key"] for r in mine["records"]]
         self.result("records order", order)
 
+        # What the scan's version doesn't have isn't compared.
+        for field, added in ADDED_FIELDS.items():
+            older = {name for name, version in added.items() if version > self.package.schema}
+            mine = {**mine, field: [{name: value for name, value in item.items() if name not in older}
+                                    for item in mine[field]]}
         for field, key in (("attachments", lambda a: (a["attachedTo"], a["owner"])),
                            ("unmapped", lambda u: (u["file"], u["startLine"], u["startColumn"], u["name"])),
                            ("saturated", lambda s: (s["file"], s["line"])),
                            ("files", lambda f: f["file"])):
             ours = keyed(mine[field], key)
             scans = keyed(theirs.get(field, []), key)
-            differences = []
+            differences = repeated(mine[field], theirs.get(field, []), key)
             for item in sorted(set(ours) | set(scans)):
                 a, b = ours.get(item), scans.get(item)
-                if a != b:
-                    if field == "files" and a is not None and b is not None:
-                        la, lb = expand_runs(a["lines"]), expand_runs(b["lines"])
-                        lines = sorted(l for l in set(la) | set(lb) if la.get(l) != lb.get(l))
-                        detail = f"lines differ at {lines[:10]}" if lines else f"skipped {a['skipped']} / scan {b['skipped']}"
-                        differences.append(f"{item}: {detail}")
-                    else:
-                        differences.append(f"{item}: {a} / scan {b}")
+                if a is None or b is None:
+                    differences.append(f"{item}: {a} / scan {b}")
+                    continue
+                differences += [f"{item}: {name} {own} / scan {other}"
+                                for name, own, other in differing_fields(a, b)]
             same_order = [key(i) for i in theirs.get(field, [])] == [key(i) for i in mine[field]]
-            self.result(field, not differences, f"{len(ours)} / scan {len(scans)}, {len(differences)} differences"
+            self.result(field, same_order and not differences,
+                        f"{len(ours)} / scan {len(scans)}, {len(differences)} differences"
                         + ("" if same_order or differences else ", order differs"))
             self.listing(differences)
 
@@ -2453,9 +3094,13 @@ def main():
     parser.add_argument("scan")
     parser.add_argument("--tools", help="a directory holding llvm-cov, llvm-profdata and swift")
     parser.add_argument("--build", help="the coverage build directory (default <package>/" + BUILD_DIRECTORY + ")")
+    parser.add_argument("--probe", help="the coupling-probe binary (default: one built from Scripts/coupling-probe "
+                                        "in the temporary folder)")
     parser.add_argument("--all", action="store_true", help="list every difference")
     parser.add_argument("--dump", help="write the reimplementation's coverage report here")
     arguments = parser.parse_args()
+    if arguments.probe and not os.access(arguments.probe, os.X_OK):
+        fail(f"--probe {arguments.probe} is no program that can be run")
     tools = None
     if arguments.tools:
         tools = {name: os.path.join(arguments.tools, name) for name in ("llvm-cov", "llvm-profdata", "swift")}
@@ -2463,6 +3108,10 @@ def main():
     demangle = demangler(package)
     mapping = Mapping(package, demangle)
     mine = mapping.report(profiles_by_bundle(package))
+    if any(package.schema >= version for added in ADDED_FIELDS.values() for version in added.values()):
+        tests = {target["name"] for target in package.scan["targets"] if target["isTest"]}
+        files = sorted(set(mapping.file_lines) | {f["path"] for f in package.scan["files"] if f["module"] not in tests})
+        mapping.add_marks(mine, read_spans(os.path.abspath(arguments.probe or build_probe()), package.root, files))
     if arguments.dump:
         with open(arguments.dump, "w") as handle:
             json.dump(mine, handle, indent=1, sort_keys=True)

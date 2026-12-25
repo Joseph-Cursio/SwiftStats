@@ -2,21 +2,23 @@
 //  SiteOptions.swift
 //  coupling-probe
 //
-//  The sites mode's command line: `coupling-probe sites <positions.json>
-//  [--output <file>]`.
+//  The command line of the sites mode, `coupling-probe sites
+//  <positions.json> [--output <file>]`, and of the spans mode, the same
+//  with `spans <files.json>`.
 //
 
-/// The parsed command line of the sites mode.
+/// The parsed command line of the sites or the spans mode.
 struct SiteOptions {
     /// The usage line, printed with any argument error.
-    static let usage = "usage: coupling-probe sites <positions.json> [--output <file>]"
+    static let usage = "usage: coupling-probe sites <positions.json> [--output <file>]\n"
+        + "       coupling-probe spans <files.json> [--output <file>]"
 
     /// The request to read.
     let requestPath: String
     /// Where the JSON goes; nil for standard output.
     let outputPath: String?
 
-    /// Parses `arguments`, without the program name and the word `sites`.
+    /// Parses `arguments`, without the program name and the mode.
     init(arguments: [String]) throws {
         var givenRequest: String?
         var givenOutput: String?

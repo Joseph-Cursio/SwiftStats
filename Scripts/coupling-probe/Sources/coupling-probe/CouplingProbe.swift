@@ -10,7 +10,9 @@
 //  package pass, and prints one JSON document with sorted keys.
 //  `coupling-probe sites <positions.json> [--output <file>]` classifies the
 //  index's type mentions by their syntax (§5.3, with errata E6, E7 and
-//  E10). It shares no code with SwiftStats.
+//  E10). `coupling-probe spans <files.json> [--output <file>]` lists where
+//  the files' statements, closures, force marks and the like start and end,
+//  for `Scripts/coverage-check.py`. It shares no code with SwiftStats.
 //
 
 import Foundation
@@ -19,13 +21,18 @@ import Foundation
 /// written, 2 on bad arguments or input that doesn't read.
 @main
 enum CouplingProbe {
-    /// Parses the arguments, runs the probe or its sites mode, and writes its JSON.
+    /// Parses the arguments, runs the probe or one of its other modes, and writes its JSON.
     static func main() {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
             if arguments.first == "sites" {
                 let options = try SiteOptions(arguments: Array(arguments.dropFirst()))
                 try write(try SiteRun(options: options).output(), to: options.outputPath)
+                return
+            }
+            if arguments.first == "spans" {
+                let options = try SiteOptions(arguments: Array(arguments.dropFirst()))
+                try write(try SpanRun(options: options).output(), to: options.outputPath)
                 return
             }
             let options = try ProbeOptions(arguments: arguments)
