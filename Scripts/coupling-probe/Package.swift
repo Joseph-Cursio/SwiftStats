@@ -4,6 +4,7 @@ import PackageDescription
 // The independent checker's SwiftCodeMetrics probe (M7b design §10.2). It is
 // built only in scratch copies, never inside the repository, and pins the
 // same SwiftCodeMetrics and swift-syntax releases as SwiftStats.
+// `Scripts/coverage-check.py` uses its `spans` mode for its parse.
 let kPackage = Package(
     name: "coupling-probe",
     platforms: [.macOS(.v14)],
