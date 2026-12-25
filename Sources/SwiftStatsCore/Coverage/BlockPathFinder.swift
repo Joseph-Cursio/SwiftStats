@@ -29,6 +29,8 @@ struct BlockPathFinder {
     private struct Jumps {
         /// Where what can leave it is.
         let leaving: [SourcePosition]
+        /// Whether some of that is in a `do` there that catches errors.
+        let isCatching: Bool
         /// Where the `break`s and `continue`s of a `repeat` in it are.
         let repeating: [SourcePosition]
     }
@@ -76,13 +78,26 @@ struct BlockPathFinder {
 
     /// Whether `node` is in a `defer`, all of whose code the compiler counts
     /// with the code around it.
-    private static func isDeferred(_ node: Syntax) -> Bool {
+    static func isDeferred(_ node: Syntax) -> Bool {
         var current = node.parent
         while let ancestor = current, isBody(ancestor) == false {
             if ancestor.is(DeferStmtSyntax.self) {
                 return true
             }
             current = ancestor.parent
+        }
+        return false
+    }
+
+    /// Whether `exit` is in the body of a `do` in `code` that has a `catch`.
+    private static func isCaught(_ exit: Syntax, in code: Syntax) -> Bool {
+        var child = exit
+        while child.id != code.id, let parent = child.parent {
+            if let statement = parent.as(DoStmtSyntax.self), Syntax(statement.body).id == child.id,
+               statement.catchClauses.isEmpty == false {
+                return true
+            }
+            child = parent
         }
         return false
     }
@@ -127,16 +142,16 @@ struct BlockPathFinder {
     private mutating func add(_ list: CodeBlockItemListSyntax, holding statement: Syntax, to found: inout Found) {
         let owner = list.parent.flatMap { $0.is(SwitchCaseSyntax.self) ? list.first.map { Syntax($0) } : $0 }
         var exits: [BlockPath.Exit] = []
-        var left: [SourcePosition] = []
+        var left = Jumps(leaving: [], isCatching: false, repeating: [])
         for item in list.map({ Syntax($0) }) {
-            if left.isEmpty == false {
-                exits.append(BlockPath.Exit(places: left, next: position(item)))
+            if left.leaving.isEmpty == false {
+                exits.append(BlockPath.Exit(places: left.leaving, isCatching: left.isCatching, next: position(item)))
             }
             guard item.id != statement.id else {
                 break
             }
             let earlier = jumps(in: item)
-            left = earlier.leaving
+            left = earlier
             found.repeating += earlier.repeating
         }
         found.levels.append(BlockPath.Level(
@@ -153,7 +168,11 @@ struct BlockPathFinder {
         }
         let exits = EarlyExits(leaving: code)
         exits.walk(code)
-        let found = Jumps(leaving: exits.leaving.map(position), repeating: exits.repeating.map(position))
+        let found = Jumps(
+            leaving: exits.leaving.map(position),
+            isCatching: exits.leaving.contains { Self.isCaught($0, in: code) },
+            repeating: exits.repeating.map(position)
+        )
         jumps[code.id] = found
         return found
     }

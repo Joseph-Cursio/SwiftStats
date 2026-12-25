@@ -33,9 +33,8 @@ struct CoverageAttachments {
     private let parsed: [String: (module: String, file: ParsedFile)]
     /// Where the closures types keep start, in each file asked for.
     private var closures: [String: Set<SourcePosition>] = [:]
-    /// The types whose initialisers may call a closure, in each module
-    /// asked for.
-    private var callers: [String: ClosureCallers] = [:]
+    /// The initialisers that may call a closure, once asked for.
+    private var callers: ClosureCallers?
     /// The attached regions by key, then by file.
     private var regions: [Key: [String: [CoverageRegion]]] = [:]
     /// Those that using an instance runs (`isOnUse`), by key, then by file.
@@ -87,19 +86,19 @@ struct CoverageAttachments {
             return known.contains(start)
         }
         let starts = parsed[file].map { source in
-            StoredClosures.starts(in: source.file, module: source.module, callers: callers(in: source.module))
+            StoredClosures.starts(in: source.file, module: source.module, callers: closureCallers())
         } ?? []
         closures[file] = starts
         return starts.contains(start)
     }
 
-    /// The initialisers of `module` that may call a closure passed to them.
-    private mutating func callers(in module: String) -> ClosureCallers {
-        if let known = callers[module] {
-            return known
+    /// The package's initialisers that may call a closure passed to them.
+    private mutating func closureCallers() -> ClosureCallers {
+        if let callers {
+            return callers
         }
-        let found = ClosureCallers(files: parsed.values.filter { $0.module == module }.map(\.file), module: module)
-        callers[module] = found
+        let found = ClosureCallers(files: parsed.keys.sorted().compactMap { parsed[$0] })
+        callers = found
         return found
     }
 

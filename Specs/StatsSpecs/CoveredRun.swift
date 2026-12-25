@@ -28,8 +28,11 @@ struct CoveredRun {
         }
     }
 
-    /// The module everything is compiled as, whatever the files' modules.
+    /// The module everything is compiled as when the files are all of one
+    /// module, whatever its name.
     private static let module = "Covered"
+    /// The compiler, measuring coverage.
+    private static let compiler = ["swiftc", "-profile-generate", "-profile-coverage-mapping"]
 
     /// The folder everything is in.
     private let folder: URL
@@ -50,7 +53,9 @@ struct CoveredRun {
             try Self.write(file.source, to: root.appendingPathComponent(file.path))
         }
         try Self.write("// swift-tools-version: 6.0\n", to: root.appendingPathComponent("Package.swift"))
-        try Self.write(code + "\n", to: folder.appendingPathComponent("main.swift"))
+        let modules = package.targets.count > 1 ? package.targets.map(\.name) : []
+        let imports = modules.map { "@testable import \($0)\n" }.joined()
+        try Self.write(imports + code + "\n", to: folder.appendingPathComponent("main.swift"))
     }
 
     /// Writes `text` to `url`, in a new folder when it has none.
@@ -84,13 +89,29 @@ struct CoveredRun {
         }
     }
 
+    /// Compiles the files of `target` as a module of its own, which can
+    /// import those before it; its object file.
+    private func compile(_ target: DescribedTarget) throws -> String {
+        let object = folder.appendingPathComponent(target.name + ".o").path
+        _ = try xcrun(
+            Self.compiler + [
+                "-c", "-whole-module-optimization", "-parse-as-library", "-enable-testing",
+                "-module-name", target.name, "-emit-module", "-emit-module-path", target.name + ".swiftmodule",
+                "-I", folder.path, "-o", object
+            ] + target.sources.map { root.appendingPathComponent($0).path }
+        )
+        return object
+    }
+
     /// Compiles and runs the program, and gives `llvm-cov`'s export.
     private func export() throws -> CoverageExport {
         let program = folder.appendingPathComponent("program").path
-        let sources = package.targets.flatMap(\.sources).map { root.appendingPathComponent($0).path }
+        let main = folder.appendingPathComponent("main.swift").path
+        let inputs = package.targets.count > 1
+            ? try package.targets.map(compile)
+            : package.targets.flatMap(\.sources).map { root.appendingPathComponent($0).path }
         _ = try xcrun(
-            ["swiftc", "-profile-generate", "-profile-coverage-mapping", "-module-name", Self.module, "-o", program]
-                + sources + [folder.appendingPathComponent("main.swift").path]
+            Self.compiler + ["-module-name", Self.module, "-I", folder.path, "-o", program] + inputs + [main]
         )
         let raw = folder.appendingPathComponent("raw").path
         _ = try ProcessRunner.run(

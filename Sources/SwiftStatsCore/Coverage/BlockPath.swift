@@ -19,6 +19,8 @@ struct BlockPath: Hashable, Sendable {
     struct Exit: Hashable, Sendable {
         /// Where what can leave is (`EarlyExits`).
         let places: [SourcePosition]
+        /// Whether a `do` in it catches errors.
+        let isCatching: Bool
         /// Where the statement after it starts.
         let next: SourcePosition
     }

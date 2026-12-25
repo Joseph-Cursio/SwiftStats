@@ -32,6 +32,9 @@ struct StatementSpans {
         case .forStmt(let loop):
             spans(of: loop)
 
+        case .labeledStmt(let labelled):
+            [places.span(.labelled, labelled).labelled(labelled.label.plainName)]
+
         case .switchExpr(let choice):
             choice.cases.flatMap { spans(of: $0, in: choice) }
 
@@ -56,7 +59,7 @@ struct StatementSpans {
             return [block(.deferBody, last.body)]
         }
         let label = node.as(BreakStmtSyntax.self)?.label ?? node.as(ContinueStmtSyntax.self)?.label
-        return leavingWord(node).map { [places.span(.leave, node).named($0).flagged(label != nil)] } ?? []
+        return leavingWord(node).map { [places.span(.leave, node).named($0).labelled(label?.plainName)] } ?? []
     }
 
     /// The conditions after the first, and the pattern of a first one that

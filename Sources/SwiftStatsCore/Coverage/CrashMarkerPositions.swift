@@ -13,6 +13,15 @@ import SwiftSyntax
 
 /// Finds the crash markers of one file.
 final class CrashMarkerPositions: SyntaxVisitor {
+    /// Code around a marker that has a counter of its own if a region starts
+    /// with it (`OwnCounter`).
+    struct Own: Hashable, Sendable {
+        /// Where it starts.
+        let start: SourcePosition
+        /// How that region tells whether the marker ran.
+        let basis: MarkerBasis
+    }
+
     /// A crash marker of a file.
     struct Marker: Hashable, Sendable {
         /// SwiftProjectLint's rule for it.
@@ -23,6 +32,9 @@ final class CrashMarkerPositions: SyntaxVisitor {
         let position: SourcePosition
         /// How the region holding it tells whether it ran.
         let basis: MarkerBasis
+        /// The code around it that may have a region of its own, innermost
+        /// first.
+        let own: [Own]
         /// The blocks around it, by which the compiler's wrong counts show.
         let path: BlockPath
         /// Where the default argument or the static property holding it
@@ -119,7 +131,13 @@ final class CrashMarkerPositions: SyntaxVisitor {
             rule: rule,
             line: position(node).line,
             position: position(Syntax(mark)),
-            basis: MarkerBasis.of(node, errors: &errors, position: position),
+            basis: MarkerBasis.of(node, in: nil, errors: &errors, position: position),
+            own: UncountedErrors.ownCounters(around: node).map { own in
+                Own(
+                    start: errors.position(own.start),
+                    basis: MarkerBasis.of(node, in: own, errors: &errors, position: position)
+                )
+            },
             path: paths.path(of: node),
             value: Self.value(holding: node).map(position)
         ))

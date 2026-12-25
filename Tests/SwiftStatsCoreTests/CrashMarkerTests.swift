@@ -36,6 +36,7 @@ struct CrashMarkerTests {
             line: 1,
             position: SourcePosition(line: 1, column: column),
             basis: basis,
+            own: [],
             path: .unknown,
             value: nil
         )
@@ -191,6 +192,7 @@ struct CrashMarkerTests {
             line: 1,
             position: SourcePosition(line: 1, column: 12),
             basis: .region,
+            own: [],
             path: .unknown,
             value: SourcePosition(line: 1, column: 8)
         )

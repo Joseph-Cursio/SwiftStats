@@ -196,6 +196,241 @@ Feature: Risk markers no test ran
         | Sources/Kit/Meter.swift:14 | tested, unsure |
         | Sources/Kit/Meter.swift:18 | tested         |
 
+    Scenario: Code with a counter of its own after such an error
+      Given the file Sources/Kit/Limit.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Limit {
+            var fails = false
+            var value: Int { get throws { if fails { throw Failure() }; return 1 } }
+        }
+        func first(_ limit: Limit, _ one: Int?) throws -> Int {
+            let value = try limit.value
+            return value > 0 ? one! : 0
+        }
+        func right(_ limit: Limit, _ one: Int?) throws -> Bool {
+            let value = try limit.value
+            return value > 0 && one! > 0
+        }
+        func second(_ limit: Limit, _ one: Int?) throws -> Int {
+            let value = try limit.value
+            return value < 0 ? 0 : one!
+        }
+        func outside(_ limit: Limit, _ one: Int?, _ two: Int?) throws -> Bool {
+            let value = try limit.value
+            return one ?? value == two!
+        }
+        func inside(_ limit: Limit, _ one: Int?) throws -> Int {
+            try limit.fails ? limit.value + one! : 0
+        }
+        func checked(_ limit: Limit, _ one: Int?) throws {
+            let value = try limit.value
+            precondition(value > 0, "\(one!)")
+            precondition(one! > 0)
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                      |
+        | forceUnwrap | Sources/Kit/Limit.swift:8  |
+        | forceUnwrap | Sources/Kit/Limit.swift:12 |
+        | forceUnwrap | Sources/Kit/Limit.swift:16 |
+        | forceUnwrap | Sources/Kit/Limit.swift:20 |
+        | forceUnwrap | Sources/Kit/Limit.swift:23 |
+        | forceUnwrap | Sources/Kit/Limit.swift:27 |
+        | forceUnwrap | Sources/Kit/Limit.swift:28 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = try first(Limit(), 1)
+        _ = try right(Limit(), 1)
+        _ = try second(Limit(), 1)
+        _ = try outside(Limit(), 1, 1)
+        _ = try? inside(Limit(fails: true), nil)
+        try checked(Limit(), 1)
+        """
+      # The first side of a ?:, the right side of && and what precondition is given are counted when they are entered,
+      # so no error before them can have skipped what they hold. The second side's count is worked out, and == isn't on
+      # the right side of ??.
+      Then the risk markers are:
+        | place                      | verdict        |
+        | Sources/Kit/Limit.swift:8  | tested         |
+        | Sources/Kit/Limit.swift:12 | tested         |
+        | Sources/Kit/Limit.swift:16 | tested, unsure |
+        | Sources/Kit/Limit.swift:20 | tested, unsure |
+        | Sources/Kit/Limit.swift:23 | tested, unsure |
+        | Sources/Kit/Limit.swift:27 | untested       |
+        | Sources/Kit/Limit.swift:28 | tested         |
+
+    Scenario: A getter that threw, read by its bare name beside a call
+      Given the file Sources/Kit/Gauge.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        func checked(_ one: Int) throws -> Int { one }
+        struct Gauge {
+            var level: Int { get throws { throw Failure() } }
+            func property(_ one: Int?) throws -> Int {
+                let now = try checked(level)
+                return now + one!
+            }
+            func parameter(_ level: Int, _ one: Int?) throws -> Int {
+                let now = try checked(level)
+                return now + one!
+            }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                      |
+        | forceUnwrap | Sources/Kit/Gauge.swift:7  |
+        | forceUnwrap | Sources/Kit/Gauge.swift:11 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = try? Gauge().property(nil)
+        _ = try Gauge().parameter(1, 1)
+        """
+      # A parameter of the same name hides the property.
+      Then the risk markers are:
+        | place                      | verdict        |
+        | Sources/Kit/Gauge.swift:7  | tested, unsure |
+        | Sources/Kit/Gauge.swift:11 | tested         |
+
+    Scenario: A return after a do that caught an error, in the same statement
+      Given the file Sources/Kit/Probe.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Probe {
+            var value: Int { get throws { throw Failure() } }
+        }
+        func leaves(_ probe: Probe, _ stops: Bool, _ one: Int?) -> Int {
+            for _ in 0..<1 {
+                do { _ = try probe.value } catch { print(error) }
+                if stops { return 0 }
+            }
+            return one!
+        }
+        func stays(_ probe: Probe, _ stops: Bool, _ one: Int?) -> Int {
+            for _ in 0..<1 {
+                if stops { return 0 }
+            }
+            do { _ = try probe.value } catch { print(error) }
+            return one!
+        }
+        func tries(_ probe: Probe, _ one: Int?) -> Int? {
+            do { _ = try probe.value } catch { print(error) }
+            return try? one!
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                      |
+        | forceUnwrap | Sources/Kit/Probe.swift:10 |
+        | forceUnwrap | Sources/Kit/Probe.swift:17 |
+        | forceUnwrap | Sources/Kit/Probe.swift:21 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = leaves(Probe(), true, nil)
+        _ = stays(Probe(), false, 1)
+        _ = tries(Probe(), 1)
+        """
+      # The compiler counts the error twice after the do, so the return leaves a count above 0.
+      Then the risk markers are:
+        | place                      | verdict        |
+        | Sources/Kit/Probe.swift:10 | tested, unsure |
+        | Sources/Kit/Probe.swift:17 | tested         |
+        | Sources/Kit/Probe.swift:21 | tested         |
+
+    Scenario: Where else an error can skip code that is counted
+      Given the file Sources/Kit/Source.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Source {
+            var fails = true
+            func load(_ one: Int) throws -> Int { if fails { throw Failure() }; return one }
+            var step: () -> Int { get throws { if fails { throw Failure() }; return { 1 } } }
+            var level: Int { get throws { if fails { throw Failure() }; return 1 } }
+        }
+        func cleans(_ source: Source, _ one: Int?) {
+            defer { _ = try? source.load(1) + one! }
+        }
+        func calls(_ source: Source, _ one: Int?) throws -> Int {
+            let now = try source.step()
+            return now + one!
+        }
+        func waits(_ source: Source, _ one: Int?) async throws -> Int {
+            async let sum = source.level + one!
+            return try await sum
+        }
+        func picks(_ source: Source, _ takes: Bool, _ one: Int?) throws -> Int {
+            try takes ? source.level : one!
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                       |
+        | forceUnwrap | Sources/Kit/Source.swift:9  |
+        | forceUnwrap | Sources/Kit/Source.swift:13 |
+        | forceUnwrap | Sources/Kit/Source.swift:16 |
+        | forceUnwrap | Sources/Kit/Source.swift:20 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        cleans(Source(), nil)
+        _ = try? calls(Source(), nil)
+        _ = try? await waits(Source(), nil)
+        _ = try picks(Source(), false, 1)
+        """
+      # Each of the first three threw before its marker, and is counted as if it hadn't. Only one side of a ?: runs, so
+      # the getter in the first can't have skipped the second.
+      Then the risk markers are:
+        | place                       | verdict        |
+        | Sources/Kit/Source.swift:9  | tested, unsure |
+        | Sources/Kit/Source.swift:13 | tested, unsure |
+        | Sources/Kit/Source.swift:16 | tested, unsure |
+        | Sources/Kit/Source.swift:20 | tested         |
+
+    Scenario: A loop whose turn ended by an error that a do caught
+      Given the file Sources/Kit/Retry.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Probe {
+            var fails = true
+            var value: Int { get throws { if fails { throw Failure() }; return 1 } }
+        }
+        func skips(_ probe: Probe, _ one: Int?) -> Int {
+            for _ in 0..<1 {
+                do { _ = try probe.value; continue } catch { print(error) }
+                return 0
+            }
+            return one!
+        }
+        func retries(_ probe: Probe, _ one: Int?) -> Int {
+            for _ in 0..<2 {
+                do { return try probe.value } catch { print(error) }
+            }
+            return one!
+        }
+        func passes(_ probe: Probe, _ stops: Bool, _ one: Int?) -> Int {
+            for _ in 0..<1 {
+                do { _ = try probe.value } catch { return 0 }
+                if stops { return 0 }
+            }
+            return one!
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                      |
+        | forceUnwrap | Sources/Kit/Retry.swift:11 |
+        | forceUnwrap | Sources/Kit/Retry.swift:17 |
+        | forceUnwrap | Sources/Kit/Retry.swift:24 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = skips(Probe(), nil)
+        _ = retries(Probe(), 1)
+        _ = passes(Probe(fails: false), false, 1)
+        """
+      # The compiler counts the continue that the error skipped, so the loop seems to have ended. In retries nothing is
+      # counted after the return that threw, and in passes nothing was caught.
+      Then the risk markers are:
+        | place                      | verdict        |
+        | Sources/Kit/Retry.swift:11 | tested, unsure |
+        | Sources/Kit/Retry.swift:17 | tested         |
+        | Sources/Kit/Retry.swift:24 | tested         |
+
     Scenario: A call that ends a try?
       Given the file Sources/Kit/Load.swift of module Kit:
         """swift
@@ -610,6 +845,160 @@ Feature: Risk markers no test ran
         | place                        | verdict  |
         | Sources/Kit/Service.swift:1  | tested   |
         | Sources/Kit/Service.swift:10 | untested |
+
+    Scenario: A closure given to an initialiser that names its type by another typealias
+      Given the file Sources/Kit/Counter.swift of module Kit:
+        """swift
+        typealias Make = () -> Int
+        typealias Build = Make
+        final class Renamed: @unchecked Sendable {
+            let total: Int
+            init(make: Build) { total = make() }
+            func use() -> Int { total }
+            static let shared = Renamed(make: { 1 })
+        }
+        final class Bracketed: @unchecked Sendable {
+            let total: Int
+            init(make: (Make)) { total = make() }
+            func use() -> Int { total }
+            static let shared = Bracketed(make: { 1 })
+        }
+        final class Kept: @unchecked Sendable {
+            let make: () -> Int
+            init(make: @escaping (Build)) { self.make = make }
+            func use() -> Int { make() }
+            static let shared = Kept(make: { 1 })
+        }
+        final class Hidden: @unchecked Sendable {
+            struct Make { let step: () -> Int }
+            let make: () -> Int
+            init(make: Make) { self.make = make.step }
+            init(make: @escaping () -> Int) { self.make = make }
+            func use() -> Int { make() }
+            static let shared = Hidden(make: { 1 })
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                        |
+        | uncheckedSendable | Sources/Kit/Counter.swift:3  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:9  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:15 |
+        | uncheckedSendable | Sources/Kit/Counter.swift:21 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Renamed.shared
+        _ = Bracketed.shared
+        _ = Kept.shared.make()
+        _ = Hidden.shared.make()
+        """
+      # Building the first two called their closures. In Hidden, Make isn't the typealias but a struct.
+      Then the risk markers are:
+        | place                        | verdict  |
+        | Sources/Kit/Counter.swift:3  | untested |
+        | Sources/Kit/Counter.swift:9  | untested |
+        | Sources/Kit/Counter.swift:15 | tested   |
+        | Sources/Kit/Counter.swift:21 | tested   |
+
+    Scenario: A closure given to an initialiser whose typealias or superclass another module declares
+      Given the file Sources/Core/Core.swift of module Core:
+        """swift
+        public typealias Make = () -> Int
+        open class Base {
+            public let total: Int
+            public init(total: Int) { self.total = total }
+            public init(make: Make) { total = make() }
+        }
+        """
+      And the file Sources/Kit/Counter.swift of module Kit:
+        """swift
+        import Core
+        final class Plain: @unchecked Sendable {
+            let total: Int
+            init(make: Make) { total = make() }
+            func use() -> Int { total }
+            static let shared = Plain(make: { 1 })
+        }
+        final class Qualified: @unchecked Sendable {
+            let total: Int
+            init(make: Core.Make) { total = make() }
+            func use() -> Int { total }
+            static let shared = Qualified(make: { 1 })
+        }
+        class Middle: Base { }
+        final class Inheriting: Middle, @unchecked Sendable {
+            func use() -> Int { total }
+            static let shared = Inheriting(make: { 1 })
+        }
+        final class Own: Middle, @unchecked Sendable {
+            let make: () -> Int
+            init(make: @escaping Make) {
+                self.make = make
+                super.init(total: 0)
+            }
+            func use() -> Int { make() }
+            static let shared = Own(make: { 1 })
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                        |
+        | uncheckedSendable | Sources/Kit/Counter.swift:2  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:8  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:15 |
+        | uncheckedSendable | Sources/Kit/Counter.swift:19 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Plain.shared
+        _ = Qualified.shared
+        _ = Inheriting.shared
+        _ = Own.shared.make()
+        """
+      # An Own has an initialiser of its own, so it inherits none, and its own keeps the closure.
+      Then the risk markers are:
+        | place                        | verdict  |
+        | Sources/Kit/Counter.swift:2  | untested |
+        | Sources/Kit/Counter.swift:8  | untested |
+        | Sources/Kit/Counter.swift:15 | untested |
+        | Sources/Kit/Counter.swift:19 | tested   |
+
+    Scenario: A closure given to an initialiser that a class declares again
+      Given the file Sources/Kit/Counter.swift of module Kit:
+        """swift
+        class Base {
+            var total = 0
+            init(total: Int) { self.total = total }
+            convenience init(make: () -> Int) { self.init(total: make()) }
+        }
+        final class Again: Base, @unchecked Sendable {
+            var make: () -> Int = { 0 }
+            convenience init(make: @escaping () -> Int) {
+                self.init(total: 0)
+                self.make = make
+            }
+            func use() -> Int { make() }
+            static let shared = Again(make: { 1 })
+        }
+        struct Same: @unchecked Sendable {
+            typealias Make = () -> Int
+            let total: Int
+            init(run: Self.Make) { total = run() }
+            func use() -> Int { total }
+            static let shared = Same(run: { 1 })
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                        |
+        | uncheckedSendable | Sources/Kit/Counter.swift:6  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:15 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Again.shared.make()
+        _ = Same.shared
+        """
+      # Again's own initialiser takes the place of the inherited one, and keeps the closure. Same's can only call it.
+      Then the risk markers are:
+        | place                        | verdict  |
+        | Sources/Kit/Counter.swift:6  | tested   |
+        | Sources/Kit/Counter.swift:15 | untested |
 
     Scenario: A typealias in a type named like its module
       Given the file Sources/Kit/Kit.swift of module Kit:

@@ -47,6 +47,7 @@ struct BlockPathTests {
             line: 1,
             position: SourcePosition(line: 1, column: column),
             basis: .region,
+            own: [],
             path: BlockPath(
                 levels: [level],
                 isOtherSide: isOtherSide,
@@ -185,6 +186,7 @@ struct BlockPathTests {
         func isUnsure(left: Int64, next: Int64, last: Int64) -> Bool {
             let exit = BlockPath.Exit(
                 places: [SourcePosition(line: 1, column: 3)],
+                isCatching: false,
                 next: SourcePosition(line: 1, column: 6)
             )
             return Self.isUnsure(
@@ -201,6 +203,30 @@ struct BlockPathTests {
         #expect(isUnsure(left: 2, next: 0, last: 0))
         #expect(isUnsure(left: 2, next: 1, last: 0))
         #expect(isUnsure(left: Int64.max, next: 0, last: 0) == false)
+    }
+
+    @Test("what a do adds to the count for an error it caught needn't be there after a later exit")
+    func afterCaughtError() {
+        // A block that began once with a `do` that caught an error at 3, the
+        // code from 6 on counted twice, a `switch` there that returned at 7,
+        // and nothing from 9 on.
+        func isUnsure(isCatching: Bool) -> Bool {
+            let place = { SourcePosition(line: 1, column: $0) }
+            let exits = [
+                BlockPath.Exit(places: [place(3)], isCatching: isCatching, next: place(6)),
+                BlockPath.Exit(places: [place(7)], isCatching: false, next: place(10))
+            ]
+            return Self.isUnsure(
+                12,
+                isOtherSide: false,
+                exits: exits,
+                repeating: [],
+                in: [(1..<40, 1), (6..<40, 2), (7..<8, 1), (9..<40, 0)]
+            )
+        }
+
+        #expect(isUnsure(isCatching: true) == false)
+        #expect(isUnsure(isCatching: false))
     }
 
     @Test("after a repeat a break of which ran, a marker that ran did and one that didn't may have")
