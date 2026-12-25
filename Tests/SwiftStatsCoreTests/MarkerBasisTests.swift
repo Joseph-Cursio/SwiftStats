@@ -15,7 +15,7 @@ import Testing
 struct MarkerBasisTests {
     /// The bases of the crash markers in `code`, a function's body, in a
     /// package where the getter of a property called `bad` can throw.
-    private static func bases(_ code: String) throws -> [MarkerBasis] {
+    static func bases(_ code: String) throws -> [MarkerBasis] {
         let text = "func f() {\n" + code + "\n}"
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
         return CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad"]).map(\.basis)
@@ -29,6 +29,7 @@ struct MarkerBasisTests {
             line: 1,
             position: SourcePosition(line: 1, column: 12),
             basis: basis,
+            own: [],
             path: .unknown,
             value: nil
         )
@@ -127,25 +128,14 @@ struct MarkerBasisTests {
         "(try? a.bad + b!) ?? 1",
         "try? a(b.bad, c!)",
         "do { _ = try a.bad; c! } catch { }",
-        "do { _ = try a.bad } catch { return }; c!",
-        "do { _ = try a.bad } catch { throw b }; c!",
-        "do { _ = try a.bad } catch { try b() }; c!",
         "do { _ = try a.bad } catch is A { }; c!",
         "do { _ = try a.bad } catch let b where b.c { }; d!",
         "do { } catch { _ = try a.bad }; c!",
-        "while a { do { _ = try b.bad } catch { continue }; c! }",
         "if try a.bad { return }; c!",
         "if a { _ = try b.bad }; d!",
         "guard try a.bad else { return }; c!",
         "if a { } else { _ = try b.bad; d! }",
-        "_ = try a.bad; defer { b! }",
-        // The code after a caught error is counted twice, by the `do` and
-        // the `catch`, so what something takes off leaves too much.
-        "do { _ = try a.bad } catch { }; if b { } else { c! }",
-        "do { _ = try a.bad } catch { }; b ? 1 : c!",
-        "do { _ = try a.bad } catch { }; guard b else { return }; c!",
-        "do { _ = try a.bad } catch { }; _ = try b() + c!",
-        "do { _ = try a.bad } catch { }; do { if b { return }; c! }"
+        "_ = try a.bad; defer { b! }"
     ])
     func uncountedError(_ code: String) throws {
         #expect(try Self.bases(code) == [.part])
@@ -180,7 +170,12 @@ struct MarkerBasisTests {
             guard case .afterReads(let causes) = basis else {
                 return basis == .region ? [] : [[]]
             }
-            return causes.map { [$0.start.column] + ($0.calls + [$0.end]).map(\.column) }
+            return causes.map { cause in
+                guard case let .read(start, calls, end) = cause else {
+                    return []
+                }
+                return ([start] + calls + [end]).map(\.column)
+            }
         }
         #expect(bases == [tries])
     }
@@ -188,7 +183,7 @@ struct MarkerBasisTests {
     @Test("a call threw when a region starts where it ends, or could have when one around the try ends there")
     func threw() {
         let place = { SourcePosition(line: 1, column: $0) }
-        let basis = MarkerBasis.afterReads([UncountedErrors.Cause(start: place(4), calls: [place(8)], end: place(10))])
+        let basis = MarkerBasis.afterReads([.read(start: place(4), calls: [place(8)], end: place(10))])
 
         #expect(Self.ran(basis, in: [1..<40]) == false)
         #expect(Self.ran(basis, in: [1..<40, 9..<30]) == false)
@@ -199,8 +194,8 @@ struct MarkerBasisTests {
         #expect(Self.ran(basis, in: [1..<40, 4..<10]) == false)
         // Each `try` must be shown to throw otherwise.
         let two = MarkerBasis.afterReads([
-            UncountedErrors.Cause(start: place(4), calls: [place(8)], end: place(9)),
-            UncountedErrors.Cause(start: place(4), calls: [place(9)], end: place(9))
+            .read(start: place(4), calls: [place(8)], end: place(9)),
+            .read(start: place(4), calls: [place(9)], end: place(9))
         ])
         #expect(Self.ran(two, in: [1..<40, 8..<30]) == false)
         #expect(Self.ran(two, in: [1..<40, 8..<30, 9..<30]))

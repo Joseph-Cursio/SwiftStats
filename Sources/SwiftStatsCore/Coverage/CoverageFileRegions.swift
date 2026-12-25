@@ -54,18 +54,22 @@ struct CoverageFileRegions {
     /// Whether the compiler miscounts the statement of `level` (see
     /// `isMiscounted(_:)` for a path), or one before it that something left
     /// the block from: the code after that ran less often by no more than
-    /// what can leave did.
+    /// what can leave did. After a `do` with a `catch` it may count more
+    /// than ran, an error no call threw being counted twice
+    /// (`UncountedErrors`); no more can have run than before it.
     private func isMiscounted(_ level: BlockPath.Level) -> Bool {
         guard var expected = count(at: level.block) else {
             return false
         }
+        var most = expected
         for exit in level.exits where exit.places.contains(where: ran) {
             let next = count(at: exit.next) ?? 0
-            let least = exit.places.reduce(expected) { $0 - min($0, count(at: $1) ?? 0) }
+            let least = exit.places.reduce(most) { $0 - min($0, count(at: $1) ?? 0) }
             if next < least {
                 return true
             }
             expected = next
+            most = exit.isCatching ? min(most, next) : next
         }
         return expected != count(at: level.statement)
     }
@@ -76,20 +80,57 @@ struct CoverageFileRegions {
         path.repeating.contains(where: ran)
     }
 
-    /// Whether a call can have thrown instead of what `cause` is for: a
-    /// region starts where one ends, or one around the `try` ends there,
-    /// which leaves no code for another. An operator can have too, if a
-    /// region starts where the code under the `try` ends.
-    func showsThrow(insteadOf cause: UncountedErrors.Cause) -> Bool {
-        entries.contains { entry in
-            cause.calls.contains(entry.region.start) || entry.region.start == cause.end
-                || (entry.region.start <= cause.start && cause.calls.contains(entry.region.end))
+    /// Whether the regions show that `cause` can't have skipped the code at
+    /// `position`.
+    func rulesOut(_ cause: UncountedErrors.Cause, at position: SourcePosition) -> Bool {
+        switch cause {
+        case .certain:
+            false
+
+        case let .caught(error, start):
+            innermost(at: position, inside: nil).map { $0.start <= start } == true || rulesOut(error, at: position)
+
+        case .getter(let ends):
+            ends.contains(where: hasRegion)
+
+        case let .read(start, calls, end):
+            // A region starts where a call that can throw ends, or one
+            // around the `try` ends there, which leaves no code for another.
+            // An operator can have thrown too, if a region starts where the
+            // code under the `try` ends.
+            (calls + [end]).contains(where: hasRegion(from:)) || entries.contains { entry in
+                entry.region.start <= start && calls.contains(entry.region.end)
+            }
+
+        case let .through(error, catches):
+            catches.allSatisfy { hasRegion(from: $0) && ran(at: $0) == false } || rulesOut(error, at: position)
         }
     }
 
+    /// Whether a region starts at `start`.
+    private func hasRegion(from start: SourcePosition) -> Bool {
+        entries.contains { $0.region.start == start }
+    }
+
+    /// Whether a region that starts at `start` holds `position`.
+    func hasRegion(from start: SourcePosition, holding position: SourcePosition) -> Bool {
+        entries.contains { $0.region.start == start && position < $0.region.end }
+    }
+
     /// Whether the code at `position` ran.
-    private func ran(at position: SourcePosition) -> Bool {
+    func ran(at position: SourcePosition) -> Bool {
         count(at: position).map { $0 > 0 } == true
+    }
+
+    /// The innermost region holding `position`, of those that don't start
+    /// before `outermost` when it is given; nil when none does.
+    private func innermost(at position: SourcePosition, inside outermost: SourcePosition?) -> CoverageRegion? {
+        var inner: CoverageRegion?
+        for region in entries.lazy.map(\.region) where region.start <= position && position < region.end
+            && outermost.map({ $0 <= region.start }) != false {
+            inner = inner.map { Self.isInner(region, than: $0) ? region : $0 } ?? region
+        }
+        return inner
     }
 
     /// How often the code at `position` ran, by any region.
@@ -103,17 +144,10 @@ struct CoverageFileRegions {
     /// declared inside another, whose mangled name goes on from the other's,
     /// says; else the largest count does.
     func count(at position: SourcePosition, inside outermost: SourcePosition?) -> Int64? {
-        let holding = entries.filter { entry in
-            entry.region.start <= position && position < entry.region.end
-                && outermost.map { $0 <= entry.region.start } != false
-        }
-        guard var inner = holding.first?.region else {
+        guard let inner = innermost(at: position, inside: outermost) else {
             return nil
         }
-        for entry in holding where Self.isInner(entry.region, than: inner) {
-            inner = entry.region
-        }
-        let sharing = holding.filter { $0.region.start == inner.start && $0.region.end == inner.end }
+        let sharing = entries.filter { $0.region.start == inner.start && $0.region.end == inner.end }
         return sharing
             .filter { entry in
                 sharing.contains { $0.name != entry.name && $0.name.hasPrefix(entry.name) } == false

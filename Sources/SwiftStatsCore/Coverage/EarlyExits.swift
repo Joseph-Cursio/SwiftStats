@@ -34,9 +34,10 @@ final class EarlyExits: SyntaxAnyVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// What `jump`, a `break` or `continue` with `label`, ends or goes on
-    /// with; nil when the function around it doesn't show it.
-    private static func target(of jump: Syntax, label: TokenSyntax?) -> Syntax? {
+    /// What `jump`, a `break` or `continue`, ends or goes on with; nil when
+    /// the function around it doesn't show it.
+    static func target(of jump: Syntax) -> Syntax? {
+        let label = jump.as(BreakStmtSyntax.self)?.label ?? jump.as(ContinueStmtSyntax.self)?.label
         var current = jump.parent
         while let node = current, bodies.contains(node.kind) == false {
             if let label {
@@ -62,11 +63,8 @@ final class EarlyExits: SyntaxAnyVisitor {
         case .tryExpr:
             leaving += node.as(TryExprSyntax.self)?.questionOrExclamationMark == nil ? [node] : []
 
-        case .breakStmt:
-            add(node, label: node.as(BreakStmtSyntax.self)?.label)
-
-        case .continueStmt:
-            add(node, label: node.as(ContinueStmtSyntax.self)?.label)
+        case .breakStmt, .continueStmt:
+            add(node)
 
         default:
             break
@@ -74,10 +72,10 @@ final class EarlyExits: SyntaxAnyVisitor {
         return Self.bodies.contains(node.kind) ? .skipChildren : .visitChildren
     }
 
-    /// Records `jump`, a `break` or `continue` with `label`, when it leaves
-    /// the code or is of a `repeat` in it.
-    private func add(_ jump: Syntax, label: TokenSyntax?) {
-        guard let target = Self.target(of: jump, label: label),
+    /// Records `jump`, a `break` or `continue`, when it leaves the code or is
+    /// of a `repeat` in it.
+    private func add(_ jump: Syntax) {
+        guard let target = Self.target(of: jump),
               code.position <= target.position, target.endPosition <= code.endPosition else {
             leaving.append(jump)
             return

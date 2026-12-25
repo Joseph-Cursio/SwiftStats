@@ -19,7 +19,7 @@ struct StoredClosuresTests {
         let files = try [opening + "\n" + member + "\n}", other].enumerated().map { index, text in
             try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Kit/\(index).swift"))
         }
-        let callers = ClosureCallers(files: files, module: "Kit")
+        let callers = ClosureCallers(files: files.map { ("Kit", $0) })
         return StoredClosures.starts(in: files[0], module: "Kit", callers: callers).map(\.column).sorted()
     }
 
@@ -143,7 +143,7 @@ struct StoredClosuresTests {
         ("extension Kit.Outer.Inner { init(b: () -> Int) { } }", false),
         ("extension Outer { struct Inner { init(b: () -> Int) { } } }", false),
         ("typealias B = () -> Int; extension Outer.Inner { init(b: B) { } }", false),
-        ("extension Outer { typealias B = () -> Int }; extension Outer.Inner { init(b: B) { } }", false),
+        ("extension Outer { typealias B = () -> Int }; extension Outer.Inner { init(b: Outer.B) { } }", false),
         ("extension Outer.Inner { init(b: @escaping () -> Int) { } }", true),
         ("extension Other.Inner { init(b: () -> Int) { } }", true),
         ("struct Inner { init(b: () -> Int) { } }", true),

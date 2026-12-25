@@ -8,9 +8,9 @@
 //  fetch: { … })`. One that ran shows the type in use. A closure called
 //  where it is written, or passed to anything else, may run while the
 //  instance is built, and so may one passed to an initialiser of a type
-//  that has one, in whichever file of its module, taking a closure it can't
-//  keep (one not `@escaping`) for the same label (`ClosureCallers`). A first
-//  trailing closure shows no label, so for it any label counts.
+//  that has one, in whichever file or from a superclass, taking a closure it
+//  can't keep (one not `@escaping`) for the same label (`ClosureCallers`). A
+//  first trailing closure shows no label, so for it any label counts.
 //
 
 import SwiftSyntax
@@ -117,10 +117,12 @@ final class StoredClosures: SyntaxVisitor {
         let path = ClosureCallers.typePath(around: Syntax(call), in: module)
         let label = parent.as(LabeledExprSyntax.self)?.label
             ?? parent.as(MultipleTrailingClosureElementSyntax.self)?.label
-        let mayBeCalled = isTrailing
-            ? callers.mayCallTrailing(ofTypeAt: path)
-            : callers.mayCall(argumentLabelled: label, ofTypeAt: path)
-        return path.isEmpty == false && mayBeCalled == false && Self.isInitializer(call, ofTypeAt: [module] + path)
+        guard path.isEmpty == false, Self.isInitializer(call, ofTypeAt: [module] + path) else {
+            return false
+        }
+        return isTrailing
+            ? callers.mayCallTrailing(of: Syntax(call), in: context.file) == false
+            : callers.mayCall(argumentLabelled: label, of: Syntax(call), in: context.file) == false
     }
 
     deinit {

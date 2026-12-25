@@ -19,6 +19,8 @@ struct Span: Encodable {
     private(set) var name: String?
     /// A second text, which others know it by, as its kind says.
     private(set) var label: String?
+    /// The modifiers of the declaration it is, as its kind says.
+    private(set) var modifiers: String?
     /// The start of the span it goes with, as its kind says.
     private(set) var partner: SitePosition?
     /// A fact about it, as its kind says; false when its kind has none.
@@ -35,6 +37,13 @@ struct Span: Encodable {
     func labelled(_ label: String?) -> Self {
         var copy = self
         copy.label = label
+        return copy
+    }
+
+    /// The span with its modifiers.
+    func modified(_ modifiers: String) -> Self {
+        var copy = self
+        copy.modifiers = modifiers
         return copy
     }
 

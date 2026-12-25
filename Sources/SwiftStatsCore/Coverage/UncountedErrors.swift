@@ -7,11 +7,15 @@
 //  that can, an `async let` or a `for try await` loop: the code after one of
 //  those has the count of the code before it, though the error skipped it.
 //  A body with a counter of its own (an `if`'s, a loop's, a `case`'s) is
-//  counted right again. An error a `do` catches is counted twice after it,
-//  once by the `do` and once by the `catch`, so what is left when something
-//  else is taken off, as for an `else`, is too much. A `try` whose calls no
-//  region follows is there for something it reads, unless one ends what a
-//  `return` or a `try?` covers: no code is left there for a region.
+//  counted right again, and so is part of an expression that has one
+//  (`OwnCounter`). An error a `do` catches is counted twice after it, once
+//  by the `do` and once by the `catch`, so what is left when something else
+//  is taken off, as for an `else` or by a `return`, is too much
+//  (`UncountedErrors+Finder`). A `try` whose calls no region follows is
+//  there for something it reads, unless one ends what a `return` or a `try?`
+//  covers: no code is left there for a region. In a `defer` the compiler
+//  starts no region at all, so there any call or operator may be what
+//  threw.
 //
 
 import SwiftSyntax
@@ -19,186 +23,54 @@ import SwiftSyntax
 /// Finds the errors that may have skipped a node its region counts.
 struct UncountedErrors {
     /// Something that may throw uncounted.
-    struct Cause: Hashable, Sendable {
-        /// Something that no call can stand for: a getter that can throw,
-        /// or a loop.
-        static let certain = Self(
-            start: SourcePosition(line: 0, column: 0),
-            calls: [],
-            end: SourcePosition(line: 0, column: 0)
-        )
-
-        /// Where the `try` over it starts.
-        let start: SourcePosition
-        /// Where the calls under the `try` end. A region that starts after
-        /// one shows that the call threw instead.
-        let calls: [SourcePosition]
-        /// Where the code under the `try` ends, and so an operator there
-        /// that can throw.
-        let end: SourcePosition
+    indirect enum Cause: Hashable, Sendable {
+        /// Something thrown that a `do` caught, which matters only if
+        /// something was taken off the count after `after`, the end of the
+        /// `do` or the start of a `try` around the marker: the marker's
+        /// region then starts after that.
+        case caught(Self, after: SourcePosition)
+        /// Something that nothing can stand for: a member's getter that can
+        /// throw, or a loop.
+        case certain
+        /// The getter of a property read by its bare name, or one whose
+        /// value is called at once, unless a region starts at one of the
+        /// `ends`. The compiler starts one where the name ends if the
+        /// property is a global or local one, but not if it is the type's
+        /// own. One where the call ends shows that the call can throw: the
+        /// name is taken to be a function's then, though it can be that of a
+        /// property holding a closure that throws.
+        case getter(ends: [SourcePosition])
+        /// Something read under the `try` that starts at `start`. A region
+        /// that starts after one of the `calls` there, or where the code
+        /// under the `try` ends, after an operator, shows that that can
+        /// throw instead.
+        case read(start: SourcePosition, calls: [SourcePosition], end: SourcePosition)
+        /// Something that one of the `catches`, which start there, must have
+        /// caught: nothing was thrown if none of them ran.
+        case through(Self, catches: [SourcePosition])
     }
 
     /// What in a statement, or another node before a marker, may throw
     /// uncounted.
-    private struct Thrown {
-        /// What leaves the node, skipping the code after it.
+    struct Thrown {
+        /// What leaves the node, skipping the code after it, and what a `do`
+        /// in it catches before something else leaves the node.
         var leaving: [Cause] = []
         /// What a `do` in it catches, which has the code after it counted
-        /// twice.
-        var caught: [Cause] = []
+        /// twice, and where that `do` ends.
+        var caught: [(error: Cause, end: SourcePosition)] = []
         /// Whether anything can leave the node early.
         var canLeave = false
     }
 
-    /// Finds what in a node may throw uncounted.
-    private final class Finder: SyntaxVisitor {
-        /// What was found.
-        private(set) var thrown = Thrown()
-        /// The node.
-        private let node: Syntax
-        /// Tells what a `try` throws.
-        private let errors: UncountedErrors
-
-        /// Creates a finder of what in `node` throws, by `errors`.
-        init(in node: Syntax, errors: UncountedErrors) {
-            self.node = node
-            self.errors = errors
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        /// Whether an error in the `do` `statement` may still skip the code
-        /// after it: no `catch` takes every error, or one can leave early.
-        private func passesErrors(_ statement: DoStmtSyntax) -> Bool {
-            let takesAll = statement.catchClauses.contains { clause in
-                clause.catchItems.isEmpty || clause.catchItems.contains { item in
-                    let pattern = item.pattern?.as(ValueBindingPatternSyntax.self)?.pattern
-                    return item.whereClause == nil && pattern?.is(IdentifierPatternSyntax.self) == true
-                }
-            }
-            let exits = EarlyExits(leaving: node)
-            exits.walk(statement.catchClauses)
-            return takesAll == false || exits.leaving.isEmpty == false
-        }
-
-        override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.questionOrExclamationMark != nil {
-                return .skipChildren
-            }
-            thrown.leaving += errors.cause(under: node, before: nil).map { [$0] } ?? []
-            return .visitChildren
-        }
-
-        override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-            thrown.leaving += node.tryKeyword == nil ? [] : [.certain]
-            return .visitChildren
-        }
-
-        override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-            if passesErrors(node) {
-                return .visitChildren
-            }
-            let body = Finder(in: Syntax(node.body), errors: errors)
-            body.walk(node.body)
-            thrown.caught += body.thrown.leaving + body.thrown.caught
-            return .skipChildren
-        }
-
-        override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        override func visit(_: MemberBlockSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        override func visit(_: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        override func visit(_: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        deinit {
-            // Nothing to release: the finder holds only value types.
-        }
-    }
-
-    /// A name or a member read under a `try`.
-    private struct Read {
-        /// The name, a member's without what it is read of.
-        let name: String
-        /// Whether it is a member's.
-        let isMember: Bool
-        /// Where the read ends.
-        let end: AbsolutePosition
-    }
-
-    /// Finds the calls under a `try`, and what there reads a property.
-    private final class Reads: SyntaxVisitor {
-        /// Where each call ends.
-        private(set) var calls: [AbsolutePosition] = []
-        /// Whether a macro is used, whose calls the file doesn't show.
-        private(set) var hasMacro = false
-        /// Whether anything is awaited.
-        private(set) var hasAwait = false
-        /// Each name or member read.
-        private(set) var reads: [Read] = []
-
-        override func visit(_: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-            hasAwait = true
-            return .visitChildren
-        }
-
-        // Another `try` is judged by itself, with what it covers.
-        override func visit(_: TryExprSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-            for element in node.elements.prefix(while: { $0.is(TryExprSyntax.self) == false }) {
-                walk(element)
-            }
-            return .skipChildren
-        }
-
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            calls.append(node.endPositionBeforeTrailingTrivia)
-            return .visitChildren
-        }
-
-        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-            calls.append(node.endPositionBeforeTrailingTrivia)
-            return .visitChildren
-        }
-
-        override func visit(_: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-            hasMacro = true
-            return .skipChildren
-        }
-
-        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            let member = node.parent?.as(MemberAccessExprSyntax.self).flatMap { access in
-                access.declName.id == node.id ? ExprSyntax(access) : nil
-            }
-            let read = member ?? ExprSyntax(node)
-            if read.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != read.id,
-               case .identifier = node.baseName.tokenKind {
-                let name = CallSignature.name(of: node.baseName)
-                reads.append(
-                    Read(name: name, isMember: member != nil, end: node.endPositionBeforeTrailingTrivia)
-                )
-            }
-            return .visitChildren
-        }
-
-        override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
-
-        deinit {
-            // Nothing to release: the collector holds only value types.
-        }
+    /// How a read under a `try` may throw.
+    private enum Danger: Hashable {
+        /// Uncounted.
+        case certain
+        /// By a getter, unless a region starts at one of the `ends`.
+        case getter(ends: [AbsolutePosition])
+        /// If nothing else under the `try` does.
+        case possible
     }
 
     /// The name of the getter that waits for a task, and throws its error.
@@ -213,8 +85,9 @@ struct UncountedErrors {
     let getters: Set<String>
     /// Places some code.
     let position: (AbsolutePosition) -> SourcePosition
-    /// What each node asked for throws.
-    private var known: [SyntaxIdentifier: Thrown] = [:]
+    /// What each node asked for throws, by whether it is in code that has
+    /// no region after a call.
+    private var known: [Bool: [SyntaxIdentifier: Thrown]] = [:]
 
     /// Creates a finder for a file whose code `position` places, of a
     /// package where the properties called `getters` can throw when read.
@@ -223,8 +96,13 @@ struct UncountedErrors {
         self.position = position
     }
 
+    /// The code around `node` that may have a counter of its own.
+    static func ownCounters(around node: Syntax) -> [OwnCounter] {
+        OwnCounter.all(around: node) { bounds.contains($0.kind) || $0.is(CodeBlockItemSyntax.self) }
+    }
+
     /// Whether `child` is a body the compiler gives a counter of its own.
-    private static func isCounted(_ child: Syntax, in parent: Syntax) -> Bool {
+    static func isCounted(_ child: Syntax, in parent: Syntax) -> Bool {
         guard child.is(CodeBlockSyntax.self) else {
             return false
         }
@@ -234,113 +112,157 @@ struct UncountedErrors {
         return [.forStmt, .whileStmt, .repeatStmt, .guardStmt].contains(parent.kind)
     }
 
-    /// The `try`s without `!`, after which an error would end the program,
-    /// that `child` of `parent` is under. In an unfolded sequence, one
-    /// covers all that follows it.
-    private static func tries(over child: Syntax, in parent: Syntax) -> [TryExprSyntax] {
-        var over = [parent]
-        if parent.is(ExprListSyntax.self), parent.parent?.is(SequenceExprSyntax.self) == true {
-            over = Array(parent.children(viewMode: .sourceAccurate).prefix { $0.id != child.id })
+    /// Whether `sibling`, before what holds a marker, needs no look at what
+    /// it throws: a `try` covers the marker too, and the first side of a
+    /// `?:` ran only if the second, which holds the marker, didn't.
+    private static func isJudged(_ sibling: Syntax) -> Bool {
+        sibling.is(TryExprSyntax.self) || sibling.is(UnresolvedTernaryExprSyntax.self)
+    }
+
+    /// Whether an error in `node` can skip `marker`, which any can when that
+    /// is nil: the mark comes after it, and it isn't in the first side of a
+    /// `?:` that has the marker in its second, as only one of them can run.
+    private static func canSkip(_ node: Syntax, _ marker: Syntax?) -> Bool {
+        guard let marker else {
+            return true
         }
-        return over
-            .compactMap { $0.as(TryExprSyntax.self) }
-            .filter { $0.questionOrExclamationMark?.tokenKind != .exclamationMark }
-    }
-
-    /// The code under `expression`, a `try`.
-    private static func code(under expression: TryExprSyntax) -> [Syntax] {
-        let list = expression.parent.flatMap { $0.parent?.is(SequenceExprSyntax.self) == true ? $0 : nil }
-        let following = list?.children(viewMode: .sourceAccurate).drop { $0.id != expression.id }.dropFirst()
-        return [Syntax(expression.expression)] + (following.map(Array.init) ?? [])
-    }
-
-    /// Whether `end` is where a `return` or `throw` around `node` ends:
-    /// there is no code left for a region after a call that ends it.
-    private static func isLast(_ end: AbsolutePosition, around node: Syntax) -> Bool {
-        var current = node.parent
-        while let ancestor = current, ancestor.is(CodeBlockItemSyntax.self) == false {
-            if ancestor.is(ReturnStmtSyntax.self) || ancestor.is(ThrowStmtSyntax.self) {
-                return ancestor.endPositionBeforeTrailingTrivia == end
+        var current: Syntax? = node
+        while let ancestor = current, ancestor.range.contains(marker.position) == false {
+            if ancestor.is(UnresolvedTernaryExprSyntax.self), ancestor.parent?.range.contains(marker.position) == true {
+                return false
             }
             current = ancestor.parent
         }
-        return false
+        // The mark comes after the expression it unwraps.
+        return node.endPositionBeforeTrailingTrivia < marker.endPositionBeforeTrailingTrivia
     }
 
     /// What the compiler doesn't see that may have skipped `node`, a crash
-    /// marker, though its region counts it.
-    mutating func causes(skipping node: Syntax) -> [Cause] {
-        // The mark comes after the expression it unwraps.
-        let limit = node.endPositionBeforeTrailingTrivia
+    /// marker, though its region counts it. When the region is that of `own`,
+    /// what comes before that can't have.
+    mutating func causes(skipping node: Syntax, in own: OwnCounter?) -> [Cause] {
+        // Whether no region starts after a call here, as in a `defer`. An
+        // autoclosure there has regions like any other.
+        var isUncounted = own == nil && BlockPathFinder.isDeferred(node)
         var found: [Cause] = []
         // Whether the marker's count is what something else leaves of the
         // count before it.
         var isRest = false
+        // Where the outermost `try` over it starts so far. Its count is also
+        // what the calls that threw there leave.
+        var outermost: SourcePosition?
+        // Whether the walk has left `own`: only the `try`s over it are left.
+        var isOutside = false
         var child = node
         while let parent = child.parent, Self.bounds.contains(child.kind) == false,
               Self.isCounted(child, in: parent) == false {
-            let tries = Self.tries(over: child, in: parent)
-            found += tries.compactMap { cause(under: $0, before: limit) }
+            let covers = ErrorCover.over(child, in: parent)
+            found += covers.flatMap { causes(under: $0, skipping: node, since: own?.start, isUncounted: isUncounted) }
+            guard isOutside == false else {
+                child = parent
+                continue
+            }
+            isOutside = parent.id == own?.holder.id
             // The other branch of an `if` ran only if this one didn't.
             let other = parent.as(IfExprSyntax.self).flatMap { branch in
                 branch.elseBody.map { Syntax($0).id } == child.id ? Syntax(branch.body).id : nil
             }
-            let earlier = parent.children(viewMode: .sourceAccurate).prefix { $0.id != child.id }
-            isRest = isRest || other != nil || tries.isEmpty == false
-                || earlier.contains { $0.is(UnresolvedTernaryExprSyntax.self) }
-            for sibling in earlier.reversed() where sibling.id != other && sibling.is(TryExprSyntax.self) == false {
-                let thrown = thrown(in: sibling)
-                found += thrown.leaving + (isRest ? thrown.caught : [])
-                isRest = isRest || thrown.canLeave
+            let earlier = parent.children(viewMode: .sourceAccurate).prefix { $0.id != child.id }.filter { sibling in
+                own.map { isOutside && sibling.positionAfterSkippingLeadingTrivia < $0.start } != true
+            }
+            isRest = isRest || other != nil || earlier.contains { $0.is(UnresolvedTernaryExprSyntax.self) }
+            outermost = covers.first.map { position($0.node.positionAfterSkippingLeadingTrivia) } ?? outermost
+            for sibling in earlier.reversed() where sibling.id != other && Self.isJudged(sibling) == false {
+                let errors = thrown(in: sibling, isUncounted: isUncounted)
+                found += errors.leaving
+                found += errors.caught.compactMap { error, end in
+                    (isRest ? end : outermost).map { .caught(error, after: $0) }
+                }
+                isRest = isRest || errors.canLeave
+            }
+            if isUncounted, parent.is(DeferStmtSyntax.self) {
+                isUncounted = BlockPathFinder.isDeferred(parent)
             }
             child = parent
         }
         return found
     }
 
-    /// What `node` throws.
-    private mutating func thrown(in node: Syntax) -> Thrown {
-        if let thrown = known[node.id] {
+    /// What `node` throws, in code that has no region after a call when it
+    /// `isUncounted`.
+    private mutating func thrown(in node: Syntax, isUncounted: Bool) -> Thrown {
+        if let thrown = known[isUncounted]?[node.id] {
             return thrown
         }
-        let finder = Finder(in: node, errors: self)
+        let finder = Finder(in: node, errors: self, isUncounted: isUncounted)
         finder.walk(node)
-        let exits = EarlyExits(leaving: node)
-        exits.walk(node)
-        var thrown = finder.thrown
-        thrown.canLeave = exits.leaving.isEmpty == false
-        known[node.id] = thrown
-        return thrown
+        known[isUncounted, default: [:]][node.id] = finder.thrown
+        return finder.thrown
     }
 
-    /// What under `expression`, a `try`, that ends before `limit` if given
-    /// may throw uncounted; nil for nothing. A getter of the package that
+    /// What in `cover`, from `first` on when given, may throw uncounted and
+    /// skip `marker`, or without it anything. A getter of the package that
     /// can throw may, and so may an awaited `value`, a task's, or an awaited
-    /// `async let`. Anything else read may when no call threw: something
-    /// there does. When a call ends the code under a `try?`, or a `return`,
-    /// no region would show it threw.
-    private func cause(under expression: TryExprSyntax, before limit: AbsolutePosition?) -> Cause? {
-        let code = Self.code(under: expression)
-        let reads = Reads(viewMode: .sourceAccurate)
-        code.forEach { reads.walk($0) }
-        let earlier = reads.reads.filter { read in limit.map { read.end < $0 } != false }
-        let throwing = reads.hasAwait ? getters.union([Self.taskValue]) : getters
-        let waited = reads.hasAwait ? Self.asyncLets(before: Syntax(expression)) : []
-        if earlier.contains(where: { ($0.isMember ? throwing : waited).contains($0.name) }) {
-            return .certain
+    /// `async let`; and any call or operator but the standard library's when
+    /// the code `isUncounted`, having no region after one. Anything else read
+    /// but a local variable may when no call threw: under a `try` something
+    /// does. When a call ends the code under a `try?`, or a `return`, no
+    /// region would show it threw.
+    func causes(
+        under cover: ErrorCover,
+        skipping marker: Syntax?,
+        since first: AbsolutePosition?,
+        isUncounted: Bool
+    ) -> [Cause] {
+        let reads = Reads(in: cover.code)
+        let isBefore = { (node: Syntax) in
+            Self.canSkip(node, marker) && first.map { $0 <= node.positionAfterSkippingLeadingTrivia } != false
         }
-        guard earlier.isEmpty == false, reads.hasMacro == false,
-              reads.calls.contains(where: { Self.isLast($0, around: Syntax(expression)) }) == false else {
+        let dangers = reads.reads
+            .filter { isBefore(Syntax($0.node)) }
+            .compactMap { danger(of: $0, isAwaited: reads.hasAwait || cover.isAsync) }
+        let called = reads.calls + reads.macros + reads.operators
+        if dangers.contains(.certain) || (isUncounted && called.contains(where: isBefore)) {
+            return [.certain]
+        }
+        let named = dangers.compactMap { danger in
+            if case .getter(let ends) = danger { Cause.getter(ends: ends.map(position)) } else { nil }
+        }
+        guard named.isEmpty else {
+            return named
+        }
+        let calls = reads.calls.map(\.endPositionBeforeTrailingTrivia)
+        guard cover.isAttempt, dangers.isEmpty == false, reads.macros.isEmpty,
+              calls.contains(where: cover.isLast) == false else {
+            return []
+        }
+        let start = position(cover.node.positionAfterSkippingLeadingTrivia)
+        return [.read(start: start, calls: calls.map(position), end: position(cover.end))]
+    }
+
+    /// How `read`, under an `await` or not, may throw; nil when it can't,
+    /// as the name of a function that is called.
+    private func danger(of read: Read, isAwaited: Bool) -> Danger? {
+        let name = CallSignature.name(of: read.node.baseName)
+        let other = read.call == nil ? Danger.possible : nil
+        let ends = [Syntax(read.node), read.call.map { Syntax($0) }]
+            .compactMap { $0?.endPositionBeforeTrailingTrivia }
+        let getter = getters.contains(name) ? Danger.getter(ends: ends) : nil
+        if read.isMember {
+            guard read.call == nil else {
+                return getter
+            }
+            return getter != nil || (isAwaited && name == Self.taskValue) ? .certain : .possible
+        }
+        switch LocalName.of(name, at: Syntax(read.node)) {
+        case .asyncLet:
+            return isAwaited ? .certain : other
+
+        case .value:
             return nil
+
+        case .getter, nil:
+            return getter ?? other
         }
-        let end = (code.last ?? Syntax(expression)).endPositionBeforeTrailingTrivia
-        if expression.questionOrExclamationMark != nil, reads.calls.contains(end) {
-            return nil
-        }
-        return Cause(
-            start: position(expression.positionAfterSkippingLeadingTrivia),
-            calls: reads.calls.map(position),
-            end: position(end)
-        )
     }
 }

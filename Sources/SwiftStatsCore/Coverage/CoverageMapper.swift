@@ -62,9 +62,10 @@ struct CoverageMapper {
         + "innermost record, top-level entry (async too) by statement lines; closures folded; regions deduplicated by "
         + "range, max count; record lines by llvm-cov's per-function line rule over the record's regions, "
         + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule; " + markerRule
-        + ", one in a default argument or static value only by a region in it, unsure when the count can't tell"
-        + "; lazy getters and initial values' uncalled or kept closures apart, by the labels of the module's "
-        + "initialisers"
+        + ", one in a default argument or static value only by a region in it, unsure when the count can't tell, "
+        + "judged from the start of code with its own counter"
+        + "; lazy getters and initial values' uncalled or kept closures apart, by the labels of the type's "
+        + "initialisers, own and inherited"
     /// A record's reason when no test bundle has code for it.
     static let noData = "no coverage data"
     /// A record's reason when none of its module's files is in the export.

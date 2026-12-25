@@ -44,15 +44,22 @@ struct ExpressionSpans {
             [places.span(.call, node)]
 
         case .memberAccessExpr(let access):
-            access.base == nil || isCalled(node) ? [] : [places.span(.member, node).named(text(access.declName))]
+            access.base == nil ? [] : [read(node, name: access.declName, isMember: true)]
 
         case .declReferenceExpr(let reference):
-            node.keyPathInParent == \MemberAccessExprSyntax.declName || isCalled(node)
-                ? [] : [places.span(.name, node).named(text(reference))]
+            node.keyPathInParent == \MemberAccessExprSyntax.declName
+                ? [] : [read(node, name: reference, isMember: false)]
 
         default:
-            node.is(AwaitExprSyntax.self) ? [covered(.awaited, by: node)] : []
+            node.is(AwaitExprSyntax.self) ? [covered(.awaited, by: node)] : operation(node)
         }
+    }
+
+    /// The span of `node` when it is an operator, or one with its operand.
+    private func operation(_ node: Syntax) -> [Span] {
+        let token = node.as(BinaryOperatorExprSyntax.self)?.operator
+            ?? node.as(PrefixOperatorExprSyntax.self)?.operator ?? node.as(PostfixOperatorExprSyntax.self)?.operator
+        return token.map { [places.span(.operation, node).named($0.text)] } ?? []
     }
 
     /// The span of a force mark of the expression `node`.
@@ -66,11 +73,6 @@ struct ExpressionSpans {
             return []
         }
         return [mark(rule, token, of: node)]
-    }
-
-    /// A name without its backticks.
-    private func text(_ reference: DeclReferenceExprSyntax) -> String {
-        reference.baseName.identifier?.name ?? reference.baseName.text
     }
 
     /// What a `try` or `await` covers: when it is in a sequence, everything
@@ -161,14 +163,22 @@ struct ExpressionSpans {
         return node.keyPathInParent.map(steps.contains) ?? false
     }
 
-    /// Whether `node` is the function of a call.
-    private func isCalled(_ node: Syntax) -> Bool {
+    /// A name or member, read or, when it is the function of a call, called.
+    private func read(_ node: Syntax, name: DeclReferenceExprSyntax, isMember: Bool) -> Span {
+        let word = name.baseName.plainName
+        guard let call = call(of: node) else {
+            return places.span(isMember ? .member : .name, node).named(word)
+        }
+        return places.span(.called, node).named(word).flagged(isMember).with(places.span(.call, call).end)
+    }
+
+    /// The call whose function `node` is.
+    private func call(of node: Syntax) -> Syntax? {
         var called = node
         while let parent = called.parent, called.keyPathInParent == \GenericSpecializationExprSyntax.expression {
             called = parent
         }
-        return called.keyPathInParent == \FunctionCallExprSyntax.calledExpression
-            || called.keyPathInParent == \SubscriptCallExprSyntax.calledExpression
+        return called.keyPathInParent == \FunctionCallExprSyntax.calledExpression ? called.parent : nil
     }
 
     /// Whether `element` is `=` or an operator such as `+=`.

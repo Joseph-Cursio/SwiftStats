@@ -9,7 +9,9 @@
 //  `catch`'s pattern, a `for case`'s pattern and the parts of an `if case`'s,
 //  what `?.` skips on nil, and every branch in a `defer`. A `case`'s region
 //  counts its body, not its pattern. And code after an error that no call
-//  threw is counted as if it ran (`UncountedErrors`).
+//  threw is counted as if it ran (`UncountedErrors`). None of this matters
+//  to a marker in code with a counter of its own, unless it is in that code
+//  too (`OwnCounter`).
 //
 
 import SwiftSyntax
@@ -39,16 +41,22 @@ enum MarkerBasis: Hashable, Sendable {
         "==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>="
     ]
 
-    /// The basis of the marker `node`; `position` places a node, and
-    /// `errors` finds what may have skipped it.
-    static func of(_ node: Syntax, errors: inout UncountedErrors, position: (Syntax) -> SourcePosition) -> Self {
+    /// The basis of the marker `node` in the region of `own`, or without it
+    /// in the one the compiler starts for a statement; `position` places a
+    /// node, and `errors` finds what may have skipped it.
+    static func of(
+        _ node: Syntax,
+        in own: OwnCounter?,
+        errors: inout UncountedErrors,
+        position: (Syntax) -> SourcePosition
+    ) -> Self {
         if isSkippable(node.as(ForceUnwrapExprSyntax.self)?.expression) {
             return .part
         }
         // How many blocks and `?:`s hold it, for a `defer` around them.
         var branches = 0
         var child = node
-        while let parent = child.parent, bounds.contains(child.kind) == false {
+        while let parent = child.parent, bounds.contains(child.kind) == false, parent.id != own?.holder.id {
             if parent.is(SwitchCaseItemSyntax.self) {
                 return enclosingSwitch(of: parent).map { .label(position($0)) } ?? .part
             }
@@ -66,7 +74,7 @@ enum MarkerBasis: Hashable, Sendable {
             }
             child = parent
         }
-        let causes = errors.causes(skipping: node)
+        let causes = errors.causes(skipping: node, in: own)
         if causes.isEmpty {
             return .region
         }

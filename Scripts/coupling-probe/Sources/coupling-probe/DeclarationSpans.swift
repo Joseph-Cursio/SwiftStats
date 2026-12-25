@@ -4,8 +4,8 @@
 //
 //  The spans of declarations: the braces of functions and accessors,
 //  parameters' default values, the initial values of types' stored
-//  properties, initialisers' parameters, type aliases, getters that throw,
-//  what an `async let` binds, and closures, with what each is given to.
+//  properties, getters that throw, what an `async let` binds, and closures,
+//  with what each is given to.
 //
 
 import SwiftSyntax
@@ -24,17 +24,11 @@ struct DeclarationSpans {
         case .initializerClause(let clause):
             value(clause)
 
-        case .initializerDecl(let declaration):
-            declaration.signature.parameterClause.parameters.map(parameter)
-
-        case .typeAliasDecl(let alias):
-            [typed(places.span(.typeAlias, node), alias.initializer.value).labelled(text(alias.name))]
-
         case .accessorDecl(let accessor):
             throwingGetter(accessor)
 
         case .variableDecl(let variable):
-            asyncLets(variable)
+            asyncLets(variable) + asyncValues(variable)
 
         case .closureExpr:
             [closure(node)]
@@ -75,13 +69,6 @@ struct DeclarationSpans {
         return [places.span(.initialValue, clause.value).named(written).flagged(isLazy)]
     }
 
-    /// An initialiser's parameter. One that takes any number of values keeps
-    /// closures in an array, so its type isn't a closure's.
-    private func parameter(_ parameter: FunctionParameterSyntax) -> Span {
-        let span = places.span(.parameter, parameter).labelled(text(parameter.firstName))
-        return parameter.ellipsis == nil ? typed(span, parameter.type) : span
-    }
-
     /// A property's getter when it can throw.
     private func throwingGetter(_ accessor: AccessorDeclSyntax) -> [Span] {
         let binding = accessor.parent?.parent?.parent?.as(PatternBindingSyntax.self)
@@ -90,7 +77,7 @@ struct DeclarationSpans {
               let property = binding?.pattern.as(IdentifierPatternSyntax.self) else {
             return []
         }
-        return [places.span(.throwingGetter, accessor).named(text(property.identifier))]
+        return [places.span(.throwingGetter, accessor).named(property.identifier.plainName)]
     }
 
     /// The names an `async let` binds, each from there to its block's end.
@@ -110,17 +97,22 @@ struct DeclarationSpans {
         }
     }
 
+    /// The values of an `async let`, each an `attempt` and `awaited`.
+    private func asyncValues(_ variable: VariableDeclSyntax) -> [Span] {
+        guard variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.async) }) else {
+            return []
+        }
+        return variable.bindings.compactMap(\.initializer?.value).flatMap { value in
+            [places.span(.attempt, value).named("async"), places.span(.awaited, value)]
+        }
+    }
+
     /// The names `pattern` binds, those in a tuple too.
     private func names(in pattern: PatternSyntax) -> [String] {
         if let tuple = pattern.as(TuplePatternSyntax.self) {
             return tuple.elements.flatMap { names(in: $0.pattern) }
         }
-        return pattern.as(IdentifierPatternSyntax.self).map { [text($0.identifier)] } ?? []
-    }
-
-    /// A name without its backticks.
-    private func text(_ token: TokenSyntax) -> String {
-        token.identifier?.name ?? token.text
+        return pattern.as(IdentifierPatternSyntax.self).map { [$0.identifier.plainName] } ?? []
     }
 
     /// A closure, with the function it is given to.
@@ -141,9 +133,9 @@ struct DeclarationSpans {
     /// The label of the argument `node` is.
     private func label(of node: Syntax) -> String? {
         if let trailing = node.parent?.as(MultipleTrailingClosureElementSyntax.self) {
-            return text(trailing.label)
+            return trailing.label.plainName
         }
-        return node.parent?.as(LabeledExprSyntax.self).map { $0.label.map(text) ?? "_" }
+        return node.parent?.as(LabeledExprSyntax.self).map { $0.label.map(\.plainName) ?? "_" }
     }
 
     /// The function of the call `node` is a direct argument of.
@@ -165,34 +157,15 @@ struct DeclarationSpans {
             return written(specialized.expression)
         }
         if let reference = called.as(DeclReferenceExprSyntax.self) {
-            return text(reference.baseName)
+            return reference.baseName.plainName
         }
         guard let access = called.as(MemberAccessExprSyntax.self) else {
             return nil
         }
-        let name = text(access.declName.baseName)
+        let name = access.declName.baseName.plainName
         guard let base = access.base else {
             return "." + name
         }
         return written(base).map { "\($0).\(name)" }
-    }
-
-    /// `span`, flagged when `type` is a function type without `@escaping`,
-    /// so what is given a closure for it can only call it, or with the name
-    /// that is the type. An optional closure can be kept, and one given for
-    /// an `@autoclosure` is what that returns.
-    private func typed(_ span: Span, _ type: TypeSyntax) -> Span {
-        if let tuple = type.as(TupleTypeSyntax.self), let only = tuple.elements.first, tuple.elements.count == 1 {
-            return typed(span, only.type)
-        }
-        guard let attributed = type.as(AttributedTypeSyntax.self) else {
-            let isName = type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self)
-            return span.flagged(type.is(FunctionTypeSyntax.self)).named(isName ? type.trimmedDescription : nil)
-        }
-        let isOther = attributed.attributes.contains { element in
-            let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription
-            return name == "escaping" || name == "autoclosure"
-        }
-        return isOther ? span : typed(span, attributed.baseType)
     }
 }

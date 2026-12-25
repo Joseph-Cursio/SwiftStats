@@ -9,8 +9,10 @@
 //  innermost region holding its `!` did. Where the region says less
 //  (`MarkerBasis`), a marker in one that ran is unsure, and so is one the
 //  compiler miscounts in a result builder or after a `repeat`
-//  (`BlockPath`). A marker in no region, such as one in a default argument,
-//  has no count (`CrashMarkerPositions.Marker.value`).
+//  (`BlockPath`). In a part of an expression with a counter of its own, what
+//  comes before that part doesn't matter (`OwnCounter`). A marker in no
+//  region, such as one in a default argument, has no count
+//  (`CrashMarkerPositions.Marker.value`).
 //
 
 /// Finds what the lines' own counts don't say of crash markers.
@@ -92,6 +94,9 @@ enum CoverageMarkerLines {
 
     /// What `regions` say of `marker`.
     private static func outcome(of marker: CrashMarkerPositions.Marker, regions: CoverageFileRegions) -> Outcome {
+        if let own = marker.own.first(where: { regions.hasRegion(from: $0.start, holding: marker.position) }) {
+            return regions.ran(at: marker.position) ? outcome(of: marker, on: own.basis, regions: regions) : .unrun
+        }
         let deciding = if case .label(let start) = marker.basis { start } else { marker.position }
         guard let count = regions.count(at: deciding, inside: marker.value) else {
             return .uncounted
@@ -107,14 +112,18 @@ enum CoverageMarkerLines {
         if isRun == false || CoverageCount.isSaturated(count), regions.isShort(marker.path) {
             return .unsure
         }
-        return isRun ? outcome(on: marker.basis, regions: regions) : .unrun
+        return isRun ? outcome(of: marker, on: marker.basis, regions: regions) : .unrun
     }
 
-    /// What `regions` say of a marker on `basis` whose region ran.
-    private static func outcome(on basis: MarkerBasis, regions: CoverageFileRegions) -> Outcome {
+    /// What `regions` say of `marker` on `basis`, whose region ran.
+    private static func outcome(
+        of marker: CrashMarkerPositions.Marker,
+        on basis: MarkerBasis,
+        regions: CoverageFileRegions
+    ) -> Outcome {
         switch basis {
         case .afterReads(let causes):
-            causes.allSatisfy(regions.showsThrow(insteadOf:)) ? .ran : .unsure
+            causes.allSatisfy { regions.rulesOut($0, at: marker.position) } ? .ran : .unsure
 
         case .label, .part:
             .unsure
