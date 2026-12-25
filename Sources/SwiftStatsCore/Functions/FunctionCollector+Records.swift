@@ -58,13 +58,14 @@ extension FunctionCollector {
         // A type's own scope is open already, and says whether it is file-scoped.
         let variable = attributes.parent?.as(VariableDeclSyntax.self)
         let isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
+        pushNumberedContext(declaration: declaration, isFileScoped: isFileScoped, owner: attributes.id)
+    }
+
+    /// Opens the key context `declaration`, numbered when it is nested and
+    /// repeats, as SwiftCodeMetrics numbers it.
+    func pushNumberedContext(declaration: String, isFileScoped: Bool, owner: SyntaxIdentifier) {
         let key = numbered(makeKey(declaration: declaration, isFileScoped: isFileScoped))
-        scopes.append(.record(RecordScope(
-            owner: attributes.id,
-            key: key,
-            conditionDepth: conditions.count,
-            isRecord: false
-        )))
+        scopes.append(.record(RecordScope(owner: owner, key: key, conditionDepth: conditions.count, isRecord: false)))
     }
 
     /// Opens a type scope.
@@ -241,40 +242,42 @@ extension FunctionCollector {
 
     /// Assembles a key from the open scopes (PRD §6.1). Inside a record or
     /// context its key is the prefix; otherwise the module is. `parentKey`
-    /// is set only when the innermost prefix is a record.
+    /// is the innermost record's, past any context inside it.
     private func makeKey(declaration: String, isFileScoped: Bool) -> AssembledKey {
-        var parent: RecordScope?
+        var prefix: RecordScope?
+        var parentKey: String?
         var typeScopes: [TypeScope] = []
         for scope in scopes {
             switch scope {
             case .record(let record):
-                parent = record
+                prefix = record
+                parentKey = record.isRecord ? record.key : parentKey
                 typeScopes = []
 
             case .type(let type):
                 typeScopes.append(type)
             }
         }
-        var key = parent.map { $0.key + " / " } ?? context.module + "::"
+        var key = prefix.map { $0.key + " / " } ?? context.module + "::"
         let path = typeScopes.map(\.pathComponent).joined(separator: ".")
         if path.isEmpty == false {
             key += path + "::"
         }
         key += declaration
-        let localConditions = Array(conditions.dropFirst(parent?.conditionDepth ?? 0))
+        let localConditions = Array(conditions.dropFirst(prefix?.conditionDepth ?? 0))
         if localConditions.isEmpty == false {
             key += " #if " + Self.conjunction(localConditions)
         }
-        if parent == nil, isFileScoped || typeScopes.contains(where: \.isFileScoped) {
+        if prefix == nil, isFileScoped || typeScopes.contains(where: \.isFileScoped) {
             key += " @ " + context.file
         }
-        let typePath = parent == nil && typeScopes.isEmpty == false
+        let typePath = prefix == nil && typeScopes.isEmpty == false
             ? typeScopes.map(\.typeName).joined(separator: ".")
             : nil
         return AssembledKey(
             key: key,
-            parentKey: parent?.isRecord == true ? parent?.key : nil,
-            isNested: parent != nil,
+            parentKey: parentKey,
+            isNested: prefix != nil,
             typePath: typePath,
             isTypeFileScoped: typePath.map { FileScopedTypes.isFileScoped($0, in: fileScopedTypes) } ?? false
         )

@@ -141,6 +141,12 @@ struct TypeAccessIndex {
             .skipChildren
         }
 
+        /// A closure in an enum case's default value, or in an attribute's
+        /// argument, holds only local types.
+        override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+            .skipChildren
+        }
+
         /// Records a type declared with `modifiers` and opens its scope.
         private func enter(_ name: String, _ modifiers: DeclModifierListSyntax) -> SyntaxVisitorContinueKind {
             let parent = parents.last ?? .file

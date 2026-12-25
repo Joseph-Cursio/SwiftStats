@@ -89,6 +89,17 @@ enum DeclarationRenderer {
         return prefix + specifier + " " + CanonicalText.render(binding.pattern) + type + " = <initializer>"
     }
 
+    /// `case name <default>`: the context for declarations inside the
+    /// default of an enum case's associated value, with SwiftCodeMetrics'
+    /// text; nil for any other initialiser.
+    static func caseDefaultContext(_ initializer: InitializerClauseSyntax) -> String? {
+        guard initializer.parent?.is(EnumCaseParameterSyntax.self) == true,
+              let element = initializer.ancestorOrSelf(mapping: { $0.as(EnumCaseElementSyntax.self) }) else {
+            return nil
+        }
+        return "case " + element.name.text + " <default>"
+    }
+
     /// The context for declarations inside a declaration's attributes:
     /// `[static ]var name[: Type] <attributes>` for a member variable or a
     /// global, each of its bindings named, and `<attributes>` for a type or

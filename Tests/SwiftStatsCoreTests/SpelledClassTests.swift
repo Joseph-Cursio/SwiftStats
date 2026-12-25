@@ -46,21 +46,30 @@ struct SpelledClassTests {
     /// `usrs`.
     private static func classDefinitions(_ names: [String], usrs: [SpelledName]) -> [IndexOccurrenceFact] {
         let columns = names.map { "@objc class \($0) { struct ".utf8.count + 1 }
+        let other = "s:3Lib5OtherV"
         let farColumn = "struct \(structName) { struct ".utf8.count + 1
         return [
-            definition(usrs[0].text, IndexSymbolKind.class, line: 1, column: 13),
-            definition("s:3Lib4DeepV", IndexSymbolKind.struct, line: 1, column: columns[0]),
-            definition(usrs[1].text, IndexSymbolKind.class, line: 2, column: 13),
-            definition("s:3Lib3LowV", IndexSymbolKind.struct, line: 2, column: columns[1]),
-            definition("s:3Lib5OtherV", IndexSymbolKind.struct, line: 3, column: 8),
-            definition("s:3Lib5OtherV3FarV", IndexSymbolKind.struct, line: 3, column: farColumn)
+            definition(usrs[0].text, names[0], IndexSymbolKind.class, line: 1, column: 13),
+            definition(
+                "s:3Lib4DeepV",
+                "Deep",
+                IndexSymbolKind.struct,
+                line: 1,
+                column: columns[0],
+                parent: usrs[0].text
+            ),
+            definition(usrs[1].text, names[1], IndexSymbolKind.class, line: 2, column: 13),
+            definition("s:3Lib3LowV", "Low", IndexSymbolKind.struct, line: 2, column: columns[1], parent: usrs[1].text),
+            definition(other, structName, IndexSymbolKind.struct, line: 3, column: 8),
+            definition(other + "3FarV", "Far", IndexSymbolKind.struct, line: 3, column: farColumn, parent: other)
         ]
     }
 
-    /// An explicit definition of `usr`, of index kind `kind`, a child of
-    /// the struct `parent` when given.
+    /// An explicit definition of `usr`, named `name`, of index kind `kind`,
+    /// a child of the struct `parent` when given.
     private static func definition(
         _ usr: String,
+        _ name: String,
         _ kind: Int,
         line: Int,
         column: Int,
@@ -84,7 +93,7 @@ struct SpelledClassTests {
             column: column,
             roles: IndexSymbolKind.Role.definition | (parent == nil ? 0 : childOf),
             usr: SpelledName(usr),
-            name: usr,
+            name: name,
             kind: kind,
             subkind: IndexSymbolKind.Subkind.plain,
             properties: 0,
@@ -140,7 +149,8 @@ struct SpelledClassTests {
     }
 
     @Test("""
-        two Objective-C classes one `@objc(Twin)` gives one USR are one type, named as its first definition is
+        two Objective-C classes one `@objc(Twin)` gives one USR are one type, named as its first definition is, \
+        and what is nested in either is nested in it
         """, arguments: classOrders)
     func renamedClasses(names: [String]) throws {
         let records = CollectorHarness.types(Self.classSource(names))
@@ -150,7 +160,7 @@ struct SpelledClassTests {
 
         #expect(ownership.types.count == 5)
         #expect(Self.escaped(ownership.types[twin]?.identity.typePath ?? "") == Self.escaped(names[0]))
-        #expect(ownership.isNested("s:3Lib4DeepV", twin) && ownership.isNested("s:3Lib3LowV", twin) == false)
+        #expect(ownership.isNested("s:3Lib4DeepV", twin) && ownership.isNested("s:3Lib3LowV", twin))
     }
 
     @Test("""
@@ -214,11 +224,12 @@ struct SpelledClassTests {
         let file = try #require(CollectorHarness.types(source).first?.file)
         let usrs = names.map { Self.classUSR($0).text }
         let low = "s:3Lib3LowV"
+        let method = IndexSymbolKind.instanceMethod
         let definitions = [
-            Self.definition(usrs[0], IndexSymbolKind.class, line: 1, column: 13),
-            Self.definition(usrs[1], IndexSymbolKind.class, line: 2, column: 13),
-            Self.definition(low, IndexSymbolKind.struct, line: 3, column: 12),
-            Self.definition(low + "5threeyyF", IndexSymbolKind.instanceMethod, line: 3, column: 23, parent: low)
+            Self.definition(usrs[0], names[0], IndexSymbolKind.class, line: 1, column: 13),
+            Self.definition(usrs[1], names[1], IndexSymbolKind.class, line: 2, column: 13),
+            Self.definition(low, "Low", IndexSymbolKind.struct, line: 3, column: 12),
+            Self.definition(low + "5threeyyF", "three()", method, line: 3, column: 23, parent: low)
         ]
         let records = CollectorHarness.collect(source)
         let types = CollectorHarness.types(source)

@@ -4,9 +4,11 @@
 //
 //  A production family's reference to a type of the package, or to a
 //  member of it (owning type as design §4.3 finds it), from the T1 build's
-//  index (M7, design §4.4, for hidden coupling). Two types whose paths
-//  `String`'s `==` reads as equal but whose bytes differ are two types to
-//  Swift, so references to them are told apart by the path's bytes.
+//  index (M7, design §4.4, for hidden coupling). A type local to a
+//  function has none, since its row would read as a top-level type's of
+//  its name. Two types whose paths `String`'s `==` reads as equal but
+//  whose bytes differ are two types to Swift, so references to them are
+//  told apart by the path's bytes.
 //
 
 /// One family's reference to a package type.

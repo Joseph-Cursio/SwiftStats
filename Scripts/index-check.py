@@ -121,7 +121,7 @@ and otherwise takes all of those lines, as the reader does (design B8,
 decided U10). A diagnostic's first line and a group footnote end a message
 as the reader reads them, even when this script refuses the line (a
 relative path with no source file's extension, a macro name of another
-class, a footnote name with a dash): the line is then classed on its own, and one holding a severity
+class, a footnote name with a space): the line is then classed on its own, and one holding a severity
 marker fails the check, so a line the reader reads as the next diagnostic
 is never joined to the message before it. Each excerpt echo of the diagnostic just read must repeat
 its whole joined message, taking as many lines as the message did. A line
@@ -143,7 +143,7 @@ from the reader's, both open for a decision: a macro name's characters
 U+0301, as one letter; this script takes letters and digits code point by
 code point, so it refuses the mark), and a group footnote's name (the
 reader takes any text between `[#` and `]: <`, this script ASCII letters
-and digits only). The stdout log must hold no
+and digits only, with single dashes between them). The stdout log must hold no
 timing entry (the reader takes timings from stderr only).
 `--json` writes this parse (classes per file, counters, the entries, the
 unique diagnostics with joined messages, IDs, groups and macro origins,
@@ -183,8 +183,9 @@ with `--store`, with the rows of design section 9.1):
     review's rules, as the compiler prints them). Nothing is deduplicated;
   - warnings (severity `warning`; a macro form at its origin note, none
     without one, and none when a warning of its ID and message is in the
-    code the macro was given, `code_given`) deduplicated on (file, line,
-    column, ID, message);
+    code the macro was given, `code_given`) deduplicated on (the file's
+    real path, line, column, ID, message), the first path in code point
+    order kept;
     places under the build directory or outside the root dropped and
     counted; in a target of type `plugin` counted apart; others findings
     of tool `swiftc`, rule the ID (`unidentified` when none), category the
@@ -452,9 +453,12 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       Types: definitions (not implicit) of struct, class, enum and protocol
       symbols in read units, in scanned unchanged files, placed on the
       innermost type record holding them when its kind is compatible (actor
-      with class); identity (module, typePath, typeFile), typeFile the file
-      for a private or fileprivate type (or one nested in one, or in a
-      private extension), '' otherwise, local types included. Ownership: a
+      with class), its name is theirs (backticks dropped) and no type of
+      another position is on it (a type inside a macro's closure has no
+      record, and lies in that of the type around the macro); identity
+      (module, typePath, typeFile), typeFile the file for a private or
+      fileprivate type (or one nested in one, or in a private extension),
+      '' otherwise, local types included. Ownership: a
       package type owns itself; an extension is owned by the package type
       its head reference (the occurrence carrying an extendedBy relation
       naming it) names, by none for an external type; any other symbol by
@@ -468,9 +472,9 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       whether the container's target is the type's, the type itself left
       out. Cycles: an edge A -> B when a container outside test targets
       owned by production type A references production type B or a member,
-      A != B, neither nested in the other (same module, the inner typePath
-      the outer's plus `.`, the outer's typeFile '' or the inner's: a
-      private type nested in a plain one is file-scoped alone); Tarjan's
+      A != B, neither nested in the other (same module, the owner of the
+      inner type's definition's childOf the outer or nested in it, but for a
+      type declared straight in a body or an initial value); Tarjan's
       strongly connected components of two or more, numbered from 1 by
       size, largest first, then by their first member's identity (a scan numbering them smallest first is named in
       the output; membership is compared apart).
@@ -480,7 +484,8 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       `direct` or `requirement` as above. Family-type references: (family,
       module, typePath, typeFile) for every reference (family exclusion not
       applied) from a record of a production family to a package type or a
-      member of it.
+      member of it, a local type left out (its identity names no function,
+      so it would read as a top-level type of its name).
       Roll-ups, as this check reads them: a module scope counts the cycles
       with a member there, its types in cycles and the edges from it;
       project production all cycles, all types in cycles and the edges from
@@ -492,8 +497,8 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
   string under the defaults, its original one under `--local-containers
   symbol --requirements protocol`; a mix of the two is named, not
   compared), and a `types:` text that differs from design 4.3's.
-  Failed: a package type definition no compatible type record holds.
-  Printed, not failed: the reading in force, how many references a local
+  Printed, not failed: the package type definitions placed on no type
+  record (the scan's warning must state their count), the reading in force, how many references a local
   container, a requirement of a protocol the package doesn't declare, or a
   position decided, and identities several types share (a design gap:
   local types of one name).
@@ -927,8 +932,8 @@ hidden-coupling part:
      doesn't count, printed); else K judged, then, first that holds: R a
      `familyReference` with via direct, either way; Q one with via
      requirement, either way; Y both roots' owning types known and equal,
-     or one nested in the other, read as u7 reads nesting for cycles (same
-     target, the inner type path the outer's followed by `.`, the outer's
+     or one nested in the other, read from their paths (same target, the
+     inner type path the outer's followed by `.`, backticks aside, the outer's
      typeFile '' or the inner's, so a private type nested in a plain one is
      nested in it; review C10); X a `familyTypeReference` from one
      family to the other root's owning type (module, typePath, typeFile);
@@ -2068,18 +2073,25 @@ def spliced_entry(text):
     return None
 
 
+def is_group_name(name):
+    """Whether `name` is one group's: ASCII letters and digits, with single
+    dashes between them."""
+    return all(word.isascii() and word.isalnum() for word in name.split("-"))
+
+
 def split_suffixes(message):
     """(message without its trailing ` [id]` and ` [#Group]`, id, group);
     the id comes before the group (`[shared_mutable_state_decl] [#MutableGlobalVariable]`),
     whose name follows those of the groups it is in, joined by `::`
-    (`[#RegionIsolation::SendingRisksDataRace]`; issue 137).
+    (`[#RegionIsolation::SendingRisksDataRace]`; issue 137) and can hold
+    dashes (`[#no-usage]`, Swift 6.3).
     Only trailing WHITE_SPACE is dropped first, as DiagnosticText drops it."""
     text = message.rstrip(WHITE_SPACE)
     group = None
     if text.endswith("]"):
         start = text.rfind(" [#")
         name = text[start + 3:-1] if start >= 0 else ""
-        if all(part.isascii() and part.isalnum() for part in name.split("::")):
+        if all(is_group_name(part) for part in name.split("::")):
             group = name
             text = text[:start]
     identifier = None
@@ -2282,7 +2294,7 @@ def is_group_footnote(text):
     if not text.startswith("[#"):
         return False
     name, bracket, rest = text[2:].partition("]: <")
-    return bool(bracket) and name.isascii() and name.isalnum() and rest.endswith(">")
+    return bool(bracket) and is_group_name(name) and rest.endswith(">")
 
 
 def summary_form(text):
@@ -3750,12 +3762,14 @@ class Warnings:
             else:
                 self.without_origin.append(diagnostic)
                 continue
-            key = (path, line, column, diagnostic["id"], diagnostic["message"])
             kind, relative = package.relative(path)
             if kind != "root":
-                self.dropped.add(key)
+                self.dropped.add((path, line, column, diagnostic["id"], diagnostic["message"]))
                 continue
+            # Each target that reaches the file through a link of its own prints the warning under its own path.
+            key = (resolved(path), line, column, diagnostic["id"], diagnostic["message"])
             if key in self.findings:
+                self.findings[key]["file"] = min(self.findings[key]["file"], relative)
                 continue
             target = package.target_for(relative)
             if target is not None and target.get("type") == "plugin":
@@ -3872,8 +3886,9 @@ class Warnings:
         return any(index is not None and given[0] <= index < given[1] for index in indexes)
 
     def identities(self):
-        return {(f["rule"], f["category"], f["message"], f["file"], f["line"], f["column"])
-                for f in self.findings.values()}
+        """Each finding's identity, counted, so one listed twice shows."""
+        return Counter((f["rule"], f["category"], f["message"], f["file"], f["line"], f["column"])
+                       for f in self.findings.values())
 
 
 MISSING = object()
@@ -3971,14 +3986,14 @@ def compare_scan(verdict, package, accounting, timings, warnings):
     # Warnings, as the scan's swiftc findings (attachment not rechecked:
     # the existing FindingMapper's rule).
     findings = [f for f in scan.get("findings", []) if f.get("tool") == "swiftc"]
-    scan_findings = set()
+    scan_findings = Counter()
     for finding in findings:
         location = (finding.get("locations") or [{}])[0]
-        scan_findings.add((finding.get("rule"), finding.get("category"), finding.get("message"),
-                           location.get("file"), location.get("line"), location.get("column")))
+        scan_findings[finding.get("rule"), finding.get("category"), finding.get("message"),
+                      location.get("file"), location.get("line"), location.get("column")] += 1
     own_findings = warnings.identities()
     verdict.result("compiler warnings as swiftc findings (rule, group, message, place)",
-                   own_findings == scan_findings, f"{len(own_findings)} mine, {len(scan_findings)} scan")
+                   own_findings == scan_findings, f"{own_findings.total()} mine, {scan_findings.total()} scan")
     verdict.listing(f"only mine: {item}" for item in sorted(own_findings - scan_findings, key=str))
     verdict.listing(f"only the scan's: {item}" for item in sorted(scan_findings - own_findings, key=str))
 
@@ -4027,13 +4042,13 @@ def compare_store(verdict, package, timings, warnings, store_path, snapshot):
                         len(warnings.plugin))
             verdict.result("buildScan totalMilliseconds, synthesized, macro, unscanned entries, pluginWarnings",
                            tuple(row) == expected, f"mine {expected}, store {tuple(row)}")
-        stored_findings = {(rule, message, path, line, column) for rule, message, path, line, column in connection.execute(
+        stored_findings = Counter(tuple(row) for row in connection.execute(
             "SELECT rule, message, file, line, column FROM finding WHERE snapshotId = ? AND tool = 'swiftc'",
-            (snapshot,))}
-        own_findings = {(f["rule"], f["message"], f["file"], f["line"], f["column"])
-                        for f in warnings.findings.values()}
+            (snapshot,)))
+        own_findings = Counter((f["rule"], f["message"], f["file"], f["line"], f["column"])
+                               for f in warnings.findings.values())
         verdict.result("finding rows of tool swiftc", own_findings == stored_findings,
-                       f"{len(own_findings)} mine, {len(stored_findings)} stored")
+                       f"{own_findings.total()} mine, {stored_findings.total()} stored")
     except sqlite3.Error as error:
         verdict.result("the store reads", False, str(error))
     finally:
@@ -5912,14 +5927,15 @@ DESIGN_REFERENCES_RULE_AS_BUILT = (
     "references, implicit included; a property's read references count for its reading accessors and write "
     "references for its writing ones; a requirement of a package-declared protocol counts its references for its "
     "witnesses (any occurrence with overrideOf); split by the container's target: same production target, other "
-    "production targets, test targets")
+    "production targets, test targets; a family's references to types leave out local types")
 # The readings each rule string states: (local containers, requirements).
 DESIGN_REFERENCES_READINGS = {("enclosing", "package"): ("as-built", DESIGN_REFERENCES_RULE_AS_BUILT),
                               ("symbol", "protocol"): ("original", DESIGN_REFERENCES_RULE_ORIGINAL)}
 DESIGN_TYPES_RULE = (
-    "package-declared nominal types by USR; an extension's members belong to the package type its head extends, "
-    "none for an external type; fan-in by distinct referring types or free functions per target; cycles over "
-    "production types without type-to-nested-type edges")
+    "package-declared nominal types by USR, each on the type record of its own kind, name and position; an "
+    "extension's members belong to the package type its head extends, none for an external type; fan-in by distinct "
+    "referring types or free functions per target; cycles over production types without type-to-nested-type edges, "
+    "nesting by the index's childOf, an extension as the type its head extends")
 TEST_REFERRERS_KEPT = 5
 
 
@@ -6094,7 +6110,7 @@ class Coupling:
         package = self.package
         self.child_of = {}              # usr -> the childOf relation of its definition
         self.definition_targets = defaultdict(set)
-        self.type_definitions = []      # (path, line, column, usr, kind)
+        self.type_definitions = []      # (path, line, column, usr, kind, name)
         self.extension_definitions = {}  # extension usr -> (path, line, column)
         self.overriding = defaultdict(set)   # overridden usr -> symbols of occurrences overriding it
         self.overriding_symbols = set()
@@ -6127,7 +6143,7 @@ class Coupling:
                     unchanged = path in package.files and path not in package.changed
                     if unchanged and occurrence["kind"] in NOMINAL_KINDS and not roles & ROLE_IMPLICIT:
                         self.type_definitions.append((path, occurrence["line"], occurrence["column"], usr,
-                                                      occurrence["kind"]))
+                                                      occurrence["kind"], occurrence["name"]))
                     if occurrence["kind"] == KIND_EXTENSION:
                         self.extension_definitions.setdefault(usr, (path, occurrence["line"], occurrence["column"]))
                 if roles & ROLE_REFERENCE:
@@ -6166,17 +6182,23 @@ class Coupling:
 
     def place_types(self):
         """Package nominal types by USR, placed on the innermost type record
-        holding the definition when its kind is compatible; extensions on the
-        innermost extension record holding theirs."""
+        holding the definition when it is the record's own: a compatible
+        kind, the record's name, and no other position than that of a type
+        already on the record (a type inside a macro's closure, which has no
+        record, lies in the record of the type around the macro); extensions
+        on the innermost extension record holding theirs."""
         self.types = {}                 # usr -> {"identity", "record", "production"}
         self.type_of_record = {}        # id(type record) -> type usr
         self.extension_of_record = {}   # id(extension record) -> extension usr
         self.unplaced_types = []
-        for path, line, column, usr, kind in sorted(self.type_definitions):
+        placed_at = {}                  # id(type record) -> (line, column) of the type on it
+        for path, line, column, usr, kind, name in sorted(self.type_definitions):
             if usr in self.types:
                 continue
             record = self.innermost_type_record(path, line, column)
-            if record is None or kind not in TYPE_RECORD_KINDS.get(record["kind"], set()):
+            if (record is None or kind not in TYPE_RECORD_KINDS.get(record["kind"], set())
+                    or split_top(record["name"], ".")[-1].strip("`") != name
+                    or placed_at.setdefault(id(record), (line, column)) != (line, column)):
                 self.unplaced_types.append(f"{path}:{line}:{column} {usr} (innermost type record: "
                                            f"{record['kind'] + ' ' + record['name'] if record else 'none'})")
                 continue
@@ -6195,6 +6217,7 @@ class Coupling:
             self.by_identity[entry["identity"]].append(usr)
         self.identity_collisions = {identity: usrs for identity, usrs in self.by_identity.items() if len(usrs) > 1}
         self.owner_memo = {}
+        self.outer_memo = {}
 
     def owner(self, usr):
         """A declaration's owning package type (design 4.3): itself for a
@@ -6234,13 +6257,50 @@ class Coupling:
             return self.owner(extension) if extension else None
         return self.type_of_record.get(id(record))
 
+    def outer_types(self, usr):
+        """The package types a package type is nested in, from the inside
+        out: the first its definition's parents lead to (`holding_type`),
+        then that type's own. A local type whose path is one name lies straight in a function, an
+        accessor or an initial value and is nested in none, though the index
+        files one in a stored property's initial value under the property's
+        type."""
+        if usr not in self.outer_memo:
+            found = []
+            current = usr
+            while current is not None:
+                record = self.types[current]["record"]
+                parent = self.child_of.get(current)
+                in_body = record.get("isLocal") and len(bare_components(record["name"])) == 1
+                current = None if in_body or parent is None else self.holding_type(parent["usr"])
+                if current == usr or current in found:
+                    break
+                if current is not None:
+                    found.append(current)
+            self.outer_memo[usr] = found
+        return self.outer_memo[usr]
+
+    def holding_type(self, usr):
+        """The first package type `usr`, a declaration's parent, leads to:
+        itself, else the type an extension extends, else its own parent. A
+        type with no type record, such as one a macro wrote, is passed."""
+        passed = set()
+        while usr is not None and usr not in self.types:
+            if usr in passed:
+                return None
+            passed.add(usr)
+            if usr in self.extension_definitions:
+                usr = self.extended.get(usr)
+            else:
+                parent = self.child_of.get(usr)
+                usr = parent["usr"] if parent else None
+        return usr
+
     def nested(self, first, second):
-        """Whether one type is nested in the other, either way: same target,
-        the inner typePath the outer's plus '.', and the outer's typeFile ''
-        or the inner's (design 4.3: a private type nested in a plain one is
-        file-scoped while the outer type isn't)."""
-        a, b = self.types[first]["identity"], self.types[second]["identity"]
-        return nested_identity(a, b) or nested_identity(b, a)
+        """Whether one type is nested in the other, either way, as the index
+        nests them (`outer_types`), both in one target (design 4.3): however
+        an extension spells the type it extends, the index names the type."""
+        return (self.types[first]["identity"][0] == self.types[second]["identity"][0]
+                and (second in self.outer_types(first) or first in self.outer_types(second)))
 
     # ---- records by USR, accessors, witnesses, requirements (design 4.1)
 
@@ -6443,7 +6503,9 @@ class Coupling:
             if referenced is None:
                 continue
             entry = self.types[referenced]
-            if container_key is not None and production_family.get(self.family[container_key]):
+            # A local type's identity names no function, so it would read as a top-level type of its name.
+            if (container_key is not None and production_family.get(self.family[container_key])
+                    and not entry["record"].get("isLocal")):
                 self.family_type_references.add((self.family[container_key],) + entry["identity"])
             if entry["production"]:
                 if container_test:
@@ -6649,6 +6711,13 @@ def report_coupling_own(verdict, coupling):
 UNPLACED_TYPES_WARNING = re.compile(r"index: (\d+) package type definitions found no type record of their kind ")
 
 
+def stated_unplaced_types(scan):
+    """The counts of unplaced type definitions the scan's warnings state."""
+    texts = [str(w.get("message", "")) for w in scan.get("warnings", []) or []
+             if isinstance(w, dict) and w.get("file") is None]
+    return [int(found.group(1)) for found in map(UNPLACED_TYPES_WARNING.match, texts) if found]
+
+
 def compare_coupling(verdict, coupling):
     package = coupling.package
     block = package.block
@@ -6658,10 +6727,7 @@ def compare_coupling(verdict, coupling):
         return
     run = next((c for c in package.scan.get("collectors", []) if c.get("name") == "index"), None)
     verdict.section("u7 the index collector's warning of unplaced type definitions (review C12)")
-    warned = [w.get("message", "") for w in package.scan.get("warnings", []) or []
-              if isinstance(w, dict) and w.get("file") is None
-              and UNPLACED_TYPES_WARNING.match(str(w.get("message", "")))]
-    stated = [int(UNPLACED_TYPES_WARNING.match(text).group(1)) for text in warned]
+    stated = stated_unplaced_types(package.scan)
     verdict.result("the scan warns of unplaced type definitions exactly when this check finds some, with their count",
                    stated == ([len(coupling.unplaced_types)] if coupling.unplaced_types else []),
                    f"mine {len(coupling.unplaced_types)}; the scan's warnings {stated or 'none'}")
@@ -8193,11 +8259,23 @@ def within(inner, outer):
     return outer[0] <= inner[0] and inner[1] <= outer[1]
 
 
+def bare_components(path):
+    """A type path's names, each without the backticks that escape it: a dot
+    between backticks belongs to the name."""
+    return [part[1:-1] if re.fullmatch(r"`[^`]+`", part) else part
+            for part in re.findall(r"(?:`[^`]*`|[^.`])+", path)]
+
+
 def nested_identity(inner, outer):
-    """Design 4.3's nesting of type identities (module, typePath, typeFile):
-    same module, the inner path the outer's plus '.', the outer's typeFile ''
-    or the inner's."""
-    return inner[0] == outer[0] and outer[2] in ("", inner[2]) and inner[1].startswith(outer[1] + ".")
+    """Design 4.3's nesting of type identities (module, typePath, typeFile),
+    where only the paths are at hand: same module, the inner path the outer's
+    and more names, backticks aside, the outer's typeFile '' or the inner's."""
+    if inner[0] != outer[0] or outer[2] not in ("", inner[2]):
+        return False
+    if "`" not in inner[1] and "`" not in outer[1]:
+        return inner[1].startswith(outer[1] + ".")
+    names, held = bare_components(inner[1]), bare_components(outer[1])
+    return len(held) < len(names) and names[:len(held)] == held
 
 
 def normalized_name(text):
@@ -10646,9 +10724,9 @@ class HiddenCoupling:
 
     @staticmethod
     def nested(first, second):
-        """One type nested in the other, either way (design 8.1's Y), as design 4.3 reads nesting for cycles
-        (`nested_identity`): same target, the inner type path the outer's followed by `.`, the outer's typeFile ''
-        or the inner's, so a private type nested in a plain one is nested in it (review C10)."""
+        """One type nested in the other, either way (design 8.1's Y), read from their paths (`nested_identity`):
+        same target, the inner type path the outer's followed by `.`, backticks aside, the outer's typeFile '' or the
+        inner's, so a private type nested in a plain one is nested in it (review C10)."""
         return nested_identity(first, second) or nested_identity(second, first)
 
     def note_applies(self, min_support):

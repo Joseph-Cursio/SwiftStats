@@ -54,26 +54,43 @@ struct TypeEdgeEvidenceTests {
         """)
     func evidence() {
         var evidence = TypeEdgeEvidence(mask: .sameTarget, file: "b.swift", line: 9, column: 1)
-        evidence.add(.typeMention, file: "b.swift", line: 9, column: 3)
+        evidence.add(TypeEdgeEvidence(mask: .typeMention, file: "b.swift", line: 9, column: 3))
         #expect(evidence.mask == [.sameTarget, .typeMention] && evidence.column == 1)
-        evidence.add(.member, file: "b.swift", line: 2, column: 40)
+        evidence.add(TypeEdgeEvidence(mask: .member, file: "b.swift", line: 2, column: 40))
         #expect((evidence.file, evidence.line, evidence.column) == ("b.swift", 2, 40))
-        evidence.add(.implicit, file: "c.swift", line: 1, column: 1)
+        evidence.add(TypeEdgeEvidence(mask: .implicit, file: "c.swift", line: 1, column: 1))
         #expect((evidence.file, evidence.line, evidence.column) == ("b.swift", 2, 40))
-        evidence.add(.edge, file: "B.swift", line: 50, column: 50)
+        evidence.add(TypeEdgeEvidence(mask: .edge, file: "B.swift", line: 50, column: 50))
         #expect((evidence.file, evidence.line, evidence.column) == ("B.swift", 50, 50))
         // "e" and U+0301 sorts before "é" (U+00E9) by code points, though
         // `String` reads the two as equal.
-        evidence.add(.sitePlain, file: "\u{E9}.swift", line: 1, column: 1)
-        evidence.add(.nested, file: "e\u{301}.swift", line: 7, column: 7)
-        evidence.add(.otherTarget, file: "\u{E9}.swift", line: 1, column: 1)
+        evidence.add(TypeEdgeEvidence(mask: .sitePlain, file: "\u{E9}.swift", line: 1, column: 1))
+        evidence.add(TypeEdgeEvidence(mask: .nested, file: "e\u{301}.swift", line: 7, column: 7))
+        evidence.add(TypeEdgeEvidence(mask: .otherTarget, file: "\u{E9}.swift", line: 1, column: 1))
         #expect(evidence.file.unicodeScalars.elementsEqual("B.swift".unicodeScalars))
         var accented = TypeEdgeEvidence(mask: .sitePlain, file: "\u{E9}.swift", line: 1, column: 1)
-        accented.add(.nested, file: "e\u{301}.swift", line: 7, column: 7)
+        accented.add(TypeEdgeEvidence(mask: .nested, file: "e\u{301}.swift", line: 7, column: 7))
         #expect(accented.file.unicodeScalars.elementsEqual("e\u{301}.swift".unicodeScalars) && accented.line == 7)
         #expect(evidence.mask == [
             .sameTarget, .otherTarget, .typeMention, .member, .implicit, .edge, .sitePlain, .nested
         ])
+    }
+
+    @Test("a container referrer is spelled as the first of its spellings in code point order, whichever comes first")
+    func containerSpelling() {
+        let (composed, decomposed) = (SpelledFacts.echoes.composed, SpelledFacts.echoes.decomposed)
+        for spellings in [[composed, decomposed], [decomposed, composed], [decomposed, decomposed]] {
+            let given = spellings.enumerated().map { place, spelling in
+                TypeEdgeEvidence(mask: .member, file: "a.swift", line: place, column: 1, container: spelling)
+            }
+            var evidence = given[0]
+            evidence.add(given[1])
+            #expect(evidence.container?.unicodeScalars.elementsEqual(decomposed.unicodeScalars) == true)
+            #expect(evidence.line == 0)
+        }
+        var owned = TypeEdgeEvidence(mask: .member, file: "a.swift", line: 1, column: 1)
+        owned.add(owned)
+        #expect(owned.container == nil)
     }
 
     @Test("""

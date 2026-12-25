@@ -248,7 +248,7 @@ struct AttributeContextTests {
         let found = CollectorHarness.collect(source).filter { $0.name == "fit" }
 
         #expect(found.map(\.key) == [scope + " / func fit()", scope + " #2 / func fit()"])
-        #expect(found.allSatisfy { $0.access == .local && $0.parentKey == nil })
+        #expect(found.allSatisfy { $0.access == .local && $0.parentKey == "Lib::func outer()" })
         #expect(try Self.metricsKeys(source).isSuperset(of: found.map(\.key)))
     }
 

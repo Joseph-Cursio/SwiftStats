@@ -50,6 +50,23 @@ struct SpelledTypeTests {
         #expect(deep.isNested(in: deep) == false)
     }
 
+    @Test("backticks tell no names apart, but the dot between a pair of them is part of the name")
+    func escapedNesting() {
+        let (loose, pin) = (Self.identity("`Loose`"), Self.identity("Loose.Pin"))
+        let version = Self.identity("`v1.0`")
+        let accented = Self.identity("`\(SpelledFacts.composed)`")
+
+        #expect(pin.isNested(in: loose) && loose.isNested(in: pin) == false)
+        #expect(Self.identity("`Loose`.Pin.`init`").isNested(in: pin))
+        #expect(Self.identity("Loose").isNested(in: loose) == false)
+        #expect(Self.identity("Looser.Pin").isNested(in: loose) == false)
+        #expect(Self.identity("`v1.0`.Part").isNested(in: version))
+        #expect(version.isNested(in: Self.identity("v1")) == false)
+        #expect(Self.identity("v1.`0`").isNested(in: version) == false)
+        #expect(Self.identity(SpelledFacts.composed + ".Deep").isNested(in: accented))
+        #expect(Self.identity(SpelledFacts.decomposed + ".Deep").isNested(in: accented) == false)
+    }
+
     @Test("""
         each names the other's type: both edges count, none is nested, and the two make a cycle
         """, arguments: orders)

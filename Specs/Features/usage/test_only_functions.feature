@@ -72,9 +72,30 @@ Feature: Functions only tests use
         | Kit::func size() -> Int / Box::func area() -> Int     | only the code around it |
         | Kit::func size() -> Int / Box::var width: Int { get } | only the code around it |
 
+    # The initial value is no function, so what is in it belongs to the function around the type.
+    Scenario: A function in the initial value of a property of a type inside a function
+      Given the file Sources/Kit/Size.swift of module Kit:
+        """swift
+        func size() -> Int {
+            struct Box {
+                var side: Int = {
+                    func two() -> Int { 2 }
+                    return two()
+                }()
+            }
+            return Box().side
+        }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                                                                         | used by                 |
+        | Kit::func size() -> Int                                                          | no other code           |
+        | Kit::func size() -> Int / Box::var side: Int = <initializer> / func two() -> Int | only the code around it |
+      And the report on them counts "1 local functions only the code around them can use"
+
   Rule: A function in a property's initial value is judged like any other
 
-    # No function is around these, so references from the initial value count.
+    # No function is around the type, so references from the initial value count.
     Scenario: Two functions in an initial value, one of them used
       Given the file Sources/Kit/Model.swift of module Kit:
         """swift

@@ -11,7 +11,8 @@
 //  production types; and, for each non-test fan-in referrer of a
 //  production type, the evidence of its `typeEdge` row (M7b, design §5.1,
 //  §5.2): the OR of its references' bits, each type mention's site class
-//  from SwiftStats' parse (`ReferenceSite`), and its first reference.
+//  from SwiftStats' parse (`ReferenceSite`), its first reference and its
+//  container's spelling.
 //  Families are `FunctionFamily`'s, named by their ids; a production
 //  family is one whose every member is production code.
 //
@@ -30,7 +31,8 @@ struct ReferenceCounting {
     private(set) var testNames: [String: [ReferenceContainer.Identity: String]] = [:]
     /// The production families' references to each other.
     private(set) var familyReferences: Set<IndexFamilyReference> = []
-    /// The production families' references to package types.
+    /// The production families' references to package types, local ones
+    /// left out.
     private(set) var familyTypeReferences: Set<IndexFamilyTypeReference> = []
     /// Each production type's referrers, by USR.
     private(set) var typeReferrers: [SpelledName: ReferenceGraph.Referrers<ReferenceGraph.TypeReferrer>] = [:]
@@ -118,7 +120,9 @@ struct ReferenceCounting {
               let type = ownership.types[referenced] else {
             return
         }
-        if let sourceFamily, isProduction(sourceFamily) {
+        // A local type has no file or function in its identity, so its row
+        // would read as one of a type at the top level with its name.
+        if let sourceFamily, isProduction(sourceFamily), ownership.records[type.record].isLocal == false {
             familyTypeReferences.insert(IndexFamilyTypeReference(
                 family: sourceFamily,
                 module: type.identity.module,
@@ -183,15 +187,18 @@ struct ReferenceCounting {
             bits.insert(occurrence.kind == IndexSymbolKind.enumConstant ? .memberCase : .member)
         }
         let pair = TypeEdgeEvidence.Pair(referrer: referrer, referenced: type.usr)
+        let spelling: String? = if case .container(let identity) = referrer { identity.description } else { nil }
+        let evidence = TypeEdgeEvidence(
+            mask: bits,
+            file: located.file,
+            line: occurrence.line,
+            column: occurrence.column,
+            container: spelling
+        )
         if typeEdgeEvidence[pair] == nil {
-            typeEdgeEvidence[pair] = TypeEdgeEvidence(
-                mask: bits,
-                file: located.file,
-                line: occurrence.line,
-                column: occurrence.column
-            )
+            typeEdgeEvidence[pair] = evidence
         } else {
-            typeEdgeEvidence[pair]?.add(bits, file: located.file, line: occurrence.line, column: occurrence.column)
+            typeEdgeEvidence[pair]?.add(evidence)
         }
     }
 

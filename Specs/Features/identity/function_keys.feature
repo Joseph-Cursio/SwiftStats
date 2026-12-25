@@ -515,6 +515,29 @@ Feature: Function keys
         | Lib::Host::static var worn: Int <attributes> / func helper() -> Int   |
         | Lib::Host::func helper() -> Int                                       |
 
+    # Scans before 2026-12-24 read width() in the closure as a member of Shape.Pad, so the two shared a key.
+    Scenario: A function in the default value of an enum case
+      It is no member of the enum's nested type of that name.
+
+      Given the file Sources/Lib/File.swift of module Lib:
+        """swift
+        enum Shape {
+            case circle(radius: Int = {
+                struct Pad {
+                    func width() -> Int { 1 }
+                }
+                return Pad().width()
+            }())
+            struct Pad {
+                func width() -> Int { 3 }
+            }
+        }
+        """
+      When SwiftStats collects the functions
+      Then the keys are:
+        | Lib::Shape::case circle <default> / Pad::func width() -> Int |
+        | Lib::Shape.Pad::func width() -> Int                          |
+
     Scenario: A file's top-level code is one function, keyed by its file
       Given the file Sources/Tool/main.swift of module Tool:
         """swift

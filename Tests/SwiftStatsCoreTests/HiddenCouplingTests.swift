@@ -181,6 +181,8 @@ struct HiddenCouplingTests {
         #expect(CouplingOwners.isNested(hidden, elsewhere) == false)
         #expect(CouplingOwners.isNested(elsewhere, nested) == false)
         #expect(CouplingOwners.isNested(more, shared) == false)
+        let escaped = TypeIdentity(module: "Lib", typePath: "`Shared`", typeFile: "")
+        #expect(CouplingOwners.isNested(escaped, nested) && CouplingOwners.isNested(escaped, more) == false)
     }
 
     @Test("""

@@ -83,8 +83,8 @@ Modes (each is written in its plan step, before that step's real run):
       and checks the invariants without comparing rows with a scan that has
       none (a build before step 6b). --write-rows writes the re-derived
       rows as JSON. Two containers whose descriptions are canonically equal
-      are one referrer of a type, one row, spelled as first read, as M7
-      has them; two symbols are told apart by their USRs' scalars.
+      are one referrer of a type, one row, spelled as the first by code
+      points, as M7 has them; two symbols are told apart by their USRs' scalars.
   crosscheck <scan.json> [--store <store>] [--snapshot <id>]
              [--inputs store|json] [--write-items <file>] [--all]
       Step 7 (design 6.1-6.8, 9.1's errata, 10.3): re-derives every item
@@ -1230,7 +1230,8 @@ class TypeModel:
 
     def spelled_path(self, entry):
         """Erratum E12: the names of a type and the components its stored
-        path has, one for each. A group's are SwiftCodeMetrics' names. A
+        path has, one for each. A group's are SwiftCodeMetrics' names, in the
+        first by code points of the spellings its extensions write. A
         nominal type's names are spelled as its primary record's name
         spells them, going back from the last while the two name the same;
         the rest, when an extension holds the record, as the extended
@@ -1238,7 +1239,12 @@ class TypeModel:
         another module's type at each dot, one inside backticks too, so a
         group's split names are put together as the extension has them."""
         names, spelled = list(entry.key["path"]), list(entry.key["path"])
-        if entry.is_group or entry.primary is None:
+        if entry.is_group:
+            written = [spelled_names(fact.record.name)[-len(names):] for fact in entry.facts if fact.record is not None]
+            written = [list(path) for path in written if tuple(map(nfc, path)) == entry.names]
+            names = min(written, default=names)
+            return names, list(names)
+        if entry.primary is None:
             return names, spelled
         if not entry.primary.is_local:
             extension = self.outermost_extension(entry.primary)
@@ -2916,8 +2922,9 @@ def mode_rows(args):
 # and marked "Reading <n>" below (54 onwards).
 
 # Design 5.5: the `edges:` option's text, verbatim (reading 54), as erratum
-# E10 amends it: token v2, and the attribute name among the sites.
-EDGES_RULE = ("v2: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+# E10 amends it, the attribute name among the sites; token v3 since
+# 2026-12-24.
+EDGES_RULE = ("v3: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, from SwiftStats' parse), enum case member, other member; and "
               "each target's system-module dependencies")
@@ -3042,10 +3049,10 @@ class EdgeModel:
         M7 tells containers apart by Swift's String, which takes canonically
         equal texts as one, so two containers spelled in two such ways are one
         referrer of a type: one row, with both masks and the earlier place
-        (Docs/m7b-decisions.md, 2026-12-18). M7 spells it as the first one
-        read, which can be told here: both read files in code point order,
-        then a file's occurrences by unit, in the store's order. A symbol
-        container is its USR, told apart by scalars (2026-12-22)."""
+        (Docs/m7b-decisions.md, 2026-12-18), spelled as the first of them by
+        code points, whichever file is read first (erratum E14's rule, for
+        this row since 2026-12-24). A symbol container is its USR, told apart
+        by scalars (2026-12-22)."""
         coupling = self.coupling
         for path, occurrence in coupling.reference_list:
             usr = occurrence["usr"]
@@ -3088,6 +3095,8 @@ class EdgeModel:
                 evidence = {"mask": 0, "first": None, "mentions": set(), "referrer": referrer, "spellings": set()}
                 self.pairs[(told_by, referenced)] = evidence
             evidence["spellings"].add(referrer)
+            if owner is None:
+                evidence["referrer"] = min(evidence["spellings"], key=container_description)
             evidence["mask"] |= mask
             position = (path, occurrence["line"], occurrence["column"])
             if evidence["first"] is None or position < evidence["first"]:
@@ -3426,7 +3435,8 @@ def tally_edges(verdict, model, items, cycles):
     verdict.info(f"{len(items):>7}  typeEdge rows ({owners} owner, {len(items) - owners} container)")
     merged = sum(1 for evidence in model.pairs.values() if len(evidence["spellings"]) > 1)
     if merged:
-        verdict.info(f"{merged:>7}  container rows that merge canonically equal descriptions, spelled as first read")
+        verdict.info(f"{merged:>7}  container rows that merge canonically equal descriptions, spelled as the first "
+                     "by code points")
     for _, name in MASK_BITS:
         verdict.info(f"{sum(1 for item in items if name in item['mask']):>7}  rows with {name}")
     verdict.info(f"{model.notes['counted references']:>7}  counted references")
@@ -3449,8 +3459,11 @@ def mode_edges(args):
     verdict.result("no scanned file changed since the scan hashed it", not package.changed,
                    f"{len(package.changed)} changed")
     verdict.listing(sorted(package.changed))
-    verdict.result("every type is placed on a type record (u7's placement)", not coupling.unplaced_types,
-                   f"{len(coupling.unplaced_types)} unplaced")
+    # A type inside a macro's closure has no type record, which the scan warns of.
+    stated = index_check.stated_unplaced_types(scan)
+    verdict.result("every type is placed on a type record (u7's placement), but those the scan's warning counts",
+                   stated == ([len(coupling.unplaced_types)] if coupling.unplaced_types else []),
+                   f"{len(coupling.unplaced_types)} unplaced; the scan's warnings {stated or 'none'}")
     verdict.listing(coupling.unplaced_types)
     problems = model.apply_sites(answers)
     verdict.result("the probe answered every mention with a known site class", not problems,

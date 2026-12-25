@@ -22,10 +22,11 @@ struct DeadCodeMapper {
     /// The rule, the `periphery` collector's `map:` option.
     static let rule = "unused production declarations (outskirts lists the outermost): by USR to the record, a "
         + "variable to its property's accessor records (role-free childOf or accessorOf), a nominal type to "
-        + "every record it or a type nested in it owns in any file (extensions folded, as outskirts folds them; owner "
-        + "by USR with the index, else by target, type path and file), an extension to the records in its range, "
-        + "without the index a function by its name position; other hints and kinds attached for listing; a record "
-        + "covered twice keeps the lower ordinal; dead lines over maximal covered units"
+        + "every record it or a type nested in it (by type path, backticks aside) owns in any file (extensions "
+        + "folded, as outskirts folds them; owner by USR with the index, else by target, type path and file), an "
+        + "extension to the records in its range, without the index a function by its name position; other hints and "
+        + "kinds attached for listing; a record covered twice keeps the lower ordinal; dead lines over maximal "
+        + "covered units"
 
     /// The rules entries are mapped by.
     let rules: DeadCodeRules

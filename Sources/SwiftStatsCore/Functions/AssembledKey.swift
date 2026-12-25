@@ -9,7 +9,8 @@
 struct AssembledKey {
     /// The key (PRD §6.1).
     let key: String
-    /// The parent record's key, when the innermost prefix is a record.
+    /// The innermost enclosing record's key, whether the key's prefix is
+    /// that record or a context inside it; nil when no record is around.
     let parentKey: String?
     /// Whether the key has a record or context prefix, which is when local
     /// declarations of one name need numbering.

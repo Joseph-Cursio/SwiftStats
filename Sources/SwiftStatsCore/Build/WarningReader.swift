@@ -17,11 +17,14 @@
 //  copy, a macro's code repeating one) collapse on (place, ID, message):
 //  the compiler can print different warnings with one ID at one place, as
 //  for a deprecated type and its deprecated initialiser (issue 124), and
-//  each is a finding. Places under the build directory or outside the root
-//  are dropped, and counted; a warning with no place in a file (a macro
-//  expansion without its origin note, `<unknown>`) or in a file that
-//  changed during the scan is unmapped, and counted; a place in a plugin
-//  target, which the build compiles without `-debug-diagnostic-names`, is
+//  each is a finding. Each target that reaches a file through a symbolic
+//  link of its own has the warning printed under its own path, so the
+//  place's file is compared by its real path; a plugin target's copy has no
+//  ID, so it is a finding of its own. Places under the build directory or
+//  outside the root are dropped, and counted; a warning with no place in a
+//  file (a macro expansion without its origin note, `<unknown>`) or in a
+//  file that changed during the scan is unmapped, and counted; a place in a
+//  plugin target, which the build compiles without `-debug-diagnostic-names`, is
 //  kept and counted apart. A place's path is resolved and looked up among
 //  the scanned files' real paths, then the describe's other sources'
 //  (`SourcePaths`), so a file reached through a symbolic link or spelled in
@@ -53,7 +56,8 @@ struct WarningReader {
 
     /// What two copies of one warning share.
     private struct Copy: Hashable {
-        /// The place's path, as printed.
+        /// The file's path: its real path, or as printed for a place that
+        /// is dropped.
         let path: String
         /// Its line.
         let line: Int
@@ -64,9 +68,10 @@ struct WarningReader {
         /// The message.
         let message: String
 
-        /// What the copies of `warning`, at `place`, share.
-        init(_ warning: BuildDiagnostic, at place: BuildPlace) {
-            path = place.path
+        /// What the copies of `warning`, at `place` in the file at `path`,
+        /// share.
+        init(_ warning: BuildDiagnostic, at place: BuildPlace, path: String) {
+            self.path = path
             line = place.line
             column = place.column
             identifier = warning.identifier
@@ -76,8 +81,9 @@ struct WarningReader {
 
     /// The rule the `warnings:` option records: what changes it changes
     /// the findings.
-    static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group (names joined by ::), "
-        + "continuation lines joined, deduplicated by place, ID and message, macro expansions at their origin note "
+    static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group (names of letters, digits "
+        + "and dashes between them, joined by ::), continuation lines joined, deduplicated by place (the file's "
+        + "real path), ID and message, macro expansions at their origin note "
         + "unless the code the macro was given has the warning too, code repeated under #sourceLocation where it was "
         + "written; places outside the package's folder and in the "
         + "build directory dropped; plugin targets counted apart"
@@ -150,6 +156,14 @@ struct WarningReader {
         }
     }
 
+    /// `warnings` by the path each is placed at, as printed: of the copies
+    /// of one, printed under several links to a file that is no source of
+    /// the package's own targets (a local package's), the same one is then
+    /// first whichever target was compiled first.
+    private static func byPath(_ warnings: [BuildDiagnostic]) -> [BuildDiagnostic] {
+        warnings.sorted { PackageScanner.bytesBefore(place(of: $0)?.path ?? "", place(of: $1)?.path ?? "") }
+    }
+
     /// Findings by file, line, column, rule, then message, each string by
     /// its UTF-8 bytes, as `PackageScanner.findingOrder` compares them
     /// (decided 2026-12-03); a missing place reads as an empty file, line
@@ -186,17 +200,17 @@ struct WarningReader {
         let sources = MacroSources(of: printed, files: parsed, path: unchangedPath, read: unscanned)
         let warnings = sources.written(printed)
         let copies = MacroCopies(among: warnings, sources: sources)
-        for diagnostic in warnings {
+        for diagnostic in Self.byPath(warnings) {
             guard let place = Self.place(of: diagnostic) else {
                 unmapped += 1
                 continue
             }
-            let copy = Copy(diagnostic, at: place)
             guard let relative = relative(place.path) else {
-                dropped.insert(copy)
+                dropped.insert(Copy(diagnostic, at: place, path: place.path))
                 continue
             }
             let nfc = NFCPath(relative)
+            let copy = Copy(diagnostic, at: place, path: SourcePaths.resolve(place.path))
             guard copies.contains(diagnostic, in: nfc) == false, seen.insert(copy).inserted else {
                 continue
             }
