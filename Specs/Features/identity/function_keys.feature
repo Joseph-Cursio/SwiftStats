@@ -2,8 +2,8 @@ Feature: Function keys
   Every metric SwiftStats takes is attached to a function by its key. The key is how one scan's function is found again
   in the next, so it is meant to hold what tells a function from every other (its module, its type, its name, and
   everything Swift lets overloads differ by) and to leave out what changes while the function stays the same: its body,
-  its comments, its layout and, unless it is private, its file. Two functions that still share a key each get their
-  place added to it, and the scan warns.
+  its comments, its layout and, unless it is private or extends what names something private, its file. Two functions
+  that still share a key each get their place added to it, and the scan warns.
 
   A change to a key's text changes the keys of stored functions. A snapshot from before the change then no longer
   matches one from after it, so a scenario that starts failing here is a decision to take, not a text to correct.
@@ -311,7 +311,7 @@ Feature: Function keys
         | Lib::func name() -> String |
         | App::func name() -> String |
 
-  Rule: The file is in the key only of what Swift scopes to a file
+  Rule: The file is in the key only of what is private to it or extends what names something private
 
     Scenario Outline: A function that isn't private keeps its key when it moves to <file>
       Given the file <file> of module Lib:
@@ -390,12 +390,36 @@ Feature: Function keys
         | Lib::Till::var sum: Int { get } |
         | Lib::Till::var sum: Int { set } |
 
-    # Neither function can be seen from the other's file, so each is a function of its own. The key misses that, as only
-    # the where clause names something private. The question is whether such a key should name its file from the start,
-    # as a private function's does. Each has its own history either way:
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/133
-    @undecided
-    Scenario: Two functions that share a key have their files added
+    Scenario Outline: A member of an extension that names something private is keyed by its file: <extension>
+      Another file can write the same extension and mean a private Coin of its own.
+
+      Given the file Sources/Lib/Bag.swift of module Lib:
+        """swift
+        struct Purse<Money> {}
+        private struct Coin {}
+        private struct Stack<Money> {}
+        private protocol Shiny {}
+        private typealias Change = Int
+        extension <extension> {
+            func total() -> Int { 1 }
+        }
+        """
+      When SwiftStats collects the functions
+      Then the key is "Lib::<extension>::func total() -> Int @ Sources/Lib/Bag.swift"
+
+      Examples:
+        | extension                              |
+        | Array where Element == Coin            |
+        | Array where Element: Sendable & Shiny  |
+        | Array where Element == Change          |
+        | Purse<Coin>                            |
+        | [Coin]                                 |
+        | Stack<Int>                             |
+        | Lib.Coin                               |
+
+    Scenario: Two files that each extend an array of their own private type
+      Each key is the one its file gives alone, so adding a file changes no other's.
+
       Given the file Sources/Lib/Bag.swift of module Lib:
         """swift
         private struct Coin {}
@@ -406,6 +430,28 @@ Feature: Function keys
       And the file Sources/Lib/Till.swift of module Lib:
         """swift
         private struct Coin {}
+        extension Array where Element == Coin {
+            func total() -> Int { count + 1 }
+        }
+        """
+      When SwiftStats collects the functions
+      Then the keys are:
+        | Lib::Array where Element == Coin::func total() -> Int @ Sources/Lib/Bag.swift  |
+        | Lib::Array where Element == Coin::func total() -> Int @ Sources/Lib/Till.swift |
+
+    # The two are different functions, as each file means another module's Coin. Only what the files import tells that,
+    # which a key doesn't hold.
+    Scenario: Two functions that share a key all the same have their files added
+      Given the file Sources/Lib/Bag.swift of module Lib:
+        """swift
+        import struct Euro.Coin
+        extension Array where Element == Coin {
+            func total() -> Int { count }
+        }
+        """
+      And the file Sources/Lib/Till.swift of module Lib:
+        """swift
+        import struct Dollar.Coin
         extension Array where Element == Coin {
             func total() -> Int { count + 1 }
         }

@@ -19,8 +19,9 @@ struct TypeScope {
     let typeName: String
     /// The bare type name, used to recognise `XCTestCase` subclasses.
     let simpleName: String
-    /// Whether the type or extension is `private` or `fileprivate`, which
-    /// scopes its members to the file.
+    /// Whether the type or extension is `private` or `fileprivate`, or the
+    /// extension names something that is (`FileScopedNames`), which scopes
+    /// its members' keys to the file.
     let isFileScoped: Bool
     /// What the body does to its members' access levels.
     let members: AccessScope

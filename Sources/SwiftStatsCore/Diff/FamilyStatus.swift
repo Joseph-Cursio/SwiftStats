@@ -7,7 +7,8 @@
 
 /// One thing that changed about a function family.
 public enum FamilyStatus: String, Codable, Hashable, Sendable, Comparable {
-    /// Its key became or stopped being file-scoped (`private`/`fileprivate`).
+    /// Its key became or stopped being file-scoped: it, or something its
+    /// extension names, became or stopped being `private`/`fileprivate`.
     case accessChanged = "access-changed"
     /// It is new.
     case added
