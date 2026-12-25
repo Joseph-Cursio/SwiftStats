@@ -23,15 +23,16 @@ struct CrossCheckPBT {
     /// `ceAll` that differs by one more than its pairs, beside a pair that
     /// feeds another value, in 124, and every other in 184 or more.
     static let modelRuns = 300
-    /// The reference's base runs: the rarest required antecedent, an
-    /// `implicitMemberCase` item, comes in 26 of the census' 1,000 draws, so
-    /// 1,000 runs miss it with chance `(1 - 0.026)^1000`, about 4 × 10⁻¹²
-    /// (design D14's 10⁻⁶, which asks for 525). A `typealias` edge from
-    /// another target's type of the enclosing type's name, which must explain
-    /// nothing, comes in 28, and every other one in 32 or more. Of the other
-    /// kinds, `crossModuleCycle` and `implicitOnly` come in 32 and 52, and an
+    /// The reference's base runs: the rarest required antecedents, an
+    /// `implicitMemberCase` item and a `typealias` edge from another target's
+    /// type of the enclosing type's name, which must explain nothing, each
+    /// come in 24 of the census' 1,000 draws, so 1,000 runs miss one with
+    /// chance `(1 - 0.024)^1000`, about 3 × 10⁻¹¹ (design D14's 10⁻⁶, which
+    /// asks for 569). Every other one comes in 30 or more. Of the other
+    /// kinds, `crossModuleCycle` and `implicitOnly` come in 32 and 45, and an
     /// `attributeName` cycle in 59; of the local types whose owner is easily
-    /// mistaken, the rarest, one in a record no key stands on, comes in 51.
+    /// mistaken, the rarest, one in an extension of another target's type,
+    /// comes in 30, and one in a record no key stands on in 44.
     static let referenceRuns = 1_000
 
     /// The antecedents the set model must reach at least once each: an item

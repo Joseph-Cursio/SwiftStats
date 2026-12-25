@@ -172,20 +172,71 @@ Feature: Compiler warnings, read from a build's output
         | /pkg/Sources/Shop/Till.swift:1:8 | warning  | the first message\ngoes on |
         | /pkg/Sources/Shop/Till.swift:2:8 | note     | the second one             |
 
-    # The reader takes a blank line for the message's end, and so does it after 20 further lines. The question is
-    # whether it should look on for the ID: https://github.com/Joseph-Cursio/SwiftStats/issues/123
-    @undecided
-    Scenario: A message that quotes a blank line is cut there, and loses its ID
+    # A blank line, and the 21st after the first, end a message unless a later line ends it with an ID or a group
+    # directly before the picture the compiler prints after it.
+    Scenario: A message that quotes a blank line is read on to its ID
       Given the build's standard error:
         """
         /pkg/Tests/ShopTests/TillTests.swift:4:29: warning: '#require(_:_:)' is redundant because 'Till(
 
                 "front", 2)' never equals 'nil' (from macro 'require') [bridged_warning]
+         4 |     let till = try #require(Till(
+           |                             `- warning: '#require(_:_:)' is redundant because 'Till(
+
+                "front", 2)' never equals 'nil' (from macro 'require') [bridged_warning]
         """
       When SwiftStats reads the build's output
       Then the diagnostics are:
-        | place                                     | message                                         | ID |
-        | /pkg/Tests/ShopTests/TillTests.swift:4:29 | '#require(_:_:)' is redundant because 'Till(    |    |
+        | place                                     | message                                                                                                        | ID              |
+        | /pkg/Tests/ShopTests/TillTests.swift:4:29 | '#require(_:_:)' is redundant because 'Till(\n\n        "front", 2)' never equals 'nil' (from macro 'require') | bridged_warning |
+
+    Scenario: A quoted line that ends with a word in brackets doesn't end the message at the blank line after it
+      Given the build's standard error:
+        """
+        /pkg/Tests/ShopTests/TillTests.swift:4:22: warning: '#require(_:_:)' is redundant because 'open {
+
+                let coins = [penny]
+
+                return coins
+            }' never equals 'nil' (from macro 'require') [bridged_warning]
+         4 |     _ = try #require(open {
+           |                      `- warning: '#require(_:_:)' is redundant because 'open {
+
+                let coins = [penny]
+
+                return coins
+            }' never equals 'nil' (from macro 'require') [bridged_warning]
+         5 |
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                                     | message                                                                                                                                                | ID              |
+        | /pkg/Tests/ShopTests/TillTests.swift:4:22 | '#require(_:_:)' is redundant because 'open {\n\n        let coins = [penny]\n\n        return coins\n    }' never equals 'nil' (from macro 'require') | bridged_warning |
+
+    Scenario: Another tool's output after a warning is no part of it
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:3:1: warning: Line Length Violation: too long (line_length)
+
+        Checked 1 file in Sources [ok]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | message                                       | ID |
+        | /pkg/Sources/Shop/Till.swift:3:1 | Line Length Violation: too long (line_length) |    |
+
+    Scenario: A message is never read on into another diagnostic
+      Given the build's standard error:
+        """
+        /pkg/Sources/Shop/Till.swift:1:8: warning: the first message
+
+        /pkg/Sources/Shop/Till.swift:2:8: warning: the second one [some_id]
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                            | message           | ID      |
+        | /pkg/Sources/Shop/Till.swift:1:8 | the first message |         |
+        | /pkg/Sources/Shop/Till.swift:2:8 | the second one    | some_id |
 
   Rule: A diagnostic in a macro's expansion is placed there, with where the macro was written
 

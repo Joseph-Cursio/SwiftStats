@@ -6,15 +6,19 @@
 //  issue 65). Most code ran as often as the region holding it. The compiler
 //  gives some code no region of its own: a condition after the first of an
 //  `if`, `guard` or `while`, a `for`'s or `catch`'s `where` clause and a
-//  `catch`'s pattern, what `?.` skips on nil, and every branch in a `defer`.
-//  A `case`'s region counts its body, not its pattern. And code after an
-//  error that no call threw is counted as if it ran (`UncountedErrors`).
+//  `catch`'s pattern, a `for case`'s pattern and the parts of an `if case`'s,
+//  what `?.` skips on nil, and every branch in a `defer`. A `case`'s region
+//  counts its body, not its pattern. And code after an error that no call
+//  threw is counted as if it ran (`UncountedErrors`).
 //
 
 import SwiftSyntax
 
 /// How a crash marker's region tells whether the marker ran.
 enum MarkerBasis: Hashable, Sendable {
+    /// It ran if its region did, unless something read under one of these
+    /// `try`s threw.
+    case afterReads([UncountedErrors.Cause])
     /// It is in the label of a `case` of the `switch` at this position: it
     /// can only have run if that did, and which labels it tried isn't
     /// known.
@@ -35,8 +39,9 @@ enum MarkerBasis: Hashable, Sendable {
         "==", "!=", "<=", ">=", "===", "!==", "~=", ".==", ".!=", ".<=", ".>="
     ]
 
-    /// The basis of the marker `node`; `position` places a node.
-    static func of(_ node: Syntax, position: (Syntax) -> SourcePosition) -> Self {
+    /// The basis of the marker `node`; `position` places a node, and
+    /// `errors` finds what may have skipped it.
+    static func of(_ node: Syntax, errors: inout UncountedErrors, position: (Syntax) -> SourcePosition) -> Self {
         if isSkippable(node.as(ForceUnwrapExprSyntax.self)?.expression) {
             return .part
         }
@@ -54,11 +59,18 @@ enum MarkerBasis: Hashable, Sendable {
                 branches += 1
             }
             if parent.is(DeferStmtSyntax.self) {
-                return branches > 1 ? .part : .region
+                if branches > 1 {
+                    return .part
+                }
+                break
             }
             child = parent
         }
-        return UncountedErrors.maySkip(node) ? .part : .region
+        let causes = errors.causes(skipping: node)
+        if causes.isEmpty {
+            return .region
+        }
+        return causes.contains(.certain) ? .part : .afterReads(causes)
     }
 
     /// Whether the compiler counts `child`, which may not run, with the
@@ -69,7 +81,14 @@ enum MarkerBasis: Hashable, Sendable {
             parent.children(viewMode: .sourceAccurate).first?.id != child.id
 
         case .forStmt:
-            child.is(WhereClauseSyntax.self)
+            child.is(WhereClauseSyntax.self) || child.isProtocol(PatternSyntaxProtocol.self)
+
+        case .repeatStmt:
+            // Its condition has the count of its body, less its own `break`s.
+            child.is(CodeBlockSyntax.self) == false && canLeave(parent)
+
+        case .matchingPatternCondition:
+            hasParts(child.as(PatternSyntax.self))
 
         case .catchItem:
             true
@@ -88,6 +107,30 @@ enum MarkerBasis: Hashable, Sendable {
         default:
             false
         }
+    }
+
+    /// Whether something in `code` can leave it early.
+    private static func canLeave(_ code: Syntax) -> Bool {
+        let exits = EarlyExits(leaving: code)
+        exits.walk(code)
+        return exits.leaving.isEmpty == false
+    }
+
+    /// Whether `pattern`, of an `if case`, is compared part by part, each
+    /// only when those before it matched: a tuple, an enum's case with
+    /// values or one ending in `?`. A plain value is always compared.
+    private static func hasParts(_ pattern: PatternSyntax?) -> Bool {
+        guard let pattern else {
+            return false
+        }
+        guard var value = pattern.as(ExpressionPatternSyntax.self)?.expression else {
+            return true
+        }
+        while let tuple = value.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
+            value = only.expression
+        }
+        return value.is(TupleExprSyntax.self) || value.is(OptionalChainingExprSyntax.self)
+            || value.as(FunctionCallExprSyntax.self)?.calledExpression.is(MemberAccessExprSyntax.self) == true
     }
 
     /// Whether `child` is assigned, in the unfolded sequence `elements`, to

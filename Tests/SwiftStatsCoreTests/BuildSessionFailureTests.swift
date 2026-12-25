@@ -155,6 +155,17 @@ struct BuildSessionFailureTests {
             == "swift build exited 1")
     }
 
+    @Test("a coloured error line starts a failure's reason as a plain one does, without its colours")
+    func colouredFailureReason() {
+        let reason = BuildSession.failureReason(
+            status: 1,
+            stderr: "Compiling Lib\n<unknown>:0: \u{1B}[1;31merror: \u{1B}[1;39mno such module\u{1B}[0;0m\n",
+            replacing: []
+        )
+
+        #expect(reason == "swift build exited 1: `<unknown>:0: error: no such module`")
+    }
+
     @Test("""
         a failure's reason with no error line is its last lines, timing and info: lines left out; one with more \
         error lines than it keeps keeps the first

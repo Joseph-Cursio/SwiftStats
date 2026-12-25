@@ -144,6 +144,22 @@ struct LawSynthesisTests {
         #expect(implementations["Unit Comparable"] == "custom")
     }
 
+    @Test("a Codable whose halves are in two files is custom when Swift can't synthesise one there", arguments: [
+        ("Encodable", "Decodable"), ("Decodable", "Encodable")
+    ])
+    func splitCodable(own: String, other: String) {
+        let implementations = Self.implementations([
+            ("Core/Size.swift", "struct Size: \(own) { var width: Int }\n"),
+            ("Core/Whole.swift", "struct Whole: \(own) { var width: Int }\nextension Whole: \(other) {}\n"),
+            ("Core/Unit.swift", "enum Unit: String, \(own) { case one }\n"),
+            ("Core/Conformance.swift", "extension Size: \(other) {}\nextension Unit: \(other) {}\n")
+        ])
+
+        #expect(implementations["Size Codable"] == "custom")
+        #expect(implementations["Whole Codable"] == "synthesized")
+        #expect(implementations["Unit Codable"] == "synthesized")
+    }
+
     @Test("associated values inside #if keep an enum from being Equatable in another file")
     func conditionalAssociatedValues() {
         let implementations = Self.implementations([

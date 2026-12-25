@@ -8,8 +8,9 @@
 //  after an early exit a region of its own, so a marker ran when the
 //  innermost region holding its `!` did. Where the region says less
 //  (`MarkerBasis`), a marker in one that ran is unsure, and so is one the
-//  compiler miscounts in a result builder (`BlockPath`). A marker in no
-//  region, such as one in a default argument, has no count.
+//  compiler miscounts in a result builder or after a `repeat`
+//  (`BlockPath`). A marker in no region, such as one in a default argument,
+//  has no count (`CrashMarkerPositions.Marker.value`).
 //
 
 /// Finds what the lines' own counts don't say of crash markers.
@@ -35,17 +36,19 @@ enum CoverageMarkerLines {
     }
 
     /// The marker lines of the file `source` with the code `regions` and the
-    /// mapped `lines`; none when it wasn't parsed or has no region.
+    /// mapped `lines`, in a package where the properties called `getters`
+    /// can throw when read; none when it wasn't parsed or has no region.
     static func lines(
         in source: (module: String, file: ParsedFile)?,
         regions: CoverageFileRegions?,
-        lines mapped: [CoverageLineIterator.Line]
+        lines mapped: [CoverageLineIterator.Line],
+        getters: Set<String>
     ) -> [CoverageMarkerLine] {
         guard let source, let regions else {
             return []
         }
         return lines(
-            of: CrashMarkerPositions.markers(of: source.file, module: source.module),
+            of: CrashMarkerPositions.markers(of: source.file, module: source.module, getters: getters),
             regions: regions,
             lines: mapped
         )
@@ -90,7 +93,7 @@ enum CoverageMarkerLines {
     /// What `regions` say of `marker`.
     private static func outcome(of marker: CrashMarkerPositions.Marker, regions: CoverageFileRegions) -> Outcome {
         let deciding = if case .label(let start) = marker.basis { start } else { marker.position }
-        guard let count = regions.count(at: deciding) else {
+        guard let count = regions.count(at: deciding, inside: marker.value) else {
             return .uncounted
         }
         let isRun = count > 0
@@ -99,9 +102,25 @@ enum CoverageMarkerLines {
         if marker.path.isOtherSide || isRun == false, regions.isMiscounted(marker.path) {
             return .unsure
         }
-        guard isRun else {
-            return .unrun
+        // One counted too low ran if its count is above 0. A count worked
+        // out as below 0 reads as saturated.
+        if isRun == false || CoverageCount.isSaturated(count), regions.isShort(marker.path) {
+            return .unsure
         }
-        return marker.basis == .region ? .ran : .unsure
+        return isRun ? outcome(on: marker.basis, regions: regions) : .unrun
+    }
+
+    /// What `regions` say of a marker on `basis` whose region ran.
+    private static func outcome(on basis: MarkerBasis, regions: CoverageFileRegions) -> Outcome {
+        switch basis {
+        case .afterReads(let causes):
+            causes.allSatisfy(regions.showsThrow(insteadOf:)) ? .ran : .unsure
+
+        case .label, .part:
+            .unsure
+
+        case .region:
+            .ran
+        }
     }
 }

@@ -117,10 +117,10 @@ final class DeclarationCollector: SyntaxVisitor {
     }
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        let typeCap = typeAccess.memberCap(ofExtended: CanonicalText.render(node.extendedType), in: file)
         scopes.append(scopes[scopes.count - 1].members(
             of: node,
-            typeCap: typeCap,
+            in: file,
+            types: typeAccess,
             fileScopedNames: fileScopedNames
         ))
         return .visitChildren

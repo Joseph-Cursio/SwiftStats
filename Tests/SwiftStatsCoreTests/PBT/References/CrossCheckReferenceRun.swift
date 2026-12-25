@@ -20,7 +20,7 @@
 //  - a key's nesting families are (module, typeFile, the path's first
 //    component), plus, for each local syntax type holding it, its `localTo`
 //    record's (module, typeFile, the record's type path's first
-//    component). Two keys share a family when a member of one set and a
+//    component) and its rule 13 owner's (issue 55). Two keys share a family when a member of one set and a
 //    member of the other have the same module and outermost name and the
 //    same type file or one of the two type files empty (reading 79, as
 //    amended by design erratum E8: a private member of a family
@@ -66,6 +66,8 @@ struct CrossCheckReferenceRun {
     let types: [CrossCheckReference.Identity: CrossCheckReference.SyntaxType]
     /// The type records by file.
     let records: [String: [CrossCheckReference.TypeRecord]]
+    /// Rule 13's owner of every local nominal syntax identity.
+    private(set) var owners: [CrossCheckReference.Identity: Key?] = [:]
 
     /// A run over `facts`.
     init(facts: CrossCheckReference.Facts) {
@@ -78,6 +80,7 @@ struct CrossCheckReferenceRun {
         spellings = CrossCheckReference.spellings(facts)
         types = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
         records = Dictionary(grouping: facts.typeRecords) { $0.file }
+        owners = localOwners()
     }
 
     /// Whether `lhs` comes before `rhs`: family, kind, side, then the key
@@ -172,6 +175,9 @@ struct CrossCheckReferenceRun {
     func families(of key: Key) -> Set<FamilyKey> {
         var found: Set<FamilyKey> = [FamilyKey(module: key.module, typeFile: key.typeFile, outermost: key.outermost)]
         for holder in syntaxHolders[key] ?? [] where !holder.identity.localTo.isEmpty {
+            if let owner = owners[holder.identity].flatMap(\.self) {
+                found.insert(FamilyKey(module: owner.module, typeFile: owner.typeFile, outermost: owner.outermost))
+            }
             guard let function = facts.functionTypes[holder.identity.localTo], let path = function.typePath,
                   !path.isEmpty else {
                 continue

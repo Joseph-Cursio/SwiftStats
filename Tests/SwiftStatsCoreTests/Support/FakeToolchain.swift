@@ -33,8 +33,12 @@ struct FakeToolchain {
         /// The profiles `swift test` writes into the bin path's `codecov`,
         /// each with its size in bytes.
         var profiles: [(name: String, size: Int)]
-        /// The entry counts `llvm-profdata show` prints, by signature.
+        /// The entry counts `llvm-profdata show` prints for a merged
+        /// profile, by signature.
         var shows: [String: String]
+        /// What it prints for a raw one, by signature: every function of
+        /// its binary; a signature not listed has a test runner.
+        var raws: [String: String] = [:]
         /// `<mangled>\t<demangled>` lines `swift demangle` answers from;
         /// a name not listed comes back as it is.
         var demangled: String
@@ -73,6 +77,13 @@ struct FakeToolchain {
         /// Shell commands `swift test` runs before it writes its profiles,
         /// with `$top` the toolchain directory.
         var testScript = ""
+
+        /// What `llvm-profdata show` prints, by the name of the scenario
+        /// file that holds it.
+        var listings: [String: String] {
+            let pairs = shows.map { ("show-\($0.key)", $0.value) } + raws.map { ("raw-\($0.key)", $0.value) }
+            return Dictionary(uniqueKeysWithValues: pairs)
+        }
     }
 
     /// The coverage run's option saying why the index wasn't read: the
@@ -191,8 +202,8 @@ struct FakeToolchain {
             "test-error": scenario.testError,
             "test-script": scenario.testScript
         ]
-        for (signature, text) in scenario.shows {
-            files["show-\(signature)"] = text
+        for (name, text) in scenario.listings {
+            files[name] = text
         }
         for step in scenario.failing {
             files["fail-\(step)"] = ""

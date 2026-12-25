@@ -25,6 +25,9 @@ extension PackageScanner {
         let properties: BackgroundJob<SwiftInferRun>?
         /// The coverage run, or its skip.
         let coverage: BackgroundJob<CoverageRun>
+        /// The files the configuration leaves out of the scan: the coverage
+        /// build compiles them all the same, so one may be why it failed.
+        var excludedFiles: [String] = []
         /// The SwiftMutator run the scan asked for; nil when it didn't.
         var mutation: MutationScope?
         /// Whether the scan asked for the T1 group (`scan --index`), which
@@ -41,13 +44,15 @@ extension PackageScanner {
         /// leave out the files at `ignoring`, and, for a scan that stores
         /// its snapshot as `saving` and `indexSaving` say, the gates before
         /// SwiftMutator and the T1 build and keeping a run that ran until
-        /// it is stored.
-        mutating func prepareMutation(
+        /// it is stored; and notes the files the configuration `excluded`.
+        mutating func prepare(
             git: GitState?,
             ignoring: [String],
             saving: MutationSaving?,
-            indexSaving: IndexSaving?
+            indexSaving: IndexSaving?,
+            excluded: [String]
         ) {
+            excludedFiles = excluded
             mutation = mutation?.with(git: git, ignoring: ignoring, keepsUntilStored: saving != nil)
             gate = saving?.gate
             indexGate = indexSaving?.gate
@@ -129,6 +134,18 @@ extension PackageScanner {
             seiRevision: run.seiRevision
         )
         return (report, joins.warnings)
+    }
+
+    /// `pending`'s coverage run once it has ended, its reason naming the
+    /// files of the package at `root`, `measured` or excluded, whose line
+    /// endings are why it failed, when they are.
+    private static func coverageRun(of pending: PendingRuns, measured: ScanMeasurements, root: URL) -> CoverageRun {
+        namingOldLineEndings(
+            pending.coverage.wait(),
+            in: measured.parsed.map(\.file),
+            excluded: pending.excludedFiles,
+            root: root
+        )
     }
 
     /// SwiftInferProperties' run over `targets` of the package at `root`,
@@ -225,7 +242,7 @@ extension PackageScanner {
             ?? CollectorRun.run(root: root, targets: targets, configuration: configuration, locator: tools)
         let cloneRun = cloneJob?.wait()
         let run = pending.properties?.wait()
-        let coverage = Self.namingOldLineEndings(pending.coverage.wait(), in: measured.parsed.map(\.file))
+        let coverage = Self.coverageRun(of: pending, measured: measured, root: root)
         let (indexGroup, mutationRun) = try aloneRuns(
             root: root,
             targets: targets,

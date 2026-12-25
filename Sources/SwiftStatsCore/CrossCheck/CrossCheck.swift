@@ -24,8 +24,8 @@
 //  whose last name component is its path's, the leftmost (erratum E11);
 //  rule 12's nesting families are
 //  (target, file, outermost name), with a local type's enclosing function
-//  record's too, and two meet when target and name agree and their files
-//  do or one is empty (design §6.3, erratum E8);
+//  record's and its rule 13 owner's too, and two meet when target and name
+//  agree and their files do or one is empty (design §6.3, erratum E8);
 //  test targets' syntax cycles are out of scope, as their edges are.
 //
 
@@ -128,7 +128,8 @@ struct CrossCheck {
     /// Each one-sided edge item's side and kind, by key.
     var edgeKinds: [EdgeKey: (side: CrossCheckSide, kind: CrossCheckKind)] = [:]
     /// Each nominal local syntax type's owner, the type M7 credits with
-    /// its stored properties' mentions (rule 13, `CrossCheck+LocalTypes`).
+    /// its stored properties' mentions (rules 12 and 13,
+    /// `CrossCheck+LocalTypes`).
     var localOwners: [SyntaxTypeIdentity: CrossCheckKey] = [:]
     /// The index edges `localTypePlacement` explains: (A, B) where a local
     /// type owned by A has a production syntax edge to B (rule 13).
@@ -308,7 +309,7 @@ struct CrossCheck {
     /// Whether `first` and `second` share a syntax nesting family (rule
     /// 12): the same target and outermost name, and the same file or one
     /// of them not file-scoped (a private member of a family is), counting
-    /// a local type's enclosing function record's too.
+    /// a local type's enclosing function record's and its owner's too.
     func shareFamily(_ first: CrossCheckKey, _ second: CrossCheckKey) -> Bool {
         let others = families(of: second)
         return families(of: first).contains { family in
@@ -316,8 +317,9 @@ struct CrossCheck {
         }
     }
 
-    /// The nesting families of `key`: its own, and each local holder's
-    /// enclosing function record's.
+    /// The nesting families of `key`: its own, each local holder's
+    /// enclosing function record's, and its owner's (rule 13): a type
+    /// declared in an initial value has no enclosing function record.
     private func families(of key: CrossCheckKey) -> Set<NestingFamily> {
         let own = NestingFamily(module: key.module, file: key.typeFile, outermost: key.outermost)
         var found: Set<NestingFamily> = [own]
@@ -329,6 +331,9 @@ struct CrossCheck {
                     file: enclosing.typeFile ?? "",
                     outermost: CrossCheckKey.outermost(of: path)
                 ))
+            }
+            if let owner = localOwners[holder.identity] {
+                found.insert(NestingFamily(module: owner.module, file: owner.typeFile, outermost: owner.outermost))
             }
         }
         return found

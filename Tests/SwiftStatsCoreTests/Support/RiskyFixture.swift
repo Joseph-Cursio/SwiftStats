@@ -167,13 +167,27 @@ enum RiskyFixture {
     /// migrated: its coverage says nothing of crash markers (issue 65).
     static func storedBeforeVersion9() throws -> StoredSnapshot {
         try stored { store in
-            let rule = CoverageMapper.markerRule.replacingOccurrences(of: "'", with: "''")
             let statements = StoreDowngrade.undoingVersion9 + [
-                "UPDATE collectorRun SET options = replace(options, '\(rule)', 'nothing of markers')",
+                replacingMarkerRule(by: "nothing of markers"),
                 "PRAGMA user_version = 8"
             ]
             try SnapshotHarness.sqlite(store, statements.joined(separator: ";"))
         }
+    }
+
+    /// The same snapshot as a SwiftStats that judged crash markers by
+    /// another rule stored it.
+    static func storedByAnotherRule() throws -> StoredSnapshot {
+        try stored { store in
+            try SnapshotHarness.sqlite(store, replacingMarkerRule(by: CoverageMapper.markerRule + ", all sure"))
+        }
+    }
+
+    /// The statement that puts `text` for what the stored rules say of
+    /// crash markers.
+    private static func replacingMarkerRule(by text: String) -> String {
+        let quoted = [CoverageMapper.markerRule, text].map { "'" + $0.replacingOccurrences(of: "'", with: "''") + "'" }
+        return "UPDATE collectorRun SET options = replace(options, \(quoted.joined(separator: ", ")))"
     }
 
     /// The fixture's snapshot, stored in a new store, which `alter` then

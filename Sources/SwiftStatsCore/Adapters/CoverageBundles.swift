@@ -18,6 +18,12 @@
 //  whose counts no test target's tests could be linked to, so a bundle
 //  that is no test target of the package fails the run.
 //
+//  A program the tests start writes profiles too, under the name pattern
+//  it inherits, with its own signature, and so does a dynamic library a
+//  test process loads. Its group is told from a bundle's by all the
+//  functions its binary holds, run or not: a bundle's hold the runner and
+//  its test module's (`isTestBundle`).
+//
 
 /// Ties profile groups to test bundles and checks them.
 enum CoverageBundles {
@@ -35,6 +41,15 @@ enum CoverageBundles {
     /// and without duplicates: what to demangle.
     static func runnerCandidates(in groups: [CoverageGroup]) -> [String] {
         Array(Set(groups.flatMap(\.counted).filter { $0.contains(runnerPattern) })).sorted()
+    }
+
+    /// Whether a binary that holds `functions`, by mangled name, is one of
+    /// `bundles`: one of them is the runner's or in a test module.
+    static func isTestBundle(holding functions: some Sequence<String>, bundles: [String]) -> Bool {
+        let prefixes = bundles.map(modulePrefix)
+        return functions.contains { name in
+            prefixes.contains { isIn($0, name) } || name.contains(runnerPattern)
+        }
     }
 
     /// The module of the runner `demangled` names, or nil when it names no
@@ -79,8 +94,8 @@ enum CoverageBundles {
         }
         claim(groups, bundles: bundles, owners: &owners) { group, open in
             open.filter { bundle in
-                let prefix = manglingPrefix + MangledTypes.module(C99Identifier.moduleName(of: bundle))
-                return group.counted.contains { name in name.drop { $0 == "_" }.hasPrefix(prefix) }
+                let prefix = modulePrefix(bundle)
+                return group.counted.contains { isIn(prefix, $0) }
             }
         }
         let unclaimedGroups = groups.filter { owners[$0.signature] == nil }
@@ -113,6 +128,17 @@ enum CoverageBundles {
             }
         }
         return nil
+    }
+
+    /// How the mangled name of a function in `bundle`'s test module starts.
+    private static func modulePrefix(_ bundle: String) -> String {
+        manglingPrefix + MangledTypes.module(C99Identifier.moduleName(of: bundle))
+    }
+
+    /// Whether the function with the mangled `name` is in the module of
+    /// `prefix` (`modulePrefix`).
+    private static func isIn(_ prefix: String, _ name: String) -> Bool {
+        name.drop { $0 == "_" }.hasPrefix(prefix)
     }
 
     /// Gives each group without an owner the one open bundle `candidates`

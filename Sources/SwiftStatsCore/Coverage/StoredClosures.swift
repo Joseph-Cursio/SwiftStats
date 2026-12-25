@@ -8,61 +8,36 @@
 //  fetch: { … })`. One that ran shows the type in use. A closure called
 //  where it is written, or passed to anything else, may run while the
 //  instance is built, and so may one passed to an initialiser of a type
-//  that has one taking a closure it can't keep (one not `@escaping`), as
-//  far as the file shows.
+//  that has one, in whichever file of its module, taking a closure it can't
+//  keep (one not `@escaping`) for the same label (`ClosureCallers`). A first
+//  trailing closure shows no label, so for it any label counts.
 //
 
 import SwiftSyntax
 
 /// Finds the closures of one file that types keep.
 final class StoredClosures: SyntaxVisitor {
-    /// Finds the types with an initialiser taking a closure it can't keep.
-    private final class Callers: SyntaxVisitor {
-        /// The types' names, as `typeName` gives them.
-        private(set) var types: Set<String> = []
-
-        /// Whether `type` is a function's, neither optional nor marked
-        /// `@escaping`.
-        private static func isNonEscaping(_ type: TypeSyntax) -> Bool {
-            guard let attributed = type.as(AttributedTypeSyntax.self) else {
-                return type.is(FunctionTypeSyntax.self)
-            }
-            let isEscaping = attributed.attributes.contains { attribute in
-                attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "escaping"
-            }
-            return isEscaping == false && attributed.baseType.is(FunctionTypeSyntax.self)
-        }
-
-        override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-            if node.signature.parameterClause.parameters.contains(where: { Self.isNonEscaping($0.type) }),
-               let name = StoredClosures.typeName(around: Syntax(node)) {
-                types.insert(name)
-            }
-            return .skipChildren
-        }
-
-        deinit {
-            // Nothing to release: the collector holds only value types.
-        }
-    }
-
     /// Where each starts.
     private var starts: Set<SourcePosition> = []
-    /// The types with an initialiser that may call a closure passed to it.
-    private let callers: Set<String>
+    /// The name of the file's module.
+    private let module: String
+    /// The initialisers that may call a closure passed to them.
+    private let callers: ClosureCallers
     /// The file being walked.
     private let context: FileContext
 
     /// Creates a collector for the file described by `context`, where the
     /// initialisers of `callers` may call a closure passed to them.
-    private init(context: FileContext, callers: Set<String>) {
+    private init(context: FileContext, callers: ClosureCallers) {
+        module = C99Identifier.moduleName(of: context.module)
         self.context = context
         self.callers = callers
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// Where the closures types keep start in `file`, of target `module`.
-    static func starts(in file: ParsedFile, module: String) -> Set<SourcePosition> {
+    /// Where the closures types keep start in `file`, of target `module`,
+    /// where the initialisers of `callers` may call one passed to them.
+    static func starts(in file: ParsedFile, module: String, callers: ClosureCallers) -> Set<SourcePosition> {
         let described = SourceDecoding.context(
             of: file,
             module: module,
@@ -70,62 +45,52 @@ final class StoredClosures: SyntaxVisitor {
             testCaseClasses: [],
             typeAccess: SourceDecoding.typeAccess(of: [])
         )
-        let initializers = Callers(viewMode: .sourceAccurate)
-        initializers.walk(file.tree)
-        let collector = StoredClosures(context: described, callers: initializers.types)
+        let collector = StoredClosures(context: described, callers: callers)
         collector.walk(file.tree)
         return collector.starts
     }
 
-    /// Whether `call` is of an initialiser of the type declaring it.
-    private static func isOwnInitializer(_ call: FunctionCallExprSyntax) -> Bool {
+    /// Whether `call` is of an initialiser of the type whose written name
+    /// must end `allowed`, or of `Self`.
+    private static func isInitializer(_ call: FunctionCallExprSyntax, ofTypeAt allowed: [String]) -> Bool {
         var called = call.calledExpression
         if let member = called.as(MemberAccessExprSyntax.self),
            member.declName.baseName.tokenKind == .keyword(.`init`) {
             guard let base = member.base else {
-                return names(declaredType(of: call), typeAround: Syntax(call))
+                return declaredType(of: call).map { names($0, typeAt: allowed) } == true
             }
             called = base
         }
-        if let generic = called.as(GenericSpecializationExprSyntax.self) {
-            called = generic.expression
-        }
-        guard let name = called.as(DeclReferenceExprSyntax.self)?.baseName else {
-            return false
-        }
-        return names(name, typeAround: Syntax(call))
+        let written = CallReferenceBuilder.path(of: called)
+        return called.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.Self)
+            || (written.isEmpty == false && TypePathMatch.isSuffix(written, of: allowed))
     }
 
-    /// Whether `name` is of the type declaring `node`, or `Self`.
-    private static func names(_ name: TokenSyntax?, typeAround node: Syntax) -> Bool {
-        guard let name else {
-            return false
-        }
-        return name.tokenKind == .keyword(.Self) || name.text == typeName(around: node)
+    /// Whether `type`, or what it is an optional of, is the type whose
+    /// written name must end `allowed`, or `Self`.
+    private static func names(_ type: TypeSyntax, typeAt allowed: [String]) -> Bool {
+        let wrapped = type.as(OptionalTypeSyntax.self)?.wrappedType
+            ?? type.as(ImplicitlyUnwrappedOptionalTypeSyntax.self)?.wrappedType ?? type
+        let written = CallReferenceBuilder.path(of: wrapped)
+        return wrapped.as(IdentifierTypeSyntax.self)?.name.tokenKind == .keyword(.Self)
+            || (written.isEmpty == false && TypePathMatch.isSuffix(written, of: allowed))
     }
 
     /// The type written for the property whose whole initial value `call`
-    /// is; nil when there is none, or it isn't a plain name.
-    private static func declaredType(of call: FunctionCallExprSyntax) -> TokenSyntax? {
-        let binding = call.parent?.as(InitializerClauseSyntax.self)?.parent?.as(PatternBindingSyntax.self)
-        return binding?.typeAnnotation?.type.as(IdentifierTypeSyntax.self)?.name
+    /// is; nil when there is none.
+    private static func declaredType(of call: FunctionCallExprSyntax) -> TypeSyntax? {
+        let binding = unwrapped(ExprSyntax(call)).parent?.as(InitializerClauseSyntax.self)?.parent
+        return binding?.as(PatternBindingSyntax.self)?.typeAnnotation?.type
     }
 
-    /// The name of the innermost type or extension around `node`, without
-    /// the types that one is in; nil outside any.
-    static func typeName(around node: Syntax) -> String? {
-        var current = node.parent
-        while let ancestor = current {
-            if let extended = ancestor.as(ExtensionDeclSyntax.self)?.extendedType {
-                return extended.as(MemberTypeSyntax.self)?.name.text
-                    ?? extended.as(IdentifierTypeSyntax.self)?.name.text
-            }
-            if ancestor.isProtocol(DeclGroupSyntax.self) {
-                return ancestor.asProtocol(NamedDeclSyntax.self)?.name.text
-            }
-            current = ancestor.parent
+    /// `expression` with the parentheses around it.
+    private static func unwrapped(_ expression: ExprSyntax) -> ExprSyntax {
+        // expression < element < list < tuple
+        guard let element = expression.parent?.as(LabeledExprSyntax.self), element.label == nil,
+              let tuple = element.parent?.parent?.as(TupleExprSyntax.self), tuple.elements.count == 1 else {
+            return expression
         }
-        return nil
+        return unwrapped(ExprSyntax(tuple))
     }
 
     override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
@@ -135,10 +100,10 @@ final class StoredClosures: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// Whether `closure` is an initial value or an argument of its type's
-    /// own initialiser.
+    /// Whether `closure` is an initial value, or an argument of its type's
+    /// own initialiser that `callers` don't call.
     private func isKept(_ closure: ClosureExprSyntax) -> Bool {
-        guard let parent = closure.parent else {
+        guard let parent = Self.unwrapped(ExprSyntax(closure)).parent else {
             return false
         }
         if parent.is(InitializerClauseSyntax.self) {
@@ -146,11 +111,16 @@ final class StoredClosures: SyntaxVisitor {
         }
         let isTrailing = parent.as(FunctionCallExprSyntax.self)?.trailingClosure?.id == closure.id
         guard isTrailing || parent.is(LabeledExprSyntax.self) || parent.is(MultipleTrailingClosureElementSyntax.self),
-              let call = (isTrailing ? parent : parent.parent?.parent)?.as(FunctionCallExprSyntax.self),
-              Self.isOwnInitializer(call) else {
+              let call = (isTrailing ? parent : parent.parent?.parent)?.as(FunctionCallExprSyntax.self) else {
             return false
         }
-        return Self.typeName(around: Syntax(call)).map(callers.contains) == false
+        let path = ClosureCallers.typePath(around: Syntax(call), in: module)
+        let label = parent.as(LabeledExprSyntax.self)?.label
+            ?? parent.as(MultipleTrailingClosureElementSyntax.self)?.label
+        let mayBeCalled = isTrailing
+            ? callers.mayCallTrailing(ofTypeAt: path)
+            : callers.mayCall(argumentLabelled: label, ofTypeAt: path)
+        return path.isEmpty == false && mayBeCalled == false && Self.isInitializer(call, ofTypeAt: [module] + path)
     }
 
     deinit {

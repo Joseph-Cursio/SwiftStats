@@ -33,6 +33,9 @@ struct CoverageAttachments {
     private let parsed: [String: (module: String, file: ParsedFile)]
     /// Where the closures types keep start, in each file asked for.
     private var closures: [String: Set<SourcePosition>] = [:]
+    /// The types whose initialisers may call a closure, in each module
+    /// asked for.
+    private var callers: [String: ClosureCallers] = [:]
     /// The attached regions by key, then by file.
     private var regions: [Key: [String: [CoverageRegion]]] = [:]
     /// Those that using an instance runs (`isOnUse`), by key, then by file.
@@ -80,11 +83,24 @@ struct CoverageAttachments {
 
     /// Whether a closure a type keeps starts at `start` in `file`.
     private mutating func isKept(_ start: SourcePosition, in file: String) -> Bool {
-        let starts = closures[file]
-            ?? parsed[file].map { StoredClosures.starts(in: $0.file, module: $0.module) }
-            ?? []
+        if let known = closures[file] {
+            return known.contains(start)
+        }
+        let starts = parsed[file].map { source in
+            StoredClosures.starts(in: source.file, module: source.module, callers: callers(in: source.module))
+        } ?? []
         closures[file] = starts
         return starts.contains(start)
+    }
+
+    /// The initialisers of `module` that may call a closure passed to them.
+    private mutating func callers(in module: String) -> ClosureCallers {
+        if let known = callers[module] {
+            return known
+        }
+        let found = ClosureCallers(files: parsed.values.filter { $0.module == module }.map(\.file), module: module)
+        callers[module] = found
+        return found
     }
 
     /// The attachments, with the lines of the `kept` files (`fileLines`)

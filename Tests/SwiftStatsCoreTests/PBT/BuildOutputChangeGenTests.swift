@@ -116,20 +116,20 @@ struct BuildOutputChangeGenTests {
         let counts = try Self.counts(EscapeWrapGen.wrapped, labels: Self.labels(of:))
 
         #expect(counts == [
-            "a BEL-ended sequence before a backslash": 266,
-            "a line newly wrapped": 947,
-            "a line not UTF-8 left as written": 16,
-            "a sequence inside a Character": 721,
-            "a sequence joining the scalar after it": 697,
-            "a wild line wrapped": 73,
-            "a wrapped line starting with a byte order mark": 7,
-            "an escaped line left as written": 610,
-            "csi written": 650,
-            "cursorStyle written": 681,
-            "oscBell written": 647,
-            "oscTerminated written": 651,
-            "truncated written": 636,
-            "twoCharacter written": 656
+            "a BEL-ended sequence before a backslash": 271,
+            "a line newly wrapped": 951,
+            "a line not UTF-8 left as written": 15,
+            "a sequence inside a Character": 742,
+            "a sequence joining the scalar after it": 699,
+            "a wild line wrapped": 50,
+            "a wrapped line starting with a byte order mark": 2,
+            "an escaped line left as written": 607,
+            "csi written": 651,
+            "cursorStyle written": 664,
+            "oscBell written": 624,
+            "oscTerminated written": 670,
+            "truncated written": 658,
+            "twoCharacter written": 665
         ])
     }
 
@@ -138,11 +138,11 @@ struct BuildOutputChangeGenTests {
         let counts = try Self.counts(BuildOutputSplitGen.split, labels: Self.labels(of:))
 
         #expect(counts == [
-            "a split": 856,
-            "a split before a timing line": 202,
-            "a split right after a header with no ID": 228,
-            "a split right after a message": 468,
-            "no place to split": 144
+            "a split": 859,
+            "a split before a timing line": 208,
+            "a split right after a header with no ID": 204,
+            "a split right after a message": 466,
+            "no place to split": 141
         ])
     }
 
@@ -151,13 +151,13 @@ struct BuildOutputChangeGenTests {
         let counts = try Self.counts(BuildOutputSplitGen.move, labels: Self.labels(of:))
 
         #expect(counts == [
-            "a moved line that ended a message": 216,
-            "a moved line with no line break": 21,
-            "a moved line written with an escape": 96,
-            "a timing line moved": 696,
+            "a moved line that ended a message": 194,
+            "a moved line with no line break": 19,
+            "a moved line written with an escape": 79,
+            "a timing line moved": 657,
             "moved after a log line with no line break": 13,
-            "moved into an empty log": 75,
-            "nothing to move": 304
+            "moved into an empty log": 69,
+            "nothing to move": 343
         ])
     }
 }

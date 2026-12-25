@@ -37,6 +37,9 @@ final class FunctionCollector: SyntaxVisitor {
     /// The parameters of each function and initialiser record, by its
     /// start, for fitting tests' calls (`CallSignature`).
     var signatures: [SourcePosition: CallSignature] = [:]
+    /// The contexts opened so far, in source order, for finding the one a
+    /// local type is declared in (`KeyContext`).
+    var contexts: [KeyContext] = []
     /// The member caps of the types extensions extend: the context's, or
     /// the file's own types'.
     var typeAccess = TypeAccessIndex()
@@ -115,7 +118,8 @@ final class FunctionCollector: SyntaxVisitor {
             isFileScoped: isFileScoped,
             members: enclosingAccess.members(
                 of: node,
-                typeCap: typeCap(of: extended),
+                in: context.file,
+                types: typeAccess,
                 fileScopedNames: fileScopedNames
             )
         )))
@@ -150,10 +154,10 @@ final class FunctionCollector: SyntaxVisitor {
             return .visitChildren
         }
         if let binding = node.parent?.as(PatternBindingSyntax.self) {
-            pushInitializerContext(for: binding, owner: node.id)
+            pushInitializerContext(for: binding, node: Syntax(node))
         } else if let declaration = DeclarationRenderer.caseDefaultContext(node) {
             // The enum's own scope is open, and says whether it is file-scoped.
-            pushNumberedContext(declaration: declaration, isFileScoped: false, owner: node.id)
+            pushNumberedContext(declaration: declaration, isFileScoped: false, node: Syntax(node))
         }
         return .visitChildren
     }

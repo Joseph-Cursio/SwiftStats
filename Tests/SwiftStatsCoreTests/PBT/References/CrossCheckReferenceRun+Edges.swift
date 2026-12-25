@@ -78,7 +78,6 @@ extension CrossCheckReferenceRun {
     /// Both sides' edges and the edge items.
     func edgeSets() -> EdgeSets {
         var sets = EdgeSets()
-        let owners = localOwners()
         for row in facts.typeEdges where row.mask & CrossCheckReference.Mask.edge != 0 {
             if let source = row.source {
                 sets.index[EdgeKey(source: source, target: row.target), default: 0] |= row.mask

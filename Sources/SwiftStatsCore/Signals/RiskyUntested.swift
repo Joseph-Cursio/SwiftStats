@@ -52,13 +52,18 @@ enum RiskyUntested {
     /// The limits the rule states after the counts.
     static let limits = "a race marker or implicitly unwrapped optional on a line where other code ran reads as "
         + "tested, and so does a crash marker the compiler counts with code that ran: in a later condition of an if, "
-        + "guard or while, a case, catch or where clause, code `?.` skips, a branch in a defer, code after a getter, "
-        + "async let or for loop that can throw, or code after an if with no else in a result builder; the unsure are "
-        + "these; a marker reached only by crashing exit tests reads as untested"
+        + "guard or while, a repeat's condition, a pattern, a case, catch or where clause, code `?.` skips, "
+        + "a branch in a defer, code after a getter, async let or for loop that can throw, code after a "
+        + "repeat, or code after an if with no else in a result builder; the unsure are these; a marker "
+        + "reached only by crashing exit tests reads as untested"
     /// The limit stated first over coverage from before issue 65.
     static let olderLimit = "this coverage was collected before SwiftStats told apart the code on one line, so every "
         + "crash marker on a line where other code ran reads as tested, and a type only built as untested; "
         + "scan --coverage judges them; "
+    /// The limit stated first over coverage another rule judged, such as an
+    /// earlier SwiftStats' since issue 65.
+    static let otherRuleLimit = "this coverage was judged by the rule of another SwiftStats, so some markers may read "
+        + "otherwise than said here, such as untested where this one is unsure; scan --coverage judges them again; "
 
     /// The signal over `snapshot`; nil when it holds no coverage.
     static func compute(_ snapshot: StoredSnapshot) -> SignalComputation? {
@@ -82,10 +87,19 @@ enum RiskyUntested {
         }
         return SignalComputation(
             rule: rule + "; " + tally.text + "; " + leftOut(production) + "; "
-                + (MarkerJudge.saysMarkers(snapshot) ? "" : olderLimit) + limits,
+                + storedLimit(snapshot) + limits,
             candidates: pool,
             scored: scored
         )
+    }
+
+    /// What the rule states before its limits when `snapshot`'s coverage
+    /// was judged otherwise than they say; empty when it wasn't.
+    private static func storedLimit(_ snapshot: StoredSnapshot) -> String {
+        guard MarkerJudge.saysMarkers(snapshot) else {
+            return olderLimit
+        }
+        return MarkerJudge.judgesAsNow(snapshot) ? "" : otherRuleLimit
     }
 
     /// The item for `subject`, when one of its markers is untested.

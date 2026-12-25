@@ -138,11 +138,11 @@ extension BuildOutputGen {
                 "@ROOT@/Sources/IndexCore/Warnings.swift:19:10: warning: remember to finish this "
                     + "[pound_warning]"
             ),
-            recordedLine(.structural, "17 | }"),
-            recordedLine(.structural, "18 | "),
-            recordedLine(.structural, "19 | #warning(\"remember to finish this\")"),
+            recordedLine(.sourceRow, "17 | }"),
+            recordedLine(.sourceRow, "18 | "),
+            recordedLine(.sourceRow, "19 | #warning(\"remember to finish this\")"),
             recordedLine(.structural, "   |          `- warning: remember to finish this [pound_warning]"),
-            recordedLine(.structural, "20 | ")
+            recordedLine(.sourceRow, "20 | ")
         ],
         [
             recordedLine(

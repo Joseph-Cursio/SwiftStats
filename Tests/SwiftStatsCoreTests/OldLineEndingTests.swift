@@ -36,11 +36,14 @@ struct OldLineEndingTests {
             export: nil
         )
         let files = sources.compactMap { SourceDecoding.parsedFile(Data($0.value.utf8), path: $0.key) }
-        return PackageScanner.namingOldLineEndings(run, in: files).status.reason
+        let root = FileManager.default.temporaryDirectory
+        return PackageScanner.namingOldLineEndings(run, in: files, excluded: [], root: root).status.reason
     }
 
-    @Test("a scan whose coverage run fails so names the package's files with old Mac line endings, tests included")
-    func scan() throws {
+    /// The coverage collector's status in a scan whose llvm-cov says
+    /// `malformed`, of a package with an old file in its library, one in
+    /// its tests and `configuration` in its `.swiftstats.yml`.
+    private static func scanned(configuration: String) throws -> CollectorStatus {
         var scenario = try FakeToolchain.recorded()
         scenario.failing = ["export"]
         let toolchain = try FakeToolchain.make(scenario)
@@ -49,7 +52,7 @@ struct OldLineEndingTests {
         let script = try String(contentsOf: cov, encoding: .utf8)
         try Data(script.replacingOccurrences(of: "error: unable to export", with: Self.malformed).utf8).write(to: cov)
         let package = try TemporaryPackage([
-            ".swiftstats.yml": "collectors:\n  coverage:\n    path: \(toolchain.proxy.path)\n",
+            ".swiftstats.yml": "collectors:\n  coverage:\n    path: \(toolchain.proxy.path)\n" + configuration,
             "Sources/Lib/Lib.swift": "public func one() -> Int { 1 }\n",
             "Sources/Lib/Old.swift": Self.old,
             "Tests/LibTests/LibTests.swift": Self.old
@@ -59,7 +62,18 @@ struct OldLineEndingTests {
         let report = try PackageScanner(describer: package.describer, tools: SnapshotHarness.noTools)
             .scan(packageAt: package.root, tiers: .coverage)
 
-        let status = try #require(report.collectors.first { $0.name == CoverageAdapter.name })
+        return try #require(report.collectors.first { $0.name == CoverageAdapter.name })
+    }
+
+    @Test(
+        """
+        a scan whose coverage run fails so names the package's files with old Mac line endings, tests included, \
+        and those left out of the scan, which are compiled too
+        """,
+        arguments: ["", "excluded:\n  - Sources/Lib/Old.swift\n", "excluded:\n  - Tests\n  - Sources/Lib/Old.swift\n"]
+    )
+    func scan(configuration: String) throws {
+        let status = try Self.scanned(configuration: configuration)
         #expect(status.state == .failed)
         #expect(status.reason == """
             `llvm-cov export -instr-profile <build>/swiftstats.profdata (2 bundles)` exited with status 1: \

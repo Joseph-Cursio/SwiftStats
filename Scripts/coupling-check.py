@@ -1289,10 +1289,19 @@ class TypeModel:
                         claims[record.index].append(entry)
                 continue
             self.resolve_local(entry)
+        in_order = self.local_records_in_order(by_local_name)
+        for entry in self.results:
+            if entry.is_group or entry.key.get("localTo") is None:
+                continue
+            target = self.target(entry.key["module"])
+            if id(entry) in in_order:
+                claims[in_order[id(entry)].index].append(entry)
+                continue
             if entry.area is None:
                 # Reading 18b: no SwiftCodeMetrics record has the localTo key
-                # (its `<context>` key of a property initialiser), so the type
-                # joins the module's local records of its path that lie in no
+                # (its `<context>` key of an initial value or attributes) and
+                # the order doesn't tell its record, so the type joins the
+                # module's local records of its path that lie in no
                 # SwiftStats function record.
                 for record in by_local_name[(target, entry.names)]:
                     if (entry.key.get("file") is None or record.file == entry.key["file"]) \
@@ -1333,6 +1342,42 @@ class TypeModel:
             if record.index not in joined:
                 # Reading 20: <path> is the record's own name.
                 self.exact(f"type {record.module}.{record.name} in {record.file} has no SwiftCodeMetrics type")
+
+    def local_records_in_order(self, by_local_name):
+        """Reading 18d: the record of each local type whose name (module and
+        path) a type with no area has, by id. Both tools list types in source
+        order, so when there are as many records of a name as types, the first
+        belongs to the first, and so on. The product finds the initial value
+        or attributes in the source instead, so this checks it another way.
+        A name is left out when the counts differ, or when a record isn't in
+        its type's file or area. The counts differ when one initial value
+        holds two types of a name, which are one type, and another place
+        holds a third: this check then fails, although the scan is right
+        (Docs/m7b-results.md, Known limits)."""
+        named = defaultdict(list)
+        for entry in self.results:
+            if not entry.is_group and entry.key.get("localTo") is not None:
+                named[(self.target(entry.key["module"]), entry.names)].append(entry)
+        found = {}
+        for name, entries in named.items():
+            records = sorted(by_local_name[name], key=TypeRecord.order)
+            if len(records) != len(entries) or all(entry.area is not None for entry in entries):
+                continue
+            pairs = list(zip(entries, records))
+            if all(self.may_hold(entry, record) for entry, record in pairs):
+                found.update((id(entry), record) for entry, record in pairs)
+        return found
+
+    @staticmethod
+    def may_hold(entry, record):
+        """Whether `record` is in the file and area of the local type
+        `entry`, as far as it has them."""
+        if entry.key.get("file") is not None and record.file != entry.key["file"]:
+            return False
+        if entry.area is None:
+            return True
+        file, start, end = entry.area
+        return record.file == file and start <= record.start_offset and record.end_offset <= end
 
     def resolve_local(self, entry):
         local = entry.key["localTo"]
@@ -4070,13 +4115,17 @@ class CrossModel:
 
     def families(self, key):
         """Rule 12's syntax nesting families of a key (reading 79), by
-        outermost names without backticks (erratum E12)."""
+        outermost names without backticks (erratum E12); a local type has
+        its `localTo` record's family and its rule 13 owner's."""
         module, path, file, _ = key
         found = {(module, file, path_names(path)[0])}
         for holder in self.syntax_holders.get(key, []):
             record = self.function_records.get(holder["localTo"]) if holder["localTo"] else None
             if record and record[1]:
                 found.add((record[0], record[2] or "", path_names(record[1])[0]))
+            owner = self.local_owners.get(holder["identity"]) if holder["localTo"] else None
+            if owner is not None:
+                found.add((owner[0], owner[2], path_names(owner[1])[0]))
         return found
 
     def one_family(self, first, second):

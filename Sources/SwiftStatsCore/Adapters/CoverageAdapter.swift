@@ -10,15 +10,16 @@
 //  `<package>/.swiftstats/coverage-build`, which persists between runs,
 //  and `collectors.coverage.arguments` may add `--skip <regex>` pairs to
 //  `swift test`. It leaves `Package.resolved` as it found it. Failing tests
-//  don't fail it: it merges the test processes' profiles itself. It fails
-//  when the toolchain doesn't accept `--build-system swiftbuild`, when the
-//  build fails, when there is no test bundle or one that is no test target
-//  of the package as the toolchain's own `swift package describe` gives
-//  it, when a bundle's XCTest or Swift Testing process wrote no profile
-//  (it crashed or was killed), or when the export isn't one SwiftStats
-//  reads (a file's segments out of order among them, named with the
-//  package redacted where the path lies in it); the scan maps the export
-//  it decodes.
+//  don't fail it: it merges the test processes' profiles itself, leaving
+//  out those of a program the tests started or a dynamic library they
+//  loaded, as its reason says. It fails when the toolchain doesn't accept
+//  `--build-system swiftbuild`, when the build fails, when there is no test
+//  bundle or one that is no test target of the package as the toolchain's
+//  own `swift package describe` gives it, when a bundle's XCTest or Swift
+//  Testing process wrote no profile (it crashed or was killed), or when the
+//  export isn't one SwiftStats reads (a file's segments out of order among
+//  them, named with the package redacted where the path lies in it); the
+//  scan maps the export it decodes.
 //
 
 import Foundation
@@ -35,6 +36,12 @@ enum CoverageAdapter {
     /// build directory as the package sees it.
     static let invocation =
         "swift test --build-system swiftbuild --enable-code-coverage --scratch-path .swiftstats/coverage-build"
+
+    /// What the reason says when a program the tests started, or a dynamic
+    /// library they loaded, wrote profiles. What only it ran has no data
+    /// when no test bundle links it.
+    static let programsNote = "a program the tests started, or a dynamic library they loaded, wrote coverage of its "
+        + "own, which isn't counted, so what only it ran reads as not run, or has no data"
 
     /// The build identity of a run whose `swift` prints `versionLine`
     /// first for `--version`: the toolchain is the tool, as for the
@@ -133,7 +140,7 @@ enum CoverageAdapter {
             name: name,
             state: .ran,
             version: version,
-            reason: passed ? nil : failingReason(profiles),
+            reason: ranReason(profiles),
             options: options + [
                 "tests: " + (passed ? "passed" : "failing"),
                 "map: " + CoverageMapper.rule
@@ -147,6 +154,17 @@ enum CoverageAdapter {
     /// whose name is the package's followed by more (`PkgKit`, `Pkg.old`).
     private static func readExport(_ url: URL, command: CoverageCommand) throws -> CoverageExport {
         try CoverageExport.read(url) { PathSpellings.redactedPath($0, replacing: command.replacements) }
+    }
+
+    /// What the reader of a run that left `profiles` should know: that its
+    /// tests failed, that a program's or a dynamic library's profiles were
+    /// left out, or both; nil when neither.
+    private static func ranReason(_ profiles: CoverageProfiles) -> String? {
+        let passed = profiles.testStatus == 0
+        guard profiles.hasProgramProfiles else {
+            return passed ? nil : failingReason(profiles)
+        }
+        return (passed ? "tests passed" : failingReason(profiles)) + "; " + programsNote
     }
 
     /// Why a run whose tests failed still ran: its coverage comes from the

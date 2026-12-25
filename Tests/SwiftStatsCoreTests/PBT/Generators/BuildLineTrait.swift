@@ -31,9 +31,12 @@ enum BuildLineTrait: String, CaseIterable, Hashable, Sendable {
     /// A header whose message takes a line ending in a suffix before the
     /// line that ends it (M7 C2).
     case innerSuffix = "inner suffix"
-    /// Inserted by the interpreter: a blank line around a wild line, or
-    /// before a malformed timing line a message might take (current rules).
+    /// Inserted by the interpreter: a blank line before a malformed timing
+    /// line a message might take (current rules).
     case insertedBlank = "inserted blank"
+    /// Inserted by the interpreter: a line that ends any message, on each
+    /// side of a wild line.
+    case insertedStop = "inserted stop"
     /// A wild line of bytes that aren't UTF-8.
     case invalidUTF8 = "invalid UTF-8"
     /// Holds a lone carriage return inside the line.

@@ -14,11 +14,13 @@
 //  function joins no record, `localTo` is SwiftCodeMetrics' key, its
 //  module named by target, the scan warns, and the type joins the local
 //  records of its path inside SwiftCodeMetrics' function record, or, when
-//  no SwiftCodeMetrics record has the key (a property initialiser's
-//  `<context>` key), those inside no function record at all. A record
-//  claimed by several types goes to the one keyed by its file, or, for a
-//  local record, to the one whose function is smallest; otherwise to the
-//  first. Paths compare as `String` does, so a non-local record whose name
+//  no SwiftCodeMetrics record has the key, inside the initial value, enum
+//  case's default value or attributes it names
+//  (`SyntaxTypeJoin.LocalContexts`); when that isn't found either, those
+//  inside no function record at all. A record claimed by several types
+//  goes to the one keyed by its file, or, for a local record, to the one
+//  whose function or initial value is smallest; otherwise to the first.
+//  Paths compare as `String` does, so a non-local record whose name
 //  differs from another's in Unicode form alone can be claimed by both
 //  their types; it goes to the ones spelled as it is, when there are any.
 //
@@ -26,13 +28,8 @@
 import SwiftCodeMetrics
 
 extension SyntaxTypeJoinState {
-    /// Where a local type lies: a file and its tree bytes.
-    private struct Area {
-        /// The file.
-        let file: String
-        /// The tree bytes.
-        let range: Range<Int>
-    }
+    /// Where a local type lies.
+    private typealias Area = SyntaxTypeJoin.Area
 
     /// What a warning names when it knows no file.
     private static let unknownFile = "an unknown file"
@@ -53,7 +50,8 @@ extension SyntaxTypeJoinState {
             }
         }
         let locals = SyntaxTypeJoin.LocalFunctions(syntax: syntax, functions: functions, offsets: offsets)
-        var areas: [Int: Area] = [:]
+        var contexts = SyntaxTypeJoin.LocalContexts(offsets: offsets)
+        var areas: [Int: [Area]] = [:]
         var fallbacks: Set<Int> = []
         var claims: [Int: [Int]] = [:]
         for (entryIndex, entry) in entries.enumerated() where entry.isGroup == false {
@@ -73,13 +71,12 @@ extension SyntaxTypeJoinState {
             if resolved.isFallback {
                 fallbacks.insert(entryIndex)
             }
-            let area = resolved.file.flatMap { file in resolved.range.map { Area(file: file, range: $0) } }
-            areas[entryIndex] = area
-            for record in localByPath[key] ?? [] where inFile(record) {
-                let lies = area.map { lies(record, in: $0) } ?? locals.liesInNoFunction(record, placed: placed)
-                if lies {
-                    claims[record, default: []].append(entryIndex)
-                }
+            let candidates = (localByPath[key] ?? []).filter(inFile)
+            let found = resolved.area.map { [$0] }
+                ?? contexts.areas(of: localTo, in: Set(candidates.map { placed.types[$0].file }))
+            areas[entryIndex] = found
+            for record in records(of: candidates, in: found, locals: locals) {
+                claims[record, default: []].append(entryIndex)
             }
         }
         for (record, claimants) in claims {
@@ -88,6 +85,16 @@ extension SyntaxTypeJoinState {
         warnAfterJoining(areas: areas, fallbacks: fallbacks)
         for index in entries.indices {
             entries[index].typePath = storedPath(ofEntry: index).joined(separator: ".")
+        }
+    }
+
+    /// Those of the local records `candidates` that lie inside one of
+    /// `areas`, or, when there are none, in no function record.
+    private func records(of candidates: [Int], in areas: [Area], locals: SyntaxTypeJoin.LocalFunctions) -> [Int] {
+        candidates.filter { record in
+            areas.isEmpty
+                ? locals.liesInNoFunction(record, placed: placed)
+                : areas.contains { lies(record, in: $0) }
         }
     }
 
@@ -117,9 +124,9 @@ extension SyntaxTypeJoinState {
 
     /// The entry, among `claimants`, the record at `record` goes to: for a
     /// non-local record, the one keyed by the record's file when exactly
-    /// one is; for a local one, the one whose area is strictly smallest;
-    /// otherwise the first.
-    private func choose(_ record: Int, among claimants: [Int], areas: [Int: Area]) -> Int {
+    /// one is; for a local one, the one with the strictly smallest area
+    /// around it, one with no area coming after those; otherwise the first.
+    private func choose(_ record: Int, among claimants: [Int], areas: [Int: [Area]]) -> Int {
         guard claimants.count > 1 else {
             return claimants[0]
         }
@@ -131,18 +138,21 @@ extension SyntaxTypeJoinState {
             }
             return keyed.count == 1 ? keyed[0] : claimants[0]
         }
-        let sized = claimants.compactMap { claimant in areas[claimant].map { (claimant, $0.range.count) } }
-        let sorted = sized.sorted { $0.1 < $1.1 }
-        if sized.count == claimants.count, sorted[0].1 < sorted[1].1 {
-            return sorted[0].0
+        let sized = claimants.compactMap { claimant in
+            let holding = areas[claimant, default: []].filter { lies(record, in: $0) }
+            return holding.map(\.range.count).min().map { (claimant: claimant, size: $0) }
         }
-        return claimants[0]
+        guard let smallest = sized.map(\.size).min() else {
+            return claimants[0]
+        }
+        let closest = sized.filter { $0.size == smallest }
+        return closest.count == 1 ? closest[0].claimant : claimants[0]
     }
 
     /// Orders each entry's records, primary first, and warns about the
     /// types and records that joined nothing, the kinds that disagree and
     /// the local types whose function joined no record.
-    private mutating func warnAfterJoining(areas: [Int: Area], fallbacks: Set<Int>) {
+    private mutating func warnAfterJoining(areas: [Int: [Area]], fallbacks: Set<Int>) {
         var joined: Set<Int> = []
         for index in entries.indices where entries[index].isGroup == false {
             entries[index].records.sort(by: placed.primaryPrecedes)
@@ -151,7 +161,7 @@ extension SyntaxTypeJoinState {
             let result = syntax.modules[entry.module].analysis.types[entry.result]
             let name = "\(names.target(of: result.key.module)).\(result.key.path.joined(separator: "."))"
             let primary = entry.records.first.map { placed.types[$0] }
-            let file = primary?.file ?? result.key.file ?? areas[index]?.file
+            let file = primary?.file ?? result.key.file ?? areas[index]?.first?.file
             if fallbacks.contains(index) {
                 let message = "local type \(result.key.path.joined(separator: ".")) in \(file ?? Self.unknownFile): "
                     + "its enclosing function joins no record, so its identity uses SwiftCodeMetrics' key"

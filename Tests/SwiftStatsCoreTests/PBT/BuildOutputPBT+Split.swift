@@ -3,7 +3,8 @@
 //  SwiftStatsCoreTests
 //
 //  P1.8: splitting the standard error between two lines, where no message
-//  takes the line after and it is no origin note, gives the entries, the
+//  takes the line after and it is no origin note and no picture's line that
+//  a message was read on to, gives the entries, the
 //  counts and the diagnostics (kept once across both files) of the two
 //  halves and the log read apart, concatenated; and moving one valid
 //  timing line from the standard error into the task log leaves its entry
@@ -117,16 +118,18 @@ extension BuildOutputPBT {
     // MARK: P1.8, split
 
     /// Invariant: splitting the standard error between two lines, where no
-    /// message takes the line after and it is no origin note, gives the
-    /// entries, counts and diagnostics of the two halves and the log read
-    /// apart, concatenated, the diagnostics kept once each.
+    /// message takes the line after and it is no origin note and no
+    /// picture's line that a message was read on to, gives the entries,
+    /// counts and diagnostics of the two halves and the log read apart,
+    /// concatenated, the diagnostics kept once each.
     /// Why it holds: `BuildOutputReader`'s header (lines are read one by one,
     /// a diagnostic taking only the lines its message takes and reading only
     /// the origin note right after them; the two files' diagnostics kept
     /// once each, standard error first) and `read(stderr:log:)` (the counts
     /// add both files').
-    /// Why it might not: a split before a line a message takes, or before
-    /// an origin note a macro diagnostic reads, changes what the first half
+    /// Why it might not: a split before a line a message takes, before
+    /// an origin note a macro diagnostic reads, or before the picture that
+    /// lets a message go on past a blank line, changes what the first half
     /// reads, so none is drawn there; the line before may be a header or a
     /// line its message took, and half the splits go there when they can,
     /// so that comes in some run (the tally).
@@ -209,6 +212,29 @@ extension BuildOutputPBT {
         #expect(split.index == 2)
         #expect(Self.checkSplit(split, whole: whole, parts: Self.parts(of: split)))
         #expect(whole.diagnostics.map(\.message) == ["w\nsecond", "w"])
+    }
+
+    @Test("no split goes between a message read on past a blank line and the picture it was read on to")
+    func readOnSplit() {
+        let late = SuffixedText(body: "late", identifier: .valid("late_id"), group: .absent)
+        let sample = Self.output(
+            [
+                Self.plainWarning("w"),
+                BuildLineDraft(.blank, text: "", traits: []),
+                BuildLineDraft(.plain(late), text: late.rendered, traits: []),
+                BuildLineDraft(.sourceRow, text: "12 | x", traits: []),
+                BuildLineDraft(.stopper, text: "info: done", traits: [])
+            ],
+            log: []
+        )
+        let read = BuildOutputReader.read(stderr: sample.stderr, log: sample.log)
+
+        #expect(read.diagnostics.map(\.identifier) == ["late_id"])
+        for afterMessage in [false, true] {
+            let split = BuildOutputSplitGen.Split(sample: sample, afterMessage: afterMessage, choice: 0)
+            #expect(split.index == 4)
+            #expect(Self.checkSplit(split, whole: read, parts: Self.parts(of: split)))
+        }
     }
 
     // MARK: P1.8, move

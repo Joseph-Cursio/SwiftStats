@@ -50,6 +50,18 @@ struct LawSubject {
         let provenance: LawCheck.Provenance
         /// The first declaration that makes it conform.
         let site: Site
+        /// The files that make it conform: its site's, and for a `Codable`
+        /// made of an `Encodable` and a `Decodable` the other one's too.
+        let files: Set<String>
+
+        /// A conformance to `protocolName` that `site` declares, with
+        /// `otherSite` for its other half, if it has one.
+        init(protocolName: String, provenance: LawCheck.Provenance, site: Site, otherSite: Site?) {
+            self.protocolName = protocolName
+            self.provenance = provenance
+            self.site = site
+            files = Set([site.file, otherSite?.file].compactMap(\.self))
+        }
     }
 
     /// A file-scope `==` or `<` taking two of the type, and where it is declared.
@@ -170,29 +182,35 @@ struct LawSubject {
     func pairs(blocked: Set<String>) -> [Pair] {
         var pairs: [Pair] = []
         var declared: Set<String> = []
-        var encodable = false
-        var decodable = false
-        var codableSite: Site?
+        var halves: [(name: String, site: Site)] = []
         for site in sites {
             for name in site.declaration.inherited {
                 let isVisible = KitProtocols.algebraic.contains(name) == false
                     || (site.importsKit && blocked.contains(name) == false)
                 if KitProtocols.knownSet.contains(name), declared.contains(name) == false, isVisible {
                     declared.insert(name)
-                    pairs.append(Pair(protocolName: name, provenance: .declared, site: site))
+                    pairs.append(Pair(protocolName: name, provenance: .declared, site: site, otherSite: nil))
                 }
-                encodable = encodable || name == "Encodable"
-                decodable = decodable || name == "Decodable"
-                if name == "Encodable" || name == "Decodable" {
-                    codableSite = codableSite ?? site
+                if name == "Encodable" || name == "Decodable", halves.contains(where: { $0.name == name }) == false {
+                    halves.append((name, site))
                 }
             }
         }
         if declared.contains("RawRepresentable") == false, let primary = rawValueEnum {
-            pairs.append(Pair(protocolName: "RawRepresentable", provenance: .rawValueEnum, site: primary))
+            pairs.append(Pair(
+                protocolName: "RawRepresentable",
+                provenance: .rawValueEnum,
+                site: primary,
+                otherSite: nil
+            ))
         }
-        if declared.contains("Codable") == false, encodable, decodable, let codableSite {
-            pairs.append(Pair(protocolName: "Codable", provenance: .codable, site: codableSite))
+        if declared.contains("Codable") == false, halves.count > 1 {
+            pairs.append(Pair(
+                protocolName: "Codable",
+                provenance: .codable,
+                site: halves[0].site,
+                otherSite: halves[1].site
+            ))
         }
         return pairs
     }
@@ -211,7 +229,7 @@ struct LawSubject {
     /// and hashing of an enum without associated values; the standard
     /// library's defaults for a `RawRepresentable` type work anywhere.
     private func isGivenBySwift(_ pair: Pair) -> Bool {
-        let isInTypesFile = primaries.contains { $0.file == pair.site.file }
+        let isInTypesFile = pair.files.isSubset(of: primaries.map(\.file))
         switch pair.protocolName {
         case "Equatable", "Hashable":
             return isReferenceType == false && (isInTypesFile || isRawRepresentable || isPlainEnum)

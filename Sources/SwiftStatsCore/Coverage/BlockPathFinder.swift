@@ -2,46 +2,46 @@
 //  BlockPathFinder.swift
 //  SwiftStatsCore
 //
-//  Finds the blocks around a crash marker whose statements must all run
-//  (`BlockPath`). A function or closure that something can leave early (a
-//  `return`, `throw`, `break`, `continue`, `guard` or `try`) has none. A
-//  builder's body has no `return`, since one turns the builder off.
+//  Finds the blocks around a crash marker, with what in the statements
+//  before it can leave them early (`BlockPath`).
 //
 
 import SwiftSyntax
 
 /// Finds the block paths of one file's markers.
 struct BlockPathFinder {
-    /// Looks for code that can leave a function or closure early, leaving
-    /// out the functions and closures in it.
-    private final class Exits: SyntaxAnyVisitor {
-        /// What can leave early.
-        private static let kinds: Set<SyntaxKind> = [
-            .returnStmt, .throwStmt, .breakStmt, .continueStmt, .guardStmt
-        ]
-        /// What has a body of its own.
-        private static let bodies: Set<SyntaxKind> = [
-            .closureExpr, .functionDecl, .accessorBlock, .memberBlock
-        ]
+    /// What the blocks around a marker hold, gathered from the inside out.
+    private struct Found {
+        /// The blocks so far.
+        var levels: [BlockPath.Level] = []
+        /// Whether the marker is in an `else` or a `?:`'s second side.
+        var isOtherSide = false
+        /// The `break`s and `continue`s of a `repeat` before the marker.
+        var repeating: [SourcePosition] = []
 
-        /// Whether any was found.
-        private(set) var found = false
-
-        override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
-            let isExit = Self.kinds.contains(node.kind)
-                || node.as(TryExprSyntax.self).map { $0.questionOrExclamationMark == nil } ?? false
-            found = found || isExit
-            return found || Self.bodies.contains(node.kind) ? .skipChildren : .visitChildren
-        }
-
-        deinit {
-            // Nothing to release: the visitor holds only value types.
+        /// The path of these blocks.
+        var path: BlockPath {
+            BlockPath(levels: levels, isOtherSide: isOtherSide, repeating: repeating)
         }
     }
 
-    /// Whether each function's or closure's statements, by their list, can
-    /// be left early.
-    private var exits: [SyntaxIdentifier: Bool] = [:]
+    /// What can leave a statement early, and end a turn of a `repeat` in it.
+    private struct Jumps {
+        /// Where what can leave it is.
+        let leaving: [SourcePosition]
+        /// Where the `break`s and `continue`s of a `repeat` in it are.
+        let repeating: [SourcePosition]
+    }
+
+    /// Places a node.
+    private let position: (Syntax) -> SourcePosition
+    /// The jumps in each statement asked for.
+    private var jumps: [SyntaxIdentifier: Jumps] = [:]
+
+    /// Creates a finder for a file whose nodes `position` places.
+    init(position: @escaping (Syntax) -> SourcePosition) {
+        self.position = position
+    }
 
     /// Whether the compiler counts the statements in `block`, whose
     /// parent is `owner`, by themselves.
@@ -49,7 +49,7 @@ struct BlockPathFinder {
         if let branch = owner.as(IfExprSyntax.self) {
             return Syntax(branch.body).id == block.id
         }
-        return [.forStmt, .whileStmt, .repeatStmt, .catchClause].contains(owner.kind)
+        return [.forStmt, .whileStmt, .repeatStmt, .catchClause, .guardStmt].contains(owner.kind)
     }
 
     /// Whether `child` is an `else`, or the second side of a `?:` in the
@@ -74,23 +74,47 @@ struct BlockPathFinder {
         return [.functionDecl, .accessorDecl, .initializerDecl, .deinitializerDecl].contains(kind)
     }
 
-    /// The block path of the marker `node`; `position` places a node.
-    mutating func path(of node: Syntax, position: (Syntax) -> SourcePosition) -> BlockPath {
-        var levels: [BlockPath.Level] = []
-        var isOtherSide = false
+    /// Whether `node` is in a `defer`, all of whose code the compiler counts
+    /// with the code around it.
+    private static func isDeferred(_ node: Syntax) -> Bool {
+        var current = node.parent
+        while let ancestor = current, isBody(ancestor) == false {
+            if ancestor.is(DeferStmtSyntax.self) {
+                return true
+            }
+            current = ancestor.parent
+        }
+        return false
+    }
+
+    /// The body of the loop whose condition `child` is, which the compiler
+    /// counts by how often `parent`'s body ended; nil for anything else.
+    private static func body(ofLoopWith child: Syntax, in parent: Syntax) -> Syntax? {
+        let body = parent.as(WhileStmtSyntax.self)?.body ?? parent.as(RepeatStmtSyntax.self)?.body
+        return body.map { Syntax($0) }.flatMap { $0.id == child.id ? nil : $0 }
+    }
+
+    /// The block path of the marker `node`.
+    mutating func path(of node: Syntax) -> BlockPath {
+        var found = Found()
         var child = node
         while let parent = child.parent {
-            if parent.is(UnresolvedTernaryExprSyntax.self) {
-                // A `?:`'s first side has a counter of its own.
-                return BlockPath(levels: levels, isOtherSide: isOtherSide)
+            // A type's member, a `?:`'s first side and each statement of
+            // top-level code are counted by themselves.
+            if parent.is(MemberBlockItemSyntax.self) || parent.parent?.is(SourceFileSyntax.self) == true
+                || (parent.is(UnresolvedTernaryExprSyntax.self) && Self.isDeferred(parent) == false) {
+                return found.path
             }
-            isOtherSide = isOtherSide || Self.isOtherSide(child, in: parent)
+            found.isOtherSide = found.isOtherSide || Self.isOtherSide(child, in: parent)
+            if let body = Self.body(ofLoopWith: child, in: parent) {
+                found.repeating += jumps(in: body).repeating
+            }
             if let list = parent.as(CodeBlockItemListSyntax.self), let owner = parent.parent {
-                let block = owner.is(SwitchCaseSyntax.self) ? list.first.map { Syntax($0) } ?? parent : owner
-                levels.append(BlockPath.Level(block: position(block), statement: position(child)))
-                if owner.is(SwitchCaseSyntax.self) || Self.isBody(owner)
-                    || owner.parent.map({ Self.isCounted(owner, in: $0) }) == true {
-                    return canLeave(from: parent) ? .unknown : BlockPath(levels: levels, isOtherSide: isOtherSide)
+                add(list, holding: child, to: &found)
+                let isCounted = owner.is(SwitchCaseSyntax.self)
+                    || owner.parent.map { Self.isCounted(owner, in: $0) } == true
+                if Self.isBody(owner) || (isCounted && Self.isDeferred(owner) == false) {
+                    return found.path
                 }
             }
             child = parent
@@ -98,28 +122,39 @@ struct BlockPathFinder {
         return .unknown
     }
 
-    /// Whether something can leave the function or closure around `list`,
-    /// statements in it, early; true for top-level code.
-    private mutating func canLeave(from list: Syntax) -> Bool {
-        var current = list
-        while let parent = current.parent {
-            if current.is(CodeBlockItemListSyntax.self), Self.isBody(parent) {
-                return hasExit(in: current)
+    /// Adds to `found` the block of the statements `list`, of which
+    /// `statement` holds the marker.
+    private mutating func add(_ list: CodeBlockItemListSyntax, holding statement: Syntax, to found: inout Found) {
+        let owner = list.parent.flatMap { $0.is(SwitchCaseSyntax.self) ? list.first.map { Syntax($0) } : $0 }
+        var exits: [BlockPath.Exit] = []
+        var left: [SourcePosition] = []
+        for item in list.map({ Syntax($0) }) {
+            if left.isEmpty == false {
+                exits.append(BlockPath.Exit(places: left, next: position(item)))
             }
-            current = parent
+            guard item.id != statement.id else {
+                break
+            }
+            let earlier = jumps(in: item)
+            left = earlier.leaving
+            found.repeating += earlier.repeating
         }
-        return true
+        found.levels.append(BlockPath.Level(
+            block: position(owner ?? Syntax(list)),
+            exits: exits,
+            statement: position(statement)
+        ))
     }
 
-    /// Whether something in `body`, a function's or closure's statements,
-    /// can leave it early.
-    private mutating func hasExit(in body: Syntax) -> Bool {
-        if let known = exits[body.id] {
+    /// The jumps in `code`.
+    private mutating func jumps(in code: Syntax) -> Jumps {
+        if let known = jumps[code.id] {
             return known
         }
-        let visitor = Exits(viewMode: .sourceAccurate)
-        visitor.walk(body)
-        exits[body.id] = visitor.found
-        return visitor.found
+        let exits = EarlyExits(leaving: code)
+        exits.walk(code)
+        let found = Jumps(leaving: exits.leaving.map(position), repeating: exits.repeating.map(position))
+        jumps[code.id] = found
+        return found
     }
 }

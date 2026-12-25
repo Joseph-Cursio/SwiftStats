@@ -82,11 +82,12 @@ struct WarningReader {
     /// The rule the `warnings:` option records: what changes it changes
     /// the findings.
     static let rule = "warning diagnostics by ID (-debug-diagnostic-names) and group (names of letters, digits "
-        + "and dashes between them, joined by ::), continuation lines joined, deduplicated by place (the file's "
-        + "real path), ID and message, macro expansions at their origin note "
-        + "unless the code the macro was given has the warning too, code repeated under #sourceLocation where it was "
-        + "written; places outside the package's folder and in the "
-        + "build directory dropped; plugin targets counted apart"
+        + "and dashes between them, joined by ::), continuation lines joined, read on past a blank line or "
+        + "20 lines when a later one ends the message with an ID or a group directly before its picture, "
+        + "deduplicated by place (the file's real path), ID and message, macro expansions at their origin "
+        + "note unless the code the macro was given has the warning too, code repeated under #sourceLocation "
+        + "where it was written; places outside the package's folder and in the build directory dropped; plugin "
+        + "targets counted apart"
     /// The findings' tool.
     static let tool = "swiftc"
     /// The rule of a warning printed without an ID.

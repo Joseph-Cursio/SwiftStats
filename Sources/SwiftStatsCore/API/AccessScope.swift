@@ -50,12 +50,19 @@ struct AccessScope {
         return Self(defaultLevel: .internal, defaultIsWritten: false, cap: typeCap)
     }
 
-    /// The scope of the members of `node`, an extension declared here, of
-    /// a type whose members `typeCap` caps; nil when the module declares no
-    /// such type. A `where` clause that requires one of `fileScopedNames`,
-    /// the names of its file's private types, caps them too.
-    func members(of node: ExtensionDeclSyntax, typeCap: AccessLevel?, fileScopedNames: FileScopedNames) -> Self {
-        let isLimited = fileScopedNames.areRequired(by: node)
+    /// The scope of the members of `node`, an extension declared here in
+    /// `file`, of a type that `types`, the module's, may hold and cap. A
+    /// `where` clause that requires one of `fileScopedNames`, the names of
+    /// its file's private types, caps them too.
+    func members(
+        of node: ExtensionDeclSyntax,
+        in file: String,
+        types: TypeAccessIndex,
+        fileScopedNames: FileScopedNames
+    ) -> Self {
+        let extended = CanonicalText.render(node.extendedType)
+        let typeCap = types.memberCap(ofExtended: extended, in: file)
+        let isLimited = fileScopedNames.areRequired(by: node, inside: types.names(ofExtended: extended, in: file))
         return members(
             ofExtensionWritten: AccessLevel.written(in: node.modifiers),
             typeCap: isLimited ? min(typeCap ?? .open, .fileprivate) : typeCap
