@@ -7,10 +7,11 @@
 //  absent, well formed or malformed, then maybe trailing white space. How
 //  it reads is stated from `DiagnosticText`'s doc comment, not by calling
 //  it: trailing white space is dropped first, then a trailing ` [#<names>]`
-//  is the group, one name of letters and digits or several joined by `::`,
-//  and a trailing ` [<lowercase letters, digits and _>]` before it the ID. A malformed group ends the text with `]`
-//  that no suffix reads, so nothing is taken off; a malformed ID stays in
-//  the message. The body never ends in white space or `]`, so only the
+//  is the group, one name of letters, digits and dashes between them or
+//  several joined by `::`, and a trailing ` [<lowercase letters, digits and
+//  _>]` before it the ID. A malformed group ends the text with `]` that no
+//  suffix reads, so nothing is taken off; a malformed ID stays in the
+//  message. The body never ends in white space or `]`, so only the
 //  parts the generator chose can read as suffixes. Trailing white space
 //  is dropped only from the end of a whole message: a line the message
 //  takes before its last keeps it.
@@ -22,7 +23,7 @@ struct SuffixedText: Hashable, Sendable {
     enum Part: Hashable, Sendable {
         /// No part.
         case absent
-        /// A malformed part, its full text (` [Bad]`, ` [#Bad-Group]`):
+        /// A malformed part, its full text (` [Bad]`, ` [#Bad-]`):
         /// it reads as part of the message.
         case malformed(String)
         /// A well-formed part, its name (`pbd_never_used`, `NoUsage`).

@@ -6,8 +6,10 @@
 //  SwiftStats' own parse while the index is read. The mention's (line,
 //  column), which counts a byte order mark's bytes on line 1 as SwiftStats
 //  does, becomes a tree position through `TreeOffsets` (§3.9), and the
-//  token there must spell the mention's name (backticks aside); otherwise
-//  the token isn't found, unless it is an enum case pattern's case name
+//  token there must spell the mention's name (backticks aside). For a name
+//  written after a module selector (`Core::Desk`) the index gives the
+//  selector's position, so the token is the one after `::`. Otherwise the
+//  token isn't found, unless it is an enum case pattern's case name
 //  after a base spelling the mention's name, where the index files the
 //  written type a second time (erratum E7): the base is then the token.
 //  The first class that applies, in this order:
@@ -70,6 +72,17 @@ enum ReferenceSite: CaseIterable, Sendable {
             offsets = TreeOffsets(Array(parsed.values))
             self.occurrences = occurrences
             self.namesPackageType = namesPackageType
+        }
+
+        /// The token that `token`, found at an occurrence's position,
+        /// stands for: the name after `::` when `token` is a module
+        /// selector's module (`Desk` in `Core::Desk`, where the index files
+        /// `Desk` at `Core`), else `token`.
+        private static func selected(_ token: TokenSyntax) -> TokenSyntax {
+            guard let selector = token.parent?.as(ModuleSelectorSyntax.self), selector.moduleName.id == token.id else {
+                return token
+            }
+            return selector.colonColon.nextToken(viewMode: .sourceAccurate) ?? token
         }
 
         /// The token of the mention named `name` found at `token`: `token`
@@ -164,7 +177,7 @@ enum ReferenceSite: CaseIterable, Sendable {
                   let offset = offsets.offset(of: position, in: located.file),
                   offset >= 0,
                   let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)),
-                  let token = Self.mentionToken(found, named: occurrence.name) else {
+                  let token = Self.mentionToken(Self.selected(found), named: occurrence.name) else {
                 return nil
             }
             if isQualifier(token, in: located.file) {
@@ -210,9 +223,10 @@ enum ReferenceSite: CaseIterable, Sendable {
             guard let access = base.parent?.as(MemberAccessExprSyntax.self), access.base?.id == base.id else {
                 return false
             }
-            let member = access.declName.baseName
+            // The member's start, its module selector's when it has one:
+            // where the index files it.
             guard let position = offsets.position(
-                ofOffset: member.positionAfterSkippingLeadingTrivia.utf8Offset,
+                ofOffset: access.declName.positionAfterSkippingLeadingTrivia.utf8Offset,
                 in: file
             ) else {
                 return false

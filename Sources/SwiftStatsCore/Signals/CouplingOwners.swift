@@ -64,10 +64,13 @@ struct CouplingOwners {
     }
 
     /// Whether one of `first` and `second` is nested in the other (design
-    /// §8.1's Y), as the type cycles read nesting (`TypeIdentity.isNested(in:)`):
-    /// in the same target, one type path the other's followed by `.`, the
-    /// outer type not file-scoped or file-scoped in the inner one's file, so
-    /// a `private` type nested in a plain one is nested in it.
+    /// §8.1's Y), by their paths alone (`TypeIdentity.isNested(in:)`): in the
+    /// same target, one type path the other's followed by `.`, backticks
+    /// aside, the outer type not file-scoped or file-scoped in the inner
+    /// one's file, so a `private` type nested in a plain one is nested in it.
+    /// The type cycles take nesting from the index instead (`TypeOwnership`),
+    /// so an extension that names its type by a module, a typealias or
+    /// generic arguments isn't seen through here.
     static func isNested(_ first: TypeIdentity, _ second: TypeIdentity) -> Bool {
         first.isNested(in: second) || second.isNested(in: first)
     }

@@ -6,7 +6,8 @@
 //  and E10, over one parsed file. Step 1 finds the mention's token: the position,
 //  with a byte order mark's 3 bytes taken off line 1's column, becomes a
 //  tree offset, `token(at:)` names the token, and its name (backticks
-//  stripped) must be the mention's; or, by E7, the token is the case name
+//  stripped) must be the mention's, the name after `::` when the position is
+//  a module selector's (`Core::Desk`); or, by E7, the token is the case name
 //  of an enum case pattern whose base spells the mention. Then the first
 //  class that applies: a qualifier (step 2: `A` in `A.B` in a type, or in
 //  `A.B(…)` and `A.B.self` where the index files a package type or its
@@ -42,6 +43,17 @@ struct SiteClassifier {
     /// else its text.
     private static func spelled(_ token: TokenSyntax) -> String {
         token.identifier?.name ?? token.text
+    }
+
+    /// The name a module selector qualifies when `token` is the selector's
+    /// module: the index files `Desk` of `Core::Desk` at `Core`.
+    private static func afterSelector(_ token: TokenSyntax) -> TokenSyntax {
+        guard isChild(token, at: \ModuleSelectorSyntax.moduleName),
+              let colons = token.nextToken(viewMode: .sourceAccurate),
+              let name = colons.nextToken(viewMode: .sourceAccurate) else {
+            return token
+        }
+        return name
     }
 
     /// Whether `node` sits in its parent at `path`.
@@ -82,9 +94,10 @@ struct SiteClassifier {
     private func mentionToken(_ mention: SiteMention) -> TokenSyntax? {
         let shift = byteOrderMark && mention.line == 1 ? SourceFile.byteOrderMark.count : 0
         guard let offset = lines.offset(line: mention.line, column: mention.column - shift),
-              let token = tree.token(at: AbsolutePosition(utf8Offset: offset)) else {
+              let found = tree.token(at: AbsolutePosition(utf8Offset: offset)) else {
             return nil
         }
+        let token = Self.afterSelector(found)
         if Self.spelled(token) == mention.name {
             return token
         }
@@ -134,8 +147,8 @@ struct SiteClassifier {
               let outer = candidate.parent?.as(MemberAccessExprSyntax.self) else {
             return false
         }
-        let member = outer.declName.baseName
-        var place = lines.position(ofOffset: member.positionAfterSkippingLeadingTrivia.utf8Offset)
+        let start = outer.declName.positionAfterSkippingLeadingTrivia
+        var place = lines.position(ofOffset: start.utf8Offset)
         if byteOrderMark, place.line == 1 {
             place = SitePosition(line: 1, column: place.column + SourceFile.byteOrderMark.count)
         }

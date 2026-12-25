@@ -9,8 +9,8 @@
 //  from the product's resolver (M7's, tested on its own) and a type
 //  mention's site from the product's classifier (§5.3, which the
 //  checker's probe covers), but which references count, their referrer
-//  and every bit are decided here, nesting by type paths rather than
-//  `TypeIdentity.isNested`. A row is a (referenced USR, referrer) pair:
+//  and every bit are decided here, nesting by type paths, which are
+//  plain here, rather than the index's parents. A row is a (referenced USR, referrer) pair:
 //  `0|<usr>` for an owner, `1|<description>` for a container with none.
 //
 

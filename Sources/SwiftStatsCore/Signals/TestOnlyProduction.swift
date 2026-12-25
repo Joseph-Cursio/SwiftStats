@@ -20,7 +20,8 @@
 //  code, is in its family, whose code is the only code that can use it,
 //  so one with no other reference is counted apart from the functions no
 //  other code refers to (issue 67). One in a property's initial value has
-//  no such family: references from that value count. Items score by their
+//  no such family, unless the property's type is itself in a function:
+//  references from that value count. Items score by their
 //  distinct test referrers and sort by score, highest first, then
 //  subject, file and line; each carries its references and, when the
 //  snapshot holds them, its coverage and its mutation results. Types and

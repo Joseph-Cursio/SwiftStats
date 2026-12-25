@@ -71,7 +71,8 @@ enum SyntaxTypeJoin {
         var localTo = ""
         /// The path its identity stores: SwiftCodeMetrics', spelled as its
         /// primary record spells it (erratum E12); an extension group's as
-        /// SwiftCodeMetrics writes it.
+        /// SwiftCodeMetrics writes it, or in the first in code point order
+        /// of the canonically equal spellings its extensions write.
         var typePath = ""
     }
 

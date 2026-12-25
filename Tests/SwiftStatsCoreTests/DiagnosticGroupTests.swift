@@ -4,14 +4,15 @@
 //
 //  A diagnostic's group inside other groups, as the compiler names those
 //  of data races, `[#RegionIsolation::SendingRisksDataRace]` (issue 137),
-//  and the brackets that look like one and aren't.
+//  a name with a dash, as Swift 6.3 writes `[#no-usage]`, and the brackets that look like one and aren't.
 //
 
 import Foundation
 @testable import SwiftStatsCore
 import Testing
 
-/// Groups whose names are joined by `::`, on hand-written lines.
+/// Groups whose names are joined by `::` or hold dashes, on hand-written
+/// lines.
 @Suite("Diagnostic groups")
 struct DiagnosticGroupTests {
     /// A package root as the compiler spells it.
@@ -24,7 +25,10 @@ struct DiagnosticGroupTests {
 
     @Test(
         "a group inside others is read whole, with the ID before it (issue 137)",
-        arguments: ["RegionIsolation::SendingRisksDataRace", "RegionIsolation::SendingClosureRisksDataRace", "A::B2::C"]
+        arguments: [
+            "RegionIsolation::SendingRisksDataRace", "RegionIsolation::SendingClosureRisksDataRace", "A::B2::C",
+            "A::with-dash"
+        ]
     )
     func nestedGroup(group: String) throws {
         let found = Self.diagnostics([
@@ -38,8 +42,24 @@ struct DiagnosticGroupTests {
     }
 
     @Test(
+        "a group's name can hold dashes, as Swift 6.3 writes it, with or without an ID before it",
+        arguments: ["no-usage", "a-b-2"], ["some_id", nil]
+    )
+    func dashedGroup(group: String, identifier: String?) throws {
+        let suffix = identifier.map { " [\($0)]" } ?? ""
+        let found = Self.diagnostics(["\(Self.root)/A.swift:3:55: warning: words\(suffix) [#\(group)]"])
+        let diagnostic = try #require(found.first)
+        #expect(diagnostic.message == "words")
+        #expect(diagnostic.identifier == identifier)
+        #expect(diagnostic.group == group)
+    }
+
+    @Test(
         "brackets that hold anything but names joined by `::` are no group, and stay in the message with the ID",
-        arguments: ["::", "::Last", "First::", "A::::B", "One:Colon", "Three:::Colons", "A::No-Dash", "A:: B"]
+        arguments: [
+            "::", "::Last", "First::", "A::::B", "One:Colon", "Three:::Colons", "A:: B", "-", "-Start", "End-",
+            "Two--Dashes", "A::-B", "A-::B"
+        ]
     )
     func malformedNestedGroup(group: String) throws {
         let found = Self.diagnostics(["\(Self.root)/A.swift:3:55: warning: words [some_id] [#\(group)]"])

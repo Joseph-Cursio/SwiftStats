@@ -100,7 +100,7 @@ struct CoverageMapper {
         index: IndexSnapshot?
     ) {
         records = measured.records.filter { $0.role == .production }.sorted { NFC.precedes($0.key, $1.key) }
-        let parents = Set(records.filter { $0.kind == .accessor }.compactMap(\.parentKey))
+        let parents = USRJoin.subscriptsWithAccessors(records)
         containers = Set(records.filter { $0.kind == .subscriptDeclaration && parents.contains($0.key) }.map(\.key))
         classifier = CoverageFileClassifier(
             root: root,

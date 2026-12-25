@@ -16,6 +16,8 @@
 enum EscapedPath {
     /// What escapes a name.
     private static let backtick: Unicode.Scalar = "`"
+    /// The same as a byte.
+    private static let escape = UInt8(ascii: "`")
     /// What separates two components.
     private static let separator: Unicode.Scalar = "."
     /// The scalars an escaped name has besides its own.
@@ -53,6 +55,20 @@ enum EscapedPath {
     /// `path`'s components, each without the backticks that escape it.
     static func bareComponents(of path: String) -> [String] {
         components(of: path).map(bare)
+    }
+
+    /// Whether `inner` is `outer`'s path followed by more components, each
+    /// name the same bytes with its backticks left out: Swift takes
+    /// `` `Loose` `` and `Loose` as one name, and two canonically equal
+    /// spellings as two.
+    static func isPath(_ inner: String, inside outer: String) -> Bool {
+        guard inner.utf8.contains(escape) || outer.utf8.contains(escape) else {
+            return inner.utf8.starts(with: (outer + String(separator)).utf8)
+        }
+        let innerNames = bareComponents(of: inner)
+        let outerNames = bareComponents(of: outer)
+        return outerNames.count < innerNames.count
+            && zip(innerNames, outerNames).allSatisfy { $0.utf8.elementsEqual($1.utf8) }
     }
 
     /// The last names of `written` that `path` gives split at each dot they

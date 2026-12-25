@@ -71,7 +71,8 @@ struct ReferenceGraph {
         + "type, file) of non-family references, implicit included; a property's read references count for its "
         + "reading accessors and write references for its writing ones; a requirement of a package-declared protocol "
         + "counts its references for its witnesses (any occurrence with overrideOf); split by the container's "
-        + "target: same production target, other production targets, test targets"
+        + "target: same production target, other production targets, test targets; a family's references to types "
+        + "leave out local types"
 
     /// The accessor kinds a reference with the `read` role counts for.
     static let readingAccessors: Set<String> = ["get", "_read", "read", "borrow", "unsafeAddress"]

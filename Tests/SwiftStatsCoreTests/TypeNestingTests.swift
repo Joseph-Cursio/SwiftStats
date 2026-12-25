@@ -4,9 +4,13 @@ import Testing
 
 /// Which package types are nested in which (M7, design §4.3), so that
 /// their references to each other make no USR type-cycle edge: from source
-/// text and hand-made type definitions, no fixture or index store.
+/// text and hand-made definitions, each with its parent as Swift 6.4.4's
+/// index gives it, no fixture or index store. Types in extensions that
+/// spell their type another way are in `TypeNestingTests+Extensions`.
 @Suite("Type nesting")
 struct TypeNestingTests {
+    /// The USR of `source`'s private extension.
+    private static let helpers = "s:e:s:3Lib5OuterV6Helper"
     /// A type with a `private` nested class, a type declared in a
     /// `private extension`, a file-scoped type with a nested one, and a
     /// type whose name merely starts with another's.
@@ -26,38 +30,123 @@ struct TypeNestingTests {
         struct OuterBand {}
         """
 
-    /// Each type of `source`'s definition: its USR, index kind and name.
-    private static let definitions = [
-        definition("s:3Lib5OuterV", IndexSymbolKind.struct, at: SourcePosition(line: 1, column: 8)),
-        definition("s:3Lib5OuterV7Visitor", IndexSymbolKind.class, at: SourcePosition(line: 3, column: 25)),
-        definition("s:3Lib5OuterV6Helper", IndexSymbolKind.struct, at: SourcePosition(line: 8, column: 12)),
-        definition("s:3Lib6HiddenV", IndexSymbolKind.struct, at: SourcePosition(line: 10, column: 16)),
-        definition("s:3Lib6HiddenV6Inside", IndexSymbolKind.struct, at: SourcePosition(line: 11, column: 12)),
-        definition("s:3Lib9OuterBandV", IndexSymbolKind.struct, at: SourcePosition(line: 13, column: 8))
+    /// `source`'s types.
+    private static let types = [
+        definition("s:3Lib5OuterV", "Outer", IndexSymbolKind.struct, at: SourcePosition(line: 1, column: 8)),
+        definition(
+            "s:3Lib5OuterV7Visitor",
+            "Visitor",
+            IndexSymbolKind.class,
+            at: SourcePosition(line: 3, column: 25),
+            in: "s:3Lib5OuterV"
+        ),
+        definition(
+            "s:3Lib5OuterV6Helper",
+            "Helper",
+            IndexSymbolKind.struct,
+            at: SourcePosition(line: 8, column: 12),
+            in: helpers
+        ),
+        definition("s:3Lib6HiddenV", "Hidden", IndexSymbolKind.struct, at: SourcePosition(line: 10, column: 16)),
+        definition(
+            "s:3Lib6HiddenV6Inside",
+            "Inside",
+            IndexSymbolKind.struct,
+            at: SourcePosition(line: 11, column: 12),
+            in: "s:3Lib6HiddenV"
+        ),
+        definition("s:3Lib9OuterBandV", "OuterBand", IndexSymbolKind.struct, at: SourcePosition(line: 13, column: 8))
     ]
 
-    /// An explicit definition of the type `usr`, of index kind `kind`,
-    /// named at `position`.
-    private static func definition(_ usr: String, _ kind: Int, at position: SourcePosition) -> IndexOccurrenceFact {
-        IndexOccurrenceFact(
-            line: position.line,
-            column: position.column,
-            roles: IndexSymbolKind.Role.definition,
-            usr: SpelledName(usr),
-            name: usr,
-            kind: kind,
-            subkind: IndexSymbolKind.Subkind.plain,
-            properties: 0,
-            relations: []
+    /// An explicit definition of `usr`, of index kind `kind`, named `name`
+    /// at `position`, in no other declaration.
+    static func definition(
+        _ usr: String,
+        _ name: String,
+        _ kind: Int,
+        at position: SourcePosition
+    ) -> IndexOccurrenceFact {
+        definition(usr, name, kind, at: position, in: nil)
+    }
+
+    /// An explicit definition of `usr`, of index kind `kind`, named `name`
+    /// at `position`, a child of `parent` when given.
+    static func definition(
+        _ usr: String,
+        _ name: String,
+        _ kind: Int,
+        at position: SourcePosition,
+        in parent: String?
+    ) -> IndexOccurrenceFact {
+        occurrence(
+            (usr, name),
+            kind,
+            at: position,
+            role: IndexSymbolKind.Role.definition,
+            relations: parent.map { [relation(IndexSymbolKind.RelationRole.childOf, to: $0)] } ?? []
         )
     }
 
-    /// The ownership `source`'s type records and `definitions` give, in
-    /// a production target.
+    /// What the index holds at `position`, where an extension of `type`
+    /// names it: the extension `usr`'s definition, and a reference to the
+    /// type, which it extends.
+    static func `extension`(_ usr: String, of type: String, at position: SourcePosition) -> [IndexOccurrenceFact] {
+        [
+            definition(usr, usr, IndexSymbolKind.extension, at: position),
+            occurrence(
+                (type, type),
+                IndexSymbolKind.struct,
+                at: position,
+                role: IndexSymbolKind.Role.reference,
+                relations: [relation(IndexSymbolKind.RelationRole.extendedBy, to: usr)]
+            )
+        ]
+    }
+
+    /// An occurrence of `symbol`, of index kind `kind`, at `position`.
+    private static func occurrence(
+        _ symbol: (usr: String, name: String),
+        _ kind: Int,
+        at position: SourcePosition,
+        role: UInt64,
+        relations: [IndexOccurrenceFact.Relation]
+    ) -> IndexOccurrenceFact {
+        IndexOccurrenceFact(
+            line: position.line,
+            column: position.column,
+            roles: relations.reduce(role) { $0 | $1.roles },
+            usr: SpelledName(symbol.usr),
+            name: symbol.name,
+            kind: kind,
+            subkind: IndexSymbolKind.Subkind.plain,
+            properties: 0,
+            relations: relations
+        )
+    }
+
+    /// A relation of role `role` to `usr`.
+    private static func relation(_ role: UInt64, to usr: String) -> IndexOccurrenceFact.Relation {
+        IndexOccurrenceFact.Relation(
+            roles: role,
+            usr: SpelledName(usr),
+            name: usr,
+            kind: IndexSymbolKind.struct,
+            subkind: IndexSymbolKind.Subkind.plain,
+            properties: 0
+        )
+    }
+
+    /// The ownership `source`'s type records, `types` and its extension
+    /// give, in a production target.
     private static func ownership() throws -> TypeOwnership {
+        let extended = Self.extension(helpers, of: "s:3Lib5OuterV", at: SourcePosition(line: 7, column: 19))
         let records = CollectorHarness.types(source)
         let file = try #require(records.first?.file)
-        let facts = OccurrenceFacts(occurrences: [file: definitions], targets: [file: "Lib"], joinable: [file])
+        let facts = OccurrenceFacts(
+            occurrences: [file: types + extended],
+            targets: [file: "Lib"],
+            joinable: [file]
+        )
         return TypeOwnership(
             facts: facts,
             records: records,
@@ -73,7 +162,7 @@ struct TypeNestingTests {
         """)
     func privateNestedType() throws {
         let ownership = try Self.ownership()
-        #expect(ownership.types.count == Self.definitions.count && ownership.unplaced.isEmpty)
+        #expect(ownership.types.count == Self.types.count && ownership.unplaced.isEmpty)
         let outer = try #require(ownership.types["s:3Lib5OuterV"]?.identity)
         let visitor = try #require(ownership.types["s:3Lib5OuterV7Visitor"]?.identity)
         #expect(outer.typeFile.isEmpty && visitor.typePath == "Outer.Visitor" && visitor.typeFile.isEmpty == false)
@@ -97,8 +186,8 @@ struct TypeNestingTests {
         let records = CollectorHarness.types(macroSource)
         let file = try #require(records.first?.file)
         let macroDefinitions = [
-            Self.definition("s:3Lib5ShownV", IndexSymbolKind.struct, at: SourcePosition(line: 1, column: 8)),
-            Self.definition("s:3Lib4DemoV", IndexSymbolKind.struct, at: SourcePosition(line: 3, column: 12))
+            Self.definition("s:3Lib5ShownV", "Shown", IndexSymbolKind.struct, at: SourcePosition(line: 1, column: 8)),
+            Self.definition("s:3Lib4DemoV", "Demo", IndexSymbolKind.struct, at: SourcePosition(line: 3, column: 12))
         ]
         let ownership = TypeOwnership(
             facts: OccurrenceFacts(occurrences: [file: macroDefinitions], targets: [file: "Lib"], joinable: [file]),
@@ -114,12 +203,12 @@ struct TypeNestingTests {
         #expect(warning.file == nil)
         #expect(warning.message == "index: 1 package type definitions found no type record of their kind (a type "
             + "the scan doesn't measure, such as one inside a macro's closure), so they have no type row, fan-in or "
-            + "cycle: s:3Lib4DemoV (\(file):3)")
+            + "cycle: Demo (\(file):3)")
         #expect(IndexCarry.describesResults(warning))
         #expect(IndexCoupling.unplacedWarning([]) == nil)
         let many = Array(repeating: ownership.unplaced[0], count: 7)
         #expect(IndexCoupling.unplacedWarning(many)?.message.hasSuffix(
-            Array(repeating: "s:3Lib4DemoV (\(file):3)", count: 5).joined(separator: ", ") + "; and 2 more"
+            Array(repeating: "Demo (\(file):3)", count: 5).joined(separator: ", ") + "; and 2 more"
         ) == true)
     }
 

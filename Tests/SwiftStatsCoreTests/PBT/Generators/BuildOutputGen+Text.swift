@@ -66,16 +66,16 @@ extension BuildOutputGen {
     /// Real diagnostic groups, as a footnote names them: each on its own.
     static let groups = ["NoUsage", "DeprecatedDeclaration", "UnnecessaryEffectMarker"]
     /// Groups inside others, as a diagnostic's suffix names them: two real
-    /// ones and one deeper.
+    /// ones, and one deeper with a dash, as Swift 6.3 writes some names.
     static let nestedGroups = [
-        "RegionIsolation::SendingRisksDataRace", "RegionIsolation::SendingClosureRisksDataRace", "A::B2::C"
+        "RegionIsolation::SendingRisksDataRace", "RegionIsolation::SendingClosureRisksDataRace", "A::b2-c::D"
     ]
     /// ID parts no suffix reads: capitals, a space, nothing, a dash.
     static let malformedIdentifiers = [" [Bad]", " [has space]", " []", " [dash-ed]"]
-    /// Group parts no suffix reads: a dash, nothing, a space, one colon,
+    /// Group parts no suffix reads: a dash at the end, nothing, a space, one colon,
     /// three, and no name before, after or between two `::`.
     static let malformedGroups = [
-        " [#Bad-Group]", " [#]", " [#No Usage]", " [#One:Colon]", " [#Three:::Colons]", " [#::Last]", " [#First::]",
+        " [#Bad-]", " [#]", " [#No Usage]", " [#One:Colon]", " [#Three:::Colons]", " [#::Last]", " [#First::]",
         " [#A::::B]"
     ]
     /// What a continuation line may start with: nothing, spaces, a tab, or

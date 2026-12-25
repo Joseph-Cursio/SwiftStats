@@ -8,7 +8,8 @@
 //  other-module referrers), each with the OR of its references' mask bits
 //  and its first reference (`TypeEdgeEvidence`). An owner referrer names
 //  its USR and identity, a container with no owner its identity's
-//  description. Rows are in code point order of `[toModule, toTypePath,
+//  description, in the first of its references' spellings in code point
+//  order. Rows are in code point order of `[toModule, toTypePath,
 //  toTypeFile, toUsr, fromKind, fromModule, fromTypePath, fromTypeFile,
 //  fromUsr, fromContainer]`, `fromKind` "0" for an owner and "1" for a
 //  container, absent parts empty; a row's ordinal is its place. Also each
@@ -71,8 +72,10 @@ struct TypeEdges {
     static let optionLead = "edges: "
     /// The rule the rows are kept by, as the `index` collector's `edges:`
     /// option names it (design §5.5), versioned: v2 added the attribute-name
-    /// site, which v1 rows call plain.
-    static let rule = "v2: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+    /// site, which v1 rows call plain; v3 takes `nested` from the index
+    /// rather than from type paths, finds a name written after a module
+    /// selector, and spells a container without regard to the files' order.
+    static let rule = "v3: every non-test referrer of a production type by USR, with the OR of: edge, same or "
         + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
         + "attribute name, extension head, plain site, from SwiftStats' parse), enum case member, other member; "
         + "and each target's system-module dependencies"
@@ -154,7 +157,7 @@ struct TypeEdges {
                 .owner(usr: usr.text, identity: ownership.types[usr]?.identity ?? TypeIdentity.unknown)
 
             case .container(let identity):
-                .container(identity.description)
+                .container(evidence.container ?? identity.description)
             }
             return Row(
                 toUsr: pair.referenced.text,

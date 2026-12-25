@@ -143,10 +143,17 @@ final class FunctionCollector: SyntaxVisitor {
 
     /// A stored property's or global's initialiser outside any record:
     /// declarations in its closures are keyed under the property, so they
-    /// can't collide with members or globals of the same name.
+    /// can't collide with members or globals of the same name. The default
+    /// of an enum case's associated value is keyed under the case likewise.
     override func visit(_ node: InitializerClauseSyntax) -> SyntaxVisitorContinueKind {
-        if let binding = node.parent?.as(PatternBindingSyntax.self), isInsideRecordScope == false {
+        if isInsideRecordScope {
+            return .visitChildren
+        }
+        if let binding = node.parent?.as(PatternBindingSyntax.self) {
             pushInitializerContext(for: binding, owner: node.id)
+        } else if let declaration = DeclarationRenderer.caseDefaultContext(node) {
+            // The enum's own scope is open, and says whether it is file-scoped.
+            pushNumberedContext(declaration: declaration, isFileScoped: false, owner: node.id)
         }
         return .visitChildren
     }

@@ -4,11 +4,15 @@
 //
 //  What the counted references of one referrer to one production type
 //  give a `typeEdge` row (M7b, design §5.1): the OR of their mask bits
-//  (`TypeEdgeMask`) and the first of their positions, by file in code
-//  point order, then line, then column.
+//  (`TypeEdgeMask`), the first of their positions, by file in code point
+//  order, then line, then column, and the spelling of a referrer that is a
+//  container: two containers whose descriptions are canonically equal are
+//  one referrer, spelled as the first of them in code point order (erratum
+//  E14's rule), so the row doesn't depend on which file is read first.
 //
 
-/// The OR-ed mask and first position of one referrer pair's references.
+/// The OR-ed mask, first position and container spelling of one referrer
+/// pair's references.
 struct TypeEdgeEvidence {
     /// A referrer of a production type, as M7's fan-in counts it.
     struct Pair: Hashable {
@@ -26,19 +30,25 @@ struct TypeEdgeEvidence {
     private(set) var line: Int
     /// Its column.
     private(set) var column: Int
+    /// The referring container's description; nil when the referrer is an
+    /// owning type.
+    private(set) var container: String?
 
-    /// Adds a reference at `line` and `column` in `file` with `bits`.
-    mutating func add(_ bits: TypeEdgeMask, file other: String, line otherLine: Int, column otherColumn: Int) {
-        mask.formUnion(bits)
-        let earlier = if other.unicodeScalars.elementsEqual(file.unicodeScalars) {
-            (otherLine, otherColumn) < (line, column)
+    /// Adds the evidence of another reference of the same pair.
+    mutating func add(_ other: Self) {
+        mask.formUnion(other.mask)
+        let earlier = if other.file.unicodeScalars.elementsEqual(file.unicodeScalars) {
+            (other.line, other.column) < (line, column)
         } else {
-            CodePointOrder.precedes(other, file)
+            CodePointOrder.precedes(other.file, file)
         }
         if earlier {
-            file = other
-            line = otherLine
-            column = otherColumn
+            file = other.file
+            line = other.line
+            column = other.column
+        }
+        if let spelling = other.container, container.map({ CodePointOrder.precedes(spelling, $0) }) ?? true {
+            container = spelling
         }
     }
 }

@@ -9,7 +9,9 @@
 //  types apart. Swift compiles two spellings of one name that `String`'s
 //  `==` reads as equal (`É` in one scalar, or `E` and a combining accent)
 //  as two types, so whether two identities are one type, or one is nested
-//  in the other, goes by their type paths' bytes.
+//  in the other, goes by their type paths' bytes. Backticks tell no names
+//  apart, so nesting leaves them out. Where the index is at hand, type
+//  edges and cycles take nesting from it instead (`TypeOwnership`).
 //
 
 /// A type's target, path and, when file-scoped, file.
@@ -57,15 +59,17 @@ struct TypeIdentity: Hashable, Sendable {
     }
 
     /// Whether this type is nested in `outer` (design §4.3): in the same
-    /// target, its type path `outer`'s, byte for byte, followed by `.`, and
+    /// target, its type path `outer`'s followed by more names, byte for
+    /// byte but for the backticks an extension may leave out or add, and
     /// `outer` either not file-scoped or file-scoped in this type's file. A
     /// type nested in a file-scoped type is file-scoped in the same file,
     /// but a `private` type nested in a plain one, or declared in a
     /// `private extension` of it, is file-scoped while its enclosing type
-    /// isn't.
+    /// isn't. Only the paths are read, so an extension that names its type
+    /// by its module, a typealias or generic arguments isn't seen through.
     func isNested(in outer: Self) -> Bool {
         module == outer.module
             && (outer.typeFile.isEmpty || outer.typeFile == typeFile)
-            && typePath.utf8.starts(with: (outer.typePath + ".").utf8)
+            && EscapedPath.isPath(typePath, inside: outer.typePath)
     }
 }

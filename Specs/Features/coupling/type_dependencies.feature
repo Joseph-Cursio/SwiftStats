@@ -120,3 +120,72 @@ Feature: Which types a type depends on
       Then the type dependencies are:
         | type   | depends on  | found in | why |
         | Runner | Unsupported | both     |     |
+
+  Rule: A type and the types nested in it don't depend on each other
+
+    # An extension can name its type in more ways than one. The index's reading once went by the text, so only the
+    # first of these gave no dependency.
+    Scenario Outline: A type nested in an extension written as <extended>
+      Given the file Sources/Kit/Plain.swift of module Kit:
+        """swift
+        struct Plain { func first(_ sub: Alias.Sub) {} }
+        typealias Alias = Plain
+        extension <extended> { struct Sub { func second(_ plain: Plain) {} } }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then there are no type dependencies
+
+      Examples:
+        | extended   |
+        | Plain      |
+        | Kit.Plain  |
+        | Kit::Plain |
+        | Alias      |
+        | `Plain`    |
+
+  Rule: A type written after its module's name is found, with a dot or with ::
+
+    # SwiftCodeMetrics makes no dependency of a default value, which is why the index's stands alone. Written with
+    # `::`, it was once `unclassified`.
+    Scenario Outline: A default value written as <written>
+      Given the file Sources/Kit/User.swift of module Kit:
+        """swift
+        struct Policy {}
+        struct User {
+            func run(policy: Any.Type = <written>.self) {}
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type | depends on | found in       | why                 |
+        | User | Policy     | the index only | signatureExpression |
+
+      Examples:
+        | written     |
+        | Kit.Policy  |
+        | Kit::Policy |
+
+  Rule: A type inside a macro's closure isn't the type around the macro
+
+    # SwiftStats doesn't measure code given to a macro. The index names Wrap, which was once taken for Host, so Host
+    # seemed to depend on itself.
+    Scenario: A type declared in a preview that is inside another type
+      Given the file Sources/Kit/Host.swift of module Kit:
+        """swift
+        import SwiftUI
+
+        struct Alpha {}
+        struct Host {
+            let alpha: Alpha
+            #Preview {
+                struct Wrap: View {
+                    var body: some View { Text("wrapped") }
+                }
+                return Wrap()
+            }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type | depends on | found in |
+        | Host | Alpha      | both     |

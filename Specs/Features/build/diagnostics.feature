@@ -60,6 +60,7 @@ Feature: Compiler warnings, read from a build's output
         | note     |
         | remark   |
 
+    # Swift 6.3 writes the group NoUsage as no-usage. Each is kept as printed.
     Scenario Outline: The ID and the group are the brackets that end the message: <ending>
       Given the build's standard error:
         """
@@ -71,13 +72,15 @@ Feature: Compiler warnings, read from a build's output
         | /pkg/Sources/Shop/Till.swift:1:8 | <message> | <ID> | <group> |
 
       Examples:
-        | ending                              | message                    | ID        | group   |
-        | the total                           | check the total            |           |         |
-        | the total [some_id]                 | check the total            | some_id   |         |
-        | the total [some_id] [#NoUsage]      | check the total            | some_id   | NoUsage |
-        | the total [#NoUsage]                | check the total            |           | NoUsage |
-        | [some_id] the total                 | check [some_id] the total  |           |         |
-        | the type [Int]                      | check the type [Int]       |           |         |
+        | ending                              | message                    | ID        | group    |
+        | the total                           | check the total            |           |          |
+        | the total [some_id]                 | check the total            | some_id   |          |
+        | the total [some_id] [#NoUsage]      | check the total            | some_id   | NoUsage  |
+        | the total [#NoUsage]                | check the total            |           | NoUsage  |
+        | the total [some_id] [#no-usage]     | check the total            | some_id   | no-usage |
+        | the total [#no-usage]               | check the total            |           | no-usage |
+        | [some_id] the total                 | check [some_id] the total  |           |          |
+        | the type [Int]                      | check the type [Int]       |           |          |
 
     # A group can be in another. The suffix names both, though the compiler's footnotes name each on its own.
     Scenario: A data race's group is inside another

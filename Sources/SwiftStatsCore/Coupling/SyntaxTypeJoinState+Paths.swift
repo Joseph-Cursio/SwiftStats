@@ -13,7 +13,9 @@
 //  another way (a typealias, generic arguments), are spelled as the extended
 //  type's own stored path. An extension group has no record of its own, so
 //  its path is SwiftCodeMetrics', which splits another module's type name at
-//  every dot, a raw identifier's too; a type nested in such an extension is
+//  every dot, a raw identifier's too. When its extensions write the name in
+//  canonically equal spellings, SwiftCodeMetrics keeps the first file's and
+//  the stored path has the first in code point order. A type nested in such an extension is
 //  matched by the names its extension gives.
 //
 
@@ -75,12 +77,28 @@ extension SyntaxTypeJoinState {
         spelling(ofEntry: index).written
     }
 
+    /// The path of the extension group at `index`, which SwiftCodeMetrics
+    /// names `path`: the first in code point order of the canonically equal
+    /// spellings its extension records write, so it doesn't depend on which
+    /// file is read first; `path` when none writes it.
+    private func groupPath(ofEntry index: Int, named path: [String]) -> [String] {
+        entries[index].facts
+            .compactMap { facts[$0].record }
+            .map { Array(EscapedPath.bareComponents(of: placed.types[$0].name).suffix(path.count)) }
+            .filter { $0 == path }
+            .min { CodePointOrder.precedes($0, $1) } ?? path
+    }
+
     /// The names of the type of the entry at `index`, and its path as
     /// stored, component for component. An extended type's path is shorter
     /// than that of a type nested in its extension, so this ends.
     private func spelling(ofEntry index: Int) -> (names: [String], written: [String]) {
         let path = namedPath(ofEntry: index)
-        guard entries[index].isGroup == false, let primary = entries[index].records.first else {
+        if entries[index].isGroup {
+            let written = groupPath(ofEntry: index, named: path)
+            return (written, written)
+        }
+        guard let primary = entries[index].records.first else {
             return (path, path)
         }
         let name = placed.types[primary].name

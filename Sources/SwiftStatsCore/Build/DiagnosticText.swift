@@ -7,8 +7,9 @@
 //  for a grouped diagnostic (`[shared_mutable_state_decl]
 //  [#MutableGlobalVariable]`), the group's name after the names of the
 //  groups it is in when it has any (`[#RegionIsolation::
-//  SendingRisksDataRace]`, in one piece; issue 137), read from the end of
-//  the joined text, on Unicode scalars: a Prepend scalar just before a
+//  SendingRisksDataRace]`, in one piece; issue 137), and dashes in a name
+//  before Swift 6.4 (`[#no-usage]`, 6.3.3), read from the end of the
+//  joined text, on Unicode scalars: a Prepend scalar just before a
 //  suffix's ` [` joins the space into one Character, but it ends the
 //  message and the suffix is still read (design B23, decided U13), as the
 //  checker reads code points.
@@ -24,6 +25,8 @@ struct DiagnosticText: Hashable, Sendable {
     private static let identifierOpening = " [".unicodeScalars
     /// What stands between the names of a group's suffix.
     private static let groupSeparator = "::".unicodeScalars
+    /// What stands between the words of a group's name in Swift 6.3.
+    private static let groupDash: Unicode.Scalar = "-"
     /// What closes a suffix.
     private static let closing: Unicode.Scalar = "]"
 
@@ -44,8 +47,8 @@ struct DiagnosticText: Hashable, Sendable {
     }
 
     /// `text` split: a trailing ` [#<names>]` is the group, one name of
-    /// letters and digits or several joined by `::`, and a trailing
-    /// ` [<lowercase letters, digits and _>]` before it the ID.
+    /// letters, digits and dashes between them or several joined by `::`,
+    /// and a trailing ` [<lowercase letters, digits and _>]` before it the ID.
     init(_ text: String) {
         var rest = Substring(text).unicodeScalars
         while rest.last?.properties.isWhitespace == true {
@@ -69,10 +72,12 @@ struct DiagnosticText: Hashable, Sendable {
     }
 
     /// Whether `name` is one group's name: ASCII letters and digits, at
-    /// least one.
+    /// least one, with single dashes between them.
     private static func isGroupName(_ name: Substring.UnicodeScalarView) -> Bool {
-        !name.isEmpty && name.allSatisfy { scalar in
-            scalar.isASCII && (scalar.properties.isAlphabetic || scalar.properties.numericType != nil)
+        name.split(separator: groupDash, omittingEmptySubsequences: false).allSatisfy { word in
+            !word.isEmpty && word.allSatisfy { scalar in
+                scalar.isASCII && (scalar.properties.isAlphabetic || scalar.properties.numericType != nil)
+            }
         }
     }
 

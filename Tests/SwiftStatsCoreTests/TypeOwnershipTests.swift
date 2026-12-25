@@ -197,7 +197,7 @@ struct TypeOwnershipTests {
 
     @Test("""
         production families reference each other directly or through a requirement, and reference package \
-        types or their members; an extension of Array is no package type
+        types or their members, but not local types; an extension of Array is no package type
         """)
     func familyReferences() throws {
         let harness = try CouplingHarness()
@@ -214,11 +214,12 @@ struct TypeOwnershipTests {
         let typesOf: (String) -> [String] = { family in
             coupling.familyTypeReferences.filter { $0.family == family }.map(\.typePath)
         }
-        #expect(coupling.familyTypeReferences.count == 41)
-        #expect(typesOf("IndexCore::Storage::subscript(doubled: Int) -> Int") == ["Offset", "Storage"])
+        #expect(coupling.familyTypeReferences.count == 39)
+        // Its `Offset`, and the `Square` of `layout(_:)`, are local types.
+        #expect(typesOf("IndexCore::Storage::subscript(doubled: Int) -> Int") == ["Storage"])
         #expect(typesOf("IndexCore::func cycle() -> Int") == ["Alpha", "Beta"])
         #expect(typesOf("IndexCore::Ledger.Index::func entry(in: Ledger) -> Int") == ["Ledger", "Ledger.Index"])
         #expect(typesOf("IndexCore::func arrayUse() -> Int").isEmpty)
-        #expect(typesOf("IndexCore::func layout(_: Int) -> Int") == ["Square"])
+        #expect(typesOf("IndexCore::func layout(_: Int) -> Int").isEmpty)
     }
 }

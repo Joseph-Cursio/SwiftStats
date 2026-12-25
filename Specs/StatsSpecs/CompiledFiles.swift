@@ -110,7 +110,8 @@ struct CompiledFiles {
             targets: targets,
             topLevelLines: measured.topLevelLines,
             fileScopedTypes: measured.fileScopedTypes,
-            warnings: measured.warnings
+            warnings: measured.warnings,
+            parsed: PackageScanner.parsedByPath(measured.parsed)
         )
         let run = IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
         guard let report = run.report else {

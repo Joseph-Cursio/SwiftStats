@@ -53,6 +53,14 @@ extension FunctionAccessTests {
         #expect(TypeAccessIndex.unspecialized("Box<() -> Void>") == "Box")
     }
 
+    @Test("a local type in a closure lends no level to the nested type of its name", arguments: [
+        "enum Cap { fileprivate struct In {}; case one(Int = { struct In { let y = 1 }; return In().y }()) }",
+        "@Wrapped({ struct In {} }) enum Cap { fileprivate struct In {} }"
+    ])
+    func closuresOutsideEveryFunction(source: String) {
+        #expect(Self.access(source + "\nextension Cap.In { func f() {} }\n")["f"] == .fileprivate)
+    }
+
     @Test("another file's private type caps nothing, at file scope or nested")
     func otherFilesPrivateTypes() {
         let records = CollectorHarness.collect(files: [
