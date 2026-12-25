@@ -15,10 +15,11 @@ struct HistorySharedKeyTests {
         "Lib::Array where Element == Coin::func total() -> Int @ \(file)"
     }
 
-    /// A file extending `Array` of its own private `Coin` with `members`,
-    /// which any other such file can hold too.
+    /// A file extending `Array` of a `Coin` it imports with `members`. The
+    /// files of a module can each import another module's `Coin`, and their
+    /// keys don't say which; the text here is the same for every file.
     static func coins(_ members: String) -> String {
-        "private struct Coin {}\nextension Array where Element == Coin {\n\(members)\n}\n"
+        "import struct Mint.Coin\nextension Array where Element == Coin {\n\(members)\n}\n"
     }
 
     /// The member two files share, returning `value`.

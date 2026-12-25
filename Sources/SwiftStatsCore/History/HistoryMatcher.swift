@@ -8,7 +8,8 @@
 //  across a move to another target, the same name after a signature change,
 //  and a similar body. Before them, a key several of the commit's files hold,
 //  file parts aside, is matched file by file, as git paired the files
-//  (`FilePairing`). A family's change is any §6.6 status but a pure move.
+//  (`FilePairing`). A family's change is any §6.6 status but a pure move,
+//  or a file part that comes or goes while other files can still see it.
 //
 
 /// Matches families across one commit.
@@ -123,6 +124,18 @@ enum HistoryMatcher {
             return true
         }
         return KeyForm.hasFileSegment(old.id, file: old.file) != KeyForm.hasFileSegment(new.id, file: new.file)
+            && (isVisible(old) && isVisible(new)) == false
+    }
+
+    /// Whether other files can see `family`: its function, or some accessor
+    /// of its property, has a level above `fileprivate`. When they can on
+    /// both sides of a commit, a file part that comes or goes in the key is
+    /// about what the extension names, or about another function of the
+    /// same key (PRD §6.1), not about this one.
+    private static func isVisible(_ family: FunctionFamily) -> Bool {
+        (family.root.map { [$0] } ?? family.members).contains { row in
+            row.access.map { [.private, .fileprivate, .local].contains($0) == false } == true
+        }
     }
 
     /// `row` as if its file were in `module`.

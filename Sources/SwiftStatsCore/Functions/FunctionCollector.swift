@@ -25,6 +25,8 @@ final class FunctionCollector: SyntaxVisitor {
     var nestedKeyCounts: [String: Int] = [:]
     /// Types this file declares `private` or `fileprivate`.
     var fileScopedTypes: FileScopedPaths = []
+    /// The names of those types and of the file's `private` typealiases.
+    var fileScopedNames = FileScopedNames(module: nil)
     /// Key of the file's top-level-code record, if it has one.
     var topLevelKey: String?
     /// The top-level statements that record covers.
@@ -49,6 +51,7 @@ final class FunctionCollector: SyntaxVisitor {
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
         fileScopedTypes = FileScopedTypes.paths(in: node)
+        fileScopedNames = FileScopedTypes.names(in: node, module: C99Identifier.moduleName(of: context.module))
         typeAccess = context.typeAccess ?? TypeAccessIndex(files: [(context.file, node)])
         addTopLevelCode(node)
         return .visitChildren
@@ -103,8 +106,7 @@ final class FunctionCollector: SyntaxVisitor {
         let extended = CanonicalText.render(node.extendedType)
         let whereClause = node.genericWhereClause.map { " " + CanonicalText.render(whereClause: $0) } ?? ""
         let simpleName = extended.split(separator: ".").last.map(String.init) ?? extended
-        let isFileScoped = Self.isFileScoped(node.modifiers)
-            || FileScopedTypes.isFileScoped(extended, in: fileScopedTypes)
+        let isFileScoped = Self.isFileScoped(node.modifiers) || fileScopedNames.areNamed(by: node)
         scopes.append(.type(TypeScope(
             owner: node.id,
             pathComponent: extended + whereClause,
