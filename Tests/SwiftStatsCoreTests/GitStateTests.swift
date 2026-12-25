@@ -109,6 +109,29 @@ struct GitStateTests {
         #expect(try SnapshotHarness.runGit(["status", "--porcelain"], in: root).isEmpty)
     }
 
+    @Test("an export of a commit with a file name macOS refuses fails with git's reason")
+    func exportRefusedName() throws {
+        let repository = try HistoryRepository()
+        defer { repository.remove() }
+        try repository.write(["Package.swift": "// swift-tools-version: 6.0\n"])
+        try repository.git(["add", "--all"])
+        try repository.stage("text", at: Data("bad".utf8) + [0xFF] + Data(".txt".utf8))
+        try repository.git(["commit", "--quiet", "--message", "one"])
+        let commit = try repository.git(["rev-parse", "HEAD"])
+
+        let failure = try #require(throws: ScanError.self) {
+            try RevisionExport.export(commit: commit, packagePath: "", from: repository.root)
+        }
+
+        // git's wording varies, but it names the file.
+        guard case let .commandFailed(command, _, message) = failure else {
+            Issue.record("the export failed otherwise: \(failure)")
+            return
+        }
+        #expect(command.contains("checkout-index"))
+        #expect(message.contains("/bad\u{FFFD}.txt"))
+    }
+
     @Test("a detached HEAD has no branch; a directory outside git has no state")
     func detachedAndOutside() throws {
         let root = try Self.repository()

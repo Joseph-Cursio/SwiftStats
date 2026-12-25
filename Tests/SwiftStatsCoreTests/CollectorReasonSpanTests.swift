@@ -23,7 +23,7 @@ struct CollectorReasonSpanTests {
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason == """
                 `` swift test --skip-build --build-system swiftbuild --enable-code-coverage --scratch-path <build> \
-                --skip `two words` `` exited with status 1: error: no tests found
+                --skip `two words` `` exited with status 1: `error: no tests found`
                 """)
         }
     }
@@ -65,16 +65,16 @@ struct CollectorReasonSpanTests {
 
         let status = try #require(report.collectors.first { $0.name == "swiftlint" })
         #expect(status.state == .failed)
-        #expect(status.reason == "``\(tool.path) version`` exited with status 1: Error: broke")
+        #expect(status.reason == "``\(tool.path) version`` exited with status 1: `Error: broke`")
     }
 
     @Test("a failed command's description fences the command by its longest backtick run")
     func commandFailed() {
         let failure = ScanError.commandFailed("/tmp/a`b/swiftlint lint", 1, "x")
 
-        #expect(failure.description == "``/tmp/a`b/swiftlint lint`` exited with status 1: x")
+        #expect(failure.description == "``/tmp/a`b/swiftlint lint`` exited with status 1: `x`")
         #expect(AdapterResult.failed("swiftlint", error: failure, options: []).status.reason == failure.description)
         #expect(ScanError.commandFailed("swiftlint lint", 2, "y").description
-            == "`swiftlint lint` exited with status 2: y")
+            == "`swiftlint lint` exited with status 2: `y`")
     }
 }

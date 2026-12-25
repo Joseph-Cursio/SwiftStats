@@ -202,7 +202,8 @@ struct BuildSession {
                     .suffix(CoverageStderr.keptLines)
             )
         }
-        return "swift build exited \(status)" + (lines.isEmpty ? "" : ": " + lines.joined(separator: "\n"))
+        let said = MarkdownCode.lines(lines.joined(separator: "\n"))
+        return "swift build exited \(status)" + (said.isEmpty ? "" : ": \(said)")
     }
 
     /// Whether `line` states an error: Swift Build's `error: …` lines (its

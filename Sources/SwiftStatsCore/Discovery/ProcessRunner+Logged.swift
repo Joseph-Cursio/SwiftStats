@@ -46,8 +46,9 @@ extension ProcessRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        if environment.isInherited == false {
-            process.environment = environment.applied(to: ProcessInfo.processInfo.environment)
+        let inherited = ProcessInfo.processInfo.environment
+        if environment.changes(inherited) {
+            process.environment = environment.applied(to: inherited)
         }
         process.standardInput = logging.lock?.standardInput ?? nothing
         process.standardOutput = handle

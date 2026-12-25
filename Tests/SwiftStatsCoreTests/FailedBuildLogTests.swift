@@ -113,7 +113,7 @@ struct FailedBuildLogTests {
         }
 
         #expect(failed.build?.state == .failed)
-        #expect(failed.build?.reason == "swift build exited 1: error: no such module 'Missing'")
+        #expect(failed.build?.reason == "swift build exited 1: `error: no such module 'Missing'`")
         let log = try #require(failed.record.url)
         #expect(BuildFixture.realPath(log) == failed.log)
         let errors = try #require(failed.record.stderr)

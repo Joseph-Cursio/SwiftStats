@@ -113,7 +113,11 @@ final class FunctionCollector: SyntaxVisitor {
             typeName: extended,
             simpleName: simpleName,
             isFileScoped: isFileScoped,
-            members: enclosingAccess.members(ofExtensionWith: node.modifiers, typeCap: typeCap(of: extended))
+            members: enclosingAccess.members(
+                of: node,
+                typeCap: typeCap(of: extended),
+                fileScopedNames: fileScopedNames
+            )
         )))
         return .visitChildren
     }

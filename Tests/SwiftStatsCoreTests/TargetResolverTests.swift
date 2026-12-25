@@ -75,7 +75,7 @@ struct TargetResolverTests {
 
         let before = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
         let scratch = "SwiftStats-\(UUID().uuidString)"
-        let described = try SwiftPMPackageDescriber().describePackage(at: root, scratchName: scratch)
+        let described = try SwiftPMPackageDescriber().describePackage(at: root, scratchName: scratch, environment: [:])
         let targets = TargetResolver.resolve(described)
 
         #expect(targets.map(\.name) == ["Lib", "LibTests"])
@@ -92,6 +92,45 @@ struct TargetResolverTests {
         let left = try FileManager.default.contentsOfDirectory(atPath: temporary).filter { $0.contains(scratch) }
         #expect(left.isEmpty)
         #expect(try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted() == before)
+    }
+
+    @Test("with TMPDIR naming another folder, describing a package leaves no lock file of its own there")
+    func otherTemporaryFolder() throws {
+        let work = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TargetResolverTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: work) }
+        let root = work.appendingPathComponent("Package")
+        let temporary = work.appendingPathComponent("tmp")
+        for folder in [root, temporary] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let manifest = """
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Probe")
+        """
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("Package.swift"))
+        let scratch = "SwiftStats-\(UUID().uuidString)"
+
+        let described = try SwiftPMPackageDescriber()
+            .describePackage(at: root, scratchName: scratch, environment: ["TMPDIR": temporary.path])
+
+        #expect(described.name == "Probe")
+        // SwiftPM may leave files of its own there, which aren't SwiftStats' to remove.
+        let left = try FileManager.default.contentsOfDirectory(atPath: temporary.path)
+        #expect(left.contains { $0.contains(scratch) } == false)
+    }
+
+    @Test("SwiftPM's lock is looked for in the first of TMPDIR, TEMP and TMP that is set, when it is a full path")
+    func lockFolder() {
+        let usual = FileManager.default.temporaryDirectory
+        let folder = { (environment: [String: String]) in SwiftPMPackageDescriber.lockFolder(in: environment).path }
+
+        #expect(folder(["TMPDIR": "/one", "TEMP": "/two", "TMP": "/three"]) == "/one")
+        #expect(folder(["TEMP": "/two", "TMP": "/three"]) == "/two")
+        #expect(folder(["TMP": "/three"]) == "/three")
+        #expect(folder(["TMPDIR": "one", "TEMP": "/two"]) == usual.path)
+        #expect(folder([:]) == usual.path)
     }
 
     @Test("path normalisation drops . and empty segments and applies ..")

@@ -100,6 +100,35 @@ struct HistoryMeasuresTests {
         #expect(commit("Revert the cache, which had a bug", "1111111").isFix)
     }
 
+    @Test("revert: starts a revert's subject in any letter case; a sentence is one only as Revert …", arguments: [
+        ("revert: fix: the total", true),
+        ("Revert: the cache", true),
+        ("REVERT: the cache", true),
+        ("revert(core): the total had a bug", true),
+        ("Revert(core)!: the cache", true),
+        ("revert!: the cache", true),
+        ("Revert the cache", true),
+        ("Revert \"Add the cache\"", true),
+        ("Reverted the cache", false),
+        ("Reverted: the cache", false),
+        ("revert \"fix: the total\"", false),
+        ("revert number of tries: back from 2 to 5", false),
+        ("fix: revert: the cache", false),
+        ("reverts: count them", false)
+    ])
+    func revertSubjects(subject: String, isRevert: Bool) {
+        let modules = ModuleMap(targets: [], anchorTree: [], excluded: [])
+        let classifier = CommitClassifier(options: .standard, ignored: [], windowStart: 0, modules: modules)
+        let commit = { (body: String) in
+            classifier.facts(of: HistoryCommit(hash: "1111111", time: 1, subject: subject, body: body, changes: []))
+        }
+
+        #expect(commit("").isRevert == isRevert)
+        // The body's test is only for what git revert writes there.
+        #expect(commit("revert: the cache\n").isRevert == isRevert)
+        #expect(commit("This reverts commit 1234567.\n").isRevert)
+    }
+
     @Test("every hash in .git-blame-ignore-revs is read, whatever its comments and line ends are")
     func ignoreRevs() {
         let written = Data("# sweeps\nABCDEF1234 # format\n\nnot-a-hash\n".utf8)

@@ -227,7 +227,7 @@ enum PeripheryAdapter {
             }
             let tool = [(job.executable, executableName)]
             let redacted = SwiftInferTargetRun.redacted(message, replacing: tool)
-            throw Failure(description: "\(display) could not be run: \(redacted)")
+            throw Failure(description: "\(display) could not be run: " + MarkdownCode.lines(redacted))
         }
     }
 
@@ -255,9 +255,9 @@ enum PeripheryAdapter {
         var reason = CoverageStderr.cleaned(kept, replacing: replacements(job))
         if reason.isEmpty {
             let written = file.flatMap { try? Data(contentsOf: $0) } ?? output.output
-            let standardOutput = String(bytes: written, encoding: .utf8) ?? ""
+            let standardOutput = ProcessRunner.text(of: written)
             reason = CoverageStderr.cleaned(standardOutput, replacing: replacements(job))
         }
-        return how + (reason.isEmpty ? "" : ": \(reason)")
+        return how + (reason.isEmpty ? "" : ": " + MarkdownCode.lines(reason))
     }
 }

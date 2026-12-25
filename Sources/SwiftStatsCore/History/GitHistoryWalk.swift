@@ -6,7 +6,9 @@
 //  directory, newest first in topological order, merges left out (their
 //  changes are in the merged commits), each with the files it changed.
 //  Every setting that could change git's output is pinned on the command
-//  line, so a user's git configuration can't change the history.
+//  line, so a user's git configuration can't change the history, and
+//  `GitReader` runs git without the variables that change what a pathspec
+//  names.
 //
 
 import Foundation
@@ -30,7 +32,7 @@ enum GitHistoryWalk {
             "--format=\(GitLogReader.format)",
             "--", packagePath.isEmpty ? "." : packagePath
         ]
-        let data = try ProcessRunner.run(executable: GitReader.git, arguments: arguments, in: top)
+        let data = try GitReader.run(arguments, in: top)
         return try GitLogReader.commits(in: data, packagePath: packagePath)
     }
 
@@ -47,7 +49,7 @@ enum GitHistoryWalk {
             "--diff-filter=D", "--no-ext-diff", "--no-color", "--ignore-submodules=all", GitReader.pathOrder,
             "--relative", commit, "--", "*.swift"
         ]
-        let data = try ProcessRunner.run(executable: GitReader.git, arguments: arguments, in: root)
+        let data = try GitReader.run(arguments, in: root)
         let names = data.split(separator: 0).compactMap { name -> String? in
             let path = GitReader.anyText(of: name)
             let isThere = GitReader.text(of: name) == nil

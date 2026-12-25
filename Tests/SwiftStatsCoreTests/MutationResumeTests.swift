@@ -133,7 +133,7 @@ struct MutationResumeTests {
             .appendingPathComponent("results.jsonl")
         #expect(FileClone.exists(stopped))
         #expect(run.status.state == .failed)
-        #expect(run.status.reason == "the baseline failed (baselineTestFailed); failing: alwaysFails(); "
+        #expect(run.status.reason == "the baseline failed (baselineTestFailed); failing: `alwaysFails()`; "
             + "SwiftMutator needs passing tests; collectors.swiftmutator.arguments can --skip them; "
             + "scan --mutation --resume continues it")
         #expect(run.results == nil)

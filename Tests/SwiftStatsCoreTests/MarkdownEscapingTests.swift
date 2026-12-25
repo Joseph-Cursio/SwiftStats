@@ -122,6 +122,23 @@ struct MarkdownEscapingTests {
         #expect(Self.codeSpanText("``") == nil)
     }
 
+    @Test(
+        "each line of text that others wrote is one code span that reads back as the line, and an empty line is none",
+        arguments: [
+            ("cannot convert Array<Int> to *value*", ["`cannot convert Array<Int> to *value*`"]),
+            ("see `log`\n\n[a](b) <!-- c", ["`` see `log` ``", "`[a](b) <!-- c`"]),
+            ("one\r\ntwo", ["`one`", "`two`"]),
+            ("", [])
+        ]
+    )
+    func linesOfText(text: String, spans: [String]) {
+        let written = MarkdownCode.lines(text)
+
+        #expect(written == spans.joined(separator: "\n"))
+        #expect(spans.compactMap(Self.codeSpanText)
+            == text.split(whereSeparator: \.isNewline).map(String.init))
+    }
+
     @Test("a record whose key holds an escaped identifier is named in one code span")
     func escapedIdentifierKey() throws {
         let shown = MarkdownSignals.display("Lib::Cfg::func `default`() -> Int", file: "Sources/Lib/Cfg.swift", line: 3)

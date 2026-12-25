@@ -172,7 +172,7 @@ struct SwiftProjectLintAdapterTests {
         #expect(states == [.skipped, .failed, .failed])
         let notFound = "`swiftprojectlint` not found on PATH; set collectors.swiftprojectlint.path"
         #expect(Self.status(missing)?.reason == notFound)
-        #expect(Self.status(failed)?.reason?.contains("exited with status 64: Error: something broke") == true)
+        #expect(Self.status(failed)?.reason?.contains("exited with status 64: `Error: something broke`") == true)
         #expect(Self.status(unknown)?.reason == "swiftprojectlint wrote schemaVersion 2; SwiftStats reads 1")
     }
 

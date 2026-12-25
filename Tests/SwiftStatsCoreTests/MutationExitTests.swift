@@ -68,7 +68,7 @@ struct MutationExitTests {
             name: "exit 3 with a stopped line",
             scenario: { try FakeMutator.recorded("stopped") },
             state: .failed,
-            reason: "the baseline failed (baselineTestFailed); failing: alwaysFails(); "
+            reason: "the baseline failed (baselineTestFailed); failing: `alwaysFails()`; "
                 + "SwiftMutator needs passing tests; collectors.swiftmutator.arguments can --skip them",
             keepsCopy: false,
             givesResults: false
@@ -85,7 +85,7 @@ struct MutationExitTests {
             name: "exit 5",
             scenario: { logging("Refused to resume @ROOT@'s run", status: 5) },
             state: .failed,
-            reason: "swift-mutator exited 5: Refused to resume <copy>'s run",
+            reason: "swift-mutator exited 5: `Refused to resume <copy>'s run`",
             keepsCopy: false,
             givesResults: false
         ),
@@ -101,7 +101,7 @@ struct MutationExitTests {
             name: "exit 7",
             scenario: { logging("test plan refused", status: 7) },
             state: .failed,
-            reason: "swift-mutator exited 7: test plan refused",
+            reason: "swift-mutator exited 7: `test plan refused`",
             keepsCopy: false,
             givesResults: false
         ),
@@ -109,7 +109,7 @@ struct MutationExitTests {
             name: "exit 8",
             scenario: { logging("baseline file refused", status: 8) },
             state: .failed,
-            reason: "swift-mutator exited 8: baseline file refused",
+            reason: "swift-mutator exited 8: `baseline file refused`",
             keepsCopy: false,
             givesResults: false
         ),
@@ -117,7 +117,7 @@ struct MutationExitTests {
             name: "exit 64",
             scenario: { logging("Error: Unknown option '--frobnicate'", status: 64) },
             state: .failed,
-            reason: "swift-mutator exited 64: Error: Unknown option '--frobnicate'",
+            reason: "swift-mutator exited 64: `Error: Unknown option '--frobnicate'`",
             keepsCopy: false,
             givesResults: false
         ),
@@ -141,7 +141,7 @@ struct MutationExitTests {
             name: "exit 255 on any other error",
             scenario: { logging("Could not read @ROOT@/../muter.conf.yml", status: 255) },
             state: .failed,
-            reason: "swift-mutator exited 255: Could not read <copy>/../muter.conf.yml",
+            reason: "swift-mutator exited 255: `Could not read <copy>/../muter.conf.yml`",
             keepsCopy: false,
             givesResults: false
         ),
@@ -173,7 +173,7 @@ struct MutationExitTests {
             name: "any other exit",
             scenario: { logging("boom", status: 1) },
             state: .failed,
-            reason: "swift-mutator exited 1: boom",
+            reason: "swift-mutator exited 1: `boom`",
             keepsCopy: false,
             givesResults: false
         ),

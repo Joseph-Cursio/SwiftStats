@@ -159,8 +159,8 @@ struct CoverageFailureTests {
             ("merge", "`llvm-profdata merge -sparse (2 profiles) -o <build>/"),
             ("show", "`llvm-profdata show --all-functions --counts <build>/"),
             ("export", "`llvm-cov export -instr-profile <build>/swiftstats.profdata (2 bundles)` exited with status 1"),
-            ("demangle", "`swift demangle --compact (4 names)` exited with status 1: error: unable to demangle"),
-            ("print-target-info", "`swift -print-target-info` exited with status 1: error: unable to load the target"),
+            ("demangle", "`swift demangle --compact (4 names)` exited with status 1: `error: unable to demangle`"),
+            ("print-target-info", "`swift -print-target-info` exited with status 1: `error: unable to load the target"),
             (
                 "show-bin-path",
                 "`swift build --show-bin-path --build-system swiftbuild --enable-code-coverage --scratch-path <build>` "
@@ -175,7 +175,7 @@ struct CoverageFailureTests {
         #expect(reason.hasPrefix(expected))
         #expect(reason.contains("/private/") == false && reason.contains("/var/") == false)
         if step == "merge" {
-            #expect(reason.hasSuffix(": error: <package>/x.profraw: invalid instrumentation profile data"))
+            #expect(reason.hasSuffix(": `error: <package>/x.profraw: invalid instrumentation profile data`"))
         }
     }
 
@@ -190,7 +190,7 @@ struct CoverageFailureTests {
                 "`swift build --show-bin-path --build-system swiftbuild --enable-code-coverage --scratch-path <build>` "
                     + "printed no path"
             ),
-            ("version", "`swift --version` exited with status 1: error: unable to print the version")
+            ("version", "`swift --version` exited with status 1: `error: unable to print the version`")
         ]
     )
     func unusableToolchain(knob: String, expected: String) throws {
@@ -223,7 +223,7 @@ struct CoverageFailureTests {
 
         scenario.failing = ["version", "xcrun"]
         #expect(try CoverageHarness.failure(scenario)
-            == "`xcrun --find llvm-profdata` exited with status 1: xcrun: error: unable to find utility")
+            == "`xcrun --find llvm-profdata` exited with status 1: `xcrun: error: unable to find utility`")
     }
 
     @Test("an earlier run's file that can't be removed fails the run before the build, its path redacted")
@@ -251,7 +251,7 @@ struct CoverageFailureTests {
         scenario.testScript = "mkdir -p \"$scratch/swiftstats-export.json\"\n"
         #expect(try CoverageHarness.failure(scenario) == """
             `llvm-cov export -instr-profile <build>/swiftstats.profdata (2 bundles)` could not be run: \
-            could not create <build>/swiftstats-export.json
+            `could not create <build>/swiftstats-export.json`
             """)
     }
 

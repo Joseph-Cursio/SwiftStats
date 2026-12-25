@@ -225,7 +225,7 @@ extension PackageScanner {
             ?? CollectorRun.run(root: root, targets: targets, configuration: configuration, locator: tools)
         let cloneRun = cloneJob?.wait()
         let run = pending.properties?.wait()
-        let coverage = pending.coverage.wait()
+        let coverage = Self.namingOldLineEndings(pending.coverage.wait(), in: measured.parsed.map(\.file))
         let (indexGroup, mutationRun) = try aloneRuns(
             root: root,
             targets: targets,

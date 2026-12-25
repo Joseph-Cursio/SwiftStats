@@ -63,17 +63,23 @@ struct LawSubject {
         /// Whether it is `private` or `fileprivate`.
         let fileScoped: Bool
 
-        /// Whether a conformance declared at `site` sees it, which Swift
-        /// requires of a witness: in the same module, and in the same file
-        /// when only its file can see it. A module never sees one declared
-        /// in a module depending on it.
-        func isVisible(from site: Site) -> Bool {
-            site.module == module && (fileScoped == false || site.file == file)
+        /// Whether a conformance declared at `site`, of a type of
+        /// `typeModule`, sees it, which Swift requires of a witness: in the
+        /// same file when only its file can see it, else in the same module
+        /// or the type's. A module never sees one declared in a module
+        /// depending on it.
+        func isVisible(from site: Site, typeModule: String) -> Bool {
+            if fileScoped {
+                return site.module == module && site.file == file
+            }
+            return site.module == module || typeModule == module
         }
     }
 
     /// The type.
     let type: LawTypeResolver.TypeName
+    /// The names that bring a raw value in its package.
+    let rawNames: LawRawNames
     /// Its primary declarations, in path order.
     var primaries: [Site] = []
     /// Its extensions, in path order.
@@ -95,15 +101,64 @@ struct LawSubject {
         }
     }
 
-    /// Whether a primary declares a class, which can't synthesise `==` or hashing.
-    var isClass: Bool {
-        primaries.contains { $0.declaration.kind == .classType }
+    /// Whether a primary declares a class or an actor, for which Swift
+    /// never synthesises `==` or hashing.
+    private var isReferenceType: Bool {
+        primaries.contains { $0.declaration.kind == .classType || $0.declaration.kind == .actor }
+    }
+
+    /// Whether a primary declares an enum.
+    private var isEnum: Bool {
+        primaries.contains { $0.declaration.kind == .enumType }
+    }
+
+    /// Whether it is an enum whose cases have no associated values, which
+    /// is `Equatable` and `Hashable` without saying so.
+    private var isPlainEnum: Bool {
+        isEnum && primaries.contains(where: \.declaration.hasAssociatedValues) == false
+    }
+
+    /// Whether it is an enum with a raw type.
+    private var hasRawType: Bool {
+        primaries.contains { rawNames.namesRawType($0.declaration) }
+    }
+
+    /// Whether it has a raw type or names a protocol that makes it
+    /// `RawRepresentable`.
+    private var isRawRepresentable: Bool {
+        hasRawType || sites.contains { rawNames.namesProtocol($0.declaration) }
+    }
+
+    /// The witnesses that make a conformance to `protocolName` custom.
+    private static func witnesses(for protocolName: String) -> Set<LawFileFacts.Witness> {
+        switch protocolName {
+        case "Equatable":
+            [.equalTo]
+
+        case "Hashable":
+            [.hashInto, .hashValue, .equalTo]
+
+        case "Comparable":
+            [.lessThan]
+
+        case "Codable":
+            [.encodeTo, .initFrom, .codingKeys]
+
+        case "RawRepresentable":
+            [.initRawValue, .rawValue]
+
+        case "CaseIterable":
+            [.allCases]
+
+        default:
+            []
+        }
     }
 
     /// The witnesses its primaries and extensions write, and those
     /// declared for it at file scope that a conformance at `site` sees.
     func witnesses(seenFrom site: Site) -> Set<LawFileFacts.Witness> {
-        let visible = operators.filter { $0.isVisible(from: site) }.map(\.witness)
+        let visible = operators.filter { $0.isVisible(from: site, typeModule: type.module) }.map(\.witness)
         return sites.reduce(into: Set(visible)) { result, declaring in
             result.formUnion(declaring.declaration.witnesses)
         }
@@ -142,32 +197,39 @@ struct LawSubject {
         return pairs
     }
 
-    /// Whether the type writes its own witnesses for `pair`'s laws.
+    /// Whether the witnesses for `pair`'s laws are hand-written: the type
+    /// writes one, or Swift gives it none, so one is written where this
+    /// doesn't look, such as a protocol extension or another module.
     func implementation(of pair: Pair) -> LawCheck.Implementation {
         let written = witnesses(seenFrom: pair.site)
-        let isCustom: Bool
-        switch pair.protocolName {
-        case "Equatable":
-            isCustom = isClass || written.contains(.equalTo)
+        let isWritten = written.isDisjoint(with: Self.witnesses(for: pair.protocolName)) == false
+        return isWritten || isGivenBySwift(pair) == false ? .custom : .synthesized
+    }
 
-        case "Hashable":
-            isCustom = isClass || written.isDisjoint(with: [.hashInto, .hashValue, .equalTo]) == false
+    /// Whether `pair` compiles with no witness written. Swift synthesises
+    /// one only for a conformance in the type's own file, except the `==`
+    /// and hashing of an enum without associated values; the standard
+    /// library's defaults for a `RawRepresentable` type work anywhere.
+    private func isGivenBySwift(_ pair: Pair) -> Bool {
+        let isInTypesFile = primaries.contains { $0.file == pair.site.file }
+        switch pair.protocolName {
+        case "Equatable", "Hashable":
+            return isReferenceType == false && (isInTypesFile || isRawRepresentable || isPlainEnum)
 
         case "Comparable":
-            isCustom = written.contains(.lessThan)
+            return isInTypesFile && isEnum && hasRawType == false
 
         case "Codable":
-            isCustom = written.isDisjoint(with: [.encodeTo, .initFrom, .codingKeys]) == false
+            return isInTypesFile || isRawRepresentable
 
         case "RawRepresentable":
-            isCustom = pair.provenance == .declared || written.isDisjoint(with: [.initRawValue, .rawValue]) == false
+            return pair.provenance != .declared
 
         case "CaseIterable":
-            isCustom = written.contains(.allCases)
+            return isInTypesFile
 
         default:
-            isCustom = true
+            return false
         }
-        return isCustom ? .custom : .synthesized
     }
 }

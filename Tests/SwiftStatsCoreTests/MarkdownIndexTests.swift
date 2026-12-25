@@ -126,19 +126,19 @@ struct MarkdownIndexTests {
         "",
         "| ID | Group | Count | First message |",
         "| --- | --- | --- | --- |",
-        "| availability_deprecated | DeprecatedDeclaration | 1 | 'legacy()' is deprecated: use warned() |",
-        "| bridged_warning | — | 1 | '#require(_:_:)' is redundant because 'Session(<br>            name: "
-            + "\"spanning\"<br>        )' never equals 'nil' (from macro 'require') |",
-        "| no_throw_in_try | UnnecessaryEffectMarker | 1 | no calls to throwing functions occur within 'try' "
-            + "expression |",
-        "| nonoptional_compare_to_nil | — | 1 | comparing non-optional value of type 'Int' to 'nil' always returns "
-            + "true |",
-        "| pbd_never_used | NoUsage | 1 | initialization of immutable value 'unusedTotal' was never used; consider "
-            + "replacing with assignment to '_' or removing it |",
-        "| pound_warning | — | 1 | remember to finish this |",
-        "| unreachable_code_after_stmt | — | 1 | code after 'return' will never be executed |",
-        "| variable_never_mutated | VariableNeverMutated | 1 | variable 'constant' was never mutated; consider "
-            + "changing to 'let' constant |",
+        "| availability_deprecated | DeprecatedDeclaration | 1 | `'legacy()' is deprecated: use warned()` |",
+        "| bridged_warning | — | 1 | `'#require(_:_:)' is redundant because 'Session(`<br>`            name: "
+            + "\"spanning\"`<br>`        )' never equals 'nil' (from macro 'require')` |",
+        "| no_throw_in_try | UnnecessaryEffectMarker | 1 | `no calls to throwing functions occur within 'try' "
+            + "expression` |",
+        "| nonoptional_compare_to_nil | — | 1 | `comparing non-optional value of type 'Int' to 'nil' always returns "
+            + "true` |",
+        "| pbd_never_used | NoUsage | 1 | `initialization of immutable value 'unusedTotal' was never used; consider "
+            + "replacing with assignment to '_' or removing it` |",
+        "| pound_warning | — | 1 | `remember to finish this` |",
+        "| unreachable_code_after_stmt | — | 1 | `code after 'return' will never be executed` |",
+        "| variable_never_mutated | VariableNeverMutated | 1 | `variable 'constant' was never mutated; consider "
+            + "changing to 'let' constant` |",
         "",
         "`bridged_warning` is the ID the compiler gives warnings raised in macro expansions (Swift Testing's "
             + "`#expect` and `#require` among them), whatever their kind.",
@@ -147,20 +147,21 @@ struct MarkdownIndexTests {
         "",
         "| Place | ID | Message |",
         "| --- | --- | --- |",
-        "| Sources/IndexCore/Locals.swift:26 | pbd_never_used | initialization of immutable value 'unusedTotal' was "
-            + "never used; consider replacing with assignment to '_' or removing it |",
-        "| Sources/IndexCore/Warnings.swift:3 | variable_never_mutated | variable 'constant' was never mutated; "
-            + "consider changing to 'let' constant |",
-        "| Sources/IndexCore/Warnings.swift:4 | availability_deprecated | 'legacy()' is deprecated: use warned() |",
-        "| Sources/IndexCore/Warnings.swift:16 | unreachable_code_after_stmt | code after 'return' will never be "
-            + "executed |",
-        "| Sources/IndexCore/Warnings.swift:19 | pound_warning | remember to finish this |",
-        "| Tests/IndexCoreTests/IndexCoreTests.swift:27 | nonoptional_compare_to_nil | comparing non-optional value "
-            + "of type 'Int' to 'nil' always returns true |",
-        "| Tests/IndexCoreTests/IndexCoreTests.swift:33 | no_throw_in_try | no calls to throwing functions occur "
-            + "within 'try' expression |",
-        "| Tests/IndexCoreTests/IndexCoreTests.swift:38 | bridged_warning | '#require(_:_:)' is redundant because "
-            + "'Session(<br>            name: \"spanning\"<br>        )' never equals 'nil' (from macro 'require') |",
+        "| Sources/IndexCore/Locals.swift:26 | pbd_never_used | `initialization of immutable value 'unusedTotal' was "
+            + "never used; consider replacing with assignment to '_' or removing it` |",
+        "| Sources/IndexCore/Warnings.swift:3 | variable_never_mutated | `variable 'constant' was never mutated; "
+            + "consider changing to 'let' constant` |",
+        "| Sources/IndexCore/Warnings.swift:4 | availability_deprecated | `'legacy()' is deprecated: use warned()` |",
+        "| Sources/IndexCore/Warnings.swift:16 | unreachable_code_after_stmt | `code after 'return' will never be "
+            + "executed` |",
+        "| Sources/IndexCore/Warnings.swift:19 | pound_warning | `remember to finish this` |",
+        "| Tests/IndexCoreTests/IndexCoreTests.swift:27 | nonoptional_compare_to_nil | `comparing non-optional value "
+            + "of type 'Int' to 'nil' always returns true` |",
+        "| Tests/IndexCoreTests/IndexCoreTests.swift:33 | no_throw_in_try | `no calls to throwing functions occur "
+            + "within 'try' expression` |",
+        "| Tests/IndexCoreTests/IndexCoreTests.swift:38 | bridged_warning | `'#require(_:_:)' is redundant because "
+            + "'Session(`<br>`            name: \"spanning\"`<br>"
+            + "`        )' never equals 'nil' (from macro 'require')` |",
         "",
         "In plugin targets: 0. Also 1 dropped (under the build directory or outside the package root); 0 unmapped "
             + "(in a macro expansion without its origin, at an unknown place, or in a file changed during the scan)."

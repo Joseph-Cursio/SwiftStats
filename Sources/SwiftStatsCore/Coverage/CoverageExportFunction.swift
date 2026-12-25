@@ -15,7 +15,7 @@ struct CoverageExportFunction: Decodable, Hashable, Sendable {
         case name, count, filenames, regions
     }
 
-    /// The mangled name, unique in the export.
+    /// The mangled name. Two programs can each have an `async_Main`.
     let name: String
     /// How often it was entered; `Int64.max` when saturated.
     let count: Int64

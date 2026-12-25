@@ -24,8 +24,7 @@ struct HistoryNamedAccessTests {
     }
 
     @Test("a function other files see all along isn't changed by it", arguments: [
-        ("Change", "typealias Change = Int"), ("Array where Element == Change", "typealias Change = Int"),
-        ("Array<Coin>", "struct Coin {}")
+        ("Change", "typealias Change = Int"), ("Array<Coin>", "struct Coin {}")
     ], [true, false])
     func visible(named: (extended: String, declaration: String), isPrivateFirst: Bool) throws {
         let member = "extension \(named.extended) {\n    func total() -> Int { 1 }\n}\n"
@@ -61,6 +60,10 @@ struct HistoryNamedAccessTests {
         (
             "struct Coin {}\nextension Coin { func total() {} }\n",
             "private struct Coin {}\nextension Coin { func total() {} }\n"
+        ),
+        (
+            "typealias Change = Int\nextension Array where Element == Change { func total() {} }\n",
+            "private typealias Change = Int\nextension Array where Element == Change { func total() {} }\n"
         )
     ], [true, false])
     func hidden(texts: (visible: String, hidden: String), isHiddenFirst: Bool) throws {

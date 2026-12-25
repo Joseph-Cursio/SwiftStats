@@ -44,7 +44,8 @@ enum LawCheckCollector {
             }
         }
         let blocked = KitProtocols.algebraic.intersection(protocolNames)
-        let (subjects, testSites) = subjects(of: files, resolver: resolver)
+        let rawNames = LawRawNames(files)
+        let (subjects, testSites) = subjects(of: files, resolver: resolver, rawNames: rawNames)
         let coverage = coverage(of: files, resolver: resolver)
         var checks: [LawCheck] = []
         var testOnly = 0
@@ -55,7 +56,8 @@ enum LawCheckCollector {
             }
             if let sites = testSites[subject.type] {
                 let declared = Set(pairs.map(\.protocolName))
-                let testPairs = LawSubject(type: subject.type, extensions: sites).pairs(blocked: blocked)
+                let testPairs = LawSubject(type: subject.type, rawNames: rawNames, extensions: sites)
+                    .pairs(blocked: blocked)
                 testOnly += Set(testPairs.map(\.protocolName)).subtracting(declared).count
             }
         }
@@ -82,7 +84,8 @@ enum LawCheckCollector {
     /// extensions, and the test-target extensions resolving to each.
     private static func subjects(
         of files: [LawFileFacts],
-        resolver: LawTypeResolver
+        resolver: LawTypeResolver,
+        rawNames: LawRawNames
     ) -> ([LawTypeResolver.TypeName: LawSubject], [LawTypeResolver.TypeName: [LawSubject.Site]]) {
         let subjectKinds: Set<TypeKind> = [.structType, .classType, .enumType, .actor]
         var subjects: [LawTypeResolver.TypeName: LawSubject] = [:]
@@ -90,7 +93,7 @@ enum LawCheckCollector {
             for declaration in file.declarations where subjectKinds.contains(declaration.kind) {
                 let type = LawTypeResolver.TypeName(declaration, in: file)
                 let site = LawSubject.Site(declaration, in: file)
-                subjects[type, default: LawSubject(type: type)].primaries.append(site)
+                subjects[type, default: LawSubject(type: type, rawNames: rawNames)].primaries.append(site)
             }
         }
         for file in files where file.isTest == false {

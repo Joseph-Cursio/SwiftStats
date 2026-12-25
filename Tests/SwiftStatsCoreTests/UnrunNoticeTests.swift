@@ -120,7 +120,7 @@ struct UnrunNoticeTests {
             let coverage = try #require(outcome.report.collectors.first { $0.name == CoverageAdapter.name })
             let coverageWhat = try #require(CoverageCarry.ownRun(state: coverage.state, reason: coverage.reason))
             let buildLine = "Warning: build: this scan's index build failed "
-                + "(swift build exited 1: error: no such module 'Missing')"
+                + "(swift build exited 1: `error: no such module 'Missing'`)"
             #expect(outcome.statuses[PeripheryAdapter.name]?.reason?.hasPrefix(BuildAdapter.needsBuildLead) == true)
             #expect(UnrunNotice.lines(for: outcome.report, requested: both)
                 == ["Warning: coverage: \(coverageWhat)", buildLine])

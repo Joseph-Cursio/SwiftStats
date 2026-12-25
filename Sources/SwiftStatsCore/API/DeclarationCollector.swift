@@ -29,6 +29,8 @@ final class DeclarationCollector: SyntaxVisitor {
     private let file: String
     /// The member caps of the types extensions extend.
     private let typeAccess: TypeAccessIndex
+    /// The names of the file's private types and typealiases.
+    private var fileScopedNames = FileScopedNames(module: nil)
     /// Enclosing scopes, outermost first.
     private var scopes = [AccessScope.file]
 
@@ -71,6 +73,11 @@ final class DeclarationCollector: SyntaxVisitor {
         return tuple.elements.reduce(0) { $0 + boundNames(in: $1.pattern) }
     }
 
+    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+        fileScopedNames = FileScopedTypes.names(in: node, module: C99Identifier.moduleName(of: module))
+        return .visitChildren
+    }
+
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
         enterType(node.modifiers, node: Syntax(node), finality: .notAClass)
     }
@@ -111,7 +118,11 @@ final class DeclarationCollector: SyntaxVisitor {
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
         let typeCap = typeAccess.memberCap(ofExtended: CanonicalText.render(node.extendedType), in: file)
-        scopes.append(scopes[scopes.count - 1].members(ofExtensionWith: node.modifiers, typeCap: typeCap))
+        scopes.append(scopes[scopes.count - 1].members(
+            of: node,
+            typeCap: typeCap,
+            fileScopedNames: fileScopedNames
+        ))
         return .visitChildren
     }
 

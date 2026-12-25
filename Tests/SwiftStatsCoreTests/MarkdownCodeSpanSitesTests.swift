@@ -252,7 +252,7 @@ struct MarkdownCodeSpanSitesTests {
         let markdown = MarkdownReport.render(report).components(separatedBy: "\n")
 
         let row = try #require(markdown.first { $0.hasPrefix("| swiftlint |") })
-        #expect(row.hasSuffix(" | ``/tmp/a`b/swiftlint lint`` exited with status 1: x |"))
+        #expect(row.hasSuffix(" | ``/tmp/a`b/swiftlint lint`` exited with status 1: `x` |"))
     }
 
     @Test("a diff spans the USRs before and after, and each test bundle added or removed")

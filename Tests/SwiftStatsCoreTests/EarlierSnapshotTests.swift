@@ -84,7 +84,7 @@ struct EarlierSnapshotTests {
         let divergent = try #require(signals.first { $0.name == .divergentClones })
 
         let failure = try #require(inputs.gitFailure)
-        #expect(failure.hasPrefix("git could not read the first-parent line of \(current.prefix(10)): "))
+        #expect(failure.hasPrefix("git could not read the first-parent line of \(current.prefix(10)): `"))
         #expect(inputs.earlier == nil)
         #expect(divergent.leftOut == failure)
         #expect(signals.first { $0.name == .hotspot }?.leftOut == nil)

@@ -212,7 +212,7 @@ struct PeripheryAdapterTests {
             let periphery = try #require(outcome.statuses["periphery"])
             #expect(periphery.state == .failed)
             #expect(periphery.reason
-                == "outskirts scan (roots) exited 1: error: the index store at <package>/x is damaged")
+                == "outskirts scan (roots) exited 1: `error: the index store at <package>/x is damaged`")
             #expect(periphery.options == Self.options(retained: Self.retained, targets: "IndexCore, index-kit"))
             #expect(fake.calls == ["version", "roots"])
             #expect(outcome.run("periphery")?.identity?.hasPrefix("sha256:") == true)
@@ -223,8 +223,8 @@ struct PeripheryAdapterTests {
         usage.errors[.roots] = "Error: Unknown option '--x'\nUsage: outskirts scan [<options>]\n"
         usage.statuses[.roots] = 64
         try await Self.scanning(usage, with: try IndexFixtureScan()) { _, outcome, _ in
-            #expect(outcome.statuses["periphery"]?.reason
-                == "outskirts scan (roots) exited 64: Error: Unknown option '--x'\nUsage: outskirts scan [<options>]")
+            #expect(outcome.statuses["periphery"]?.reason == "outskirts scan (roots) exited 64: "
+                + "`Error: Unknown option '--x'`\n`Usage: outskirts scan [<options>]`")
         }
 
         var production = try FakePeriphery.recorded()
@@ -232,7 +232,7 @@ struct PeripheryAdapterTests {
         production.statuses[.production] = 1
         try await Self.scanning(production, with: try IndexFixtureScan()) { _, outcome, fake in
             #expect(outcome.statuses["periphery"]?.state == .failed)
-            #expect(outcome.statuses["periphery"]?.reason == "outskirts scan (production) exited 1: Error: boom")
+            #expect(outcome.statuses["periphery"]?.reason == "outskirts scan (production) exited 1: `Error: boom`")
             #expect(fake.calls == ["version", "roots", "production"])
         }
     }
@@ -269,7 +269,7 @@ struct PeripheryAdapterTests {
         version.versionStatus = 1
         try await Self.scanning(version, with: try IndexFixtureScan()) { _, outcome, fake in
             #expect(outcome.statuses["periphery"]?.state == .failed)
-            #expect(outcome.statuses["periphery"]?.reason == "outskirts version exited 1: error: unable to start")
+            #expect(outcome.statuses["periphery"]?.reason == "outskirts version exited 1: `error: unable to start`")
             #expect(outcome.statuses["periphery"]?.options.isEmpty == true)
             #expect(fake.calls == ["version"])
         }

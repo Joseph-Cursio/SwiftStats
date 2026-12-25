@@ -56,6 +56,9 @@ struct LawFileFacts {
         let hasSuite: Bool
         /// The witnesses directly in its body, `#if` branches included.
         let witnesses: Set<Witness>
+        /// Whether it is an enum with a case that has associated values,
+        /// `#if` branches included.
+        let hasAssociatedValues: Bool
         /// Whether only its file can see it: it, or a type or extension
         /// around it, is `private` or `fileprivate`, or an extension around
         /// it extends a type that is. For an extension, whether what it

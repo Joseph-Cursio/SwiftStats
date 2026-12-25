@@ -106,7 +106,9 @@ struct CoverageCommand {
             message = SwiftInferTargetRun.reason(for: error, replacing: [])
         }
         let reason = SwiftInferTargetRun.redacted(message, replacing: [(tool, tool.lastPathComponent)] + replacements)
-        return CoverageFailure(description: MarkdownCode.span(display) + " could not be run: \(reason)")
+        return CoverageFailure(
+            description: MarkdownCode.span(display) + " could not be run: " + MarkdownCode.lines(reason)
+        )
     }
 
     /// The failure of the command shown as `display`, which left `output`:
@@ -116,12 +118,12 @@ struct CoverageCommand {
     func failure(_ display: String, output: ProcessOutput) -> CoverageFailure {
         var reason = CoverageStderr.cleaned(output.errorText, replacing: replacements)
         if reason.isEmpty {
-            let standardOutput = String(bytes: output.output, encoding: .utf8) ?? ""
+            let standardOutput = ProcessRunner.text(of: output.output)
             reason = CoverageStderr.cleaned(standardOutput, replacing: replacements)
         }
         return CoverageFailure(
             description: MarkdownCode.span(display) + " exited with status \(output.status)"
-                + (reason.isEmpty ? "" : ": \(reason)")
+                + (reason.isEmpty ? "" : ": " + MarkdownCode.lines(reason))
         )
     }
 }

@@ -132,7 +132,8 @@ enum SwiftCloneDetectorAdapter {
             let command = ([executableName] + pass.flags).joined(separator: " ")
             let count = files.count == 1 ? "1 file" : "\(files.count) files"
             let span = MarkdownCode.span(command)
-            throw Failure(description: "\(span) over \(count) exited with status \(status): \(message)")
+            let said = MarkdownCode.lines(message)
+            throw Failure(description: "\(span) over \(count) exited with status \(status): \(said)")
         }
         return try read(data, pass: pass)
     }
@@ -146,7 +147,8 @@ enum SwiftCloneDetectorAdapter {
         do {
             output = try JSONDecoder().decode(CloneDetectorOutput.self, from: data)
         } catch {
-            throw AdapterError.unreadableOutput(name, "the \(pass.label) run: \(error)")
+            let reason = MarkdownCode.lines(String(describing: error))
+            throw AdapterError.unreadableOutput(name, "the \(pass.label) run: \(reason)")
         }
         guard output.tool == toolName else {
             throw AdapterError.unreadableOutput(name, "the \(pass.label) run names its tool \"\(output.tool)\"")

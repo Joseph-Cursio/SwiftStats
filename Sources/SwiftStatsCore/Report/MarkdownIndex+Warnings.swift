@@ -39,7 +39,7 @@ extension MarkdownIndex {
         lines += ["", "First places:", ""]
         let header = ["Place", "ID", "Message"]
         lines += MarkdownList.lines(warnings, limit: listedPlaces, header: header, empty: "") { warning in
-            [place(warning), warning.rule, warning.message]
+            [place(warning), warning.rule, MarkdownCode.lines(warning.message)]
         }
         return lines + ["", "In plugin targets: \(build.pluginWarnings). Also \(dropped); \(unmapped)."]
     }
@@ -63,7 +63,8 @@ extension MarkdownIndex {
             guard let first = group.first else {
                 continue
             }
-            table.rows.append([first.rule, first.category ?? "—", String(group.count), first.message])
+            let message = MarkdownCode.lines(first.message)
+            table.rows.append([first.rule, first.category ?? "—", String(group.count), message])
         }
         return table.lines(empty: "")
     }

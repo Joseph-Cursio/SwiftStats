@@ -214,11 +214,11 @@ struct MutationCommand {
         let display = "swift build --build-tests"
         let finished = try logged(swift, ["build", "--build-tests"], display: display, stop: .standard, holding: lock)
         guard finished.termination == .exited(0) else {
-            let lines = lastLines(of: finished.output)
+            let said = MarkdownCode.lines(lastLines(of: finished.output))
             let ending = Self.ended(finished.termination)
             let build = MarkdownCode.span(display)
             throw MutationFailure(
-                description: "the warm build (\(build)) \(ending)" + (lines.isEmpty ? "" : ": \(lines)")
+                description: "the warm build (\(build)) \(ending)" + (said.isEmpty ? "" : ": \(said)")
             )
         }
         return finished.milliseconds
@@ -362,7 +362,9 @@ struct MutationCommand {
             if case let ScanError.commandFailed(_, _, text) = error {
                 message = redacted(text)
             }
-            throw MutationFailure(description: MarkdownCode.span(display) + " could not be run: \(message)")
+            throw MutationFailure(
+                description: MarkdownCode.span(display) + " could not be run: " + MarkdownCode.lines(message)
+            )
         }
     }
 }

@@ -147,7 +147,7 @@ struct IndexGroupTests {
             tiers: RequestedTiers(index: true),
             tools: SnapshotHarness.noTools
         ) { outcome in
-            let reason = "swift build exited 1: error: no such module 'Missing'"
+            let reason = "swift build exited 1: `error: no such module 'Missing'`"
             let needs = "needs the build: failed, " + reason
             #expect(outcome.statuses.mapValues(\.reason) == ["build": reason, "index": needs, "periphery": needs])
             #expect(outcome.statuses["build"]?.state == .failed)

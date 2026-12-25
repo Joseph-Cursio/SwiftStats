@@ -275,10 +275,11 @@ extension MutationWorkCopy {
     }
 
     /// What `git <arguments>` prints in `directory`, without the variables
-    /// that name a repository when `isolated` (a command that writes the
-    /// copy; one that reads the package runs as `GitReader`'s do); a
-    /// failure names the `subcommand`, its exit status and its cleaned
-    /// error, each directory in `redactions` replaced by its placeholder.
+    /// that change how git reads pathspecs, as `GitReader` runs it, nor,
+    /// when `isolated` (a command that writes the copy), those that name a
+    /// repository; a failure names the `subcommand`, its exit status and
+    /// its cleaned error, each directory in `redactions` replaced by its
+    /// placeholder.
     @discardableResult
     private static func git(
         _ subcommand: String,
@@ -293,13 +294,13 @@ extension MutationWorkCopy {
                 arguments: arguments,
                 in: directory,
                 environment: checkoutEnvironment,
-                removing: isolated ? repositoryVariables : []
+                removing: GitReader.pathspecVariables.union(isolated ? repositoryVariables : [])
             )
         } catch {
             var reason = "making the copy failed: git \(subcommand)"
             if case let .commandFailed(_, status, text) = error as? ScanError {
                 let cleaned = CoverageStderr.cleaned(text, replacing: redactions)
-                reason += " exited \(status)" + (cleaned.isEmpty ? "" : ": \(cleaned)")
+                reason += " exited \(status)" + (cleaned.isEmpty ? "" : ": " + MarkdownCode.lines(cleaned))
             }
             throw MutationFailure(description: reason)
         }

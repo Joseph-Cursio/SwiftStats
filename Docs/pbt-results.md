@@ -624,7 +624,7 @@ An observation, not a gate. In a scratch copy of the tree measured here, with no
 ## Left open
 
 - Code spans in SwiftEffectInference's heuristic reasons. Since 2026-12-08 the "calls `…`" reason in `inferredVia`, and every collector failure or skip reason that puts a command, tool or executable in a code span, fence it with `MarkdownCode.span` (U15). Text with no backtick keeps its bytes, and a stored report keeps the reasons it was written with (U14). Carry refusal reasons keep one backtick: they are only thrown and printed, never written to Markdown, so U15 doesn't cover them. This item once said they broke in Markdown, which was wrong. The heuristic reasons (``from the callee name `insert` ``) are written by SwiftEffectInference and stored as given, so an escaped callee name can still break their span. They are out of scope here.
-- Tool stderr in collector reasons. A reason quotes the tool's stderr as given after the command's span, so a `*`, `_`, `<`, `[` or backtick in it reaches the Markdown collectors table unescaped. The table escapes only pipes and line breaks.
+- Tool stderr in collector reasons: settled 2026-12-24. Each line of it is a code span (PRD §9), so a `*`, `_`, `<`, `[` or backtick in it shows as written.
 - The kind-first contract.
 - `GlobPattern`'s `==` and `Hashable`.
 - Gap and expansion branches in `CoverageSegmentBuilder`.

@@ -20,6 +20,10 @@
 //  end of each of its lines (`\A` and `\z` still anchor the whole body).
 //  All patterns are case-insensitive.
 //
+//  A commit is a revert when its subject starts as `git revert` writes it
+//  (`Revert "`), with `Revert ` or with the type `revert:`, or its body says
+//  "This reverts commit".
+//
 
 import Foundation
 
@@ -27,6 +31,10 @@ import Foundation
 struct CommitClassifier {
     /// The shortest abbreviated commit hash `.git-blame-ignore-revs` may list.
     private static let minimumHashLength = 7
+
+    /// A subject whose type is `revert`: `revert:` or `revert(scope):`,
+    /// either with a `!` before the colon.
+    private static let revertType = #"^revert(\([^)]*\))?!?:"#
 
     /// How subject patterns compile.
     private static let subjectOptions: NSRegularExpression.Options = [.caseInsensitive]
@@ -92,6 +100,15 @@ struct CommitClassifier {
         return patterns.contains { pattern in pattern.firstMatch(in: text, range: range) != nil }
     }
 
+    /// Whether `commit` undoes another. Only the type `revert:` is read in
+    /// any letter case: a sentence starting "revert" is often about
+    /// something else.
+    private static func isRevert(_ commit: HistoryCommit) -> Bool {
+        commit.subject.hasPrefix("Revert ") || commit.subject.hasPrefix("Revert\"")
+            || commit.subject.range(of: revertType, options: [.regularExpression, .caseInsensitive]) != nil
+            || commit.body.contains("This reverts commit")
+    }
+
     /// The facts of `commit`.
     func facts(of commit: HistoryCommit) -> CommitFacts {
         var files = 0
@@ -124,8 +141,7 @@ struct CommitClassifier {
             bodyMatchesFix: Self.matches(bodyPatterns, commit.body),
             excludedSubject: Self.matches(excludePatterns, commit.subject),
             excludedBody: Self.matches(bodyExcludePatterns, commit.body),
-            isRevertCommit: commit.subject.hasPrefix("Revert ") || commit.subject.hasPrefix("Revert\"")
-                || commit.body.contains("This reverts commit"),
+            isRevertCommit: Self.isRevert(commit),
             testNames: testNames
         )
     }

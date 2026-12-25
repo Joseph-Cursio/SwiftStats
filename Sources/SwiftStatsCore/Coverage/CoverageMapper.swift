@@ -31,8 +31,8 @@ import Foundation
 struct CoverageMapper {
     /// An entry mapped to a record.
     private struct MappedEntry {
-        /// Its mangled name.
-        let name: String
+        /// The entry as the export gives it.
+        let function: CoverageExportFunction
         /// The code regions it gives the record.
         let regions: [CoverageRegion]
         /// Its skipped regions.
@@ -239,7 +239,7 @@ struct CoverageMapper {
             gathered.unmapped.append(CoverageUnmapped(function, path: path, reason: reason))
             return
         }
-        let entry = MappedEntry(name: function.name, regions: code, skipped: skipped)
+        let entry = MappedEntry(function: function, regions: code, skipped: skipped)
         if Self.isTopLevelEntry(function, module: module), let topLevel = placement.topLevelRecord(in: path) {
             gatherTopLevel(function, entry: entry, record: topLevel, path: path, into: &gathered)
             return
@@ -275,7 +275,7 @@ struct CoverageMapper {
         let own = entry.regions.filter { statements.contains($0.start.line) }
         if own.isEmpty == false {
             gathered.entries[record.key, default: []]
-                .append(MappedEntry(name: entry.name, regions: own, skipped: entry.skipped))
+                .append(MappedEntry(function: function, regions: own, skipped: entry.skipped))
         }
         let uncompiled = statements.filter { line in
             function.regions.contains { $0.start.line <= line && line <= $0.end.line } == false
@@ -323,9 +323,8 @@ struct CoverageMapper {
             skipped: CoverageRecordLines.deduplicated(entries.flatMap(\.skipped)),
             nested: nested
         )
-        let names = entries.map(\.name)
         let targets = profiles.bundles.filter { bundle in
-            names.contains { name in (profiles.counts[bundle]?[name] ?? 0) > 0 }
+            entries.contains { profiles.count(of: $0.function, in: bundle) > 0 }
         }
         let tests = link.flatMap { links.linkedTests(of: record, link: $0, targets: targets) }
         return CoverageRecord(

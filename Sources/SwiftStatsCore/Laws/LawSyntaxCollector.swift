@@ -297,6 +297,7 @@ final class LawSyntaxCollector: SyntaxVisitor {
                 writtenInherited: node.inheritanceClause?.inheritedTypes.map(\.type.trimmedDescription) ?? [],
                 hasSuite: attributes.contains { Self.suiteAttributes.contains(CanonicalText.render($0.attributeName)) },
                 witnesses: LawWitnesses.witnesses(in: node.memberBlock.members),
+                hasAssociatedValues: LawWitnesses.hasAssociatedValues(in: node.memberBlock.members),
                 fileScoped: isFileScoped,
                 generics: generics
             ))
