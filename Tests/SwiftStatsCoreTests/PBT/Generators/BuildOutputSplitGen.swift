@@ -5,10 +5,11 @@
 //  Generated build output and a change to its files, for P1.8: a split of
 //  the standard error between two lines, or one valid timing line moved
 //  from the standard error into the task log. A split goes before a line
-//  no message takes and that is no origin note, so neither half's reading
-//  depends on the other's (the line before may still be a header or a
-//  line its message took: then the message ended there); half the splits
-//  go right after a message when there is such a place. A moved line is a
+//  no message takes, that is no origin note and not the picture's line a
+//  message was read on to, so neither half's reading depends on the other's
+//  (the line before may still be a header or a line its message took: then
+//  the message ended there); half the splits go right after a message when
+//  there is such a place. A moved line is a
 //  standard error line that reads as an entry; half the moves take one
 //  right after a header or a line its message took, which ends that
 //  message, when there is one. It goes into the log at a drawn place, with
@@ -39,6 +40,7 @@ enum BuildOutputSplitGen {
             let lines = sample.stderrLines
             let qualifying = lines.indices.dropFirst().filter { index in
                 lines[index].reading != .continuation && BuildOutputSplitGen.isOrigin(lines[index].shape) == false
+                    && BuildOutputGen.endsReadOn(lines[..<index]) == false
             }
             let preferred = qualifying.filter { BuildOutputGen.opensMessage(lines[$0 - 1].reading) }
             let places = afterMessage && preferred.isEmpty == false ? preferred : qualifying

@@ -3,7 +3,8 @@
 //  SwiftStatsCore
 //
 //  Removes terminal escapes from a line of the T1 build's output (M7,
-//  design §6.1). `--no-color-diagnostics` should leave none, but Swift 6.4
+//  design §6.1), and of what a failed tool printed, before it goes into a
+//  reason. `--no-color-diagnostics` should leave none, but Swift 6.4
 //  colours diagnostics and wraps group names in OSC-8 links when it isn't
 //  passed, even into a pipe: ANSI CSI sequences (`ESC [ … final`), OSC
 //  sequences (`ESC ] … BEL` or `ESC ] … ESC \`) and two-character escapes
@@ -21,7 +22,7 @@
 //  and is kept (design B24, decided U13), as the checker reads code points.
 //
 
-/// Takes ANSI and OSC-8 escape sequences out of build output lines.
+/// Takes ANSI and OSC-8 escape sequences out of a tool's output lines.
 enum BuildLineEscapes {
     /// The escape character.
     private static let escape: Unicode.Scalar = "\u{1B}"

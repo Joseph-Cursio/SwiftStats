@@ -25,113 +25,121 @@ struct BuildOutputGenTests {
 
     /// What `counts(.current)` draws: the rules from before step 7's fixes.
     static let currentCounts: [String: Int] = [
-        "CRLF": 889,
-        "a bar in a message line": 648,
-        "a blank line not of spaces ending a message before a plain line": 471,
-        "a footnote ending a message with no ID": 284,
-        "a function body's times to sum": 258,
-        "a macro diagnostic before a near-miss origin": 208,
-        "a macro diagnostic before a padded origin": 107,
-        "a message line ending in white space": 333,
-        "a message taking a line ending in > not led by [#": 169,
-        "a message taking a line led by [# alone": 136,
-        "a message taking a line led by [# and ending in >": 136,
-        "a message taking a line led by [# and holding ]: < with no closing >": 135,
-        "a message taking a line led by other digits and a bar": 333,
-        "a message with no ID taking a line": 556,
-        "a refused timing line right after a message's line": 9,
-        "an empty line ending a message before a plain line": 197,
-        "at the line cap": 23,
-        "crosses the continuation limit": 127,
-        "decoy place": 81,
-        "diagnostic in the log": 821,
-        "diagnostic repeated across files": 149,
+        "CRLF": 892,
+        "a bar in a message line": 655,
+        "a blank line not of spaces ending a message before a plain line": 380,
+        "a footnote ending a message with no ID": 262,
+        "a function body's times to sum": 264,
+        "a macro diagnostic before a near-miss origin": 197,
+        "a macro diagnostic before a padded origin": 101,
+        "a message line ending in white space": 317,
+        "a message read past a blank line": 174,
+        "a message read past a suffix before a blank line": 74,
+        "a message read past the limit": 14,
+        "a message taking a line ending in > not led by [#": 145,
+        "a message taking a line led by [# alone": 138,
+        "a message taking a line led by [# and ending in >": 146,
+        "a message taking a line led by [# and holding ]: < with no closing >": 145,
+        "a message taking a line led by other digits and a bar": 318,
+        "a message with no ID taking a line": 546,
+        "a refused timing line right after a message's line": 15,
+        "a suffix left past a blank line for want of a picture": 335,
+        "an empty line ending a message before a plain line": 203,
+        "at the line cap": 29,
+        "crosses the continuation limit": 108,
+        "decoy place": 70,
+        "diagnostic in the log": 828,
+        "diagnostic repeated across files": 185,
         "diagnostic repeated within a file": 2,
-        "empty declaration": 278,
-        "empty message": 121,
-        "empty standard error": 100,
-        "escaped": 802,
-        "fully stated": 801,
-        "inner suffix": 223,
-        "inserted blank": 305,
-        "invalid UTF-8": 35,
-        "lone CR": 756,
-        "macro origin": 399,
-        "near header": 411,
-        "near origin": 284,
-        "no suffix": 899,
-        "padded origin": 155,
-        "prepend": 507,
-        "reads as continuation": 705,
-        "reads as diagnostic": 944,
-        "reads as entry": 674,
-        "reads as ignored": 914,
-        "reads as other warning": 238,
-        "reads as skipped": 938,
-        "reads as unparsed timing": 459,
-        "reads as unstated": 199,
-        "recorded": 278,
-        "surplus": 301,
-        "truncated escape": 297,
-        "unknown place": 402,
-        "unterminated": 309
+        "empty declaration": 285,
+        "empty message": 96,
+        "empty standard error": 98,
+        "escaped": 808,
+        "fully stated": 820,
+        "inner suffix": 275,
+        "inserted blank": 112,
+        "inserted stop": 180,
+        "invalid UTF-8": 41,
+        "lone CR": 751,
+        "macro origin": 369,
+        "near header": 388,
+        "near origin": 259,
+        "no suffix": 879,
+        "padded origin": 132,
+        "prepend": 472,
+        "reads as continuation": 739,
+        "reads as diagnostic": 945,
+        "reads as entry": 667,
+        "reads as ignored": 901,
+        "reads as other warning": 236,
+        "reads as skipped": 927,
+        "reads as unparsed timing": 463,
+        "reads as unstated": 180,
+        "recorded": 279,
+        "surplus": 274,
+        "truncated escape": 306,
+        "unknown place": 368,
+        "unterminated": 319
     ]
 
     /// What `counts(.decided)` draws: the rules every property draws.
     static let decidedCounts: [String: Int] = [
-        "B10 shape": 249,
-        "B23 shape": 534,
-        "B24 shape": 180,
-        "CRLF": 885,
-        "a bar in a message line": 676,
-        "a blank line not of spaces ending a message before a plain line": 427,
-        "a footnote ending a message with no ID": 261,
-        "a function body's times to sum": 256,
-        "a macro diagnostic before a near-miss origin": 201,
-        "a macro diagnostic before a padded origin": 107,
-        "a message line ending in white space": 311,
-        "a message taking a line ending in > not led by [#": 140,
-        "a message taking a line led by [# alone": 131,
-        "a message taking a line led by [# and ending in >": 132,
-        "a message taking a line led by [# and holding ]: < with no closing >": 146,
-        "a message taking a line led by other digits and a bar": 386,
-        "a message with no ID taking a line": 620,
-        "a refused timing line right after a message's line": 208,
-        "an empty line ending a message before a plain line": 209,
-        "at the line cap": 20,
-        "crosses the continuation limit": 92,
-        "decoy place": 82,
-        "diagnostic in the log": 820,
-        "diagnostic repeated across files": 159,
-        "diagnostic repeated within a file": 1,
-        "empty declaration": 299,
-        "empty message": 89,
-        "empty standard error": 84,
-        "escaped": 806,
-        "fully stated": 791,
-        "inner suffix": 203,
-        "inserted blank": 167,
-        "invalid UTF-8": 38,
-        "lone CR": 743,
-        "macro origin": 364,
-        "near header": 345,
-        "near origin": 264,
-        "no suffix": 914,
-        "padded origin": 150,
-        "prepend": 728,
-        "reads as continuation": 728,
-        "reads as diagnostic": 950,
-        "reads as entry": 719,
-        "reads as ignored": 914,
-        "reads as other warning": 231,
-        "reads as skipped": 913,
-        "reads as unparsed timing": 568,
-        "reads as unstated": 209,
-        "recorded": 279,
-        "surplus": 264,
-        "truncated escape": 294,
-        "unknown place": 420,
-        "unterminated": 326
+        "B10 shape": 240,
+        "B23 shape": 540,
+        "B24 shape": 173,
+        "CRLF": 897,
+        "a bar in a message line": 646,
+        "a blank line not of spaces ending a message before a plain line": 375,
+        "a footnote ending a message with no ID": 248,
+        "a function body's times to sum": 249,
+        "a macro diagnostic before a near-miss origin": 187,
+        "a macro diagnostic before a padded origin": 100,
+        "a message line ending in white space": 301,
+        "a message read past a blank line": 153,
+        "a message read past a suffix before a blank line": 67,
+        "a message read past the limit": 13,
+        "a message taking a line ending in > not led by [#": 151,
+        "a message taking a line led by [# alone": 164,
+        "a message taking a line led by [# and ending in >": 131,
+        "a message taking a line led by [# and holding ]: < with no closing >": 121,
+        "a message taking a line led by other digits and a bar": 341,
+        "a message with no ID taking a line": 639,
+        "a refused timing line right after a message's line": 209,
+        "a suffix left past a blank line for want of a picture": 348,
+        "an empty line ending a message before a plain line": 199,
+        "at the line cap": 32,
+        "crosses the continuation limit": 95,
+        "decoy place": 67,
+        "diagnostic in the log": 818,
+        "diagnostic repeated across files": 150,
+        "empty declaration": 303,
+        "empty message": 95,
+        "empty standard error": 95,
+        "escaped": 820,
+        "fully stated": 789,
+        "inner suffix": 227,
+        "inserted stop": 168,
+        "invalid UTF-8": 35,
+        "lone CR": 746,
+        "macro origin": 384,
+        "near header": 347,
+        "near origin": 246,
+        "no suffix": 895,
+        "padded origin": 130,
+        "prepend": 713,
+        "reads as continuation": 777,
+        "reads as diagnostic": 951,
+        "reads as entry": 696,
+        "reads as ignored": 915,
+        "reads as other warning": 210,
+        "reads as skipped": 886,
+        "reads as unparsed timing": 566,
+        "reads as unstated": 211,
+        "recorded": 271,
+        "surplus": 244,
+        "truncated escape": 286,
+        "unknown place": 388,
+        "unterminated": 304
     ]
 
     /// The shapes counted when either file has them: P1.5's antecedents.
@@ -144,7 +152,11 @@ struct BuildOutputGenTests {
         ("a message taking a line led by other digits and a bar", BuildOutputGen.takesNonASCIIGutter),
         ("a message line ending in white space", BuildOutputGen.endsInWhiteSpace),
         (BuildOutputPBT.emptyLine, BuildOutputGen.endsAtEmptyLine),
-        (BuildOutputPBT.footnoteEnd, BuildOutputGen.endsAtFootnote)
+        (BuildOutputPBT.footnoteEnd, BuildOutputGen.endsAtFootnote),
+        (BuildOutputPBT.readPastBlank, BuildOutputGen.readsPastBlank),
+        (BuildOutputPBT.readPastLimit, BuildOutputGen.readsPastLimit),
+        (BuildOutputPBT.readPastSuffix, BuildOutputGen.readsPastSuffix),
+        (BuildOutputPBT.suffixLeft, BuildOutputGen.leavesSuffix)
     ] + BuildOutputGen.NearFootnote.allCases.map { form in
         (form.label, { BuildOutputGen.takesNearFootnote(form, in: $0) })
     }
@@ -155,7 +167,9 @@ struct BuildOutputGenTests {
     /// bodies at one place have times to sum, a refused timing line comes
     /// right after a header or a line its message took (P1.2's antecedent),
     /// a message with no ID takes a line, a blank line that isn't spaces
-    /// ends a message before a plain line, a macro diagnostic comes before
+    /// ends a message before a plain line, a message is read past a blank
+    /// line or the limit to its ID, or past a suffix before a blank line, or
+    /// leaves one for want of a picture, a macro diagnostic comes before
     /// a near-miss or a padded origin note, a message line holds a bar or
     /// ends in white space, and a message takes a line led by other digits
     /// and a bar (P1.5's), a file is empty or at
@@ -196,45 +210,6 @@ struct BuildOutputGenTests {
             shapes.append("a line ends in a carriage return")
         }
         return output.traits.map(\.rawValue) + readings.map { "reads as \($0)" } + shapes
-    }
-
-    /// The diagnostics `lines` read as, in order, repeats kept.
-    static func diagnostics(in lines: [GeneratedBuildLine]) -> [BuildDiagnostic] {
-        lines.compactMap { line in
-            if case .diagnostic(let diagnostic) = line.reading {
-                return diagnostic
-            }
-            return nil
-        }
-    }
-
-    /// The name of `reading`'s kind.
-    static func reading(of reading: BuildLineReading) -> String {
-        switch reading {
-        case .continuation:
-            "continuation"
-
-        case .diagnostic:
-            "diagnostic"
-
-        case .entry:
-            "entry"
-
-        case .ignored:
-            "ignored"
-
-        case .otherWarning:
-            "other warning"
-
-        case .skipped:
-            "skipped"
-
-        case .unparsedTiming:
-            "unparsed timing"
-
-        case .unstated:
-            "unstated"
-        }
     }
 
     /// How often each label comes up over `draws` outputs under `rules`,
@@ -305,12 +280,12 @@ struct BuildOutputGenTests {
 
         #expect(
             counts == [
-                "a line feed made CRLF": 979,
-                "a synthesized entry": 213,
-                "an entry as read outside the root": 577,
+                "a line feed made CRLF": 977,
+                "a synthesized entry": 196,
+                "an entry as read outside the root": 572,
                 "an entry as read under the root, in a file the package doesn't hold": 233,
-                "an entry on a record": 403,
-                "an entry on a type or the file": 480
+                "an entry on a record": 396,
+                "an entry on a type or the file": 463
             ]
         )
     }

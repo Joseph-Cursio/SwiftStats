@@ -28,6 +28,9 @@ struct CoverageProfiles: Sendable {
     /// ran, by the name `ProfileShow` gives it; a function missing ran 0
     /// times.
     let counts: [String: [String: Int64]]
+    /// Whether a program the tests started, or a dynamic library they
+    /// loaded, wrote profiles of its own, which aren't counted.
+    var hasProgramProfiles = false
     /// The index the build wrote, or why it wasn't read.
     var index: CoverageIndex = .unread("the run read none")
 

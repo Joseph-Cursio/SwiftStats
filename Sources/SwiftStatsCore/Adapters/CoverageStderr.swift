@@ -4,7 +4,9 @@
 //
 //  A failed coverage command's standard error, cut down to a reason (M5): a
 //  failed compile prints the whole multi-kilobyte driver command line,
-//  which would push the located error out of the last lines kept.
+//  which would push the located error out of the last lines kept. The
+//  compiler's colour codes go too (`BuildLineEscapes`): Swift Build colours
+//  its diagnostics even into a file.
 //
 
 import Foundation
@@ -28,16 +30,18 @@ enum CoverageStderr {
         cleanedLines(text, replacing: replacements).suffix(keptLines).joined(separator: "\n")
     }
 
-    /// `text`'s lines, cleaned: the indented lines after an `error: …
-    /// Command line:` header, the rest of the header's own line, and any
-    /// indented line over `commandLineLength` characters are dropped; each
-    /// directory in `replacements` is redacted, however it is spelled; each
-    /// line is trimmed and cut at `lineLimit` characters; blank lines are
-    /// dropped. Every line is kept, for the caller to bound.
+    /// `text`'s lines, cleaned: terminal escapes are taken out; the
+    /// indented lines after an `error: … Command line:` header, the rest of
+    /// the header's own line, and any indented line over
+    /// `commandLineLength` characters are dropped; each directory in
+    /// `replacements` is redacted, however it is spelled; each line is
+    /// trimmed and cut at `lineLimit` characters; blank lines are dropped.
+    /// Every line is kept, for the caller to bound.
     static func cleanedLines(_ text: String, replacing replacements: [(URL, String)]) -> [String] {
         var lines: [String] = []
         var inCommandLine = false
-        for line in text.split(whereSeparator: \.isNewline).map(String.init) {
+        for written in text.split(whereSeparator: \.isNewline) {
+            let line = BuildLineEscapes.strip(String(written)).text
             let indented = line.first?.isWhitespace == true
             if indented, inCommandLine || line.count > commandLineLength {
                 continue

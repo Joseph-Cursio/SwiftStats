@@ -9,13 +9,14 @@
 //  place; diagnostics in every place form with their continuations (short,
 //  long, or long with the ID past the limit), decoys, origin notes and
 //  their near misses, and excerpts; a macro diagnostic before an origin
-//  note; messages with no ID ended by a blank line that isn't spaces only,
-//  an empty line or a footnote, or taking a line that is a footnote but
-//  for one part; a diagnostic interrupted by a valid timing line (B10);
-//  recorded groups; and single lines: plain text, excerpts and boxes,
-//  `info: ` and `error: ` lines and footnotes, SwiftPM's package warning
-//  and Swift Build's summary form, blank lines, and a plain line with an
-//  escape just before a Character that joins its last scalar (B24).
+//  note; messages with no ID ended by a blank line that isn't spaces only
+//  (or read on past it to an ID directly before a picture), an empty line or
+//  a footnote, or taking a line that is a footnote but for one part; a
+//  diagnostic interrupted by a valid timing line (B10); recorded groups; and
+//  single lines: plain text, excerpts and boxes, `info: ` and `error: `
+//  lines and footnotes, SwiftPM's package warning and Swift Build's summary
+//  form, blank lines, and a plain line with an escape just before a
+//  Character that joins its last scalar (B24).
 //
 
 import PropertyBased
@@ -145,13 +146,13 @@ extension CheckerBuildGen {
             BuildOutputGen.text,
             BuildOutputGen.word.optional(valueRate: BuildOutputGen.excerptSuffixRate)
         )
-        .map { line, text, suffix in "\(line) | \(text)" + (suffix.map { " [\($0)]" } ?? "") }),
+        .map { line, text, suffix in (.sourceRow, "\(line) | \(text)" + (suffix.map { " [\($0)]" } ?? "")) }),
         (BuildOutputGen.classWeight, zip(BuildOutputGen.text, Pick.element(of: BuildOutputGen.identifiers))
-            .map { "   |     `- warning: \($0) [\($1)]" }),
-        (BuildOutputGen.classWeight, Pick.element(of: BuildOutputGen.structureLines)),
-        (BuildOutputGen.classWeight, BuildOutputGen.text.map { "   |1 | " + $0 })
+            .map { (.structural, "   |     `- warning: \($0) [\($1)]") }),
+        (BuildOutputGen.classWeight, Pick.element(of: BuildOutputGen.structureLines).map { (.structural, $0) }),
+        (BuildOutputGen.classWeight, BuildOutputGen.text.map { (.structural, "   |1 | " + $0) })
     )
-    .map { BuildLineDraft(.structural, text: $0, traits: []) }
+    .map { (shape: BuildLineShape, text: String) in BuildLineDraft(shape, text: text, traits: []) }
 
     /// A diagnostic: its first line, continuations, maybe an origin note,
     /// and excerpts.
@@ -181,21 +182,23 @@ extension CheckerBuildGen {
     }
     .eraseToAny()
 
-    /// A message with no ID, a blank line that isn't spaces only, and a
-    /// plain line the blank line keeps out of the message.
+    /// A message with no ID, a blank line that isn't spaces only, a plain
+    /// line, which ends with an ID in half, and what says whether the message
+    /// takes them.
     static let blankEnded = zip(
         headerPlace,
         Pick.element(of: BuildOutputGen.severities),
         BuildOutputGen.text,
         Pick.element(of: BuildOutputGen.otherBlanks),
-        BuildOutputGen.continuation
+        BuildOutputGen.afterBlank,
+        BuildOutputGen.lateTail(structural)
     )
-    .map { place, severity, body, blank, after in
+    .map { place, severity, body, blank, after, tail in
         [
             BuildOutputGen.headerLine(place: place, severity: severity, message: SuffixedText(body), decoy: nil),
             BuildLineDraft(.blank, text: blank, traits: []),
             after
-        ]
+        ] + tail
     }
     .eraseToAny()
 

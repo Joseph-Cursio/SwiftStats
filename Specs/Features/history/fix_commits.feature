@@ -65,6 +65,7 @@ Feature: Which commits are fixes
         | Revert "Fix the total"                  |
         | revert: work around a bug in the till   |
         | revert(till): work around a bug         |
+        | revert!: work around a bug in the till  |
       When SwiftStats classifies the commits
       Then the commits are judged:
         | subject                                 | fix | why not          |
@@ -72,6 +73,7 @@ Feature: Which commits are fixes
         | Revert "Fix the total"                  | no  |                  |
         | revert: work around a bug in the till   | no  | excluded-subject |
         | revert(till): work around a bug         | no  | excluded-subject |
+        | revert!: work around a bug in the till  | no  | excluded-subject |
 
     Scenario: A revert is a fix when its own words say so
       Given the commits:
@@ -85,6 +87,8 @@ Feature: Which commits are fixes
         | Fix the crash on an empty basket        | yes |
 
     Scenario: Lint and warning cleanups, and style: and chore: commits, aren't fixes
+      A ! before the colon, which marks a breaking change, makes no difference.
+
       Given the commits:
         | subject                                |
         | Fix SwiftLint line_length              |
@@ -92,6 +96,7 @@ Feature: Which commits are fixes
         | Fix a compiler warning                 |
         | style: tidy up after the bug hunt      |
         | chore(deps): bump past a bug in GRDB   |
+        | chore!: drop the bug workarounds       |
       When SwiftStats classifies the commits
       Then the commits are judged:
         | subject                                | fix | why not          |
@@ -100,6 +105,7 @@ Feature: Which commits are fixes
         | Fix a compiler warning                 | no  | excluded-subject |
         | style: tidy up after the bug hunt      | no  | excluded-subject |
         | chore(deps): bump past a bug in GRDB   | no  | excluded-subject |
+        | chore!: drop the bug workarounds       | no  | excluded-subject |
 
   Rule: A repository's own patterns take the place of the defaults, list by list
 

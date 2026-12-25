@@ -8,16 +8,19 @@
 //  rule the decoy is the place and the rest of the line is the message.
 //  Continuations come short (0 to 3), long (18 to 25, so the limit of 20
 //  is crossed) or long without a suffix until an ID on a line past the
-//  limit, which the message never reaches. A header's message is sometimes
+//  limit, which the message is read on to when a picture comes directly
+//  after it. A header's message is sometimes
 //  empty: the line ends at `<severity>:`. An origin note follows any
 //  header; all but one at `<unknown>` read it, and only when the note
 //  comes right after the lines the message took. Its text may end in
 //  spaces, a tab or a no-break space, which are trimmed; a near miss, a
 //  decorated line with the origin text and another severity or a trailing
 //  form feed, names no origin. A block of its own puts a macro header
-//  right before one of these. Another ends a message with no ID at a blank
-//  line that isn't spaces only, a plain line after it (the blocks around
-//  footnotes are in `BuildOutputGen+Footnotes`). Under the decided rules a
+//  right before one of these. Another puts a blank line that isn't spaces
+//  only after a message with no ID, then a plain line, which the message
+//  takes when it ends with an ID and a picture's line comes directly after
+//  it, and otherwise only on the way to a later one that does (the blocks
+//  around footnotes are in `BuildOutputGen+Footnotes`). Under the decided rules a
 //  diagnostic may also be interrupted: a header with no ID, up to two plain
 //  lines, a timing line, valid or one the grammar refuses (B10: either ends
 //  the message, and a refused one on the standard error is counted), and
@@ -41,8 +44,8 @@ extension BuildOutputGen {
     /// How many continuation lines a long run has (forced: either side of
     /// the limit of 20; the top assumed).
     static let longRun = 18...25
-    /// How many unsuffixed lines come before the ID of a run whose ID the
-    /// message never reaches (forced: at least the limit).
+    /// How many unsuffixed lines come before the ID of a run whose ID is
+    /// past the limit (forced: at least the limit).
     static let unsuffixedRun = BuildOutputInterpreter.continuationLimit...24
     /// How many excerpt lines follow a diagnostic (assumed).
     static let excerptCount = 0...2
@@ -89,6 +92,9 @@ extension BuildOutputGen {
             let line = SuffixedText(body: body, identifier: .valid(identifier), group: .absent)
             return BuildLineDraft(.plain(line), text: line.rendered, traits: [])
         }
+
+    /// The plain line after a blank one: any, or one ending with an ID.
+    static let afterBlank = Gen.frequency((classWeight, continuation), (classWeight, identifiedContinuation))
 
     /// A run of continuation lines: short, long, or long with its ID past
     /// the limit.
@@ -242,19 +248,27 @@ extension BuildOutputGen {
     }
 
     /// A diagnostic whose message has no ID or group, a blank line that
-    /// isn't spaces only (a tab, a no-break or an ideographic space), and
-    /// a plain line, which the blank line keeps out of the message (a
-    /// block of its own, so P1.5 meets it often).
+    /// isn't spaces only (a tab, a no-break or an ideographic space), a
+    /// plain line, which ends with an ID or a group in half, and a
+    /// `lateTail`, which says whether the message takes them (a block of its
+    /// own, so P1.5 meets both often).
     static func blankEnded(_ rules: Rules) -> Generator<[BuildLineDraft], AnySequence<Any>> {
-        zip(headerPlace(rules), Pick.element(of: severities), text, Pick.element(of: otherBlanks), continuation)
-            .map { place, severity, body, blank, after in
-                [
-                    headerLine(place: place, severity: severity, message: SuffixedText(body), decoy: nil),
-                    BuildLineDraft(.blank, text: blank, traits: []),
-                    after
-                ]
-            }
-            .eraseToAny()
+        zip(
+            headerPlace(rules),
+            Pick.element(of: severities),
+            text,
+            Pick.element(of: otherBlanks),
+            afterBlank,
+            lateTail(structural)
+        )
+        .map { place, severity, body, blank, after, tail in
+            [
+                headerLine(place: place, severity: severity, message: SuffixedText(body), decoy: nil),
+                BuildLineDraft(.blank, text: blank, traits: []),
+                after
+            ] + tail
+        }
+        .eraseToAny()
     }
 
     /// Whether, in `lines`, a blank line that isn't spaces only comes right
@@ -263,7 +277,7 @@ extension BuildOutputGen {
     static func endsAtOtherBlank(_ lines: [GeneratedBuildLine]) -> Bool {
         lines.indices.dropFirst().dropLast().contains { index in
             let blank = lines[index]
-            return blank.shape == .blank && blank.text.contains { $0 != " " }
+            return blank.shape == .blank && blank.reading == .skipped && blank.text.contains { $0 != " " }
                 && opensMessage(lines[index - 1].reading) && lines[index + 1].shape.continuesMessage
         }
     }
@@ -283,11 +297,12 @@ extension BuildOutputGen {
         }
     }
 
-    /// Whether, in `lines`, a header or a line its message took ends in
-    /// white space, which only the end of a whole message drops.
+    /// Whether, in `lines`, a header or a line its message took, not a blank
+    /// one, ends in white space, which only the end of a whole message drops.
     static func endsInWhiteSpace(_ lines: [GeneratedBuildLine]) -> Bool {
         lines.contains { line in
-            opensMessage(line.reading) && line.text.unicodeScalars.last?.properties.isWhitespace == true
+            opensMessage(line.reading) && line.shape != .blank
+                && line.text.unicodeScalars.last?.properties.isWhitespace == true
         }
     }
 

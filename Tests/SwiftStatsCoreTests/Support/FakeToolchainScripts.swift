@@ -105,7 +105,9 @@ enum FakeToolchainScripts {
 
     /// `llvm-profdata`: `--version` as a swift.org toolchain prints it,
     /// `merge` (which writes its `-o` file) and `show`, which prints the
-    /// scenario's text for the signature its profile is named by.
+    /// scenario's text for the signature its profile is named by: what a
+    /// merged profile's ran, or every function of a raw one's binary, by
+    /// default a test runner that didn't run.
     static let profdata = """
         case "$1" in
             --version)
@@ -124,6 +126,13 @@ enum FakeToolchainScripts {
             show)
                 if fails show; then echo "error: unable to show" >&2; exit 1; fi
                 for profile in "$@"; do :; done
+                case "$profile" in *.profraw)
+                    signature="$(basename "$profile" | sed 's/^[A-Za-z ]*//; s/_.*//')"
+                    if [ -f "$s/raw-$signature" ]; then cat "$s/raw-$signature"; exit 0; fi
+                    printf 'Counters:\\n  %s:\\n    Function count: 0\\n' \
+        '$s6ATests28__SwiftPMGeneratedTestRunnerV4mainyyYaFZ'
+                    exit 0 ;;
+                esac
                 build="$(dirname "$profile")"
                 substituted "$s/show-$(basename "$profile" .profdata)" "$build"
                 exit 0 ;;

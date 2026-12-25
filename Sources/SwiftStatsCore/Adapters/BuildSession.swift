@@ -178,9 +178,10 @@ struct BuildSession {
     }
 
     /// The reason a build that exited `status` and wrote `text` to
-    /// standard error failed for. Timing lines and Swift Build's `info:`
-    /// lines (`-v`'s target graph, printed before anything is compiled)
-    /// are dropped first; then the reason is the first lines from the
+    /// standard error failed for. Terminal escapes are taken out, which the
+    /// driver's own errors hold whatever the flags, and timing lines and
+    /// Swift Build's `info:` lines (`-v`'s target graph, printed before
+    /// anything is compiled) are dropped first; then the reason is the first lines from the
     /// first error line (`error: …`, or a diagnostic of severity `error`)
     /// on, or, when no line is an error, the last lines; at most
     /// `CoverageStderr.keptLines` either way, cleaned as a coverage
@@ -188,7 +189,7 @@ struct BuildSession {
     static func failureReason(status: Int32, stderr text: String, replacing replacements: [(URL, String)]) -> String {
         let kept = text
             .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map(String.init)
+            .map { BuildLineEscapes.strip(String($0)).text }
             .filter { BuildLineGrammar.timingEntry($0) == nil && $0.hasPrefix(infoPrefix) == false }
         let lines: [String]
         if let first = kept.firstIndex(where: isErrorLine) {

@@ -48,7 +48,7 @@ struct BuildOutputExampleTests {
     }
 
     /// The decided-rules generator draws a diagnostic twice within one file
-    /// in only 1 of 1,000 outputs (its meta-test), so P1.5's random runs
+    /// in none of 1,000 outputs (its meta-test), so P1.5's random runs
     /// leave this case to this example: a reader keeping diagnostics once
     /// only across the two files would almost always pass them.
     @Test("the recorded diagnostics printed twice in the standard error are each kept once")
@@ -73,25 +73,25 @@ struct BuildOutputExampleTests {
     /// though Python's `str.strip()` counts them. The checker follows
     /// Swift, and the differential's B9 entry explains only a checker
     /// that drifts back. So a message with no ID takes a line of the four
-    /// and the ID after it, while a line of U+00A0 and U+3000, white space
-    /// to Swift, ends a message, leaving the ID after it unread.
+    /// and the line after it, while a line of U+00A0 and U+3000, white space
+    /// to Swift, ends a message that no later line ends with an ID.
     @Test("""
-        a line of U+001C to U+001F isn't blank, so a message with no ID takes it and the ID after it; a line of \
+        a line of U+001C to U+001F isn't blank, so a message with no ID takes it and the line after it; a line of \
         other white space ends one (B9)
         """)
     func separatorLineNotBlank() {
         let separators = "\u{1C}\u{1D}\u{1E}\u{1F}"
         let place = BuildOutputInterpreterTests.place
-        let identified = SuffixedText(body: "x", identifier: .valid("bridged_warning"), group: .absent)
+        let after = SuffixedText("x")
         let taken = [
             BuildOutputInterpreterTests.header(SuffixedText("open"), location: .file(place), severity: .warning),
             BuildOutputInterpreterTests.plain(SuffixedText(separators)),
-            BuildOutputInterpreterTests.plain(identified)
+            BuildOutputInterpreterTests.plain(after)
         ]
         let ended = [
             BuildOutputInterpreterTests.header(SuffixedText("shut"), location: .file(place), severity: .error),
             BuildLineDraft(.blank, text: "\u{A0}\u{3000}", traits: []),
-            BuildOutputInterpreterTests.plain(identified)
+            BuildOutputInterpreterTests.plain(after)
         ]
         let sample = GeneratedBuildOutput(
             rules: .decided,
@@ -102,7 +102,6 @@ struct BuildOutputExampleTests {
 
         #expect(BuildOutputPBT.checkDiagnostics(sample, read: read))
         #expect(read.diagnostics.map(\.message) == ["open\n\(separators)\nx", "shut"])
-        #expect(read.diagnostics.map(\.identifier) == ["bridged_warning", nil])
     }
 
     /// The generator's byte order marks start only lines whose reading

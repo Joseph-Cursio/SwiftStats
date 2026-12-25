@@ -5,7 +5,8 @@ import Testing
 /// How the build-output generator labels and writes fixed lines, each
 /// expectation written by hand from `BuildOutputReader`'s,
 /// `BuildLineGrammar`'s and `DiagnosticText`'s doc comments: the limit of
-/// 20 continuation lines, the last line that completes a message, the
+/// 20 continuation lines, the last line that completes a message, one past
+/// the limit or a blank line that does directly before a picture, the
 /// first-match rule, the origin note, the guards around wild lines and
 /// malformed timing lines, line breaks and escapes, and the recorded lines
 /// being real. A wrong label would make a property fail on a correct
@@ -77,10 +78,9 @@ struct BuildOutputInterpreterTests {
         BuildFileDraft(blocks: blocks, decorations: [], terminated: true)
     }
 
-    @Test("a message takes at most 20 lines, so an ID on a later line is never read")
+    @Test("a message that no line ends with an ID takes at most 20 lines")
     func continuationLimit() {
-        let lines = (1...21).map { Self.plain(SuffixedText("line\($0)")) }
-            + [Self.plain(SuffixedText(body: "late", identifier: .valid("late_id"), group: .absent))]
+        let lines = (1...22).map { Self.plain(SuffixedText("line\($0)")) }
         let drafts = [Self.header(SuffixedText("first"), location: .file(Self.place), severity: .warning)] + lines
 
         let labels = BuildOutputInterpreter.label(drafts, timings: true)
@@ -98,6 +98,40 @@ struct BuildOutputInterpreterTests {
         #expect(labels[0].traits == [.crossesLimit, .noSuffix])
         #expect(labels[1...20].allSatisfy { $0.reading == .continuation })
         #expect(labels[21...].map(\.reading) == [.ignored, .ignored])
+    }
+
+    @Test("""
+        a message with no ID at once is read on, past the limit and blank lines, to a line that ends with one \
+        directly before a picture's, and only to that
+        """)
+    func lateEnd() {
+        let open = Self.header(SuffixedText("first"), location: .file(Self.place), severity: .warning)
+        let blank = BuildLineDraft(.blank, text: "", traits: [])
+        let word = Self.plain(SuffixedText("word"))
+        let late = Self.plain(SuffixedText(body: "late", identifier: .valid("late_id"), group: .absent))
+        let severity = SuffixedText(body: "/p/a.swift:3: warning: w", identifier: .valid("an_id"), group: .absent)
+        let stop = BuildLineDraft(.stopper, text: "info: done", traits: [])
+        let picture = BuildLineDraft(.sourceRow, text: "12 | x", traits: [])
+        let note = "`- /p/a.swift:3:4: note: expanded code originates here"
+        let origin = BuildLineDraft(.origin(Self.place), text: note, traits: [])
+        let consumed = [
+            Array(repeating: word, count: 25) + [late, picture],
+            [blank, word, blank, blank, late, origin],
+            [blank, late, word, late, blank, late, picture, blank, late, picture],
+            Array(repeating: word, count: 25) + [late],
+            [blank, late],
+            [blank, late, word, picture],
+            [blank, late, blank, picture],
+            [blank, late, stop],
+            [blank, Self.plain(severity), late, picture],
+            [blank, stop, late, picture],
+            [blank, picture, late, picture],
+            [word, blank, word, picture]
+        ].map { lines in
+            BuildOutputInterpreter.message(at: 0, in: [open] + lines)?.consumed
+        }
+
+        #expect(consumed == [26, 5, 6, 20, 0, 0, 0, 0, 0, 0, 0, 1])
     }
 
     @Test("a message ends at the last line after which it is complete, keeping an inner suffix (M7 C2)")
@@ -186,14 +220,14 @@ struct BuildOutputInterpreterTests {
         #expect(decided.last?.reading == .unparsedTiming)
     }
 
-    @Test("a wild line gets a blank line on each side and leaves the diagnostics unstated, the entries stated")
+    @Test("a wild line gets a line ending any message on each side; its file states no diagnostics, but its entries")
     func wildLine() {
         let entry = TimingEntry(kind: .expression, hundredths: 150, place: nil, declaration: nil)
         let timing = BuildLineDraft(.timing(entry), text: "1.5ms\t<invalid loc>", traits: [])
         let wild = BuildLineDraft(wildBytes: [UInt8(ascii: "a"), 0xFF, UInt8(ascii: "b")])
         let output = GeneratedBuildOutput(rules: .current, stderr: Self.file([[timing], [wild]]), log: Self.file([]))
 
-        #expect(output.stderrLines.map(\.reading) == [.entry(entry), .skipped, .unstated, .skipped])
+        #expect(output.stderrLines.map(\.reading) == [.entry(entry), .ignored, .unstated, .ignored])
         #expect(output.stderrLines[2].traits == [.invalidUTF8])
         #expect(output.entries == [entry])
         #expect(output.expected == nil)

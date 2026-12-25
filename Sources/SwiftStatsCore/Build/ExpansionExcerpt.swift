@@ -25,8 +25,9 @@
 //        +-------------------------------------------
 //
 //  A row with a `:` for the bar stands for lines left out, when a note is
-//  far from the diagnostic. The picture ends at a blank line; a line in it
-//  that is no row is a note's second line, or another job's.
+//  far from the diagnostic. The picture ends at a blank line, unless it is
+//  in the picture's copy of the diagnostic's own message; a line in it that
+//  is no row is a note's second line, or another job's.
 //
 
 /// Lines of a macro's expansion, one of them a diagnostic's.

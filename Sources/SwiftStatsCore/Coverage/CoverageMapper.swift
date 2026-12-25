@@ -62,7 +62,9 @@ struct CoverageMapper {
         + "innermost record, top-level entry (async too) by statement lines; closures folded; regions deduplicated by "
         + "range, max count; record lines by llvm-cov's per-function line rule over the record's regions, "
         + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule; " + markerRule
-        + "; lazy getters and initial values' uncalled or kept closures apart"
+        + ", one in a default argument or static value only by a region in it, unsure when the count can't tell"
+        + "; lazy getters and initial values' uncalled or kept closures apart, by the labels of the module's "
+        + "initialisers"
     /// A record's reason when no test bundle has code for it.
     static let noData = "no coverage data"
     /// A record's reason when none of its module's files is in the export.
@@ -168,12 +170,13 @@ struct CoverageMapper {
         var fileLines: [String: [CoverageLineIterator.Line]] = [:]
         var markers: [String: [CoverageMarkerLine]] = [:]
         let regions = CoverageFileRegions.byFile(export.functions)
+        let getters = ThrowingGetters.names(in: parsed.values.map(\.file))
         for file in export.files {
             if case let .kept(path, _) = classes[file.filename] {
                 let lines = CoverageLineIterator.lines(of: file.segments)
                 fileLines[path] = lines
                 markers[path] = CoverageMarkerLines
-                    .lines(in: parsed[path], regions: regions[file.filename], lines: lines)
+                    .lines(in: parsed[path], regions: regions[file.filename], lines: lines, getters: getters)
                 let counts = file.segments.map { (line: $0.line, count: $0.executionCount) }
                 gathered.saturated.formUnion(Self.saturation(counts, in: path))
             }

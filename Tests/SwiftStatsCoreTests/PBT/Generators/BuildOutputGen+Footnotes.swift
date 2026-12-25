@@ -106,7 +106,8 @@ extension BuildOutputGen {
 
     /// A diagnostic whose message has no ID or group, an empty line or a
     /// group's footnote, and a plain line, which the line before keeps out
-    /// of the message (a block of its own, so P1.5 meets both often).
+    /// of the message, unless it is empty and the plain one ends with an ID
+    /// or a group and the next block starts with a picture (a block of its own, so P1.5 meets both often).
     static func stopEnded(_ rules: Rules) -> Generator<[BuildLineDraft], AnySequence<Any>> {
         zip(
             headerPlace(rules),
@@ -130,7 +131,7 @@ extension BuildOutputGen {
     static func endsAtEmptyLine(_ lines: [GeneratedBuildLine]) -> Bool {
         lines.indices.dropFirst().dropLast().contains { index in
             let empty = lines[index]
-            return empty.written.isEmpty && empty.lineBreak == "\n"
+            return empty.written.isEmpty && empty.lineBreak == "\n" && empty.reading == .skipped
                 && opensMessage(lines[index - 1].reading) && lines[index + 1].shape.continuesMessage
         }
     }

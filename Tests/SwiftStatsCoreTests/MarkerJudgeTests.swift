@@ -65,6 +65,18 @@ struct MarkerJudgeTests {
         #expect(computed?.contains(RiskyUntested.olderLimit + RiskyUntested.limits) == true)
         let fresh = RiskyUntested.compute(try RiskyFixture.stored())?.rule
         #expect(fresh?.contains(RiskyUntested.olderLimit) == false)
+        #expect(fresh?.contains(RiskyUntested.otherRuleLimit) == false)
+    }
+
+    @Test("coverage that another rule for crash markers judged is reported as it was stored, and the rule says so")
+    func anotherRule() throws {
+        let snapshot = try RiskyFixture.storedByAnotherRule()
+        let computed = try #require(RiskyUntested.compute(snapshot))
+
+        #expect(MarkerJudge.saysMarkers(snapshot))
+        #expect(computed.rule.hasSuffix("; " + RiskyUntested.otherRuleLimit + RiskyUntested.limits))
+        #expect(computed.rule.contains(RiskyUntested.olderLimit) == false)
+        #expect(computed.scored.count == RiskyUntested.compute(try RiskyFixture.stored())?.scored.count)
     }
 
     @Test("""

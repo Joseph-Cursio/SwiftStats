@@ -76,9 +76,18 @@ struct MarkerJudge {
     /// Whether `snapshot`'s coverage was mapped by a rule that says which
     /// crash markers ran (issue 65).
     static func saysMarkers(_ snapshot: StoredSnapshot) -> Bool {
-        snapshot.info.collectors
-            .filter { $0.name == CoverageAdapter.name }
-            .contains { run in run.options.contains { $0.contains(CoverageMapper.markerRule) } }
+        coverageOptions(snapshot).contains { $0.contains(CoverageMapper.markerRule) }
+    }
+
+    /// Whether `snapshot`'s coverage was mapped by the rule this build maps
+    /// by.
+    static func judgesAsNow(_ snapshot: StoredSnapshot) -> Bool {
+        coverageOptions(snapshot).contains("map: " + CoverageMapper.rule)
+    }
+
+    /// The options `snapshot`'s coverage was collected with.
+    private static func coverageOptions(_ snapshot: StoredSnapshot) -> [String] {
+        snapshot.info.collectors.filter { $0.name == CoverageAdapter.name }.flatMap(\.options)
     }
 
     /// The directory of the file at `path`, relative to the package root;

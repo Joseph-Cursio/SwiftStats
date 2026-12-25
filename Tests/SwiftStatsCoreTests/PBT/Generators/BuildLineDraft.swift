@@ -18,6 +18,8 @@ struct BuildLineDraft: Hashable, Sendable {
     private static let prependScalars = Set(UnicodeGen.prepend.flatMap(\.unicodeScalars))
     /// A blank line the interpreter inserted.
     static let insertedBlank = Self(.blank, text: "", traits: [.insertedBlank])
+    /// A line the interpreter inserted that ends any message.
+    static let insertedStop = Self(.stopper, text: "info: stop", traits: [.insertedStop])
 
     /// The kind of line.
     let shape: BuildLineShape

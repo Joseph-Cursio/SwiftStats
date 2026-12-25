@@ -141,6 +141,18 @@ struct ScannerRobustnessTests {
         }
     }
 
+    @Test("a failing command's reason holds none of the colour codes it printed")
+    func failureReasonColours() {
+        let script = "printf '\\033[1;31merror: \\033[0mno\\n\\033[0;36m\\033[0m\\n' >&2; exit 1"
+        #expect(throws: ScanError.commandFailed("/bin/sh -c \(script)", 1, "error: no")) {
+            try ProcessRunner.run(
+                executable: "/bin/sh",
+                arguments: ["-c", script],
+                in: FileManager.default.temporaryDirectory
+            )
+        }
+    }
+
     @Test("a failing command's reason shows though it holds a byte that isn't UTF-8, on either output")
     func failureReasonNotUTF8() throws {
         let directory = FileManager.default.temporaryDirectory

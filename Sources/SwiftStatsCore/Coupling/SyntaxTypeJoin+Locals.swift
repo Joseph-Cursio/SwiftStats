@@ -9,8 +9,8 @@
 //  type's `localTo` and bounds the records it joins. When the function
 //  joins no record, SwiftCodeMetrics' key stands in, its module named by
 //  target, and its own record's bytes bound the records; when no
-//  SwiftCodeMetrics record has the key, the type's records are those in
-//  no SwiftStats function record.
+//  SwiftCodeMetrics record has the key, the type is in an initial value or
+//  attributes, which `SyntaxTypeJoin.LocalContexts` finds.
 //
 
 import SwiftCodeMetrics
@@ -23,12 +23,8 @@ extension SyntaxTypeJoin {
         /// Whether the function joined no SwiftStats record, so `key`
         /// is SwiftCodeMetrics'.
         let isFallback: Bool
-        /// The file of the function's record; nil when no record has
-        /// the key.
-        let file: String?
-        /// The tree bytes of the function's record; nil when no record
-        /// has the key.
-        let range: Range<Int>?
+        /// Where the function's record lies; nil when no record has the key.
+        let area: Area?
     }
 
     /// The SwiftCodeMetrics function records local types name, and the
@@ -87,18 +83,18 @@ extension SyntaxTypeJoin {
                 return Enclosing(
                     key: joined.key,
                     isFallback: false,
-                    file: joined.file,
-                    range: offsets.range(of: joined.range, in: joined.file)
+                    area: offsets.range(of: joined.range, in: joined.file).map { Area(file: joined.file, range: $0) }
                 )
             }
             let key = "\(names.target(of: localTo.module))::\(localTo.text)" + (localTo.file.map { " @ \($0)" } ?? "")
             guard let found else {
-                return Enclosing(key: key, isFallback: true, file: nil, range: nil)
+                return Enclosing(key: key, isFallback: true, area: nil)
             }
             let walked = syntax.modules[module]
             let file = walked.files.first { $0.records.contains(found) }?.path
             let bytes = walked.analysis.functions[found].range
-            return Enclosing(key: key, isFallback: true, file: file, range: bytes.start ..< max(bytes.start, bytes.end))
+            let area = file.map { Area(file: $0, range: bytes.start ..< max(bytes.start, bytes.end)) }
+            return Enclosing(key: key, isFallback: true, area: area)
         }
 
         /// Whether the type record at `record` lies in no SwiftStats

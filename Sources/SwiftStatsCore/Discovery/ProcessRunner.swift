@@ -295,10 +295,11 @@ enum ProcessRunner {
         return handle
     }
 
-    /// The last `maximumReasonLines` non-empty lines of `text`, joined.
+    /// The last `maximumReasonLines` non-empty lines of `text`, without
+    /// terminal escapes, joined.
     private static func lastLines(of text: String) -> String {
         text.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { BuildLineEscapes.strip(String($0)).text.trimmingCharacters(in: .whitespaces) }
             .filter { $0.isEmpty == false }
             .suffix(maximumReasonLines)
             .joined(separator: "\n")

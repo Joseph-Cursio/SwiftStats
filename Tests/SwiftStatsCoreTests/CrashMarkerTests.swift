@@ -20,7 +20,7 @@ struct CrashMarkerTests {
     /// rule, SwiftProjectLint's line and where its `!` is.
     private static func markers(_ text: String) throws -> [String] {
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-        return CrashMarkerPositions.markers(of: file, module: "Lib").map { marker in
+        return CrashMarkerPositions.markers(of: file, module: "Lib", getters: []).map { marker in
             "\(marker.rule) \(marker.line) \(marker.position.line):\(marker.position.column)"
         }
     }
@@ -36,7 +36,8 @@ struct CrashMarkerTests {
             line: 1,
             position: SourcePosition(line: 1, column: column),
             basis: basis,
-            path: .unknown
+            path: .unknown,
+            value: nil
         )
     }
 
@@ -181,6 +182,66 @@ struct CrashMarkerTests {
         // A line no region maps.
         let regions = CoverageFileRegions([])
         #expect(CoverageMarkerLines.lines(of: marker, regions: regions, lines: []).isEmpty)
+    }
+
+    @Test("a marker in a default argument or a static property has no count but by a region that starts there")
+    func value() {
+        let marker = CrashMarkerPositions.Marker(
+            rule: "forceTry",
+            line: 1,
+            position: SourcePosition(line: 1, column: 12),
+            basis: .region,
+            path: .unknown,
+            value: SourcePosition(line: 1, column: 8)
+        )
+
+        #expect(Self.lines([marker], [(1..<30, 2)], on: Self.partlyRun) == ["forceTry 0,1,0/1"])
+        #expect(Self.lines([marker], [(1..<30, 0), (7..<20, 0)], on: Self.partlyRun) == ["forceTry 0,1,0/1"])
+        #expect(Self.lines([marker], [(1..<30, 2), (8..<20, 0)], on: Self.partlyRun) == ["forceTry 1,0,0/1"])
+        #expect(Self.lines([marker], [(1..<30, 0), (10..<20, 1)], on: Self.partlyRun) == ["forceTry 0,0,0/1"])
+    }
+
+    @Test("a default argument and a static property's value start where the compiler stops counting", arguments: [
+        ("func f() { func g(_ a: Int = b!) { } }", 28),
+        ("func f() { struct A { init(_ a: Int = b!) { } } }", 37),
+        ("func f() { struct A { subscript(_ a: Int = b!) -> Int { 1 } } }", 42),
+        ("func f() { enum A { case b(Int = c!) } }", 32),
+        ("func f() { struct A { static let b = c! } }", 23),
+        ("func f() { struct A { static var b = c ? d : e! } }", 23),
+        ("func f() { struct A { static var b = if c { d! } else { e } } }", 23),
+        ("func f() { struct A { @B(c!) static var d = 1 } }", 23),
+        ("func f() { struct A { let b = c! } }", nil),
+        ("func f() { struct A { lazy var b = c! } }", nil),
+        ("func f() { struct A { static let b = { c! }() } }", nil),
+        ("func f() { struct A { static var b: Int { c! } } }", nil),
+        ("func f() { struct A { static func b() { c! } } }", nil),
+        ("func f() { func g(_ a: () -> Int = { b! }) { } }", nil),
+        ("func f() { func g(_ a: Int = 1) { b! } }", nil),
+        ("func f() { var a = b! }", nil)
+    ] as [(String, Int?)])
+    func valueStart(code: String, column: Int?) throws {
+        let file = try #require(SourceDecoding.parsedFile(Data(code.utf8), path: "Sources/Lib/Lib.swift"))
+        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [])
+
+        #expect(markers.map { $0.value?.column } == [column])
+    }
+
+    @Test("a property's getter that can throw is found by its name, and nothing else that throws is")
+    func throwingGetters() throws {
+        let text = """
+            struct A {
+                var a: Int { get throws { 1 } }
+                var `b`: Int { get async throws(C) { 1 } }
+                var c: Int { get async { try! d() } }
+                var e: Int { 1 }
+                subscript(f: Int) -> Int { get throws { 1 } }
+                func g() throws -> Int { 1 }
+            }
+            protocol H { var h: Int { get throws } }
+            """
+        let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
+
+        #expect(ThrowingGetters.names(in: [file]) == ["a", "b", "h"])
     }
 
     @Test("a marker in no region has no count")

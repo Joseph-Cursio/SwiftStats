@@ -15,14 +15,17 @@
 //  most 20, up to the last of them after which the joined text ends with
 //  an ID or a group (all of them when none does), which are read from that
 //  end (`DiagnosticText`), so a quoted source line ending ` [word]` doesn't
-//  end it early; a macro diagnostic's place is the origin note on the line
-//  after its message, and one that a `#sourceLocation` in the expansion
-//  places in a file has the note too, its code read from the picture after
-//  it (`ExpansionExcerpt`). A line starting `warning: ` that is none of these
-//  (Swift Build's summary form, a manifest command `-v` prints as a
-//  warning, SwiftPM's own package warnings) is counted; every other line
-//  is ignored. The two files' diagnostics are kept once each, standard
-//  error first.
+//  end it early. When none of them does, the message may quote a blank line
+//  or more than 20 lines of source, so it is read on, past blank lines, to
+//  the picture the compiler prints after it, and takes the lines up to there
+//  when the last of them ends with an ID or a group (`lateEnd`). A macro
+//  diagnostic's place is the origin note on the line after its message, and
+//  one that a `#sourceLocation` in the expansion places in a file has the
+//  note too, its code read from the picture after it (`ExpansionExcerpt`). A
+//  line starting `warning: ` that is none of these (Swift Build's summary
+//  form, a manifest command `-v` prints as a warning, SwiftPM's own package
+//  warnings) is counted; every other line is ignored. The two files'
+//  diagnostics are kept once each, standard error first.
 //
 
 import Foundation
@@ -43,8 +46,13 @@ enum BuildOutputReader {
         var otherWarnings = 0
     }
 
-    /// How many lines can continue a diagnostic's message.
+    /// How many lines can continue a diagnostic's message that doesn't end
+    /// with an ID or a group.
     static let continuationLimit = 20
+    /// How many lines a message read on to its picture (`lateEnd`) can take
+    /// after its first. Assumed: more than a quoted call has, and few enough
+    /// that a warning with no ID can't take a line from far down the log.
+    static let lateEndLimit = 200
     /// What a line Swift Build prints as a warning but isn't a diagnostic
     /// starts with, as scalars: a combining mark after its space doesn't
     /// hide it (decided U13).
@@ -121,6 +129,47 @@ enum BuildOutputReader {
         return file
     }
 
+    /// How many of the `following` lines a message whose first line is
+    /// `first` takes: up to the last, of those that can continue it, after
+    /// which the joined text ends with an ID or a group, since a quoted
+    /// source line ending ` [word]` reads as one, but the real suffix comes
+    /// on a later line; when none does, up to a later line that ends it so
+    /// before its picture (`lateEnd`), or all of them when there is none.
+    private static func continuation(of first: Substring, in following: ArraySlice<String>) -> Int {
+        var joined = String(first)
+        var taken = 0
+        var complete = DiagnosticText(joined).isComplete ? 0 : nil
+        for line in following.prefix(continuationLimit) {
+            guard BuildLineGrammar.continues(line) else {
+                break
+            }
+            joined += "\n" + line
+            taken += 1
+            if DiagnosticText(joined).isComplete {
+                complete = taken
+            }
+        }
+        return complete ?? lateEnd(in: following, after: taken) ?? taken
+    }
+
+    /// How many of the `following` lines a message takes that has no ID or
+    /// group in the first `taken`: the blank ones and those `continuesLate`
+    /// lets in, up to the first other, when that one starts the picture (a
+    /// numbered row of source or an origin note) and the line directly before
+    /// it ends with an ID or a group; nil otherwise. No
+    /// other end counts: a quoted source line ending ` [word]` can come before
+    /// a blank line, and so can another tool's, after a message with no ID.
+    private static func lateEnd(in following: ArraySlice<String>, after taken: Int) -> Int? {
+        let near = following.prefix(lateEndLimit + 1).dropFirst(taken)
+        let open = near.prefix { BuildLineGrammar.isBlank($0) || BuildLineGrammar.continuesLate($0) }
+        guard let last = open.last, DiagnosticText(last).isComplete,
+              let picture = near.dropFirst(open.count).first, BuildLineGrammar.startsPicture(picture)
+        else {
+            return nil
+        }
+        return taken + open.count
+    }
+
     /// The diagnostic `header` begins, and how many of the `following`
     /// lines its message's continuation took (the origin note after a
     /// diagnostic in a macro expansion, and the picture after that, are
@@ -129,27 +178,8 @@ enum BuildOutputReader {
         _ header: DiagnosticHeader,
         following: ArraySlice<String>
     ) -> (diagnostic: BuildDiagnostic, consumed: Int) {
-        var joined = String(header.message)
-        var consumed = 0
-        // The message ends at the last line, of those that can continue it,
-        // after which the joined text ends with an ID or a group: a quoted
-        // source line ending ` [word]` reads as one, but the real suffix
-        // comes on a later line.
-        var complete = DiagnosticText(joined).isComplete ? (text: joined, consumed: 0) : nil
-        for line in following.prefix(continuationLimit) {
-            guard BuildLineGrammar.continues(line) else {
-                break
-            }
-            joined += "\n" + line
-            consumed += 1
-            if DiagnosticText(joined).isComplete {
-                complete = (joined, consumed)
-            }
-        }
-        if let complete {
-            joined = complete.text
-            consumed = complete.consumed
-        }
+        let consumed = continuation(of: header.message, in: following)
+        let joined = ([String(header.message)] + following.prefix(consumed)).joined(separator: "\n")
         let rest = following.dropFirst(consumed)
         var origin = rest.first.flatMap(BuildLineGrammar.originPlace)
         if case .unknown = header.location {

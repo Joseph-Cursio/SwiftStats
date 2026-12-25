@@ -34,19 +34,15 @@ extension FunctionCollector {
         return .file
     }
 
-    /// What caps the members of `extended`, the type an extension in this
-    /// file extends; nil when the module declares no such type.
-    func typeCap(of extended: String) -> AccessLevel? {
-        typeAccess.memberCap(ofExtended: extended, in: context.file)
-    }
-
-    /// Opens a key context for a binding's initialiser.
-    func pushInitializerContext(for binding: PatternBindingSyntax, owner: SyntaxIdentifier) {
+    /// Opens a key context for a binding's initialiser, `node`. Its key isn't
+    /// numbered, but the one noted is, as SwiftCodeMetrics numbers it.
+    func pushInitializerContext(for binding: PatternBindingSyntax, node: Syntax) {
         let variable = Self.variable(of: binding)
         let declaration = DeclarationRenderer.initializerContext(binding, variable: variable)
         let isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
-        let key = makeKey(declaration: declaration, isFileScoped: isFileScoped).key
-        scopes.append(.record(RecordScope(owner: owner, key: key, conditionDepth: conditions.count, isRecord: false)))
+        let assembled = makeKey(declaration: declaration, isFileScoped: isFileScoped)
+        contexts.append(KeyContext(key: numbered(assembled), node: node))
+        pushContext(key: assembled.key, node: node)
     }
 
     /// Opens a key context for the attributes of a member variable, a global
@@ -58,14 +54,15 @@ extension FunctionCollector {
         // A type's own scope is open already, and says whether it is file-scoped.
         let variable = attributes.parent?.as(VariableDeclSyntax.self)
         let isFileScoped = variable.map { Self.isFileScoped($0.modifiers) } ?? false
-        pushNumberedContext(declaration: declaration, isFileScoped: isFileScoped, owner: attributes.id)
+        pushNumberedContext(declaration: declaration, isFileScoped: isFileScoped, node: Syntax(attributes))
     }
 
-    /// Opens the key context `declaration`, numbered when it is nested and
-    /// repeats, as SwiftCodeMetrics numbers it.
-    func pushNumberedContext(declaration: String, isFileScoped: Bool, owner: SyntaxIdentifier) {
+    /// Opens and notes the key context `declaration`, which `node` is,
+    /// numbered when it is nested and repeats, as SwiftCodeMetrics numbers it.
+    func pushNumberedContext(declaration: String, isFileScoped: Bool, node: Syntax) {
         let key = numbered(makeKey(declaration: declaration, isFileScoped: isFileScoped))
-        scopes.append(.record(RecordScope(owner: owner, key: key, conditionDepth: conditions.count, isRecord: false)))
+        contexts.append(KeyContext(key: key, node: node))
+        pushContext(key: key, node: node)
     }
 
     /// Opens a type scope.
@@ -238,6 +235,11 @@ extension FunctionCollector {
             return .local
         }
         return FunctionAccess(Self.accessLevel(of: node, in: enclosingAccess))
+    }
+
+    /// Opens the key context `key`, which `node` is.
+    private func pushContext(key: String, node: Syntax) {
+        scopes.append(.record(RecordScope(owner: node.id, key: key, conditionDepth: conditions.count, isRecord: false)))
     }
 
     /// Assembles a key from the open scopes (PRD §6.1). Inside a record or

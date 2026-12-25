@@ -40,16 +40,27 @@ extension PackageScanner {
     /// The most files with old Mac line endings a failure's reason names.
     private static let namedOldFiles = 5
 
-    /// `run`, its reason saying which of `files` have old Mac line endings,
-    /// when it failed since llvm-cov couldn't read the coverage data: the
-    /// Swift compiler doesn't count a carriage return alone as a new line
-    /// there, so it can write a region that ends before it starts, and
-    /// llvm-cov then refuses the data of every file. The same run otherwise.
-    static func namingOldLineEndings(_ run: CoverageRun, in files: [ParsedFile]) -> CoverageRun {
+    /// `run`, its reason saying which of `files`, and of the `excluded`
+    /// files of the package at `root` (left out of the scan, yet compiled),
+    /// have old Mac line endings, when it failed since llvm-cov couldn't
+    /// read the coverage data: the Swift compiler doesn't count a carriage
+    /// return alone as a new line there, so it can write a region that ends
+    /// before it starts, and llvm-cov then refuses the data of every file.
+    /// The same run otherwise.
+    static func namingOldLineEndings(
+        _ run: CoverageRun,
+        in files: [ParsedFile],
+        excluded: [String],
+        root: URL
+    ) -> CoverageRun {
         guard run.status.state == .failed, let reason = run.status.reason, reason.contains(malformedCoverage) else {
             return run
         }
-        let old = Set(files.filter { hasLoneCarriageReturn($0.source) }.map(\.path)).sorted(by: NFC.precedes)
+        let oldExcluded = excluded.filter { path in
+            (try? Data(contentsOf: root.appendingPathComponent(path))).map(hasLoneCarriageReturn) ?? false
+        }
+        let oldScanned = files.filter { hasLoneCarriageReturn($0.source.utf8) }.map(\.path)
+        let old = Set(oldScanned + oldExcluded).sorted(by: NFC.precedes)
         guard old.isEmpty == false else {
             return run
         }
@@ -62,9 +73,10 @@ extension PackageScanner {
         )
     }
 
-    /// Whether `source` has a carriage return that no line feed follows.
-    private static func hasLoneCarriageReturn(_ source: String) -> Bool {
-        source.utf8.split(separator: UInt8(ascii: "\r"), omittingEmptySubsequences: false)
+    /// Whether `source`'s bytes have a carriage return that no line feed
+    /// follows.
+    private static func hasLoneCarriageReturn(_ source: some Collection<UInt8>) -> Bool {
+        source.split(separator: UInt8(ascii: "\r"), omittingEmptySubsequences: false)
             .dropFirst()
             .contains { $0.first != UInt8(ascii: "\n") }
     }

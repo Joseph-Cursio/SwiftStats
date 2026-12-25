@@ -76,9 +76,9 @@ extension BuildOutputPBT {
     static let onNothing = "a synthesized entry"
     /// The placements the mapping laws quantify over, each of which P1.1
     /// must reach at least once (design D14: refused only when one never
-    /// fires). The generator's meta-test counts them in 403 (a record), 480
-    /// (a type or the file) and 213 (a synthesized entry) of 1,000 outputs,
-    /// so `(1 - 0.213)^100`, about 4 * 10^-11, is the most a run of 100
+    /// fires). The generator's meta-test counts them in 396 (a record), 463
+    /// (a type or the file) and 196 (a synthesized entry) of 1,000 outputs,
+    /// so `(1 - 0.196)^100`, about 3 * 10^-10, is the most a run of 100
     /// misses one.
     static let placements = [onRecord, onAttachment, onNothing]
     /// What P1.1's tally counts when an entry as read lies under the root,
@@ -88,7 +88,7 @@ extension BuildOutputPBT {
     static let asReadOutside = "an entry as read outside the root"
     /// The places of the entries as read that the as-read law judges, each
     /// of which P1.1 must reach at least once (design D14: the generator's
-    /// meta-test counts them in 233 (under the root) and 577 (outside it)
+    /// meta-test counts them in 233 (under the root) and 572 (outside it)
     /// of 1,000 outputs, so `(1 - 0.233)^100`, about 3 * 10^-12, is the
     /// most a run of 100 misses one).
     static let asReadPlaces = [asReadUnscanned, asReadOutside]

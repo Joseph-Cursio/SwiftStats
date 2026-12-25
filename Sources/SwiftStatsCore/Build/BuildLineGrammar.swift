@@ -62,6 +62,8 @@ enum BuildLineGrammar {
     /// The fields of a function body's timing line: time, place and
     /// declaration.
     static let functionFields = 3
+    /// What a line that names a severity after some place holds.
+    static let severityMarks = BuildDiagnostic.Severity.allCases.map { ": \($0.rawValue): " }
     /// What lines that can't continue a message start with, as scalars.
     static let linePrefixes = (BuildDiagnostic.Severity.allCases.map { $0.rawValue + ": " } + ["info: "])
         .map(\.unicodeScalars)
@@ -163,6 +165,11 @@ enum BuildLineGrammar {
         return BuildPlace(path: String(Substring(path)), line: line, column: column)
     }
 
+    /// Whether every scalar of `text` is white space.
+    static func isBlank(_ text: String) -> Bool {
+        text.unicodeScalars.allSatisfy(\.properties.isWhitespace)
+    }
+
     /// Whether `text` can never be a diagnostic's first line: blank (every
     /// scalar white space), a source excerpt line (spaces and ASCII digits
     /// or nothing before its first `|`), a box line (`+---`) or a decorated
@@ -171,15 +178,26 @@ enum BuildLineGrammar {
     /// a `|`, a `+-` or a decoration doesn't hide it (decided U13), as the
     /// checker reads code points.
     static func isStructural(_ text: String) -> Bool {
-        let scalars = text.unicodeScalars
-        if scalars.allSatisfy(\.properties.isWhitespace) {
+        if isBlank(text) {
             return true
         }
+        let scalars = text.unicodeScalars
         if let bar = scalars.firstIndex(of: "|"),
            scalars[..<bar].allSatisfy({ $0 == " " || ("0"..."9").contains($0) }) {
             return true
         }
         return scalars.drop { $0 == " " }.starts(with: boxStart) || decorated(text) != nil
+    }
+
+    /// Whether `text` is what the compiler prints first after a diagnostic's
+    /// message: a numbered row of source (`12 | let a = 1`), or the origin
+    /// note of one in a macro expansion. A quoted source line that starts
+    /// with `|` or `||` is neither.
+    static func startsPicture(_ text: String) -> Bool {
+        let number = text.unicodeScalars.drop { $0 == " " }
+        let rest = number.drop { ("0"..."9").contains($0) }
+        return number.startIndex != rest.startIndex && rest.starts(with: " |".unicodeScalars)
+            || originPlace(text) != nil
     }
 
     /// The text after a `` `- `` or `|- `` decoration at the start of
@@ -213,13 +231,28 @@ enum BuildLineGrammar {
     /// a line holding `ms<TAB>` (a timing line, whether or not it reads as
     /// one; design B10), a diagnostic, an excerpt, box or decorated line, a
     /// group footnote, or a line starting `warning: `, `error: `, `note: `,
-    /// `remark: ` or `info: `.
+    /// `remark: ` or `info: `. (A blank line is part of one all the same
+    /// when a later line ends it with an ID, its picture directly after:
+    /// `BuildOutputReader`.)
     static func continues(_ line: String) -> Bool {
         !(isStructural(line)
             || holdsTimingMark(line)
             || header(line[...]) != nil
             || linePrefixes.contains { starts(line, with: $0) }
             || isGroupFootnote(line))
+    }
+
+    /// Whether `line` can be part of a message past a blank line or the
+    /// reader's limit, where less says that it is: it can continue one, and
+    /// names no severity, as another tool's warning does, or a diagnostic
+    /// whose place `header` refuses. One led by white space may name one:
+    /// it is source, since no diagnostic is indented.
+    static func continuesLate(_ line: String) -> Bool {
+        guard continues(line) else {
+            return false
+        }
+        return line.unicodeScalars.first?.properties.isWhitespace == true
+            || severityMarks.contains { line.utf8.contains($0.utf8) } == false
     }
 
     /// A diagnostic's first line, read; nil when `text` is none. The `: `

@@ -189,3 +189,30 @@ Feature: Which types a type depends on
       Then the type dependencies are:
         | type | depends on | found in |
         | Host | Alpha      | both     |
+
+  Rule: A type declared in a property's initial value has its own dependencies
+
+    # The index credits what such a type names to the type around it. The source credits the type itself, but of two with
+    # one name it once found only the first, so FarTwo's dependency was `unclassified`.
+    Scenario: Two types of one name, in two properties' initial values
+      Given the file Sources/Kit/Far.swift of module Kit:
+        """swift
+        struct Alpha {}
+        enum FarOne { static let value: Int = { struct Distant { let here = 1 }; return 1 }() }
+        enum FarTwo { static let value: Int = { struct Distant { let alpha: Alpha }; return 1 }() }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type    | depends on | found in        | why                |
+        | Distant | Alpha      | the source only | identityShared     |
+        | FarTwo  | Alpha      | the index only  | localTypePlacement |
+
+    Scenario: A type that uses the one its property's initial value declares
+      Given the file Sources/Kit/Far.swift of module Kit:
+        """swift
+        enum FarOne { static let value: Int = { struct Distant { let here = 1 }; return Distant().here }() }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type   | depends on | found in       | why           |
+        | FarOne | Distant    | the index only | nestingFamily |

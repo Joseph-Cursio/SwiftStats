@@ -116,10 +116,15 @@ seem to end earlier), within 20 lines none of which could not continue a
 message (blank, excerpt, box, decoration, any line holding `ms<TAB>`,
 whether it reads as a timing entry or not, diagnostic, a
 `warning:`/`error:`/`note:`/`remark:`/`info:` line, a group footnote); when
-no such line ends it so, it has no continuation if its first line ends so,
-and otherwise takes all of those lines, as the reader does (design B8,
-decided U10). A diagnostic's first line and a group footnote end a message
-as the reader reads them, even when this script refuses the line (a
+no such line ends it so, it has no continuation if its first line ends so.
+Otherwise the message may quote a blank line or more source than that: it
+goes on, past blank lines, to the first other line that could not continue
+it or names a severity (`: warning: `) with no white space before it, when
+that one is its picture's (an excerpt, a box or a decoration, such as an
+origin note) and the line directly before it, of the 200 after its first,
+ends so; when they don't, it takes all of the 20 at most, as the reader does
+(design B8, decided U10). A diagnostic's first line and a group
+footnote end a message as the reader reads them, even when this script refuses the line (a
 relative path with no source file's extension, a macro name of another
 class, a footnote name with a space): the line is then classed on its own, and one holding a severity
 marker fails the check, so a line the reader reads as the next diagnostic
@@ -338,7 +343,12 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       `-module-name <module>`); file not indexed (the target has kept or
       variant units, none for the file); disagreement; unexplained. Target
       not built, file not indexed, file changed, disagreement and
-      unexplained must be 0 (criterion 1), whatever the scan says;
+      unexplained must be 0 (criterion 1), whatever the scan says. Listed
+      apart and not counted there: an unexplained `willSet` or `didSet` that
+      a macro moved to a property of its own, as `@Observable` moves `coins`'s
+      to `_coins`. The index then holds it only as an implicit definition,
+      `didSet:_coins`, at the macro's attribute, and nothing where it is
+      written, so no record can join it;
   u5  the disagreements (severalUSRs and sharedUSR rows: kind, key, USR, and
       the definition's place when the scan gives one), the definitions with
       no record (requirement when no record holds it and a childOf relation
@@ -1858,6 +1868,7 @@ BUILD_LOG = "swiftstats-build.log"
 SEVERITIES = ("warning", "error", "note", "remark")
 LINE_PREFIXES = tuple(f"{word}: " for word in SEVERITIES + ("info",))
 CONTINUATION_LIMIT = 20
+LATE_END_LIMIT = 200
 INVALID_LOCATION = "<invalid loc>"
 TIME_WHOLE_DIGITS = 12          # BuildLineGrammar.wholeDigits: no type-check entry reaches 10^12 ms
 MACRO_PLACE = "macro expansion "
@@ -2153,8 +2164,9 @@ def expansion_excerpt(texts, start, severity, first, continuation):
     as the box, a `#sourceLocation` or a row that stands for lines left out,
     which of them is its own, and its number), else None. `start` is the
     picture's first line. A line of code is `  12 | …` after one `|` for each box it is in; the
-    diagnostic is echoed under its own. A blank line or another diagnostic
-    ends the picture; any other line that is no row of it is passed over."""
+    diagnostic is echoed under its own. A blank line outside that echo, or
+    another diagnostic, ends the picture; any other line that is no row of it
+    is passed over."""
     border, gap = object(), object()
     rows, own, index = [], None, start
     while index < len(texts) and not is_blank(texts[index]) \
@@ -2265,6 +2277,26 @@ def decorated(text):
     return None
 
 
+def origin_note(text):
+    """The place (file, line, column) that a macro expansion's origin note
+    names, or None when `text` is no such note."""
+    inner = decorated(text)
+    note = diagnostic_header(inner) if inner is not None else None
+    if note is not None and note[0] == "file" and note[4] == "note" \
+            and note[5].strip(FOUNDATION_WHITESPACES) == ORIGIN_NOTE:
+        return note[1], note[2], note[3]
+    return None
+
+
+def starts_picture(text):
+    """Whether `text` is what the compiler prints first after a message: a
+    source row with its number, or an origin note. A quoted source line led
+    by `|` is neither."""
+    lead = text.partition(" |")
+    numbered = lead[1] and lead[0].lstrip(" ") and all(c in "0123456789" for c in lead[0].lstrip(" "))
+    return bool(numbered) or origin_note(text) is not None
+
+
 def echoed(text):
     """(severity, message) when an excerpt line repeats a diagnostic
     (`   |  |- warning: ...`, `  |   `- note: ...`), else None."""
@@ -2340,8 +2372,8 @@ def is_blank(text):
 
 def ends_message(text):
     """A line that can't continue a diagnostic's message
-    (BuildLineGrammar.continues). A line holding `ms<TAB>` is one whether
-    or not it reads as a timing entry (BuildLineGrammar.holdsTimingMark,
+    (BuildLineGrammar.continues), but for the blank ones late_end reads
+    past. A line holding `ms<TAB>` is one whether or not it reads as a timing entry (BuildLineGrammar.holdsTimingMark,
     design B10), the mark found in code points, as the reader finds it in
     bytes (U13): a time past TIME_WHOLE_DIGITS whole digits, a bad place or
     a stray field ends the message, and the line is counted as not an
@@ -2372,10 +2404,10 @@ def continuation_count(lines, start, message, take_all=True):
     continue a message: as many as it takes to reach the last of them after
     which the joined message ends with a diagnostic ID or a group (the build
     passes -debug-diagnostic-names); when none does, 0 if the first line
-    ends so, and otherwise all of them (BuildOutputReader's reading, design
-    B8, decided U10), or 0 when `take_all` is off. A quoted source line that
-    ends in ` [word]` reads as an ID, so the first such line isn't
-    necessarily the message's end."""
+    ends so, else as many as late_end finds, and otherwise all of them
+    (BuildOutputReader's reading, design B8, decided U10), or 0 when
+    `take_all` is off. A quoted source line that ends in ` [word]` reads as
+    an ID, so the first such line isn't necessarily the message's end."""
     joined = message
     complete = 0 if complete_message(message) else None
     taken = 0
@@ -2388,15 +2420,42 @@ def continuation_count(lines, start, message, take_all=True):
         if complete_message(joined):
             complete = taken
     if complete is None:
+        complete = late_end(lines, start, taken)
+    if complete is None:
         return taken if take_all else 0
     return complete
 
 
-def leading_continuable(lines, start, limit):
-    """How many of the `limit` lines at most from `start` can continue a
-    message, counted up to the first that can't."""
+def late_end(lines, start, taken):
+    """How many lines from `start` continue a message whose first `taken`
+    have no ID or group at the end of any, when a later line has one: the
+    message quotes a blank line, or more than CONTINUATION_LIMIT lines, of
+    source. The first line that is not blank and can't continue a message or,
+    not indented, names a severity must start the picture the compiler prints
+    after a message (a numbered source row or an origin note), and the line directly
+    before it one of LATE_END_LIMIT at most that ends with an ID or a group.
+    None otherwise: a quoted source line can end in ` [word]` before a blank
+    one, and so can another tool's output after a message with no ID."""
+    index = start + taken
+    while index < len(lines) and index <= start + LATE_END_LIMIT:
+        text = lines[index]
+        if not is_blank(text) and (ends_message(text) or (text[0] not in WHITE_SPACE
+                                   and any(f": {word}: " in text for word in SEVERITIES))):
+            ended = index > start + taken and complete_message(lines[index - 1])
+            return index - start if ended and starts_picture(text) else None
+        index += 1
+    return None
+
+
+def echo_lines(lines, start, diagnostic):
+    """How many lines from `start` an echo of `diagnostic` goes on for: as
+    many as its message did, up to the first that can't continue a message
+    (a blank line can where the message has one)."""
     count = 0
-    while count < limit and start + count < len(lines) and not ends_message(lines[start + count]):
+    for line in diagnostic["text"].split("\n")[1:]:
+        if start + count >= len(lines) or (ends_message(lines[start + count])
+                                           and not (is_blank(line) and is_blank(lines[start + count]))):
+            break
         count += 1
     return count
 
@@ -2474,7 +2533,7 @@ class BuildLines:
             if last is None:
                 count = continuation_count(texts, index + 1, echo[1], take_all=False)
             else:
-                count = leading_continuable(texts, index + 1, last["continuationLines"])
+                count = echo_lines(texts, index + 1, last)
             for offset in range(count):
                 assigned[index + 1 + offset] = "echoContinuation"
             if last is not None:
@@ -2523,11 +2582,9 @@ class BuildLines:
         origin = excerpt = None
         if kind in ("macro", "file", "buffer"):
             following = index + 1 + count
-            inner = decorated(texts[following]) if following < len(texts) else None
-            note = diagnostic_header(inner) if inner is not None else None
-            if note is not None and note[0] == "file" and note[4] == "note" \
-                    and note[5].strip(FOUNDATION_WHITESPACES) == ORIGIN_NOTE:
-                origin = {"file": note[1], "line": note[2], "column": note[3]}
+            place = origin_note(texts[following]) if following < len(texts) else None
+            if place is not None:
+                origin = {"file": place[0], "line": place[1], "column": place[2]}
                 if kind != "macro":
                     excerpt = expansion_excerpt(texts, following + 1, severity, message, count)
         self.diagnostics.append({
@@ -2557,8 +2614,8 @@ class BuildLines:
         """An excerpt's echo of the diagnostic just read must repeat its whole
         message, continuation lines included. The echo takes as many lines
         as the diagnostic's message did, up to the first that can't continue
-        a message, so an echo is never sized by text the diagnostic didn't
-        take (an ID-less one-line diagnostic's echo takes none)."""
+        a message (echo_lines), so an echo is never sized by text the
+        diagnostic didn't take (an ID-less one-line diagnostic's echo takes none)."""
         self.echo_checked += 1
         echo_text = "\n".join([echo[1]] + continuation)
         if echo_text != last["text"]:
@@ -5150,6 +5207,7 @@ class UsrJoin:
         pending = []                              # (getter definition, subscript record)
         self.no_record = []
         self.implicit = set()
+        self.implicit_observers = defaultdict(set)  # by file and name (`didSet:_coins`), the USRs
         joined = set()
         seen = set()
         for path in sorted(self.occurrences_by_file):
@@ -5176,6 +5234,8 @@ class UsrJoin:
                               "subkind": occurrence["subkind"], "relations": occurrence["relations"]}
                 if occurrence["roles"] & ROLE_IMPLICIT:
                     self.implicit.add((path, occurrence["line"], occurrence["column"], occurrence["usr"]))
+                    if occurrence["subkind"] in (SUBKIND_WILL_SET, SUBKIND_DID_SET):
+                        self.implicit_observers[(path, occurrence["name"])].add(occurrence["usr"])
                     continue
                 holding = [r for r in package.records_by_file.get(path, [])
                            if holds(r, occurrence["line"], occurrence["column"])]
@@ -5295,6 +5355,20 @@ class UsrJoin:
             else:
                 reason = "unexplained"
             self.reason[key] = reason
+
+    def observers_moved_by_macros(self):
+        """The keys of the unexplained observers a macro moved: no definition
+        of any kind is in the record's range, and the file has an implicit
+        observer of the property's name after `_` for each such record."""
+        moved = defaultdict(list)
+        for record in self.package.records:
+            if self.reason[record["key"]] != "unexplained" or record.get("accessorKind") not in ("willSet", "didSet"):
+                continue
+            if not any(holds(record, line, column) for line, column in self.definitions_in.get(record["file"], [])):
+                name = f"{record['accessorKind']}:_{record['name'].strip('`')}"
+                moved[(record["file"], name)].append(record["key"])
+        return sorted(key for place, keys in moved.items()
+                      if len(self.implicit_observers.get(place, ())) >= len(keys) for key in keys)
 
     def log_compiles(self, module):
         if self.log_text is None:
@@ -5841,8 +5915,13 @@ def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6
         verdict.info(f"subscripts with several getter definitions: {join.several_secondaries}")
 
     verdict.section("u4 reasons criterion 1 doesn't accept")
+    moved = join.observers_moved_by_macros()
     for name in FORBIDDEN_REASONS:
-        verdict.result(f"{name}: 0", reasons.get(name, 0) == 0, str(reasons.get(name, 0)))
+        count = reasons.get(name, 0) - (len(moved) if name == "unexplained" else 0)
+        verdict.result(f"{name}: 0", count == 0, str(count))
+    if moved:
+        verdict.info(f"{len(moved)} unexplained observers a macro moved to another property, not counted")
+        verdict.listing(moved)
     verdict.section("u5 definitions with no record: expected protocol requirements only")
     for name in ("incompatibleKind", "outsideRecords"):
         count = sum(1 for d in join.no_record if d["subreason"] == name)

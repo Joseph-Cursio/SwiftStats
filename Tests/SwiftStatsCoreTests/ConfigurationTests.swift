@@ -46,7 +46,7 @@ struct ConfigurationTests {
             "window: 90d",
             #"fix_patterns: ['^(fix|fixes|fixed)\b', '\bbug\b', '\bregression\b', '^hotfix\b']"#,
             #"fix_exclude_patterns: ['\b(swiftlint|lint|violations?|warnings?)\b', "#
-                + #"'^(style|chore|revert)(\(.*\))?:', '^revert "']"#,
+                + #"'^(style|chore|revert)(\(.*\))?!?:', '^revert "']"#,
             "fix_body_patterns: []",
             "fix_body_exclude_patterns: []",
             "repeat_window: 14d",

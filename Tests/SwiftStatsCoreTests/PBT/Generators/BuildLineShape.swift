@@ -6,7 +6,9 @@
 //  interpreter needs to say how the line reads (`BuildLineReading`): the
 //  generator builds each line from its kind, so the kind is known by
 //  construction, never parsed back. Only a plain line continues an open
-//  diagnostic's message; every other kind ends it.
+//  diagnostic's message, and a blank one when a later plain line ends it
+//  with an ID or a group directly before a picture (a numbered row of source
+//  or an origin note); every other kind ends it.
 //
 
 @testable import SwiftStatsCore
@@ -29,11 +31,14 @@ enum BuildLineShape: Hashable, Sendable {
     case overlongTiming
     /// Text that can continue a message, and is ignored anywhere else.
     case plain(SuffixedText)
+    /// A numbered row of a source excerpt, which is skipped, and which a
+    /// picture starts with.
+    case sourceRow
     /// A line that ends a message and is otherwise ignored: a group's
     /// footnote, or one starting `info: `, `error: `, `note: ` or
     /// `remark: ` that is no diagnostic.
     case stopper
-    /// A source excerpt, box or decorated line, which is skipped.
+    /// Any other source excerpt, box or decorated line, which is skipped.
     case structural
     /// A timing line stating `entry`.
     case timing(TimingEntry)

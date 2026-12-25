@@ -100,6 +100,29 @@ struct HistoryMeasuresTests {
         #expect(commit("Revert the cache, which had a bug", "1111111").isFix)
     }
 
+    @Test("by default a style:, chore: or revert: subject is no fix, with a scope, a ! or neither", arguments: [
+        ("revert!: work around a bug", true),
+        ("revert(core)!: work around a bug", true),
+        ("Revert!: work around a bug", true),
+        ("chore!: drop the bug workaround", true),
+        ("style(core)!: tidy up after the bug", true),
+        ("chore: drop the bug workaround", true),
+        ("revert !: work around a bug", false),
+        ("revert!!: work around a bug", false),
+        ("fix!: round to the penny", false),
+        ("fix(core)!: round to the penny", false)
+    ])
+    func excludedTypes(subject: String, isExcluded: Bool) {
+        let modules = ModuleMap(targets: [], anchorTree: [], excluded: [])
+        let classifier = CommitClassifier(options: .standard, ignored: [], windowStart: 0, modules: modules)
+        let commit = HistoryCommit(hash: "1111111", time: 1, subject: subject, body: "", changes: [])
+        let facts = classifier.facts(of: commit)
+
+        #expect(facts.matchesFix)
+        #expect(facts.isFix != isExcluded)
+        #expect(facts.exclusion == (isExcluded ? "excluded-subject" : nil))
+    }
+
     @Test("revert: starts a revert's subject in any letter case; a sentence is one only as Revert …", arguments: [
         ("revert: fix: the total", true),
         ("Revert: the cache", true),

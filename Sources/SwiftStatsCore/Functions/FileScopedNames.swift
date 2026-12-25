@@ -15,8 +15,9 @@
 //  protocol the extended type conforms to declares.
 //
 //  Swift also caps such members' access (PRD §7.5), in fewer cases: when a
-//  requirement of the `where` clause is such a name, not when one has it
-//  inside another type (`Element == [Coin]`).
+//  side of a requirement of the `where` clause is such a name, not when one
+//  has it inside another type (`Element == [Coin]`), nor when the extended
+//  type has a parameter or a nested type of that name (`ExtendedTypeNames`).
 //
 
 import SwiftSyntax
@@ -82,19 +83,19 @@ struct FileScopedNames {
         path.map { Array($0.utf8) }
     }
 
-    /// The type on the right of `requirement`. The left is what is being
-    /// constrained: the `Key` of `Key == String` is a parameter of the
-    /// extended type, whatever else in the file is called that.
-    private static func requiredType(_ requirement: GenericRequirementSyntax.Requirement) -> TypeSyntax? {
+    /// The types on the left and the right of `requirement`.
+    private static func sides(
+        of requirement: GenericRequirementSyntax.Requirement
+    ) -> (left: TypeSyntax?, right: TypeSyntax?) {
         switch requirement {
         case .conformanceRequirement(let conformance):
-            conformance.rightType
+            (conformance.leftType, conformance.rightType)
 
         case .sameTypeRequirement(let sameType):
-            sameType.rightType.as(TypeSyntax.self)
+            (sameType.leftType.as(TypeSyntax.self), sameType.rightType.as(TypeSyntax.self))
 
         case .layoutRequirement:
-            nil
+            (nil, nil)
         }
     }
 
@@ -121,20 +122,26 @@ struct FileScopedNames {
         }
     }
 
-    /// Whether a requirement of the `where` clause of `node` is one of
-    /// them, or a type nested in one, which caps its members' access at
-    /// `fileprivate`. As the compiler does, this looks into `&`, but not at
-    /// what a type is made of: a generic argument, the element of an array,
-    /// an optional or a tuple, a function's types, the protocol of an `any`.
-    func areRequired(by node: ExtensionDeclSyntax) -> Bool {
+    /// Whether a side of a requirement of the `where` clause of `node` is
+    /// one of them, or a type nested in one, which caps its members' access
+    /// at `fileprivate`. As the compiler does, this looks into `&`, but not
+    /// at what a type is made of: a generic argument, the element of an
+    /// array, an optional or a tuple, a function's types, the protocol of
+    /// an `any`. `known` are the names of the type it extends. The left side
+    /// is mostly one of those, so it counts only when they are all known: a
+    /// `Key` there is likely an unknown type's parameter, or a name `Self`
+    /// has from a protocol the clause makes it conform to.
+    func areRequired(by node: ExtensionDeclSyntax, inside known: ExtendedTypeNames?) -> Bool {
         guard paths.isEmpty == false, let whereClause = node.genericWhereClause else {
             return false
         }
         let scope = path(of: node.extendedType)
-        return whereClause.requirements
-            .compactMap { Self.requiredType($0.requirement) }
+        let sides = whereClause.requirements.map { Self.sides(of: $0.requirement) }
+        let isComplete = known.map { $0.mayInherit == false } ?? false
+            && ExtendedTypeNames.isSelfConstrained(by: whereClause) == false
+        return (sides.compactMap(\.right) + (isComplete ? sides.compactMap(\.left) : []))
             .flatMap(Self.parts)
-            .contains { isOne($0, in: scope) }
+            .contains { isOne($0, in: scope, known: known) }
     }
 
     /// Whether `node` names one of them in the type it extends, that type's
@@ -185,17 +192,18 @@ struct FileScopedNames {
 
     /// Whether `type` is one of them or nested in one that is a type, by
     /// its whole name or, for one nested in the type at `scope`, by the
-    /// rest of it. A type reached through a private typealias isn't
-    /// private.
-    private func isOne(_ type: TypeSyntax, in scope: [String]) -> Bool {
+    /// rest of it. One of the `known` names of that type hides the file's
+    /// own. A type reached through a private typealias isn't private.
+    private func isOne(_ type: TypeSyntax, in scope: [String], known: ExtendedTypeNames?) -> Bool {
         guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self) else {
             return false
         }
         let written = path(of: type)
-        guard written.isEmpty == false else {
+        guard let first = written.first else {
             return false
         }
-        return [[], scope].contains { outer in
+        let outers = known?.contains(first) == true ? [scope] : [[], scope]
+        return outers.contains { outer in
             contains(outer + written) || written.indices.dropFirst().contains { count in
                 contains(outer + written.prefix(count), in: typePaths)
             }

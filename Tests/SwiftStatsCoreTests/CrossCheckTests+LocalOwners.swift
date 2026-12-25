@@ -133,6 +133,31 @@ extension CrossCheckTests {
         #expect(Self.listings(outside, in: .edges) == Self.ownedListings(.unclassified, local: seed, owner: host))
     }
 
+    /// The local type's `localTo` names no function record, so only its
+    /// owner tells the family.
+    @Test("nestingFamily: a type and the local type its stored property's initial value declares")
+    func initialValueFamily() {
+        let host = CrossCheckSamples.nominal("Core", "Host")
+        let seed = CrossCheckSamples.local(
+            "Core",
+            "Seed",
+            in: "Core::<context> Core::Host::var value: Int = <initializer>"
+        )
+        var facts = Self.ownedFacts(seed, file: "Host.swift", line: 3, owner: host)
+        facts.syntaxEdges = []
+        facts.typeEdges = [CrossCheckSamples.row(host, seed, mask: CrossCheckSamples.plainMention)]
+        var unplaced = facts
+        facts.typeRecords = [
+            CrossCheckSamples.record("Core", "Host", file: "Host.swift", lines: 1...8, ifConfig: false),
+            CrossCheckSamples.record(of: seed, file: "Host.swift", lines: 3...5, ifConfig: false)
+        ]
+        unplaced.typeRecords = [facts.typeRecords[1]]
+
+        #expect(Self.listings(facts, in: .edges) == [Self.edgeListing("index", .nestingFamily, host, seed)])
+        #expect(Self.listings(facts, in: .referrers) == [Self.referrerListing("index", .nestingFamily, seed, host)])
+        #expect(Self.listings(unplaced, in: .edges) == [Self.edgeListing("index", .unclassified, host, seed)])
+    }
+
     @Test("rule 13: a nested function's local type in an extension's method walks up to the method's type")
     func extensionMethodOwner() {
         let host = CrossCheckSamples.nominal("Core", "Host")

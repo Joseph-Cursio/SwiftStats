@@ -230,4 +230,20 @@ struct CoverageProfileTests {
         #expect(CoverageStderr.cleaned(many, replacing: []).split(separator: "\n").first == "error: 11")
         #expect(CoverageStderr.cleaned(many, replacing: []).split(separator: "\n").count == 20)
     }
+
+    @Test("the compiler's colour codes are taken out of a failed command's standard error, before a line is judged")
+    func colouredStderr() {
+        let written = """
+            \u{1B}[1m/work/Lib.swift:1:50: \u{1B}[1;31merror: \u{1B}[1;39mcannot find 'c' in scope\u{1B}[0;0m
+            \u{1B}[0;36m1 |\u{1B}[0;0m a + \u{1B}[4;39mc\u{1B}[0;0m
+            \u{1B}[0;36m\u{1B}[0;0m
+            \u{1B}[1;31merror: \u{1B}[0mSwiftDriver Lib failed. Command line:     cd /work
+                builtin-SwiftDriver -- swiftc
+            """
+        #expect(CoverageStderr.cleaned(written, replacing: [(URL(fileURLWithPath: "/work"), "<package>")]) == """
+            <package>/Lib.swift:1:50: error: cannot find 'c' in scope
+            1 | a + c
+            error: SwiftDriver Lib failed. Command line:
+            """)
+    }
 }

@@ -98,9 +98,9 @@ extension PackageScanner {
         let root = try Self.requiredRoot(packageRoot)
         let configuration = try SwiftStatsConfiguration.load(configurationFile, root: root)
         let package = try describer.describePackage(at: root)
-        let (targets, excludedFiles) = Self.excluding(TargetResolver.resolve(package), by: configuration)
+        let (targets, excluded) = Self.excluding(TargetResolver.resolve(package), by: configuration)
         var pending = startBackground(root: root, targets: targets, configuration: configuration, tiers: tiers)
-        pending.prepareMutation(git: git, ignoring: ignoring, saving: saving, indexSaving: indexSaving)
+        pending.prepare(git: git, ignoring: ignoring, saving: saving, indexSaving: indexSaving, excluded: excluded)
         let scan = measured(targets, of: package, root: root, configuration: configuration)
         let (measured, effects) = (scan.measurements, scan.effects)
         let external = try externalRuns(
@@ -118,7 +118,7 @@ extension PackageScanner {
                 tool: .current,
                 metrics: measured.metrics,
                 package: package.name,
-                configuration: ScanConfigurationSummary(configuration, excludedFiles: excludedFiles),
+                configuration: ScanConfigurationSummary(configuration, excludedFiles: excluded),
                 targets: targets,
                 records: measured.records.sorted(by: Self.recordOrder),
                 types: measured.types.sorted(by: Self.typeOrder),

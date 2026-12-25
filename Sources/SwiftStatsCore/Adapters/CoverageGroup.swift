@@ -4,7 +4,9 @@
 //
 //  The profiles of a coverage run that share a signature (M5): one test
 //  bundle's XCTest and Swift Testing processes, and any exit-test children,
-//  with the entry counts of their merged profile.
+//  with the entry counts of their merged profile; or those of a program
+//  the tests started or a dynamic library they loaded, which the run
+//  leaves out.
 //
 
 /// One signature's profiles and their function entry counts.

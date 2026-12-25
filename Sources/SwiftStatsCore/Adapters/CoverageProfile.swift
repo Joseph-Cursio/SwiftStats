@@ -7,6 +7,10 @@
 //  and each process writes `<XCTest|Swift Testing><signature>_<n>.<pid>.profraw`
 //  into the bin path's `codecov`; a bundle's two processes share the
 //  signature, and an exit test's child process adds another profile with it.
+//  A program built with coverage that a test starts inherits the name
+//  pattern, so its profile has the framework's name and its own signature.
+//  So has the profile of a dynamic library built with coverage that a test
+//  process loads, which that process writes beside its bundle's.
 //
 
 import Foundation

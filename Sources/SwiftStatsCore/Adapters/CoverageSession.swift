@@ -11,9 +11,11 @@
 //  the build read, which may not be the one the scan's `swift` read: a
 //  `Package@swift-<version>.swift` or `#if compiler(…)` can add a test
 //  target), run them on that build, accepting every exit status, then
-//  merge each bundle's profiles, tie them to their bundle and export every
-//  bundle over all of them. Last it reads the index store the build wrote
-//  (`CoverageIndex`), which tells which function each test calls.
+//  merge each bundle's profiles, leave out those of a program the tests
+//  started or a dynamic library they loaded, tie the others to their
+//  bundle and export every bundle over all of them. Last it reads the
+//  index store the build wrote (`CoverageIndex`), which tells which
+//  function each test calls.
 //  Every SwiftPM command passes `--build-system swiftbuild`, so the layout
 //  is Swift Build's, one bundle per test target, whatever the toolchain's
 //  default (native up to Swift 6.3, which makes one merged bundle); a
@@ -131,7 +133,8 @@ struct CoverageSession {
         if tested.status != 0, profiles.isEmpty {
             throw command.failure(testDisplay, output: tested)
         }
-        let groups = try group(profiles)
+        let written = try group(profiles)
+        let groups = try leavingOutPrograms(written, bundles: bundles.map(\.name))
         let owners = CoverageBundles.owners(
             of: groups,
             bundles: bundles.map(\.name),
@@ -153,6 +156,7 @@ struct CoverageSession {
             testStatus: tested.status,
             hasExtraProfiles: groups.contains(where: \.hasExtraProfiles),
             counts: counts,
+            hasProgramProfiles: groups.count < written.count,
             index: CoverageIndex.read(
                 command: command,
                 library: toolchain.base.libIndexStore,
@@ -240,13 +244,44 @@ struct CoverageSession {
             guard written.isEmpty == false else {
                 return CoverageGroup(signature: signature, profiles: members, counts: [:])
             }
-            let merged = command.build.appendingPathComponent("\(signature).\(Self.profdataExtension)")
+            let merged = merged(signature)
             try merge(written, into: merged)
-            let invocation = ["show", "--all-functions", "--counts", merged.path]
-            let display = command.display(toolchain.profdata, invocation)
-            let shown = try command.run(toolchain.profdata, invocation, display: display)
-            let counts = ProfileShow.counts(String(bytes: shown.output, encoding: .utf8) ?? "")
-            return CoverageGroup(signature: signature, profiles: members, counts: counts)
+            return CoverageGroup(signature: signature, profiles: members, counts: try counts(in: merged))
+        }
+    }
+
+    /// The file the profiles with `signature` are merged into.
+    private func merged(_ signature: String) -> URL {
+        command.build.appendingPathComponent("\(signature).\(Self.profdataExtension)")
+    }
+
+    /// The entry count of each function `profile`, merged or raw, lists, by
+    /// normalised name: a merged one lists what ran, since it is sparse, a
+    /// raw one every function of its binary.
+    private func counts(in profile: URL) throws -> [String: Int64] {
+        let invocation = ["show", "--all-functions", "--counts", profile.path]
+        let display = command.display(toolchain.profdata, invocation)
+        let shown = try command.run(toolchain.profdata, invocation, display: display)
+        return ProfileShow.counts(String(bytes: shown.output, encoding: .utf8) ?? "")
+    }
+
+    /// `groups` without those of a program the tests started or a dynamic
+    /// library they loaded, whose merged profiles are removed too. What it
+    /// ran isn't counted: its profile doesn't say which test started or
+    /// loaded it, nor whether it is this build's (Swift gives every function
+    /// the hash 0, so an older build's counts would be taken for this
+    /// one's). A group whose profiles are all empty stays, since nothing
+    /// says what wrote them.
+    private func leavingOutPrograms(_ groups: [CoverageGroup], bundles: [String]) throws -> [CoverageGroup] {
+        try groups.filter { group in
+            guard let profile = group.written.first,
+                  CoverageBundles.isTestBundle(holding: group.counts.keys, bundles: bundles) == false,
+                  CoverageBundles.isTestBundle(holding: try counts(in: profile.url).keys, bundles: bundles) == false
+            else {
+                return true
+            }
+            try? FileManager.default.removeItem(at: merged(group.signature))
+            return false
         }
     }
 

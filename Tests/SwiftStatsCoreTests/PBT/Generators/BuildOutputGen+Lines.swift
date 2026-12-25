@@ -146,13 +146,14 @@ extension BuildOutputGen {
     /// A structure line.
     static let structural = Gen.frequency(
         (fileWeight, zip(Gen<Int>.value(in: 1...largestExcerptLine), text, word.optional(valueRate: excerptSuffixRate))
-            .map { line, text, suffix in "\(line) | \(text)" + (suffix.map { " [\($0)]" } ?? "") }),
-        (classWeight, zip(text, Pick.element(of: identifiers)).map { "   |     `- warning: \($0) [\($1)]" }),
-        (classWeight, Pick.element(of: structureLines)),
-        (classWeight, text.map { "   |1 | " + $0 }),
-        (classWeight, zip(Pick.element(of: decoratedStarts), text).map { $0 + $1 })
+            .map { line, text, suffix in (.sourceRow, "\(line) | \(text)" + (suffix.map { " [\($0)]" } ?? "")) }),
+        (classWeight, zip(text, Pick.element(of: identifiers))
+            .map { (.structural, "   |     `- warning: \($0) [\($1)]") }),
+        (classWeight, Pick.element(of: structureLines).map { (.structural, $0) }),
+        (classWeight, text.map { (.structural, "   |1 | " + $0) }),
+        (classWeight, zip(Pick.element(of: decoratedStarts), text).map { (.structural, $0 + $1) })
     )
-    .map { BuildLineDraft(.structural, text: $0, traits: []) }
+    .map { (shape: BuildLineShape, text: String) in BuildLineDraft(shape, text: text, traits: []) }
 
     /// A group's footnote.
     static let footnote = zip(Pick.element(of: groups), word).map { group, slug in

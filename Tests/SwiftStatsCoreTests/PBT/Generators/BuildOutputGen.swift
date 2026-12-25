@@ -66,7 +66,7 @@ enum BuildOutputGen {
     /// Weight of a function body timed more than once, a block of its own:
     /// single timing lines rarely put two function bodies at one place, so
     /// the mapper's sums were reached in about one output in 30; this
-    /// weight brings that past a quarter of outputs (design D14, counted
+    /// weight brings that to near a quarter of outputs (design D14, counted
     /// by the generator's meta-test), so P1.1's 100 runs never miss it.
     static let repeatedBodyWeight = 2.0
     /// Weight of an interrupted diagnostic under the decided rules, a block
@@ -84,8 +84,8 @@ enum BuildOutputGen {
     /// each past what design D14 needs for P1.5's runs (counted by the
     /// generator's meta-test).
     static let macroOriginWeight = 2.0
-    /// Weight of a message with no ID ended by a blank line that isn't
-    /// spaces only, a plain line after it, a block of its own: single
+    /// Weight of a message with no ID, a blank line that isn't spaces only,
+    /// a plain line and maybe a picture, a block of its own: single
     /// blocks put such a blank right after an open message, before a
     /// plain line, in very few outputs; this weight brings it past what
     /// design D14 needs for P1.5's runs (counted by the generator's

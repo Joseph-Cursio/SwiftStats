@@ -6,8 +6,9 @@
 //  read as one diagnostic with the place, severity, message, ID and group
 //  the generator wrote, the place being the first prefix before
 //  `: <severity>: ` that reads as one; a message takes its lines up to the
-//  last that ends with an ID or a group (M7 C2), at most 20, and all of
-//  them when none does (design B8, decided U10: Swift's reading); a macro
+//  last that ends with an ID or a group (M7 C2), at most 20, and when none
+//  does is read on, past blank lines, to a later one that does directly
+//  before its picture, or takes all of them (design B8, decided U10: Swift's reading); a macro
 //  diagnostic's origin is the note right after them; the two files'
 //  diagnostics are kept once each.
 //
@@ -19,13 +20,12 @@ import Testing
 /// P1.5.
 extension BuildOutputPBT {
     /// P1.5's base runs, over the engine's 100: its rarest antecedent, a
-    /// decoy place, comes in 82 of 1,000 outputs (the generator's
-    /// meta-test), and design D14 needs `n >= ln(10^-6) / ln(1 - 0.082)`,
-    /// about 160, for a random run to miss it with probability below
-    /// 10^-6. The run was sized at 180 when a read origin note, then in 78
-    /// of 1,000, was the rarest; it stays, so the near headers (each of
-    /// ten faults in a few outputs in a hundred) are met in every run.
-    static let diagnosticRuns = 180
+    /// decoy place, comes in 67 of 1,000 outputs (the generator's
+    /// meta-test), and design D14 needs `n >= ln(10^-6) / ln(1 - 0.067)`,
+    /// about 200, for a random run to miss it with probability below
+    /// 10^-6; the rest is room for a redraw. The near headers (each of ten
+    /// faults in a few outputs in a hundred) are met in every run too.
+    static let diagnosticRuns = 220
     /// What P1.5's tally counts when a diagnostic is read.
     static let readDiagnostic = "a diagnostic"
     /// What P1.5's tally counts when a message with no ID or group takes a
@@ -67,11 +67,24 @@ extension BuildOutputPBT {
     /// What P1.5's tally counts when a group's footnote ends a message with
     /// no ID or group.
     static let footnoteEnd = "a footnote ending a message with no ID"
+    /// What P1.5's tally counts when a message takes a blank line, to an ID
+    /// after it.
+    static let readPastBlank = "a message read past a blank line"
+    /// What P1.5's tally counts when a message takes more lines than the
+    /// limit, to an ID after them.
+    static let readPastLimit = "a message read past the limit"
+    /// What P1.5's tally counts when a message takes a line ending in a
+    /// suffix and the blank line right after it.
+    static let readPastSuffix = "a message read past a suffix before a blank line"
+    /// What P1.5's tally counts when a message with no ID ends at a blank
+    /// line though a line after that ends in a suffix, no picture after it.
+    static let suffixLeft = "a suffix left past a blank line for want of a picture"
     /// The antecedents P1.5 must reach at least once each: those above,
     /// and a message taking each form of near footnote.
     static let diagnosticAntecedents = [
         readDiagnostic, unidentifiedRun, innerSuffix, pastLimit, decoy, origin, barInMessage, otherDigitsGutter,
-        trailingWhiteSpace, otherBlank, nearOrigin, paddedOrigin, emptyMessage, emptyLine, footnoteEnd
+        trailingWhiteSpace, otherBlank, nearOrigin, paddedOrigin, emptyMessage, emptyLine, footnoteEnd,
+        readPastBlank, readPastSuffix, suffixLeft
     ] + BuildOutputGen.NearFootnote.allCases.map(\.label)
 
     /// The diagnostics `sample`'s labels state, standard error first, each
@@ -168,7 +181,11 @@ extension BuildOutputPBT {
             (files.contains { BuildOutputGen.macroBefore(.paddedOrigin, in: $0) }, paddedOrigin),
             (traits.contains(.emptyMessage), emptyMessage),
             (files.contains(where: BuildOutputGen.endsAtEmptyLine), emptyLine),
-            (files.contains(where: BuildOutputGen.endsAtFootnote), footnoteEnd)
+            (files.contains(where: BuildOutputGen.endsAtFootnote), footnoteEnd),
+            (files.contains(where: BuildOutputGen.readsPastBlank), readPastBlank),
+            (files.contains(where: BuildOutputGen.readsPastLimit), readPastLimit),
+            (files.contains(where: BuildOutputGen.readsPastSuffix), readPastSuffix),
+            (files.contains(where: BuildOutputGen.leavesSuffix), suffixLeft)
         ] + BuildOutputGen.NearFootnote.allCases.map { form in
             (files.contains { BuildOutputGen.takesNearFootnote(form, in: $0) }, form.label)
         }
@@ -186,8 +203,9 @@ extension BuildOutputPBT {
     /// kept once each, standard error first.
     /// Why it holds: `BuildOutputReader`'s header (a message takes the lines
     /// after it that can't be anything else, at most 20, up to the last
-    /// after which the joined text ends with an ID or a group, all of them
-    /// when none does; a macro diagnostic's place is the origin note after
+    /// after which the joined text ends with an ID or a group; when none
+    /// does, up to a later one that does directly before its picture, past
+    /// blank lines, or all of them when there is none; a macro diagnostic's place is the origin note after
     /// its message; diagnostics kept once each), `BuildLineGrammar`'s (the
     /// first-match rule) and `DiagnosticText`'s (suffixes read from the
     /// end); design B8, decided U10 (a message with no ID takes its lines,
@@ -202,7 +220,7 @@ extension BuildOutputPBT {
     /// footnote but for one part taken into one (each of four forms), an
     /// origin note near miss or padded, an empty message; the generator
     /// draws the rarer ones as blocks of their own.
-    /// The run of 180 is sized for the rarest antecedent.
+    /// The run of 220 is sized for the rarest antecedent.
     /// Oracle: the generator's labels (each diagnostic known by
     /// construction from the interpreter's statement of these rules);
     /// planted defects: the first completing line taken rather than the
