@@ -57,12 +57,15 @@
 //    type (`namelessConditionalType`), and whether they are one family;
 //  - a type under an `#if` that the index holds all the same.
 //
-//  One shape is left out because a meaning and a rule disagree, and the item
-//  is `unclassified`:
+//  Two shapes are left out because a sentence and a rule disagree, and the
+//  item is `unclassified`:
 //  - a type named at home where SwiftCodeMetrics doesn't read it (in a
 //    default argument, say), or not named at all, and plainly in an extension
 //    in another target. Each reference has a meaning, but the mask doesn't
-//    say which was where (`CrossCheckMixedPlacementTests`).
+//    say which was where (`CrossCheckMixedPlacementTests`);
+//  - a type in the initial value of a local type's stored property. Row 13
+//    says its owner is "the type M7 credits", and its steps give another
+//    (`namedInitialValueOwner` in `CrossCheckTests+NamedOwners`).
 //
 //  Of the shapes a meaning does settle, these have no entry, so the reference
 //  model alone judges them:
