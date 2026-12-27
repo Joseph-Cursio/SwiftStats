@@ -72,7 +72,9 @@
 //  - an alias of a private type in one file, beside a type of another file
 //    whose path that type's name begins (row 25);
 //  - a plugin's import that a re-export would explain too (rows 2 and 9);
-//  - a type's record with an empty path.
+//  - a type's record with an empty path;
+//  - a local type in a method of another local type, which is then its owner,
+//    by its function too (row 13, `CrossCheckTests+NamedOwners`).
 //  Others may be missing: a rule's clause that no entry reaches is judged by
 //  the reference model alone.
 //
