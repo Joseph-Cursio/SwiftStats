@@ -110,6 +110,22 @@ extension CrossCheckTests {
         #expect(Self.listings(unplaced, in: .edges) == Self.ownedListings(.unclassified, local: leaf, owner: middle))
     }
 
+    /// Both local types are the nested function's, so neither is outside the
+    /// property's own path.
+    @Test("rule 13 from source: a type nested in a local type is credited to the type around both")
+    func nestedInLocalOwner() throws {
+        let source = """
+            struct Host { func run() { func inner() {
+                struct Reed { struct Deep { let alpha: Alpha } }
+            } } }
+            struct Alpha {}
+            """
+        let facts = try Self.sourceFacts(source, owner: "Host")
+
+        #expect(Self.edgeKinds(facts) == ["index Host localTypePlacement", "syntax Reed.Deep localTypePlacement"])
+        #expect(Self.matchesReference(facts))
+    }
+
     @Test("rule 13: a local type in a stored property's initial value is credited to the property's type")
     func initialValueOwner() {
         let host = CrossCheckSamples.nominal("Core", "Host")
