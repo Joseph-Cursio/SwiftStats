@@ -23,21 +23,23 @@ struct CloneStory {
         let end: Int
     }
 
-    /// Describes the package from its files: a library for each folder of
-    /// `Sources`.
+    /// Describes the package from its files: a library for each folder two
+    /// deep, such as `Sources/Lib`, named as the folder is.
     struct Describer: PackageDescriber {
+        /// How deep a library's folder is.
+        private static let depth = 2
+
         /// The files' paths.
         let paths: [String]
 
         /// The package, wherever it is.
         func describePackage(at _: URL) -> DescribedPackage {
-            let modules = Dictionary(grouping: paths) { path in
-                path.split(separator: "/").dropFirst().first.map(String.init) ?? ""
+            let folders = Dictionary(grouping: paths) { path in
+                path.split(separator: "/").prefix(Self.depth).joined(separator: "/")
             }
-            let targets = modules.sorted { $0.key < $1.key }.map { module, files in
-                let folder = "Sources/\(module)"
-                return DescribedTarget(
-                    name: module,
+            let targets = folders.sorted { $0.key < $1.key }.map { folder, files in
+                DescribedTarget(
+                    name: String(folder.split(separator: "/").last ?? ""),
                     type: "library",
                     moduleType: "SwiftTarget",
                     path: folder,

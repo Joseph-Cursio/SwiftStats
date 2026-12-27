@@ -21,9 +21,9 @@
 //  which names the base it came from (a path the base held unlisted stays
 //  so). A path of the base the new tree lacks is deleted. A production
 //  path whose hash changed, or the base lacks, that wasn't retested or
-//  unlisted (an ignored file edited, a nested repository's), one with a
-//  base row of no file hash, and an unchanged one the base held untested
-//  (moved into a production target since), is unresolved: no results, and
+//  unlisted (an ignored file edited, a submodule's), one with a base row
+//  of no file hash, and an unchanged one the base held untested (moved
+//  into a production target since), is unresolved: no results, and
 //  the merged results are incomplete. Any other path that isn't
 //  production is untested and keeps none of its rows: one whose hash
 //  changed or the base lacks, one with a base row of no file hash (which
@@ -31,6 +31,11 @@
 //  production (a manifest change is refused before the run, so this is a
 //  guard). Test paths the selection holds, and test paths deleted since
 //  the base, are marked: carried verdicts weren't retested against them.
+//  Nor were they against a changed submodule, which a note names: the
+//  copy's git lists none of its files as changed, so SwiftMutator chooses
+//  none. Mostly they are another package's. But a target can have its
+//  sources in a submodule, and then a changed one is production code that
+//  wasn't retested, so unresolved: it takes a full run to test it.
 //
 
 import Foundation
@@ -75,27 +80,6 @@ struct MutationMerge {
     /// `count` and `noun`, plural unless `count` is 1.
     private static func counted(_ count: Int, _ noun: String) -> String {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
-    }
-
-    /// The note that some of `report`'s timeouts were judged under a
-    /// shorter time limit than another of its runs had, so might not have
-    /// timed out under that one; none when none was. Every other verdict
-    /// holds under a longer limit, since the tests had ended.
-    private static func shorterLimitNotes(_ report: MutationReport) -> [String] {
-        let limits = report.runs.filter { $0.workers > 0 }.compactMap { run in
-            run.timeoutSeconds.map { (run.ordinal, $0) }
-        }
-        let longest = limits.map(\.1).max()
-        let shorter = Set(limits.filter { $0.1 != longest }.map(\.0))
-        let count = report.mutants.count { $0.verdict == .timedOut && shorter.contains($0.run) }
-        guard count > 0 else {
-            return []
-        }
-        return [
-            "\(counted(count, "timeout")) came from a run with a shorter time limit than another's here, so "
-                + "\(count == 1 ? "it" : "they") might not time out under the longer one; a full scan --mutation "
-                + "judges every mutant under one limit"
-        ]
     }
 
     /// `mutant`, placed as `placed`, as run `ordinal`'s carried row.
@@ -182,7 +166,8 @@ struct MutationMerge {
                 + (run == nil ? [] : MutationMapper.suspectTests(suspects, run: ordinal)),
             mutants: carriedRows + fresh
         )
-        return Merged(report: MutationRows.normalized(report), notes: notes(files) + Self.shorterLimitNotes(report))
+        let limits = MutationTimeLimits.notes(on: report, fresh: results)
+        return Merged(report: MutationRows.normalized(report), notes: notes(files) + limits)
     }
 
     /// What becomes of the path whose NFC spelling is `path`, given
@@ -302,8 +287,8 @@ struct MutationMerge {
 
     /// The reason notes the merged tree `files` gives: how many paths were
     /// retested and carried, then, when there are any, the test files
-    /// changed (deleted ones counted apart too), the paths with no results
-    /// and the unlisted ones.
+    /// changed (deleted ones counted apart too), the submodules changed, the
+    /// paths with no results and the unlisted ones.
     private func notes(_ files: [MutationFile]) -> [String] {
         let since = "since \(base.shortCommit)"
         let tested = files.count { $0.disposition == .tested }
@@ -318,6 +303,14 @@ struct MutationMerge {
                 "\(Self.counted(changedTests, "test file")) changed \(since)"
                     + (deletedTests > 0 ? " (\(deletedTests) deleted)" : "")
                     + ", so carried verdicts weren't retested against them"
+            )
+        }
+        if changes.submodules.isEmpty == false {
+            notes.append(
+                "\(Self.counted(changes.submodules.count, "submodule")) changed \(since) ("
+                    + changes.submodules.map(MarkdownCode.span).joined(separator: ", ")
+                    + "), so carried verdicts weren't retested against "
+                    + (changes.submodules.count == 1 ? "it" : "them")
             )
         }
         if unresolved > 0 {

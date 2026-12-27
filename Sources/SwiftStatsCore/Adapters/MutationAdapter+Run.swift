@@ -107,7 +107,8 @@ extension MutationAdapter {
     }
 
     /// The parts of the reason of a run that ended as `outcome` says: the
-    /// exit's words, then, for a run that ran, an incomplete file's reason,
+    /// exit's words, then, for a run that ran, the timeouts a session judged
+    /// under a shorter limit than another's, an incomplete file's reason,
     /// results that don't list code no test ran, failed control runs and
     /// files the copy fixed.
     static func reasonNotes(_ outcome: MutationSession.Outcome) -> [String] {
@@ -115,28 +116,29 @@ extension MutationAdapter {
             exit: outcome.exit,
             results: outcome.results,
             listsNotCovered: outcome.results?.listsNotCovered ?? true,
-            merge: [],
+            resultNotes: outcome.results.map(MutationTimeLimits.notes(on:)) ?? [],
             fixedFiles: outcome.fixedFiles
         )
     }
 
     /// The parts of the reason of a run that ended as `exit` says, with
     /// `results` (nil when it left none): the exit's words, then, for a run
-    /// that ran, a merge's `merge` notes, an incomplete file's reason,
-    /// results that don't list code no test ran (`listsNotCovered` false),
-    /// failed control runs, and `fixedFiles`, the files the copy fixed.
+    /// that ran, the `resultNotes` (a merge's, or a time limit's), an
+    /// incomplete file's reason, results that don't list code no test ran
+    /// (`listsNotCovered` false), failed control runs, and `fixedFiles`, the
+    /// files the copy fixed.
     static func reasonNotes(
         exit: MutationExit,
         results: MutationResults?,
         listsNotCovered: Bool,
-        merge: [String],
+        resultNotes: [String],
         fixedFiles: Int
     ) -> [String] {
         var notes = [exit.reason].compactMap(\.self)
         guard exit.state == .ran else {
             return notes
         }
-        notes += merge
+        notes += resultNotes
         notes += [results?.incompleteReason].compactMap(\.self)
         if listsNotCovered == false {
             notes.append(notCoveredUnlistedNote)

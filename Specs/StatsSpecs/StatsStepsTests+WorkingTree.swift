@@ -32,6 +32,34 @@ extension StatsStepsTests {
             saying: "The report shows the scan."
         ),
         FailingCase(
+            "a changed source in .build whose scan is shown",
+            """
+                Given the file .build/gen/Made.swift of module gen:
+                  \"""swift
+                  func made() -> Int { 1 }
+                  \"""
+                When SwiftStats scans the package, and the file .build/gen/Made.swift is written after that
+                Then the report shows that scan
+
+            """,
+            failsAt: "the report shows",
+            saying: "The report asks for a new scan."
+        ),
+        FailingCase(
+            "a changed submodule whose scan is shown",
+            oneFunction + """
+                Given the submodule Vendor/Core holds the file Core.swift:
+                  \"""swift
+                  func core() -> Int { 1 }
+                  \"""
+                When SwiftStats scans the package, and the file Vendor/Core/New.swift is written after that
+                Then the report shows that scan
+
+            """,
+            failsAt: "the report shows",
+            saying: "The report asks for a new scan."
+        ),
+        FailingCase(
             "the report of no scan",
             oneFunction + """
                 Then the report shows that scan

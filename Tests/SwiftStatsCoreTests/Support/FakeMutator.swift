@@ -32,7 +32,8 @@
 //  `Nov 21, 2026 at 7:40 AM`, as SwiftMutator's resumed session does, or
 //  when there are none writes the scenario's results file there, as a
 //  resume that stopped before its first mutant writes its `stopped` line; the
-//  interrupt mode doesn't resume. `run` also keeps a copy of
+//  interrupt mode doesn't resume. Given `--timeout` too, it can act out
+//  another session, and kill the scan that started it. `run` also keeps a copy of
 //  `pending.json` as it was when it started, from the mutation folder two
 //  levels above the project (the harness's packages are outside git, so
 //  the project is `work/<package>`). The fake `swift --version` prints the
@@ -86,6 +87,13 @@ struct FakeMutator {
         var appended: String?
         /// `run --resume`'s exit status; `run`'s when nil.
         var resumeStatus: Int32?
+        /// The lines `run --timeout <seconds> --resume <file>` appends
+        /// instead, as a run whose timeouts are tested again; `appended`
+        /// when nil and `retest` is too.
+        var retested: String?
+        /// How that run ends: an exit status, or `KILL` to kill the scan
+        /// outright first; as another resume when nil.
+        var retest: String?
         /// What `swift --version` prints.
         var swiftVersion = FakeMutator.recordedToolchain
         /// Whether the results and report name the fake `swift-mutator`
@@ -106,7 +114,8 @@ struct FakeMutator {
     /// The files a scenario writes beside the tools.
     private static let scenarioFiles = [
         "log.txt", "err.txt", "status", "report-status", "build-status", "build-output.txt", "results.jsonl",
-        "report.json", "signal", "end.jsonl", "interrupt", "appended.jsonl", "version.txt", "resume-status"
+        "report.json", "signal", "end.jsonl", "interrupt", "appended.jsonl", "version.txt", "resume-status",
+        "retested.jsonl", "retest"
     ]
     /// The words of a `status.txt` line: `run: exit 0`.
     static let statusWords = 3
@@ -165,8 +174,13 @@ struct FakeMutator {
                 if [ -n "$resume" ]; then
                     next="$parent/${name}_muter_logs/\(resumeFolder)"
                     mkdir -p "$next"
-                    if [ -f "$here/appended.jsonl" ]; then
-                        expand "$here/appended.jsonl" >> "$resume"
+                    appended="$here/appended.jsonl"
+                    if [ -n "$(value --timeout "$@")" ] && [ -f "$here/retested.jsonl" -o -f "$here/retest" ]; then
+                        appended="$here/retested.jsonl"
+                        ending="$(cat "$here/retest" 2>/dev/null)"
+                    fi
+                    if [ -f "$appended" ]; then
+                        expand "$appended" >> "$resume"
                         printf '%s\n' "$resume" > "$next/resumed session.txt"
                     elif [ -f "$here/results.jsonl" ]; then expand "$here/results.jsonl" > "$next/results.jsonl"; fi
                 elif [ -f "$here/results.jsonl" ]; then
@@ -177,6 +191,8 @@ struct FakeMutator {
                 cat "$here/err.txt" >&2
                 if [ -f "$here/interrupt" ]; then awaitStop; fi
                 if [ -f "$here/signal" ]; then kill -"$(cat "$here/signal")" $$; sleep 5; fi
+                if [ "$ending" = KILL ]; then kill -KILL $PPID; exit 1; fi
+                if [ -n "$ending" ]; then exit "$ending"; fi
                 if [ -n "$resume" ] && [ -f "$here/resume-status" ]; then exit "$(cat "$here/resume-status")"; fi
                 exit "$(cat "$here/status")"
                 ;;
@@ -330,6 +346,8 @@ struct FakeMutator {
         files["report.json"] = named(scenario.report)
         files["signal"] = scenario.signal.map { "\($0)" }
         files["appended.jsonl"] = named(scenario.appended)
+        files["retested.jsonl"] = named(scenario.retested)
+        files["retest"] = scenario.retest
         files["resume-status"] = scenario.resumeStatus.map { "\($0)" }
         if let ending = scenario.interrupt, let results = named(scenario.results) {
             var lines = results.split(separator: "\n").map(String.init)

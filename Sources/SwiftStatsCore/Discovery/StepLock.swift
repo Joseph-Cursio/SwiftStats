@@ -16,10 +16,18 @@
 //  such a command running, the lock stays held until that command ends, and
 //  the next scan says so (issue 62). SwiftPM doesn't pass its standard
 //  input on, so the lock is the command's, not its compile jobs' or test
-//  processes'. Test processes outlive it when it is sent SIGTERM or SIGKILL,
-//  but not SIGINT (`StopPolicy`), so that is what the refusal says to send.
-//  Compile jobs already started outlive it whichever it is sent, and end by
-//  themselves.
+//  processes'. Those can outlive it: test processes when it is sent SIGTERM
+//  or SIGKILL, but not SIGINT (`StopPolicy`), so that is what the refusal
+//  says to send; and compile jobs already started whichever it is sent,
+//  also when Ctrl-C stops a scan. They end by themselves, compile jobs
+//  within seconds, tests when they are done.
+//
+//  So a step that has taken its lock then looks for such processes in its
+//  build directory (`expectNoLeftovers`, `LeftoverWork`), before it touches
+//  anything there: one could write an old object file over a new one, or a
+//  profile among this scan's own. It gives them time to end, compile jobs
+//  the longest, then fails with the refusal a held lock gets, naming them.
+//  It never stops them itself: SwiftStats only signals what it started.
 //
 //  The file records the scan that took the lock. While that one runs, a
 //  scan that is refused says that another is running, and otherwise it
@@ -61,6 +69,8 @@ struct StepLock: Sendable {
         }
     }
 
+    /// The step.
+    private let step: Step
     /// The lock file's open descriptor, which holds the `flock`.
     private let descriptor: Int32
 
@@ -90,6 +100,7 @@ struct StepLock: Sendable {
             }
             throw CoverageFailure(description: Self.heldReason(step, file: file))
         }
+        self.step = step
         descriptor = opened
         // Written through the descriptor, which leaves it at the file's
         // end, where a command that reads its standard input finds nothing.
@@ -98,8 +109,8 @@ struct StepLock: Sendable {
         _ = record.withUnsafeBytes { write(opened, $0.baseAddress, $0.count) }
     }
 
-    /// Why `step`'s lock can't be taken when the scan that took it no longer
-    /// runs and left `leftovers` running, each a process or, negative, a
+    /// Why `step` can't run when the scan that took its lock no
+    /// longer runs and left `leftovers` running, each a process or, negative, a
     /// process group, as `kill` takes them; with none known, as when the scan
     /// still runs, another scan has it.
     static func heldReason(_ step: Step, leftovers: [pid_t]) -> String {
@@ -130,6 +141,17 @@ struct StepLock: Sendable {
             return false
         }
         return RunningProcess(identifier)?.record == text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Fails, as when the lock can't be taken, when compile jobs or test
+    /// processes an earlier scan left still work in `directory`, the step's
+    /// build directory, once they have had time to end; called before
+    /// anything there is touched. It returns at once when there are none.
+    func expectNoLeftovers(in directory: URL) throws(CoverageFailure) {
+        let left = LeftoverWork(in: directory)?.running(after: .standard) ?? []
+        guard left.isEmpty else {
+            throw CoverageFailure(description: Self.heldReason(step, leftovers: left.map(\.identifier)))
+        }
     }
 
     /// Releases the lock, whatever still has it, and closes its

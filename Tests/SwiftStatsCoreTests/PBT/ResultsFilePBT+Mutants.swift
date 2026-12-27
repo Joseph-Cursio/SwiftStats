@@ -80,6 +80,7 @@ extension ResultsFilePBT {
             mutants: mutants,
             facts: results.facts,
             sessions: results.sessions,
+            sessionLimits: results.sessionLimits,
             formatVersions: results.formatVersions,
             tree: results.tree,
             listsNotCovered: results.listsNotCovered,

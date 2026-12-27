@@ -12,7 +12,10 @@
 //  test files are the ones carried verdicts weren't retested against.
 //  Then, for a run that wrote no results file, the tree itself: every
 //  Swift file of the copy SwiftMutator lists, hashed as SwiftMutator
-//  hashes it, since there is no header to take it from. Before the run, in
+//  hashes it, since there is no header to take it from. From the package's
+//  repository, not the copy, whose git knows a submodule by its commit
+//  alone: the submodules changed since the base, which carried verdicts
+//  weren't retested against either. Before the run, in
 //  the package itself, the manifests that differ from the base's commit
 //  (deletions included), which refuse the merge.
 //
@@ -32,6 +35,8 @@ struct MutationChanges: Hashable, Sendable {
     private static let twoPaths = 2
     /// The package manifest's name.
     private static let manifest = "Package.swift"
+    /// The mode git gives a submodule.
+    private static let submoduleMode = "160000"
     /// What a versioned manifest's name starts with.
     private static let versionedManifestPrefix = "Package@swift-"
 
@@ -42,6 +47,9 @@ struct MutationChanges: Hashable, Sendable {
     /// when the run left no results file; empty when it left one, whose
     /// header's tree is the merge's.
     let tree: [String: String]
+    /// The submodules of the package's repository changed since the base's
+    /// commit, by their paths from its top level, sorted.
+    var submodules: [String] = []
 
     /// The Swift files of `project`, the copy, changed since `commit`, as
     /// SwiftMutator selects them: `git diff --name-status -z --relative
@@ -69,6 +77,37 @@ struct MutationChanges: Hashable, Sendable {
         )
         let untracked = try git(["ls-files", "--others", "--exclude-standard", "-z"], in: project)
         return Set((diff + untracked).filter(isManifest)).sorted()
+    }
+
+    /// The submodules of the repository of the package at `root` that
+    /// aren't as `commit` has them: at another commit, added, removed, or
+    /// with uncommitted changes inside. SwiftMutator's selection leaves
+    /// their files out, and the copy's git can't see them change.
+    static func submodules(of root: URL, since commit: String) throws(MutationFailure) -> [String] {
+        // As any text: a changed file's odd name is no submodule's.
+        let entries = try output(
+            ["diff", "--raw", "-z", "--no-relative", "--no-renames", "--ignore-submodules=dirty", commit, "--"],
+            in: root
+        )
+        .split(separator: 0)
+        .map(GitReader.anyText(of:))
+        // Each entry is its modes, hashes and status, then its path.
+        let moved = zip(entries, entries.dropFirst()).filter { isSubmoduleEntry($0.0) }.map(\.1)
+        guard let top = GitReader.line(["rev-parse", "--show-toplevel"], in: root) else {
+            throw failure("rev-parse", nil)
+        }
+        do {
+            return Set(try moved + GitReader.changedSubmodules(in: URL(fileURLWithPath: top))).sorted()
+        } catch {
+            throw failure("ls-files", error)
+        }
+    }
+
+    /// Whether `entry`, of a `--raw` listing (`:<old mode> <new mode> …`),
+    /// is a submodule's, before or after the change.
+    private static func isSubmoduleEntry(_ entry: String) -> Bool {
+        entry.hasPrefix(":" + submoduleMode + " ")
+            || (entry.hasPrefix(":") && entry.split(separator: " ").dropFirst().first == Substring(submoduleMode))
     }
 
     /// Whether `path`, relative to the package, is one of its manifests.
@@ -101,7 +140,12 @@ struct MutationChanges: Hashable, Sendable {
     static func tree(of project: URL) throws(MutationFailure) -> [String: String] {
         var hashes: [String: String] = [:]
         do {
-            try MutationProjectFiles.walk(project, excluding: [], skippingCheckouts: true) { path, isDirectory in
+            let none: Set<String> = []
+            try MutationProjectFiles.walk(
+                project,
+                excluding: none.contains,
+                skippingCheckouts: true
+            ) { path, isDirectory in
                 guard isDirectory == false, path.hasSuffix(swiftSuffix) else {
                     return
                 }
@@ -118,13 +162,18 @@ struct MutationChanges: Hashable, Sendable {
         return hashes
     }
 
-    /// The NUL-separated paths `git <arguments>` prints in `project`, run
-    /// without the variables that name a repository, so it reads the
-    /// copy's own; a failure naming the subcommand.
+    /// The NUL-separated paths `git <arguments>` prints in `project`, as
+    /// `output` runs it; a failure when any isn't UTF-8.
     private static func git(_ arguments: [String], in project: URL) throws(MutationFailure) -> [String] {
-        let data: Data
+        try MutationWorkCopy.decodedPaths(output(arguments, in: project))
+    }
+
+    /// What `git <arguments>` prints in `project`, run without the
+    /// variables that name a repository, so it reads the copy's own; a
+    /// failure naming the subcommand.
+    private static func output(_ arguments: [String], in project: URL) throws(MutationFailure) -> Data {
         do {
-            data = try ProcessRunner.run(
+            return try ProcessRunner.run(
                 executable: GitReader.git,
                 arguments: ["--no-optional-locks"] + arguments,
                 in: project,
@@ -132,17 +181,29 @@ struct MutationChanges: Hashable, Sendable {
                 removing: MutationWorkCopy.repositoryVariables
             )
         } catch {
-            var reason = "could not list the files changed since the base: git \(arguments[0])"
-            if case let .commandFailed(_, status, _) = error as? ScanError {
-                reason += " exited \(status)"
-            }
-            throw MutationFailure(description: reason)
+            throw failure(arguments[0], error)
         }
-        return try MutationWorkCopy.decodedPaths(data)
+    }
+
+    /// The failure of git's `subcommand` because of `error`, whose exit
+    /// status it names when git gave one.
+    private static func failure(_ subcommand: String, _ error: (any Error)?) -> MutationFailure {
+        var reason = "could not list the files changed since the base: git \(subcommand)"
+        if case let .commandFailed(_, status, _) = error as? ScanError {
+            reason += " exited \(status)"
+        } else if error == nil {
+            reason += " failed"
+        }
+        return MutationFailure(description: reason)
     }
 
     /// The changes, with the copy's tree `files`.
     func with(tree files: [String: String]) -> Self {
-        Self(selection: selection, tree: files)
+        Self(selection: selection, tree: files, submodules: submodules)
+    }
+
+    /// The changes, with the submodules `changed` since the base.
+    func with(submodules changed: [String]) -> Self {
+        Self(selection: selection, tree: tree, submodules: changed)
     }
 }

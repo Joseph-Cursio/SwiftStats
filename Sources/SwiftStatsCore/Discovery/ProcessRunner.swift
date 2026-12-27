@@ -80,6 +80,27 @@ enum ProcessRunner {
         ).output
     }
 
+    /// Runs `executable` with `arguments` in `directory`, with `environment`
+    /// added to this process's and standard input read from the file at
+    /// `input` when given, and returns its standard output. Throws
+    /// `ScanError.commandFailed` on a non-zero exit.
+    static func run(
+        executable: String,
+        arguments: [String],
+        in directory: URL,
+        environment: [String: String],
+        input: URL?
+    ) throws -> Data {
+        try run(
+            executable: executable,
+            arguments: arguments,
+            in: directory,
+            accepting: { $0 == 0 },
+            environment: ProcessEnvironment(added: environment, removed: []),
+            input: input
+        ).output
+    }
+
     /// Runs `executable` as `run(executable:arguments:in:accepting:)` does,
     /// with `environment` added to this process's.
     static func run(

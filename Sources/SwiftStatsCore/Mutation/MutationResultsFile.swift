@@ -135,6 +135,12 @@ enum MutationResultsFile {
         )
     }
 
+    /// The time limit of each session in `headers`, by its number: the last
+    /// header's of a number, as a session's lines are read with it.
+    static func limits(of headers: [HeaderLine]) -> [Int: Double] {
+        Dictionary(headers.map { ($0.session, $0.timeoutSeconds) }) { _, last in last }.compactMapValues(\.self)
+    }
+
     /// The run's facts from `headers`, its readable sessions' headers in
     /// order; nil when there are none. The build, toolchain and settings
     /// come from the first, and from the last the ones a resume can change,

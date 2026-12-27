@@ -12,8 +12,9 @@
 //  submodule's or an untracked nested repository's files from that
 //  checkout's own listing, and leaves an ignored one out. The copy
 //  SwiftMutator runs in takes the ignored files from the package, so it
-//  lists in the copy what it would list in the package, nested checkouts
-//  aside (a known limit, `MutationWorkCopy+Git`).
+//  lists in the copy what it would list in the package; in a nested
+//  checkout, whose files the copy holds without its `.git`
+//  (`MutationWorkCopy+Checkouts`), it lists the ignored ones too.
 //
 
 import Foundation
@@ -64,20 +65,20 @@ enum MutationProjectFiles {
 
     /// Calls `visit` with the path (relative to `root`) and whether it is
     /// a directory itself, for everything below `root` in sorted order,
-    /// never following a link. It visits nothing of a pruned name, nothing at
-    /// `excluded` (paths relative to `root`), and, when
-    /// `skippingCheckouts`, no folder below `root` holding a `.git` entry;
-    /// those are not visited either.
+    /// never following a link. It visits nothing of a pruned name, no path
+    /// (relative to `root`) that `isExcluded`, nor anything below it, and,
+    /// when `skippingCheckouts`, no folder below `root` holding a `.git`
+    /// entry; those are not visited either.
     static func walk(
         _ root: URL,
-        excluding excluded: Set<String>,
+        excluding isExcluded: (String) -> Bool,
         skippingCheckouts: Bool,
         visit: (String, Bool) throws -> Void
     ) throws {
         let fileManager = FileManager.default
         let names = try fileManager.contentsOfDirectory(atPath: root.path).sorted()
         for name in names {
-            try walk(root, path: name, excluding: excluded, skippingCheckouts: skippingCheckouts, visit: visit)
+            try walk(root, path: name, excluding: isExcluded, skippingCheckouts: skippingCheckouts, visit: visit)
         }
     }
 
@@ -85,12 +86,12 @@ enum MutationProjectFiles {
     private static func walk(
         _ root: URL,
         path: String,
-        excluding excluded: Set<String>,
+        excluding isExcluded: (String) -> Bool,
         skippingCheckouts: Bool,
         visit: (String, Bool) throws -> Void
     ) throws {
         let url = root.appendingPathComponent(path)
-        guard excluded.contains(path) == false, prunedNames.contains(url.lastPathComponent) == false else {
+        guard isExcluded(path) == false, prunedNames.contains(url.lastPathComponent) == false else {
             return
         }
         guard FileClone.isDirectory(url) else {
@@ -105,7 +106,7 @@ enum MutationProjectFiles {
             try walk(
                 root,
                 path: path + "/" + name,
-                excluding: excluded,
+                excluding: isExcluded,
                 skippingCheckouts: skippingCheckouts,
                 visit: visit
             )

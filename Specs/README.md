@@ -18,7 +18,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | --- | --- |
 | [Features/identity/function_keys.feature](Features/identity/function_keys.feature) | The key every metric is attached to a function by: what is in it, what stays out, and when it names the file |
 | [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, and why one doesn't |
-| [Features/history/git_text.feature](Features/history/git_text.feature) | That names and messages that aren't UTF-8, and git's settings, leave the history as it is |
+| [Features/history/git_text.feature](Features/history/git_text.feature) | That names and messages that aren't UTF-8, and git's settings, leave the history as it is, and that a past commit is scanned without the files macOS can't hold |
 | [Features/configuration/signal_thresholds.feature](Features/configuration/signal_thresholds.feature) | The limits under `signals:` in `.swiftstats.yml`, their defaults and their ranges |
 | [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |
 | [Features/coverage/linked_tests.feature](Features/coverage/linked_tests.feature) | Which tests are linked to each public function, and which of them call it themselves |
@@ -26,11 +26,14 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/clones/divergent_clones.feature](Features/clones/divergent_clones.feature) | When a copy of a clone counts as edited since an earlier commit |
 | [Features/clones/paired_functions.feature](Features/clones/paired_functions.feature) | Which functions of two near copies are compared |
 | [Features/mutation/since_time_limit.feature](Features/mutation/since_time_limit.feature) | When a branch's timed-out mutant is tested again, under a longer time limit |
+| [Features/mutation/resumed_time_limit.feature](Features/mutation/resumed_time_limit.feature) | When a resumed run's timed-out mutant is tested again, under a longer time limit |
+| [Features/mutation/copied_package.feature](Features/mutation/copied_package.feature) | What is in the copy of the package that mutations are tested in, that a locked file doesn't keep it from being removed, when its submodules make the results no longer stand, and what a build that fails there says |
 | [Features/risk/untested_markers.feature](Features/risk/untested_markers.feature) | When a force unwrap, `try!`, `as!` or `@unchecked Sendable` counts as run by a test |
 | [Features/usage/test_only_functions.feature](Features/usage/test_only_functions.feature) | Which functions only tests use, and how the report counts the others |
 | [Features/coupling/type_dependencies.feature](Features/coupling/type_dependencies.feature) | Which types a type depends on, and why the source and the compiler's index can differ |
+| [Features/coupling/module_dependencies.feature](Features/coupling/module_dependencies.feature) | Which modules a module depends on, and that a file `excluded:` leaves out adds none |
 | [Features/snapshots/working_tree.feature](Features/snapshots/working_tree.feature) | Which files count as a change to the working tree, after which the report asks for a new scan |
-| [Features/scan/killed_scan.feature](Features/scan/killed_scan.feature) | What a scan does while a build that a killed scan started still runs |
+| [Features/scan/killed_scan.feature](Features/scan/killed_scan.feature) | What a scan does while a build, a compile job or tests that a killed or stopped scan started still run |
 | [Features/sitrep/counts.feature](Features/sitrep/counts.feature) | The counts taken by Sitrep's rules |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [StatsSpecs](StatsSpecs) | The `StatsSpecs` target: the step definitions, their own tests, and the tests that run every feature |

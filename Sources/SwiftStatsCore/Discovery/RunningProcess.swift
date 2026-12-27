@@ -2,9 +2,10 @@
 //  RunningProcess.swift
 //  SwiftStatsCore
 //
-//  A process that runs now, as the system describes it, for `StepLock`:
-//  which one it is, by its identifier and when it started, since the system
-//  gives an ended process's identifier to a later one; and which processes
+//  A process that runs now, as the system describes it, for `StepLock` and
+//  `LeftoverWork`: which one it is, by its identifier and when it started,
+//  since the system gives an ended process's identifier to a later one;
+//  whether this process started it; and which processes the user has, or
 //  have a file as their standard input. Another user's processes can't be
 //  looked at, and count as not running. Nor does one that has ended and
 //  whose parent hasn't asked for its status.
@@ -16,6 +17,9 @@ import Foundation
 struct RunningProcess: Equatable, Sendable {
     /// How many processes that have a file open are looked at.
     private static let openerLimit = 64
+    /// Room for the user's processes that start between asking how many
+    /// there are and listing them.
+    private static let listingMargin = 64
 
     /// Its identifier.
     let identifier: pid_t
@@ -29,6 +33,19 @@ struct RunningProcess: Equatable, Sendable {
     /// What tells it from every other process, on one line.
     var record: String {
         "\(identifier) \(started.seconds) \(started.microseconds)"
+    }
+
+    /// Whether this process started it, or started one that did. One whose
+    /// parent has ended has the system's first process, 1, as its parent.
+    var isDescendant: Bool {
+        var ancestor = Self(parent)
+        while let current = ancestor, current.identifier > 1 {
+            guard current.identifier != getpid() else {
+                return true
+            }
+            ancestor = Self(current.parent)
+        }
+        return false
     }
 
     /// The process `identifier`; nil when none runs, or it can't be looked
@@ -48,6 +65,19 @@ struct RunningProcess: Equatable, Sendable {
     /// Whether two values are of one process.
     static func == (first: Self, second: Self) -> Bool {
         first.record == second.record
+    }
+
+    /// The identifiers of the user's processes, sorted; none when the system
+    /// doesn't say.
+    static func ofUser() -> [pid_t] {
+        let stride = MemoryLayout<pid_t>.stride
+        let size = proc_listpids(UInt32(PROC_UID_ONLY), geteuid(), nil, 0)
+        guard size > 0 else {
+            return []
+        }
+        var found = [pid_t](repeating: 0, count: Int(size) / stride + listingMargin)
+        let filled = proc_listpids(UInt32(PROC_UID_ONLY), geteuid(), &found, Int32(found.count * stride))
+        return found.prefix(max(0, Int(filled)) / stride).sorted()
     }
 
     /// What `kill` takes to signal every process whose standard input is

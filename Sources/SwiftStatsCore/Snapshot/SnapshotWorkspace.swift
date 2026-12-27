@@ -245,9 +245,19 @@ public struct SnapshotWorkspace {
     /// What changed from stored snapshot `older` to `newer`, ids in this
     /// workspace's store, as `diffSnapshotIDs` gives them. Equal ids are
     /// one snapshot, so a run with no build identity compares with itself
-    /// (PRD §6.6).
+    /// (PRD §6.6). The warnings name the files either lacks because its
+    /// export left them out (`RefusedNames`).
     public func diff(older: Int64, newer: Int64) throws -> SnapshotDiffReport {
-        SnapshotDiff.diff(try store.load(id: older), try store.load(id: newer), sameSnapshot: older == newer)
+        let sides = older == newer ? [("older", older)] : [("older", older), ("newer", newer)]
+        let missing = try sides.flatMap { side, id in
+            try store.exportNotes(id: id).map { "the \(side) snapshot \($0)" }
+        }
+        return SnapshotDiff.diff(
+            try store.load(id: older),
+            try store.load(id: newer),
+            sameSnapshot: older == newer,
+            missing: missing
+        )
     }
 
     /// `commit`'s clean snapshot, scanned first when missing or when

@@ -50,7 +50,8 @@ struct IndexCoupling {
 
     /// The coupling of `snapshot` for `scan`, its records joined by
     /// `join`, references and types read only from `joinable` files
-    /// (scanned, unchanged), the package's targets named `packageTargets`.
+    /// (scanned, unchanged) and imports from every scanned file, the
+    /// package's targets named `packageTargets`.
     init(
         snapshot: IndexSnapshot,
         join: USRJoin,
@@ -62,14 +63,16 @@ struct IndexCoupling {
         let graph = ReferenceGraph(input)
         deadCode = DeadCodeIndex(join: join, records: scan.records, ownership: input.ownership)
         records = Self.records(graph, join: join)
+        let scanned = Set(scan.files.map(\.path))
         moduleEdges = ModuleEdges.edges(
             of: snapshot,
+            scanned: scanned,
             facts: input.facts,
             targets: input.targetOfFile,
             packageTargets: packageTargets
         )
         types = Self.types(graph, ownership: input.ownership)
-        typeEdges = TypeEdges(graph: graph, ownership: input.ownership, snapshot: snapshot)
+        typeEdges = TypeEdges(graph: graph, ownership: input.ownership, snapshot: snapshot, scanned: scanned)
         warnings = [Self.unplacedWarning(input.ownership.unplaced), typeEdges.siteNotFoundWarning].compactMap(\.self)
         familyReferences = graph.familyReferences.sorted { lhs, rhs in
             CodePointOrder.precedes(

@@ -3,12 +3,15 @@
 //  SwiftStatsCore
 //
 //  Reads a package's git state with read-only git (PRD §6.2): no command
-//  takes git's optional locks, so a scan never writes into `.git`. An
-//  exported setting for how git reads pathspecs doesn't reach it, since
-//  SwiftStats' own pathspecs are written for git's defaults.
+//  takes git's optional locks, so a scan writes nothing into `.git` but the
+//  file dates in the package's own index, which `git diff` brings up to
+//  date when they are stale, as after the package was copied. An exported
+//  setting for how git reads pathspecs doesn't reach it, since SwiftStats'
+//  own pathspecs are written for git's defaults. What counts as a change is
+//  in `GitReader+Checkouts`, which looks inside the package's submodules
+//  and nested repositories too, and writes nothing in theirs.
 //
 
-import CryptoKit
 import Foundation
 
 /// Reads commit, branch and dirtiness for a package directory.
@@ -21,11 +24,14 @@ enum GitReader {
     static let pathspecVariables: Set<String> = [
         "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"
     ]
-    /// Pathspecs for the package directory without SwiftStats' own store or
-    /// SwiftPM's build folder. A repository needn't ignore `.build`, whose
-    /// lock file names the process that took it last, so there every SwiftPM
-    /// command, a scan's or the user's, would count as a change.
-    private static let packagePathspecs = ["--", ".", ":(exclude).swiftstats", ":(exclude).build"]
+    /// Pathspecs for the package directory without SwiftStats' own store.
+    private static let packagePathspecs = ["--", ".", ":(exclude).swiftstats"]
+    /// Leaves out SwiftPM's build folder. A repository needn't ignore
+    /// `.build`, whose lock file names the process that took it last, so
+    /// there every SwiftPM command, a scan's or the user's, would count as a
+    /// change if its untracked files did. The tracked ones are what the
+    /// commit holds, a target's sources perhaps, so they count as git says.
+    private static let withoutBuildFolder = ":(exclude).build"
     /// Makes git write messages in UTF-8, and its own format around them,
     /// whatever `i18n.logOutputEncoding` or `i18n.commitEncoding` says.
     static let utf8Messages = "--encoding=UTF-8"
@@ -67,7 +73,7 @@ enum GitReader {
             return GitState(commit: nil, branch: nil, isDirty: false, dirtyHash: nil, packagePath: packagePath)
         }
         let branch = line(["symbolic-ref", "--short", "--quiet", "HEAD"], in: root)
-        let dirtyHash = changesHash(in: root, pathspecs: pathspecs(ignoring: ignored))
+        let dirtyHash = changesHash(in: root, against: "HEAD", ignoring: ignored, nested: false)
         return GitState(
             commit: commit,
             branch: branch,
@@ -79,9 +85,16 @@ enum GitReader {
 
     /// Pathspecs for the package directory without SwiftStats' own store,
     /// SwiftPM's build folder, the files at `ignored` (paths relative to the
-    /// package root) or SQLite's companions of them: the files whose changes
-    /// `read` hashes.
+    /// package root) or SQLite's companions of them: the untracked files
+    /// `read` hashes, and what the mutation collector's copy lays over its
+    /// checkout, whose `.build` is a cache of its own.
     static func pathspecs(ignoring ignored: [String]) -> [String] {
+        trackedPathspecs(ignoring: ignored) + [withoutBuildFolder]
+    }
+
+    /// `pathspecs(ignoring:)` with SwiftPM's build folder: the tracked files
+    /// whose changes `read` hashes.
+    static func trackedPathspecs(ignoring ignored: [String]) -> [String] {
         packagePathspecs + companions(of: ignored).map { ":(exclude)\($0)" }
     }
 
@@ -148,38 +161,5 @@ enum GitReader {
     /// another encoding spoils nothing beside it.
     static func anyText(of bytes: Data) -> String {
         text(of: bytes) ?? String(bytes: bytes, encoding: .isoLatin1) ?? ""
-    }
-
-    /// A hash of the package directory's changes against HEAD: the binary
-    /// diff of tracked files, staged or not, then each untracked file that
-    /// isn't ignored, by path and content (a symlink by its target). Nil
-    /// when there are none.
-    private static func changesHash(in root: URL, pathspecs: [String]) -> String? {
-        let command = [
-            "--no-optional-locks", "-c", "core.quotepath=off", "-c", "diff.suppressBlankEmpty=false",
-            "diff", "HEAD", "--no-relative"
-        ] + plainDiff + pathspecs
-        let diff = output(command, in: root) ?? Data()
-        let untracked = output(["ls-files", "-z", "--others", "--exclude-standard"] + pathspecs, in: root)
-            .map { data in
-                data.split(separator: 0).compactMap(text(of:)).sorted()
-            } ?? []
-        guard diff.isEmpty == false || untracked.isEmpty == false else {
-            return nil
-        }
-        var hasher = SHA256()
-        hasher.update(data: diff)
-        for path in untracked {
-            hasher.update(data: Data(path.utf8))
-            hasher.update(data: Data([0]))
-            let file = root.appendingPathComponent(path)
-            if let target = try? FileManager.default.destinationOfSymbolicLink(atPath: file.path) {
-                hasher.update(data: Data(target.utf8))
-            } else if let contents = try? Data(contentsOf: file) {
-                hasher.update(data: contents)
-            }
-            hasher.update(data: Data([0]))
-        }
-        return ContentHash.hex(hasher.finalize())
     }
 }

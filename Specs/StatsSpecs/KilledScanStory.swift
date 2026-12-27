@@ -4,14 +4,23 @@ import Gherkin
 
 /// Two scans of one package by the `swiftstats` built beside the specs,
 /// since only a real process can be killed. A stand-in for the toolchain
-/// builds nothing: its build waits until it is stopped.
+/// builds nothing: its build, or its tests, wait until they are stopped.
 struct KilledScanStory {
+    /// What a scan had reached when it was stopped.
+    enum Stage {
+        /// Its build.
+        case build
+        /// The package's tests, once built.
+        case tests
+    }
+
     /// What became of a step.
     enum Outcome: Equatable {
-        /// It started a build.
-        case built
+        /// It started a build, while the process the first scan's command
+        /// left still ran or not.
+        case built(besideLeftover: Bool)
         /// It failed for this reason, `N` in the place of the process
-        /// identifier of the first scan's build.
+        /// identifier of the first scan's command, or of what that left.
         case failed(String)
     }
 
@@ -36,12 +45,19 @@ struct KilledScanStory {
     /// How often to look, in microseconds.
     private static let pollInterval: useconds_t = 20_000
     /// The collector that runs each step's build, by the step's flag.
-    private static let collectors = ["index": BuildAdapter.name, "coverage": CoverageAdapter.name]
+    private static let collectors = [
+        "index": BuildAdapter.name, "coverage": CoverageAdapter.name, "mutation": MutationAdapter.name
+    ]
 
     /// The folder everything is in.
     private let folder: URL
+    /// The first scan's step.
+    private let step: String
     /// The first scan.
     private let first = Process()
+    /// A compile job or a test process the first scan's command left
+    /// running.
+    private var leftover: Leftover?
 
     /// The package.
     private var package: URL {
@@ -53,14 +69,23 @@ struct KilledScanStory {
         folder.appendingPathComponent("tools")
     }
 
-    /// The process identifiers of the builds started, in order.
+    /// The process identifiers of the builds started, or of the test runs
+    /// in a story that reaches them, in order.
     private var builds: [pid_t] {
         let log = (try? String(contentsOf: tools.appendingPathComponent("builds"), encoding: .utf8)) ?? ""
         return log.split(separator: "\n").compactMap { pid_t($0) }
     }
 
-    /// Every tool of the stand-in toolchain. A build writes its process
-    /// identifier, then waits.
+    /// Where the first scan's step builds: for `--mutation`, the folder of
+    /// the copy SwiftMutator is run in.
+    private var buildFolder: URL {
+        package.appendingPathComponent(step == "mutation" ? ".swiftstats/mutation/work" : ".swiftstats/\(step)-build")
+    }
+
+    /// Every tool of the stand-in toolchain, and SwiftMutator, which runs
+    /// the tests when the step is `--mutation`. A build writes its process
+    /// identifier, then waits; when the story reaches the tests, the build
+    /// ends, leaving an empty test bundle, and the tests do so.
     private var script: String {
         """
         #!/bin/sh
@@ -68,22 +93,31 @@ struct KilledScanStory {
         case "$1" in
             -print-target-info) echo "{\\"paths\\":{\\"runtimeResourcePath\\":\\"$tools/usr/lib/swift\\"}}"; exit 0 ;;
             --version) echo "LLVM version 0 (stand-in)"; exit 0 ;;
-            package) echo '{"name":"Killed","targets":[]}'; exit 0 ;;
+            package) cat "$tools/description.json"; exit 0 ;;
         esac
         if [ "$2" = "--show-bin-path" ]; then echo "$tools/bin"; exit 0; fi
+        if [ "$1" = "build" ] && [ -e "$tools/reaches-tests" ]; then
+            mkdir -p "$tools/bin/LibTests.xctest/Contents/MacOS"
+            : > "$tools/bin/LibTests.xctest/Contents/MacOS/LibTests"
+            exit 0
+        fi
         echo "$$" >> "$tools/builds"
         exec /bin/sleep 600
 
         """
     }
 
-    /// A package whose first scan, with `--<step>`, has reached its build.
-    init(scanningWith step: String) throws {
+    /// A package whose first scan, with `--<step>`, has reached `stage`.
+    init(scanningWith step: String, reaching stage: Stage) throws {
+        self.step = step
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("StatsSpecs-\(UUID().uuidString)")
         try write()
+        if stage == .tests {
+            try Self.write("", to: tools.appendingPathComponent("reaches-tests"))
+        }
         do {
             try start(first, step: step, output: FileHandle.nullDevice)
-            try wait(for: "the first scan's build") { builds.isEmpty == false }
+            try wait(for: "the first scan's build or tests") { builds.isEmpty == false }
         } catch {
             remove()
             throw error
@@ -113,6 +147,11 @@ struct KilledScanStory {
         return path.map { URL(fileURLWithPath: $0) }
     }
 
+    /// The process identifier of the scan that took the lock `file` last.
+    private static func recorded(in file: URL) -> pid_t? {
+        (try? String(contentsOf: file, encoding: .utf8))?.split(separator: " ").first.flatMap { pid_t($0) }
+    }
+
     /// Whether the process `identifier` runs.
     private static func isRunning(_ identifier: pid_t) -> Bool {
         kill(identifier, 0) == 0
@@ -130,16 +169,41 @@ struct KilledScanStory {
         first.waitUntilExit()
     }
 
-    /// Ends the first scan's build.
+    /// Stops the first scan as Ctrl-C does.
+    func interruptScan() {
+        kill(first.processIdentifier, SIGINT)
+        first.waitUntilExit()
+    }
+
+    /// Waits until the first scan has ended by itself, which for
+    /// `--mutation` removes the copy.
+    func waitForScan() throws {
+        try wait(for: "the first scan's end") { first.isRunning == false }
+        guard FileManager.default.fileExists(atPath: buildFolder.path) == false else {
+            throw StepFailure("The first scan left \(buildFolder.lastPathComponent).")
+        }
+    }
+
+    /// Ends the first scan's build, or its tests' command.
     func endBuild() throws {
         let build = try expectBuild()
         kill(build, SIGKILL)
         try wait(for: "the build's end") { Self.isRunning(build) == false }
     }
 
+    /// Leaves a process of the kind of `program`, a compiler's name or a test
+    /// runner's, running in the first scan's build directory; it ends by
+    /// itself `seconds` after the second scan has taken its lock, unless nil.
+    mutating func leave(_ program: String, endingAfter seconds: Int?) throws {
+        // The stand-in for `swift` makes none, as the real one would have.
+        try FileManager.default.createDirectory(at: buildFolder, withIntermediateDirectories: true)
+        leftover = try Leftover(program, in: buildFolder, tools: tools, endingAfter: seconds)
+        try wait(for: "the process left running") { leftover?.isStarted == true }
+    }
+
     /// What becomes of `step` in a second scan.
     func scanAgain(with step: String) throws -> Outcome {
-        let build = try expectBuild()
+        let named = try leftover?.identifier ?? expectBuild()
         let earlier = builds.count
         let output = folder.appendingPathComponent("report.json")
         try Data().write(to: output)
@@ -149,16 +213,29 @@ struct KilledScanStory {
             kill(scan.processIdentifier, SIGTERM)
             scan.waitUntilExit()
         }
-        try wait(for: "the second scan") { scan.isRunning == false || builds.count > earlier }
+        let lock = package.appendingPathComponent(step == "mutation" ? ".swiftstats/mutation/.lock"
+            : ".swiftstats/\(step).lock")
+        var takenAt: Date?
+        var besideLeftover = false
+        try wait(for: "the second scan") {
+            if takenAt == nil, Self.recorded(in: lock) == scan.processIdentifier {
+                takenAt = Date()
+            }
+            if let takenAt, let seconds = leftover?.seconds, Date().timeIntervalSince(takenAt) >= Double(seconds) {
+                leftover?.end()
+            }
+            besideLeftover = leftover?.isStarted == true
+            return scan.isRunning == false || builds.count > earlier
+        }
         guard builds.count == earlier else {
-            return .built
+            return .built(besideLeftover: besideLeftover)
         }
         let report = try JSONDecoder().decode(Report.self, from: try Data(contentsOf: output))
         guard let collector = report.collectors.first(where: { $0.name == Self.collectors[step] }),
               collector.state == CollectorState.failed.rawValue, let reason = collector.reason else {
             throw StepFailure("The step neither built nor failed.")
         }
-        return .failed(reason.replacingOccurrences(of: "-INT \(build)`", with: "-INT N`"))
+        return .failed(reason.replacingOccurrences(of: "-INT \(named)`", with: "-INT N`"))
     }
 
     /// Ends what still runs and removes the package and the stand-ins.
@@ -176,6 +253,7 @@ struct KilledScanStory {
             }
             kill(build, SIGKILL)
         }
+        leftover?.end()
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -228,6 +306,8 @@ struct KilledScanStory {
                 collectors:
                   coverage:
                     path: \(swift.path)
+                  swiftmutator:
+                    path: \(tools.appendingPathComponent("usr/bin/swift-mutator").path)
                   swiftlint:
                     enabled: false
                   swiftprojectlint:
@@ -238,12 +318,17 @@ struct KilledScanStory {
                     enabled: false
 
                 """,
+            "tools/description.json": """
+                {"name": "Killed", "targets": [{"name": "LibTests", "c99name": "LibTests", "type": "test",
+                 "module_type": "SwiftTarget", "path": "Tests/LibTests", "sources": ["LibTests.swift"]}]}
+
+                """,
             "tools/usr/lib/swift/README": "The stand-in's runtime resources.\n"
         ]
         for (path, text) in files {
             try Self.write(text, to: folder.appendingPathComponent(path))
         }
-        for name in ["swift", "llvm-profdata", "llvm-cov"] {
+        for name in ["swift", "llvm-profdata", "llvm-cov", "swift-mutator"] {
             let tool = tools.appendingPathComponent("usr/bin/\(name)")
             try Self.write(script, to: tool)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)

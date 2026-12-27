@@ -95,6 +95,21 @@ struct GitEnvironmentTests {
         }
     }
 
+    @Test("a submodule's changes are read in it, though a variable names the repository around it")
+    func submoduleChanges() async {
+        await #expect(processExitsWith: .success) {
+            let repository = try Self.repository()
+            defer { repository.remove() }
+            try NestedCheckouts.addSubmodule(at: "Core", of: repository.root, holding: ["a.txt": ""], in: repository)
+            try repository.commit("Add a submodule", day: 2)
+            setenv("GIT_DIR", repository.root.appendingPathComponent(".git").path, 1)
+
+            #expect(GitReader.read(packageRoot: repository.root).isDirty == false)
+            try repository.write(["Core/b.txt": ""])
+            #expect(GitReader.read(packageRoot: repository.root).isDirty)
+        }
+    }
+
     // Foundation would write the é as an e and an accent.
     @Test("a command with nothing to remove gets every variable byte for byte")
     func unchangedBytes() async {

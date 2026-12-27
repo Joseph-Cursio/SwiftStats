@@ -15,7 +15,8 @@ public struct GitState: Codable, Hashable, Sendable {
     /// The checked-out branch; nil when HEAD is detached.
     public let branch: String?
     /// Whether the package directory has changes against HEAD, `.swiftstats/`
-    /// and `.build/` aside.
+    /// and the untracked files in `.build/` aside, its submodules' and
+    /// nested repositories' own uncommitted changes included.
     public let isDirty: Bool
     /// A hash of those changes; nil when clean.
     public let dirtyHash: String?

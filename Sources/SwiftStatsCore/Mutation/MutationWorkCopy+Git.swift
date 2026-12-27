@@ -23,10 +23,9 @@
 //  git, the package is copied whole, but for SwiftStats' own folder, the
 //  files at `ignored` and every folder SwiftMutator never lists.
 //
-//  A submodule, or an untracked nested repository, is left out of the
-//  copy (a known limit), though SwiftMutator lists its files in the
-//  package from that checkout's own listing; a scanned file in one still
-//  reaches the copy through the hash check.
+//  A submodule, or an untracked nested repository, is one path to git, so
+//  the overlay leaves it to `MutationWorkCopy+Checkouts.swift`, which
+//  copies its files from the work tree.
 //
 
 import Foundation
@@ -184,18 +183,29 @@ extension MutationWorkCopy {
     /// SwiftMutator never lists.
     static func copyPackage(_ packageRoot: URL, ignoring ignored: [String], to project: URL) throws(MutationFailure) {
         try attempt(".") {
-            try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-            try MutationProjectFiles.walk(
-                packageRoot,
-                excluding: excluded(ignored),
-                skippingCheckouts: false
-            ) { path, isDirectory in
-                let destination = project.appendingPathComponent(path)
-                if isDirectory {
-                    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-                } else {
-                    try FileClone.copy(packageRoot.appendingPathComponent(path), to: destination)
-                }
+            try copyFiles(of: packageRoot, to: project, excluding: excluded(ignored).contains)
+        }
+    }
+
+    /// Makes `destination`, with every folder, file and link below `folder`
+    /// but for the paths `isExcluded`, relative to `folder`, and the
+    /// folders SwiftMutator never lists. A nested checkout's files come as
+    /// any other's, without its `.git`. A socket or another special file,
+    /// which git never carries and no copy can, is left out.
+    static func copyFiles(
+        of folder: URL,
+        to destination: URL,
+        excluding isExcluded: (String) -> Bool
+    ) throws {
+        let files = FileManager.default
+        try files.createDirectory(at: destination, withIntermediateDirectories: true)
+        try MutationProjectFiles.walk(folder, excluding: isExcluded, skippingCheckouts: false) { path, isDirectory in
+            let source = folder.appendingPathComponent(path)
+            let copied = destination.appendingPathComponent(path)
+            if isDirectory {
+                try files.createDirectory(at: copied, withIntermediateDirectories: true)
+            } else if FileClone.isSpecial(source) == false {
+                try FileClone.copy(source, to: copied)
             }
         }
     }
@@ -218,12 +228,16 @@ extension MutationWorkCopy {
 
     /// Whether the overlay leaves out the changed path `path` of the
     /// folder at `root`: a folder, which is a submodule's or an untracked
-    /// nested repository's (git lists either as one path), or a path in a
-    /// folder SwiftMutator never lists, such as a build folder git doesn't
-    /// ignore, which build-cache replaces.
+    /// nested repository's (git lists either as one path, and
+    /// `copyCheckouts` copies it), or a path that `isPruned`.
     static func isLeftOut(_ path: String, in root: URL) -> Bool {
-        FileClone.isDirectory(root.appendingPathComponent(path))
-            || path.split(separator: "/").contains { MutationProjectFiles.prunedNames.contains(String($0)) }
+        FileClone.isDirectory(root.appendingPathComponent(path)) || isPruned(path)
+    }
+
+    /// Whether `path` is or lies in a folder SwiftMutator never lists, such
+    /// as a build folder git doesn't ignore, which build-cache replaces.
+    static func isPruned(_ path: String) -> Bool {
+        path.split(separator: "/").contains { MutationProjectFiles.prunedNames.contains(String($0)) }
     }
 
     /// Copies each file below `packageRoot` that SwiftMutator lists even
@@ -236,7 +250,7 @@ extension MutationWorkCopy {
         try attempt(".") {
             try MutationProjectFiles.walk(
                 packageRoot,
-                excluding: excluded(ignored),
+                excluding: excluded(ignored).contains,
                 skippingCheckouts: true
             ) { path, isDirectory in
                 let destination = project.appendingPathComponent(path)
@@ -264,13 +278,7 @@ extension MutationWorkCopy {
         in root: URL,
         named placeholder: String
     ) throws(MutationFailure) -> [String] {
-        let data = try git(
-            subcommand,
-            arguments,
-            in: root,
-            redacting: [(root, placeholder)],
-            isolated: false
-        )
+        let data = try git(subcommand, arguments, in: root, redacting: [(root, placeholder)], isolated: false)
         return try decodedPaths(data)
     }
 
@@ -281,7 +289,7 @@ extension MutationWorkCopy {
     /// its cleaned error, each directory in `redactions` replaced by its
     /// placeholder.
     @discardableResult
-    private static func git(
+    static func git(
         _ subcommand: String,
         _ arguments: [String],
         in directory: URL,

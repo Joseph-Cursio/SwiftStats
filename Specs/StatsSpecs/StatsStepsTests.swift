@@ -34,7 +34,7 @@ struct StatsStepsTests {
     static let failing = failingForKeys + failingForCommits + failingForHistory + failingForConfiguration
         + failingForDiagnostics + failingForBuildDirectory + failingForCounts
         + failingForLinkedTests + failingForPropertyTests + failingForClones
-        + failingForMutation
+        + failingForMutation + failingForMutationResume + failingForMutationCopy
         + failingForRiskMarkers + failingForTestOnly + failingForCoupling
         + failingForWorkingTree + failingForKilledScan
 

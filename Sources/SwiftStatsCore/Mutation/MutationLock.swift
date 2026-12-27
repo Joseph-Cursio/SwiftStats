@@ -8,7 +8,9 @@
 //  fails at once rather than removing the first one's copy. The warm build
 //  holds it too, so one that a killed scan left running still does (issue
 //  62); SwiftMutator doesn't, since it has a lock of its own
-//  (`MutationLiveRun`).
+//  (`MutationLiveRun`). The step itself looks for compile jobs and tests
+//  that outlived either (`MutationSession`): `scan` also takes this lock
+//  only to forget kept results, which touches no copy.
 //
 
 import Foundation

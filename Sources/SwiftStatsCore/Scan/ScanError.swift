@@ -22,6 +22,9 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     /// `swift package describe` output could not be decoded: the package
     /// path and the decoding error.
     case descriptionUnreadable(String, String)
+    /// The export of a past commit could not be scanned: the reason, and the
+    /// note of the files it lacks (`RefusedNames`), which may be the cause.
+    case exportIncomplete(String, String)
     /// `scan --mutation` was refused before anything ran, for the reason
     /// given (M6).
     case mutationRefused(String)
@@ -44,6 +47,8 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
 
         case let .descriptionUnreadable(path, reason):
             return "could not read SwiftPM's description of \(path): \(reason)"
+        case let .exportIncomplete(reason, note):
+            return "\(reason); the export \(note)"
         case .mutationRefused(let reason):
             return "scan --mutation: \(reason)"
         case .notAPackage(let path):

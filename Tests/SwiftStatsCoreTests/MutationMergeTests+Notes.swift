@@ -66,4 +66,24 @@ extension MutationMergeTests {
         #expect(merged.report.runs.isEmpty)
         #expect(merged.report.listsNotCovered == false)
     }
+
+    @Test("the submodules changed since the base are named, in the plural when there are more than one")
+    func submodulesNote() throws {
+        let (harness, base) = try Self.base()
+        defer { harness.remove() }
+        let changes = MutationChanges(
+            selection: [],
+            tree: Self.tree(of: base),
+            submodules: ["Vendor/Core", "Vendor/Side"]
+        )
+
+        let merged = MutationMerge(base: base, mapper: harness.mapper, changes: changes)
+            .merged(results: nil, run: nil, suspects: .unjudged)
+
+        #expect(merged.notes == [
+            "merged: 0 files retested since 37124375f4, 7 carried",
+            "2 submodules changed since 37124375f4 (`Vendor/Core`, `Vendor/Side`), so carried verdicts weren't "
+                + "retested against them"
+        ])
+    }
 }

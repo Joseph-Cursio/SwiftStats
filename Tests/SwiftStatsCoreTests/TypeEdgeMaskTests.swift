@@ -250,7 +250,12 @@ struct TypeEdgeMaskTests {
         var input = harness.input
         input.parsed = [:]
         let graph = ReferenceGraph(input)
-        let edges = TypeEdges(graph: graph, ownership: input.ownership, snapshot: harness.snapshot)
+        let edges = TypeEdges(
+            graph: graph,
+            ownership: input.ownership,
+            snapshot: harness.snapshot,
+            scanned: harness.joinable
+        )
         let mentions = input.facts.references.count { located in
             let occurrence = located.occurrence
             guard occurrence.roles & IndexSymbolKind.Role.implicit == 0,

@@ -30,7 +30,7 @@ extension StatsSteps {
     }
 
     /// The step's one number of seconds.
-    private static func seconds(_ context: StepContext) throws -> Double {
+    static func seconds(_ context: StepContext) throws -> Double {
         let text = try text(context)
         guard let seconds = Double(text) else {
             throw StepFailure("\"\(text)\" isn't a number of seconds.")
@@ -39,7 +39,7 @@ extension StatsSteps {
     }
 
     /// How `verdict` reads after "the mutant".
-    private static func verdict(_ verdict: MutationVerdict) -> String {
+    static func verdict(_ verdict: MutationVerdict) -> String {
         verdict == .timedOut ? "timed out" : "\(verdict)"
     }
 }

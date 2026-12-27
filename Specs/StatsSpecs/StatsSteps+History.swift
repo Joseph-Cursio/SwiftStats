@@ -22,6 +22,10 @@ extension StatsSteps {
         try registry.define("a last commit adds the file {word}") { world, context in
             try world.repositoryStory().addFile(at: WrittenBytes.data(of: text(context)))
         }
+        try registry.define("a last commit adds the target {word} with the one file {word}") { world, context in
+            let words = context.arguments.map(\.text)
+            try world.repositoryStory().addTarget(words[0], file: WrittenBytes.data(of: words[1]))
+        }
         try registry.define("the git setting {word} is {word}") { world, context in
             let words = context.arguments.map(\.text)
             try world.repositoryStory().set(words[0], to: words[1])
@@ -48,6 +52,30 @@ extension StatsSteps {
                 world.require(world.history).mergeStyle.rawValue,
                 text(context),
                 what: "The way the repository merges"
+            )
+        }
+        try defineExportSteps(in: &registry)
+    }
+
+    /// Defines the steps about commits scanned from an export (PRD §10).
+    private static func defineExportSteps(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("SwiftStats diffs the first commit with the last") { world, _ in
+            world.diff = try world.repositoryStory().diff()
+        }
+        try registry.define("the diff's only warning is {string}") { world, context in
+            let warnings = try world.require(world.diff).warnings
+            try expectEqual(warnings, [try text(context)], what: "The warnings")
+        }
+        try registry.define("SwiftStats backfills every commit") { world, _ in
+            world.backfill = StatsWorld.Backfill(steps: try world.repositoryStory().backfill())
+        }
+        try registry.define("the backfill scans {int} commits, and says {string}") { world, context in
+            let steps = try world.require(world.backfill).steps
+            let scanned = steps.filter { $0.action == .scanned }
+            try expectEqual(
+                [String(scanned.count), steps.compactMap(\.note).joined(separator: "; ")],
+                context.arguments.map(\.text),
+                what: "How many it scans, then what it says"
             )
         }
     }

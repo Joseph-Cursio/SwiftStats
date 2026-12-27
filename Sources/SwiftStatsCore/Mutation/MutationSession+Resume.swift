@@ -13,11 +13,12 @@
 //  command and `--resume <results file>`, with no warm build, since the
 //  copy keeps the run's own; the command is the run's own, so a `--since`
 //  run is resumed with its `--since`, and its selection is worked out in
-//  the copy again for the merge, and its timeouts are tested again as a
-//  run's are (`MutationSession+Timeouts`); when it was stopped while it
-//  tested them again and that fails now, the first run's results stand. The record names the file before
-//  SwiftMutator starts, when the scan that left it couldn't (a scan
-//  killed outright, or an older SwiftStats). SwiftMutator
+//  the copy again for the merge, and its timeouts judged under a shorter
+//  limit than its longest, or than its base's, are tested again
+//  (`MutationSession+Timeouts`); when it was stopped while it tested them
+//  again and that fails now, the first run's results stand. The record
+//  names the file before SwiftMutator starts, when the scan that left it
+//  couldn't (a scan killed outright, or an older SwiftStats). SwiftMutator
 //  appends a session to that file, or, when it stops before its first
 //  mutant, leaves it as it was and writes a `stopped` line in a run folder
 //  of its own, which is read for the reason. A resume that ran is kept and

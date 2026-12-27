@@ -7,7 +7,8 @@
 //  it, so coverage too damaged to read can still be dropped. Then only the
 //  snapshot's metadata, its coverage rows and its production records' keys
 //  and lines are read, and the report blob only for the warnings mapping
-//  the coverage gave, so a plain scan stays fast.
+//  the coverage gave, so a plain scan stays fast. `diff` reads those of an
+//  export here too.
 //
 
 import Foundation
@@ -25,18 +26,35 @@ extension SnapshotStore {
     /// doesn't inflate, or isn't a report's JSON, throws
     /// `StoreError.corruptReport`, so a carry reads it as damaged.
     static func storedWarnings(id: Int64, in database: Database) throws -> [ScanWarning] {
+        let json = try storedJSON(id: id, in: database)
+        do {
+            return try JSONDecoder().decode(StoredWarnings.self, from: json).warnings
+        } catch {
+            throw StoreError.corruptReport("the report of snapshot \(id)")
+        }
+    }
+
+    /// What snapshot `id`'s export left out, as its report's warnings say
+    /// (`RefusedNames`), read in `database`; empty for nearly every
+    /// snapshot, whose warnings aren't decoded, since that is slow for a
+    /// large package's report.
+    static func exportNotes(id: Int64, in database: Database) throws -> [String] {
+        let lead = try storedJSON(id: id, in: database).range(of: Data(RefusedNames.warningLead.utf8))
+        guard lead != nil else {
+            return []
+        }
+        return try storedWarnings(id: id, in: database).compactMap(RefusedNames.note(in:))
+    }
+
+    /// The JSON of snapshot `id`'s report, read in `database`.
+    private static func storedJSON(id: Int64, in database: Database) throws -> Data {
         guard let row = try ReportRow.filter(Column("snapshotId") == id).fetchOne(database) else {
             throw StoreError.noSnapshot("id \(id)")
         }
         guard row.encoding == ReportCompression.encoding else {
             throw StoreError.corruptReport("unknown encoding \(row.encoding)")
         }
-        let json = try ReportCompression.inflate(row.data, length: row.uncompressedLength)
-        do {
-            return try JSONDecoder().decode(StoredWarnings.self, from: json).warnings
-        } catch {
-            throw StoreError.corruptReport("the report of snapshot \(id)")
-        }
+        return try ReportCompression.inflate(row.data, length: row.uncompressedLength)
     }
 
     /// The span of each of snapshot `id`'s production records, by key,

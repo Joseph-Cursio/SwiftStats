@@ -2,42 +2,46 @@
 //  MutationSession+Timeouts.swift
 //  SwiftStatsCore
 //
-//  A `--since` run's timeouts, tested again under its base's time limit
-//  (issue 64). SwiftMutator works its default limit out from each run's own
-//  tests, so a branch's mutants can be judged under a shorter limit than the
-//  ones carried from the base. Tests that ended in time end the same under a
-//  longer limit, so only the run's timeouts can differ. When it has any, and
-//  the settings give no limit, SwiftMutator resumes the run's results file
-//  under the base's limit, which tests those again, with what it tests
-//  again on any resume (build errors, and mutants that share a place), and
-//  keeps every other result. The record names the file, the longer limit
-//  and the first run's kept results before that starts, so an interruption
-//  leaves a run a resume continues. When the second run fails, there or in
-//  that resume, the first one's results stand, and the merge counts their
-//  timeouts in a note (`MutationMerge`). A resume that couldn't run
-//  SwiftMutator, or read or keep what it left, stays pending instead.
+//  A run's timeouts, tested again under the longest time limit its results
+//  are read beside (issues 64 and 146). SwiftMutator works its default
+//  limit out from each session's own tests, so a branch's mutants can be
+//  judged under a shorter limit than the ones carried from the base, and
+//  an interrupted run's under a shorter one than its resume's, which
+//  SwiftMutator keeps unless it is given a limit. Tests that ended in time
+//  end the same under a longer limit, so only timeouts can differ. When a
+//  run has any whose session had a shorter limit than its base's longest or
+//  its own longest, and the settings give no limit, SwiftMutator resumes
+//  the run's results file under that longest one, which tests those again,
+//  with what it tests again on any resume (build errors, and mutants that
+//  share a place), and keeps every other result. The record names the file,
+//  the longer limit and the first run's kept results before that starts, so
+//  an interruption leaves a run a resume continues. When the second run
+//  fails, there or in that resume, the first one's results stand, and their
+//  timeouts are counted in a note (`MutationTimeLimits`). A resume that
+//  couldn't run SwiftMutator, or read or keep what it left, stays pending
+//  instead.
 //
 
 import Foundation
 
 extension MutationSession {
     /// The limit to test the timeouts of the run that ended as `outcome`
-    /// again under: its base's, when the run tested under a shorter one of
-    /// SwiftMutator's own and has a timeout; nil when there is nothing to
-    /// test again.
+    /// again under: the longest that its base's results or its own had,
+    /// when one of its timeouts was judged under a shorter one of
+    /// SwiftMutator's own, or under none that is known; nil when there is
+    /// nothing to test again.
     private func limitForTimeouts(of outcome: Outcome) -> Double? {
         guard outcome.exit.state == .ran, job.settings?.timeout == nil, let results = outcome.results,
-              let limit = job.base?.timeLimit.map({ min($0, MutationOptions.longestTimeout) }),
-              let own = results.facts.timeoutSeconds, own < limit,
-              results.mutants.contains(where: { $0.verdict == .timedOut }) else {
+              let longest = [job.base?.timeLimit, results.facts.timeoutSeconds].compactMap(\.self).max() else {
             return nil
         }
-        return limit
+        let limit = min(longest, MutationOptions.longestTimeout)
+        return MutationTimeLimits.timeouts(of: results, under: limit).isEmpty ? nil : limit
     }
 
     /// `outcome`, what the run `pending` records left in `file`, or what
-    /// testing its timeouts again with `command`, under the base's longer
-    /// time limit, left there instead.
+    /// testing its timeouts again with `command`, under a longer time
+    /// limit, left there instead.
     func retestingTimeouts(
         after outcome: Outcome,
         of pending: PendingMutationRun,

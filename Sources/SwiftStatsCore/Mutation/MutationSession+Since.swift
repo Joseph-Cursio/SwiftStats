@@ -31,13 +31,14 @@ extension MutationSession.Outcome {
 
 extension MutationSession {
     /// What the copy at `project` changed since the base a `--since` run
-    /// merges with, as SwiftMutator's selection lists it; nil for a full
-    /// run, which merges with nothing.
+    /// merges with, as SwiftMutator's selection lists it, and the submodules
+    /// changed; nil for a full run, which merges with nothing.
     func changes(in project: URL) throws(MutationFailure) -> MutationChanges? {
         guard let base = job.base else {
             return nil
         }
         return try MutationChanges.read(in: project, since: base.commit)
+            .with(submodules: MutationChanges.submodules(of: job.root, since: base.commit))
     }
 
     /// `changes`, what a `--since` run's copy at `project` changed, with the

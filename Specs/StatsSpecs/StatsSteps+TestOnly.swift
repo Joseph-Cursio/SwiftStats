@@ -89,20 +89,26 @@ extension StatsWorld {
     }
 
     /// What `read` reads back from the store holding a scan with the index
-    /// the compiler writes for `files`, the sources of `package`, given the
-    /// snapshot's ID.
+    /// the compiler writes for `files`, the sources of `package`, under
+    /// `.swiftstats.yml`'s text `configuration` when there is one, given
+    /// the snapshot's ID.
     static func indexed<Reading>(
         package: DescribedPackage,
         files: [SwiftFile],
+        configuration text: String?,
         read: (SnapshotStore, Int64) throws -> Reading
     ) throws -> Reading {
         let folder = try CompiledFiles(package: package, files: files)
         defer { folder.remove() }
-        let targets = TargetResolver.resolve(package)
+        let settings = folder.root.appendingPathComponent(SwiftStatsConfiguration.fileName)
+        try text.map { try Data($0.utf8).write(to: settings) }
+        let configuration = try text.map { try SwiftStatsConfiguration.parse($0, path: settings.path) }
+            ?? SwiftStatsConfiguration()
+        let targets = PackageScanner.excluding(TargetResolver.resolve(package), by: configuration).targets
         let measured = PackageScanner.measure(
             targets,
             root: folder.root,
-            configuration: SwiftStatsConfiguration(),
+            configuration: configuration,
             moduleNames: ModuleNames(targets: package.targets),
             platformTable: .located
         )
@@ -113,7 +119,7 @@ extension StatsWorld {
             tools: ToolLocator { _ in nil }
         )
         let scanned = try SnapshotScanner(scanner: scanner, build: SwiftStatsBuild(identity: "specs", label: nil))
-            .scan(packageAt: folder.root, configurationFile: nil)
+            .scan(packageAt: folder.root, configurationFile: text == nil ? nil : settings)
         let run = CollectorRunInfo(
             name: IndexAdapter.name,
             state: .ran,
@@ -137,8 +143,11 @@ extension StatsWorld {
     func findTestOnly() async throws -> TestOnlyFunctions {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
         let files = try requireFiles()
+        let configuration = configurationText
         let snapshot = try await OwnThread.run {
-            try Self.indexed(package: package, files: files) { store, id in try store.load(id: id) }
+            try Self.indexed(package: package, files: files, configuration: configuration) { store, id in
+                try store.load(id: id)
+            }
         }
         let inputs = SignalInputs(snapshot: snapshot)
         let signal = SignalEngine.signals(of: inputs, thresholds: SignalThresholds())
