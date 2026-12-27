@@ -171,7 +171,8 @@ struct MarkdownIndexSignalsTests {
         )
         let three = SignalItem.References(tests: 3, testReferrers: ["T::a()", "T::b()", "T::c()"], module: "Lib")
         let unnamed = SignalItem.References(tests: 2, testReferrers: [], module: "Lib")
-        let covered = SignalItem.Coverage(lines: CoverageTally(covered: 3, total: 4), regions: nil)
+        let some = CoverageTally(covered: 3, total: 4)
+        let covered = SignalItem.Coverage(lines: some, regions: nil, inStartedPrograms: nil)
         let place = "`func f(_: Int) -> Int` (Sources/Lib/F.swift:3)"
 
         #expect(try Self.row(score: 7, references: many, coverage: covered, mutation: mutation)
@@ -180,7 +181,23 @@ struct MarkdownIndexSignalsTests {
             == "| 1 | \(place) | 3 | 3: T::a(); T::b(); T::c() | 3/4 (75%) | — |")
         #expect(try Self.row(score: 2, references: unnamed)
             == "| 1 | \(place) | 2 | 2 | — | — |")
-        #expect(try Self.row(score: 2, references: unnamed, coverage: SignalItem.Coverage(lines: nil, regions: nil))
+        // What only a started program ran is said beside the tests' own
+        // lines, unless they ran them all.
+        let started = SignalItem.Coverage(lines: some, regions: nil, inStartedPrograms: .ran)
+        #expect(try Self.row(score: 2, references: unnamed, coverage: started)
+            == "| 1 | \(place) | 2 | 2 | 3/4 (75%), ran in a started program or loaded library | — |")
+        let unlinked = SignalItem.Coverage(lines: nil, regions: nil, inStartedPrograms: .ran)
+        #expect(try Self.row(score: 2, references: unnamed, coverage: unlinked)
+            == "| 1 | \(place) | 2 | 2 | —, ran in a started program or loaded library | — |")
+        let whole = SignalItem.Coverage(
+            lines: CoverageTally(covered: 4, total: 4),
+            regions: nil,
+            inStartedPrograms: .ran
+        )
+        #expect(try Self.row(score: 2, references: unnamed, coverage: whole)
+            == "| 1 | \(place) | 2 | 2 | 4/4 (100%) | — |")
+        let noData = SignalItem.Coverage(lines: nil, regions: nil, inStartedPrograms: nil)
+        #expect(try Self.row(score: 2, references: unnamed, coverage: noData)
             == "| 1 | \(place) | 2 | 2 | — | — |")
     }
 

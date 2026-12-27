@@ -49,6 +49,8 @@ enum MutationSignalHarness {
         let lines: CoverageTally?
         /// Its mutants.
         let mutants: [Planted]
+        /// Whether a program the tests started ran it.
+        var inStartedPrograms: CoverageProgramRun?
     }
 
     /// One library of the package.
@@ -159,7 +161,7 @@ enum MutationSignalHarness {
         for module in modules {
             for (index, function) in module.functions.enumerated() {
                 let owner = module.key(index)
-                records.append(record(owner, lines: function.lines))
+                records.append(record(owner, of: function))
                 mutants += function.mutants.enumerated().map { offset, planted in
                     let line = index * pitch + mutantLine + 1
                     return mutant(planted, path: module.file, line: line, column: firstColumn + offset, owner: owner)

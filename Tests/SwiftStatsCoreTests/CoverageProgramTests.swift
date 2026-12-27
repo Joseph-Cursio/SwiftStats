@@ -57,6 +57,8 @@ struct CoverageProgramTests {
             #expect(profiles.counts["ProbeTests"]?["$s5Probe7onlyKitSiyF"] == nil)
             #expect(profiles.counts["SwiftTestKitTests"]?["$s5Probe7onlyKitSiyF"] == 1)
             #expect(profiles.hasExtraProfiles == false)
+            // What it ran is kept apart, for the note on each function.
+            #expect(profiles.programCounts == ["/p/Sources/tool/main.swift:main": 1, "$s5Probe7onlyKitSiyF": 9])
             let exported = outcome.toolchain.calls(of: "llvm-profdata").filter { $0.hasSuffix("swiftstats.profdata") }
             #expect(exported.count == 1 && exported.allSatisfy { $0.contains("\(Self.signature)_0.") == false })
             let merged = outcome.build.appendingPathComponent("\(Self.signature).profdata")
@@ -76,6 +78,21 @@ struct CoverageProgramTests {
             #expect(outcome.run.status.state == .ran)
             #expect(outcome.run.status.reason == "tests passed; " + Self.note)
             #expect(outcome.run.profiles?.counts.keys.sorted() == ["ProbeTests", "SwiftTestKitTests"])
+            #expect(outcome.run.profiles?.programCounts == ["$s4Plug4pullyS2iF": 1])
+        }
+    }
+
+    @Test("what several programs ran is kept together, each function at its largest count")
+    func severalPrograms() throws {
+        var scenario = try Self.scenario(startedBy: ["XCTest"])
+        let other = "78"
+        scenario.profiles.append(("XCTest\(other)_0.950.profraw", 1))
+        scenario.shows[other] = "Counters:\n  $s5Probe7onlyKitSiyF:\n    Function count: 4\n  $s4Plug4pullyS2iF:\n"
+            + "    Function count: 2"
+        scenario.raws[other] = scenario.shows[other]
+        try CoverageHarness.run(scenario) { outcome in
+            #expect(outcome.run.profiles?.programCounts
+                == ["/p/Sources/tool/main.swift:main": 1, "$s5Probe7onlyKitSiyF": 9, "$s4Plug4pullyS2iF": 2])
         }
     }
 
@@ -84,6 +101,7 @@ struct CoverageProgramTests {
         try CoverageHarness.run(try FakeToolchain.recorded()) { outcome in
             let shows = outcome.toolchain.calls(of: "llvm-profdata").filter { $0.hasPrefix("show") }
             #expect(shows.count == 2 && shows.allSatisfy { $0.hasSuffix(".profdata") })
+            #expect(outcome.run.profiles?.programCounts.isEmpty == true)
         }
     }
 

@@ -175,6 +175,15 @@ enum RiskyFixture {
         }
     }
 
+    /// The same snapshot when a program the tests started ran the function
+    /// `key`.
+    static func stored(startedProgramRan key: String) throws -> StoredSnapshot {
+        try stored { store in
+            let statement = "UPDATE functionCoverage SET inStartedPrograms = 'ran' WHERE key = '\(key)'"
+            try SnapshotHarness.sqlite(store, statement)
+        }
+    }
+
     /// The same snapshot as a SwiftStats that judged crash markers by
     /// another rule stored it.
     static func storedByAnotherRule() throws -> StoredSnapshot {

@@ -101,6 +101,9 @@ final class StatsWorld {
     var copyContents = MutationCopyStory.Contents()
     /// The markers `Given SwiftProjectLint finds:` gave.
     var riskFindings: [CoveredRun.Finding] = []
+    /// What the program `Given the tests start a program that runs:` gave
+    /// runs.
+    var startedProgram: String?
     /// The scan an earlier Given step started, removed with the scenario.
     var firstScan: KilledScanStory?
 
@@ -139,6 +142,8 @@ final class StatsWorld {
     var nextScanRefusal: String??
     /// The risk markers and what the coverage says of them.
     var riskMarkers: JudgedMarkers?
+    /// The functions and what ran them.
+    var coveredFunctions: CoveredFunctions?
     /// The functions and what uses them.
     var testOnly: TestOnlyFunctions?
     /// The modules whose public code counts as used.

@@ -9,7 +9,8 @@
 //  `linkedTests` are null for what isn't a public function, and
 //  `linkedTests` also for a witness. `directTests` (v8) is null where
 //  `linkedTests` is, for tests linked by names, and in rows written before
-//  it. `testTargets` is newline-joined.
+//  it. `inStartedPrograms` (v11) is null unless a program the tests started
+//  is known to have run the record. `testTargets` is newline-joined.
 //
 
 import GRDB
@@ -41,6 +42,9 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
     var linkedTests: Int?
     /// Those of them that refer to it themselves.
     var directTests: Int?
+    /// `ran` when a program the tests started, or a dynamic library they
+    /// loaded, ran it; null when none is known to have.
+    var inStartedPrograms: CoverageProgramRun?
 
     /// The record's coverage this row records.
     var record: CoverageRecord {
@@ -52,7 +56,8 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
             reason: reason,
             link: link,
             linkedTests: linkedTests,
-            directTests: directTests
+            directTests: directTests,
+            inStartedPrograms: inStartedPrograms
         )
     }
 
@@ -69,6 +74,7 @@ struct FunctionCoverageRow: Codable, FetchableRecord, PersistableRecord {
         link = record.link
         linkedTests = record.linkedTests
         directTests = record.directTests
+        inStartedPrograms = record.inStartedPrograms
     }
 
     /// The tally of `covered` of `total`; nil when either is null.

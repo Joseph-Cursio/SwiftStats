@@ -6,7 +6,8 @@
 //  the coverage tables. Rows written before it get nulls in the new
 //  columns and no coverage rows. Store v8 adds to each function's coverage
 //  the tests that refer to it themselves. Store v9 adds what risky +
-//  untested needs to judge a marker (issue 65).
+//  untested needs to judge a marker (issue 65). Store v11 adds whether a
+//  program the tests started ran each function (issue 182).
 //
 
 import GRDB
@@ -76,6 +77,15 @@ extension StoreMigrations {
             table.add(column: "generated", .boolean).notNull().defaults(to: false)
         }
         try database.execute(sql: "PRAGMA user_version = 9")
+    }
+
+    /// Whether a program the tests started ran each function. Rows written
+    /// before it get null: it wasn't noted.
+    static func version11(_ database: Database) throws {
+        try database.alter(table: FunctionCoverageRow.databaseTableName) { table in
+            table.add(column: "inStartedPrograms", .text)
+        }
+        try database.execute(sql: "PRAGMA user_version = 11")
     }
 
     /// The `coverageRun` table.

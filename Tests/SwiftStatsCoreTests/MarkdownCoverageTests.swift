@@ -13,6 +13,46 @@ import Testing
 
 @Suite("Markdown coverage")
 struct MarkdownCoverageTests {
+    /// The section's part on what only started programs ran, when the
+    /// fixture's records that `isRan` picks are marked so.
+    private static func startedPrograms(_ isRan: (CoverageRecord) -> Bool) throws -> [String] {
+        let scanned = try CoverageFixture.snapshot(commit: "c1")
+        let report = try #require(scanned.report.coverage)
+        let marked = CoverageReport(
+            records: report.records.map { record in
+                CoverageRecord(
+                    key: record.key,
+                    lines: record.lines,
+                    regions: record.regions,
+                    testTargets: record.testTargets,
+                    reason: record.reason,
+                    link: record.link,
+                    linkedTests: record.linkedTests,
+                    directTests: record.directTests,
+                    inStartedPrograms: isRan(record) ? .ran : nil
+                )
+            },
+            attachments: report.attachments,
+            unmapped: report.unmapped,
+            dropped: report.dropped,
+            bundles: report.bundles,
+            tests: report.tests,
+            saturated: report.saturated,
+            files: report.files
+        )
+        let changed = CoverageSnapshots.replacing(
+            scanned,
+            git: scanned.info.git,
+            coverage: marked,
+            run: CoverageSnapshots.ran(options: [])
+        )
+        let lines = MarkdownCoverage.render(changed.report)
+        guard let start = lines.firstIndex(where: { $0.hasPrefix("Functions that only a program") }) else {
+            return []
+        }
+        return Array(lines[start...].prefix { $0.hasPrefix("Public functions") == false })
+    }
+
     @Test("the section shows status, bundles, scopes, functions without data, public functions and unmapped entries")
     func fixture() throws {
         let scanned = try CoverageFixture.snapshot(commit: "c1")
@@ -103,5 +143,78 @@ struct MarkdownCoverageTests {
         let listed = lines.filter { $0.hasPrefix("| Sources/Probe/Excluded.swift |") }
         #expect(listed.count == MarkdownCoverage.listedUnmapped)
         #expect(lines.last == "1 more in the JSON report.")
+    }
+
+    @Test("the functions no test ran and a started program did are counted and listed by place, with their lines")
+    func startedPrograms() throws {
+        // Every record but a subscript whose accessors carry its coverage.
+        let lines = try Self.startedPrograms { $0.lines != nil || $0.reason != nil }
+
+        #expect(lines == [
+            "Functions that only a program the tests started, or a dynamic library they loaded, ran: 11. They don't "
+                + "count as covered, since what it wrote doesn't say which test ran it, or whether it was built from "
+                + "this code.",
+            "",
+            "| File | Line | Function | Lines run by the tests themselves |",
+            "| --- | --- | --- | --- |",
+            "| Sources/Exe/main.swift | 2 | `Exe::<top-level code>` | 0/2 (0%) |",
+            "| Sources/Probe/Accessors.swift | 6 | `Probe::Box::var both: Int { set }` | 0/1 (0%) |",
+            "| Sources/Probe/Accessors.swift | 14 | `Probe::Box::subscript(_: Int) -> Int / { set }` | 0/1 (0%) |",
+            "| Sources/Probe/Counter.swift | 31 | `Probe::func neverCalled() -> Int` | 0/3 (0%) |",
+            "| Sources/Probe/Nested.swift | 3 | `Probe::func outer(_: Bool) -> Int / func inner(_: Int) -> Int` "
+                + "| 0/3 (0%) |",
+            "| Sources/Probe/Nested.swift | 14 | `Probe::func sameLine() -> Int / func one() -> Int` | 0/1 (0%) |",
+            "| Sources/Probe/Overloads.swift | 7 | `Probe::func describe(_: String) -> String` | 0/3 (0%) |",
+            "| Sources/Probe/Overloads.swift | 16 | `Probe::func mode() -> String #if !(DEBUG)` | no data |",
+            "| Sources/Probe/Secrets.swift | 8 | `Probe::func secondSecret() -> Int` | 0/3 (0%) |",
+            "| Sources/Probe/Wrappers.swift | 9 | `Probe::Clamped::var wrappedValue: Int { set }` | 0/1 (0%) |",
+            "| Sources/Unlinked/Unlinked.swift | 2 | `Unlinked::func unlinked() -> Int` | no data |",
+            ""
+        ])
+        #expect(try Self.startedPrograms { $0.testTargets.isEmpty == false }.isEmpty)
+    }
+
+    @Test("the first 50 of them are listed, and the rest are said to be in the JSON report")
+    func manyStartedPrograms() throws {
+        let count = MarkdownCoverage.listedInProgram + 1
+        let source = (1...count).map { "func f\($0)() {}\n" }.joined()
+        let package = try TemporaryPackage(["Sources/Lib/Lib.swift": source])
+        defer { package.remove() }
+        let scanned = try SnapshotHarness.scan(package, commit: "c1", build: SnapshotHarness.build, tools: .nowhere)
+        let coverage = CoverageReport(
+            records: scanned.report.records.map { record in
+                CoverageRecord(
+                    key: record.key,
+                    lines: CoverageTally(covered: 0, total: 1),
+                    regions: CoverageTally(covered: 0, total: 1),
+                    testTargets: [],
+                    reason: nil,
+                    link: nil,
+                    linkedTests: nil,
+                    inStartedPrograms: .ran
+                )
+            },
+            attachments: [],
+            unmapped: [],
+            dropped: CoverageDropped(build: 0, outsideRoot: 0, testFiles: 0, otherPackage: 0, otherLanguage: 0),
+            bundles: ["LibTests"],
+            tests: "passed",
+            saturated: [],
+            files: []
+        )
+        let covered = CoverageSnapshots.replacing(
+            scanned,
+            git: scanned.info.git,
+            coverage: coverage,
+            run: CoverageSnapshots.ran(options: [])
+        )
+
+        let lines = MarkdownCoverage.render(covered.report)
+
+        #expect(lines.contains { $0.contains("they loaded, ran: \(count). ") })
+        // By line, not by name: f2 before f10.
+        #expect(lines.filter { $0.hasPrefix("| Sources/Lib/Lib.swift |") }.map { $0.split(separator: "|")[1] }
+            == (1..<count).map { " \($0) " })
+        #expect(lines.contains("1 more in the JSON report (`inStartedPrograms`)."))
     }
 }

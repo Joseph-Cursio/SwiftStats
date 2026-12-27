@@ -120,6 +120,36 @@ struct RiskyUntestedTests {
         #expect(byRule("Risky::Crash::static func mixed(_: Int?, _: Bool) -> Int") == ["forceUnwrap": [1, 2]])
     }
 
+    @Test(
+        "an item says when a started program ran its function, or one of its type's, and is listed as before",
+        arguments: [
+            ("Risky::OnlyBuilt::func work()", "Risky::OnlyBuilt", "2/5 (40%)"),
+            (
+                "Risky::Crash::static func branch(_: Int?, _: Bool) -> Int",
+                "Risky::Crash::static func branch(_: Int?, _: Bool) -> Int",
+                "5/6 (83.33%)"
+            )
+        ]
+    )
+    func startedProgram(member: String, subject: String, lines: String) throws {
+        let before = try SignalHarness.signal(.riskyUntested, of: try RiskyFixture.stored())
+        let snapshot = try RiskyFixture.stored(startedProgramRan: member)
+
+        let signal = try SignalHarness.signal(.riskyUntested, of: snapshot)
+
+        #expect(snapshot.coverage?.report.records.filter { $0.inStartedPrograms == .ran }.map(\.key) == [member])
+        #expect(signal.items.map(\.subject) == before.items.map(\.subject))
+        #expect(signal.items.map(\.score) == before.items.map(\.score))
+        #expect(signal.items.filter { $0.coverage?.inStartedPrograms == .ran }.map(\.subject) == [subject])
+        let noted = SignalHarness.rows(signal).filter { $0.contains("started program") }
+        #expect(noted.count == 1)
+        #expect(noted.first?.contains("| \(lines), ran in a started program or loaded library |") == true)
+        // What test-only production code and dead but tested show of it.
+        let payloads = FunctionPayloads(snapshot)
+        let marked = snapshot.functions.filter { payloads.coverage(of: $0)?.inStartedPrograms == .ran }
+        #expect(marked.map(\.key) == [member])
+    }
+
     @Test("findings merge only when tool, rule, file, line and a known column agree; other rules aren't markers")
     func markerIdentity() {
         let row = { (tool: String, rule: String, line: Int, column: Int?) in

@@ -3,7 +3,8 @@
 //  SwiftStatsCore
 //
 //  One production function record's coverage (M5, PRD §7.8): its lines
-//  and regions, which test targets ran it, and for a public function the
+//  and regions, which test targets ran it, whether a program the tests
+//  started did, and for a public function the
 //  link kind and how many tests are linked to it. Null, never 0, for
 //  what coverage can't say: a record no test bundle has code for carries a
 //  reason instead, and a subscript whose accessors carry the coverage has
@@ -45,6 +46,12 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
     /// helper or a fixture; nil where `linkedTests` is, and where the tests
     /// were linked by names.
     public let directTests: Int?
+    /// `ran` when a program the tests started, or a dynamic library they
+    /// loaded, ran one of its entries, by the profile it wrote. That counts
+    /// in none of the figures above, since the profile names neither the
+    /// test nor the build it is from. Nil when none is known to have run
+    /// it, and in coverage collected before issue 182.
+    public let inStartedPrograms: CoverageProgramRun?
 
     /// Creates a record's coverage. Fields are documented on their properties.
     public init(
@@ -55,7 +62,8 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
         reason: String?,
         link: CoverageLink?,
         linkedTests: Int?,
-        directTests: Int? = nil
+        directTests: Int? = nil,
+        inStartedPrograms: CoverageProgramRun? = nil
     ) {
         self.key = key
         self.lines = lines
@@ -65,5 +73,6 @@ public struct CoverageRecord: Codable, Hashable, Sendable {
         self.link = link
         self.linkedTests = linkedTests
         self.directTests = directTests
+        self.inStartedPrograms = inStartedPrograms
     }
 }

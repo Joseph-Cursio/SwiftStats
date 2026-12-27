@@ -938,7 +938,7 @@ hidden-coupling part:
      number from 1 to 1,000,000 or a confidence outside 0 to 100 is bad
      input here, as SwiftStats must refuse it), and no limits for
      dead-but-tested or test-only-production (they take none). The report
-     schema is printed (6 since M7), not failed.
+     schema is printed (6 since M7, 7 since issue 182), not failed.
   n  names: the report's last three signals are hidden-coupling,
      dead-but-tested and test-only-production, in that order, each once,
      right after uneven-clone-mutation.
@@ -1050,8 +1050,8 @@ hidden-coupling part:
      as the signal's sort key compares them); each with rank (from 1), member true, score
      `referrersTests`, and payloads: `references` {tests, testReferrers
      (the stored JSON array), module}; `coverage` exactly when the snapshot
-     holds coverage rows (`coverageRun`): {lines, regions} from
-     `functionCoverage`, null tallies left out, and for a function without
+     holds coverage rows (`coverageRun`): {lines, regions,
+     inStartedPrograms} from `functionCoverage`, null tallies left out, and for a function without
      a row `{}` or absent; `mutation` exactly when it holds mutation rows
      (`mutationScan`): M6's weak-tests shape (counts, score, functionScore,
      killingTests, firstKillingTests, survivors, suspects), built by
@@ -10135,7 +10135,8 @@ class TestOnlyProduction:
             else:
                 required["coverage"] = mutation_check.without_nulls({
                     "lines": mutation_check.nonnegative_lines(stored["lineCovered"], stored["lineTotal"]),
-                    "regions": mutation_check.nonnegative_lines(stored["regionCovered"], stored["regionTotal"])})
+                    "regions": mutation_check.nonnegative_lines(stored["regionCovered"], stored["regionTotal"]),
+                    "inStartedPrograms": stored.get("inStartedPrograms")})
         if self.rows.mutation_held:
             held = mutation_model.held.get(row["key"])
             if held:
@@ -10631,7 +10632,8 @@ class DeadButTested:
             else:
                 required["coverage"] = mutation_check.without_nulls({
                     "lines": mutation_check.nonnegative_lines(stored["lineCovered"], stored["lineTotal"]),
-                    "regions": mutation_check.nonnegative_lines(stored["regionCovered"], stored["regionTotal"])})
+                    "regions": mutation_check.nonnegative_lines(stored["regionCovered"], stored["regionTotal"]),
+                    "inStartedPrograms": stored.get("inStartedPrograms")})
         return required, alternatives, coverage_setting(self.facts[key]["coverageOff"])
 
 
@@ -11401,7 +11403,7 @@ def signals_mode(arguments):
         return 0
     verdict.section("t   thresholds: the report lists the hidden-coupling limits this check uses, and none for "
                     "dead but tested or test-only")
-    verdict.info(f"report schema {report.get('schemaVersion')} (6 since M7)")
+    verdict.info(f"report schema {report.get('schemaVersion')} (6 since M7, 7 since issue 182)")
     listed_limits = (report.get("thresholds") or {}).get("limits") or {}
     verdict.result("hidden-coupling limits", listed_limits.get(HIDDEN_COUPLING) == limits,
                    f"expected {limits}, got {listed_limits.get(HIDDEN_COUPLING)}")

@@ -2271,8 +2271,9 @@ NOT_LISTED_REASON = ("the mutation results don't list code no test ran (a SwiftM
                      "so low scores can't be told from missing ones")
 FIRST_M6_SCHEMA = 8
 # The `swiftstats report --format json` versions that list the thresholds used: 5 (M6), and 6 (M7), which
-# adds the index signals and their payloads and leaves M6's signals and payloads as they were.
-REPORT_SCHEMAS = (5, 6)
+# adds the index signals and their payloads and leaves M6's signals and payloads as they were, and 7, which adds
+# `inStartedPrograms` to the coverage payload.
+REPORT_SCHEMAS = (5, 6, 7)
 NAMED_KILLING_TESTS = 5
 VERIFIED_BONUS = 50
 UNKILLED = ("survived", "timedOut", "noCoverage", "notCovered")
@@ -2515,7 +2516,8 @@ class SignalModel:
                                                                  -1 if entry[3] is None else entry[3]))],
             },
             "coverage": {"lines": nonnegative_lines(coverage.get("lineCovered"), coverage.get("lineTotal")),
-                         "regions": nonnegative_lines(coverage.get("regionCovered"), coverage.get("regionTotal"))},
+                         "regions": nonnegative_lines(coverage.get("regionCovered"), coverage.get("regionTotal")),
+                         "inStartedPrograms": coverage.get("inStartedPrograms")},
             "ratio": {"module": function["module"], "moduleLines": self.ratios.get(function["module"]),
                       "projectLines": self.project},
         }

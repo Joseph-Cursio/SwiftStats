@@ -184,7 +184,7 @@ struct SyntaxCouplingStoreTests {
         #expect(try made.query(Self.rowCounts(id: stored.id)) == "3|2|1|0|0|0\n")
     }
 
-    @Test("a v9 store migrates to v10: its edges' references inside an #if are unknown, not zero")
+    @Test("a v9 store migrates to v11: its edges' references inside an #if are unknown, not zero")
     func conditionalReferencesMigration() throws {
         let made = try TemporaryStore("SyntaxCouplingStore")
         defer { made.remove() }
@@ -199,13 +199,13 @@ struct SyntaxCouplingStoreTests {
         let migrated = try SnapshotStore(at: made.url).load(id: old.id)
         let edges = try #require(migrated.syntaxCoupling).edges
 
-        #expect(try made.query("PRAGMA user_version") == "10\n")
+        #expect(try made.query("PRAGMA user_version") == "11\n")
         #expect(try #require(old.syntaxCoupling).edges.map(\.conditionalReferences) == [0, 0])
         #expect(edges.map(\.references) == [1, 1])
         #expect(edges.map(\.conditionalReferences) == [nil, nil])
     }
 
-    @Test("a v6 store migrates to v10: old rows read back with no coupling and no block, and new scans store theirs")
+    @Test("a v6 store migrates to v11: old rows read back with no coupling and no block, and new scans store theirs")
     func migration() throws {
         let made = try TemporaryStore("SyntaxCouplingStore")
         defer { made.remove() }
@@ -225,7 +225,7 @@ struct SyntaxCouplingStoreTests {
         let store = try SnapshotStore(at: made.url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try made.query("PRAGMA user_version") == "10\n")
+        #expect(try made.query("PRAGMA user_version") == "11\n")
         #expect(try made.query(count) == "6\n")
         let nulls = StoreDowngrade.couplingFunctionColumns.map { "\($0) IS NULL" }.joined(separator: " AND ")
         #expect(try made.query("SELECT count(*) = (SELECT count(*) FROM function) FROM function WHERE \(nulls)")

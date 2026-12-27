@@ -207,7 +207,8 @@ struct DeadButTestedFixtureTests {
             #expect(signal.items.map(\.subject) == [Harness.parseLine])
             let lines = try #require(scanned.report.records.first { $0.key == Harness.parseLine }).strippedLines
             let all = CoverageTally(covered: lines, total: lines)
-            #expect(signal.items.first?.coverage == SignalItem.Coverage(lines: all, regions: all))
+            let expected = SignalItem.Coverage(lines: all, regions: all, inStartedPrograms: nil)
+            #expect(signal.items.first?.coverage == expected)
             #expect(verdicts[Harness.onlyTestsCall] == .partialResults)
             #expect(verdicts[Harness.neverCalled] == .partialResults)
             #expect(verdicts[Harness.relay] == .partialResults)

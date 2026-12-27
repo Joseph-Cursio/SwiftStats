@@ -37,6 +37,7 @@ enum UnevenCloneTesting {
         }
         let lines = CoverageLines(coverage)
         let index = FamilyIndex(snapshot.functions)
+        let inPrograms = Set(coverage.records.filter { $0.inStartedPrograms == .ran }.map(\.key))
         let generated = Set(snapshot.functions.filter { $0.facts?.generated == true }.map(\.file))
         var inGenerated = 0
         var skipped = 0
@@ -44,7 +45,7 @@ enum UnevenCloneTesting {
         var members: [UnevenMember] = []
         for cloneClass in snapshot.cloneClasses {
             let outside = cloneClass.instances.filter { generated.contains($0.file) == false }
-            let copies = outside.compactMap { measured($0, lines: lines, index: index) }
+            let copies = outside.compactMap { measured($0, lines: lines, index: index, inPrograms: inPrograms) }
             inGenerated += cloneClass.instances.count - outside.count
             skipped += outside.count - copies.count
             guard copies.count >= minimumCopies else {
@@ -72,18 +73,27 @@ enum UnevenCloneTesting {
     }
 
     /// `instance` with its line coverage; nil when it has no mapped line.
-    private static func measured(_ instance: CloneInstance, lines: CoverageLines, index: FamilyIndex) -> MeasuredCopy? {
+    /// `inPrograms` are the keys of the records a program the tests started
+    /// ran.
+    private static func measured(
+        _ instance: CloneInstance,
+        lines: CoverageLines,
+        index: FamilyIndex,
+        inPrograms: Set<String>
+    ) -> MeasuredCopy? {
         let range = instance.range.start.line...instance.range.end.line
         let tally = lines.tally(instance.file, lines: range)
         guard tally.total > 0 else {
             return nil
         }
         let family = index.units(of: instance).first?.family.id ?? "\(instance.file):\(range.lowerBound)"
+        let functions = instance.wholes.isEmpty ? [instance.containing].compactMap(\.self) : instance.wholes
         return MeasuredCopy(
             instance: instance,
             tally: tally,
             uncovered: lines.uncovered(instance.file, lines: range),
-            family: family
+            family: family,
+            inStartedPrograms: functions.contains(where: inPrograms.contains) ? .ran : nil
         )
     }
 

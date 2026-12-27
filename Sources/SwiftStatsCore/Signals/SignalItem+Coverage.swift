@@ -28,6 +28,10 @@ public extension SignalItem {
         public let lines: CoverageTally?
         /// Its code regions; nil when nothing of it has coverage data.
         public let regions: CoverageTally?
+        /// `ran` when a program the tests started, or a dynamic library they
+        /// loaded, ran the function, or one of the type's functions, which
+        /// the figures above don't count; nil when none is known to have.
+        public let inStartedPrograms: CoverageProgramRun?
     }
 
     /// How well the tests cover a clone class's copies (uneven clone testing).
@@ -52,5 +56,9 @@ public extension SignalItem {
         public let covered: Int
         /// Its mapped lines: lines in its range the file's line data counts.
         public let mapped: Int
+        /// `ran` when a program the tests started, or a dynamic library they
+        /// loaded, ran a function the copy covers whole, or the one holding
+        /// it, which `covered` doesn't count; nil when none is known to have.
+        public let inStartedPrograms: CoverageProgramRun?
     }
 }

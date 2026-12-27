@@ -30,6 +30,22 @@ struct UnevenCloneTestingTests {
         snapshot.cloneClasses.first { $0.mass == mass }?.ordinal
     }
 
+    /// Function `index`, at `line`, with `covered` of its 4 lines run.
+    private static func copy(
+        _ index: Int,
+        line: Int,
+        covered: Int
+    ) -> SignalItem.CoveredCopy {
+        SignalItem.CoveredCopy(
+            file: file,
+            line: line,
+            family: UnevenHarness.key(index),
+            covered: covered,
+            mapped: 4,
+            inStartedPrograms: nil
+        )
+    }
+
     @Test("a class with a copy at least 80% and one at most 20% covered is listed by its least covered copy")
     func listing() throws {
         let files = [
@@ -79,15 +95,60 @@ struct UnevenCloneTestingTests {
         #expect(sequence.lines == 4)
         #expect(sequence.coverage?.folded.isEmpty == true)
         #expect(sequence.coverage?.copies == [
-            SignalItem.CoveredCopy(file: Self.file, line: 16, family: UnevenHarness.key(3), covered: 1, mapped: 4),
-            SignalItem.CoveredCopy(file: Self.file, line: 21, family: UnevenHarness.key(4), covered: 0, mapped: 4),
-            SignalItem.CoveredCopy(file: Self.file, line: 26, family: UnevenHarness.key(5), covered: 4, mapped: 4)
+            Self.copy(3, line: 16, covered: 1), Self.copy(4, line: 21, covered: 0), Self.copy(5, line: 26, covered: 4)
         ])
         let row: String = "| 2 | `func f4(_: Int) -> Int` (Sources/Lib/Twins.swift:21) | 4 | "
             + "`func f3(_: Int) -> Int` (Sources/Lib/Twins.swift:16): 1/4; `func f4(_: Int) -> Int` "
             + "(Sources/Lib/Twins.swift:21): 0/4; `func f5(_: Int) -> Int` (Sources/Lib/Twins.swift:26): 4/4 | "
             + "sequence | — | yes |"
         #expect(SignalHarness.rows(signal).last == row)
+    }
+
+    /// Copies of a whole function, and of its body alone.
+    @Test(
+        "a copy whose function only a started program ran says so, and the class is listed as before",
+        arguments: [0, 1]
+    )
+    func startedProgram(from offset: Int) throws {
+        let files = [Self.file: UnevenHarness.functions(2)]
+        let spans = (0..<2).map { index in
+            let lines = UnevenHarness.lines(of: index)
+            return (Self.file, (lines.lowerBound + offset)...(lines.upperBound - offset))
+        }
+        let records = (0..<2).map { index in
+            CoverageRecord(
+                key: UnevenHarness.key(index),
+                lines: CoverageTally(covered: index == 0 ? 4 : 0, total: 4),
+                regions: nil,
+                testTargets: index == 0 ? ["LibTests"] : [],
+                reason: nil,
+                link: nil,
+                linkedTests: nil,
+                inStartedPrograms: .ran
+            )
+        }
+
+        let signal = try SignalHarness.signal(
+            .unevenCloneTesting,
+            of: try UnevenHarness.stored(
+                files,
+                clones: [FakeClone(run: "default", mass: 50, spans: spans)],
+                runs: [Self.file: (0..<2).map { UnevenHarness.run(UnevenHarness.lines(of: $0), $0 == 0 ? 1 : 0) }],
+                records: records
+            )
+        )
+
+        let size = spans[0].1.count
+        #expect(signal.items.map(\.score) == [Double(size)])
+        let copies = try #require(signal.items.first?.clone?.coverage?.copies)
+        #expect(copies.map(\.line) == spans.map(\.1.lowerBound))
+        #expect(copies.map(\.covered) == [size, 0])
+        #expect(copies.map(\.inStartedPrograms) == [.ran, .ran])
+        // The covered copy needs no note.
+        let row = try #require(SignalHarness.rows(signal).last)
+        #expect(row.contains("(Sources/Lib/Twins.swift:\(1 + offset)): \(size)/\(size); `func f1(_: Int) -> Int` "
+            + "(Sources/Lib/Twins.swift:\(6 + offset)): 0/\(size) (its function ran in a started program or loaded "
+            + "library) |"))
     }
 
     /// Copies exactly 80% and 20% covered count as well and poorly covered;

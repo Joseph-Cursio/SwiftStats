@@ -17,8 +17,10 @@ public struct TopReport: Codable, Hashable, Sendable {
     /// `propertyTarget` and a clone class's `mutation` (M6); 5 adds the
     /// index signals (`hidden-coupling`, `dead-but-tested`,
     /// `test-only-production`) and their payloads, `coupling`, `dead` and
-    /// `references`, items as `report` writes them (M7).
-    public static let currentSchemaVersion = 5
+    /// `references`, items as `report` writes them (M7); 6 adds
+    /// `inStartedPrograms` to an item's `coverage` and a covered clone copy
+    /// (issue 182).
+    public static let currentSchemaVersion = 6
 
     /// The document's format version.
     public let schemaVersion: Int

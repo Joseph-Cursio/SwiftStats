@@ -79,7 +79,7 @@ enum CoverageSamples {
 
     /// Coverage covering every nullable column and both kinds of list: a
     /// record with data, a record with none for a reason, a container, a
-    /// witness, a saturated count in a run and an unmapped entry, an entry
+    /// witness that only a started program ran, a saturated count in a run and an unmapped entry, an entry
     /// no name was demangled for, a partly run run, an empty file, skipped
     /// ranges, crash markers, lazy getters, generated files, and unmapped
     /// entries out of their sorted order, which the report keeps. Records are in key order, as a scan gives them.
@@ -87,7 +87,7 @@ enum CoverageSamples {
         {"records": [
            {"key": "Lib::Grid::subscript(_: Int) -> Int", "testTargets": []},
            {"key": "Lib::Ring::func makeIterator() -> Ring.Iterator", "lines": {"covered": 0, "total": 1},
-            "regions": {"covered": 0, "total": 1}, "testTargets": [], "link": "witness"},
+            "regions": {"covered": 0, "total": 1}, "testTargets": [], "link": "witness", "inStartedPrograms": "ran"},
            {"key": "Lib::func one() -> Int", "lines": {"covered": 2, "total": 3}, "regions": {"covered": 1, "total": 2},
             "testTargets": ["ATests", "BTests"], "link": "function", "linkedTests": 4,
             "directTests": 1},

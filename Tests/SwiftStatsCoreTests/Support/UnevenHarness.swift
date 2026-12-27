@@ -52,8 +52,18 @@ enum UnevenHarness {
         clones: [FakeClone],
         runs: [String: [CoverageLineRun]]
     ) throws -> StoredSnapshot {
+        try stored(files, clones: clones, runs: runs, records: [])
+    }
+
+    /// The same, with `records` as the coverage's records.
+    static func stored(
+        _ files: [String: String],
+        clones: [FakeClone],
+        runs: [String: [CoverageLineRun]],
+        records: [CoverageRecord]
+    ) throws -> StoredSnapshot {
         let coverage = CoverageReport(
-            records: [],
+            records: records,
             attachments: [],
             unmapped: [],
             dropped: CoverageDropped(build: 0, outsideRoot: 0, testFiles: 0, otherPackage: 0, otherLanguage: 0),

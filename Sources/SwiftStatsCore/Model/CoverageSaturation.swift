@@ -20,6 +20,11 @@ public struct CoverageSaturation: Codable, Hashable, Sendable {
         self.line = line
     }
 
+    /// The places in `file` where `counts` (by line) are saturated.
+    static func places(of counts: [(line: Int, count: Int64)], in file: String) -> [Self] {
+        counts.filter { CoverageCount.isSaturated($0.count) }.map { Self(file: file, line: $0.line) }
+    }
+
     /// Places by file, in NFC by its bytes (decided 2026-12-08), then
     /// line: the order the mapping lists them in, which the run's row
     /// keeps.

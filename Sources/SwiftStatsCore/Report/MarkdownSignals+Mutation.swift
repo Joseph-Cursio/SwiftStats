@@ -24,7 +24,7 @@ extension MarkdownSignals {
     static var weakTestsColumns: [Column] {
         [
             ("Function score", mutation { functionScore($0.functionScore) }),
-            ("Lines covered", coverage { tally($0.lines) }),
+            ("Lines covered", linesCovered),
             ("Survivors", mutation { mutants($0.survivors) }),
             ("Suspect tests", mutation(suspects)),
             ("Killing tests", mutation(killingTests)),
@@ -37,7 +37,7 @@ extension MarkdownSignals {
     static var genuinelyUnderTestedColumns: [Column] {
         [
             ("Function score", mutation { functionScore($0.functionScore) }),
-            ("Lines covered", coverage { tally($0.lines) }),
+            ("Lines covered", linesCovered),
             ("Module vs project test / production lines", ratio { ratio in
                 "\(lines(ratio.moduleLines)) vs \(lines(ratio.projectLines))"
             })
