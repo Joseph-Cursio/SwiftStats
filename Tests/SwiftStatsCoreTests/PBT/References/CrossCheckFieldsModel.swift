@@ -65,8 +65,11 @@ enum CrossCheckFieldsModel {
             return "(" + parts.joined(separator: "|") + shared + ")"
         }
 
+        /// Whether the two have the same values, texts by their scalars. The
+        /// parts write an absent `localTo` as "", so that is asked apart.
         static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.sharedBy == rhs.sharedBy && CrossCheckListing.areSpelledAlike(lhs.parts, rhs.parts)
+            lhs.sharedBy == rhs.sharedBy && (lhs.localTo == nil) == (rhs.localTo == nil)
+                && CrossCheckListing.areSpelledAlike(lhs.parts, rhs.parts)
         }
     }
 

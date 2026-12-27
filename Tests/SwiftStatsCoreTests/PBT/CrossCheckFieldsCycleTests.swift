@@ -190,4 +190,23 @@ struct CrossCheckFieldsCycleTests {
         ])
         #expect(ends.allSatisfy { $0.sharedBy == nil })
     }
+
+    /// The order's parts write both alike, so an equality read off them
+    /// alone would let a tally tell the two apart by their hashes or not at
+    /// all.
+    @Test("an endpoint with an empty local function isn't one without a local function")
+    func emptyLocalFunction() {
+        let plain = Samples.end("Core", "Box")
+        let empty = Model.Endpoint(
+            module: "Core",
+            typePath: "Box",
+            typeFile: "",
+            kindClass: "nominal",
+            localTo: "",
+            sharedBy: nil
+        )
+
+        #expect(plain != empty)
+        #expect(plain.parts == empty.parts)
+    }
 }
