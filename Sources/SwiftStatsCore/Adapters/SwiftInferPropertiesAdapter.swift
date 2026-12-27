@@ -102,7 +102,8 @@ enum SwiftInferPropertiesAdapter {
                 executable: executable,
                 arguments: SwiftInferVocabulary.of(root: root).arguments,
                 copy: copy,
-                work: work
+                work: work,
+                root: root
             )
             let results = SwiftInferTargetRun.run(invocation, targets: indexed(targets).map(\.name))
             var rows: [SwiftInferRow] = []

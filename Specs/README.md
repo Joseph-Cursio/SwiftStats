@@ -35,6 +35,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/usage/unused_code.feature](Features/usage/unused_code.feature) | Whose public code counts as used when unused code is looked for, and when the report says the result is probably wrong |
 | [Features/coupling/type_dependencies.feature](Features/coupling/type_dependencies.feature) | Which types a type depends on, and why the source and the compiler's index can differ |
 | [Features/coupling/module_dependencies.feature](Features/coupling/module_dependencies.feature) | Which modules a module depends on, and that a file `excluded:` leaves out adds none |
+| [Features/snapshots/past_commits.feature](Features/snapshots/past_commits.feature) | That `diff` and `backfill` can scan a past commit of a package that depends on a folder around it |
 | [Features/snapshots/working_tree.feature](Features/snapshots/working_tree.feature) | Which files count as a change to the working tree, after which the report asks for a new scan |
 | [Features/scan/killed_scan.feature](Features/scan/killed_scan.feature) | What a scan does while a build, a compile job or tests that a killed or stopped scan started still run |
 | [Features/sitrep/counts.feature](Features/sitrep/counts.feature) | The counts taken by Sitrep's rules |

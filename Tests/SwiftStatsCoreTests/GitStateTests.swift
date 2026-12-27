@@ -122,8 +122,9 @@ struct GitStateTests {
         try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
         let commit = try SnapshotHarness.runGit(["rev-parse", "HEAD"], in: root)
 
-        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package).package
-        defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
+        let export = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package)
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let exported = export.package
 
         #expect(FileManager.default.fileExists(atPath: exported.appendingPathComponent("Sources/Lib/K.swift").path))
         #expect(try SnapshotHarness.runGit(["status", "--porcelain"], in: root).isEmpty)
@@ -182,8 +183,9 @@ struct GitStateTests {
         try SnapshotHarness.runGit(["commit", "--quiet", "--all", "--message", "two"], in: root)
 
         let commit = try #require(RevisionExport.commit(of: "v1", in: package))
-        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package).package
-        defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
+        let export = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package)
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let exported = export.package
 
         #expect(commit == first)
         let source = try String(contentsOf: exported.appendingPathComponent("Sources/Lib/a.swift"), encoding: .utf8)
@@ -193,6 +195,28 @@ struct GitStateTests {
         #expect(throws: ScanError.self) {
             try RevisionExport.export(commit: commit, packagePath: "Missing", from: package)
         }
+    }
+
+    @Test("""
+        an export's path ends in the package's own, which SwiftPM names the packages around it by, whether the \
+        package is the repository's top level or below it, and nothing is beside it
+        """, arguments: ["", "Pkg"])
+    func exportPath(_ packagePath: String) throws {
+        let root = try Self.repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Self.write("// manifest\n", "Package.swift", in: root)
+        try SnapshotHarness.runGit(["add", "--all"], in: root)
+        try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
+        let commit = try SnapshotHarness.runGit(["rev-parse", "HEAD"], in: root)
+        let package = packagePath.isEmpty ? root : root.appendingPathComponent(packagePath)
+
+        let export = try RevisionExport.export(commit: commit, packagePath: packagePath, from: package)
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let around = export.package.deletingLastPathComponent()
+
+        #expect(export.package.path.hasPrefix(export.work.path + "/"))
+        #expect(export.package.path.hasSuffix(package.resolvingSymlinksInPath().path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: around.path) == [package.lastPathComponent])
     }
 
     @Test("""

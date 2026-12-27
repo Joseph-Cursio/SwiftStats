@@ -69,8 +69,9 @@ struct ToolchainPinTests {
         let pinned = FakeTool.log("swift-version-Inner.txt", of: tool)
         let pinLog = tool.deletingLastPathComponent().appendingPathComponent("swift-version-Inner.txt")
         try FileManager.default.removeItem(at: pinLog)
-        let exported = try RevisionExport.export(commit: commit, packagePath: "Packages/Inner", from: inner).package
-        defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
+        let export = try RevisionExport.export(commit: commit, packagePath: "Packages/Inner", from: inner)
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let exported = export.package
         let exportReport = try scanner.scan(packageAt: exported)
 
         #expect(PropertyHarness.status(report)?.state == .ran)
@@ -112,13 +113,14 @@ struct ToolchainPinTests {
         ) { _ in
             // Progress isn't checked here.
         }
-        let exported = try RevisionExport.export(
+        let export = try RevisionExport.export(
             commit: commits[1],
             packagePath: "Packages/Inner",
             from: repository.root
-        ).package
-        defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
-        let inherited = RevisionExport.workDirectory(of: exported).appendingPathComponent(".swift-version")
+        )
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let exported = export.package
+        let inherited = exported.deletingLastPathComponent().appendingPathComponent(".swift-version")
 
         #expect(steps.map(\.commit) == commits)
         #expect(steps.map(\.action) == [.scanned, .scanned])

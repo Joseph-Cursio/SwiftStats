@@ -61,7 +61,8 @@ struct SwiftInferRunTests {
         let directories = runs.map { $0[1] }
         let temporaries = runs.map { $0[2] }
         #expect(Set(directories).count == 3 && Set(temporaries).count == 3)
-        #expect(directories.allSatisfy { $0.hasSuffix("/package") && $0.hasPrefix(package.root.path) == false })
+        let place = "/disk" + package.root.resolvingSymlinksInPath().path
+        #expect(directories.allSatisfy { $0.hasSuffix(place) && $0.hasPrefix(package.root.path) == false })
         #expect(temporaries.allSatisfy { $0.hasSuffix("/tmp/") })
         #expect(directories.allSatisfy { FileManager.default.fileExists(atPath: $0) == false })
         #expect(temporaries.allSatisfy { FileManager.default.fileExists(atPath: $0) == false })
@@ -199,6 +200,21 @@ struct SwiftInferRunTests {
         #expect(reason.contains("/targets/") == false)
         #expect(PropertyHarness.status(unknown)?.reason
             == "swiftinferproperties wrote schemaVersion 6; SwiftStats reads 5")
+    }
+
+    @Test("""
+        a failure's text names the folders around the clone from it, whatever temporary directory they hold, and \
+        one beside it whose name starts with the clone's keeps its own
+        """)
+    func foldersAroundTheClone() {
+        let disk = URL(fileURLWithPath: "/tmp/SwiftStats-B/targets/App/disk")
+        let clone = disk.appendingPathComponent("tmp/SwiftStats-A/disk/Kit/App")
+        let named = { SwiftInferTargetRun.redacted($0, clone: clone, disk: disk) }
+
+        #expect(named("no \(clone.path)/Sources") == "no <copy>/Sources")
+        #expect(named("no '\(clone.path)Tools'") == "no '<copy>/../AppTools'")
+        #expect(named("no /private\(disk.path)/tmp/SwiftStats-A/disk/Kit") == "no <copy>/..")
+        #expect(named("no \(disk.path)/tmp/SwiftStats-A/disk/Base: gone") == "no <copy>/../../Base: gone")
     }
 
     @Test("two scans of one package give the same report; a disabled collector never runs; a configured path does")
