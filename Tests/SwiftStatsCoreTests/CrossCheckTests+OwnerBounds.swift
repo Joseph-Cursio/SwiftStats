@@ -75,6 +75,23 @@ extension CrossCheckTests {
         }
     }
 
+    /// `Core`'s extension records `holders` in `Host.swift`.
+    private static func extensionRecords(
+        _ holders: KeyValuePairs<String, ClosedRange<Int>>
+    ) -> [CrossCheckFacts.TypeRecord] {
+        records(holders).map { record in
+            CrossCheckFacts.TypeRecord(
+                module: record.module,
+                name: record.name,
+                file: record.file,
+                isExtension: true,
+                isLocal: false,
+                range: record.range,
+                hasIfConfig: false
+            )
+        }
+    }
+
     /// Whether the product's items and kinds on `facts` are the reference's.
     static func matchesReference(_ facts: CrossCheckFacts) -> Bool {
         let items = CrossCheckReference.items(of: CrossCheckFactsGen.reference(facts))
@@ -133,23 +150,31 @@ extension CrossCheckTests {
         #expect(Self.matchesReference(facts))
     }
 
+    /// The function records up `Leaf`'s chain say `Birch`, two up, and the
+    /// extension holding it names `Ash`. No scan says two types of one place;
+    /// the rule's steps are told apart by it.
+    @Test("rule 13: the first record up the chain with a type path gives the owner before an extension's name does")
+    func chainBeforeExtendedType() {
+        let apart: KeyValuePairs = ["Ash": 1...4, "Birch": 5...8]
+        let extensions = Self.extensionRecords(["Ash": 10...20])
+        var facts = Self.claimed(by: apart, leaves: [12...14], records: Self.records(apart) + extensions)
+        facts.functionTypes = [
+            "Core.helper()": Self.function(nil, typeFile: nil, parentKey: "Core.middle()"),
+            "Core.middle()": Self.function(nil, typeFile: nil, parentKey: "Core.Birch.run()"),
+            "Core.Birch.run()": Self.function("Birch", typeFile: nil, parentKey: nil)
+        ]
+
+        #expect(Self.indexKinds(facts) == ["Ash": "unclassified", "Birch": "localTypePlacement"])
+        #expect(Self.matchesReference(facts))
+    }
+
     /// Each candidate has an index row, so taking either would make its edge
     /// `localTypePlacement`.
     @Test("rule 13: two holders of L in two types, or two extensions of one range holding L, give it no owner")
     func disagreeingCandidates() {
         let apart: KeyValuePairs = ["Ash": 1...4, "Birch": 5...8]
         let holders = Self.claimed(by: apart, leaves: [2...3, 6...7], records: Self.records(apart))
-        let extensions = Self.records(["Ash": 10...20, "Birch": 10...20]).map { record in
-            CrossCheckFacts.TypeRecord(
-                module: record.module,
-                name: record.name,
-                file: record.file,
-                isExtension: true,
-                isLocal: false,
-                range: record.range,
-                hasIfConfig: false
-            )
-        }
+        let extensions = Self.extensionRecords(["Ash": 10...20, "Birch": 10...20])
         let twins = Self.claimed(by: apart, leaves: [12...14], records: Self.records(apart) + extensions)
         let alone = Self.claimed(by: apart, leaves: [12...14], records: Self.records(apart) + extensions.prefix(1))
 

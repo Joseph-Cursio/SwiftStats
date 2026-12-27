@@ -198,6 +198,31 @@ extension CrossCheckTests {
         #expect(Self.matchesReference(facts) && Self.matchesReference(orphan))
     }
 
+    /// `Deep` is a private type's, and another file has a private type of
+    /// that name, which can't name `Deep`: no scan gives its edge. Two files
+    /// are two families (erratum E8), whichever way a type comes to its own.
+    @Test("nestingFamily: not for a private type and a local type owned by another file's of the same name")
+    func otherFilesOwnerFamily() {
+        let hidden = CrossCheckSamples.fileScoped("Core", "Hidden", file: "Host.swift")
+        let namesake = CrossCheckSamples.fileScoped("Core", "Hidden", file: "Other.swift")
+        let outer = "Core.Hidden.outer() @ Host.swift"
+        let deep = CrossCheckSamples.local("Core", "Deep", in: "\(outer) / inner()")
+        var facts = Self.ownedFacts(deep, file: "Host.swift", line: 3, owner: hidden)
+        facts.addBoth(namesake)
+        facts.syntaxEdges = []
+        facts.typeEdges = [hidden, namesake].map { source in
+            CrossCheckSamples.row(source, deep, mask: CrossCheckSamples.plainMention)
+        }
+        facts.functionTypes[outer] = Self.function("Hidden", typeFile: "Host.swift", parentKey: nil)
+        facts.functionTypes["\(outer) / inner()"] = Self.function(nil, typeFile: nil, parentKey: outer)
+
+        #expect(Self.listings(facts, in: .edges) == [
+            Self.edgeListing("index", .nestingFamily, hidden, deep),
+            Self.edgeListing("index", .unclassified, namesake, deep)
+        ])
+        #expect(Self.matchesReference(facts))
+    }
+
     @Test("rule 13: a nested function's local type in an extension's method walks up to the method's type")
     func extensionMethodOwner() {
         let host = CrossCheckSamples.nominal("Core", "Host")
