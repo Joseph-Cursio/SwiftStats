@@ -7,9 +7,10 @@
 //  of the store (outskirts would otherwise keep a moved file's old-module
 //  unit), the library-product targets and the package targets they
 //  re-export (`@_exported import`, transitively) with a kept or variant
-//  unit, whose public declarations are retained, and, when the `index`
+//  unit, and the modules of the local packages scanned with this one,
+//  whose public declarations are retained, and, when the `index`
 //  collector ran, the USRs it read as local. When the `index` collector
-//  ran, it has already moved the units and gives both; when it was
+//  ran, it has already moved the units and gives all three; when it was
 //  disabled or failed, only the unit headers are read, through the same
 //  source, and classed here, the retained targets found as the index
 //  finds them, and local variables are told by their place alone. The
@@ -26,13 +27,20 @@ struct PeripheryUnits: Sendable {
     /// re-export, transitively, with a kept or variant unit, in code point
     /// order.
     let retained: [String]
+    /// The modules of the local packages outskirts scans with this one, by
+    /// C99 name, in code point order. Their public declarations are
+    /// retained too: a package using both may call them, and through them
+    /// this package's overrides and conformances, where the scan can't
+    /// see it.
+    let dependencies: [String]
     /// The USRs the index read as local; empty when it didn't run.
     let localUSRs: Set<SpelledName>
 
     /// What `index`, which ran with `report`, gives.
-    init(index report: IndexReport, localUSRs: Set<SpelledName>) {
+    init(index report: IndexReport, run: IndexAdapter.Run) {
         retained = report.libraryModules
-        self.localUSRs = localUSRs
+        dependencies = run.dependencyModules
+        localUSRs = run.localUSRs
     }
 
     /// The units of the store the build that left `products` wrote, for
@@ -61,6 +69,7 @@ struct PeripheryUnits: Sendable {
         }
         let read = Set(classed.filter(\.unitClass.isRead).compactMap { filter.target(of: $0.unit.module) })
         retained = IndexAdapter.libraryModules(products.package, reading: read, exports: exports)
+        dependencies = filter.dependencyModules(classed)
         localUSRs = []
     }
 
@@ -69,7 +78,7 @@ struct PeripheryUnits: Sendable {
     /// get as far as its own quarantine.
     static func of(_ job: PeripheryJob) throws -> Self {
         if let report = job.index.report {
-            return Self(index: report, localUSRs: job.index.localUSRs)
+            return Self(index: report, run: job.index)
         }
         return try Self(
             products: job.products,

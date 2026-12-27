@@ -11,14 +11,14 @@
 //  `.swiftstats/index-build`), the T1 describe as the package manifest
 //  (otherwise outskirts describes the package itself, leaving `.build` in
 //  its root), the library-product modules and the package modules they
-//  re-export (`@_exported import`, transitively) whose public
+//  re-export (`@_exported import`, transitively), then the modules of the
+//  local packages outskirts scans with this one, whose public
 //  declarations are retained, by C99 name and only when there are any,
-//  synthesized Codable
-//  and Equatable properties retained, and, for the `production` run,
+//  synthesized Codable and Equatable properties retained, and, for the `production` run,
 //  tests left out of the roots. The options give both command lines with
 //  the build directory, the describe and the configuration as
-//  placeholders, and the retained modules by target name, followed by the
-//  rule that chose them.
+//  placeholders, and the retained modules, this package's by target name,
+//  followed by the rule that chose them.
 //
 
 import Foundation
@@ -44,7 +44,10 @@ enum PeripheryCommand {
     /// The rule choosing the retained modules, as that option states it
     /// after them.
     static let retainRule = "(the targets library products list and the package targets they re-export with "
-        + "@_exported import, transitively, each with a kept or variant unit)"
+        + "@_exported import, transitively, each with a kept or variant unit; and every module of the local "
+        + "packages outskirts scans with them)"
+    /// What comes before the local packages' modules in that option.
+    private static let dependenciesLead = "; from local packages: "
     /// The flag that leaves tests out of the roots.
     private static let excludeTests = "--exclude-tests"
     /// The flag naming the retained modules, followed by each of them.
@@ -90,11 +93,18 @@ enum PeripheryCommand {
         return "\(run.rawValue): \(PeripheryAdapter.executableName) " + words.joined(separator: " ")
     }
 
-    /// The option naming the retained modules by target name, `targets`
-    /// in code point order, or `none`, then the rule choosing them.
-    static func retainOption(targets: [String]) -> String {
-        retainOptionLead
-            + (targets.isEmpty ? noneRetained : targets.sorted(by: CodePointOrder.precedes).joined(separator: ", "))
+    /// The option naming the retained modules: this package's by target
+    /// name, `targets` in code point order, or `none`; the local packages'
+    /// `dependencies`, by C99 name, when there are any; then the rule
+    /// choosing them.
+    static func retainOption(targets: [String], dependencies: [String]) -> String {
+        retainOptionLead + (targets.isEmpty ? noneRetained : list(targets))
+            + (dependencies.isEmpty ? "" : dependenciesLead + list(dependencies))
             + " " + retainRule
+    }
+
+    /// `names` in code point order, separated by commas.
+    private static func list(_ names: [String]) -> String {
+        names.sorted(by: CodePointOrder.precedes).joined(separator: ", ")
     }
 }

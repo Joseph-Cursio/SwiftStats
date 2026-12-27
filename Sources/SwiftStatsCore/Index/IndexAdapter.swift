@@ -31,6 +31,10 @@ enum IndexAdapter {
         /// property, which the `periphery` collector classes local
         /// variables by (design §5.3); empty unless it ran.
         let localUSRs: Set<SpelledName>
+        /// The modules of the local packages the build compiled with this
+        /// one, by C99 name (`UnitFilter.dependencyModules`), whose public
+        /// declarations outskirts retains; empty unless it ran.
+        let dependencyModules: [String]
         /// Whether its quarantine moved the stale and other-module units
         /// out of the store; true even when it failed after that, so the
         /// `periphery` collector leaves the quarantine folder as it is.
@@ -46,6 +50,8 @@ enum IndexAdapter {
         let report: IndexReport
         /// The USRs defined local.
         let localUSRs: Set<SpelledName>
+        /// The local packages' modules.
+        let dependencyModules: [String]
         /// What the dead-code mapping reads.
         let deadCode: DeadCodeIndex
         /// The warnings describing the results.
@@ -159,6 +165,7 @@ enum IndexAdapter {
             timed: TimedAdapterResult(result: result, executable: nil, identity: nil, milliseconds: milliseconds),
             report: read?.report,
             localUSRs: read?.localUSRs ?? [],
+            dependencyModules: read?.dependencyModules ?? [],
             quarantineRan: quarantineRan,
             deadCode: read?.deadCode
         )
@@ -219,6 +226,7 @@ enum IndexAdapter {
         return Read(
             report: report,
             localUSRs: localUSRs(in: snapshot),
+            dependencyModules: filter.dependencyModules(snapshot),
             deadCode: coupling.deadCode,
             warnings: coupling.warnings
         )
@@ -252,19 +260,6 @@ enum IndexAdapter {
             inDisagreement: join.inDisagreement,
             compiles: compiled(records, snapshot: snapshot, products: products).contains
         )
-    }
-
-    /// The USRs that `snapshot`'s records define with the local property.
-    static func localUSRs(in snapshot: IndexSnapshot) -> Set<SpelledName> {
-        var usrs: Set<SpelledName> = []
-        for record in snapshot.records {
-            for occurrence in record.occurrences
-            where occurrence.roles & IndexSymbolKind.Role.definition != 0
-                && occurrence.properties & IndexSymbolKind.Property.local != 0 {
-                usrs.insert(occurrence.usr)
-            }
-        }
-        return usrs
     }
 
     /// Each of `records`' USRs from `join`, or the reason from `evidence`

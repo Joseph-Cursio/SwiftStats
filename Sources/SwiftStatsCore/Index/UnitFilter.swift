@@ -172,6 +172,41 @@ struct UnitFilter: Sendable {
             .compactMap { unit in classes[unit.name].map { ClassedUnit(unit: unit, unitClass: $0) } }
     }
 
+    /// The modules of the other packages outskirts scans with this one, by
+    /// C99 name, in code point order: those of `snapshot`'s units, as
+    /// `dependencyModules(_:)` tells them. A unit there names a module of
+    /// the package by its target, which needn't be its C99 name.
+    func dependencyModules(_ snapshot: IndexSnapshot) -> [String] {
+        let units = snapshot.units.filter { $0.unitClass == .otherPackage && $0.isPackageModule == false }
+        return dependencyModules(units.map { unit in
+            let isWhole = unit.path.isEmpty || unit.path.hasPrefix("/")
+            return (module: unit.module, file: isWhole ? unit.path : root + "/" + unit.path)
+        })
+    }
+
+    /// The same of classed units, for a run without the `index` collector.
+    func dependencyModules(_ classed: [ClassedUnit]) -> [String] {
+        dependencyModules(classed.filter { $0.unitClass == .otherPackage }.map { entry in
+            (module: entry.unit.module, file: NFC.normalized(entry.unit.mainFile))
+        })
+    }
+
+    /// The modules of `units`, other packages' units with their main files
+    /// (absolute, "" for none), that outskirts scans: it reads every unit
+    /// whose main file exists outside the build directory, so those of the
+    /// packages reached by a path, and never a checkout's. A package in the
+    /// root's folder that only another package names is classed
+    /// `otherModule`, so its units are moved out and outskirts reads none.
+    /// A target's own module is none of them.
+    private func dependencyModules(_ units: [(module: String, file: String)]) -> [String] {
+        let scanned = units.filter { unit in
+            unit.module.isEmpty == false && modules[unit.module] == nil && unit.file.isEmpty == false
+                && unit.file.hasPrefix(scratch + "/") == false
+                && FileManager.default.fileExists(atPath: unit.file)
+        }
+        return Set(scanned.map(\.module)).sorted(by: CodePointOrder.precedes)
+    }
+
     /// Moves the units of `classed` that the quarantine takes (`stale` and
     /// `otherModule` units whose main file is under the root) from the
     /// store's `v5/units` into the quarantine folder, emptied first, and

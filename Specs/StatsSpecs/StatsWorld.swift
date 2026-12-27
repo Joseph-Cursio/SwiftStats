@@ -138,6 +138,11 @@ final class StatsWorld {
     var riskMarkers: JudgedMarkers?
     /// The functions and what uses them.
     var testOnly: TestOnlyFunctions?
+    /// The modules whose public code counts as used.
+    var modulesInUse: ModulesInUse?
+    /// The warning on the unused code outskirts finds; `.some(nil)` when
+    /// there is none.
+    var unusedCodeWarning: String??
     /// The types each type depends on.
     var typeDependencies: TypeDependencies?
     /// What the report makes of the scan before the last file was written.

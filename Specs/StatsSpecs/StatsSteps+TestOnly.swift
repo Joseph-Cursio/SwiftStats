@@ -98,7 +98,7 @@ extension StatsWorld {
         configuration text: String?,
         read: (SnapshotStore, Int64) throws -> Reading
     ) throws -> Reading {
-        let folder = try CompiledFiles(package: package, files: files)
+        let folder = try CompiledFiles(package: package, files: files, dependencies: [])
         defer { folder.remove() }
         let settings = folder.root.appendingPathComponent(SwiftStatsConfiguration.fileName)
         try text.map { try Data($0.utf8).write(to: settings) }

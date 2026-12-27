@@ -81,7 +81,8 @@ enum DeadButTested {
 
     /// The rule as reports state it, before the funnels.
     static let rule = "production functions no production code uses (outskirts with test targets not counted as "
-        + "roots; public API of library-product modules and the package modules they re-export, Codable and "
+        + "roots; public API of library-product modules, the package modules they re-export and the local packages "
+        + "scanned with them, Codable and "
         + "Equatable/Hashable/Comparable properties retained) whose mutants the tests run (killed, survived or timed "
         + "out; killed only, for files mutated with coverage off); a function nested in a production-dead one (an "
         + "accessor, a local function) is dead with it, and only the outermost is judged and listed, with the "

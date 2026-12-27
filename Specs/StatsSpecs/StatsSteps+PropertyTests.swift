@@ -54,7 +54,7 @@ extension StatsWorld {
     /// outside the test targets, by key.
     func findPropertyTests() throws -> [PropertyCheckedFunction] {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
-        let folder = try CompiledFiles(package: package, files: try requireFiles())
+        let folder = try CompiledFiles(package: package, files: try requireFiles(), dependencies: [])
         defer { folder.remove() }
         let targets = TargetResolver.resolve(package)
         let measured = PackageScanner.measure(

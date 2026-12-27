@@ -63,6 +63,44 @@ struct IndexCarryRefusalTests {
     }
 
     @Test("""
+        dead-code results found with other modules' public code retained don't carry: their retain option must end in \
+        this build's rule, whatever modules it names
+        """)
+    func otherRetention() throws {
+        let plain = try IndexCarrySamples.scan(git: IndexCarrySamples.clean, date: SnapshotHarness.date)
+        let held = try IndexCarrySamples.held(of: try IndexCarrySamples.held(plain))
+        let refusal = { (retained: String, state: CollectorState) -> String? in
+            let run = IndexCarrySamples.ran(
+                PeripheryAdapter.name,
+                options: [retained, "classes: " + PeripheryOutput.rule, "map: " + DeadCodeMapper.rule]
+            )
+            let changed = CollectorRunInfo(
+                name: run.name,
+                state: state,
+                reason: run.reason,
+                version: run.version,
+                identity: run.identity,
+                identityLabel: run.identityLabel,
+                options: run.options,
+                durationMilliseconds: run.durationMilliseconds
+            )
+            return IndexCarrySamples.refusal(
+                of: IndexCarrySamples.replacing(runs: [changed], in: held),
+                onto: plain,
+                records: plain.report.records,
+                types: plain.report.types,
+                files: plain.report.files
+            )
+        }
+        let older = "retain-public-modules: Lib (an older rule)"
+
+        #expect(refusal(older, .ran) == "`periphery` was collected under another `retain-public-modules:` rule")
+        #expect(refusal(older, .failed) == nil)
+        #expect(refusal(PeripheryCommand.retainOption(targets: ["Lib"], dependencies: []), .ran) == nil)
+        #expect(refusal(PeripheryCommand.retainOption(targets: [], dependencies: ["Kit"]), .ran) == nil)
+    }
+
+    @Test("""
         of two types added, handed over in an order not by file, the refusal names the one of the least file, `Zebra` \
         in `Lib.swift` though `Extra` in `More.swift` comes first, as a scan's measured types run target by target
         """)

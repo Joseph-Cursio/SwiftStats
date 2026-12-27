@@ -22,6 +22,7 @@ enum StatsSteps {
         try defineMutationCopySteps(in: &registry)
         try defineRiskMarkerSteps(in: &registry)
         try defineTestOnlySteps(in: &registry)
+        try defineUnusedCodeSteps(in: &registry)
         try defineCouplingSteps(in: &registry)
         try defineModuleDependencySteps(in: &registry)
         try defineWorkingTreeSteps(in: &registry)

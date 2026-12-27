@@ -268,6 +268,7 @@ extension PackageScanner {
                 timed: TimedAdapterResult(result: result, executable: nil, identity: nil, milliseconds: 0),
                 report: nil,
                 localUSRs: [],
+                dependencyModules: [],
                 quarantineRan: false,
                 deadCode: nil
             )
