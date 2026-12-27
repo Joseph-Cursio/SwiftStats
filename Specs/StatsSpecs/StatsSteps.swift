@@ -18,9 +18,12 @@ enum StatsSteps {
         try definePropertyTestSteps(in: &registry)
         try defineCloneSteps(in: &registry)
         try defineMutationSteps(in: &registry)
+        try defineMutationResumeSteps(in: &registry)
+        try defineMutationCopySteps(in: &registry)
         try defineRiskMarkerSteps(in: &registry)
         try defineTestOnlySteps(in: &registry)
         try defineCouplingSteps(in: &registry)
+        try defineModuleDependencySteps(in: &registry)
         try defineWorkingTreeSteps(in: &registry)
         try defineKilledScanSteps(in: &registry)
         return registry

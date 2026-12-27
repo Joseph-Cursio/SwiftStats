@@ -61,6 +61,9 @@ struct MutationResultsFactsTests {
         #expect(firstTested.facts.workers == 4 && firstTested.facts.timeoutSeconds == 20)
         #expect(laterTested.sessions == 3 && laterTested.complete)
         #expect(laterTested.facts.workers == 4 && laterTested.facts.timeoutSeconds == 30)
+        // Each session's own, and none for the one that tested nothing.
+        #expect(firstTested.sessionLimits == [1: 20])
+        #expect(laterTested.sessionLimits == [1: 20, 2: 30])
     }
 
     @Test("a later session with fewer workers, or a shorter time limit, leaves the run the first one's")

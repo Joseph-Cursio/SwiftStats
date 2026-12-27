@@ -68,6 +68,9 @@ extension StatsSteps {
 extension StatsWorld {
     /// What a When step found of the types each type depends on.
     struct TypeDependencies {
+        /// Which of the package's modules imports which, by module, then by
+        /// the module imported.
+        let modules: [ModuleDependency]
         /// Every one, by type, then by the type depended on.
         let all: [TypeDependency]
         /// How many types from outside the package each type names, by path.
@@ -91,8 +94,11 @@ extension StatsWorld {
     func compareTypeDependencies() async throws -> TypeDependencies {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
         let files = try requireFiles()
+        let configuration = configurationText
         let report = try await OwnThread.run {
-            try Self.indexed(package: package, files: files) { store, id in try store.report(id: id) }
+            try Self.indexed(package: package, files: files, configuration: configuration) { store, id in
+                try store.report(id: id)
+            }
         }
         guard let coupling = report.syntaxCoupling, coupling.crossCheck.notCompared == nil else {
             throw StepFailure("The report doesn't compare the two readings.")
@@ -130,6 +136,7 @@ extension StatsWorld {
             }
         }
         return TypeDependencies(
+            modules: Self.moduleDependencies(in: coupling, modules: Set(package.targets.map(\.name))),
             all: found.sorted { ($0.type, $0.target) < ($1.type, $1.target) },
             outside: Dictionary(
                 compared.map { ($0.identity.typePath, $0.externalNameCount + $0.platformNameCount) },

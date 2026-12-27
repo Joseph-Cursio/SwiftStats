@@ -67,7 +67,8 @@ enum CoverageAdapter {
     /// LLVM tools, and `opening` opens the index store the build writes.
     /// `coverage.lock` is taken after the toolchain is found and held until
     /// the export has been read; the run fails when another scan, or what a
-    /// killed one left running, holds it (`StepLock`).
+    /// killed one left running, holds it, or when an earlier scan's compile
+    /// jobs or tests still work in the build directory (`StepLock`).
     static func run(
         swift: URL,
         root: URL,
@@ -91,14 +92,14 @@ enum CoverageAdapter {
                 toolchain = found
                 let taken = try StepLock(.coverage, in: directory)
                 lock = taken
+                try taken.expectNoLeftovers(in: build)
                 let command = CoverageCommand(root: root, build: build, toolchain: found.directory, lock: taken)
-                let session = CoverageSession(
+                let profiles = try CoverageSession(
                     toolchain: found,
                     arguments: arguments,
                     command: command,
                     opening: opening
-                )
-                let profiles = try session.collect()
+                ).collect()
                 return (profiles, try readExport(profiles.export, command: command))
             }
         }

@@ -109,6 +109,38 @@ struct MutationSinceResumeTests {
 
     @Test(
         """
+        a resumed --since run's timeout under a shorter limit than the resume's is tested again under that, even \
+        when the base's is no longer; when that fails, the merge counts it in a note
+        """,
+        arguments: [false, true]
+    )
+    func retestedUnderOwnLimit(failing: Bool) throws {
+        let harness = try SinceHarness()
+        defer { harness.remove() }
+        _ = try harness.base()
+        let recorded = try MutationSinceTimeoutTests.since(timingOut: true, resumedUnder: "30")
+        _ = try harness.scan("since", acting: Self.aborted(recorded), request: .since("main"), in: harness.workspace)
+        var resuming = try Self.resuming()
+        resuming.appended = MutationSinceTimeoutTests.limited(resuming.appended, to: "30", workers: 4)
+        resuming.retested = recorded.appended?
+            .replacingOccurrences(of: #""session":2"#, with: #""session":3"#)
+        resuming.retest = failing ? "5" : nil
+
+        let resumed = try harness.scan("since", acting: resuming, request: .resume, in: harness.workspace)
+
+        let again = harness.fake.calls(of: "swift-mutator").last { $0.first == "run" }
+        #expect(again?.suffix(4).prefix(3) == ["--timeout", "30", "--resume"])
+        let mutation = try #require(resumed.snapshot.report.mutation)
+        #expect(mutation.mutants.count { $0.carried == false && $0.verdict == .timedOut } == (failing ? 1 : 0))
+        let status = resumed.snapshot.info.collectors.first { $0.name == MutationAdapter.name }
+        #expect(status?.state == .ran)
+        #expect(status?.reason?.contains("1 timeout came from a run with a shorter time limit than another's here")
+            == failing)
+        #expect(try PendingMutationRun.read(in: MutationDirectory(lookingIn: harness.root)) == nil)
+    }
+
+    @Test(
+        """
         a resumed --since run whose header compared the tree with another merge base, or asked for other \
         operators, fails the collector naming both values and keeps neither its copy nor its pending run, since a \
         further resume would fail the same way

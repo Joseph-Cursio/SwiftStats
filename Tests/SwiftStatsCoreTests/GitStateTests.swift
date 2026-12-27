@@ -47,7 +47,7 @@ struct GitStateTests {
         #expect(untracked.dirtyHash?.count == 64)
     }
 
-    @Test("SwiftPM's build folder is no change, though git doesn't ignore it, whether untracked or committed")
+    @Test("untracked files in SwiftPM's build folder are no change, though git doesn't ignore them")
     func buildFolder() throws {
         let root = try Self.repository()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -60,18 +60,38 @@ struct GitStateTests {
         let edited = GitReader.read(packageRoot: package)
         try Self.write("2", ".build/.lock", in: package)
         let locked = GitReader.read(packageRoot: package)
-        try SnapshotHarness.runGit(["add", "--all"], in: root)
-        try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
-        try Self.write("3", ".build/.lock", in: package)
-        let committed = GitReader.read(packageRoot: package)
         try Self.write("x", ".builds/notes.txt", in: package)
         let another = GitReader.read(packageRoot: package)
 
         #expect(untracked == clean)
         #expect(edited.isDirty)
         #expect(locked == edited)
+        #expect(another.dirtyHash != edited.dirtyHash)
+    }
+
+    @Test("a tracked file in SwiftPM's build folder is a change once it is edited, staged or deleted, as git says")
+    func trackedInBuildFolder() throws {
+        let root = try Self.repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let package = root.appendingPathComponent("Pkg")
+        let made = ".build/gen/Made.swift"
+        try Self.write("func made() {}\n", made, in: package)
+        try SnapshotHarness.runGit(["add", "--force", "Pkg/\(made)"], in: root)
+        let staged = GitReader.read(packageRoot: package)
+        try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
+
+        try Self.write("1", ".build/.lock", in: package)
+        let committed = GitReader.read(packageRoot: package)
+        try Self.write("func edited() {}\n", made, in: package)
+        let edited = GitReader.read(packageRoot: package)
+        try FileManager.default.removeItem(at: package.appendingPathComponent(".build"))
+        let deleted = GitReader.read(packageRoot: package)
+
+        #expect(staged.isDirty)
         #expect(committed.isDirty == false)
-        #expect(another.isDirty)
+        #expect(edited.isDirty)
+        #expect(deleted.isDirty)
+        #expect(deleted.dirtyHash != edited.dirtyHash)
     }
 
     @Test("the dirty check ignores the user's diff configuration, and a store kept in the package")
@@ -102,19 +122,21 @@ struct GitStateTests {
         try SnapshotHarness.runGit(["commit", "--quiet", "--message", "two"], in: root)
         let commit = try SnapshotHarness.runGit(["rev-parse", "HEAD"], in: root)
 
-        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package)
+        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package).package
         defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
 
         #expect(FileManager.default.fileExists(atPath: exported.appendingPathComponent("Sources/Lib/K.swift").path))
         #expect(try SnapshotHarness.runGit(["status", "--porcelain"], in: root).isEmpty)
     }
 
-    @Test("an export of a commit with a file name macOS refuses fails with git's reason")
-    func exportRefusedName() throws {
+    @Test("an export fails with git's reason when a file can't be written for another cause than its bytes")
+    func exportLongName() throws {
         let repository = try HistoryRepository()
         defer { repository.remove() }
         try repository.write(["Package.swift": "// swift-tools-version: 6.0\n"])
         try repository.git(["add", "--all"])
+        let long = String(repeating: "a", count: 300)
+        try repository.stage("text", at: Data("\(long).txt".utf8))
         try repository.stage("text", at: Data("bad".utf8) + [0xFF] + Data(".txt".utf8))
         try repository.git(["commit", "--quiet", "--message", "one"])
         let commit = try repository.git(["rev-parse", "HEAD"])
@@ -129,7 +151,8 @@ struct GitStateTests {
             return
         }
         #expect(command.contains("checkout-index"))
-        #expect(message.contains("/bad\u{FFFD}.txt"))
+        #expect(message.contains("/\(long).txt"))
+        #expect(message.contains("bad") == false)
     }
 
     @Test("a detached HEAD has no branch; a directory outside git has no state")
@@ -159,7 +182,7 @@ struct GitStateTests {
         try SnapshotHarness.runGit(["commit", "--quiet", "--all", "--message", "two"], in: root)
 
         let commit = try #require(RevisionExport.commit(of: "v1", in: package))
-        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package)
+        let exported = try RevisionExport.export(commit: commit, packagePath: "Pkg", from: package).package
         defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
 
         #expect(commit == first)

@@ -456,8 +456,9 @@ roll-ups `index.typeCycles`, `index.typesInCycles` and `index.moduleEdges`
       with `references` (distinct (file, line, column, USR, roles) of
       references in the first whose USR has a definition, any kind, in a
       read unit of the second) and `files` (distinct main files of the
-      first's kept and variant units whose non-system unit dependencies
-      name the second's C99 module), present when either is non-zero;
+      first's kept and variant units that are scanned files, changed ones
+      too, and whose non-system unit dependencies name the second's C99
+      module), present when either is non-zero;
       `dependency` edges to a non-system module that is no package target
       (its C99 name), `references` null, `files` as above.
       Types: definitions (not implicit) of struct, class, enum and protocol
@@ -6615,7 +6616,8 @@ class Coupling:
         for unit in self.join.read_units:
             target = package_modules.get(unit["module"])
             relative = self.package.relative(unit["mainFile"], target and target["name"])
-            if target is None or relative is None:
+            # A file `excluded:` leaves out is compiled, but not scanned: its imports don't count (issue 54).
+            if target is None or relative not in self.package.files:
                 continue
             for dependency in unit.get("moduleDependencies", []):
                 if dependency.get("isSystem"):

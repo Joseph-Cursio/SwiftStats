@@ -107,7 +107,7 @@ struct LabelFixtureTests {
             commit: labels.commit,
             packagePath: labels.packagePath,
             from: repository
-        )
+        ).package
         defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
         let directory = try SnapshotHarness.temporaryDirectory("Labels")
         defer { try? FileManager.default.removeItem(at: directory) }

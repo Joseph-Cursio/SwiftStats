@@ -17,8 +17,8 @@
 //  ran in a scan that stores its snapshot: then it names the results kept
 //  in `runs/<id>/` (`kept`) until the snapshot is stored, so a save that is
 //  refused can be resumed without running SwiftMutator again (design §6.4,
-//  as built); the copy has ended by then. While a `--since` run that ran
-//  has its timeouts tested again (`MutationSession+Timeouts`), the record
+//  as built); the copy has ended by then. While a run that ran has its
+//  timeouts tested again (`MutationSession+Timeouts`), the record
 //  names its results file, the command with the longer limit and the
 //  results it kept (`first`). It holds the git state
 //  the run's copy was made from, the mode and base, the copy's project
@@ -178,9 +178,9 @@ struct PendingMutationRun: Codable, Equatable, Sendable {
     /// The results of a run that ran, kept until its scan's snapshot is
     /// stored; nil for a run a resume continues.
     var kept: Kept?
-    /// The results of the finished `--since` run whose timeouts this run
-    /// tests again under its base's time limit, which stand when it fails;
-    /// nil for any other run.
+    /// The results of the finished run whose timeouts this run tests again
+    /// under a longer time limit, which stand when it fails; nil for any
+    /// other run.
     var first: Kept?
 
     /// The record in `directory`; nil when there is none, a failure when

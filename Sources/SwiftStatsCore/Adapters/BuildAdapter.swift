@@ -99,7 +99,8 @@ enum BuildAdapter {
     /// whole T1 group (reading the build's output, the index store and
     /// outskirts) runs under it (design §1.2); `readProducts` is called
     /// with the failed run when another scan, or a command a killed one left
-    /// running, holds it.
+    /// running, holds it, or when an earlier scan's compile jobs still work
+    /// in the build directory.
     static func run<Value>(
         swift: URL,
         root: URL,
@@ -121,6 +122,7 @@ enum BuildAdapter {
                 toolchain = found
                 let taken = try StepLock(.index, in: directory)
                 lock = taken
+                try taken.expectNoLeftovers(in: build)
                 let scratch = try BuildSession.realPath(creating: build)
                 let command = CoverageCommand(root: root, build: scratch, toolchain: found.directory, lock: taken)
                 return try BuildSession(toolchain: found, command: command, files: files).run { log = $0 }

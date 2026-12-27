@@ -20,12 +20,12 @@ extension StatsSteps {
 }
 
 extension StatsWorld {
-    /// What the report makes of a scan of the scenario's files once the file
-    /// at `path` was written.
+    /// What the report makes of a scan of the scenario's files, submodules
+    /// included, once the file at `path` was written.
     func reportAfterWriting(_ path: String) throws -> WorkingTreeStory.Report {
         let version = try latestVersion()
         let story = try WorkingTreeStory()
         defer { story.remove() }
-        return try story.report(of: version, writing: path)
+        return try story.report(of: version, submodules: copyContents.submodules, writing: path)
     }
 }

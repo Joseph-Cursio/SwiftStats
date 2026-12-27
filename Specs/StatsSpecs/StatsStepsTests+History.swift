@@ -61,6 +61,36 @@ extension StatsStepsTests {
             saying: "No repository yet"
         ),
         FailingCase(
+            "a warning of a diff that has none",
+            twoCommits + """
+                When SwiftStats diffs the first commit with the last
+                Then the diff's only warning is "something is wrong"
+
+            """,
+            failsAt: "the diff's only warning",
+            saying: "The warnings"
+        ),
+        FailingCase(
+            "a backfill of a commit too many",
+            twoCommits + """
+                When SwiftStats backfills every commit
+                Then the backfill scans 3 commits, and says ""
+
+            """,
+            failsAt: "the backfill scans",
+            saying: "2"
+        ),
+        FailingCase(
+            "a backfill said to say something",
+            twoCommits + """
+                When SwiftStats backfills every commit
+                Then the backfill scans 2 commits, and says "something is wrong"
+
+            """,
+            failsAt: "the backfill scans",
+            saying: "How many it scans, then what it says"
+        ),
+        FailingCase(
             "a repository made twice",
             twoCommits + """
                 Given the commits, oldest first, that each change total():

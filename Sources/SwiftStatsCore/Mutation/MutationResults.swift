@@ -33,6 +33,11 @@ struct MutationResults: Equatable, Sendable {
     let facts: MutationRunFacts
     /// How many readable sessions the file holds.
     let sessions: Int
+    /// The time limit per mutant, in seconds, each session's header
+    /// records, by the session's number, the last one's when two share it;
+    /// a session that tested nothing records none. Not stored: the store
+    /// keeps the longest (`MutationRunFacts.timeoutSeconds`).
+    let sessionLimits: [Int: Double]
     /// The readable headers' format versions, sorted, each once.
     let formatVersions: [Int]
     /// The last readable header's tree, rebuilt through `projectDelta`;

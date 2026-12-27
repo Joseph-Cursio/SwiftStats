@@ -25,6 +25,26 @@ extension StatsStepsTests {
             saying: "+ | Kit  | Part       | both            |                    |"
         ),
         FailingCase(
+            "a module dependency both readings found",
+            """
+                Given the file Sources/Core/Core.swift of module Core:
+                  \"\"\"
+                  public struct Core {}
+                  \"\"\"
+                And the file Sources/App/App.swift of module App:
+                  \"\"\"
+                  import Core
+                  \"\"\"
+                When SwiftStats compares the type dependencies with the index
+                Then the module dependencies are:
+                  | module | depends on | found in       | why          |
+                  | App    | Core       | the index only | unclassified |
+
+            """,
+            failsAt: "the module dependencies are:",
+            saying: "+ | App    | Core       | both           |              |"
+        ),
+        FailingCase(
             "a type dependency there is",
             compared + """
                 Then there are no type dependencies

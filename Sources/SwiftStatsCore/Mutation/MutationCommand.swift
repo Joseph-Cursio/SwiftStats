@@ -209,8 +209,9 @@ struct MutationCommand {
 
     /// Builds the copy's tests, so the `.build` SwiftMutator copies, and
     /// `build-cache/` after it, are current; the build's milliseconds, or
-    /// a failure with the build's last lines.
-    func warmBuild() throws(MutationFailure) -> Int {
+    /// a failure with the build's last lines and then `note`, what the copy
+    /// may lack that the package has in place.
+    func warmBuild(noting note: () -> String) throws(MutationFailure) -> Int {
         let display = "swift build --build-tests"
         let finished = try logged(swift, ["build", "--build-tests"], display: display, stop: .standard, holding: lock)
         guard finished.termination == .exited(0) else {
@@ -218,7 +219,7 @@ struct MutationCommand {
             let ending = Self.ended(finished.termination)
             let build = MarkdownCode.span(display)
             throw MutationFailure(
-                description: "the warm build (\(build)) \(ending)" + (said.isEmpty ? "" : ": \(said)")
+                description: "the warm build (\(build)) \(ending)" + (said.isEmpty ? "" : ": \(said)") + "; " + note()
             )
         }
         return finished.milliseconds

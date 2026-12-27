@@ -67,8 +67,8 @@ extension TypeEdgeMaskTests {
     }
 
     @Test("""
-        the system modules come from read units of package targets with a main file in the package: not a \
-        dependency's unit, a main file outside the package or none, or an unread unit
+        the system modules come from read units of package targets with a scanned main file: not a \
+        dependency's unit, a main file outside the package, left out of the scan or none, or an unread unit
         """)
     func systemModuleUnits() {
         let snapshot = IndexSnapshot(
@@ -81,11 +81,15 @@ extension TypeEdgeMaskTests {
                 Self.unit("Dep", isPackage: false, path: ".build/checkouts/Dep/D.swift", system: ["Dispatch"]),
                 Self.unit("Lib", isPackage: true, path: "/elsewhere/E.swift", system: ["Glibc"]),
                 Self.unit("Lib", isPackage: true, path: "", system: ["CoreData"]),
+                Self.unit("Lib", isPackage: true, path: "Sources/Lib/Left.swift", system: ["CoreText"]),
                 Self.unit("Lib", isPackage: true, path: "Sources/Lib/S.swift", system: ["Combine"], unitClass: .stale)
             ],
             records: []
         )
-        let pairs = TypeEdges.systemModules(of: snapshot).map { $0.module + " " + $0.systemModule }
+        let scanned: Set = [
+            "Sources/Lib/A.swift", "Sources/Lib/B.swift", "Sources/Lib/S.swift", "Sources/Tool/T.swift"
+        ]
+        let pairs = TypeEdges.systemModules(of: snapshot, scanned: scanned).map { $0.module + " " + $0.systemModule }
         #expect(pairs == ["Lib Foundation", "Lib Swift", "Tool Darwin"])
     }
 }

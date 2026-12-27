@@ -56,6 +56,14 @@ extension MutationSession {
     ) throws(MutationFailure) -> Outcome {
         let (file, results) = try MutationResume.results(in: kept, root: job.root)
         let report = file.deletingLastPathComponent().appendingPathComponent(MutationCommand.reportName)
+        // The tree is the run's, so its submodules are still the ones changed.
+        let changes = try pending.mode == .since ? pending.base.map { base throws(MutationFailure) in
+            MutationChanges(
+                selection: kept.selection,
+                tree: [:],
+                submodules: try MutationChanges.submodules(of: job.root, since: base.commit)
+            )
+        } : nil
         return Outcome(
             exit: MutationExit(state: .ran, reason: kept.reason, resumable: false),
             results: results,
@@ -65,7 +73,7 @@ extension MutationSession {
             warmBuildMilliseconds: nil,
             mutatorMilliseconds: 0,
             warnings: kept.warnings,
-            changes: pending.mode == .since ? MutationChanges(selection: kept.selection, tree: [:]) : nil
+            changes: changes
         )
     }
 

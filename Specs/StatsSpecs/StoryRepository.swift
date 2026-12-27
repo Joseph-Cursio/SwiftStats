@@ -23,6 +23,8 @@ struct StoryRepository {
         try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
         try Data("// swift-tools-version: 6.0\n".utf8).write(to: root.appendingPathComponent("Package.swift"))
         try git(["init", "-q", "-b", "main"], day: 0)
+        // What the user's own git ignores everywhere, `.build` perhaps.
+        try set("core.excludesFile", to: "/dev/null")
     }
 
     /// Writes the stand-in `name`, a shell script holding `body`; its file.
@@ -35,14 +37,7 @@ struct StoryRepository {
 
     /// Makes the package's files `version`'s, and commits them on day `day`.
     func commit(_ version: CloneStory.Version, day: Int) throws {
-        for (path, text) in version.files {
-            let url = root.appendingPathComponent(path)
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try Data(text.utf8).write(to: url)
-        }
+        try write(version.files, in: root)
         try git(["add", "-A"], day: day)
         try git(["commit", "-q", "-m", version.subject], day: day)
     }
@@ -62,8 +57,15 @@ struct StoryRepository {
     /// be UTF-8, so it is never written to disk, where macOS allows no such
     /// name.
     func commitFile(at path: Data, day: Int) throws {
+        try stage("A line.\n", at: path, day: day)
+        try commitStaged(message: Data("Add a file".utf8), day: day)
+    }
+
+    /// Makes the file at `path` hold `text` in git's index alone, so the
+    /// working tree stays as it was.
+    func stage(_ text: String, at path: Data, day: Int) throws {
         let entry = tools.appendingPathComponent("entry")
-        try Data("A line.\n".utf8).write(to: entry)
+        try Data(text.utf8).write(to: entry)
         let blob = try git(["hash-object", "-w", entry.path], day: day)
         try (Data("100644 \(blob)\t".utf8) + path + [0]).write(to: entry)
         _ = try ProcessRunner.run(
@@ -72,7 +74,43 @@ struct StoryRepository {
             in: root,
             input: entry
         )
-        try commitStaged(message: Data("Add a file".utf8), day: day)
+    }
+
+    /// Writes `files`, by their paths from `folder`.
+    func write(_ files: [String: String], in folder: URL) throws {
+        for (path, text) in files {
+            let url = folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data(text.utf8).write(to: url)
+        }
+    }
+
+    /// Makes `folder` a repository of its own, holding `files` at its one
+    /// commit.
+    func nest(_ files: [String: String], at folder: URL) throws {
+        try write(files, in: folder)
+        for arguments in [["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "First"]] {
+            try git(["-C", folder.path] + arguments, day: 0)
+        }
+    }
+
+    /// Writes `files` in the repository at `folder`, inside this one, and
+    /// commits them there on day `day`.
+    func commit(_ files: [String: String], at folder: URL, day: Int) throws {
+        try write(files, in: folder)
+        try git(["-C", folder.path, "add", "-A"], day: day)
+        try git(["-C", folder.path, "commit", "-q", "-m", "Later"], day: day)
+    }
+
+    /// Adds a submodule at `path`, holding `files`, for the next commit. The
+    /// repository it comes from is beside the stand-ins.
+    func addSubmodule(at path: String, holding files: [String: String]) throws {
+        let origin = tools.appendingPathComponent("origins/\(UUID().uuidString)")
+        try nest(files, at: origin)
+        try git(["-c", "protocol.file.allow=always", "submodule", "--quiet", "add", origin.path, path], day: 0)
     }
 
     /// Commits what is staged on day `day`, with `message`.
@@ -87,14 +125,19 @@ struct StoryRepository {
         try git(["update-ref", "HEAD", hash], day: day)
     }
 
+    /// Every commit, oldest first.
+    func commits() throws -> [String] {
+        try git(["rev-list", "--reverse", "HEAD"], day: 0).split(separator: "\n").map(String.init)
+    }
+
     /// Sets the repository's git setting `name` to `value`.
     func set(_ name: String, to value: String) throws {
         try git(["config", name, value], day: 0)
     }
 
-    /// Removes the repository and the stand-ins.
+    /// Removes the repository, locked files too, and the stand-ins.
     func remove() {
-        try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
+        try? FileClone.remove(root.deletingLastPathComponent())
     }
 
     /// Runs git in the repository, on day `day`, and gives what it prints.

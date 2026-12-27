@@ -22,10 +22,11 @@
 //  (`MutationSession+Kept`). A run discards a pending run it finds, with a
 //  warning; a resume continues it instead, or stores the kept results. A `--since` run (design §6.1) works out
 //  SwiftMutator's selection in the copy first, runs with `--since` and its
-//  base's full commit, tests its timeouts again when the base had a longer
-//  time limit (`MutationSession+Timeouts`), records its mode and base in
-//  `pending.json`, and is failed, nothing of it kept, when its results header no longer matches
-//  the base (`MutationBase.postRunRefusal`).
+//  base's full commit, records its mode and base in `pending.json`, and is
+//  failed, nothing of it kept, when its results header no longer matches
+//  the base (`MutationBase.postRunRefusal`). Its timeouts are tested again
+//  when the base had a longer time limit, and any resumed run's are when
+//  another of its sessions did (`MutationSession+Timeouts`).
 //
 
 import Foundation
@@ -144,10 +145,20 @@ struct MutationSession {
 
     /// The step, with the lock held: refused, before the log or anything
     /// an earlier run left is touched, while a SwiftMutator run an earlier
-    /// scan started still runs in its copy.
+    /// scan started still runs in its copy, or while compile jobs or tests
+    /// that a run or a warm build started, and that outlived it, do. Those
+    /// are looked for second: while SwiftMutator runs, stopping it stops
+    /// its tests too. And they are looked for in the whole mutation folder,
+    /// not in `work/`: when only SwiftMutator was killed, the scan that ran
+    /// it has removed the copy its tests still run in.
     private func locked() throws(MutationFailure) -> Outcome {
         if let refusal = MutationLiveRun.refusal(packageRoot: job.root, git: job.git, in: directory) {
             throw refusal
+        }
+        do {
+            try lock.expectNoLeftovers(in: directory.root)
+        } catch {
+            throw MutationFailure(description: error.description)
         }
         let log = try MutationLog.started(at: directory.log)
         if case .resume = job.request {
@@ -190,12 +201,13 @@ struct MutationSession {
     /// `--since` run first works out SwiftMutator's selection in the copy,
     /// and runs with `--since` and the base's full commit, and its timeouts
     /// are tested again when the base's results had a longer time limit.
+    /// (A full run has one session here, so one limit.)
     private func tested(with command: MutationCommand) throws(MutationFailure) -> Outcome {
         let settings = job.settings
         let configuration = directory.configuration
         let changed = try changes(in: command.copy.project)
         try MutationConfigFile.write(swift: job.swift, arguments: settings?.arguments ?? [], to: configuration)
-        let build = try command.warmBuild()
+        let build = try command.warmBuild { command.copy.leftOutNote(packageRoot: job.root, git: job.git) }
         let arguments = MutationCommand.runArguments(
             configuration: configuration,
             workers: settings?.workers,

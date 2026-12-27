@@ -271,6 +271,12 @@ public struct SnapshotStore: Sendable {
         try queue.read { database in try Self.snapshot(id: id, in: database) }
     }
 
+    /// What the export snapshot `id` was scanned from left out, for a diff
+    /// to say (`SnapshotStore+Coverage`).
+    func exportNotes(id: Int64) throws -> [String] {
+        try queue.read { database in try Self.exportNotes(id: id, in: database) }
+    }
+
     /// Whether snapshot `id` holds coverage a rescan would have to carry
     /// or drop, read without reading the coverage itself
     /// (`SnapshotStore+Coverage`).

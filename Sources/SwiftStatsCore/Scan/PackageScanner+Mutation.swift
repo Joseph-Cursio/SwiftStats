@@ -65,7 +65,7 @@ extension PackageScanner {
                 exit: MutationExit(state: run.status.state, reason: run.exitReason, resumable: false),
                 results: run.results,
                 listsNotCovered: merged.report.listsNotCovered,
-                merge: merged.notes,
+                resultNotes: merged.notes,
                 fixedFiles: run.fixedFiles
             )
             return MappedMutation(run: run.with(reasonNotes: notes), report: merged.report, warnings: mapper.warnings)

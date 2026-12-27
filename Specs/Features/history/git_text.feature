@@ -2,11 +2,12 @@ Feature: Odd names, messages and settings in git
   A function's history comes from git: the commits that changed it, which of them are fixes, and how the repository
   merges its branches. Git keeps names and messages as bytes, and nothing makes them UTF-8, so one old commit or one
   file added on another system can hold something else. A user's git settings can also change what git prints. Neither
-  changes the history SwiftStats reads.
+  changes the history SwiftStats reads. A file with such a name can't be written on macOS, so a scan of that commit is
+  made without it. When that scan fails, the reason given names the file too.
 
   <0xE9> stands for that single byte, which is é in Latin-1 and is not valid UTF-8.
 
-  Docs/PRD.md §7.13 says how the history is read.
+  Docs/PRD.md §7.13 says how the history is read, and §10 how a past commit is scanned.
 
   Rule: A git setting never changes the history
 
@@ -61,3 +62,33 @@ Feature: Odd names, messages and settings in git
       And the fixes in the history are:
         | subject              |
         | Fix café prices (#2) |
+
+  Rule: A past commit is scanned without the files macOS can't hold, and the scan says which
+
+    # Both check the commit out into a temporary folder. macOS refuses the name, which once failed the whole commit.
+    Background:
+      Given the commits, oldest first, that each change total():
+        | subject       |
+        | Add the total |
+        | Fix the total |
+      And a last commit adds the file Sources/Lib/caf<0xE9>.swift
+
+    Scenario: A diff
+      When SwiftStats diffs the first commit with the last
+      Then the diff's only warning is "the newer snapshot left out 1 file whose path isn't UTF-8, which macOS can't hold: `Sources/Lib/caf\xE9.swift`"
+
+    Scenario: A backfill
+      When SwiftStats backfills every commit
+      Then the backfill scans 3 commits, and says "left out 1 file whose path isn't UTF-8, which macOS can't hold: `Sources/Lib/caf\xE9.swift`"
+
+  Rule: A past commit that can't be scanned without such a file fails, and the reason names the file
+
+    # SwiftPM refuses a target with no source, and the commit's own copy of it has one.
+    Scenario: The only file of a target
+      Given the commits, oldest first, that each change total():
+        | subject       |
+        | Add the total |
+        | Fix the total |
+      And a last commit adds the target Only with the one file Sources/Only/caf<0xE9>.swift
+      When SwiftStats backfills every commit
+      Then the backfill scans 2 commits, and says "`swift package describe` exited with status 1: `error: Source files for target Only should be located under 'Sources/Only'`; the export left out 1 file whose path isn't UTF-8, which macOS can't hold: `Sources/Only/caf\xE9.swift`"

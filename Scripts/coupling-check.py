@@ -2967,12 +2967,12 @@ def mode_rows(args):
 # and marked "Reading <n>" below (54 onwards).
 
 # Design 5.5: the `edges:` option's text, verbatim (reading 54), as erratum
-# E10 amends it, the attribute name among the sites; token v3 since
-# 2026-12-24.
-EDGES_RULE = ("v3: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+# E10 amends it, the attribute name among the sites, and the importing files
+# since token v4 (2026-12-26).
+EDGES_RULE = ("v4: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, from SwiftStats' parse), enum case member, other member; and "
-              "each target's system-module dependencies")
+              "each target's system-module dependencies and its module edges' importing files, among the scanned files")
 MASK_BIT = {name: 1 << bit for bit, name in MASK_BITS}
 # Design 5.3's site classes as the probe's `sites` mode spells them, in the
 # order its steps are tried (attributeName's between 3 and 4, erratum E10).
@@ -3156,13 +3156,13 @@ class EdgeModel:
         """Design 5.4: per target, the distinct module of every unit
         dependency with isSystem, over the units M7's module edges read
         (u7's `edges`: read units whose module is a package target and whose
-        main file is in the package). Reading 59."""
+        main file is a scanned one). Reading 59."""
         coupling = self.coupling
         found = set()
         for unit in coupling.join.read_units:
             target = coupling.described.by_module.get(unit["module"])
             relative = coupling.package.relative(unit["mainFile"], target and target["name"])
-            if target is None or relative is None:
+            if target is None or relative not in coupling.package.files:
                 continue
             for dependency in unit.get("moduleDependencies", []):
                 if dependency.get("isSystem"):

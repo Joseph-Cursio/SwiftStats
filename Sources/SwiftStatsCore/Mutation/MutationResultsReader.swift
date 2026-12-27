@@ -92,6 +92,7 @@ struct MutationResultsReader {
             mutants: mutants.sorted { $0.key < $1.key },
             facts: facts,
             sessions: sessions.count,
+            sessionLimits: MutationResultsFile.limits(of: sessions.map(\.header)),
             formatVersions: Set(sessions.map(\.header.formatVersion)).sorted(),
             tree: last.tree,
             listsNotCovered: last.header.listsNotCovered || last.header.skipCoverage,

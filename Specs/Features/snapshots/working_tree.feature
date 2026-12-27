@@ -26,6 +26,25 @@ Feature: What counts as a change to the working tree
         | .build/debug/One.swift |
         | .swiftstats/notes.txt  |
 
+  # A plugin's output can be committed there, and a target can take its sources from it.
+  Rule: A committed file in .build is a change once it is edited, as git says
+
+    Scenario: A source that is committed there
+      Given the file .build/gen/Made.swift of module gen:
+        """swift
+        func made() -> Int { 1 }
+        """
+      When SwiftStats scans the package, and the file .build/gen/Made.swift is written after that
+      Then the report asks for a new scan
+
+    Scenario: SwiftPM's own file beside a committed one
+      Given the file .build/gen/Made.swift of module gen:
+        """swift
+        func made() -> Int { 1 }
+        """
+      When SwiftStats scans the package, and the file .build/.lock is written after that
+      Then the report shows that scan
+
   Rule: Any other file that git doesn't ignore is a change
 
     Scenario Outline: Writing <file> makes the scan out of date
@@ -38,3 +57,28 @@ Feature: What counts as a change to the working tree
         | Sources/Lib/Two.swift |
         | notes.txt             |
         | .builds/notes.txt     |
+
+  # A build reads a submodule's files as they are on disk, new ones too.
+  Rule: A change inside a submodule is a change
+
+    Scenario Outline: Writing <file> with a submodule in <folder>
+      Given the submodule <folder> holds the file Core.swift:
+        """swift
+        func core() -> Int { 1 }
+        """
+      When SwiftStats scans the package, and the file <file> is written after that
+      Then the report asks for a new scan
+
+      Examples:
+        | folder           | file                        |
+        | Vendor/Core      | Vendor/Core/Core.swift      |
+        | Vendor/Core      | Vendor/Core/New.swift       |
+        | DerivedData/Core | DerivedData/Core/Core.swift |
+
+    Scenario: What SwiftPM writes in a submodule isn't a change
+      Given the submodule Vendor/Core holds the file Core.swift:
+        """swift
+        func core() -> Int { 1 }
+        """
+      When SwiftStats scans the package, and the file Vendor/Core/.build/.lock is written after that
+      Then the report shows that scan

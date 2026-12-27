@@ -13,7 +13,8 @@
 //  leave files out (`MutationGaps`) has its mutation counts above records
 //  left out of the roll-up deltas, with a warning saying so. The caller
 //  says when both sides are one stored snapshot (`SnapshotWorkspace.diff`),
-//  so a run with no build identity compares with itself (`Comparability`).
+//  so a run with no build identity compares with itself (`Comparability`),
+//  and what a side is missing, which joins the warnings.
 //  Keys, files, warnings and roll-up names are listed in NFC by their
 //  bytes (`NFC.precedes`, decided 2026-12-08), so a text whose NFC begins
 //  another's comes first however each is spelled.
@@ -29,10 +30,12 @@ public enum SnapshotDiff {
     /// What changed from `old` to `new`; `sameSnapshot` when both are one
     /// stored snapshot, as their ids in one store say, never guessed from
     /// their contents: two scans can match and still be different builds.
+    /// `missing` are warnings of files a side's scan never saw.
     public static func diff(
         _ old: StoredSnapshot,
         _ new: StoredSnapshot,
-        sameSnapshot: Bool = false
+        sameSnapshot: Bool = false,
+        missing: [String] = []
     ) -> SnapshotDiffReport {
         let collectors = Comparability.notingCoupling(
             Comparability.compare(old.info, new.info, sameSnapshot: sameSnapshot),
@@ -78,7 +81,7 @@ public enum SnapshotDiff {
             types: types,
             rollups: rollupDeltas(old.rollups, new.rollups, compared: compared, leavingOutMutationCounts: gaps != nil),
             bundles: CoverageBundleChange(old: old.coverage, new: new.coverage),
-            warnings: (warnings + typeWarnings + [gaps].compactMap(\.self)).sorted(by: NFC.precedes)
+            warnings: (warnings + typeWarnings + [gaps].compactMap(\.self) + missing).sorted(by: NFC.precedes)
         )
     }
 

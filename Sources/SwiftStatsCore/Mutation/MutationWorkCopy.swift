@@ -11,8 +11,9 @@
 //  the top level reaches the rest of its repository as it does in place
 //  (a local dependency beside it, say), with the package's changes
 //  against it, the files SwiftMutator lists even when git ignores them,
-//  the rest of the repository's changes and the work tree's
-//  `.swift-version`s above the package laid over it, and each file git
+//  the rest of the repository's changes, the work tree's
+//  `.swift-version`s above the package, and the files of its submodules
+//  and untracked nested repositories laid over it, and each file git
 //  may check out with other bytes and not list as changed
 //  (`skip-worktree`, `assume-unchanged`, a filter or `ident`) taken from
 //  the work tree where it differs. Outside git, or in a folder its
@@ -42,6 +43,9 @@ struct MutationWorkCopy: Sendable {
     /// them out with other bytes: scanned files (`fixHashes`) and flagged
     /// or filtered ones (`fixFlagged`).
     let fixedFiles: Int
+    /// The files and folders of the repository's checkouts it lacks because
+    /// they can't be read, from the repository's top level.
+    var unread: [String] = []
 
     /// The project's path inside `work/` for the package at `packageRoot`
     /// in `git`: `<repository folder>/<package path>` when the copy is a
@@ -75,19 +79,21 @@ struct MutationWorkCopy: Sendable {
         do throws(MutationFailure) {
             try created(folder)
             var flagged = 0
+            var unreadable: [String] = []
             if let commit = git.commit, let top = clonedRepository(of: packageRoot, git: git) {
                 let clone = folder.appendingPathComponent(top.lastPathComponent)
                 try checkOut(commit, of: top, into: clone)
                 try overlay(packageRoot, against: commit, ignoring: ignored, onto: copy)
                 try overlayOutside(top, packagePath: git.packagePath, against: commit, onto: clone)
                 try overlayPins(of: top, packagePath: git.packagePath, into: clone)
+                unreadable = try copyCheckouts(of: top, packagePath: git.packagePath, ignoring: ignored, into: clone)
                 flagged = try fixFlagged(of: top, in: clone)
             } else {
                 try copyPackage(packageRoot, ignoring: ignored, to: copy)
             }
             let fixed = try fixHashes(scanned, of: packageRoot, in: copy)
             try borrowBuild(from: directory, into: copy)
-            return Self(work: folder, project: copy, fixedFiles: flagged + fixed)
+            return Self(work: folder, project: copy, fixedFiles: flagged + fixed, unread: unreadable)
         } catch {
             try? FileClone.remove(folder)
             throw error
@@ -128,7 +134,7 @@ struct MutationWorkCopy: Sendable {
     /// files there, so SwiftMutator walks the package rather than asking
     /// git (`GitFileListing.isIgnoredByItsRepository` at b16642de), and the
     /// copy is a whole copy, as outside git.
-    private static func clonedRepository(of packageRoot: URL, git: GitState) -> URL? {
+    static func clonedRepository(of packageRoot: URL, git: GitState) -> URL? {
         guard git.commit != nil,
               let top = GitReader.line(["rev-parse", "--show-toplevel"], in: packageRoot) else {
             return nil

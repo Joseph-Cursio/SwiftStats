@@ -17,7 +17,9 @@
 //  reads, and how many explicit type mentions had no token at their
 //  position in SwiftStats' parse (their site class plain), which a scan
 //  warns of. The rule the `index` collector's `edges:` option names
-//  carries a version token, bumped whenever these rules change (§5.5).
+//  carries a version token, bumped whenever these rules change (§5.5). It
+//  covers the module edges' importing files too, which no other option
+//  names and which come from the same units.
 //
 
 /// The index's type-edge rows and system modules for one scan.
@@ -74,11 +76,14 @@ struct TypeEdges {
     /// option names it (design §5.5), versioned: v2 added the attribute-name
     /// site, which v1 rows call plain; v3 takes `nested` from the index
     /// rather than from type paths, finds a name written after a module
-    /// selector, and spells a container without regard to the files' order.
-    static let rule = "v3: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+    /// selector, and spells a container without regard to the files' order;
+    /// v4 counts imports, for the system modules and the module edges, in
+    /// the scanned files alone.
+    static let rule = "v4: every non-test referrer of a production type by USR, with the OR of: edge, same or "
         + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
         + "attribute name, extension head, plain site, from SwiftStats' parse), enum case member, other member; "
-        + "and each target's system-module dependencies"
+        + "and each target's system-module dependencies and its module edges' importing files, among the scanned "
+        + "files"
 
     /// The rows, in order.
     let rows: [Row]
@@ -149,8 +154,9 @@ struct TypeEdges {
     }
 
     /// The rows `graph`'s evidence gives, named through `ownership`, with
-    /// `snapshot`'s system modules.
-    init(graph: ReferenceGraph, ownership: TypeOwnership, snapshot: IndexSnapshot) {
+    /// the system modules that `snapshot`'s units of the files at `scanned`
+    /// import.
+    init(graph: ReferenceGraph, ownership: TypeOwnership, snapshot: IndexSnapshot, scanned: Set<String>) {
         rows = Self.ordered(graph.typeEdgeEvidence.map { pair, evidence in
             let from: Referrer = switch pair.referrer {
             case .owner(let usr):
@@ -169,7 +175,7 @@ struct TypeEdges {
                 column: evidence.column
             )
         })
-        systemModules = Self.systemModules(of: snapshot)
+        systemModules = Self.systemModules(of: snapshot, scanned: scanned)
         siteNotFound = graph.siteNotFound
     }
 
@@ -179,11 +185,11 @@ struct TypeEdges {
     }
 
     /// The distinct system modules each target's files import: the system
-    /// dependencies of the read units `ModuleEdges` reads (the package's
-    /// modules, with a main file in the package).
-    static func systemModules(of snapshot: IndexSnapshot) -> [SystemModule] {
+    /// dependencies of the units `ModuleEdges` reads (the package's
+    /// modules' whose main file is one of `scanned`).
+    static func systemModules(of snapshot: IndexSnapshot, scanned: Set<String>) -> [SystemModule] {
         var found: Set<SystemModule> = []
-        for unit in snapshot.readUnits where unit.isPackageModule && ModuleEdges.isPackagePath(unit.path) {
+        for unit in ModuleEdges.importingUnits(of: snapshot, scanned: scanned) {
             for dependency in unit.moduleDependencies where dependency.isSystem {
                 found.insert(SystemModule(module: unit.module, systemModule: dependency.module))
             }

@@ -46,6 +46,12 @@ final class StatsWorld {
         let files: [String]
     }
 
+    /// What a When step's backfill did.
+    struct Backfill {
+        /// Its step for each commit, oldest first.
+        let steps: [BackfillStep]
+    }
+
     /// The name errors give the scenario's configuration.
     private static let configurationPath = SwiftStatsConfiguration.fileName
 
@@ -85,6 +91,11 @@ final class StatsWorld {
     var lastTimeLimit: Double?
     /// How long the tests of the last commit's mutant take, in seconds.
     var lastMutantSeconds: Double?
+    /// What the Given steps say of an interrupted mutation run and its
+    /// resume.
+    var resumeLimits = ResumeStory.Limits()
+    /// The repositories inside the package, and what isn't committed.
+    var copyContents = MutationCopyStory.Contents()
     /// The markers `Given SwiftProjectLint finds:` gave.
     var riskFindings: [CoveredRun.Finding] = []
     /// The scan an earlier Given step started, removed with the scenario.
@@ -96,6 +107,10 @@ final class StatsWorld {
     var judgements: Judgements?
     /// The history of the repository's package.
     var history: HistoryReport?
+    /// The diff of the repository's first commit with its last.
+    var diff: SnapshotDiffReport?
+    /// What a backfill made of each of the repository's commits.
+    var backfill: Backfill?
     /// What the build's output held.
     var buildOutput: BuildOutput?
     /// The build directory once it was cleared.
@@ -112,6 +127,13 @@ final class StatsWorld {
     var divergentClones: DivergentCopies?
     /// What became of the last commit's mutant.
     var lastMutant: MutationVerdict?
+    /// What the resumed mutation run reports.
+    var resumedRun: ResumeStory.Outcome?
+    /// What the package's mutation run was given.
+    var testedCopy: MutationCopyStory.Outcome?
+    /// Why the scan after a mutation run is refused; `.some(nil)` when it
+    /// isn't.
+    var nextScanRefusal: String??
     /// The risk markers and what the coverage says of them.
     var riskMarkers: JudgedMarkers?
     /// The functions and what uses them.

@@ -21,9 +21,16 @@ struct WorkingTreeStory {
         repository = try StoryRepository()
     }
 
-    /// Commits `version`, scans it, writes the file at `path` and asks for
-    /// the report.
-    func report(of version: CloneStory.Version, writing path: String) throws -> Report {
+    /// Commits `version` with `submodules`, by folder, each with its files,
+    /// scans it, writes the file at `path` and asks for the report.
+    func report(
+        of version: CloneStory.Version,
+        submodules: [String: [String: String]],
+        writing path: String
+    ) throws -> Report {
+        for (folder, files) in submodules.sorted(by: { $0.key < $1.key }) {
+            try repository.addSubmodule(at: folder, holding: files)
+        }
         try repository.commit(version, day: 0)
         let workspace = try SnapshotWorkspace(
             packageRoot: repository.root,
