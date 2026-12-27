@@ -4,7 +4,8 @@
 //
 //  Family group (b), fourth part: edges of a type nested in another, whose
 //  kind hangs on the type or the extension around it. Each entry declares
-//  the nested type, and all but the first the one around it.
+//  the nested type, and all but the first the one around it. The last entry
+//  is of a type whose record has no name to nest anything in.
 //
 
 @testable import SwiftStatsCore
@@ -12,7 +13,8 @@
 extension CrossCheckCauses {
     /// The entries about an edge of a nested type.
     static let enclosing = [
-        privateFamilyMember, aliasOfEnclosingType, typeInConditionalType, typeInConditionalExtension
+        privateFamilyMember, aliasOfEnclosingType, nestedTypeOfNamingType, aliasOfExtensionGroup,
+        typeInConditionalType, typeInConditionalExtension, namelessConditionalType
     ]
 
     /// `enum A { struct B {}; private struct Veiled { let held: B } }`. "One
@@ -60,6 +62,53 @@ extension CrossCheckCauses {
         world.state(.typealiasExpansion, .edges, .syntax, [part, site.into])
     }
 
+    /// `struct Sender { let held: B; struct Part { let held: B } }`, where M7
+    /// lacks `Part`'s edge. Nothing is "spelled through a typealias", in
+    /// `Part` or in `Sender`, whose own edge both sides have: "no rule
+    /// explains it".
+    static let nestedTypeOfNamingType = CrossCheckCause(
+        name: "nestedTypeOfNamingType",
+        group: .edges,
+        place: .target,
+        kind: .unclassified,
+        role: .alone
+    ) { world, site in
+        let sender = world.fresh("Sender", in: CrossCheckWorld.module(of: site.into))
+        let part = "\(sender).Part"
+        world.declare(sender)
+        world.declare(part)
+        world.agree(sender, site.into)
+        world.addSyntaxEdge(part, site.into)
+        world.state(.unclassified, .edges, .syntax, [part, site.into])
+    }
+
+    /// `extension Bundle { typealias B = Other.B; struct Slot { let held: B }
+    /// }`, `Bundle` being a type from outside the package. The extensions'
+    /// own edge is `outsideTypeExtension`'s. `Slot`'s is spelled through an
+    /// alias, but nothing in the facts says so except the group's edge, and
+    /// only one "from a nominal E that strictly encloses A" does (§6.3 row
+    /// 25): "no rule explains it".
+    static let aliasOfExtensionGroup = CrossCheckCause(
+        name: "aliasOfExtensionGroup",
+        group: .edges,
+        place: .target,
+        kind: .unclassified,
+        role: .alone
+    ) { world, site in
+        let module = CrossCheckWorld.module(of: site.into)
+        let path = CrossCheckWorld.path(of: world.fresh("Bundle", in: module))
+        let group = world.addGroup(of: path, in: module)
+        world.changeSyntaxEdge(group, site.into) { edge in
+            CrossCheckWorld.edge(edge.source, edge.target, kinds: ["typealias"], isAlias: false, conditional: 0)
+        }
+        world.state(.extensionPlacement, .edges, .syntax, [group, site.into])
+        world.addContainer("type:\(module)|\(path)|", in: module, naming: site.into)
+        let slot = "\(module)/\(path).Slot"
+        world.declareInGroup(slot, of: path)
+        world.addSyntaxEdge(slot, site.into)
+        world.state(.unclassified, .edges, .syntax, [slot, site.into])
+    }
+
     /// `#if os(Linux) struct Gate { struct Latch { let held: B } } #endif`.
     /// "Under an `#if`: SwiftCodeMetrics reads every branch, the index only
     /// the active one." The condition is on the record of `Gate` alone,
@@ -86,7 +135,8 @@ extension CrossCheckCauses {
     /// #endif`, `Frame` being `Core`'s own and always compiled:
     /// `typeInConditionalType`'s sentence, of `Nail`. Its record is named by
     /// the extension as spelled, `Core.Frame.Nail`, and the type's path is
-    /// `Frame.Nail`.
+    /// `Frame.Nail`. Another type, always compiled, is before the extension
+    /// on its line, and none of `Nail`'s records.
     static let typeInConditionalExtension = CrossCheckCause(
         name: "typeInConditionalExtension",
         group: .edges,
@@ -99,5 +149,26 @@ extension CrossCheckCauses {
         let nail = world.addConditionalNested("Nail", in: frame)
         world.typeKinds[nail] = [.buildConfiguration]
         world.addSyntaxEdge(nail, site.into)
+    }
+
+    /// `#if compiler(>=99) struct { var held: B? } #endif`. Swift doesn't
+    /// parse a branch it skips for its compiler's version, and
+    /// SwiftCodeMetrics reads it: a type whose name is empty.
+    /// `typeInConditionalType`'s sentence, of that one.
+    static let namelessConditionalType = CrossCheckCause(
+        name: "namelessConditionalType",
+        group: .edges,
+        place: .target,
+        kind: .buildConfiguration,
+        role: .alone
+    ) { world, site in
+        let module = CrossCheckWorld.module(of: site.into)
+        let file = "Sources/\(module)/Unparsed.swift"
+        let nameless = "\(module)/"
+        world.declare(nameless, file: file, range: world.nextBlock(in: file))
+        world.dropFromIndex(nameless)
+        world.putUnderCondition(nameless)
+        world.typeKinds[nameless] = [.buildConfiguration]
+        world.addSyntaxEdge(nameless, site.into)
     }
 }

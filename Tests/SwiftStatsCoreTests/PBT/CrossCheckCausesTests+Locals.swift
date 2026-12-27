@@ -16,6 +16,12 @@ extension CrossCheckCausesTests {
         inDesk("localInMethod", localTo: "func run0()"),
         inDesk("localInInitialValue", localTo: "value"),
         Example("localInNestedFunction", "Core/Desk > Core/Lamp", inType("Core/Desk", localTo: "Core::func inner1()")),
+        Example("localInLocalType", "Core/Desk > Core/Lamp", [
+            "edges index Core/Desk > Core/Lamp: localTypePlacement",
+            "edges syntax Core/Local.Deep in Core::func inner1() > Core/Lamp: localTypePlacement",
+            "referrers index Core/Lamp > Core/Desk: localTypePlacement",
+            "referrers syntax Core/Lamp > Core/Local.Deep in Core::func inner1(): localTypePlacement"
+        ]),
         inDesk("localInExtension", localTo: "value"),
         inDesk("localNamedAbroad", localTo: "func run0()"),
         inDesk("aliasedLocal", localTo: "func run0()"),
@@ -73,6 +79,9 @@ extension CrossCheckCausesTests {
             "referrers index Core/Lamp > Ext/Cup: crossModule",
             "referrers syntax Core/Lamp > Core/Local in Core::Cup.value: unclassified"
         ]),
+        Example("localInMethodOfPrivateType", "unused > Core/Lamp", inType(
+            "Core/Quill@Sources/Core/Nib.swift", localTo: "Core::Quill.func run0()"
+        )),
         Example("localInExtensionOfPrivateType", "unused > Core/Lamp", inType(
             "Core/Quill@Sources/Core/Nib.swift", localTo: "Core::Quill.value @ Sources/Core/Nib.swift"
         )),
@@ -82,6 +91,15 @@ extension CrossCheckCausesTests {
             "referrers syntax Core/Lamp > Core/Local in Core::Scratch.value: unclassified"
         ]),
         Example("localInLineTwin", "unused > Core/Lamp", inType("Core/Two.Pair", localTo: "Core::Two.Pair.value")),
+        // Both sides name the function its namesake is in.
+        Example("localBesideNamesakes", "unused > Core/Lamp", inType("Core/Quill", localTo: "Core::Quill.value")),
+        // The function's Quill has the type's key.
+        Example("localBesideUnnamedNamesake", "unused > Core/Lamp", [
+            "edges index Core/Quill > Core/Lamp: identityShared",
+            "edges syntax Core/Local in Core::Quill.value > Core/Lamp: localTypePlacement",
+            "referrers index Core/Lamp > Core/Quill: identityShared",
+            "referrers syntax Core/Lamp > Core/Local in Core::Quill.value: localTypePlacement"
+        ]),
         Example("localOnTwoTypesRecord", "unused > Core/Lamp", [
             "edges index Core/Quill@Sources/Core/Quills.swift > Core/Lamp: unclassified",
             "edges syntax Core/Local in Core::func inner1() > Core/Lamp: unclassified",

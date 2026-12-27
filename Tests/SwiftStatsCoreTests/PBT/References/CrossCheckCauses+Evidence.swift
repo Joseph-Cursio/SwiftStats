@@ -24,9 +24,10 @@ extension CrossCheckCauses {
     /// The entries told apart by evidence.
     static let evidence = [
         qualifierMention, defaultArgument, extensionHead, attributeMention, inferredMember, enumCase,
-        implicitReference, plainMention, plainMentionAndCase, plainMentionAndAttribute, qualifierAndDefaultArgument,
-        attributeBesideOtherSites, aliasedReferences, aliasDeclaration, conditionalReferences,
-        conditionalAliasedReferences, partlyConditionalReferences, uncountedConditionalReferences, straySyntaxEdge
+        implicitReference, plainMention, plainMentionAndCase, plainMentionAndAttribute, plainMentionAndMember,
+        plainMentionAndImplicit, qualifierAndDefaultArgument, attributeBesideOtherSites, aliasedReferences,
+        aliasDeclaration, conditionalReferences, conditionalAliasedReferences, partlyConditionalReferences,
+        uncountedConditionalReferences, straySyntaxEdge, unreferencedEdge
     ]
 
     /// `A.B` names `B`, and `A` only on the way. "Named only as a qualifier
@@ -83,6 +84,19 @@ extension CrossCheckCauses {
     /// given it: "no rule explains it".
     static let plainMentionAndAttribute = indexOnly(
         "plainMentionAndAttribute", .unclassified, .alone, [CrossCheckWorld.plain, .siteAttributeName]
+    )
+
+    /// A plain mention and a member reached through a value. The meaning of
+    /// `inferredReceiver` ("a member of a value whose type is never named") is
+    /// false, and "no rule explains it".
+    static let plainMentionAndMember = indexOnly(
+        "plainMentionAndMember", .unclassified, .alone, [CrossCheckWorld.plain, .member]
+    )
+
+    /// A plain mention and a literal that builds the type. The references
+    /// aren't "only implicit references": "no rule explains it".
+    static let plainMentionAndImplicit = indexOnly(
+        "plainMentionAndImplicit", .unclassified, .alone, [CrossCheckWorld.plain, .implicit]
     )
 
     /// A qualifier and a default argument name one type. It isn't "named
@@ -171,6 +185,32 @@ extension CrossCheckCauses {
         .alone,
         Written(kinds: ["signature", "stored_property"], isAlias: false, conditional: 0)
     )
+
+    /// A syntax-only edge with no reference counted, in an `#if` or out of
+    /// one. Erratum E15 gives `buildConfiguration` only to an edge that "has
+    /// references and every one is in an `#if`": "no rule explains it".
+    static let unreferencedEdge = CrossCheckCause(
+        name: "unreferencedEdge",
+        group: .edges,
+        place: .slot,
+        kind: .unclassified,
+        role: .alone
+    ) { world, site in
+        world.changeSyntaxEdge(site.from, site.into) { edge in
+            CrossCheckFacts.SyntaxEdge(
+                source: edge.source,
+                target: edge.target,
+                kinds: edge.kinds,
+                targetClass: edge.targetClass,
+                aliasOnly: false,
+                references: 0,
+                conditionalReferences: 0,
+                file: edge.file,
+                line: edge.line
+            )
+        }
+        world.state(.unclassified, .edges, .syntax, site.key)
+    }
 
     /// An entry whose item is M7's edge at its site, of the bits `mask`.
     private static func indexOnly(

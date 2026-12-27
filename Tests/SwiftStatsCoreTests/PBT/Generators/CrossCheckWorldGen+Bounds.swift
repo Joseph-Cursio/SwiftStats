@@ -20,11 +20,13 @@
 //  Synthetic all the same, since nothing a scan does gives them:
 //  - `unfedValue`, `halfFedValue` and `valueBesidePair`: a stored value that
 //    the stored imports don't give;
-//  - `strayStoredCycle`: a stored cycle that no edges give;
+//  - `strayStoredCycle` and `strayCycleBesideUnmeasured`: a stored cycle that
+//    no edges give;
 //  - `strayImport`, `partlyConditionalImport`, `strayModuleEdge`,
-//    `plainMention` with its two mixed forms, `straySyntaxEdge`,
-//    `partlyConditionalReferences`, `plainMentionCycle` and
-//    `plainMentionInCycle`: one side lacks what it should have read. They
+//    `plainMention` with its four mixed forms, `straySyntaxEdge`,
+//    `partlyConditionalReferences`, `unreferencedEdge`,
+//    `nestedTypeOfNamingType`, `plainMentionCycle`, `plainMentionInCycle` and
+//    `cycleBesidePlainMention`: one side lacks what it should have read. They
 //    are the shapes `unclassified` is for. Until issue 54's fix an import in a
 //    file that `excluded:` leaves out gave `strayModuleEdge` in a scan;
 //  - `sharedIndexKey` and `sharedIndexKeyCycle`: two USRs of one declared
@@ -42,6 +44,8 @@
 //    scan gives that, the method's code is in an inactive `#if` branch;
 //  - `typeInConditionalType`: a scan writes the condition on the nested
 //    type's record too;
+//  - `typeInConditionalExtension`: no `#if` begins in the middle of a line, so
+//    a scan has the type before the extension under it too;
 //  - `localOnTwoTypesRecord`: the compiler takes no two such types that it
 //    sees together;
 //  - `uncountedConditionalReferences`: a store written before the count was;
@@ -204,7 +208,8 @@ extension CrossCheckWorldGen {
               own.range.start.line == own.range.end.line else {
             return true
         }
-        return cause.name != "localsOfOneName" && world.records.contains { record in
+        let needsLines = ["localsOfOneName", "localInLocalType"].contains(cause.name)
+        return needsLines == false && world.records.contains { record in
             record != own && record.file == own.file && own.range.contains(record.range)
         } == false
     }

@@ -13,7 +13,7 @@ extension CrossCheckCauses {
     /// The entries about where a reference is credited.
     static let placement = [
         crossModuleUse, foreignExtension, foreignExtensionAtHome, outsideTypeExtension, siblingTypes,
-        siblingsNamedAbroad, groupSiblings, nestedReferrer, freeFunction
+        siblingsNamedAbroad, groupSiblings, nestedReferrer, freeFunction, containerNamesUnmeasuredType
     ]
     /// Family group (b).
     static let edges = evidence + ends + placement + enclosing
@@ -165,5 +165,24 @@ extension CrossCheckCauses {
         let module = CrossCheckWorld.module(of: site.into)
         let key = world.addFunction(named: site.from, of: nil, in: module)
         world.addContainer("record:\(key)", in: module, naming: site.into)
+    }
+
+    /// `freeFunction` for a type that joins no syntax type. "The type has no
+    /// SwiftCodeMetrics value" holds for the type referred to, and comes
+    /// before the meaning about the function.
+    static let containerNamesUnmeasuredType = CrossCheckCause(
+        name: "containerNamesUnmeasuredType",
+        group: .edges,
+        place: .target,
+        kind: .noSyntaxValue,
+        role: .alone
+    ) { world, site in
+        let module = CrossCheckWorld.module(of: site.into)
+        let unread = world.fresh("Unread", in: module)
+        world.declare(unread)
+        world.dropFromSyntax(unread)
+        world.typeKinds[unread] = [.noSyntaxValue]
+        let key = world.addFunction(named: site.from, of: nil, in: module)
+        world.addContainer("record:\(key)", in: module, naming: unread)
     }
 }

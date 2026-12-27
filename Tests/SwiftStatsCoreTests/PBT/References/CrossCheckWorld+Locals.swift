@@ -83,6 +83,26 @@ extension CrossCheckWorld {
         return hidden
     }
 
+    /// Declares `label` on one line with an extension of it and a function's
+    /// local type of its name, both before it. The function's record has the
+    /// USRs that `naming` says, and the two types share a key when both sides
+    /// can't name it. `label`'s record is the last one.
+    mutating func declareAfterNamesakes(_ label: String, naming: FunctionNaming) {
+        let module = Self.module(of: label)
+        let file = "Sources/\(module)/Namesakes.swift"
+        let line = nextBlock(in: file).start.line
+        let second = 1 + Self.block
+        let extended = Self.columns(1, count: Self.block - 1, on: line)
+        addExtension(of: Self.path(of: label), in: module, file: file, range: extended)
+        let function = addFunction(named: "make", of: nil, in: module, naming: naming)
+        if naming.isNamed == false {
+            share(label)
+            typeKinds[label] = [.identityShared]
+        }
+        addLocal(label, localTo: function, file: file, range: Self.columns(second, count: Self.block - 1, on: line))
+        declare(label, file: file, range: Self.columns(second + Self.block, count: Self.block - 1, on: line))
+    }
+
     /// Declares two enums on one line of `module`, each with a nested type
     /// `Pair`, the second enum's being the last record. Gives the two nested
     /// types' labels.

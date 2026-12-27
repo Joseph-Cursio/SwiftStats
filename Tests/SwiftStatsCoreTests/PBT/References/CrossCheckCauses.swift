@@ -15,19 +15,24 @@
 //  - from the deciding rules themselves, `conditionalSystemImport` (row 1),
 //    `siblingsNamedAbroad` (row 11), `localNamedByItsOwner`,
 //    `localInNestedFunctionNamedByItsOwner` and
-//    `localInInitialValueNamedByItsOwner` (row 12) and `localNamedAbroad`
-//    (row 13). These six hold the code to its own rule, not to the printed
-//    meaning;
+//    `localInInitialValueNamedByItsOwner` (row 12), `localNamedAbroad` (row
+//    13) and `aliasOfExtensionGroup` (row 25). These seven hold the code to
+//    its own rule, not to the printed meaning;
 //  - from an erratum or `Docs/m7b-decisions.md`, `toolchainImport`,
 //    `attributeBesideOtherSites`, `conditionalAliasedReferences`,
 //    `localOfUnmeasuredOwner`, `localInMethodOfUnmeasuredOwner`,
-//    `localOnTwoTypesRecord`, `privateFamilyMember` and
-//    `aliasOfEnclosingType`;
+//    `localOnTwoTypesRecord`, `privateFamilyMember`, `aliasOfEnclosingType`
+//    and `unreferencedEdge`;
 //  - from a printed meaning, for a shape first left out,
-//    `localMissedByIndex`, `typeInConditionalType` and
-//    `typeInConditionalExtension`;
+//    `localMissedByIndex`, `typeInConditionalType`,
+//    `typeInConditionalExtension`, `namelessConditionalType`,
+//    `localInMethodOfPrivateType`, `strayCycleBesideUnmeasured`,
+//    `plainMentionAndMember`, `plainMentionAndImplicit`,
+//    `containerNamesUnmeasuredType`, `nestedTypeOfNamingType`,
+//    `cycleBesidePlainMention` and `localInLocalType`;
 //  - from §3.5's paragraph of 2026-12-27, on which local types of one name
-//    share a key, `localsOfOneName`.
+//    share a key, `localsOfOneName`, `localBesideNamesakes` and
+//    `localBesideUnnamedNamesake`.
 //
 //  Each entry quotes the sentence it rests on. The entries are in
 //  `+Modules`, `+Evidence`, `+Ends`, `+Placement`, `+Enclosing`, `+Cycles`,
@@ -46,6 +51,8 @@
 //
 //  Shapes known to have no entry, since no meaning and no sentence outside
 //  the rule column says what they are; the reference model judges them:
+//  - two types of different names that are local to methods of one nameless
+//    type (`namelessConditionalType`), and whether they are one family;
 //  - a type under an `#if` that the index holds all the same.
 //
 //  One shape is left out because a meaning and a rule disagree, and the item
@@ -63,8 +70,7 @@
 //  - an alias of a private type in one file, beside a type of another file
 //    whose path that type's name begins (row 25);
 //  - a plugin's import that a re-export would explain too (rows 2 and 9);
-//  - a type's record with an empty path;
-//  - an edge with no counted reference at all (erratum E15).
+//  - a type's record with an empty path.
 //  Others may be missing: a rule's clause that no entry reaches is judged by
 //  the reference model alone.
 //

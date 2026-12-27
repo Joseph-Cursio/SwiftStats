@@ -18,8 +18,9 @@
 extension CrossCheckCauses {
     /// Family group (d).
     static let locals = [
-        localInMethod, localInInitialValue, localInNestedFunction, localInExtension, localOfNamedOwner,
-        localNamedAbroad, aliasedLocal, localsOfOneName, localOfUnmeasuredOwner, localInMethodOfUnmeasuredOwner,
+        localInMethod, localInInitialValue, localInNestedFunction, localInLocalType, localInExtension,
+        localOfNamedOwner, localNamedAbroad,
+        aliasedLocal, localsOfOneName, localOfUnmeasuredOwner, localInMethodOfUnmeasuredOwner,
         localMissedByIndex, localInFreeFunction
     ] + localTwins + namedLocals
 
@@ -41,6 +42,24 @@ extension CrossCheckCauses {
         let run = world.addFunction(named: "run", of: site.from, in: record.module)
         let inner = world.addFunction(named: "inner", inside: run, in: record.module)
         world.placeLocal(in: record, localTo: inner, at: site)
+    }
+
+    /// `localInNestedFunction` with the property in a type nested in the local
+    /// one: `struct L { struct Deep { let t: T } }`. Both are local to the
+    /// nested function, so the innermost type around them that isn't local is
+    /// `A`: "M7 its enclosing type".
+    static let localInLocalType = local("localInLocalType", .owner, .alone) { world, site, record in
+        let run = world.addFunction(named: "run", of: site.from, in: record.module)
+        let inner = world.addFunction(named: "inner", inside: run, in: record.module)
+        let outer = world.fresh("Local", in: record.module)
+        let deep = "\(outer).Deep"
+        let labels = [outer, deep].map { label in
+            let around = label == deep ? world.records.last ?? record : record
+            return world.addLocal(label, localTo: inner, file: record.file, range: world.roomInside(around))
+        }
+        world.refer(site.from, site.into, from: record.module, by: CrossCheckWorld.plain)
+        world.state(.localTypePlacement, .edges, .index, site.key)
+        world.store(site.into, in: labels[1], statedAs: .localTypePlacement)
     }
 
     /// `localInInitialValue` in an `extension A` of `A`'s own target, whose

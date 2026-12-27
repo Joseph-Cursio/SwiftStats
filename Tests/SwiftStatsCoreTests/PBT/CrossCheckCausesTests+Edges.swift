@@ -19,6 +19,8 @@ extension CrossCheckCausesTests {
         fromDesk("plainMention", "index", "unclassified"),
         fromDesk("plainMentionAndCase", "index", "unclassified"),
         fromDesk("plainMentionAndAttribute", "index", "unclassified"),
+        fromDesk("plainMentionAndMember", "index", "unclassified"),
+        fromDesk("plainMentionAndImplicit", "index", "unclassified"),
         fromDesk("qualifierAndDefaultArgument", "index", "signatureExpression"),
         fromDesk("attributeBesideOtherSites", "index", "attributeName"),
         fromDesk("aliasedReferences", "syntax", "typealiasExpansion"),
@@ -27,7 +29,8 @@ extension CrossCheckCausesTests {
         fromDesk("conditionalAliasedReferences", "syntax", "typealiasExpansion"),
         fromDesk("partlyConditionalReferences", "syntax", "unclassified"),
         fromDesk("uncountedConditionalReferences", "syntax", "unclassified"),
-        fromDesk("straySyntaxEdge", "syntax", "unclassified")
+        fromDesk("straySyntaxEdge", "syntax", "unclassified"),
+        fromDesk("unreferencedEdge", "syntax", "unclassified")
     ]
 
     /// Edges on one side because of the type they lead to.
@@ -82,6 +85,9 @@ extension CrossCheckCausesTests {
         ]),
         Example("freeFunction", "trace > Core/Lamp", [
             "referrers index Core/Lamp > record:Core::func trace0(): ownerlessReferrer"
+        ]),
+        Example("containerNamesUnmeasuredType", "trace > Core/Lamp", [
+            "referrers index Core/Unread > record:Core::func trace0(): noSyntaxValue"
         ])
     ]
 
@@ -96,6 +102,18 @@ extension CrossCheckCausesTests {
             "edges syntax Core/Sender.Part > Core/Lamp: typealiasExpansion",
             "referrers syntax Core/Lamp > Core/Sender.Part: typealiasExpansion"
         ]),
+        // Both sides have Sender to Lamp here too.
+        Example("nestedTypeOfNamingType", "unused > Core/Lamp", [
+            "edges syntax Core/Sender.Part > Core/Lamp: unclassified",
+            "referrers syntax Core/Lamp > Core/Sender.Part: unclassified"
+        ]),
+        Example("aliasOfExtensionGroup", "unused > Core/Lamp", [
+            "edges syntax Core/Bundle+ > Core/Lamp: extensionPlacement",
+            "edges syntax Core/Bundle.Slot > Core/Lamp: unclassified",
+            "referrers index Core/Lamp > type:Core|Bundle|: ownerlessReferrer",
+            "referrers syntax Core/Lamp > Core/Bundle+: extensionPlacement",
+            "referrers syntax Core/Lamp > Core/Bundle.Slot: unclassified"
+        ]),
         Example("typeInConditionalType", "unused > Core/Lamp", [
             "edges syntax Core/Gate.Latch > Core/Lamp: buildConfiguration",
             "referrers syntax Core/Lamp > Core/Gate.Latch: buildConfiguration"
@@ -103,6 +121,11 @@ extension CrossCheckCausesTests {
         Example("typeInConditionalExtension", "unused > Core/Lamp", [
             "edges syntax Core/Frame.Nail > Core/Lamp: buildConfiguration",
             "referrers syntax Core/Lamp > Core/Frame.Nail: buildConfiguration"
+        ]),
+        // The type's path is empty.
+        Example("namelessConditionalType", "unused > Core/Lamp", [
+            "edges syntax Core/ > Core/Lamp: buildConfiguration",
+            "referrers syntax Core/Lamp > Core/: buildConfiguration"
         ])
     ]
 

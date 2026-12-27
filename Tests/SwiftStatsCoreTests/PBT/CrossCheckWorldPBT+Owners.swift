@@ -41,9 +41,9 @@ extension CrossCheckWorldPBT {
     /// meaning; planted defects: `ownerInAnotherTargetDetected`,
     /// `anyOwnerOfTwoDetected` and `CrossCheckWorldPBT+Defects`.
     /// The runs are `CrossCheckWorldGen.localRuns`, 670. The rarest required
-    /// label, `localInInitialValue`, comes in 1,957 of 50,000 draws
+    /// label, `localsOfOneName`, comes in 1,702 of 50,000 draws
     /// (`CrossCheckWorldGenTests`), so 670 runs miss it with a chance of about
-    /// 2 × 10⁻¹² (design D14's 10⁻⁶ asks for 347, and 523 with a margin of a
+    /// 8 × 10⁻¹¹ (design D14's 10⁻⁶ asks for 399, and 602 with a margin of a
     /// half).
     /// Tier: Strict (stop-ship).
     @Test(

@@ -30,7 +30,7 @@ extension CrossCheckWorldPBT {
     }
 
     /// How many entries the catalogue has.
-    private static let entryCount = 87
+    private static let entryCount = 100
     /// How many ordered pairs of them share an item: twice 2 of imports, 66 of
     /// edges and 41 of cycles, 36 of a local type's entry first and 36 of one
     /// second.
@@ -101,7 +101,7 @@ extension CrossCheckWorldPBT {
     /// Oracle: model (`CrossCheckCauses`), and the lines written out in
     /// `CrossCheckCausesTests`, which share the design's sentences with the
     /// product and no code; planted defects: `CrossCheckWorldPBT+Defects`.
-    /// Tier: Strict (stop-ship). A walk: each of the 87 entries, at a site or
+    /// Tier: Strict (stop-ship). A walk: each of the 100 entries, at a site or
     /// two.
     @Test(
         "every planted cause by itself gives the items worked out by hand",

@@ -20,7 +20,7 @@ extension CrossCheckCauses {
     static let cycles = [
         qualifierCycle, attributeCycle, memberCycle, aliasCycle, conditionalMemberCycle, unindexedMemberCycle,
         unmeasuredMemberCycle, sharedSyntaxKeyCycle, sharedIndexKeyCycle, crossModuleCycle, pluginCycle,
-        plainMentionCycle, plainMentionInCycle, strayStoredCycle
+        plainMentionCycle, plainMentionInCycle, cycleBesidePlainMention, strayStoredCycle, strayCycleBesideUnmeasured
     ]
 
     /// `qualifierMention` closes the path in M7.
@@ -144,6 +144,17 @@ extension CrossCheckCauses {
         world.close(across, by: CrossCheckWorld.plain, statedAs: .unclassified)
     }
 
+    /// `memberCycle` with a plain mention that leads out of the cycle, from its
+    /// last type to one that names nothing. That edge isn't "inside `U`"
+    /// (§6.3.1, condition 2), so the member still explains the cycle.
+    static let cycleBesidePlainMention = cycle("cycleBesidePlainMention", .inferredReceiver, .alone) { world, site in
+        world.close(site, by: .member, statedAs: .inferredReceiver)
+        let aside = world.fresh("Aside", in: CrossCheckWorld.module(of: site.from))
+        world.declare(aside)
+        let outward = CrossCheckSite(from: site.from, into: aside, end: site.end)
+        world.close(outward, by: CrossCheckWorld.plain, statedAs: .unclassified)
+    }
+
     /// `memberCycle` beside a stored syntax cycle of the path's two ends
     /// that no syntax edges give. Condition 3 of §6.3.1 fails ("the cycles
     /// are reproduced"), and no member shares a key: both cycles are
@@ -156,6 +167,21 @@ extension CrossCheckCauses {
         role: .alone
     ) { world, site in
         world.close(site, by: .member, statedAs: .inferredReceiver)
+        world.looseCycles.append(site.key.sorted().compactMap { world.syntaxIdentity($0) })
+    }
+
+    /// `strayStoredCycle` beside `unmeasuredMemberCycle`. The member that
+    /// "has no SwiftCodeMetrics value" is one no two types share, so condition
+    /// 3 isn't waived, and both cycles are `unclassified`.
+    static let strayCycleBesideUnmeasured = CrossCheckCause(
+        name: "strayCycleBesideUnmeasured",
+        group: .cycles,
+        place: .longClosing,
+        kind: .unclassified,
+        role: .alone
+    ) { world, site in
+        let member = world.closeThrough("Unread", site, on: .index, .noSyntaxValue)
+        world.dropFromSyntax(member)
         world.looseCycles.append(site.key.sorted().compactMap { world.syntaxIdentity($0) })
     }
 

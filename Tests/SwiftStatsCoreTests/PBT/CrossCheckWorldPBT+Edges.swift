@@ -29,9 +29,9 @@ extension CrossCheckWorldPBT {
     /// not on a meaning; planted defects: `foreignExtensionBeforeModulesDetected`
     /// and `CrossCheckWorldPBT+Defects`.
     /// The runs are `CrossCheckWorldGen.edgeRuns`, 1,590. The rarest required
-    /// label, `conditionalType`, comes in 916 of 50,000 draws
+    /// label, `plainMentionAndImplicit`, comes in 895 of 50,000 draws
     /// (`CrossCheckWorldGenTests`), so 1,590 runs miss it with a chance of
-    /// about 2 × 10⁻¹³ (design D14's 10⁻⁶ asks for 748, and 1,125 with a margin
+    /// about 3 × 10⁻¹³ (design D14's 10⁻⁶ asks for 765, and 1,151 with a margin
     /// of a half).
     /// Tier: Strict (stop-ship).
     @Test(

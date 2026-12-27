@@ -37,7 +37,7 @@ enum CrossCheckWorldGen {
     /// least often. So a property should require an entry's own label, not
     /// `hiddenLabel(_:)`.
     static let cycleRuns = 440
-    /// The runs of one over edges and referrers. Its group has 40
+    /// The runs of one over edges and referrers. Its group has 47
     /// entries, so each is rare.
     static let edgeRuns = 1_590
     /// The runs of one over local types.

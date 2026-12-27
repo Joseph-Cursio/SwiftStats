@@ -51,13 +51,16 @@ extension CrossCheckWorld {
 
     /// Adds the type `name`, nested in an extension of `label`'s type that is
     /// under an `#if` and spells the type with its module's name, as its
-    /// record and the nested type's say. Only the syntax side has the nested
-    /// type. Gives its label.
+    /// record and the nested type's say. A type under no `#if` is before it
+    /// on the one line. Only the syntax side has the nested type. Gives its
+    /// label.
     mutating func addConditionalNested(_ name: String, in label: String) -> String {
         let module = Self.module(of: label)
         let spelled = "\(module).\(Self.path(of: label))"
         let file = "Sources/\(module)/\(Self.path(of: label))+Debug.swift"
-        let range = nextBlock(in: file)
+        let line = nextBlock(in: file).start.line
+        declare(fresh("Mate", in: module), file: file, range: Self.columns(1, count: Self.block - 1, on: line))
+        let range = Self.columns(1 + Self.block, count: Self.block - 1, on: line)
         addExtension(of: spelled, in: module, file: file, range: range)
         if let around = records.popLast() {
             let own = CrossCheckFacts.TypeRecord(
@@ -66,13 +69,13 @@ extension CrossCheckWorld {
                 file: file,
                 isExtension: false,
                 isLocal: false,
-                range: Self.lines(from: range.start.line + 1, count: 1),
+                range: Self.columns(range.start.column + Self.innerBlock, count: Self.innerBlock, on: line),
                 hasIfConfig: true
             )
             records += [Self.conditional(around), own]
         }
         let nested = "\(label).\(name)"
-        addSyntaxType(nested, localTo: "", file: file, line: range.start.line + 1)
+        addSyntaxType(nested, localTo: "", file: file, line: line)
         return nested
     }
 

@@ -115,7 +115,10 @@ extension CrossCheckCausesTests {
         let records = facts.typeRecords.filter(\.hasIfConfig)
         #expect(records.map(\.name) == ["Core.Frame", "Core.Frame.Nail"])
         #expect(records.map(\.isExtension) == [true, false])
-        #expect(facts.syntaxTypes.contains { $0.identity.typePath == "Frame.Nail" && $0.line == 2 })
+        #expect(facts.syntaxTypes.contains { $0.identity.typePath == "Frame.Nail" && $0.line == 1 })
+        let line = facts.typeRecords.filter { $0.file == records.first?.file }
+        #expect(line.map(\.name) == ["Mate", "Core.Frame", "Core.Frame.Nail"])
+        #expect(line.allSatisfy { $0.range.start.line == 1 && $0.range.end.line == 1 })
         #expect(facts.indexTypes.contains { $0.typePath.hasSuffix("Nail") } == false)
     }
 

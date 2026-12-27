@@ -40,19 +40,19 @@ extension CrossCheckWorldGenTests {
         """
     /// In how many of 50,000 draws, from another seed than the census's, the
     /// label comes that a property over the group needs and that comes least
-    /// often: `conditionalMemberCycle`, `conditionalType`, `localInInitialValue`
+    /// often: `qualifierCycle`, `plainMentionAndImplicit`, `localsOfOneName`
     /// and an instability that an import of the target moves.
     static let leastShown = """
-        cycles: 2920
-        edges: 916
-        locals: 1957
+        cycles: 2635
+        edges: 895
+        locals: 1702
         modules: 2383
         """
     /// The digests of the first draws' descriptions.
     static let digests: [CrossCheckCause.Group: String] = [
-        .cycles: "aff84dfdd05e906",
-        .edges: "52db3a47f36d7ed0",
-        .locals: "569f33fa3388f932",
+        .cycles: "345ad887c4674c77",
+        .edges: "5a39fd32df9c906",
+        .locals: "8948acd1a3f38bb6",
         .modules: "ae8d6a61882b5eeb"
     ]
     /// The counts that hang on the causes, by group.
@@ -62,10 +62,11 @@ extension CrossCheckWorldGenTests {
 
     /// Group (c).
     private static let cycleCounts = """
-        aliasCycle: 59
-        attributeCycle: 60
-        conditionalMemberCycle: 57
-        crossModuleCycle: 57
+        aliasCycle: 61
+        attributeCycle: 46
+        conditionalMemberCycle: 48
+        crossModuleCycle: 59
+        cycleBesidePlainMention: 66
         hidden: aliasCycle: 27
         hidden: attributeCycle: 13
         hidden: crossModuleCycle: 22
@@ -75,42 +76,45 @@ extension CrossCheckWorldGenTests {
         hidden: sharedSyntaxKeyCycle: 11
         hidden: unindexedMemberCycle: 5
         hidden: unmeasuredMemberCycle: 5
-        memberCycle: 73
+        memberCycle: 62
         plainMentionCycle: 62
-        plainMentionInCycle: 76
-        pluginCycle: 59
-        qualifierCycle: 60
-        sharedIndexKeyCycle: 67
-        sharedSyntaxKeyCycle: 66
+        plainMentionInCycle: 66
+        pluginCycle: 57
+        qualifierCycle: 41
+        sharedIndexKeyCycle: 53
+        sharedSyntaxKeyCycle: 62
         site: a nested type: 117
-        site: a type nested in an extension group: 31
-        site: a type path in two targets: 292
-        site: widens a cycle on both sides: 54
-        strayStoredCycle: 68
-        unindexedMemberCycle: 68
-        unmeasuredMemberCycle: 69
+        site: a type nested in an extension group: 38
+        site: a type path in two targets: 295
+        site: widens a cycle on both sides: 49
+        strayCycleBesideUnmeasured: 42
+        strayStoredCycle: 54
+        unindexedMemberCycle: 55
+        unmeasuredMemberCycle: 67
         """
 
     /// Group (b).
     private static let edgeCounts = """
-        aliasDeclaration: 15
-        aliasOfEnclosingType: 22
-        aliasedReferences: 30
-        attributeBesideOtherSites: 17
-        attributeMention: 19
-        conditionalAliasedReferences: 32
-        conditionalExtensionOnly: 13
-        conditionalReferences: 19
-        conditionalType: 22
-        conditionalTypeOnFullLine: 23
-        crossModuleUse: 20
-        defaultArgument: 20
-        enumCase: 33
-        extensionHead: 19
-        foreignExtension: 32
-        foreignExtensionAtHome: 24
-        freeFunction: 21
-        groupSiblings: 31
+        aliasDeclaration: 26
+        aliasOfEnclosingType: 19
+        aliasOfExtensionGroup: 7
+        aliasedReferences: 23
+        attributeBesideOtherSites: 19
+        attributeMention: 16
+        conditionalAliasedReferences: 23
+        conditionalExtensionOnly: 10
+        conditionalReferences: 12
+        conditionalType: 19
+        conditionalTypeOnFullLine: 19
+        containerNamesUnmeasuredType: 20
+        crossModuleUse: 16
+        defaultArgument: 24
+        enumCase: 21
+        extensionHead: 26
+        foreignExtension: 16
+        foreignExtensionAtHome: 20
+        freeFunction: 14
+        groupSiblings: 20
         hidden: aliasDeclaration: 19
         hidden: aliasedReferences: 13
         hidden: attributeMention: 7
@@ -127,38 +131,43 @@ extension CrossCheckWorldGenTests {
         hidden: sharedSyntaxKey: 10
         hidden: siblingTypes: 5
         hidden: unindexedType: 5
-        implicitReference: 26
+        implicitReference: 25
         inferredMember: 22
-        nestedReferrer: 24
-        outsideTypeExtension: 24
-        partlyConditionalReferences: 21
-        plainMention: 24
-        plainMentionAndAttribute: 19
-        plainMentionAndCase: 22
-        pluginEdges: 18
-        privateFamilyMember: 26
-        qualifierAndDefaultArgument: 27
-        qualifierMention: 17
-        sharedIndexKey: 27
-        sharedSyntaxKey: 28
-        siblingTypes: 22
-        siblingsNamedAbroad: 21
-        site: a nested type: 383
+        namelessConditionalType: 15
+        nestedReferrer: 15
+        nestedTypeOfNamingType: 17
+        outsideTypeExtension: 16
+        partlyConditionalReferences: 15
+        plainMention: 9
+        plainMentionAndAttribute: 24
+        plainMentionAndCase: 20
+        plainMentionAndImplicit: 19
+        plainMentionAndMember: 23
+        pluginEdges: 21
+        privateFamilyMember: 22
+        qualifierAndDefaultArgument: 21
+        qualifierMention: 19
+        sharedIndexKey: 29
+        sharedSyntaxKey: 22
+        siblingTypes: 23
+        siblingsNamedAbroad: 22
+        site: a nested type: 368
         site: a private type: 35
-        site: a shared line: 139
-        site: a type nested in an extension group: 14
-        site: a type path in two targets: 85
-        straySyntaxEdge: 20
-        typeInConditionalExtension: 15
-        typeInConditionalType: 28
-        uncountedConditionalReferences: 16
-        unindexedType: 14
+        site: a shared line: 142
+        site: a type nested in an extension group: 15
+        site: a type path in two targets: 80
+        straySyntaxEdge: 18
+        typeInConditionalExtension: 23
+        typeInConditionalType: 17
+        uncountedConditionalReferences: 18
+        unindexedType: 16
         unmeasuredType: 29
+        unreferencedEdge: 12
         """
 
     /// Group (d).
     private static let localCounts = """
-        aliasedLocal: 52
+        aliasedLocal: 36
         hidden: attributeMention: 15
         hidden: defaultArgument: 14
         hidden: enumCase: 9
@@ -170,32 +179,36 @@ extension CrossCheckWorldGenTests {
         hidden: localInMethod: 7
         hidden: localInNestedFunction: 11
         hidden: qualifierMention: 24
-        localInExtension: 36
-        localInExtensionAbroad: 41
-        localInExtensionOfOutsideType: 45
-        localInExtensionOfPrivateType: 45
-        localInFreeFunction: 49
-        localInInitialValue: 46
-        localInInitialValueNamedByItsOwner: 47
-        localInLineTwin: 39
-        localInMethod: 43
-        localInMethodOfUnmeasuredOwner: 33
-        localInNestedFunction: 36
-        localInNestedFunctionNamedByItsOwner: 43
-        localMissedByIndex: 48
-        localNamedAbroad: 44
-        localNamedByItsOwner: 36
+        localBesideNamesakes: 26
+        localBesideUnnamedNamesake: 29
+        localInExtension: 33
+        localInExtensionAbroad: 26
+        localInExtensionOfOutsideType: 35
+        localInExtensionOfPrivateType: 27
+        localInFreeFunction: 31
+        localInInitialValue: 39
+        localInInitialValueNamedByItsOwner: 23
+        localInLineTwin: 37
+        localInLocalType: 35
+        localInMethod: 44
+        localInMethodOfPrivateType: 35
+        localInMethodOfUnmeasuredOwner: 38
+        localInNestedFunction: 27
+        localInNestedFunctionNamedByItsOwner: 47
+        localMissedByIndex: 44
+        localNamedAbroad: 27
+        localNamedByItsOwner: 45
         localOfNamedOwner: 43
-        localOfUnmeasuredOwner: 53
-        localOnTwoTypesRecord: 25
+        localOfUnmeasuredOwner: 35
+        localOnTwoTypesRecord: 42
         localsOfOneName: 49
         sharedIndexKey: 25
         siblingTypes: 20
-        site: a nested type: 228
-        site: a private type: 18
+        site: a nested type: 242
+        site: a private type: 20
         site: a shared line: 80
-        site: a type nested in an extension group: 21
-        site: a type path in two targets: 97
+        site: a type nested in an extension group: 20
+        site: a type path in two targets: 99
         """
 
     /// Group (a).

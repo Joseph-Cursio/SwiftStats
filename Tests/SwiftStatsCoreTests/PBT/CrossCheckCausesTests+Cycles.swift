@@ -51,11 +51,26 @@ extension CrossCheckCausesTests {
             "referrers index Core/Alpha > Core/Gamma: inferredReceiver",
             "referrers index Core/Gamma > Core/Alpha: unclassified"
         ]),
+        Example("cycleBesidePlainMention", path, [
+            "cycles index Core/Alpha > Core/Beta > Core/Gamma: inferredReceiver",
+            "edges index Core/Gamma > Core/Alpha: inferredReceiver",
+            "edges index Core/Gamma > Core/Aside: unclassified",
+            "referrers index Core/Alpha > Core/Gamma: inferredReceiver",
+            "referrers index Core/Aside > Core/Gamma: unclassified"
+        ]),
         Example("strayStoredCycle", path, [
             "cycles index Core/Alpha > Core/Beta > Core/Gamma: unclassified",
             "cycles syntax Core/Alpha > Core/Gamma: unclassified",
             "edges index Core/Gamma > Core/Alpha: inferredReceiver",
             "referrers index Core/Alpha > Core/Gamma: inferredReceiver"
+        ]),
+        Example("strayCycleBesideUnmeasured", path, [
+            "cycles index Core/Alpha > Core/Beta > Core/Gamma > Core/Unread: unclassified",
+            "cycles syntax Core/Alpha > Core/Gamma: unclassified",
+            "edges index Core/Gamma > Core/Unread: noSyntaxValue",
+            "edges index Core/Unread > Core/Alpha: noSyntaxValue",
+            "referrers index Core/Alpha > Core/Unread: noSyntaxValue",
+            "referrers index Core/Unread > Core/Gamma: noSyntaxValue"
         ])
     ]
 
