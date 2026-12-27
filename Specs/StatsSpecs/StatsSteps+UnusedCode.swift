@@ -67,11 +67,20 @@ extension StatsWorld {
         return PeripheryAdapter.mostlyUnusedNote(report, records: records)
     }
 
+    /// The folder `path`, a local package's, from the package's own, with a
+    /// slash at its end, as the files in it start.
+    private static func folderFromPackage(_ path: String) -> String {
+        if path.hasPrefix(packageRoot + "/") {
+            return String(path.dropFirst(packageRoot.count + 1)) + "/"
+        }
+        return path == "/" ? "../" : ".." + path + "/"
+    }
+
     /// The modules whose public code outskirts is told to take as used,
     /// when the package's modules are a library product and the files in a
     /// local package's folder are that package's.
     func findModulesInUse() async throws -> ModulesInUse {
-        let folders = localPackages.map { String($0.path.dropFirst(Self.packageRoot.count + 1)) + "/" }
+        let folders = localPackages.map { Self.folderFromPackage($0.path) }
         let targets = try describedTargets()
         let isDependency = { (target: DescribedTarget) in
             target.sources.contains { source in folders.contains { source.hasPrefix($0) } }
