@@ -53,7 +53,7 @@ enum CrossCheckWorldGen {
     private static let hundred = 100
     /// The largest number that picks from a list. Assumed: far more than any
     /// list holds, so that taking it modulo the list's count favours none.
-    private static let largestPick = 99_999
+    static let largestPick = 99_999
     /// How many types the first path goes through.
     static let pathLengths = 3...4
     /// How many imports of other packages' modules are drawn; some repeat.
@@ -161,7 +161,7 @@ enum CrossCheckWorldGen {
     }
 
     /// The decisions behind a world and its causes.
-    private static let drafts = zip(packages, bases, crowds, causes).map { package, base, crowd, chosen in
+    static let drafts = zip(packages, bases, crowds, causes).map { package, base, crowd, chosen in
         (CrossCheckWorldDraft(package: package, base: base, crowd: crowd), chosen)
     }
 
