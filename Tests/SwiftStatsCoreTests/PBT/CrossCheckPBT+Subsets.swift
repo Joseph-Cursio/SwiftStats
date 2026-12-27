@@ -46,13 +46,18 @@ extension CrossCheckPBT {
     /// `Ledger` kept, so nothing explains `Locals → Ledger`.
     static let localsDropped = "the local types dropped, the placement's ends kept"
 
-    /// The Coupling fixture's T1 facts, from a fresh indexed scan.
-    static func fixtureFacts() async throws -> CrossCheckFacts {
+    /// The Coupling fixture's T1 report, from a fresh indexed scan.
+    static func fixtureReport() async throws -> ScanReport {
         var scanned: ScanReport?
         try await CouplingFixtureScan.indexed().run { _, outcome in
             scanned = outcome.report
         }
-        return CrossCheckFacts(report: try #require(scanned))
+        return try #require(scanned)
+    }
+
+    /// Its facts.
+    static func fixtureFacts() async throws -> CrossCheckFacts {
+        CrossCheckFacts(report: try await fixtureReport())
     }
 
     /// Every M7 identity of `facts`, on either side.

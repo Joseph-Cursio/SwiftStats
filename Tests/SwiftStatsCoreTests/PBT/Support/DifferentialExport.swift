@@ -33,7 +33,8 @@ enum DifferentialExport {
     static let seedVariable = "SWIFTSTATS_DIFFERENTIAL_SEED"
     /// The format's version, which a change to the case files raises.
     static let format = 1
-    /// The cases each mode draws at scale 1 (design §6, done-when 8).
+    /// The cases a mode draws at scale 1 (design §6, done-when 8), but for
+    /// `crosscheck`, which has counts of its own.
     static let baseCases = 2_000
     /// The attempts allowed per draw: only a surrogate scalar, or a
     /// surrogate shrunk into, makes a generator reject a value, so a few
@@ -51,7 +52,7 @@ enum DifferentialExport {
         path.isEmpty ? nil : path
     }
 
-    /// The cases each mode draws at this process's scale.
+    /// The cases such a mode draws at this process's scale.
     static var cases: Int {
         PBTBudget.runs(baseCases)
     }

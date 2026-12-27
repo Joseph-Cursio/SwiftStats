@@ -3,18 +3,20 @@
 //  SwiftStatsCoreTests
 //
 //  The batch differential's exporter (design §6): it draws cases inside
-//  the checkers' accounted domain and writes each with what SwiftStats
-//  makes of it, for `Scripts/differential-check.py` to compare with the
-//  checkers. Not a property suite: nothing is asserted about the outputs,
-//  and it runs only when `SWIFTSTATS_DIFFERENTIAL_EXPORT` names a folder
-//  (a scratch one, by an absolute path: an empty value is unset, and a
-//  relative one is refused), so a plain `swift test` skips it at no cost:
+//  the checkers' accounted domain (but for the few reports of `crosscheck`
+//  with no `index` run) and writes each with what SwiftStats makes of it,
+//  for `Scripts/differential-check.py` to compare with the checkers. Not a
+//  property suite: nothing is asserted about the outputs, and it runs only
+//  when `SWIFTSTATS_DIFFERENTIAL_EXPORT` names a folder (a scratch one, by an
+//  absolute path: an empty value is unset, and a relative one is refused), so
+//  a plain `swift test` skips it at no cost:
 //
 //      SWIFTSTATS_DIFFERENTIAL_EXPORT=<folder> swift test --filter DifferentialExportTests
 //
-//  `SWIFTSTATS_PBT_SCALE=<n>` multiplies the 2,000 cases per mode;
-//  `SWIFTSTATS_DIFFERENTIAL_SEED=<base64 Xoshiro state>` replaces the
-//  fixed base seeds. Format 1, per mode, in `<folder>/<mode>/`:
+//  `SWIFTSTATS_PBT_SCALE=<n>` multiplies the 2,000 cases per mode (2,300
+//  for `crosscheck`); `SWIFTSTATS_DIFFERENTIAL_SEED=<base64 Xoshiro state>`
+//  replaces the fixed base seeds. Format 1, per mode, in
+//  `<folder>/<mode>/`:
 //
 //  - `manifest.json`, written last (none: the export didn't finish, don't
 //    compare): `mode`, `format` (1), `seed` (the base seed, base64),
@@ -71,8 +73,21 @@
 //  list's lines may start at `Int.min` or end on `Int.max`. Swift
 //  decodes each input from the text written.
 //
+//  Mode `crosscheck` (`Scripts/coupling-check.py crosscheck`). A case also
+//  has `generator`, the one of several that its `seed` redraws it with, and
+//  `report`, a path under `cases/` relative to the mode folder.
+//  `cases/<id>.json` is a scan report as `ScanReportEncoder` writes one,
+//  holding drawn cross-check facts where a scan stores them, with
+//  `CrossCheck.make`'s block of them as `syntaxCoupling.crossCheck`. What
+//  isn't a fact is filled in, and lists a scan sorts are in the facts'
+//  order. Compare `CrossModel(facts_from_scan(report)).block()` with the
+//  block, by `check_cross_shape`, `compare_cross` and then value for value;
+//  a case with an entry in the model's `problems` is dropped. One case by
+//  hand: `python3 -I -B Scripts/coupling-check.py crosscheck <report>`.
+//
 //  The domain each mode draws, and what it leaves out, is in the headers
-//  of `CheckerBuildGen` and `CheckerSegmentGen`.
+//  of `CheckerBuildGen` and `CheckerSegmentGen`, and of this suite's
+//  `+CrossCheck` file.
 //
 
 import Foundation
@@ -91,12 +106,16 @@ struct DifferentialExportTests {
     static let buildLinesMode = "build-lines"
     /// The coverage segments mode's name.
     static let segmentsMode = "segments"
+    /// The cross-check mode's name.
+    static let crossCheckMode = "crosscheck"
     /// The folder under a mode's folder holding its case files.
     static let caseFolder = "cases"
     /// The build-output mode's base seed (arbitrary, fixed).
     static let buildLinesSeed = Xoshiro(seed: (0x6275_696C_642D_6C69, 0x6E65_7300_0000_0001, 27, 7))
     /// The segments mode's base seed (arbitrary, fixed).
     static let segmentsSeed = Xoshiro(seed: (0x7365_676D_656E_7473, 0x0000_0000_0000_0001, 27, 7))
+    /// The cross-check mode's base seed (arbitrary, fixed).
+    static let crossCheckSeed = Xoshiro(seed: (0x6372_6F73_7363_6865, 0x636B_0000_0000_0001, 12, 24))
 
     /// `lines` as the export writes a case's mapped lines: `[line, count,
     /// partlyRun]` each.
