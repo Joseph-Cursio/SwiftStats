@@ -43,6 +43,7 @@ A scenario can write several Swift files, and says each of the others once: a se
 | `Given the file {word} is locked` | A file of the package, or of a repository in it, that can't be changed or removed until it is unlocked, as Finder's Locked makes it. | The flag `uchg`, set after the commits. |
 | `Given a later commit of the submodule {word} makes its file {word}:` and a doc string | After the first mutation run, a commit in the submodule makes its file this, and the package moves to that commit. | A commit in the submodule, then one of the package. |
 | `Given an edit after the mutation run makes the file {word}:` and a doc string | The same as an edit that isn't committed, made once the mutation run has ended. | Written between the two scans. |
+| `Given the package {word} depends on {word}, in the repository {word}` | A package in the first folder depends, by that relative path, on the one in the folder `Kit`. The repository is in the last folder, and has two commits: the second adds the function `later()` to the package. | Real manifests, which SwiftPM reads. |
 | `Given SwiftProjectLint finds:` and a `rule`, `place` table | The risk markers SwiftProjectLint finds, each by its rule and its file and line, such as `Sources/Kit/Kit.swift:3`. Two on one line are two rows. | What a stand-in for the tool prints. |
 | `Given a scan --{word} that was killed while its build ran` | An earlier scan with this flag, `index` or `coverage`, reached its build and was then ended with `kill -9`, which leaves the build running. | A `swiftstats` process sent SIGKILL. |
 | `Given a scan --{word} whose build is still running` | The same scan, not killed. | The same process, left alone. |
@@ -101,7 +102,9 @@ A table with fewer or more rows than there are results fails, unless its step sa
 | `Then the fixes in the history are:` and a `subject` table | Every commit that counts as a fix, newest first. | `HistoryReport.fixCommits`, those not excluded. |
 | `Then the repository merges by {word}` | How the report says the repository merges: `linear`, `merge` or `squash`. | `HistoryReport.mergeStyle`. |
 | `Then the diff's only warning is {string}` | The diff lists this under its warnings, and nothing else. | `SnapshotDiffReport.warnings`. |
+| `Then the only function the diff adds is {word}` | The diff lists this function as added, and no other. | `SnapshotDiffReport.families`, those added. |
 | `Then the backfill scans {int} commits, and says {string}` | How many commits get a scan, and what the lines for them say beside that, joined by `; `. | `BackfillStep.action` and `note`. |
+| `Then both scans say the package depends on {word}` | The scans of the first commit and the last list this package as the only one it depends on, by the name SwiftPM gives it. | `ScanReport.dependencies`, the identities of the direct ones. |
 | `Then the limits include:` and a `key`, `value` table | These limits have these values, set or by default. A key is written as `.swiftstats.yml` nests it, such as `signals.hotspot.threshold`. `unset` is a limit with no value. | `SignalThresholds.percent(for:)` and `limit(_:of:)`. |
 | `Then the limits are exactly:` and a `key`, `value` table | The same, and there is no other limit. The rows can be in any order. | The same, for every signal in `rankedSignals` and `limitKinds`. |
 | `Then the configuration is refused with {string}` | The configuration is refused, and this is the whole reason, which the error gives after the file's name. | The refusal's reason. |

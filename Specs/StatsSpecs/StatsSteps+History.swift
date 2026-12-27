@@ -55,19 +55,21 @@ extension StatsSteps {
             )
         }
         try defineExportSteps(in: &registry)
+        try defineFolderSteps(in: &registry)
     }
 
     /// Defines the steps about commits scanned from an export (PRD §10).
     private static func defineExportSteps(in registry: inout StepRegistry<StatsWorld>) throws {
         try registry.define("SwiftStats diffs the first commit with the last") { world, _ in
-            world.diff = try world.repositoryStory().diff()
+            world.diff = try world.folderStory?.diff() ?? world.repositoryStory().diff()
         }
         try registry.define("the diff's only warning is {string}") { world, context in
             let warnings = try world.require(world.diff).warnings
             try expectEqual(warnings, [try text(context)], what: "The warnings")
         }
         try registry.define("SwiftStats backfills every commit") { world, _ in
-            world.backfill = StatsWorld.Backfill(steps: try world.repositoryStory().backfill())
+            let steps = try world.folderStory?.backfill() ?? world.repositoryStory().backfill()
+            world.backfill = StatsWorld.Backfill(steps: steps)
         }
         try registry.define("the backfill scans {int} commits, and says {string}") { world, context in
             let steps = try world.require(world.backfill).steps
@@ -77,6 +79,26 @@ extension StatsSteps {
                 context.arguments.map(\.text),
                 what: "How many it scans, then what it says"
             )
+        }
+    }
+
+    /// Defines the steps about a package that depends on one in a folder
+    /// near it (PRD §10).
+    private static func defineFolderSteps(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("the package {word} depends on {word}, in the repository {word}") { world, context in
+            let words = context.arguments.map(\.text)
+            try world.expectFirst(world.folderStory == nil)
+            world.folderStory = try FolderStory(package: words[0], dependingOn: words[1], repository: words.last ?? "")
+        }
+        try registry.define("the only function the diff adds is {word}") { world, context in
+            let added = try world.require(world.diff).families.filter { $0.statuses.contains(.added) }.map(\.key)
+            let expected = try text(context)
+            try expect(added.count == 1 && added.allSatisfy { $0.contains(expected) }, "The diff adds \(added).")
+        }
+        try registry.define("both scans say the package depends on {word}") { world, context in
+            _ = try world.require(world.backfill)
+            let found = try world.require(world.folderStory).dependencies()
+            try expectEqual(found, [try text(context)], what: "The packages it depends on")
         }
     }
 }

@@ -10,6 +10,12 @@ extension StatsStepsTests {
 
         """
 
+    /// A package that depends on the folder around it.
+    private static let exampleOfKit = """
+            Given the package Kit/Example depends on .., in the repository Kit
+
+        """
+
     /// The failing scenarios.
     static let failingForHistory: [FailingCase] = [
         FailingCase(
@@ -100,6 +106,32 @@ extension StatsStepsTests {
             """,
             failsAt: "the commits, oldest first",
             saying: "this is the second time"
+        ),
+        FailingCase(
+            "a package made twice",
+            exampleOfKit + exampleOfKit,
+            failsAt: "the package Kit/Example depends",
+            saying: "this is the second time"
+        ),
+        FailingCase(
+            "a function the diff doesn't add",
+            exampleOfKit + """
+                When SwiftStats diffs the first commit with the last
+                Then the only function the diff adds is one()
+
+            """,
+            failsAt: "the only function the diff adds",
+            saying: "later()"
+        ),
+        FailingCase(
+            "a package it doesn't depend on",
+            exampleOfKit + """
+                When SwiftStats backfills every commit
+                Then both scans say the package depends on example
+
+            """,
+            failsAt: "both scans say",
+            saying: "kit"
         )
     ]
 }

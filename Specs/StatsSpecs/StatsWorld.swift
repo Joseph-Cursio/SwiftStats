@@ -68,6 +68,9 @@ final class StatsWorld {
     /// The repository `Given the commits, oldest first, that each change
     /// total():` made, removed with the scenario.
     var historyStory: HistoryStory?
+    /// The package `Given the package … depends on …, in the repository …`
+    /// made, removed with the scenario.
+    var folderStory: FolderStory?
     /// The build's standard error.
     var standardError: String?
     /// The build's standard output, its task log.
@@ -186,6 +189,7 @@ final class StatsWorld {
     deinit {
         firstScan?.remove()
         historyStory?.remove()
+        folderStory?.remove()
         if let buildDirectory {
             try? FileManager.default.removeItem(at: buildDirectory)
         }

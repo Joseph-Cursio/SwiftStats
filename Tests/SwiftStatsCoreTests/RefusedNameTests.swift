@@ -25,7 +25,7 @@ struct RefusedNameTests {
         let root: URL
 
         func describePackage(at packageRoot: URL) throws -> DescribedPackage {
-            guard packageRoot.lastPathComponent == root.lastPathComponent else {
+            guard packageRoot.resolvingSymlinksInPath().path == root.resolvingSymlinksInPath().path else {
                 throw RefusedNameTests.sourceless
             }
             return HistoryRepository.DiskDescriber().describePackage(at: packageRoot)
@@ -140,7 +140,7 @@ struct RefusedNameTests {
         let before = try Data(contentsOf: index)
 
         let export = try RevisionExport.export(commit: commit, packagePath: "", from: repository.root)
-        defer { ScratchRegistry.shared.remove(RevisionExport.workDirectory(of: export.package)) }
+        defer { ScratchRegistry.shared.remove(export.work) }
 
         let names = try FileManager.default.subpathsOfDirectory(atPath: export.package.path).sorted()
         #expect(names == [
@@ -151,8 +151,7 @@ struct RefusedNameTests {
             #"Sources/Lib/caf\xE9.swift"#, #"bad\xFF.txt"#, #"fold\xE9/a.txt"#, #"fold\xE9/b.txt"#, #"link\xE9"#,
             #"sub\xE9"#
         ])
-        let work = RevisionExport.workDirectory(of: export.package)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: work.path) == [export.package.lastPathComponent])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: export.work.path) == ["disk"])
     }
 
     @Test("the note names five files at most, each as text a path can't be mistaken for")

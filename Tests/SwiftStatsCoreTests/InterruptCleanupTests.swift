@@ -41,12 +41,9 @@ struct InterruptCleanupTests {
     }
 
     /// The work directory holding the clone at `path`, which is
-    /// `<work>/targets/<T>/package`.
+    /// `<work>/targets/<T>/disk/<the package's path>`.
     private static func work(holding path: String) -> URL {
-        URL(fileURLWithPath: path)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        URL(fileURLWithPath: path.components(separatedBy: "/targets/")[0])
     }
 
     /// Whether a process with identifier `pid` exists.

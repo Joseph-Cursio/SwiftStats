@@ -3,7 +3,10 @@
 //  SwiftStatsCore
 //
 //  Runs `swift-infer index --target <T>` once per target (PRD §7.11), each
-//  in its own clone of the copy, so each writes a fresh index, and with its
+//  in its own clone of the copy, so each writes a fresh index, at a path
+//  that ends in the package's own, since swift-infer evaluates the manifest
+//  and SwiftPM names the package of `.package(path: "..")` after the folder
+//  above the clone, and with its
 //  own `TMPDIR`, which holds the lock files and temporary directories of
 //  the SwiftPM commands it starts. It does not hold the tool's manifest
 //  scratch (`swift-infer-manifest-scratch`): the tool puts that in
@@ -14,7 +17,8 @@
 //  move it and doesn't remove it, since another run may be using it. At
 //  most four run at once. A failure's text names the clone, the temporary
 //  directory, the copy and the directory holding them as `<copy>`,
-//  `<tmp>`, `<copy>` and `<work>`, so two scans fail with the same reason.
+//  `<tmp>`, `<copy>` and `<work>`, and the folders around the clone from
+//  it, as `<copy>/..`, so two scans fail with the same reason.
 //
 
 import Foundation
@@ -39,6 +43,8 @@ enum SwiftInferTargetRun {
         let copy: URL
         /// Where the clones are made.
         let work: URL
+        /// The package copied.
+        let root: URL
     }
 
     /// The most `swift-infer` processes run at once.
@@ -68,10 +74,15 @@ enum SwiftInferTargetRun {
     private static func run(_ invocation: Invocation, target: String) -> Result<[SwiftInferRow], Failure> {
         let (copy, work) = (invocation.copy, invocation.work)
         let directory = work.appendingPathComponent("targets").appendingPathComponent(target)
-        let clone = directory.appendingPathComponent("package")
+        let disk = directory.appendingPathComponent("disk")
+        let clone = disk.appendingPathComponent(invocation.root.resolvingSymlinksInPath().path)
         let temporary = directory.appendingPathComponent("tmp")
         do {
             try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: clone.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try FileManager.default.copyItem(at: copy, to: clone)
             _ = try ProcessRunner.run(
                 executable: invocation.executable.path,
@@ -89,12 +100,28 @@ enum SwiftInferTargetRun {
             }
             return .success(try SwiftInferIndex.decode(data).rows(target: target, root: clone))
         } catch {
+            let text = redacted(reason(for: error, replacing: []), clone: clone, disk: disk)
             let replacements = [
-                (clone, copyPlaceholder), (temporary, temporaryPlaceholder), (copy, copyPlaceholder),
-                (work, workPlaceholder)
+                (temporary, temporaryPlaceholder), (copy, copyPlaceholder), (work, workPlaceholder)
             ]
-            return .failure(Failure(description: reason(for: error, replacing: replacements)))
+            return .failure(Failure(description: redacted(text, replacing: replacements)))
         }
+    }
+
+    /// `text` with the folder `clone` as `<copy>` and each folder around it,
+    /// below `disk`, as `<copy>/..` and so on, only where a path ends: a
+    /// folder beside the clone can have a name that starts with the
+    /// clone's, and the path around the clone of an export
+    /// (`RevisionExport`) holds that export's temporary directory.
+    static func redacted(_ text: String, clone: URL, disk: URL) -> String {
+        var replacements: [(URL, String)] = []
+        var (folder, placeholder) = (clone, copyPlaceholder)
+        while folder.path.hasPrefix(disk.path + "/") {
+            replacements.append((folder, placeholder))
+            folder.deleteLastPathComponent()
+            placeholder += "/.."
+        }
+        return PathSpellings.redactedWherePathsEnd(text, replacing: replacements)
     }
 
     /// The text of `error`, redacted as `redacted(_:replacing:)` does. A

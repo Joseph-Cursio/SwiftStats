@@ -28,7 +28,7 @@ extension SnapshotWorkspace {
     ) throws -> (snapshot: ScannedSnapshot, note: String?) {
         let export = try RevisionExport.export(commit: commit, packagePath: git.packagePath, from: root)
         let exported = export.package
-        defer { ScratchRegistry.shared.remove(RevisionExport.workDirectory(of: exported)) }
+        defer { ScratchRegistry.shared.remove(export.work) }
         let state = GitState(commit: commit, branch: nil, isDirty: false, dirtyHash: nil, packagePath: git.packagePath)
         let scan = {
             let scanned = try exportScanner.scan(

@@ -103,12 +103,13 @@ struct LabelFixtureTests {
         guard GitReader.output(["cat-file", "-e", labels.commit], in: repository) != nil else {
             return
         }
-        let exported = try RevisionExport.export(
+        let export = try RevisionExport.export(
             commit: labels.commit,
             packagePath: labels.packagePath,
             from: repository
-        ).package
-        defer { try? FileManager.default.removeItem(at: RevisionExport.workDirectory(of: exported)) }
+        )
+        defer { try? FileManager.default.removeItem(at: export.work) }
+        let exported = export.package
         let directory = try SnapshotHarness.temporaryDirectory("Labels")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try SnapshotStore(at: directory.appendingPathComponent("stats.sqlite"))

@@ -8,6 +8,8 @@ struct StoryRepository {
     /// 2026-01-01T00:00:00Z.
     private static let firstDay = 1_767_225_600
 
+    /// The temporary folder that holds the repository and the stand-ins.
+    let folder: URL
     /// The repository's folder, which the package is at the top of.
     let root: URL
     /// The folder of the stand-ins.
@@ -15,9 +17,14 @@ struct StoryRepository {
 
     /// A new, empty repository.
     init() throws {
-        let folder = FileManager.default.temporaryDirectory
+        try self.init(folder: "package")
+    }
+
+    /// A new, empty repository at `path` in the temporary folder.
+    init(folder path: String) throws {
+        folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("StatsSpecs-\(UUID().uuidString)")
-        root = folder.appendingPathComponent("package")
+        root = folder.appendingPathComponent(path)
         tools = folder.appendingPathComponent("tools")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
@@ -40,6 +47,12 @@ struct StoryRepository {
         try write(version.files, in: root)
         try git(["add", "-A"], day: day)
         try git(["commit", "-q", "-m", version.subject], day: day)
+    }
+
+    /// Commits every file of the repository on day `day`.
+    func commitAll(day: Int) throws {
+        try git(["add", "-A"], day: day)
+        try git(["commit", "-q", "-m", "Day \(day)"], day: day)
     }
 
     /// Makes the file at `path` hold `text`, and commits it on day `day`
@@ -137,7 +150,7 @@ struct StoryRepository {
 
     /// Removes the repository, locked files too, and the stand-ins.
     func remove() {
-        try? FileClone.remove(root.deletingLastPathComponent())
+        try? FileClone.remove(folder)
     }
 
     /// Runs git in the repository, on day `day`, and gives what it prints.
