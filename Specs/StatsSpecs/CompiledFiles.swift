@@ -45,7 +45,12 @@ struct CompiledFiles {
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            try Data(file.source.utf8).write(to: url)
+            if let link = file.link {
+                let destination = root.appendingPathComponent(link).standardizedFileURL
+                try FileManager.default.createSymbolicLink(at: url, withDestinationURL: destination)
+            } else {
+                try Data(file.source.utf8).write(to: url)
+            }
         }
     }
 
@@ -57,6 +62,19 @@ struct CompiledFiles {
         } catch {
             throw StepFailure("The files don't compile, or there is no Xcode to compile them with: \(error)")
         }
+    }
+
+    /// Writes the build's list of the packages it compiles: this one, and
+    /// those in `folders`, by path from its folder.
+    func list(packagesIn folders: [String]) throws {
+        let packages: [[String: Any]] = ([""] + folders).map { folder in
+            let path = root.appendingPathComponent(folder).standardizedFileURL.path
+            let project = ["guid": "PACKAGE:" + path, "projectName": path, "projectDirectory": path]
+            return ["type": "project", "contents": project]
+        }
+        try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: packages)
+            .write(to: build.appendingPathComponent(NestedPackages.projectsName))
     }
 
     /// Compiles every module, in the package's order, with `options`; the

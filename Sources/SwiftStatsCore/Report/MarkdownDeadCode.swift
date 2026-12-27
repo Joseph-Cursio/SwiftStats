@@ -4,7 +4,9 @@
 //
 //  The report's Dead code section (M7, design §5, §7, §10.1), read only
 //  from stored facts (no run times): the `periphery` collector's status
-//  with a carry's date apart, outskirts' version and build (`sha256:` and
+//  with a carry's date apart, that the results are probably wrong when
+//  they are and the status doesn't say so, as an earlier snapshot's
+//  doesn't, outskirts' version and build (`sha256:` and
 //  10 hex digits, with its label), the two runs and their result counts,
 //  the retained public modules, then the unused production declarations
 //  by kind and the other hints, the dead records and the test-to-code
@@ -48,6 +50,10 @@ enum MarkdownDeadCode {
             return ["Not collected: \(MarkdownCarry.state(status))."] + carried
         }
         var lines = ["Status: \(MarkdownCarry.state(status))."] + carried
+        if let doubt = dead.doubt(records: scan.records, files: scan.files),
+            status?.reason?.contains(DeadCodeReport.doubtClaim) != true {
+            lines += ["", "**Probably wrong:** \(doubt).", ""]
+        }
         lines.append(tool(dead, run: runs.first { $0.name == PeripheryAdapter.name }))
         let results = DeadCodeRun.ordered.map { run in
             "\(run.rawValue) \(dead.runs.first { $0.name == run }?.results ?? 0)"

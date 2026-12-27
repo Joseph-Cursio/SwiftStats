@@ -11,6 +11,10 @@ extension StatsSteps {
 
     /// Defines the steps about unused code.
     static func defineUnusedCodeSteps(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("the file {word} of module {word} is a link to {word}") { world, context in
+            let names = context.arguments.map(\.text)
+            try world.link(names[0], module: names[1], to: names.last ?? "")
+        }
         try registry.define("SwiftStats decides whose public code counts as used") { world, _ in
             world.modulesInUse = try await world.findModulesInUse()
         }
@@ -26,7 +30,15 @@ extension StatsSteps {
         }
         try registry.define("outskirts finds {int} of the package's {int} functions unused") { world, context in
             let counts = context.arguments.compactMap { Int($0.text) }
-            world.unusedCodeWarning = .some(try StatsWorld.unusedCodeWarning(unused: counts[0], of: counts[1]))
+            let warning = try StatsWorld.unusedCodeWarning(unused: counts[0], of: counts[1], generated: 0)
+            world.unusedCodeWarning = .some(warning)
+        }
+        try registry.define(
+            "outskirts finds {int} of the package's {int} functions unused, all in a generated file"
+        ) { world, context in
+            let counts = context.arguments.compactMap { Int($0.text) }
+            let warning = try StatsWorld.unusedCodeWarning(unused: counts[0], of: counts[1], generated: counts[0])
+            world.unusedCodeWarning = .some(warning)
         }
         try registry.define("the report warns {string}") { world, context in
             let warning = try world.require(world.unusedCodeWarning)
@@ -48,11 +60,23 @@ extension StatsWorld {
     }
 
     /// The warning on a package of `count` functions, the first `unused` of
-    /// which outskirts finds unused; nil when there is none.
-    static func unusedCodeWarning(unused: Int, of count: Int) throws -> String? {
+    /// which outskirts finds unused, and the first `generated` of which are
+    /// in a generated file; nil when there is none.
+    static func unusedCodeWarning(unused: Int, of count: Int, generated: Int) throws -> String? {
         let world = StatsWorld()
-        let source = (0..<count).map { "func f\($0)() {}" }.joined(separator: "\n")
-        try world.write(source, to: "Sources/Kit/Kit.swift", module: "Kit")
+        let source = { (numbers: Range<Int>) in numbers.map { "func f\($0)() {}" }.joined(separator: "\n") }
+        try world.write(source(0..<generated), to: "Sources/Kit/Made.swift", module: "Kit")
+        try world.write(source(generated..<count), to: "Sources/Kit/Own.swift", module: "Kit")
+        let files = world.files.map { file in
+            FileRecord(
+                path: file.path,
+                module: file.module,
+                lines: 0,
+                strippedLines: 0,
+                generated: file.path.hasSuffix("Made.swift"),
+                sha256: ""
+            )
+        }
         let records = try world.collectFunctions().records
         let report = DeadCodeReport(
             version: PeripheryAdapter.checkedVersion,
@@ -64,7 +88,7 @@ extension StatsWorld {
             dropped: [:],
             deadLines: [:]
         )
-        return PeripheryAdapter.mostlyUnusedNote(report, records: records)
+        return report.doubt(records: records, files: files)
     }
 
     /// The folder `path`, a local package's, from the package's own, with a
@@ -76,11 +100,22 @@ extension StatsWorld {
         return path == "/" ? "../" : ".." + path + "/"
     }
 
+    /// Makes the file at `path`, of `module`, a link to the scenario's file
+    /// at `target`.
+    func link(_ path: String, module: String, to target: String) throws {
+        guard let file = files.first(where: { $0.path == target }) else {
+            throw StepFailure("There is no file \(target) to link to yet.")
+        }
+        try expect(files.contains { $0.path == path } == false, "\(path) is written twice.")
+        files.append(SwiftFile(path: path, module: module, source: file.source, link: target))
+    }
+
     /// The modules whose public code outskirts is told to take as used,
     /// when the package's modules are a library product and the files in a
     /// local package's folder are that package's.
     func findModulesInUse() async throws -> ModulesInUse {
         let folders = localPackages.map { Self.folderFromPackage($0.path) }
+        let direct = localPackages.filter { indirectPackages.contains($0.path) == false }
         let targets = try describedTargets()
         let isDependency = { (target: DescribedTarget) in
             target.sources.contains { source in folders.contains { source.hasPrefix($0) } }
@@ -90,7 +125,7 @@ extension StatsWorld {
         let package = DescribedPackage(
             name: "Package",
             targets: own,
-            dependencies: folders.map { folder in
+            dependencies: direct.map { Self.folderFromPackage($0.path) }.map { folder in
                 DescribedDependency(
                     identity: folder,
                     type: DescribedDependency.localType,
@@ -106,6 +141,7 @@ extension StatsWorld {
         return try await OwnThread.run {
             let folder = try CompiledFiles(package: package, files: files, dependencies: dependencies)
             defer { folder.remove() }
+            try folder.list(packagesIn: folders)
             let resolved = TargetResolver.resolve(package)
             let measured = PackageScanner.measure(
                 resolved,

@@ -69,6 +69,52 @@ Feature: Unused code
         | Examples |
         | Rules    |
 
+    # The package's own manifest doesn't name Base. Its files were taken for ones the package once had, so they were kept
+    # from outskirts, and what only Base uses counted as unused.
+    Scenario: A package reaches another through a local package
+      Given the local packages it depends on:
+        | name  | folder         | through |
+        | Hub   | Packages/Hub   |         |
+        | Base  | Packages/Base  | Hub     |
+      And the file Packages/Base/Sources/Base/Base.swift of module Base:
+        """swift
+        public func base() {}
+        """
+      And the file Packages/Hub/Sources/Hub/Hub.swift of module Hub:
+        """swift
+        import Base
+
+        public func hub() { base() }
+        """
+      And the file Sources/Rules/Rules.swift of module Rules:
+        """swift
+        import Hub
+
+        public func rules() { hub() }
+        """
+      When SwiftStats decides whose public code counts as used
+      Then the public code of these modules counts as used:
+        | module |
+        | Base   |
+        | Hub    |
+        | Rules  |
+
+    # Rules has no file but the link, so it had no code at all while the file was taken for the other package's alone.
+    Scenario: A source of the package is a link to a file of a local package
+      Given the local packages it depends on:
+        | name   | folder    |
+        | Shared | ../Shared |
+      And the file ../Shared/Sources/Shared/Shared.swift of module Shared:
+        """swift
+        public func shared() {}
+        """
+      And the file Sources/Rules/Linked.swift of module Rules is a link to ../Shared/Sources/Shared/Shared.swift
+      When SwiftStats decides whose public code counts as used
+      Then the public code of these modules counts as used:
+        | module |
+        | Rules  |
+        | Shared |
+
     Scenario: A package that depends on no other
       Given the file Sources/Rules/NamingRules.swift of module Rules:
         """swift
@@ -94,3 +140,8 @@ Feature: Unused code
         | unused | functions |
         | 10     | 20        |
         | 19     | 19        |
+
+    # A generator writes more than a package uses.
+    Scenario: The unused functions are in a generated file
+      When outskirts finds 60 of the package's 80 functions unused, all in a generated file
+      Then the report doesn't doubt it

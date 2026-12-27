@@ -18,6 +18,9 @@ extension StatsSteps {
         case name
         /// Its folder, from the package's own.
         case folder
+        /// The local package that depends on it, when the package itself
+        /// doesn't.
+        case through
     }
 
     /// The column of a table of files.
@@ -45,10 +48,16 @@ extension StatsSteps {
         }
         try registry.define("the local packages it depends on:") { world, context in
             let table = try context.dataTable()
-            _ = try checkedColumns(of: table, as: LocalPackageColumn.self)
-            let packages = try includedRows(of: table).map { StatsWorld.localPackage($0[0], in: $0[1]) }
+            let columns = try checkedColumns(of: table, as: LocalPackageColumn.self)
             try world.expectFirst(world.localPackages.isEmpty)
-            world.localPackages = packages
+            for row in try includedRows(of: table) {
+                let cells = Dictionary(uniqueKeysWithValues: zip(columns, row))
+                let package = StatsWorld.localPackage(cells[.name] ?? "", in: cells[.folder] ?? "")
+                world.localPackages.append(package)
+                if cells[.through]?.isEmpty == false {
+                    world.indirectPackages.insert(package.path)
+                }
+            }
         }
         try registry.define("the last scan's build directory holds:") { world, context in
             let table = try context.dataTable()
