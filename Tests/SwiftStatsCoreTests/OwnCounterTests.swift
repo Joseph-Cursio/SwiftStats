@@ -21,7 +21,7 @@ struct OwnCounterTests {
     private static func judged(_ code: String, own: String?, count: Int64 = 1) throws -> [Int] {
         let text = "func f() { " + code + " }"
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-        let marker = try #require(CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad"]).last)
+        let marker = try #require(CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad": []]).last)
         var regions = [RegionFixture.region(10..<text.count + 1, 1)]
         if let own {
             let range = try #require(text.range(of: own, options: .backwards))

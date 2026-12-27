@@ -20,7 +20,7 @@ struct CrashMarkerTests {
     /// rule, SwiftProjectLint's line and where its `!` is.
     private static func markers(_ text: String) throws -> [String] {
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-        return CrashMarkerPositions.markers(of: file, module: "Lib", getters: []).map { marker in
+        return CrashMarkerPositions.markers(of: file, module: "Lib", getters: [:]).map { marker in
             "\(marker.rule) \(marker.line) \(marker.position.line):\(marker.position.column)"
         }
     }
@@ -38,7 +38,8 @@ struct CrashMarkerTests {
             basis: basis,
             own: [],
             path: .unknown,
-            value: nil
+            value: nil,
+            isInClosure: false
         )
     }
 
@@ -185,25 +186,32 @@ struct CrashMarkerTests {
         #expect(CoverageMarkerLines.lines(of: marker, regions: regions, lines: []).isEmpty)
     }
 
-    @Test("a marker in a default argument or a static property has no count but by a region that starts there")
+    @Test("a marker in a closure, a default argument or a static property has no count of a region around that")
     func value() {
-        let marker = CrashMarkerPositions.Marker(
-            rule: "forceTry",
-            line: 1,
-            position: SourcePosition(line: 1, column: 12),
-            basis: .region,
-            own: [],
-            path: .unknown,
-            value: SourcePosition(line: 1, column: 8)
-        )
+        let markers = [false, true].map { isInClosure in
+            CrashMarkerPositions.Marker(
+                rule: "forceTry",
+                line: 1,
+                position: SourcePosition(line: 1, column: 12),
+                basis: .region,
+                own: [],
+                path: .unknown,
+                value: SourcePosition(line: 1, column: 8),
+                isInClosure: isInClosure
+            )
+        }
 
-        #expect(Self.lines([marker], [(1..<30, 2)], on: Self.partlyRun) == ["forceTry 0,1,0/1"])
-        #expect(Self.lines([marker], [(1..<30, 0), (7..<20, 0)], on: Self.partlyRun) == ["forceTry 0,1,0/1"])
-        #expect(Self.lines([marker], [(1..<30, 2), (8..<20, 0)], on: Self.partlyRun) == ["forceTry 1,0,0/1"])
-        #expect(Self.lines([marker], [(1..<30, 0), (10..<20, 1)], on: Self.partlyRun) == ["forceTry 0,0,0/1"])
+        for marker in markers {
+            #expect(Self.lines([marker], [(1..<30, 2)], on: Self.partlyRun) == ["forceTry 0,1,0/1"])
+            #expect(Self.lines([marker], [(1..<30, 2), (8..<20, 0)], on: Self.partlyRun) == ["forceTry 1,0,0/1"])
+            #expect(Self.lines([marker], [(1..<30, 0), (10..<20, 1)], on: Self.partlyRun) == ["forceTry 0,0,0/1"])
+        }
+        // Only a closure needs what is around it to run.
+        let unrun = markers.map { Self.lines([$0], [(1..<30, 0), (7..<20, 0)], on: Self.partlyRun) }
+        #expect(unrun == [["forceTry 0,1,0/1"], ["forceTry 1,0,0/1"]])
     }
 
-    @Test("a default argument and a static property's value start where the compiler stops counting", arguments: [
+    @Test("a closure, a default argument or a static property starts what a region around says nothing of", arguments: [
         ("func f() { func g(_ a: Int = b!) { } }", 28),
         ("func f() { struct A { init(_ a: Int = b!) { } } }", 37),
         ("func f() { struct A { subscript(_ a: Int = b!) -> Int { 1 } } }", 42),
@@ -214,36 +222,35 @@ struct CrashMarkerTests {
         ("func f() { struct A { @B(c!) static var d = 1 } }", 23),
         ("func f() { struct A { let b = c! } }", nil),
         ("func f() { struct A { lazy var b = c! } }", nil),
-        ("func f() { struct A { static let b = { c! }() } }", nil),
+        ("func f() { struct A { static let b = { c! }() } }", 38),
+        ("func f() { a { b! } }", 14),
+        ("func f() { a { func g(_ a: Int = b!) { } } }", 32),
+        ("func f() { a { var b: Int { c! } } }", nil),
         ("func f() { struct A { static var b: Int { c! } } }", nil),
         ("func f() { struct A { static func b() { c! } } }", nil),
-        ("func f() { func g(_ a: () -> Int = { b! }) { } }", nil),
+        ("func f() { func g(_ a: () -> Int = { b! }) { } }", 36),
         ("func f() { func g(_ a: Int = 1) { b! } }", nil),
         ("func f() { var a = b! }", nil)
     ] as [(String, Int?)])
     func valueStart(code: String, column: Int?) throws {
         let file = try #require(SourceDecoding.parsedFile(Data(code.utf8), path: "Sources/Lib/Lib.swift"))
-        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [])
+        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [:])
 
         #expect(markers.map { $0.value?.column } == [column])
     }
 
-    @Test("a property's getter that can throw is found by its name, and nothing else that throws is")
-    func throwingGetters() throws {
-        let text = """
-            struct A {
-                var a: Int { get throws { 1 } }
-                var `b`: Int { get async throws(C) { 1 } }
-                var c: Int { get async { try! d() } }
-                var e: Int { 1 }
-                subscript(f: Int) -> Int { get throws { 1 } }
-                func g() throws -> Int { 1 }
-            }
-            protocol H { var h: Int { get throws } }
-            """
-        let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-
-        #expect(ThrowingGetters.names(in: [file]) == ["a", "b", "h"])
+    @Test("a count worked out as below 0, which reads as the largest, says nothing of a marker")
+    func saturated() throws {
+        let markers = [Self.marker("forceTry", 12)]
+        #expect(Self.lines(markers, [(1..<30, 2), (10..<30, Int64.max)], on: Self.partlyRun) == ["forceTry 0,0,1/1"])
+        // Not on a line that such a count alone gives, either.
+        let line = CoverageLineIterator.Line(line: 1, executionCount: Int64.max, partlyRun: false)
+        #expect(Self.lines(markers, [(1..<30, Int64.max)], on: line) == ["forceTry 0,0,1/1"])
+        // Nor in code with a counter of its own.
+        let file = try #require(SourceDecoding.parsedFile(Data("let a = b ?? c!".utf8), path: "Sources/Lib/Lib.swift"))
+        let own = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [:])
+        #expect(Self.lines(own, [(1..<30, 2), (14..<16, Int64.max)], on: line) == ["forceUnwrap 0,0,1/1"])
+        #expect(Self.lines(own, [(1..<30, 2), (14..<16, 2)], on: line).isEmpty)
     }
 
     @Test("a marker in no region has no count")

@@ -4,8 +4,8 @@
 //
 //  The spans of declarations: the braces of functions and accessors,
 //  parameters' default values, the initial values of types' stored
-//  properties, getters that throw, what an `async let` binds, and closures,
-//  with what each is given to.
+//  properties, what an `async let` binds, and closures, with what each is
+//  given to.
 //
 
 import SwiftSyntax
@@ -23,9 +23,6 @@ struct DeclarationSpans {
 
         case .initializerClause(let clause):
             value(clause)
-
-        case .accessorDecl(let accessor):
-            throwingGetter(accessor)
 
         case .variableDecl(let variable):
             asyncLets(variable) + asyncValues(variable)
@@ -67,17 +64,6 @@ struct DeclarationSpans {
         let isLazy = variable.modifiers.contains { $0.name.tokenKind == .keyword(.lazy) }
         let written = binding.typeAnnotation?.type.trimmedDescription
         return [places.span(.initialValue, clause.value).named(written).flagged(isLazy)]
-    }
-
-    /// A property's getter when it can throw.
-    private func throwingGetter(_ accessor: AccessorDeclSyntax) -> [Span] {
-        let binding = accessor.parent?.parent?.parent?.as(PatternBindingSyntax.self)
-        guard accessor.accessorSpecifier.tokenKind == .keyword(.get),
-              accessor.effectSpecifiers?.throwsClause != nil,
-              let property = binding?.pattern.as(IdentifierPatternSyntax.self) else {
-            return []
-        }
-        return [places.span(.throwingGetter, accessor).named(property.identifier.plainName)]
     }
 
     /// The names an `async let` binds, each from there to its block's end.
@@ -123,11 +109,15 @@ struct DeclarationSpans {
             outer = Syntax(tuple)
         }
         let isValue = outer.keyPathInParent == \InitializerClauseSyntax.value
+        let call = call(of: outer)
         return places
             .span(.closure, node)
-            .named(receiver(of: outer).flatMap(written))
+            .named((call?.calledExpression).flatMap(written))
             .labelled(label(of: outer))
             .flagged(isValue)
+            .given(call?.argumentLabels)
+            .taking(call?.argumentInputs)
+            .counted(call.flatMap { index(of: outer, in: $0) })
     }
 
     /// The label of the argument `node` is.
@@ -138,16 +128,30 @@ struct DeclarationSpans {
         return node.parent?.as(LabeledExprSyntax.self).map { $0.label.map(\.plainName) ?? "_" }
     }
 
-    /// The function of the call `node` is a direct argument of.
-    private func receiver(of node: Syntax) -> ExprSyntax? {
+    /// How many arguments of `call` come before `node`, one of them.
+    private func index(of node: Syntax, in call: FunctionCallExprSyntax) -> Int? {
+        if let argument = node.parent?.as(LabeledExprSyntax.self) {
+            return call.arguments.firstIndex { $0.id == argument.id }
+                .map { call.arguments.distance(from: call.arguments.startIndex, to: $0) }
+        }
+        guard let trailing = node.parent?.as(MultipleTrailingClosureElementSyntax.self) else {
+            return call.arguments.count
+        }
+        let closures = call.additionalTrailingClosures
+        return closures.firstIndex { $0.id == trailing.id }
+            .map { call.arguments.count + 1 + closures.distance(from: closures.startIndex, to: $0) }
+    }
+
+    /// The call `node` is a direct argument of.
+    private func call(of node: Syntax) -> FunctionCallExprSyntax? {
         if node.keyPathInParent == \FunctionCallExprSyntax.trailingClosure {
-            return node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression
+            return node.parent?.as(FunctionCallExprSyntax.self)
         }
         guard node.keyPathInParent == \LabeledExprSyntax.expression
             || node.keyPathInParent == \MultipleTrailingClosureElementSyntax.closure else {
             return nil
         }
-        return node.parent?.parent?.parent?.as(FunctionCallExprSyntax.self)?.calledExpression
+        return node.parent?.parent?.parent?.as(FunctionCallExprSyntax.self)
     }
 
     /// A called name as written, without generic arguments: `Client`,

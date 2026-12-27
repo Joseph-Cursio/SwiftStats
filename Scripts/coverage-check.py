@@ -65,30 +65,51 @@ programs that record what ran. What this script can't tell:
     capture or pattern hides, a task's awaited `value`, and an awaited
     `async let`. When a region starts after a call there, or none can
     because the call ends a `try?` or a `return`, nothing else is, so a
-    getter of another package that threw goes unnoticed;
-  - that the compiler counts wrong in the second side of a `?:` in a
-    `while`'s later condition or a `for`'s `where`, or in a result builder
-    after an `if` whose own body a `try` may have left: a mark there that ran
-    can read as not run. In a builder with an `if`, one after a call that
-    threw can read as run, its count being below 0, which reads as the
-    largest. So can one in a `case` reached by `fallthrough` from one where a
-    `do` caught an error, and one after a getter whose value, a closure that
-    can throw, is called at once, or after a `throw` in a `do` in a `defer`.
-    One can be unsure though its count is right after two statements that
-    returned, or after an `else if` that returned beside a caught error;
+    getter of another package that threw goes unnoticed. A call of such a
+    name is taken to call what the getter gives only when that can be a
+    closure that can throw, or some other value when any type of the package
+    has a throwing `callAsFunction` (an optional, a collection or a type like
+    `Data` only when a protocol or another package's type has it here), and
+    when neither the arguments nor a function around the call that takes them
+    show that a function is called. The scan knows fewer of those functions,
+    none in another extension of the type or outside it, so it can be unsure
+    where this script isn't. `b.step()` can then be unsure though `b` has a
+    method `step`, since nothing says what `b` is; and the error of a getter
+    that gives a `@dynamicCallable` value which is called at once goes
+    unnoticed;
+  - whether a mark ran where the compiler's count can't be right: one below
+    0, which reads as the largest, or one worked out from such a count,
+    after an `if` with no `else` or one that throws in what may be a result
+    builder, in a `case` reached by
+    `fallthrough` from one that something left, or after a `throw` or the
+    like in a `defer`; or a count of 0 in what a loop that began tests on
+    each turn, a `while`'s conditions or a `for`'s `where`, where a `?:`'s
+    second side and the code after a call that can throw are worked out from
+    how often the loop began, or in what a `catch` tests, where they are from
+    how often it matched. All of these are unsure, whatever ran;
+  - that a function is a result builder's, but by the kinds of statement in
+    it and the counts after its `if`s and `switch`es, so one whose counts
+    fit both reads as any other;
   - which type an `.init(…)` inside a list makes: `onUse` leaves out the
     closure given to it;
+  - which of the initialisers with the same labels a call means, when the
+    types of the other arguments would tell: `onUse` counts the closure when
+    any of them can keep it for a parameter that is surely a function's. One
+    whose type nothing is known of (`content: AnyView`, `Comparator`) counts
+    only when there is no such one: that is seldom a function's, so a closure
+    it keeps beside one that calls its own is missed. The labels, the number
+    of arguments, defaults, what can take a closure with so many inputs and
+    that one never ran rule out the others. A first trailing closure is
+    matched as before Swift 6 too, whatever the package's language mode;
   - that an initialiser can only call its closure when the type has it from
     a protocol's extension or another package's class, or writes the
-    closure's type as an alias of a protocol or another package, or gives it
-    to a generic alias or type, or when the class has other initialisers
-    with the same labels: `onUse` counts the closure. The same when only a
-    `@testable` import shows the initialiser or alias, or the superclass is
-    part of a composition (`Base & Other`), though the scan sees those. Nor
-    which designated initialisers another package's class has, which one
-    under it must override to have its convenience ones. One in an `#if`
-    branch that isn't compiled is taken to be there, so `onUse` can leave a
-    closure out.
+    closure's type as an alias of a protocol or another package, or as a
+    generic type: `onUse` counts the closure. Nor which
+    designated initialisers another package's class has, which one under it
+    must override to have its convenience ones;
+  - which branch of an `#if` was compiled, but for an initialiser, which has
+    a coverage entry when it was. An alias in any branch is taken to be
+    there.
 
 A file's `generated` is the scan's own (`files`), as are its records and
 types. A scan whose `schemaVersion` is newer than this script knows
@@ -125,6 +146,7 @@ import argparse
 import bisect
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -167,6 +189,11 @@ def fail(message):
 def clamp(count):
     """A count as Int64: anything above Int64.max is saturated."""
     return min(int(count), INT64_MAX)
+
+
+def clamped(count):
+    """What a count that can be below 0 reads as in the export."""
+    return INT64_MAX if count < 0 else clamp(count)
 
 
 def run(command, cwd=None, stdin=None):
@@ -1248,6 +1275,11 @@ BLOCKS = {"body", "closure", "then", "otherwise", "guard else", "loop body", "re
 # The spans that say what a name means, not where code is: no region starts or
 # ends with one for its sake.
 NAMING = {"async let", "local name", "local alias", "type body"}
+# Types that no closure can be given for.
+NO_FUNCTIONS = set("""Array Bool CGFloat CGPoint CGRect CGSize Character ClosedRange Data Date Decimal Dictionary Double
+                      Duration Error Float IndexPath Int Int8 Int16 Int32 Int64 Never Range Result Selector Set
+                      StaticString String Substring TimeInterval UInt UInt8 UInt16 UInt32 UInt64 URL URLRequest UUID
+                      Void""".split())
 # How an entry's name ends when it is a closure's, and an autoclosure's.
 CLOSURE = re.compile(r"fU\d*_$")
 AUTOCLOSURE = re.compile(r"fu\d*_$")
@@ -1255,9 +1287,12 @@ AUTOCLOSURE = re.compile(r"fu\d*_$")
 
 class Span:
     """A piece of syntax the probe found: its kind and place, and the name,
-    label, partner, flag, modifiers and type `SpanKind.swift` gives it."""
+    label, partner, flag, modifiers, count, arguments (the labels of a
+    call's, in order) and inputs (of those that are closures, None for
+    another) `SpanKind.swift` gives it."""
 
-    __slots__ = ("kind", "start", "end", "name", "label", "partner", "flag", "modifiers")
+    __slots__ = ("kind", "start", "end", "name", "label", "partner", "flag", "modifiers", "count", "arguments",
+                 "inputs")
 
     def __init__(self, raw):
         self.kind = raw["kind"]
@@ -1268,6 +1303,9 @@ class Span:
         self.partner = position(raw["partner"]) if raw.get("partner") else None
         self.flag = raw["flag"]
         self.modifiers = raw.get("modifiers", "").split()
+        self.count = raw.get("count")
+        self.arguments = raw.get("arguments", "").split(":")[:-1]
+        self.inputs = [int(count) if count else None for count in raw.get("inputs", "").split(":")[:-1]]
 
     def holds(self, point):
         return self.start <= point < self.end
@@ -1295,16 +1333,35 @@ class Entry:
         self.end = max(r.end for r in code)
 
 
+class Counted:
+    """What the compiler counts some code with: the statements around it,
+    each with whether the code's count is worked out from another than the
+    statement's, and the stretches of code that come before it."""
+
+    def __init__(self):
+        self.statements = []
+        self.stretches = []
+        self.can_skip = False  # it can be counted without running
+        self.label = None  # the `case` label it is in
+        self.tester = None  # where the loop starts that tests it on each turn, or the `do` whose `catch` does
+
+    def add(self, other, is_worked_out):
+        """Adds what the code that `other` is for is counted with."""
+        self.statements += [(statement, is_worked_out or is_other) for statement, is_other in other.statements]
+        self.stretches += other.stretches
+        self.can_skip = self.can_skip or other.can_skip
+
+
 class SourceMarks:
     """One file's syntax beside its entries: whether each crash mark ran."""
 
-    def __init__(self, spans, entries, inactive, throwing):
+    def __init__(self, spans, entries, inactive, getters):
         """`inactive` holds the ranges the compiler skipped, whose code
-        neither leaves a function nor throws, and `throwing` the names of the
-        properties the package declares with `get throws`."""
+        neither leaves a function nor throws, and `getters` are those the
+        package declares with `get throws`, as this file sees them."""
         self.spans = [s for s in spans if not any(start <= s.start < end for start, end in inactive)]
         self.entries = entries
-        self.throwing = throwing
+        self.getters = getters
         # No region starts at a `!` or a name's place for its sake.
         self.starts = {s.start for s in self.spans if s.kind != "mark" and s.kind not in NAMING}
         self.by_kind = defaultdict(list)
@@ -1320,6 +1377,12 @@ class SourceMarks:
             self.outer[span] = around
         self.calm = {}
         self.uncounted = {}
+        self.falls = None  # `case` -> the `fallthrough`s that go on in it
+        self.lone = {}  # scope -> the last blocks of its `if`s with no `else`
+        self.allowed = {}  # scope -> whether it may be a result builder's, by its statements
+        self.builders = {}  # scope -> whether it is a result builder's
+        self.parents = {}  # span -> the block it is right in
+        self.blocks = {}  # statement -> the blocks of the `if` or `switch` it ends with
 
     def of(self, kinds):
         return [s for kind in sorted(kinds) for s in self.by_kind[kind]]
@@ -1362,49 +1425,278 @@ class SourceMarks:
             # The compiler leaves out what no code reaches, too.
             region, _ = self.region_at(point, self.entries)
             return "uncounted" if region is None or region.count > 0 else "unrun"
+        since = self.counted_with(point, entry)
+        if since.label is not None:
+            # The case's region counts its body, not its label.
+            return "unrun" if self.verdict(since.label.partner) == "unrun" else "unsure"
+        is_calm = scope is not None and scope.start == entry.start and self.is_calm(scope)
+        if any(self.is_doubtful(statement, is_worked_out, is_calm, point, region, entry)
+               for statement, is_worked_out in since.statements):
+            return "unsure"
+        if region.count == 0:
+            began, _ = self.region_at(since.tester, [entry]) if since.tester else (None, None)
+            return "unsure" if began is not None and began.count > 0 else "unrun"
+        if region.count >= INT64_MAX:
+            return "unsure"  # a count below 0, or one no program can come to
+        can_skip = since.can_skip or any(self.error_skips(error, since.stretches, point, region, entry)
+                                         for error in self.errors(entry))
+        return "unsure" if can_skip else "ran"
+
+    def counted_with(self, point, entry):
+        """What the compiler counts the code at `point` with."""
+        found = Counted()
         around = [s for s in self.spans if s.holds(point) and entry.start <= s.start and s.end <= entry.end]
         around.sort(key=Span.order)
         deferred = min((i for i, s in enumerate(around) if s.kind == "defer body"), default=len(around))
-        is_calm = scope is not None and scope.start == entry.start and self.is_calm(scope)
-        since = entry.start  # where the code counted with this began
-        can_skip = False
+        start = entry.start
         is_worked_out = False  # from another count than its statement's
+        is_unrun = False
         for index in range(len(around) - 1, -1, -1):
             span = around[index]
             in_defer = index > deferred
-            if span.kind == "statement" and is_calm and self.is_miscounted(span, entry):
-                # Its block began, so it ran, whatever its count: a count
-                # above 0 is right to say so, but one worked out from it, and
-                # 0, can be wrong.
-                if region.count == 0 or is_worked_out:
-                    return "unsure"
-            elif span.kind == "statement" and not is_calm:
-                # After a `break` its count can be below 0 too, which reads as
-                # the largest.
-                if (region.count in (0, INT64_MAX) or is_worked_out) and self.follows_break(span, entry):
-                    return "unsure"
-                if (region.count == 0 or is_worked_out) and self.follows_miscount(span, entry):
-                    return "unsure"
+            if span.kind == "statement":
+                found.statements.append((span, is_worked_out))
+            if span.kind == "tested":
+                found.tester = found.tester or span.partner
             if span.kind in SKIPPABLE:
-                can_skip = True
+                found.can_skip = True
             elif span.kind == "case label" and not in_defer:
-                # The case's region counts its body, not its label.
-                return "unrun" if self.verdict(span.partner) == "unrun" else "unsure"
+                found.label = span
+                break
             elif in_defer:
                 # The compiler starts no region in a `defer`.
-                can_skip = can_skip or span.kind in (COUNTED | WORKED_OUT) - {"repeat body", "repeat condition"}
+                found.can_skip = found.can_skip or span.kind in (COUNTED | WORKED_OUT) - {"repeat body",
+                                                                                         "repeat condition"}
             elif span.kind == "repeat condition":
-                since = span.partner
-                can_skip = can_skip or self.skips_condition(since)
+                start = span.partner
+                found.can_skip = found.can_skip or self.skips_condition(start)
                 break
             elif span.kind in COUNTED:
-                since = span.start
+                start = span.start
+                for word in self.falls_into(span):
+                    # The case has its own count and the count there.
+                    found.add(self.counted_with(word.start, entry), is_worked_out)
+                is_unrun = span.kind == "switch case" and self.is_unrun(span)
                 break
             is_worked_out = is_worked_out or span.kind in WORKED_OUT
-        if region.count == 0:
-            return "unrun"
-        can_skip = can_skip or any(self.error_skips(error, since, point, region, entry) for error in self.errors(entry))
-        return "unsure" if can_skip else "ran"
+        found.can_skip = found.can_skip or self.leaves_defer(point, entry)
+        if not is_unrun:  # nothing was thrown in a case that never ran
+            found.stretches.append((start, point))
+        return found
+
+    def falls_into(self, case):
+        """The `fallthrough`s that go on in `case`."""
+        if self.falls is None:
+            self.falls = defaultdict(list)
+            for word in self.of({"fallthrough"}):
+                left = self.case(word)
+                after = [s for s in self.of({"switch case"}) if left and s.partner == left.partner
+                         and s.start > left.start]
+                if after:
+                    self.falls[min(after, key=lambda s: s.start)].append(word)
+        return self.falls.get(case, [])
+
+    def case(self, word):
+        """The `case` that `word`, a `fallthrough`, is in."""
+        return self.innermost(s for s in self.of({"switch case"}) if s.surrounds(word))
+
+    def leaves_defer(self, point, entry):
+        """Whether a `throw`, `break` or the like before `point` in the
+        same `defer` can keep it from running, which isn't counted there."""
+        scope = self.scope(point)
+        return any(s.start < point and self.scope(s.start) is scope and self.in_defer(s, entry)
+                   and any(b.surrounds(s) and b.holds(point) for b in self.of({"defer body"})) and self.skips(s, point)
+                   for s in self.of({"leave", "fallthrough"}))
+
+    def is_doubtful(self, statement, is_worked_out, is_calm, point, region, entry):
+        """Whether the count of `region`, which holds `point` in
+        `statement`, can be wrong for what came before the statement. A
+        count above 0 is right to say that the code ran, unless something
+        that left was taken off since, or it is worked out from the count of
+        the statement (`is_worked_out`)."""
+        is_open = region.count in (0, INT64_MAX) or is_worked_out
+        # Where nothing leaves the function or its block before it, its block
+        # began, so it ran, whatever its count.
+        is_whole = is_calm or self.may_be_builder(self.scope(statement.start))
+        if is_open and is_whole and self.is_miscounted(statement, entry):
+            return True
+        # Too low a count that is above 0 is right that the code ran.
+        if region.count == 0 and self.follows_break(statement, entry):
+            return True
+        return any(is_open or self.may_have_left(end, point, region, entry)
+                   for end in self.lone_ifs(statement, entry))
+
+    # ---- result builders, which count the code after an `if` with no `else`
+    # as if the last block of the `if` ran for the `else` that isn't there
+
+    def lone_ifs(self, statement, entry):
+        """Where each `if` with no `else` ends that comes before `statement`
+        in its block, one in a loop too, and that a result builder counts
+        wrong."""
+        block, scope = self.parent(statement), self.scope(statement.start)
+        if block is None or not self.is_builder(scope, entry):
+            return []
+        return [then.end for then in self.lone[scope]
+                if then.end <= statement.start and block.surrounds(then)
+                and (self.missed(then, entry) is None
+                     or self.ended(then, entry, True) != self.missed(then, entry))]
+
+    def is_builder(self, scope, entry):
+        """Whether `scope` is a result builder's code. One can hold no
+        `return`, `guard`, `repeat`, `defer`, `catch`, `break`, `continue` or
+        `fallthrough`, and the count after a statement shows it."""
+        if scope not in self.lone:
+            followed = {s.partner for s in self.of({"otherwise"})}
+            self.lone[scope] = [then for then in self.of({"then"})
+                                if then.start not in followed and self.scope(then.start) is scope]
+            self.builders[scope] = (
+                bool(self.lone[scope]) and self.may_be_builder(scope)
+                and any(self.shows_builder(s, entry) for s in self.of({"statement"}) if self.scope(s.start) is scope))
+        return self.builders[scope]
+
+    def may_be_builder(self, scope):
+        """Whether `scope` holds nothing that no result builder's code can."""
+        if scope not in self.allowed:
+            barred = self.of({"guard else", "repeat body", "defer body", "catch body", "fallthrough"})
+            barred += [s for s in self.of({"leave"}) if s.name != "throw"]
+            self.allowed[scope] = scope is not None and all(self.scope(s.start) is not scope for s in barred)
+        return self.allowed[scope]
+
+    def shows_builder(self, statement, entry):
+        """Whether the count after `statement` is a result builder's: a
+        region starts after an `if` with no `else` whose blocks hold nothing
+        that changes the count (what leaves, a call that throws or a
+        `switch`), or the count is what the builder makes of the blocks of an
+        `if` or `switch`, and not what other code does."""
+        blocks, is_lone = self.branches(statement)
+        following = self.following(statement)
+        after = self.after(statement, following, entry) if blocks else None
+        if after is not None and is_lone and not any(
+                statement.surrounds(s) and self.scope(s.start) is self.scope(statement.start)
+                for s in self.of({"leave", "attempt", "throwing loop", "switch case"})):
+            return True
+        if after is None and following is not None:
+            after, _ = self.region_at(following.start, [entry])
+        if not blocks or after is None:
+            return False
+        usual, builders = (self.after_blocks(blocks, is_lone, entry, kind) for kind in (False, True))
+        return None not in (usual, builders) and after.count == clamped(builders) != clamped(usual)
+
+    def parent(self, span):
+        """The block `span` is right in."""
+        if span not in self.parents:
+            self.parents[span] = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(span))
+        return self.parents[span]
+
+    def branches(self, statement):
+        """The blocks of the `if` or `switch` that `statement` ends with, and
+        whether it is an `if` with no `else`."""
+        if statement in self.blocks:
+            return self.blocks[statement]
+        around = self.parent(statement)
+        scope = self.scope(statement.start)
+
+        def right_in(kind, block):
+            return [s for s in self.of({kind}) if statement.start <= s.start and s.end <= statement.end
+                    and self.parent(s) is block and self.scope(s.start) is scope]
+
+        found, is_lone = [], False
+        for then in right_in("then", around)[-1:]:
+            while then is not None:
+                found.append(then)
+                other = next((s for s in self.of({"otherwise"}) if s.partner == then.start), None)
+                is_lone = other is None
+                # An `else if` holds the next block itself, not in a statement.
+                then = other and next((s for s in right_in("then", other) if not any(
+                    other.surrounds(one) and one.start <= s.start and s.end <= one.end
+                    for one in self.of({"statement"}))), None)
+                if other is not None and then is None:
+                    found.append(other)
+        cases = right_in("switch case", around)
+        if cases and (not found or cases[-1].start > found[-1].end):
+            found, is_lone = [s for s in cases if s.partner == cases[-1].partner], False
+        self.blocks[statement] = found, is_lone
+        return self.blocks[statement]
+
+    def following(self, statement):
+        """The statement after `statement` in its block."""
+        around = self.parent(statement)
+        after = [s for s in self.of({"statement"}) if s.start >= statement.end and self.parent(s) is around]
+        return min(after, key=lambda s: s.start, default=None)
+
+    def after(self, statement, following, entry):
+        """The region that starts after `statement`: at its end, or in the
+        statement `following` it before anything there that starts one, and
+        that goes on to the end of their block; None when none does."""
+        around = self.parent(statement)
+        if following is None:
+            return next((r for r in entry.code if statement.end <= r.start < around.end), None)
+        last = max((s.end for s in self.of({"statement"}) if self.parent(s) is around), default=statement.end)
+        until = min((s.start for s in self.of({"attempt", "then", "guard else", "loop body", "repeat body", "do body",
+                                               "switch case"})
+                     if s.start >= following.start), default=last)
+        return next((r for r in entry.code if statement.end <= r.start <= max(until, following.start)
+                     and r.end >= last), None)
+
+    def after_blocks(self, blocks, is_lone, entry, as_builder):
+        """The count after a statement with these `blocks`, in a result
+        builder or elsewhere; None when one of them can't be told."""
+        ended = [self.ended(block, entry, as_builder) for block in blocks]
+        if is_lone:
+            ended.append(ended[-1] if as_builder else self.missed(blocks[-1], entry))
+        return None if None in ended else sum(ended)
+
+    def ended(self, block, entry, as_builder):
+        """How often the end of `block` was reached, by the compiler's count,
+        in a result builder or elsewhere; None when that can't be told."""
+        if block.flag:
+            return 0
+        inside = [s for s in self.of({"statement"}) if self.parent(s) is block]
+        last = max(inside, key=lambda s: s.start, default=None)
+        blocks, is_lone = self.branches(last) if last else ([], False)
+        if blocks and not any(last.end <= r.start < block.end for r in entry.code):
+            return self.after_blocks(blocks, is_lone, entry, as_builder)
+        region, _ = self.region_at((block.end[0], block.end[1] - 1), [entry])
+        return None if region is None or region.count >= INT64_MAX else region.count
+
+    def missed(self, then, entry):
+        """How often the condition of the block `then` was read and not met,
+        by the compiler's count; None when that can't be told."""
+        around = [s for s in self.of({"otherwise", "statement"}) if s.end == then.end and s.surrounds(then)]
+        whole = max(around, key=lambda s: (s.start, s.kind), default=None)  # from its `if` on
+        if whole is None:
+            return None
+        before, _ = self.region_at((then.start[0], then.start[1] - 1), [entry])
+        if before is None or before.start <= whole.start:
+            # The first condition has a region, but for one that binds.
+            first = (whole.start[0], whole.start[1] + len("if "))
+            read = next((r for r in entry.code if r.start == first), None)
+            if read is None and (whole.kind == "otherwise" or before is None or before.start == whole.start):
+                return None
+            before = read or before
+        begun, _ = self.region_at(then.start, [entry])
+        if before is None or begun is None or INT64_MAX in (before.count, begun.count):
+            return None
+        return before.count - begun.count
+
+    def may_have_left(self, since, point, region, entry):
+        """Whether something from `since` on, before `point`, can keep the
+        code there from running, which is taken off its count, unless the
+        counts show that a `try` threw nothing."""
+        scope = self.scope(point)
+        left = [*self.leaving(), *self.of({"fallthrough"}), *(s for s in self.of({"attempt"}) if s.name == "?")]
+        return any(since <= s.start and self.scope(s.start) is scope
+                   and (s.end <= point or (s.start < region.start and s.holds(point)))
+                   and (s.holds(point) if s.name == "?" else self.skips(s, point))
+                   and not (s.kind == "attempt" and s.end <= point and self.threw_nothing(s, entry)) for s in left)
+
+    def threw_nothing(self, attempt, entry):
+        """Whether the code after `attempt`, a `try`, has a region that ran as
+        often as that before it."""
+        before, _ = self.region_at(attempt.start, [entry])
+        after, _ = self.region_at(attempt.end, [entry])
+        return (before is not None and after is not None and after.start > attempt.start
+                and before.count == after.count < INT64_MAX)
 
     def skips_condition(self, start):
         """Whether the `repeat` body at `start` can be left without coming
@@ -1471,7 +1763,11 @@ class SourceMarks:
     def skips(self, leave, point):
         """Whether what leaves there can keep the code at `point`, which
         comes after it, from running: a `break` can't when it leaves a loop
-        the point isn't in, nor an error that a `do` before it catches."""
+        the point isn't in, a `fallthrough` when its `case` doesn't hold the
+        point, nor an error that a `do` before it catches."""
+        if leave.kind == "fallthrough":
+            left = self.innermost(s for s in self.of({"switch case"}) if s.surrounds(leave))
+            return left is None or left.holds(point)
         if leave.name in ("break", "continue"):
             left = self.left(leave)
             return left is None or left.holds(point)
@@ -1493,7 +1789,8 @@ class SourceMarks:
         """What can leave the `catch` blocks of the `do` at `start`."""
         bodies = [s for s in self.of({"catch body"}) if s.partner == start]
         scope = self.scope(start)
-        return [s for s in self.leaving() if self.scope(s.start) is scope and any(b.surrounds(s) for b in bodies)]
+        return [s for s in [*self.leaving(), *self.of({"fallthrough"})]
+                if self.scope(s.start) is scope and any(b.surrounds(s) for b in bodies)]
 
     def last_word(self, block):
         """The word that ends `block`, whose last statement leaves it."""
@@ -1524,13 +1821,16 @@ class SourceMarks:
         return found
 
     def is_miscounted(self, statement, entry):
-        """Whether a statement has another count than its block's start, in
-        a function nothing leaves early. In a result builder, the code after
-        an `if` with no `else` gets twice the count of the `if`'s body; and
-        in any function, a `break` is taken off the code after a `repeat`."""
+        """Whether a statement has another count than its block's start,
+        though nothing before it in the block can leave that. In a result
+        builder, the code after an `if` with no `else` gets twice the count
+        of the `if`'s body, and what an `if` that throws holds is taken off
+        the code before it; and in any function, a `break` is taken off the
+        code after a `repeat`."""
         block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
-        if block is None or any(block.surrounds(s) and s.start < statement.start and self.breaks_out(s, block)
-                                for s in self.of({"leave"}) if self.scope(s.start) is self.scope(statement.start)):
+        scope = self.scope(statement.start)
+        if block is None or any(block.surrounds(s) and s.start < statement.start and self.scope(s.start) is scope
+                                and self.skips(s, statement.start) for s in [*self.leaving(), *self.of({"fallthrough"})]):
             return False
         own, _ = self.region_at(statement.start, [entry])
         begun, _ = self.region_at(block.start, [entry])
@@ -1542,21 +1842,15 @@ class SourceMarks:
         block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
         before = [b for b in self.of({"repeat body"}) if block is not None and block.surrounds(b)
                   and b.end <= statement.start and self.scope(b.start) is self.scope(statement.start)]
-        return any(leave.name in ("break", "continue") and body.surrounds(leave) and self.breaks_out(leave, body)
+        return any(leave.name in ("break", "continue") and body.surrounds(leave) and self.is_own(leave, body)
                    and self.has_run(leave, body, entry) for body in before for leave in self.of({"leave"}))
 
-    def follows_miscount(self, statement, entry):
-        """Whether `statement` is, or comes after, one with another count
-        than the one before it in the block, which nothing left there: as
-        after an `if` with no `else` in a result builder."""
-        block = self.innermost(b for b in self.of(BLOCKS) if b.surrounds(statement))
-        before = [(s, self.region_at(s.start, [entry])[0]) for s in self.of({"statement"})
-                  if block is not None and block.surrounds(s) and s.start <= statement.start
-                  and self.innermost(b for b in self.of(BLOCKS) if b.surrounds(s)) is block]
-        return any(own is not None and after is not None and own.count != after.count and not any(
-            one.surrounds(s) and self.has_run(s, one, entry)
-            and (s.name not in ("break", "continue") or self.breaks_out(s, block)) for s in self.leaving())
-            for (one, own), (_, after) in zip(before, before[1:]))
+    def is_own(self, leave, body):
+        """Whether a `break` or `continue` is of the `repeat` whose braces are
+        `body`: it names that by no label, or by its own."""
+        left = self.left(leave)
+        return left is body or (left is not None and left.kind == "labelled statement" and left.surrounds(body)
+                                and not left.surrounds(self.parent(body)))
 
     def has_run(self, leave, around, entry):
         """Whether the code of `leave` ran, in the scope of `around`."""
@@ -1599,17 +1893,23 @@ class SourceMarks:
         bare name can be a local variable's or parameter's, which hides the
         property, or a global's, after whose getter the compiler does start
         a region, as after a call. What is called at once can be a function
-        of that name: a region after the call shows that it is."""
+        of that name: a region after the call shows that it is, unless the
+        property gives a closure that can throw as well."""
         is_awaited = any(s.start <= read.start and read.end <= s.end for s in self.of({"awaited"}))
         if read.kind == "member":
-            return read.name in self.throwing or (read.name == "value" and is_awaited)
+            return read.name in self.getters.names or (read.name == "value" and is_awaited)
         if read.kind not in ("name", "called"):
             return False
         meant = None if read.kind == "called" and read.flag else self.binding(read)
         if meant is not None:
             return is_awaited and meant.kind == "async let"
-        shown = {read.end, read.partner}
-        return read.name in self.throwing and not any(r.start in shown for e in self.entries for r in e.code)
+        if read.name not in self.getters.names or self.has_region(read.end):
+            return False
+        return not self.has_region(read.partner) or (read.kind == "called" and self.getters.gives(read))
+
+    def has_region(self, start):
+        """Whether a region starts at `start`."""
+        return any(region.start == start for entry in self.entries for region in entry.code)
 
     def is_local(self, read):
         """Whether the bare name `read` is a local variable or parameter,
@@ -1674,18 +1974,21 @@ class SourceMarks:
             last.add(attempt.end)
         return any(call.end in last for call in self.under({"call"}, attempt))
 
-    def error_skips(self, error, since, point, region, entry):
-        """Whether an error thrown after `since` can skip the code at
-        `point`, whose region counts it all the same."""
+    def error_skips(self, error, stretches, point, region, entry):
+        """Whether an error thrown in one of `stretches` can skip the code
+        at `point`, whose region counts it all the same."""
         thrower, places = error
         scope = self.scope(thrower.start)
         if scope is not self.scope(point):
             return False  # an error in a closure leaves the closure, and its call throws it on
         # One in the other side of the same `if` or `?:` can't.
         firsts = {s.start: s.end for s in self.of({"then", "ternary then"})}
-        others = [(s.partner, firsts[s.partner]) for s in self.of(WORKED_OUT) if s.holds(point)]
-        if not any(since <= place <= point and not any(start < place <= end for start, end in others)
-                   for place in places):
+
+        def is_before(place, since, end):
+            others = [(s.partner, firsts[s.partner]) for s in self.of(WORKED_OUT) if s.holds(end)]
+            return since <= place <= end and not any(start < place <= last for start, last in others)
+
+        if not any(is_before(place, *stretch) for place in places for stretch in stretches):
             return False
         if thrower.name in ("?", "async"):
             return thrower.holds(point)
@@ -1744,7 +2047,8 @@ class SourceMarks:
         loops = [s for s in self.of({"loop body", "repeat body"})
                  if s.surrounds(whole) and self.scope(s.start) is scope and not s.holds(point)]
         loops += [whole] if whole.kind != "do statement" else []
-        left = [s for s in self.leaving() if self.scope(s.start) is scope and self.skips(s, point)]
+        left = [s for s in [*self.leaving(), *self.of({"fallthrough"})]
+                if self.scope(s.start) is scope and self.skips(s, point)]
         if any(loop.surrounds(s) for loop in loops for s in left):
             return True
         return region.start != whole.end and (
@@ -1777,14 +2081,14 @@ class SourceMarks:
                         **{name: verdicts.count(name) for name in ("uncounted", "unrun", "unsure")}})
         return out
 
-    def runs_on_use(self, entry, record, called):
+    def runs_on_use(self, entry, record, only_calls):
         """Whether PRD §7.8 counts `entry`, which is attached to the type
         `record`, among what using an instance runs and building one
         doesn't: it is a lazy property's getter, or a closure that nothing
         called or that the type keeps. An autoclosure is neither, and nor is
         a closure in one that the type keeps, which no list there names.
-        `called` holds the labels of the closures the type's initialisers
-        can only call."""
+        `only_calls` says whether the type's initialiser can only call a
+        closure it is given."""
         if AUTOCLOSURE.search(entry.name):
             return False
         if not CLOSURE.search(entry.name):
@@ -1792,19 +2096,18 @@ class SourceMarks:
         if entry.code[0].count == 0:
             return True
         own = self.innermost(s for s in self.of({"closure"}) if s.start <= entry.start and entry.end <= s.end)
-        return own is not None and self.is_kept(own, record, called)
+        return own is not None and self.is_kept(own, record, only_calls)
 
-    def is_kept(self, closure, record, called):
+    def is_kept(self, closure, record, only_calls):
         """Whether the type `record` keeps a closure in an initial value: it
         is the whole value, or an argument of the type's own initialiser,
-        when none can only call a closure with its label (`called`). A first
-        trailing closure can have any label."""
+        unless that can only call it (`only_calls`)."""
         value = self.innermost(s for s in self.of({"initial value"}) if s.surrounds(closure))
         if value is None:
             return False
         if closure.flag and self.outer[closure] is value:
             return True
-        if closure.name is None or (closure.label in called if closure.label else called):
+        if closure.name is None:
             return False
         name = plain_names(record["name"])
         made = plain_names(closure.name).removesuffix(".init")
@@ -1815,22 +2118,94 @@ class SourceMarks:
             if call is None or (call.start, call.end) != (value.start, value.end):
                 return False
             made = plain_names((value.name or "").strip("()?! "))
-        return made in ("Self", name, f"{record['module']}.{name}") or (made and name.endswith("." + made))
+        is_own = made in ("Self", name, f"{record['module']}.{name}") or (made and name.endswith("." + made))
+        return bool(is_own) and not only_calls(closure)
+
+
+class Getters:
+    """The properties the package declares with `get throws`, as the file
+    `path` sees them."""
+
+    def __init__(self, spans, path, types=None):
+        self.path = path
+        self.types = types
+        self.named = defaultdict(list)
+        for file, per_file in spans.items():
+            for span in per_file:
+                if span.kind == "throwing getter":
+                    self.named[span.name].append((file, span))
+        self.names = set(self.named)
+        self.local = [s for s in spans[path] if s.kind == "function" and s.flag]
+
+    def gives(self, call):
+        """Whether what `call` calls can be a closure that such a property
+        gives and that can throw itself, not a function of its name. It is a
+        function when no such closure takes the call's arguments, or when a
+        function around it, or the type it is in, declares one of that name
+        and no such property."""
+        if not any(self.types is None or self.types.can_throw(file, getter, getter.label, call)
+                   for file, getter in self.named[call.name]):
+            return False
+        if call.flag and call.label not in ("self", "Self"):
+            return True  # of what, the source doesn't say
+        if not call.flag and any(s.name == call.name and s.holds(call.start) and takes(s.arguments, call.arguments)
+                                 for s in self.local):
+            return False
+        return self.types is None or not self.types.is_function(call, self.path)
+
+
+def takes(parameters, arguments):
+    """Whether a function with these `parameters`, each its label with a `=`
+    when it may be left out and a `*` when it takes any number, then a `/` and
+    its type, takes a call's `arguments`, given by their labels: nothing for a
+    first trailing closure. Each goes to the first parameter left that can
+    take it, and none that needs one may be passed over."""
+    left = [(*head_and_type(parameter), "=" in parameter) for parameter in parameters]
+    last = None  # the parameter that took the argument before
+    for index, argument in enumerate(arguments):
+        if argument == "_" and last is not None and last.endswith("*"):
+            continue
+        while True:
+            if not left:
+                return False
+            last, written, is_optional = left.pop(0)
+            if argument:
+                if last.rstrip("=*") == argument:
+                    break
+            elif written != "plain" and written_path(written).split(".")[-1] not in NO_FUNCTIONS:
+                # A closure leaves an optional one out for a later one that
+                # is needed before the next trailing closure's.
+                after = arguments[index + 1] if index + 1 < len(arguments) else None
+                between = itertools.takewhile(lambda one: one[0].rstrip("=*") != after, left)
+                if not (is_optional and any(not one[2] for one in between)):
+                    break
+            if not is_optional:
+                return False
+    return all(is_optional for _, _, is_optional in left)
+
+
+def head_and_type(parameter):
+    """A function's parameter's label, with its signs, and its type."""
+    head, _, written = parameter.partition("/")
+    return head, written
 
 
 class TypeNames:
-    """What the names of types mean in the package's sources, for the labels
-    of the closures a type's initialisers can only call. A type is known by
-    where it can be used, a file or a target, and its path; one of another
-    package, which an extension here can add to, has None for the place."""
+    """What the names of types mean in the package's sources, for which
+    initialiser a call can mean and what that can do with a closure. A type
+    is known by where it can be used, a file or a target, and its path; one of
+    another package, which an extension here can add to, has None for the
+    place."""
 
-    def __init__(self, package, spans, type_at):
+    def __init__(self, package, spans, type_at, runs):
         self.package = package
         self.type_at = type_at
+        self.runs = runs
         self.targets = {file["path"]: file["module"] for file in package.scan["files"]}
         self.imports = defaultdict(set)  # file -> the package's targets it imports
         self.whole = defaultdict(set)  # file -> those it doesn't import a single declaration of
         self.single = defaultdict(set)  # (file, name) -> those it imports that declaration of
+        self.testable = defaultdict(set)  # file -> the targets whose internal names it sees too (`@testable`)
         self.passed_on = passed_on = defaultdict(set)  # target -> those whose importers get its names (`@_exported`)
         by_name = {module: target for target, module in package.modules.items()}
         for path, per_file in spans.items():
@@ -1839,6 +2214,8 @@ class TypeNames:
                     self.imports[path].add(by_name[span.name])
                     found = self.single[(path, span.label)] if span.label else self.whole[path]
                     found.add(by_name[span.name])
+                    if "testable" in span.modifiers:
+                        self.testable[path].add(by_name[span.name])
                     if span.flag:
                         passed_on[self.targets[path]].add(by_name[span.name])
         for found in (*self.imports.values(), *self.whole.values()):
@@ -1854,9 +2231,16 @@ class TypeNames:
         self.aliases = defaultdict(list)  # (place, path of the type around it, name) -> [(file, span)]
         self.local_aliases = defaultdict(list)  # file -> spans
         self.classes = {}  # type -> (file, span)
-        self.initialisers = defaultdict(list)  # type -> [(file, span, parameters)]
+        self.initialisers = defaultdict(list)  # type -> [(file, span, parameters)] of those that were compiled
+        self.properties = defaultdict(list)  # struct -> [(file, span)] of what the initialiser Swift makes for it sets
+        self.functions = defaultdict(list)  # type, or (target, ()) for none -> its functions' spans
+        # The types with a function that a call of their value calls and that can throw. A type can have it from
+        # another, so any the package declares might have one.
+        self.callable = set()
+        self.protocols = set()
+        self.getters = defaultdict(set)  # the same for its properties with `get throws`
+        self.with_own = set()  # the types with an initialiser in their own braces, for which Swift makes none
         self.above = {}  # class -> the type it inherits
-        self.labels = {}  # (type, target) -> labels
         self.read(spans)
 
     def read(self, spans):
@@ -1867,6 +2251,8 @@ class TypeNames:
         for record in records:
             if record["kind"] != "extension":
                 self.types.add((self.place(record), self.path(record)))
+            if record["kind"] == "protocol":
+                self.protocols.add((self.place(record), self.path(record)))
         members = []
         for path, per_file in spans.items():
             for span in per_file:
@@ -1891,13 +2277,72 @@ class TypeNames:
                 if span.kind == "parameter":
                     parameters[span.partner].append(span)
             for span in per_file:
-                record = self.type_at(path, self.inside(span)) if span.kind in ("class", "initialiser") else None
+                known = span.kind in ("class", "initialiser", "stored property")
+                record = self.type_at(path, self.inside(span)) if known else None
+                if span.kind == "throwing getter" or (span.kind == "function" and not span.flag):
+                    around = self.type_at(path, span.start)
+                    home = self.home(around) if around else (self.targets[path], ())
+                    if span.kind == "function":
+                        self.functions[home].append(span)
+                        if span.name == "callAsFunction" and "throws" in span.modifiers:
+                            self.callable.add(home)
+                    else:
+                        self.getters[home].add(span.name)
                 if record is None:
                     continue
                 if span.kind == "class":
                     self.classes[self.home(record)] = path, span
-                else:
+                elif span.kind == "stored property":
+                    if record["kind"] == "struct":
+                        self.properties[self.home(record)].append((path, span))
+                elif not (span.flag and self.runs(path, span) is None):
                     self.initialisers[self.home(record)].append((path, span, parameters[span.start]))
+                    if record["kind"] != "extension":
+                        self.with_own.add(self.home(record))
+
+    def is_function(self, call, path):
+        """Whether `call`, of a bare name or of a member of `self`, calls a
+        function: the nearest type around it, or superclass of that, that
+        declares the name for something the call fits has it for one."""
+        around = self.around(path, call.start)
+        for home in around[:1] if call.flag else [*around, (self.targets[path], ())]:
+            tried = []
+            while home is not None and home not in tried:
+                if call.name in self.getters[home]:
+                    return False
+                if any(s.name == call.name and takes(s.arguments, call.arguments) for s in self.functions[home]):
+                    return True
+                tried.append(home)
+                home = self.superclass(home) if home in self.classes else None
+        return False
+
+    def can_throw(self, path, span, name, call, tried=()):
+        """Whether calling a value of the type `name`, with which `span` is
+        written in the file `path`, as `call` does can throw. Of a type that
+        nothing is known of, it is taken to when some type's can."""
+        # Values of these can only be called when another package's types, or
+        # a protocol's, which may be theirs, are given the function.
+        of_others = not self.callable <= self.types - self.protocols
+        if {"optional", "plain"} & set(span.modifiers):
+            return of_others
+        if "function" in span.modifiers:
+            return ("throws" in span.modifiers and set(call.arguments) <= {"_", ""}
+                    and span.count in (None, len(call.arguments)))
+        if name is None or span in tried or "generic" in span.modifiers:
+            return bool(self.callable)
+        found = self.meaning(path, span, name=name)
+        if found is None and written_path(name).split(".")[-1] in NO_FUNCTIONS:
+            return of_others
+        if found is None or found[0] != "alias":
+            return bool(self.callable)
+        return any(self.can_throw(file, alias, alias.name, call, (*tried, span)) for file, alias in found[1])
+
+    def around(self, path, point):
+        """The types and extensions around `point`, from the innermost: an
+        extension `A.B` is in `B` alone."""
+        holding = [record for record in self.package.types_by_file[path]
+                   if record_range(record)[0] <= point <= record_range(record)[1]]
+        return [self.home(record) for record in sorted(holding, key=record_range, reverse=True)]
 
     @staticmethod
     def inside(span):
@@ -1939,7 +2384,8 @@ class TypeNames:
         if {"private", "fileprivate"} & set(span.modifiers):
             return file == viewer
         target, own = self.targets[file], self.targets[viewer]
-        return target == own or (target in self.reach[own] and self.is_shared(span))
+        return (target == own or (target in self.reach[own] and self.is_shared(span))
+                or target in self.testable[viewer])
 
     @staticmethod
     def is_shared(span):
@@ -2003,16 +2449,12 @@ class TypeNames:
                 found = self.member(found[1], names[index], file)
         return found
 
-    def meaning(self, path, span, tried=(), is_type=False):
+    def meaning(self, path, span, tried=(), is_type=False, name=None):
         """What the type that `span`, in the file `path`, is written with
-        means there: the nearest declaration with that name counts."""
-        names = written_path(span.name).split(".")
-        # The types and extensions around it, from the innermost: an extension
-        # `A.B` is in `B` alone.
-        inside = self.inside(span)
-        around = [record for record in self.package.types_by_file[path]
-                  if record_range(record)[0] <= inside <= record_range(record)[1]]
-        around = [self.home(record) for record in sorted(around, key=record_range, reverse=True)]
+        means there, or `name`, one of the types it is written with: the
+        nearest declaration with that name counts."""
+        names = written_path(name or span.name).split(".")
+        around = self.around(path, self.inside(span))
         if span.kind == "class":  # its superclass is a name around it, not in it
             around = around[1:]
         found = ("type", around[0]) if names[0] == "Self" and around else None
@@ -2033,17 +2475,28 @@ class TypeNames:
         the package; None when it is no such type."""
         if known not in self.above:
             self.above[known] = None  # for a class that would inherit itself
-            path, span = self.classes[known]
-            found = self.meaning(path, span, (span,), True) if span.name else None
-            self.above[known] = found[1] if found and found[0] == "type" else None
+            found = self.composed(*self.classes[known])
+            self.above[known] = next((one for one in found if one in self.classes), next(iter(found), None))
         return self.above[known]
+
+    def composed(self, path, span, tried=()):
+        """The types that `span` is written with: more than one for `A & B`,
+        or for an alias of that."""
+        found = []
+        for name in (span.name or "").split("&") if span not in tried else ():
+            meant = self.meaning(path, span, (*tried, span), name=name.strip()) if name.strip() else None
+            if meant is not None and meant[0] == "alias":
+                found += self.composed(*meant[1][0], (*tried, span))
+            elif meant is not None and meant[0] == "type":
+                found.append(meant[1])
+        return found
 
     def only_calls(self, path, span, tried=()):
         """Whether the type of a parameter, or of an alias, is a function's
         that isn't `@escaping`. Of an alias declared twice in a target, in
         the branches of an `#if`, one is enough, but each target must have
         one: a file that imports the name from two means one of them."""
-        if span.flag or span.name is None or span in tried:
+        if span.flag or span.name is None or span in tried or "kept" in span.modifiers:
             return span.flag
         found = self.meaning(path, span)
         if found is None or found[0] != "alias":
@@ -2054,29 +2507,48 @@ class TypeNames:
         return all(any(self.only_calls(file, alias, (*tried, span)) for file, alias in aliases)
                    for aliases in by_target.values())
 
-    def usable(self, found, target):
-        """Those of the initialisers `found` that the target can use."""
-        return [(file, span, parameters) for file, span, parameters in found if self.targets[file] == target
-                or (self.targets[file] in self.reach[target] and self.is_shared(span))]
+    def takes_closure(self, path, span, tried=()):
+        """Whether the type of a parameter, or of an alias, is a function's,
+        kept or not, or an optional one's; None when nothing says, as for a
+        generic type or one another package declares."""
+        if "function" in span.modifiers or "escaping" in span.modifiers:
+            return True
+        if "generic" in span.modifiers:
+            return None
+        if span.name is None or span in tried:
+            return False
+        if written_path(span.name) in NO_FUNCTIONS or "&" in span.name:
+            return False
+        found = self.meaning(path, span)
+        if found is None or found[0] != "alias":
+            return None if found is None else False
+        answers = [self.takes_closure(file, alias, (*tried, span)) for file, alias in found[1]]
+        return True if True in answers else None if None in answers else False
 
-    def made_by(self, known, target, tried=()):
-        """The initialisers the type `known` has in `target`: its own and
-        those it inherits, but for any with the labels of its own, which may
-        be the same one declared again. A class with no
-        designated initialiser of its own inherits its superclass's, and one
-        that overrides all of those the convenience ones."""
-        found = self.usable(self.initialisers[known], target)
+    def made_by(self, known, closure, viewer, tried=()):
+        """The initialisers of the type `known` that a call in the file
+        `viewer` that gives `closure` can mean: its own and those it
+        inherits, but for any with the labels of one of its own that the
+        call can mean and that overrides one. One that
+        never ran isn't meant. A class with no designated initialiser of its
+        own inherits its superclass's, and one that overrides all of those
+        the convenience ones."""
+        own = self.initialisers[known]
+        found = [one for one in own if self.can_see(one[0], one[1], viewer) and self.runs(one[0], one[1]) != 0
+                 and self.given(closure, one[0], one[2])]
         if known not in self.classes or known in tried:
             return found
         above = self.superclass(known)
         if above is None:
             return found
-        home = self.targets[self.classes[known][0]]
+        home = self.classes[known][0]
         needed = self.designated(above)
-        own = self.initialisers[known]
-        inherited = [one for one in self.made_by(above, home, (*tried, known))
-                     if all(mine[1].label != one[1].label for mine in own)]
-        if any(self.targets[file] != home and not {"public", "open"} & set(span.modifiers) for file, span, _ in needed):
+        inherited = [one for one in self.made_by(above, closure, viewer, (*tried, known))
+                     if self.can_see(one[0], one[1], home) and "private" not in one[1].modifiers and not any(
+                         mine[1].label == one[1].label and {"override", "required"} & set(mine[1].modifiers)
+                         for mine in found)]
+        if any(self.targets[file] not in {self.targets[home], *self.testable[home]}
+               and not {"public", "open"} & set(span.modifiers) for file, span, _ in needed):
             # Another target can't tell that all of them are there.
             inherited = [one for one in inherited if "convenience" not in one[1].modifiers]
         if any("convenience" not in span.modifiers for _, span, _ in own):
@@ -2085,7 +2557,7 @@ class TypeNames:
             if Counter([span.label for _, span, _ in needed] or [""]) - overriding:
                 return found
             inherited = [one for one in inherited if "convenience" in one[1].modifiers]
-        return found + self.usable(inherited, target)
+        return found + inherited
 
     def designated(self, known, tried=()):
         """The designated initialisers a class has, its superclass's when it
@@ -2096,14 +2568,123 @@ class TypeNames:
         above = self.superclass(known)
         return self.designated(above, (*tried, known)) if above else []
 
-    def called_labels(self, record):
-        """The labels of the closures an initialiser of `record`'s type, own
-        or inherited, can only call."""
-        key = self.home(record), record["module"]
-        if key not in self.labels:
-            self.labels[key] = {span.label for path, _, parameters in self.made_by(*key)
-                                for span in parameters if self.only_calls(path, span)}
-        return self.labels[key]
+    def only_called(self, closure, record, path):
+        """Whether `record`'s type can only call `closure`, which its
+        initialiser is given in the file `path`: none that the call can mean,
+        by its arguments, can keep it, and there is one. One whose
+        parameter's type says nothing doesn't count beside another, since that
+        is seldom a function's, and alone keeps it. The initialiser Swift
+        makes for a struct keeps it, but for a property with a result
+        builder that isn't a function's."""
+        known = self.home(record)
+        only = []  # for each parameter that is a function's, whether it can only be called
+        for file, _, parameters in self.made_by(known, closure, path):
+            only += [self.only_calls(file, one) for one in self.given(closure, file, parameters)
+                     if self.takes_closure(file, one)]
+        if known not in self.with_own and self.properties[known]:
+            file = self.properties[known][0][0]
+            for one in self.given(closure, file, [span for _, span in self.properties[known]]):
+                if self.takes_closure(file, one):
+                    only.append(False)
+                elif "builder" in one.modifiers:
+                    only.append(True)
+        return bool(only) and all(only)
+
+    def can_be_void(self, path, span, name, tried=()):
+        """Whether the type `name`, in what `span` is written with, is `Void`,
+        by an alias too, or a generic type or its member, which can be."""
+        names = written_path(name).split(".")
+        if names[-1] == "Void" or span in tried:
+            return True
+        found = self.meaning(path, span, name=name)
+        if found is None and len(names) > 1:  # what a generic type's member is, nothing says
+            first = self.meaning(path, span, name=names[0])
+            return first is not None and first[0] == "alias" and "generic" in first[1][0][1].modifiers
+        if found is None or found[0] != "alias":
+            return False
+        return any("generic" in alias.modifiers
+                   or (alias.name is not None and self.can_be_void(file, alias, alias.name, (*tried, span)))
+                   for file, alias in found[1])
+
+    def given(self, closure, path, parameters):
+        """Those of an initialiser's `parameters` its call can give
+        `closure` for: none when the call can't mean that initialiser. A
+        first trailing closure is matched from the first parameter on, and
+        before Swift 6 from the last one too."""
+        found = set()
+        for backward in {False, "" in closure.arguments}:
+            parameter = self.match(closure, path, parameters, backward)
+            if parameter is not None:
+                found.add(parameter)
+        return found
+
+    def match(self, closure, path, parameters, backward):
+        """The one of `parameters` that Swift matches `closure` with, going
+        through the call's arguments in order; None when they don't fit."""
+        labels, found, following = closure.arguments, None, 0
+        trailing = labels.index("") if "" in labels else len(labels)
+        last = len(parameters) - (len(labels) - trailing)  # what a first trailing closure is for, from the last one
+        for index, parameter in enumerate(parameters):
+            is_optional = bool({"default", "variadic"} & set(parameter.modifiers))
+            fits = following < len(labels) and labels[following] == parameter.label
+            has_inputs = following < len(labels) and self.has_inputs(path, parameter, closure.inputs[following])
+            if following == trailing < len(labels):
+                can_take = self.takes_closure(path, parameter)
+                fits = has_inputs and (can_take is not False or "builder" in parameter.modifiers)
+                if backward:
+                    fits = fits and index >= last
+                elif is_optional and fits:
+                    # One that needs no argument is left out when a later one does.
+                    after = labels[trailing + 1] if trailing + 1 < len(labels) else None
+                    fits = not self.is_needed(path, parameters[index + 1:], after, can_take is None)
+            elif fits and (not has_inputs or (
+                    (following == closure.count or following > trailing) and "builder" not in parameter.modifiers
+                    and self.takes_closure(path, parameter) is False)):
+                return None
+            if not fits:
+                if not is_optional:
+                    return None
+                continue
+            while True:
+                found = parameter if following == closure.count else found
+                following += 1
+                # A variadic one takes the trailing closure after its own too.
+                more = {"_"} if backward and index < last else {"_", ""}
+                if "variadic" not in parameter.modifiers or following == len(labels) or labels[following] not in more:
+                    break
+        return found if following == len(labels) else None
+
+    def has_inputs(self, path, parameter, count):
+        """Whether a closure written with `count` inputs, or None for another
+        argument, can be of the type of `parameter`, as far as is known. One
+        with several can take a tuple apart."""
+        needed = self.inputs(path, parameter)
+        return None in (count, needed) or count == needed or (needed == 1 and count > 1)
+
+    def inputs(self, path, span, tried=()):
+        """How many inputs a closure of the type `span` is written with has;
+        None when nothing says, or several aliases may."""
+        if "function" in span.modifiers:
+            is_void = any(self.can_be_void(path, span, name) for name in span.arguments)
+            return None if is_void else span.count
+        if span.name is None or span in tried:
+            return None
+        found = self.meaning(path, span)
+        if found is None or found[0] != "alias" or len(found[1]) != 1:
+            return None
+        return self.inputs(*found[1][0], (*tried, span))
+
+    def is_needed(self, path, parameters, label, is_unknown):
+        """Whether one of `parameters`, up to the one with `label`, has to be
+        given, or is a function's where the type before them `is_unknown`:
+        that is seldom a function's."""
+        for parameter in parameters:
+            if parameter.label == label:
+                return False
+            if (not {"default", "variadic"} & set(parameter.modifiers)
+                    or (is_unknown and self.takes_closure(path, parameter))):
+                return True
+        return False
 
 
 def read_spans(probe, root, files):
@@ -2282,10 +2863,10 @@ class Mapping:
         """Adds what `report` holds from scan schema 12 on: each file's
         `markers` and `generated`, and each attachment's `onUse` and
         `generated`. `spans` is the probe's reading of the production files."""
-        throwing = {s.name for per_file in spans.values() for s in per_file if s.kind == "throwing getter"}
-        marks = {path: SourceMarks(spans[path], self.entries_by_file[path], self.inactive[path], throwing)
+        names = TypeNames(self.package, spans, self.type_at, self.runs)
+        marks = {path: SourceMarks(spans[path], self.entries_by_file[path], self.inactive[path],
+                                   Getters(spans, path, names))
                  for path in self.file_lines}
-        names = TypeNames(self.package, spans, self.type_at)
         generated = {file["path"] for file in self.package.scan["files"] if file["generated"]}
         for item in report["files"]:
             item["markers"] = marks[item["file"]].lines(self.file_lines[item["file"]])
@@ -2296,9 +2877,20 @@ class Mapping:
             item["generated"] = files <= generated
             regions = defaultdict(list)
             for path, entry, record in self.attached_types[key]:
-                if marks[path].runs_on_use(entry, record, names.called_labels(record)):
+                def only_calls(closure, path=path, record=record):
+                    return names.only_called(closure, record, path)
+
+                if marks[path].runs_on_use(entry, record, only_calls):
                     regions[path] += entry.code
             item["onUse"] = tally(r.count for per_file in regions.values() for r in deduplicated(per_file))
+
+    def runs(self, path, span):
+        """How often the initialiser `span` ran, or None when the compiler
+        left it out, as it does in a branch of an `#if` it doesn't take. In a
+        file with no entry at all nothing says either, so then 1."""
+        entries = self.entries_by_file[path]
+        own = [entry.code[0].count for entry in entries if span.holds(entry.start) and entry.end == span.end]
+        return max(own, default=None) if entries else 1
 
     def linked_modules(self):
         return {module for kind, _, module, _ in self.classes.values() if kind in ("kept", "unmapped")}

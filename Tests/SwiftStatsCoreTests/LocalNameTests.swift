@@ -17,7 +17,7 @@ struct LocalNameTests {
     /// region shows it. A property called `bad` has a getter that can throw.
     private static func causes(_ code: String) throws -> [UncountedErrors.Cause] {
         let file = try #require(SourceDecoding.parsedFile(Data(code.utf8), path: "Sources/Lib/Lib.swift"))
-        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad"])
+        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad": []])
         guard case .afterReads(let causes) = try #require(markers.last).basis else {
             return []
         }

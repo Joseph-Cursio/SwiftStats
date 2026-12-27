@@ -33,6 +33,14 @@ struct TypeSpans {
         case .importDecl(let declaration):
             [imported(declaration)]
 
+        case .associatedTypeDecl(let declaration):
+            [any(Syntax(declaration), called: declaration.name)]
+
+        case .genericParameter(let parameter):
+            // parameter < list < clause < type
+            node.parent?.parent?.parent?.isProtocol(DeclGroupSyntax.self) == true
+                ? [any(node, called: parameter.name)] : []
+
         case .memberBlock:
             [places.span(.typeBody, node)]
 
@@ -45,22 +53,36 @@ struct TypeSpans {
     private func initialiser(_ declaration: InitializerDeclSyntax) -> [Span] {
         let parameters = declaration.signature.parameterClause.parameters
         let labels = parameters.map { $0.firstName.plainName + ":" }.joined()
-        let generics = declaration.genericParameterClause?.parameters.map(\.name.plainName) ?? []
         let whole = places.span(.initialiser, declaration)
             .labelled(labels)
             .modified(modifiers(declaration.modifiers, of: declaration))
+            .flagged(isConditional(declaration))
         let start = places.start(of: declaration)
-        return [whole] + parameters.map { parameter($0, generics: generics).with(start) }
+        return [whole] + parameters.map { parameter($0).with(start) }
     }
 
     /// An initialiser's parameter. One that takes any number of values keeps
-    /// closures in an array, so its type isn't a closure's, and nor is one
-    /// of the initialiser's own generic types.
-    private func parameter(_ parameter: FunctionParameterSyntax, generics: [String]) -> Span {
+    /// closures in an array, so its type isn't a closure's.
+    private func parameter(_ parameter: FunctionParameterSyntax) -> Span {
+        let words = (parameter.defaultValue == nil ? [] : ["default"])
+            + (parameter.isVariadic ? ["variadic", "kept"] : [])
         let span = places.span(.parameter, parameter).labelled(parameter.firstName.plainName)
-        let name = parameter.type.as(IdentifierTypeSyntax.self)?.name.plainName ?? ""
-        let isSingle = parameter.ellipsis == nil && generics.contains(name) == false
-        return isSingle ? typed(span, parameter.type) : span
+        let read = typed(span, parameter.type, words: words.joined(separator: " "))
+        return read.flagged(read.flag && parameter.isVariadic == false)
+    }
+
+    /// The alias that a generic or associated type, called `name`, is.
+    private func any(_ node: Syntax, called name: TokenSyntax) -> Span {
+        places.span(.typeAlias, node).labelled(name.plainName).modified("generic")
+    }
+
+    /// Whether a declaration, or a type around it, is in an `#if`.
+    private func isConditional(_ declaration: some SyntaxProtocol) -> Bool {
+        var around = declaration.parent
+        while let node = around, node.is(IfConfigDeclSyntax.self) == false {
+            around = node.parent
+        }
+        return around != nil
     }
 
     /// A type alias; one in a function or closure reaches from there to its
@@ -74,9 +96,8 @@ struct TypeSpans {
             from: alias.positionAfterSkippingLeadingTrivia,
             to: end ?? alias.endPositionBeforeTrailingTrivia
         )
-        return typed(span, alias.initializer.value)
+        return typed(span, alias.initializer.value, words: modifiers(alias.modifiers, of: alias))
             .labelled(alias.name.plainName)
-            .modified(modifiers(alias.modifiers, of: alias))
     }
 
     /// The statements `declaration` is one of, those around an `#if` when it
@@ -102,13 +123,14 @@ struct TypeSpans {
 
     /// An import and the module it names.
     private func imported(_ declaration: ImportDeclSyntax) -> Span {
-        let isPassedOn = declaration.attributes.contains { element in
-            element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
+        let attributes = declaration.attributes.compactMap { element in
+            element.as(AttributeSyntax.self)?.attributeName.trimmedDescription
         }
         return places.span(.importedModule, declaration)
             .named(declaration.path.first?.name.plainName)
             .labelled(declaration.importKindSpecifier == nil ? nil : declaration.path.last?.name.plainName)
-            .flagged(isPassedOn)
+            .flagged(attributes.contains("_exported"))
+            .modified(attributes.contains("testable") ? "testable" : "")
     }
 
     /// The modifiers of a declaration. One that doesn't say who can use it
@@ -119,27 +141,22 @@ struct TypeSpans {
         while let node = around, node.isProtocol(DeclGroupSyntax.self) == false {
             around = node.parent
         }
-        let outer = around?.as(ExtensionDeclSyntax.self)?.modifiers.map(\.name.text) ?? []
+        // In a private extension that is the file.
+        let outer = around?.as(ExtensionDeclSyntax.self)?.modifiers
+            .map { $0.name.text == "private" ? "fileprivate" : $0.name.text } ?? []
         let access = words.contains(where: Self.accessWords.contains) ? [] : outer
         return (words + access).joined(separator: " ")
     }
 
-    /// `span`, flagged when `type` is a function type without `@escaping`,
-    /// so what is given a closure for it can only call it, or with the name
-    /// that is the type. An optional closure can be kept, and one given for
-    /// an `@autoclosure` is what that returns.
-    private func typed(_ span: Span, _ type: TypeSyntax) -> Span {
-        if let tuple = type.as(TupleTypeSyntax.self), let only = tuple.elements.first, tuple.elements.count == 1 {
-            return typed(span, only.type)
-        }
-        guard let attributed = type.as(AttributedTypeSyntax.self) else {
-            let isName = type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self)
-            return span.flagged(type.is(FunctionTypeSyntax.self)).named(isName ? type.trimmedDescription : nil)
-        }
-        let isOther = attributed.attributes.contains { element in
-            let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription
-            return name == "escaping" || name == "autoclosure"
-        }
-        return isOther ? span : typed(span, attributed.baseType)
+    /// `span` with what `type` says of a closure given for it, after the
+    /// `words` it has already: flagged when it can only be called.
+    private func typed(_ span: Span, _ type: TypeSyntax, words: String) -> Span {
+        let written = WrittenType(type)
+        return span
+            .named(written.name)
+            .flagged(written.onlyCalls)
+            .counted(written.inputs)
+            .given(written.onlyInput.map { $0 + ":" })
+            .modified(([words] + written.words).filter { $0.isEmpty == false }.joined(separator: " "))
     }
 }

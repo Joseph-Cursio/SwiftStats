@@ -19,7 +19,7 @@ struct StoredClosuresTests {
         let files = try [opening + "\n" + member + "\n}", other].enumerated().map { index, text in
             try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Kit/\(index).swift"))
         }
-        let callers = ClosureCallers(files: files.map { ("Kit", $0) })
+        let callers = ClosureCallers(files: files.map { ("Kit", $0) }, counts: EntryCounts())
         return StoredClosures.starts(in: files[0], module: "Kit", callers: callers).map(\.column).sorted()
     }
 
@@ -73,19 +73,19 @@ struct StoredClosuresTests {
         #expect(try Self.columns("var a = { 1 }; " + declared, in: "struct Client {") == [9])
     }
 
-    @Test("one given for a label isn't when another initialiser takes one it can't keep for the same", arguments: [
-        ("init(c: () -> Int) { }", [26, 33]),
-        ("init(c: B) { }", [26, 33]),
-        ("init(b: () -> Int) { }", [33]),
-        ("init(b: B) { }", [33]),
-        ("init(`b`: () -> Int) { }", [33]),
-        ("init(_ a: Int, b c: () -> Int) { }", [33]),
-        ("init(b: @escaping () -> Int) { }; init(b: () -> String) { }", [33]),
-        ("init(_ b: () -> Int) { }", [26]),
+    @Test("one given for a label isn't when each initialiser the call can mean takes one it can't keep", arguments: [
         ("init(b: () -> Int, _ c: () -> Int) { }", []),
-        ("init(b: () -> Int) { }; init(_ c: () -> Int) { }", []),
-        ("init(b: @autoclosure () -> Int) { }", [26, 33]),
-        ("init(_ b: @autoclosure () -> Int) { }", [26, 33])
+        ("init(b: B, _ c: B) { }", []),
+        ("init(`b`: () -> Int, _ c: () -> Int) { }", []),
+        ("init(b: () -> Int, _ c: @escaping () -> Int) { }", [33]),
+        ("init(b: () -> Int, n: Int = 1, _ c: @escaping () -> Int) { }", [33]),
+        ("init(b: @escaping () -> Int, _ c: () -> Int) { }; init(b: () -> Int, _ c: B, n: Int = 1) { }", [26]),
+        ("init(b: () -> Int) { }", [26, 33]),
+        ("init(_ b: () -> Int) { }", [26, 33]),
+        ("init(_ c: () -> Int, b: () -> Int) { }", [26, 33]),
+        ("init(b: () -> Int, n: Int, _ c: () -> Int) { }", [26, 33]),
+        ("init(b: () -> Int, _ c: () -> Int, n: Int) { }", [26, 33]),
+        ("init(b: @autoclosure () -> Int, _ c: () -> Int) { }", [26])
     ])
     func labelled(declared: String, columns: [Int]) throws {
         let member = "static let a = Client(b: { 1 }, { 2 })"
@@ -93,20 +93,6 @@ struct StoredClosuresTests {
 
         #expect(try Self.columns(member, in: "struct Client {", beside: other) == columns)
         #expect(try Self.columns(member + "; " + declared, in: "struct Client {", beside: other) == columns)
-    }
-
-    @Test("a first trailing closure has no label, so it isn't when any label's may only be called", arguments: [
-        ("Client { 1 } c: { 2 }", "init(d: () -> Int) { }", [32]),
-        ("Client { 1 } c: { 2 }", "init(_ d: () -> Int) { }", [32]),
-        ("Client { 1 } c: { 2 }", "init(c: () -> Int) { }", []),
-        ("Client { 1 } c: { 2 }", "init(d: @autoclosure () -> Int) { }", [23, 32]),
-        ("Client { 1 } _: { 2 }", "init(d: () -> Int) { }", [32]),
-        ("Client { 1 } _: { 2 }", "init(_ d: () -> Int) { }", [])
-    ])
-    func trailing(call: String, declared: String, columns: [Int]) throws {
-        let other = "extension Client { \(declared) }"
-
-        #expect(try Self.columns("static let a = " + call, in: "struct Client {", beside: other) == columns)
     }
 
     @Test("one that building may call isn't", arguments: [

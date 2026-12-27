@@ -62,10 +62,10 @@ struct CoverageMapper {
         + "innermost record, top-level entry (async too) by statement lines; closures folded; regions deduplicated by "
         + "range, max count; record lines by llvm-cov's per-function line rule over the record's regions, "
         + "minus wrap-only lines in nested records; file lines by llvm-cov's file line rule; " + markerRule
-        + ", one in a default argument or static value only by a region in it, unsure when the count can't tell, "
-        + "judged from the start of code with its own counter"
-        + "; lazy getters and initial values' uncalled or kept closures apart, by the labels of the type's "
-        + "initialisers, own and inherited"
+        + ", one in a default argument or static value only by a region in it, unsure when the count can't tell "
+        + "or can't be a real one, judged from the start of code with its own counter"
+        + "; lazy getters and initial values' uncalled or kept closures apart, by the initialisers "
+        + "the call can mean, own and inherited"
     /// A record's reason when no test bundle has code for it.
     static let noData = "no coverage data"
     /// A record's reason when none of its module's files is in the export.
@@ -162,7 +162,8 @@ struct CoverageMapper {
         where classes[filename] == nil {
             classes[filename] = classifier.classify(filename)
         }
-        var gathered = Gathered(attachments: CoverageAttachments(generated: generated, parsed: parsed))
+        let ran = EntryCounts(export.functions, in: classes)
+        var gathered = Gathered(attachments: CoverageAttachments(generated: generated, parsed: parsed, counts: ran))
         for function in export.functions {
             if let filename = function.filenames.first, let fileClass = classes[filename] {
                 gather(function, fileClass: fileClass, into: &gathered)
@@ -183,7 +184,6 @@ struct CoverageMapper {
             }
         }
         let kept = fileLines.keys.sorted(by: NFC.precedes)
-        let fileClasses = export.files.compactMap { classes[$0.filename] }
         let linked = Self.linkedModules(Array(classes.values))
         let names = demangle(gathered.unmapped.map(\.name).sorted())
         return CoverageReport(
@@ -192,7 +192,7 @@ struct CoverageMapper {
             },
             attachments: gathered.attachments.attachments(fileLines: fileLines, kept: kept, placement: placement),
             unmapped: gathered.unmapped.map { $0.with(demangled: names[$0.name]) }.sorted(by: CoverageUnmapped.order),
-            dropped: CoverageDropped(classes: fileClasses),
+            dropped: CoverageDropped(classes: export.files.compactMap { classes[$0.filename] }),
             bundles: profiles.bundles,
             tests: profiles.testStatus == 0 ? "passed" : "failing",
             saturated: gathered.saturated.sorted(by: CoverageSaturation.order),

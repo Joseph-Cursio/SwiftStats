@@ -87,15 +87,16 @@ struct PackageScopes {
         return isOwn ? [own] : CallReferenceBuilder.path(of: type)
     }
 
-    /// The paths of the types `type`, written after a class's `:`, names.
-    private static func paths(inheritedAs type: TypeSyntax) -> [[String]] {
+    /// The paths of the types that `type` names: of each in `Base & Other`,
+    /// which a class can inherit from, by a typealias too.
+    private static func paths(of type: TypeSyntax) -> [[String]] {
         if let attributed = type.as(AttributedTypeSyntax.self) {
-            return paths(inheritedAs: attributed.baseType)
+            return paths(of: attributed.baseType)
         }
         if let composition = type.as(CompositionTypeSyntax.self) {
-            return composition.elements.flatMap { paths(inheritedAs: $0.type) }
+            return composition.elements.flatMap { paths(of: $0.type) }
         }
-        return [CallReferenceBuilder.path(of: type)]
+        return [path(of: type)]
     }
 
     /// Adds what `finder` found inside a type or extension, or outside any.
@@ -276,10 +277,11 @@ struct PackageScopes {
             return [scope]
 
         case .alias(let alias) where followed.contains(alias.id) == false:
-            let path = Self.path(of: alias.initializer.value)
             let site = Site(node: Syntax(alias), file: found.visibility.file)
             let next = followed.union([alias.id])
-            return meanings(of: path, at: site, following: next).flatMap { types(of: $0, following: next) }
+            return Self.paths(of: alias.initializer.value)
+                .flatMap { meanings(of: $0, at: site, following: next) }
+                .flatMap { types(of: $0, following: next) }
 
         default:
             return []
@@ -304,7 +306,7 @@ struct PackageScopes {
                 continue
             }
             let next = followed.union([site.node.id])
-            for path in Self.paths(inheritedAs: type) {
+            for path in Self.paths(of: type) {
                 let found = meanings(of: path, at: Site(node: outside, file: site.file), following: next)
                 if let named = found.flatMap({ types(of: $0, following: next) }).first(where: classes.contains) {
                     return (named, next)

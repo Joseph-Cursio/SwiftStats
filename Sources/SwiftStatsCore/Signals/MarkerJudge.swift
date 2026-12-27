@@ -17,7 +17,7 @@
 //     though its region did as tested, unsure;
 //  4. any other line in a function that has data and ran nothing: untested;
 //     a mapped line: its count, 0 untested, above 0 tested, unsure when it
-//     ran in part;
+//     ran in part or the count is saturated, which is no real one;
 //  5. otherwise no coverage data, by reason (a signature in a function that
 //     ran, a stored property without an initialiser, a global).
 //  It also says which markers lie in production code outside generated
@@ -186,7 +186,8 @@ struct MarkerJudge {
         if marker.isRace == false, let known = lines.markers(marker.file, line: line, rule: marker.rule) {
             return verdict(marker, known: known, uncounted: uncounted)
         }
-        return ranNothing || run.ran == false ? .untested : .tested(partlyRun: run.partlyRun)
+        let isSettled = run.partlyRun == false && CoverageCount.isSaturated(run.count) == false
+        return ranNothing || run.ran == false ? .untested : .tested(partlyRun: isSettled == false)
     }
 
     /// The verdict on `marker`, which no code region holds, in a function

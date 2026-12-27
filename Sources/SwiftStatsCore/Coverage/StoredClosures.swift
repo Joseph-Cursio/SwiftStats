@@ -7,10 +7,10 @@
 //  initialiser of the type declaring it, as in `static let live = Client(
 //  fetch: { … })`. One that ran shows the type in use. A closure called
 //  where it is written, or passed to anything else, may run while the
-//  instance is built, and so may one passed to an initialiser of a type
-//  that has one, in whichever file or from a superclass, taking a closure it
-//  can't keep (one not `@escaping`) for the same label (`ClosureCallers`). A
-//  first trailing closure shows no label, so for it any label counts.
+//  instance is built, and so may one passed to an initialiser of the type
+//  that can't keep it, its parameter not being `@escaping`: as each is that
+//  the call could mean, in whichever file or from a superclass
+//  (`ClosureCallers`).
 //
 
 import SwiftSyntax
@@ -21,13 +21,13 @@ final class StoredClosures: SyntaxVisitor {
     private var starts: Set<SourcePosition> = []
     /// The name of the file's module.
     private let module: String
-    /// The initialisers that may call a closure passed to them.
+    /// The initialisers of the package's types.
     private let callers: ClosureCallers
     /// The file being walked.
     private let context: FileContext
 
     /// Creates a collector for the file described by `context`, where the
-    /// initialisers of `callers` may call a closure passed to them.
+    /// types' initialisers are those of `callers`.
     private init(context: FileContext, callers: ClosureCallers) {
         module = C99Identifier.moduleName(of: context.module)
         self.context = context
@@ -36,7 +36,7 @@ final class StoredClosures: SyntaxVisitor {
     }
 
     /// Where the closures types keep start in `file`, of target `module`,
-    /// where the initialisers of `callers` may call one passed to them.
+    /// where the types' initialisers are those of `callers`.
     static func starts(in file: ParsedFile, module: String, callers: ClosureCallers) -> Set<SourcePosition> {
         let described = SourceDecoding.context(
             of: file,
@@ -101,7 +101,7 @@ final class StoredClosures: SyntaxVisitor {
     }
 
     /// Whether `closure` is an initial value, or an argument of its type's
-    /// own initialiser that `callers` don't call.
+    /// own initialiser that can keep it.
     private func isKept(_ closure: ClosureExprSyntax) -> Bool {
         guard let parent = Self.unwrapped(ExprSyntax(closure)).parent else {
             return false
@@ -115,14 +115,10 @@ final class StoredClosures: SyntaxVisitor {
             return false
         }
         let path = ClosureCallers.typePath(around: Syntax(call), in: module)
-        let label = parent.as(LabeledExprSyntax.self)?.label
-            ?? parent.as(MultipleTrailingClosureElementSyntax.self)?.label
         guard path.isEmpty == false, Self.isInitializer(call, ofTypeAt: [module] + path) else {
             return false
         }
-        return isTrailing
-            ? callers.mayCallTrailing(of: Syntax(call), in: context.file) == false
-            : callers.mayCall(argumentLabelled: label, of: Syntax(call), in: context.file) == false
+        return callers.mustCall(isTrailing ? Syntax(closure) : parent, of: call, in: context.file) == false
     }
 
     deinit {

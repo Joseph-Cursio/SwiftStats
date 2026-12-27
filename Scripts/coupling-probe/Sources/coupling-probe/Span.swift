@@ -21,6 +21,14 @@ struct Span: Encodable {
     private(set) var label: String?
     /// The modifiers of the declaration it is, as its kind says.
     private(set) var modifiers: String?
+    /// The labels of a call's arguments, as its kind says: each with a `:`
+    /// after it, `_` for none, and nothing for a first trailing closure's.
+    private(set) var arguments: String?
+    /// How many inputs each of those is written with when it is a closure:
+    /// a number, or nothing for another, with a `:` after it.
+    private(set) var inputs: String?
+    /// A number, as its kind says.
+    private(set) var count: Int?
     /// The start of the span it goes with, as its kind says.
     private(set) var partner: SitePosition?
     /// A fact about it, as its kind says; false when its kind has none.
@@ -44,6 +52,27 @@ struct Span: Encodable {
     func modified(_ modifiers: String) -> Self {
         var copy = self
         copy.modifiers = modifiers
+        return copy
+    }
+
+    /// The span with the labels of a call's arguments.
+    func given(_ arguments: String?) -> Self {
+        var copy = self
+        copy.arguments = arguments
+        return copy
+    }
+
+    /// The span with the inputs of those arguments that are closures.
+    func taking(_ inputs: String?) -> Self {
+        var copy = self
+        copy.inputs = inputs
+        return copy
+    }
+
+    /// The span with its number.
+    func counted(_ count: Int?) -> Self {
+        var copy = self
+        copy.count = count
         return copy
     }
 

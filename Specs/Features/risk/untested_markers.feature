@@ -531,6 +531,17 @@ Feature: Risk markers no test ran
             } while count < 5
             return result!
         }
+        func either(_ isOn: Bool, _ result: Int?) -> Int {
+            repeat {
+                if isOn { break }
+            } while isOn
+            if isOn {
+                return 1
+            } else {
+                let found: Int! = result
+                return found
+            }
+        }
         """
       And SwiftProjectLint finds:
         | rule        | place                      |
@@ -540,12 +551,224 @@ Feature: Risk markers no test ran
         """swift
         _ = retry(2, 1)
         _ = never(2, nil)
+        _ = either(true, nil)
         """
-      # Line 7 ran, but the compiler counts it one time too few for each break that did.
+      # Line 7 ran, but the compiler counts it one time too few for each break that did. That leaves line 25 below 0,
+      # though it didn't run.
       Then the risk markers are:
         | place                      | verdict        |
         | Sources/Kit/Retry.swift:7  | tested, unsure |
         | Sources/Kit/Retry.swift:16 | untested       |
+        | Sources/Kit/Retry.swift:25 | tested, unsure |
+
+    Scenario: A case that another falls into
+      Given the file Sources/Kit/Kinds.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Probe {
+            var fails = true
+            var value: Int { get throws { if fails { throw Failure() }; return 1 } }
+        }
+        func catches(_ kind: Int, _ probe: Probe, _ stops: Bool, _ one: Int?) -> Int {
+            switch kind {
+            case 1:
+                do { _ = try probe.value } catch { print(error) }
+                fallthrough
+            default:
+                if stops { return 0 }
+                return one!
+            }
+        }
+        func throwsOn(_ kind: Int, _ probe: Probe, _ one: Int?) throws -> Int {
+            switch kind {
+            case 1:
+                _ = try probe.value
+                fallthrough
+            default:
+                return one!
+            }
+        }
+        func repeats(_ kind: Int, _ picks: Bool, _ one: Int?) -> Int {
+            switch kind {
+            case 1:
+                repeat { if picks { break } } while false
+                fallthrough
+            default:
+                return picks ? 1 : one!
+            }
+        }
+        func inIf(_ kind: Int, _ probe: Probe, _ stops: Bool, _ one: Int?) -> Int {
+            switch kind {
+            #if !KIT_OLD
+            case 1:
+                do { _ = try probe.value } catch { print(error) }
+                fallthrough
+            #endif
+            default:
+                if stops { return 0 }
+                return one!
+            }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                      |
+        | forceUnwrap | Sources/Kit/Kinds.swift:13 |
+        | forceUnwrap | Sources/Kit/Kinds.swift:22 |
+        | forceUnwrap | Sources/Kit/Kinds.swift:31 |
+        | forceUnwrap | Sources/Kit/Kinds.swift:43 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = catches(1, Probe(), true, nil)
+        _ = try? throwsOn(1, Probe(), nil)
+        _ = repeats(1, true, nil)
+        _ = inIf(1, Probe(), true, nil)
+        """
+      # The compiler adds the count it gave the fallthrough to that of the case after it. In catches, throwsOn and inIf
+      # that is one too many, for the error of a getter, and in repeats one too few, which leaves the second side below
+      # 0. What is below 0 settles nothing, whichever rule says why.
+      Then the risk markers are:
+        | place                      | verdict        |
+        | Sources/Kit/Kinds.swift:13 | tested, unsure |
+        | Sources/Kit/Kinds.swift:22 | tested, unsure |
+        | Sources/Kit/Kinds.swift:31 | tested, unsure |
+        | Sources/Kit/Kinds.swift:43 | tested, unsure |
+
+    Scenario: A getter that threw and gives a closure that can throw too
+      Given the file Sources/Kit/Machine.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        struct Machine {
+            var fails = true
+            var step: () throws -> Int { get throws { if fails { throw Failure() }; return { 1 } } }
+            func load() throws -> Int { 1 }
+        }
+        struct Stairs {
+            func step(at index: Int) throws -> Int { index }
+            func step() throws -> Int { 1 }
+            func climbs(_ one: Int?) throws -> Int { try step() + one! }
+        }
+        func steps(_ machine: Machine, _ one: Int?) throws -> Int {
+            try machine.step() + one!
+        }
+        func loads(_ machine: Machine, _ one: Int?) throws -> Int {
+            try machine.load() + one!
+        }
+        func climbs(_ stairs: Stairs, _ one: Int?) throws -> Int {
+            try stairs.step(at: 1) + one!
+        }
+        struct Action {
+            func callAsFunction() throws -> Int { 1 }
+        }
+        class Base {
+            var act: Action { get throws { throw Failure() } }
+        }
+        final class Actor: Base {
+            func act(_ times: Int) -> Int { times }
+            func acts(_ one: Int?) throws -> Int { try act() + one! }
+        }
+        struct Store {
+            var items: [Int] { get throws { [1] } }
+        }
+        struct Client {
+            func items() throws -> [Int] { [1] }
+        }
+        func counts(_ client: Client, _ one: Int?) throws -> Int {
+            try client.items().count + one!
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                        |
+        | forceUnwrap | Sources/Kit/Machine.swift:10 |
+        | forceUnwrap | Sources/Kit/Machine.swift:13 |
+        | forceUnwrap | Sources/Kit/Machine.swift:16 |
+        | forceUnwrap | Sources/Kit/Machine.swift:19 |
+        | forceUnwrap | Sources/Kit/Machine.swift:29 |
+        | forceUnwrap | Sources/Kit/Machine.swift:38 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = try? steps(Machine(), nil)
+        _ = try loads(Machine(), 1)
+        _ = try climbs(Stairs(), 1)
+        _ = try Stairs().climbs(1)
+        _ = try? Actor().acts(nil)
+        _ = try counts(Client(), 1)
+        """
+      # The compiler counts an error of the closure, not of the getter. A closure takes no labels, so line 19 calls a
+      # function, and line 10 calls the one its own type declares. Line 29 can't call Actor's function, which takes a
+      # number, so it calls Base's property, whose type has a throwing callAsFunction. An array has none, so line 38
+      # calls a function.
+      Then the risk markers are:
+        | place                        | verdict        |
+        | Sources/Kit/Machine.swift:10 | tested         |
+        | Sources/Kit/Machine.swift:13 | tested, unsure |
+        | Sources/Kit/Machine.swift:16 | tested         |
+        | Sources/Kit/Machine.swift:19 | tested         |
+        | Sources/Kit/Machine.swift:29 | tested, unsure |
+        | Sources/Kit/Machine.swift:38 | tested         |
+
+    Scenario: The second side of a condition that a loop tests on each turn, or a catch
+      Given the file Sources/Kit/Search.swift of module Kit:
+        """swift
+        func finds(_ list: [Int], _ least: Int?) -> Int {
+            var index = 0
+            while (index > 1 ? 9 : list[index]) < least! {
+                index += 1
+            }
+            return index
+        }
+        func skips(_ list: [Int], _ other: Int?) -> Int {
+            var index = 0
+            while (index == 0 ? 0 : other!) < 1 {
+                index += 1
+            }
+            return index
+        }
+        func counts(_ list: [Int], _ least: Int?) -> Int {
+            var count = 0
+            for one in list where one > (count == 0 ? 0 : least!) {
+                count += 1
+            }
+            return count
+        }
+        func never(_ list: [Int], _ isOn: Bool, _ least: Int?) {
+            if isOn {
+                while list.count < (list.isEmpty ? 1 : least!) { }
+            }
+        }
+        struct Failure: Error { var code = 1 }
+        func load(_ fails: Bool) throws -> Int { if fails { throw Failure() }; return 1 }
+        func catches(_ code: Int?) {
+            do {
+                _ = try load(true)
+            } catch let failure as Failure where failure.code == ((try? load(false) * code!) ?? 0) {
+                print("caught")
+            } catch { }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                       |
+        | forceUnwrap | Sources/Kit/Search.swift:3  |
+        | forceUnwrap | Sources/Kit/Search.swift:10 |
+        | forceUnwrap | Sources/Kit/Search.swift:17 |
+        | forceUnwrap | Sources/Kit/Search.swift:24 |
+        | forceUnwrap | Sources/Kit/Search.swift:32 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = skips([1, 2], 3)
+        _ = finds([1, 2], 2)
+        _ = counts([1, 2], 1)
+        never([], false, nil)
+        catches(2)
+        """
+      # Lines 10 and 17 ran on the second turn, but the compiler counts only as many turns there as the loop began. It
+      # counts what comes after a call in a catch's where clause as often as the catch's body, which didn't run.
+      Then the risk markers are:
+        | place                       | verdict        |
+        | Sources/Kit/Search.swift:3  | tested         |
+        | Sources/Kit/Search.swift:10 | tested, unsure |
+        | Sources/Kit/Search.swift:17 | tested, unsure |
+        | Sources/Kit/Search.swift:24 | untested       |
+        | Sources/Kit/Search.swift:32 | tested, unsure |
 
     Scenario: Code after an if with no else in a result builder
       Given the file Sources/Kit/Page.swift of module Kit:
@@ -658,6 +881,154 @@ Feature: Risk markers no test ran
         | Sources/Kit/Report.swift:18 | tested, unsure |
         | Sources/Kit/Report.swift:25 | tested, unsure |
         | Sources/Kit/Report.swift:32 | untested       |
+
+    Scenario: A result builder in which something threw
+      Given the file Sources/Kit/Letter.swift of module Kit:
+        """swift
+        @resultBuilder enum Report {
+            static func buildBlock(_ parts: String...) -> String { parts.joined() }
+            static func buildOptional(_ part: String?) -> String { part ?? "" }
+            static func buildEither(first part: String) -> String { part }
+            static func buildEither(second part: String) -> String { part }
+        }
+        struct Failure: Error {}
+        func load(_ fails: Bool) throws -> String { if fails { throw Failure() }; return "body" }
+        @Report func below(_ badge: String?, _ title: String?) throws -> String {
+            if let badge {
+                badge
+            }
+            try load(true)
+            title!
+        }
+        @Report func twice(_ isLong: Bool, _ fails: Bool, _ title: String?) throws -> String {
+            if isLong {
+                if fails {
+                    try load(fails)
+                } else {
+                    "short"
+                }
+            }
+            try load(true)
+            title!
+        }
+        @Report func otherSide(_ isLong: Bool, _ fails: Bool, _ title: String?) throws -> String {
+            if isLong {
+                let part = if fails { try load(fails) } else { "short" }
+                part
+            }
+            if isLong {
+                "long"
+            } else {
+                title!
+            }
+        }
+        @Report func named(_ stops: Bool, _ title: String?) throws -> String {
+            if stops {
+                throw Failure()
+            }
+            let part = title!
+            part
+        }
+        @Report func whole(_ badge: String?, _ title: String?) throws -> String {
+            if let badge {
+                badge
+            }
+            try load(false)
+            title!
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                       |
+        | forceUnwrap | Sources/Kit/Letter.swift:14 |
+        | forceUnwrap | Sources/Kit/Letter.swift:25 |
+        | forceUnwrap | Sources/Kit/Letter.swift:35 |
+        | forceUnwrap | Sources/Kit/Letter.swift:42 |
+        | forceUnwrap | Sources/Kit/Letter.swift:50 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = try? below(nil, nil)
+        _ = try? twice(true, true, nil)
+        _ = try? twice(true, false, nil)
+        _ = try? otherSide(true, true, nil)
+        _ = try? otherSide(true, false, nil)
+        _ = try? named(true, nil)
+        _ = try? named(false, "title")
+        _ = try? whole("badge", "title")
+        """
+      # A call threw before the first three, which the compiler counts from the wrong count of the if above them: below
+      # 0, which reads as the largest, or too high. It takes the throw in named off twice.
+      Then the risk markers are:
+        | place                       | verdict        |
+        | Sources/Kit/Letter.swift:14 | tested, unsure |
+        | Sources/Kit/Letter.swift:25 | tested, unsure |
+        | Sources/Kit/Letter.swift:35 | tested, unsure |
+        | Sources/Kit/Letter.swift:42 | tested, unsure |
+        | Sources/Kit/Letter.swift:50 | tested         |
+
+    Scenario: A do in a defer, and a closure that nothing can reach
+      Given the file Sources/Kit/Closing.swift of module Kit:
+        """swift
+        struct Failure: Error {}
+        func load(_ fails: Bool) throws { if fails { throw Failure() } }
+        func first(_ one: Int?) {
+            defer {
+                do {
+                    _ = one!
+                    try load(false)
+                } catch { print(error) }
+            }
+            print("first")
+        }
+        func later(_ one: Int?) {
+            defer {
+                do {
+                    try load(true)
+                    _ = one!
+                } catch { print(error) }
+            }
+            print("later")
+        }
+        func never(_ one: Int?) {
+            defer {
+                do {
+                    throw Failure()
+                    [1].forEach { _ = $0 + one! }
+                } catch { print(error) }
+            }
+            print("never")
+        }
+        func either(_ isOn: Bool, _ one: Int?) {
+            defer {
+                if isOn {
+                    print("on")
+                } else if one! > 0 {
+                    print("off")
+                }
+            }
+            print("either")
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule        | place                        |
+        | forceUnwrap | Sources/Kit/Closing.swift:6  |
+        | forceUnwrap | Sources/Kit/Closing.swift:16 |
+        | forceUnwrap | Sources/Kit/Closing.swift:25 |
+        | forceUnwrap | Sources/Kit/Closing.swift:34 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        first(1)
+        later(nil)
+        never(nil)
+        either(true, nil)
+        """
+      # A do is entered whenever the defer is, but what follows a call there may have been skipped, and so may the
+      # condition of an else if. The compiler leaves out the closure after the throw.
+      Then the risk markers are:
+        | place                        | verdict          |
+        | Sources/Kit/Closing.swift:6  | tested           |
+        | Sources/Kit/Closing.swift:16 | tested, unsure   |
+        | Sources/Kit/Closing.swift:25 | no coverage data |
+        | Sources/Kit/Closing.swift:34 | tested, unsure   |
 
   Rule: Code the compiler counts nowhere has no coverage data
 
@@ -984,21 +1355,287 @@ Feature: Risk markers no test ran
             func use() -> Int { total }
             static let shared = Same(run: { 1 })
         }
+        class Keeper {
+            var make: () -> Int
+            init(make: @escaping () -> Int) { self.make = make }
+        }
+        final class Beside: Keeper, @unchecked Sendable {
+            convenience init(make: () -> Int) {
+                let made = make()
+                self.init(make: { made })
+            }
+            func use() -> Int { make() }
+            static let shared = Beside(make: { 1 })
+        }
+        class Hidden {
+            var total = 0
+            init(total: Int) { self.total = total }
+            private convenience init(make: @escaping () -> Int) { self.init(total: make()) }
+            static func ready() -> Hidden { Hidden(make: { 1 }) }
+        }
+        final class Seen: Hidden, @unchecked Sendable {
+            convenience init(make: () -> Int) { self.init(total: make()) }
+            func use() -> Int { total }
+            static let shared = Seen(make: { 1 })
+        }
         """
       And SwiftProjectLint finds:
         | rule              | place                        |
         | uncheckedSendable | Sources/Kit/Counter.swift:6  |
         | uncheckedSendable | Sources/Kit/Counter.swift:15 |
+        | uncheckedSendable | Sources/Kit/Counter.swift:26 |
+        | uncheckedSendable | Sources/Kit/Counter.swift:40 |
       When SwiftStats judges the risk markers once tests have run:
         """swift
         _ = Again.shared.make()
         _ = Same.shared
+        _ = Beside.shared.make()
+        func calls(_ make: () -> Int) -> Beside { Beside(make: make) }
+        _ = calls { 2 }
+        _ = Seen.shared
+        _ = Hidden.ready()
         """
-      # Again's own initialiser takes the place of the inherited one, and keeps the closure. Same's can only call it.
+      # Again's own initialiser keeps the closure, and Same's can only call it. Beside's overrides nothing, so Swift
+      # takes the inherited one, which keeps it. Seen inherits no private one.
       Then the risk markers are:
         | place                        | verdict  |
         | Sources/Kit/Counter.swift:6  | tested   |
         | Sources/Kit/Counter.swift:15 | untested |
+        | Sources/Kit/Counter.swift:26 | tested   |
+        | Sources/Kit/Counter.swift:40 | untested |
+
+    Scenario: A closure given without a label, beside an initialiser that only calls its own
+      Given the file Sources/Kit/Client.swift of module Kit:
+        """swift
+        struct Client: @unchecked Sendable {
+            var fetch: (Int) -> Int
+            var name = "client"
+            func use() -> String { name }
+            static let live = Client { $0 + 1 }
+        }
+        struct Named: @unchecked Sendable {
+            var name = "none"
+            var onEnd: (() -> Void)?
+            func use() -> String { name }
+            static let live = Named { $0.name = "live" }
+        }
+        final class Pair: @unchecked Sendable {
+            let load: () -> Int
+            let save: () -> Int
+            init(load: @escaping () -> Int, save: @escaping () -> Int) {
+                self.load = load
+                self.save = save
+            }
+            func use() -> Int { 1 }
+            static let live = Pair { 1 } save: { 2 }
+        }
+        """
+      And the file Sources/Kit/Client+Make.swift of module Kit:
+        """swift
+        extension Client {
+            init(make: () -> Client) { self = make() }
+        }
+        extension Named {
+            init(build: (inout Named) -> Void) {
+                self.init()
+                build(&self)
+            }
+        }
+        extension Pair {
+            convenience init(both: () -> Int) {
+                let value = both()
+                self.init { value } save: { value }
+            }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                       |
+        | uncheckedSendable | Sources/Kit/Client.swift:1  |
+        | uncheckedSendable | Sources/Kit/Client.swift:7  |
+        | uncheckedSendable | Sources/Kit/Client.swift:13 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Client.live.fetch(1)
+        _ = Client { Client.live }
+        _ = Named.live
+        _ = Pair.live.load()
+        _ = Pair { 3 }
+        """
+      # Only a property takes the closure of a Client, which has an input. That of a Named has one too, so it isn't
+      # for onEnd, and building the Named called it. Only one initialiser of Pair has a save.
+      Then the risk markers are:
+        | place                       | verdict  |
+        | Sources/Kit/Client.swift:1  | tested   |
+        | Sources/Kit/Client.swift:7  | untested |
+        | Sources/Kit/Client.swift:13 | tested   |
+
+    Scenario: A closure given beside an initialiser that can't be the one meant
+      Given the file Sources/Kit/Counter.swift of module Kit:
+        """swift
+        class Base {
+            var total = 0
+            init(total: Int) { self.total = total }
+            convenience init(make: () -> Int) { self.init(total: make()) }
+        }
+        final class Private: Base, @unchecked Sendable {
+            func use() -> Int { total }
+            static let shared = Private(make: { 1 })
+        }
+        final class Uncompiled: Base, @unchecked Sendable {
+            func use() -> Int { total }
+            static let shared = Uncompiled(make: { 1 })
+        }
+        final class Unused: @unchecked Sendable {
+            var make: () -> Int
+            init(calling make: () -> String) {
+                let count = make().count
+                self.make = { count }
+            }
+            func use() -> Int { 1 }
+            static let shared = Unused { "made" }
+        }
+        """
+      And the file Sources/Kit/Counter+Make.swift of module Kit:
+        """swift
+        extension Private {
+            private convenience init(make: @escaping () -> Int) { self.init(total: make()) }
+        }
+        #if KIT_KEEPS
+        extension Uncompiled {
+            convenience init(make: @escaping () -> Int) { self.init(total: make()) }
+        }
+        #endif
+        extension Unused {
+            convenience init(keeping make: @escaping () -> Int) {
+                self.init(calling: { "" })
+                self.make = make
+            }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                        |
+        | uncheckedSendable | Sources/Kit/Counter.swift:6  |
+        | uncheckedSendable | Sources/Kit/Counter.swift:10 |
+        | uncheckedSendable | Sources/Kit/Counter.swift:14 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Private.shared
+        _ = Uncompiled.shared
+        _ = Unused.shared.make()
+        """
+      # Base's initialiser called the first two. Nothing ran the one of Unused that keeps its closure.
+      Then the risk markers are:
+        | place                        | verdict  |
+        | Sources/Kit/Counter.swift:6  | untested |
+        | Sources/Kit/Counter.swift:10 | untested |
+        | Sources/Kit/Counter.swift:14 | untested |
+
+    Scenario: A closure given for a type that the package doesn't declare, or whose input is Void
+      Given the file Sources/Kit/Ranking.swift of module Kit:
+        """swift
+        import Foundation
+
+        final class Ranking: @unchecked Sendable {
+            var order: Comparator?
+            init(order: Comparator?) { self.order = order }
+            init(descending: () -> Bool) {
+                let result: ComparisonResult = descending() ? .orderedDescending : .orderedAscending
+                self.order = { _, _ in result }
+            }
+            func use() -> Int { 1 }
+            static let shared = Ranking(order: { _, _ in .orderedSame })
+        }
+        final class Button: @unchecked Sendable {
+            typealias Tap = Void
+            let onTap: (Tap) -> Void
+            init(onTap: @escaping (Tap) -> Void) { self.onTap = onTap }
+            init(onTap: () -> Int) {
+                let value = onTap()
+                self.onTap = { _ in print(value) }
+            }
+            func use() -> Int { 1 }
+            static let shared = Button(onTap: { print("tap") })
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                        |
+        | uncheckedSendable | Sources/Kit/Ranking.swift:3  |
+        | uncheckedSendable | Sources/Kit/Ranking.swift:13 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Ranking.shared.order?(1, 2)
+        _ = Ranking(descending: { true })
+        Button.shared.onTap(())
+        _ = Button(onTap: { 1 })
+        """
+      # Nothing in the package says what a Comparator is, so it may be a function's type, and no other initialiser
+      # takes a closure for an order. A Tap is Void, so a closure
+      # for onTap can be written with no input.
+      Then the risk markers are:
+        | place                        | verdict |
+        | Sources/Kit/Ranking.swift:3  | tested  |
+        | Sources/Kit/Ranking.swift:13 | tested  |
+
+    Scenario: A closure given to an initialiser that calls it, beside one that takes the value it gives
+      Given the file Sources/Kit/Card.swift of module Kit:
+        """swift
+        import Foundation
+
+        final class Card: @unchecked Sendable {
+            let text: AttributedString
+            init(text: AttributedString) { self.text = text }
+            convenience init(text: () -> AttributedString) { self.init(text: text()) }
+            func use() -> Int { 1 }
+            static let sample = Card { AttributedString("hello") }
+        }
+        final class Label: @unchecked Sendable {
+            let title: String
+            init<Title: StringProtocol>(title: Title) { self.title = String(title) }
+            convenience init(title: () -> String) { self.init(title: title()) }
+            func use() -> Int { 1 }
+            static let sample = Label(title: { "hello" })
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                     |
+        | uncheckedSendable | Sources/Kit/Card.swift:3  |
+        | uncheckedSendable | Sources/Kit/Card.swift:11 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Card.sample
+        _ = Label.sample
+        """
+      # Nothing in the package says that an AttributedString or a Title is no function, but the other initialiser
+      # surely takes one, and that only calls it.
+      Then the risk markers are:
+        | place                     | verdict  |
+        | Sources/Kit/Card.swift:3  | untested |
+        | Sources/Kit/Card.swift:11 | untested |
+
+    Scenario: A superclass that a typealias names with a protocol
+      Given the file Sources/Kit/Store.swift of module Kit:
+        """swift
+        class Base {
+            var total = 0
+            init(make: () -> Int) { total = make() }
+        }
+        typealias Named = Base & CustomStringConvertible
+        final class Store: Named, @unchecked Sendable {
+            var description: String { "store" }
+            static let shared = Store { 1 }
+        }
+        """
+      And SwiftProjectLint finds:
+        | rule              | place                     |
+        | uncheckedSendable | Sources/Kit/Store.swift:6 |
+      When SwiftStats judges the risk markers once tests have run:
+        """swift
+        _ = Store.shared
+        """
+      # Base's initialiser, which Store inherits, only calls the closure.
+      Then the risk markers are:
+        | place                     | verdict  |
+        | Sources/Kit/Store.swift:6 | untested |
 
     Scenario: A typealias in a type named like its module
       Given the file Sources/Kit/Kit.swift of module Kit:
