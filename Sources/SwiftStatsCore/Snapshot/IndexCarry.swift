@@ -11,8 +11,9 @@
 //  both dirty with the same hash of the changes); every rule the results
 //  were collected under is this build's (`build`'s `map:` and `warnings:`,
 //  `index`'s `units:`, `usr:`, `references:`, `types:` and, from M7b,
-//  `edges:`, `periphery`'s `classes:` and `map:`; a reader that was
-//  skipped or failed has none to compare); the records are the same, of
+//  `edges:`, `periphery`'s `classes:` and `map:`, and the rule its
+//  `retain-public-modules:` ends in; a reader that was skipped or failed
+//  has none to compare); the records are the same, of
 //  every role, each over the same full span, in the same family and
 //  owned by the same type, every family
 //  the held family and family-type references name being a family of the
@@ -124,7 +125,21 @@ enum IndexCarry {
                 return "`\(collector)` was collected under another `\(lead)` rule"
             }
         }
-        return nil
+        return retainRefusal(of: held)
+    }
+
+    /// Why the dead-code results of `held` were found with other modules'
+    /// public declarations retained than this build would retain: their
+    /// option, which names the modules before the rule, ends in another
+    /// rule. Nil when it is this build's.
+    private static func retainRefusal(of held: HeldIndex) -> String? {
+        let lead = PeripheryCommand.retainOptionLead
+        guard let run = held.runs.first(where: { $0.name == PeripheryAdapter.name }), run.state == .ran,
+            let option = run.options.first(where: { $0.hasPrefix(lead) }),
+            option.hasSuffix(" " + PeripheryCommand.retainRule) == false else {
+            return nil
+        }
+        return "`\(run.name)` was collected under another `\(lead.dropLast())` rule"
     }
 
     /// Why the records of `held` aren't `records`, naming the first key

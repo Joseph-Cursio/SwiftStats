@@ -31,7 +31,8 @@
 #    4. outskirts' two runs, the command lines of design §5.2, with
 #       `--retain-public-modules` the C99 names of the targets the describe's
 #       library products list (the fixture re-exports no package target with
-#       `@_exported import`, so design §5.2's re-exported targets add none);
+#       `@_exported import`, so design §5.2's re-exported targets add none)
+#       and `IndexDepKit`, the module of the local package IndexDep;
 #    5. removes the root package's intermediates
 #       (out/Intermediates.noindex/<manifest name>.build) and builds again;
 #    6. renames Sources/IndexCore/Formatting.swift to LineFormatting.swift
@@ -249,13 +250,14 @@ dump() {
 # its JSON into `$3`, design §5.2's command line.
 run_outskirts() {
     : > "$build/swiftstats-outskirts.yml"
-    # The C99 names of the targets the describe's library products list, in
-    # byte order, each its own argument.
+    # The C99 names of the targets the describe's library products list and
+    # of the local package's one target, in byte order, each its own
+    # argument.
     modules="$(python3 -I - "$build/swiftstats-describe.json" <<'PYTHON'
 import json, sys
 package = json.load(open(sys.argv[1]))
 c99 = {target["name"]: target["c99name"] for target in package["targets"]}
-names = set()
+names = {"IndexDepKit"}
 for product in package.get("products", []):
     if "library" in product.get("type", {}):
         names.update(c99[target] for target in product["targets"])

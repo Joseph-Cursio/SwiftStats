@@ -695,8 +695,12 @@ kept and stored (design sections 5.1 to 5.3, 9.1, 9.2 and 11):
            `@_exported import`, transitively (read from the scanned files
            by `retained_targets`' own pattern; review C14), that have at
            least one unit of class kept or variant in the store (this
-           script's design 2.3 filter, as `usr` u1 classes units), in byte
-           order, the flag left out when there are none. Each run must exit 0 and its stderr must not hold
+           script's design 2.3 filter, as `usr` u1 classes units), and the
+           modules of the local packages outskirts scans too: those of the
+           units of class otherPackage whose main file exists outside
+           <build>, but for the package's own modules; in byte order, the
+           flag left out when there are none. Each run must exit 0 and its
+           stderr must not hold
            outskirts' "retain_public_modules lists modules that are not
            scanned" warning; it must leave the package's `git status
            --porcelain --ignored`, its `.build` (absent or present), its
@@ -744,7 +748,8 @@ kept and stored (design sections 5.1 to 5.3, 9.1, 9.2 and 11):
            SwiftStats was checked against (3.28.0)" exactly when that output
            isn't 3.28.0; its options hold a `retain-public-modules:` line
            naming this script's retained modules by target name, sorted (or
-           `none`), then the rule in parentheses (RETAIN_RULE), and the outskirts command lines among its options name
+           `none`), then `; from local packages: ` and theirs by C99 name,
+           sorted, when there are any, then the rule in parentheses (RETAIN_RULE), and the outskirts command lines among its options name
            the same flags as this script's runs (placeholder spellings of
            paths aren't compared); <build>/swiftstats-outskirts.yml exists
            and is empty, and <build>/swiftstats-describe.json describes the
@@ -5047,6 +5052,15 @@ EXPORTED_IMPORT = re.compile(
     re.M)
 
 
+def local_package_modules(units, classes, package, described):
+    """The modules of the local packages outskirts scans with this one, by C99 name: those of the `otherPackage`
+    units whose main file exists outside the build directory and whose module is none of the package's."""
+    return {unit["module"] for unit in units
+            if classes[unit["name"]] == "otherPackage" and unit["module"]
+            and unit["module"] not in described.by_module and unit["mainFile"]
+            and not is_under(unit["mainFile"], package.scratch) and os.path.exists(unit["mainFile"])}
+
+
 def retained_targets(package, described, with_units):
     """Design 5.2's retained targets as built (review C14): the targets the describe's library products list and
     the package targets they re-export, transitively, each among `with_units` (targets with a kept or variant unit).
@@ -8011,7 +8025,9 @@ OUTSKIRTS_CONFIG = "swiftstats-outskirts.yml"
 T1_DESCRIBE = "swiftstats-describe.json"
 UNSCANNED_RETAINED = "retain_public_modules lists modules that are not scanned"
 RETAIN_RULE = ("(the targets library products list and the package targets they re-export with @_exported import, "
-               "transitively, each with a kept or variant unit)")
+               "transitively, each with a kept or variant unit; and every module of the local packages outskirts scans "
+               "with them)")
+LOCAL_PACKAGES = "; from local packages: "
 VERSION_WARNING = f"isn't the version SwiftStats was checked against ({OUTSKIRTS_CHECKED_VERSION})"
 HINT_WITH_TEXT = re.compile(r"([A-Za-z]+)\((.*)\)", re.S)
 BUILD_FILE = "<build>"
@@ -8149,12 +8165,15 @@ class DeadRuns:
     """This script's two outskirts runs over the scan's build directory, and
     its decoding of their entries (design 5.3, without the classes)."""
 
-    def __init__(self, package, described, outskirts, config, describe_path, retained_targets, output_dir):
+    def __init__(self, package, described, outskirts, config, describe_path, retained_targets, local_modules,
+                 output_dir):
         self.package = package
         self.described = described
         self.outskirts = outskirts
         self.retained_targets = byte_order(retained_targets)
-        self.retained = byte_order(described.targets[name]["module"] for name in retained_targets)
+        self.local_modules = byte_order(local_modules)
+        self.retained = byte_order({described.targets[name]["module"] for name in retained_targets}
+                                   | set(local_modules))
         self.config = config
         self.describe_path = describe_path
         self.output_dir = output_dir
@@ -8302,10 +8321,15 @@ def compare_status(verdict, runs, scan, version):
         rule = None
         if value.endswith(")") and " (" in value:
             value, rule = value[:value.index(" (")], value[value.index(" (") + 1:]
+        value, _, local = value.partition(LOCAL_PACKAGES)
         listed = [] if value == "none" else [word for word in re.split(r"[,\s]+", value) if word]
         verdict.result("`retain-public-modules:` names my retained modules by target name, sorted",
                        listed == sorted(runs.retained_targets),
                        f"mine {', '.join(sorted(runs.retained_targets)) or 'none'}; the scan's {value!r}")
+        listed = [word for word in re.split(r"[,\s]+", local) if word]
+        verdict.result("`retain-public-modules:` names my local packages' modules by C99 name, sorted",
+                       listed == sorted(runs.local_modules),
+                       f"mine {', '.join(sorted(runs.local_modules)) or 'none'}; the scan's {local!r}")
         verdict.result("`retain-public-modules:` states the rule that chose them (review C14)", rule == RETAIN_RULE,
                        f"got {rule!r}")
     lines = [(o, option_flags(o)) for o in options if isinstance(o, str)]
@@ -9476,7 +9500,8 @@ def dead_mode(arguments):
                      if unit["location"] == "store" and classes[unit["name"]] in ("kept", "variant")}
         library_targets = {name for name in described.library_targets if name in described.targets}
         runs = DeadRuns(package, described, outskirts, config, describe_path,
-                        retained_targets(package, described, with_data), arguments.output_dir)
+                        retained_targets(package, described, with_data),
+                        local_package_modules(reader.units, classes, package, described), arguments.output_dir)
         if arguments.use_scan_inputs:
             inputs = f"the collector's describe {describe_path} and config {config}"
         else:
@@ -9495,6 +9520,7 @@ def dead_mode(arguments):
         if arguments.dump:
             figures = {
                 "version": version, "retainedModules": runs.retained, "retainedTargets": runs.retained_targets,
+                "localPackageModules": runs.local_modules,
                 "runs": {run: {"exit": runs.exits[run], "seconds": round(runs.seconds[run], 3),
                                "entries": runs.entries.get(run),
                                "decoded": [list(runs.decoded(e, run)) for e in runs.entries.get(run) or []]}
@@ -9579,8 +9605,8 @@ WITHOUT_FULL_RESULTS = ("unresolved", "unlisted")
 # Design 8.2's rule text, before the funnels (a left-out signal states it alone).
 DEAD_BUT_TESTED_PROSE = (
     "production functions no production code uses (outskirts with test targets not counted as roots; public API "
-    "of library-product modules and the package modules they re-export, Codable and Equatable/Hashable/Comparable "
-    "properties retained) whose mutants the tests run (killed, survived or timed out; killed only, for files mutated "
+    "of library-product modules, the package modules they re-export and the local packages scanned with them, Codable "
+    "and Equatable/Hashable/Comparable properties retained) whose mutants the tests run (killed, survived or timed out; killed only, for files mutated "
     "with coverage off); a function nested in a production-dead one (an accessor, a local function) is dead with it, "
     "and only the outermost is judged and listed, with the mutants of all of them; delete the code and its tests, "
     "which frees test and mutation time; a function called only from an inactive #if branch reads as unused "

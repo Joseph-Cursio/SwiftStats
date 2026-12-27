@@ -10,6 +10,8 @@ struct CompiledFiles {
     let root: URL
     /// The package the files make.
     private let package: DescribedPackage
+    /// The modules of the local packages it depends on, compiled first.
+    private let dependencies: [DescribedTarget]
 
     /// Where the modules and the index store go.
     private var build: URL {
@@ -21,9 +23,15 @@ struct CompiledFiles {
         build.appendingPathComponent(BuildSession.storeDirectory)
     }
 
-    /// `files`, the sources of `package`, written to a new folder.
-    init(package: DescribedPackage, files: [StatsWorld.SwiftFile]) throws {
+    /// `files`, the sources of `package` and of `dependencies`, written to
+    /// a new folder.
+    init(
+        package: DescribedPackage,
+        files: [StatsWorld.SwiftFile],
+        dependencies: [DescribedTarget]
+    ) throws {
         self.package = package
+        self.dependencies = dependencies
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("StatsSpecs-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -56,7 +64,7 @@ struct CompiledFiles {
         let platform = try Self.xcrun(["--show-sdk-platform-path"], in: root)
         let modules = build.appendingPathComponent("modules")
         try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
-        for target in package.targets {
+        for target in dependencies + package.targets {
             // Each module's objects go to a folder of its own, since two
             // modules' files can share a name.
             let objects = build.appendingPathComponent(target.name)
@@ -86,6 +94,15 @@ struct CompiledFiles {
     /// Compiles the files, which `measured` and `targets` are measured from,
     /// and gives what the `index` collector of `scan --index` does.
     func indexReport(of measured: ScanMeasurements, targets: [TargetSummary]) throws -> IndexReport {
+        let run = try indexRun(of: measured, targets: targets)
+        guard let report = run.report else {
+            throw StepFailure("The index doesn't read: \(run.timed.result.status.reason ?? "no reason given")")
+        }
+        return report
+    }
+
+    /// The same, as the collector's whole run.
+    func indexRun(of measured: ScanMeasurements, targets: [TargetSummary]) throws -> IndexAdapter.Run {
         let usr = try compile(["-index-include-locals"])
         let toolchain = try SwiftToolchain(
             swift: usr.appendingPathComponent("bin/swift"),
@@ -114,11 +131,7 @@ struct CompiledFiles {
             parsed: PackageScanner.parsedByPath(measured.parsed),
             macroArguments: measured.macroArguments
         )
-        let run = IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
-        guard let report = run.report else {
-            throw StepFailure("The index doesn't read: \(run.timed.result.status.reason ?? "no reason given")")
-        }
-        return report
+        return IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
     }
 
     /// Removes the folder.

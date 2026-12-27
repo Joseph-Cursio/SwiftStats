@@ -32,6 +32,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/mutation/copied_package.feature](Features/mutation/copied_package.feature) | What is in the copy of the package that mutations are tested in, that a locked file doesn't keep it from being removed, when its submodules make the results no longer stand, and what a build that fails there says |
 | [Features/risk/untested_markers.feature](Features/risk/untested_markers.feature) | When a force unwrap, `try!`, `as!` or `@unchecked Sendable` counts as run by a test |
 | [Features/usage/test_only_functions.feature](Features/usage/test_only_functions.feature) | Which functions only tests use, and how the report counts the others |
+| [Features/usage/unused_code.feature](Features/usage/unused_code.feature) | Whose public code counts as used when unused code is looked for, and when the report says the result is probably wrong |
 | [Features/coupling/type_dependencies.feature](Features/coupling/type_dependencies.feature) | Which types a type depends on, and why the source and the compiler's index can differ |
 | [Features/coupling/module_dependencies.feature](Features/coupling/module_dependencies.feature) | Which modules a module depends on, and that a file `excluded:` leaves out adds none |
 | [Features/snapshots/working_tree.feature](Features/snapshots/working_tree.feature) | Which files count as a change to the working tree, after which the report asks for a new scan |

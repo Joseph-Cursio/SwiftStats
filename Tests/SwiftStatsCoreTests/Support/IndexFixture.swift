@@ -138,7 +138,7 @@ enum IndexFixture {
     ]
 
     /// `Tests/Fixtures`.
-    private static let fixtures = URL(fileURLWithPath: #filePath)
+    static let fixtures = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()

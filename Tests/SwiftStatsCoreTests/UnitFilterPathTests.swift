@@ -6,7 +6,8 @@
 //  doesn't have: a target at the package root (`path: "."`) and a source
 //  that isn't a clean path, which must match the unit's main file as
 //  `TargetResolver` joins them, and a local path dependency nested in the
-//  root, whose units are another package's and stay in the store.
+//  root, whose units are another package's and stay in the store; and the
+//  modules of other packages that outskirts scans with the package's own.
 //
 
 import Foundation
@@ -67,6 +68,27 @@ struct UnitFilterPathTests {
         }
     }
 
+    /// A store of units that wrote no record.
+    private struct UnitsOnly: IndexStoreSource {
+        /// The units.
+        let units: [IndexUnitFact]
+
+        /// The units' names, as given.
+        func unitNames() -> [String] {
+            units.map(\.name)
+        }
+
+        /// The unit named `name`.
+        func unit(named name: String) throws -> IndexUnitFact {
+            try #require(units.first { $0.name == name })
+        }
+
+        /// No record: no unit names one.
+        func record(named name: String) throws -> IndexRecordFact {
+            throw ScanError.commandFailed("record", 1, name)
+        }
+    }
+
     /// A one-target package whose target `name` is at `path` with
     /// `sources`, depending on `dependencies`.
     private static func package(
@@ -81,6 +103,20 @@ struct UnitFilterPathTests {
                 DescribedTarget(name: name, type: "executable", moduleType: "SwiftTarget", path: path, sources: sources)
             ],
             dependencies: dependencies
+        )
+    }
+
+    /// `unit` with another main file and system flag.
+    private static func changing(_ unit: IndexUnitFact, mainFile: String, isSystem: Bool) -> IndexUnitFact {
+        IndexUnitFact(
+            name: unit.name,
+            module: unit.module,
+            mainFile: mainFile,
+            target: unit.target,
+            isSystem: isSystem,
+            modified: unit.modified,
+            records: unit.records,
+            moduleDependencies: unit.moduleDependencies
         )
     }
 
@@ -142,5 +178,51 @@ struct UnitFilterPathTests {
             #expect(try filter.quarantine(classed).isEmpty)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: store).sorted() == ["App.o-1", "Foo.o-1"])
+    }
+
+    @Test("""
+        the modules outskirts scans with the package's own are those of other packages' units with a main file that \
+        exists outside the build directory, nested in the root or beside it, each once in code point order; not a \
+        checkout's, a file's that is gone, a unit's without a module or a main file, or a system unit's, and never \
+        one of the package's own modules, whose C99 name isn't its target's
+        """)
+    func dependencyModules() throws {
+        let root = try Root(files: [
+            "Shop/Sources/App/App.swift", "Shop/Sources/App/Old.swift", "Shop/Packages/Inner/Inner.swift",
+            "Shop/.swiftstats/index-build/checkouts/Far/Far.swift", "Base/One.swift", "Base/Two.swift", "Base/c.c",
+            "Base/System.swift", "Shop/.swiftstats/index-build-2/Near.swift"
+        ])
+        defer { root.remove() }
+        let shop = root.path + "/Shop"
+        let package = Self.package(
+            target: "my-app",
+            path: "Sources/App",
+            sources: ["App.swift"],
+            dependencies: ["Packages/Inner", "../Base"].map { location in
+                DescribedDependency(identity: location, type: "fileSystem", location: location, requirement: nil)
+            }
+        )
+        let filter = try UnitFilter(root: shop, scratch: shop + "/.swiftstats/index-build", package: package)
+        let header = root.unit("module.pcm-1", module: "CBits", file: "Base/c.c")
+        let system = root.unit("System.o-1", module: "System", file: "Base/System.swift")
+        let units = [
+            root.unit("App.o-1", module: "my_app", file: "Shop/Sources/App/App.swift"),
+            root.unit("Old.o-1", module: "Former", file: "Shop/Sources/App/Old.swift"),
+            root.unit("Inner.o-1", module: "Inner", file: "Shop/Packages/Inner/Inner.swift"),
+            root.unit("Far.o-1", module: "Far", file: "Shop/.swiftstats/index-build/checkouts/Far/Far.swift"),
+            root.unit("Near.o-1", module: "Near", file: "Shop/.swiftstats/index-build-2/Near.swift"),
+            root.unit("Two.o-1", module: "base_kit", file: "Base/Two.swift"),
+            root.unit("One.o-1", module: "base_kit", file: "Base/One.swift"),
+            root.unit("Gone.o-1", module: "Gone", file: "Base/Gone.swift"),
+            root.unit("c.o-1", module: "", file: "Base/c.c"),
+            root.unit("AppCopy.o-1", module: "my_app", file: "Base/One.swift"),
+            Self.changing(header, mainFile: "", isSystem: false),
+            Self.changing(system, mainFile: system.mainFile, isSystem: true)
+        ]
+        let classed = filter.classify(units)
+        let source = UnitsOnly(units: units)
+
+        #expect(filter.dependencyModules(classed) == ["Inner", "Near", "base_kit"])
+        #expect(filter.dependencyModules(try IndexWalk.walk(source, filter: filter)) == ["Inner", "Near", "base_kit"])
     }
 }

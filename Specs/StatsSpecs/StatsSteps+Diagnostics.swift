@@ -237,7 +237,8 @@ extension StatsWorld {
         let targets = try describedTargets()
         let folder = try CompiledFiles(
             package: DescribedPackage(name: "Package", targets: targets),
-            files: try requireFiles()
+            files: try requireFiles(),
+            dependencies: []
         )
         defer { folder.remove() }
         let measured = PackageScanner.measure(

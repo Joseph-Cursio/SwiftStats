@@ -6,8 +6,10 @@
 //  reviews C14 and C15), on a copy of the Index fixture scanned against its
 //  recorded build and dump with a fake outskirts, as `PeripheryAdapterTests`
 //  scans it: a package target a library-product target re-exports is
-//  retained, with the index and without it; and a run stopped by a signal
-//  fails the collector, keeping nothing. Serialized, each scan on a thread
+//  retained, with the index and without it; so are the modules of a local
+//  package on disk, which aren't stored among the library modules; results
+//  that call most of the package unused are doubted; and a run stopped by
+//  a signal fails the collector, keeping nothing. Serialized, each scan on a thread
 //  of its own, as the index collector's tests are.
 //
 
@@ -15,11 +17,49 @@ import Foundation
 @testable import SwiftStatsCore
 import Testing
 
-/// Re-exported targets retained, and a run stopped by a signal.
+/// Re-exported targets and local packages' modules retained, doubted
+/// results, and a run stopped by a signal.
 @Suite("Periphery collector: retention and signals", .serialized)
 struct PeripheryRetentionTests {
     /// The periphery collector's tests, whose helpers these use.
     private typealias Shared = PeripheryAdapterTests
+
+    /// A recorded store whose dependency's units have their main files in
+    /// `folder` instead of where the recording has them.
+    private struct MovedDependency: IndexStoreSource {
+        /// The recording.
+        let recorded: any IndexStoreSource
+        /// The dependency's folder.
+        let folder: String
+
+        /// The recording's.
+        func unitNames() throws -> [String] {
+            try recorded.unitNames()
+        }
+
+        /// The recording's, moved when it is the dependency's.
+        func unit(named name: String) throws -> IndexUnitFact {
+            let unit = try recorded.unit(named: name)
+            guard unit.module == "IndexDepKit", let file = unit.mainFile.split(separator: "/").last else {
+                return unit
+            }
+            return IndexUnitFact(
+                name: unit.name,
+                module: unit.module,
+                mainFile: folder + "/" + file,
+                target: unit.target,
+                isSystem: unit.isSystem,
+                modified: unit.modified,
+                records: unit.records,
+                moduleDependencies: unit.moduleDependencies
+            )
+        }
+
+        /// The recording's.
+        func record(named name: String) throws -> IndexRecordFact {
+            try recorded.record(named: name)
+        }
+    }
 
     @Test("""
         a package target a library-product target re-exports with @_exported import is retained too, by C99 name, \
@@ -50,8 +90,79 @@ struct PeripheryRetentionTests {
             #expect(outcome.statuses["index"]?.reason == "disabled by collectors.index.enabled")
             let build = fixture.paths.build
             #expect(fake.arguments(of: .roots) == Shared.arguments(.roots, build: build, retained: retained))
-            #expect(outcome.statuses["periphery"]?.options.contains(PeripheryCommand.retainOption(targets: targets))
-                == true)
+            let option = PeripheryCommand.retainOption(targets: targets, dependencies: [])
+            #expect(outcome.statuses["periphery"]?.options.contains(option) == true)
+        }
+    }
+
+    @Test("""
+        a module of a local package whose files exist is retained too, by C99 name, with the index and without it; \
+        the option names it apart, and it isn't stored among the library modules
+        """)
+    func localPackages() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("IndexDep-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["DepKit.swift", "Payload.swift"] {
+            try Data().write(to: folder.appendingPathComponent(name))
+        }
+        let path = IndexStoreReader.realPath(folder.path)
+        var scan = try IndexFixtureScan()
+        scan.source = { MovedDependency(recorded: $0, folder: path) }
+        let retained = ["IndexCore", "IndexDepKit", "index_kit"]
+        let option = PeripheryCommand.retainOption(targets: ["IndexCore", "index-kit"], dependencies: ["IndexDepKit"])
+        for extra in ["", "  index:\n    enabled: false\n"] {
+            scan.extra = extra
+            try await Shared.scanning(try FakePeriphery.recorded(), with: scan) { fixture, outcome, fake in
+                let build = fixture.paths.build
+                for run in PeripheryCommand.Run.ordered {
+                    #expect(fake.arguments(of: run) == Shared.arguments(run, build: build, retained: retained))
+                }
+                #expect(outcome.statuses["periphery"]?.options.contains(option) == true)
+                if extra.isEmpty {
+                    #expect(outcome.report.index?.libraryModules == ["IndexCore", "index-kit"])
+                }
+            }
+        }
+    }
+
+    @Test("""
+        results whose roots run calls more than half of the production functions unused are kept, with a note in the \
+        collector's reason and a warning; the production run, which finds what only tests use too, adds none
+        """)
+    func doubtedResults() async throws {
+        var scenario = try FakePeriphery.recorded()
+        let golden = try String(
+            contentsOf: IndexFixture.fixtures.appendingPathComponent("IndexUSRs.golden.txt"),
+            encoding: .utf8
+        )
+        // Each line is a record's key and its USRs, tabs between.
+        let entries = golden.split(separator: "\n").compactMap { line -> String? in
+            let usr = line.split(separator: "\t")[1]
+            return usr == "-" ? nil : """
+                {"accessibility": "internal", "attributes": [], "hints": ["unused"], "ids": ["\(usr)"],
+                 "kind": "function.free", "location": "@ROOT@/Sources/IndexCore/Types.swift:1:1", "modifiers": [],
+                 "modules": ["IndexCore"], "name": "unused"}
+                """
+        }
+        scenario.outputs[.roots] = "[" + entries.joined(separator: ",") + "]"
+        try await Shared.scanning(scenario, with: try IndexFixtureScan()) { _, outcome, _ in
+            let report = try #require(outcome.report.deadCode)
+            let production = Set(outcome.report.records.filter { $0.role == .production }.map(\.key))
+            let unused = Set(report.records.filter { $0.run == .roots }.map(\.key)).intersection(production)
+            #expect(unused.count * 2 > production.count)
+            let note = "\(unused.count) of \(production.count) production functions read as unused, so the dead-code "
+                + "results are probably wrong: something that isn't scanned may use them"
+            #expect(outcome.statuses["periphery"]?.state == .ran)
+            #expect(outcome.statuses["periphery"]?.reason == note)
+            #expect(outcome.report.warnings.contains(ScanWarning(file: nil, message: "periphery: " + note)))
+        }
+
+        scenario.outputs[.production] = scenario.outputs[.roots]
+        scenario.outputs[.roots] = "[]"
+        try await Shared.scanning(scenario, with: try IndexFixtureScan()) { _, outcome, _ in
+            #expect(outcome.statuses["periphery"]?.state == .ran)
+            #expect(outcome.statuses["periphery"]?.reason == nil)
         }
     }
 

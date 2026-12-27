@@ -35,7 +35,7 @@ struct StatsStepsTests {
         + failingForDiagnostics + failingForBuildDirectory + failingForCounts
         + failingForLinkedTests + failingForPropertyTests + failingForClones
         + failingForMutation + failingForMutationResume + failingForMutationCopy
-        + failingForRiskMarkers + failingForTestOnly + failingForCoupling
+        + failingForRiskMarkers + failingForTestOnly + failingForUnusedCode + failingForCoupling
         + failingForWorkingTree + failingForKilledScan
 
     /// Every phrase the step definitions match.

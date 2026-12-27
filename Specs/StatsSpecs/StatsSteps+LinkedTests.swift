@@ -65,7 +65,7 @@ extension StatsWorld {
         files: [SwiftFile],
         isIndexed: Bool
     ) throws -> [LinkedFunction] {
-        let folder = try CompiledFiles(package: package, files: files)
+        let folder = try CompiledFiles(package: package, files: files, dependencies: [])
         defer { folder.remove() }
         let targets = TargetResolver.resolve(package)
         let measured = PackageScanner.measure(

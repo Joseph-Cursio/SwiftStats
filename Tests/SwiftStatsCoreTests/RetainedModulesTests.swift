@@ -83,11 +83,17 @@ struct RetainedModulesTests {
         #expect(IndexAdapter.libraryModules(package, reading: read, exports: [:]) == ["Kit", "Umbrella"])
     }
 
-    @Test("the option names the retained targets, or none, then the rule that chose them")
+    @Test("the option names the retained targets, or none, and the local packages' modules, then the rule")
     func option() {
-        #expect(PeripheryCommand.retainOption(targets: ["index-kit", "IndexCore"])
+        #expect(PeripheryCommand.retainOption(targets: ["index-kit", "IndexCore"], dependencies: [])
             == "retain-public-modules: IndexCore, index-kit (the targets library products list and the package "
-            + "targets they re-export with @_exported import, transitively, each with a kept or variant unit)")
-        #expect(PeripheryCommand.retainOption(targets: []).hasPrefix("retain-public-modules: none (the targets"))
+            + "targets they re-export with @_exported import, transitively, each with a kept or variant unit; and "
+            + "every module of the local packages outskirts scans with them)")
+        #expect(PeripheryCommand.retainOption(targets: [], dependencies: [])
+            .hasPrefix("retain-public-modules: none (the targets"))
+        #expect(PeripheryCommand.retainOption(targets: ["App"], dependencies: ["base_kit", "Inner"])
+            .hasPrefix("retain-public-modules: App; from local packages: Inner, base_kit (the targets"))
+        #expect(PeripheryCommand.retainOption(targets: [], dependencies: ["Inner"])
+            .hasPrefix("retain-public-modules: none; from local packages: Inner (the targets"))
     }
 }

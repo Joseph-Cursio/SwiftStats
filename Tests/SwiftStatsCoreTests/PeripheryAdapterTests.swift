@@ -152,11 +152,10 @@ struct PeripheryAdapterTests {
             }
         }
         try await Self.scanning(try FakePeriphery.recorded(), with: binary) { fixture, outcome, fake in
-            let build = fixture.paths.build
-            let expected = Self.arguments(.production, build: build, retained: Self.retained)
+            let expected = Self.arguments(.production, build: fixture.paths.build, retained: Self.retained)
             #expect(fake.arguments(of: .production) == expected)
-            let options = outcome.statuses["periphery"]?.options ?? []
-            #expect(options.contains(PeripheryCommand.retainOption(targets: ["IndexCore", "index-kit"])))
+            let option = PeripheryCommand.retainOption(targets: ["IndexCore", "index-kit"], dependencies: [])
+            #expect(outcome.statuses["periphery"]?.options.contains(option) == true)
         }
     }
 
@@ -186,7 +185,8 @@ struct PeripheryAdapterTests {
             let periphery = try #require(outcome.statuses["periphery"])
             #expect(periphery.state == .ran)
             #expect(periphery.reason == PeripheryAdapter.positionNote)
-            #expect(periphery.options.contains(PeripheryCommand.retainOption(targets: ["IndexCore", "index-kit"])))
+            let option = PeripheryCommand.retainOption(targets: ["IndexCore", "index-kit"], dependencies: [])
+            #expect(periphery.options.contains(option))
             #expect(fake.calls == ["version", "roots", "production"])
             let build = URL(fileURLWithPath: fixture.paths.build)
             let moved = try FileManager.default.contentsOfDirectory(
