@@ -13,6 +13,9 @@ final class StatsWorld {
         let module: String
         /// Its source text.
         let source: String
+        /// The file it is a link to, by path from the package's root; nil
+        /// when it is no link.
+        var link: String?
     }
 
     /// What reading `.swiftstats.yml` came to.
@@ -79,6 +82,8 @@ final class StatsWorld {
     var package: DescribedPackage?
     /// The packages `Given the local packages it depends on:` listed.
     var localPackages: [NestedPackages.Package] = []
+    /// The folders of those that only another of them depends on.
+    var indirectPackages: Set<String> = []
     /// The build directory `Given the last scan's build directory holds:`
     /// made, removed with the scenario.
     var buildDirectory: URL?

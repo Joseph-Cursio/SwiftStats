@@ -128,7 +128,8 @@ struct PeripheryRetentionTests {
 
     @Test("""
         results whose roots run calls more than half of the production functions unused are kept, with a note in the \
-        collector's reason and a warning; the production run, which finds what only tests use too, adds none
+        collector's reason and a warning, and the report of an earlier scan, which has neither, says so; the \
+        production run, which finds what only tests use too, adds none
         """)
     func doubtedResults() async throws {
         var scenario = try FakePeriphery.recorded()
@@ -156,6 +157,24 @@ struct PeripheryRetentionTests {
             #expect(outcome.statuses["periphery"]?.state == .ran)
             #expect(outcome.statuses["periphery"]?.reason == note)
             #expect(outcome.report.warnings.contains(ScanWarning(file: nil, message: "periphery: " + note)))
+
+            // The status says it. An earlier scan's doesn't, so the report does.
+            let earlier = CollectorStatus(name: "periphery", state: .ran, version: "3.28.0", reason: nil, options: [])
+            let lines = MarkdownDeadCode.render(outcome.report.with(deadCode: report, status: earlier), runs: [])
+            #expect(Array(lines.prefix(4)) == ["Status: ran.", "", "**Probably wrong:** \(note).", ""])
+            #expect(MarkdownDeadCode.render(outcome.report, runs: []).contains { $0.contains("Probably") } == false)
+
+            // Nor when the status says it with other counts, as one from
+            // when generated files were counted does.
+            let counted = CollectorStatus(
+                name: "periphery",
+                state: .ran,
+                version: "3.28.0",
+                reason: "80 of 100 production functions read as unused, so \(DeadCodeReport.doubtClaim): something",
+                options: []
+            )
+            let once = MarkdownDeadCode.render(outcome.report.with(deadCode: report, status: counted), runs: [])
+            #expect(once.contains { $0.contains("Probably") } == false)
         }
 
         scenario.outputs[.production] = scenario.outputs[.roots]

@@ -11,9 +11,15 @@
 //  source's real path, under the
 //  scratch folder, `.swiftstats`, `.build` or a local path dependency's
 //  folder: dependency checkouts, local packages nested in the root and
-//  Swift Build's generated test entry points; when a dependency's folder
-//  holds the root, as `.package(path: "..")` gives, the files under the
-//  root are still the package's), `otherModule` (its module
+//  Swift Build's generated test entry points. The local path dependencies
+//  are those the describe lists and, since it lists only the root's own,
+//  the other packages the last build compiled (`NestedPackages.listed`),
+//  which another package may be alone to depend on. A dependency's folder
+//  claims no unit of a module of the package's own, since SwiftPM gives no
+//  two targets of a build one name: its file is a source that is a link
+//  into that folder, or was the target's before the folder became a
+//  package. When the folder holds the root, as `.package(path: "..")`
+//  gives, it claims none under the root), `otherModule` (its module
 //  is no target's C99 name in the T1 describe), `stale` (its main file is
 //  gone, or isn't a source of the target its module maps to), `duplicate`
 //  (another unit of the same module, main file and triple is newer: the
@@ -65,11 +71,11 @@ struct UnitFilter: Sendable {
     /// moved to.
     static let quarantineDirectory = "swiftstats-quarantined-units"
     /// The rule, as the `index` collector's `units:` option states it.
-    static let rule = "kept: non-system units whose main file exists under the package root (or is a source "
-        + "reached through a link) outside .swiftstats, .build and local path dependencies' folders (one that holds "
-        + "the root doesn't count for files under the root) and is, as real paths, a source of the target whose C99 "
-        + "name is the unit's module (T1 describe); newest per module, file and triple; other triples read as "
-        + "variants; stale and other-module units moved out before outskirts runs"
+    static let rule = "kept: non-system units whose main file exists, isn't in the package's .swiftstats or .build "
+        + "and is, as real paths, a source of the target whose C99 name is the unit's module (T1 describe); newest "
+        + "per module, file and triple; other triples read as variants; stale and other-module units moved out "
+        + "before outskirts runs, but for other-module ones in the folder of a local path dependency or of another "
+        + "package the build compiled (one that holds the root doesn't count for files under the root)"
     /// The first path components under the root whose files are never the
     /// package's sources.
     private static let buildFolders: Set<String> = [".build", ".swiftstats"]
@@ -82,11 +88,13 @@ struct UnitFilter: Sendable {
     let modules: [String: String]
     /// The targets' sources, by real path.
     private let sources: SourcePaths
-    /// The real paths of the describe's local path dependencies, in NFC:
-    /// their files are another package's even when under the root, but when
-    /// one holds the root, those under the root are the package's. Not
-    /// private, for tests: they are only compared as `String`s, which read
-    /// any spelling alike, so no class shows their bytes.
+    /// The real paths, in NFC, of the describe's local path dependencies
+    /// and of the other packages the last build compiled from outside the
+    /// scratch folder, when its list can be read. Their files are another
+    /// package's even when under the root, but when one holds the root,
+    /// those under the root are the package's. Not private, for tests: they
+    /// are only compared as `String`s, which read any spelling alike, so no
+    /// class shows their bytes.
     let dependencyRoots: [String]
 
     /// A filter for the package at `root` (its real path), built into
@@ -98,10 +106,11 @@ struct UnitFilter: Sendable {
         modules = try BuildSession.moduleMap(of: package)
         sources = SourcePaths(root: self.root, package: package)
         let base = self.root
-        dependencyRoots = package.dependencies
-            .filter { $0.type == DescribedDependency.localType }
-            .map { NFC.normalized(Self.realPath(of: $0.location, from: base)) }
-            .sorted()
+        let build = self.scratch
+        let described = package.dependencies.filter { $0.type == DescribedDependency.localType }.map(\.location)
+        let compiled = (try? NestedPackages.listed(in: URL(fileURLWithPath: scratch)).map(\.path)) ?? []
+        let folders = (described + compiled).map { NFC.normalized(Self.realPath(of: $0, from: base)) }
+        dependencyRoots = Set(folders).filter { $0 != base && Self.isUnder($0, build) == false }.sorted()
     }
 
     /// `location` (absolute, or relative to `root`) as a real path
@@ -129,8 +138,8 @@ struct UnitFilter: Sendable {
         path == folder || path.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
     }
 
-    /// Whether `path` (absolute, in NFC) belongs to a local path
-    /// dependency: it is in the folder of one, and not under the root when
+    /// Whether `path` (absolute, in NFC) lies in a local path dependency's
+    /// part of the disk: it is in the folder of one, and not under the root when
     /// that folder holds the root too, as `.package(path: "..")` gives.
     private func isInDependency(_ path: String) -> Bool {
         dependencyRoots.contains { folder in
@@ -206,10 +215,8 @@ struct UnitFilter: Sendable {
     /// The modules of `units`, other packages' units with their main files
     /// (absolute, "" for none), that outskirts scans: it reads every unit
     /// whose main file exists outside the build directory, so those of the
-    /// packages reached by a path, and never a checkout's. A package in the
-    /// root's folder that only another package names is classed
-    /// `otherModule`, so its units are moved out and outskirts reads none.
-    /// A target's own module is none of them.
+    /// packages reached by a path, and never a checkout's. A target's own
+    /// module is none of them.
     private func dependencyModules(_ units: [(module: String, file: String)]) -> [String] {
         let scanned = units.filter { unit in
             unit.module.isEmpty == false && modules[unit.module] == nil && unit.file.isEmpty == false
@@ -288,13 +295,13 @@ struct UnitFilter: Sendable {
             mainFile != scratch,
             mainFile.hasPrefix(scratch + "/") == false,
             let first = path.split(separator: "/").first,
-            Self.buildFolders.contains(String(first)) == false,
-            isInDependency(mainFile) == false
+            Self.buildFolders.contains(String(first)) == false
         else {
             return .otherPackage
         }
-        guard let target = modules[unit.module] else {
-            return .otherModule
+        let target = target(of: unit.module)
+        guard let target else {
+            return isInDependency(mainFile) ? .otherPackage : .otherModule
         }
         guard FileManager.default.fileExists(atPath: mainFile), sources.isSource(mainFile, of: target) else {
             return .stale

@@ -8,7 +8,9 @@
 //  `TargetResolver` joins them, and a local path dependency nested in the
 //  root, whose units are another package's and stay in the store; one whose
 //  folder holds the root, whose units under the root are the package's; and the
-//  modules of other packages that outskirts scans with the package's own.
+//  modules of other packages that outskirts scans with the package's own. A
+//  source that is a link into a dependency's folder is still the package's,
+//  and a package only another one depends on is told by the build's list.
 //
 
 import Foundation
@@ -18,78 +20,6 @@ import Testing
 /// The unit filter's handling of describe paths and local dependencies.
 @Suite("Unit filter paths")
 struct UnitFilterPathTests {
-    /// A temporary package root holding empty files, which each test
-    /// removes.
-    private struct Root {
-        /// The root's real path.
-        let path: String
-
-        /// The scratch folder's real path.
-        var build: String {
-            path + "/.swiftstats/index-build"
-        }
-
-        /// A fresh root holding an empty file at each of `files` (paths
-        /// in the package).
-        init(files: [String]) throws {
-            let manager = FileManager.default
-            let url = manager.temporaryDirectory.appendingPathComponent("UnitFilterPathTests-\(UUID().uuidString)")
-            try manager.createDirectory(at: url, withIntermediateDirectories: true)
-            path = WorkCopyHarness.realPath(url)
-            for file in files {
-                let fileURL = URL(fileURLWithPath: path).appendingPathComponent(file)
-                try manager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Data().write(to: fileURL)
-            }
-        }
-
-        /// Deletes the root.
-        func remove() {
-            try? FileManager.default.removeItem(atPath: path)
-        }
-
-        /// A filter for the root with `package`.
-        func filter(_ package: DescribedPackage) throws -> UnitFilter {
-            try UnitFilter(root: path, scratch: build, package: package)
-        }
-
-        /// A unit named `name` of `module` whose main file is `file` (a
-        /// path in the package).
-        func unit(_ name: String, module: String, file: String) -> IndexUnitFact {
-            IndexUnitFact(
-                name: name,
-                module: module,
-                mainFile: path + "/" + file,
-                target: "arm64-apple-macos14.0",
-                isSystem: false,
-                modified: IndexUnitFact.ModificationDate(seconds: 1, nanoseconds: 0),
-                records: [],
-                moduleDependencies: []
-            )
-        }
-    }
-
-    /// A store of units that wrote no record.
-    private struct UnitsOnly: IndexStoreSource {
-        /// The units.
-        let units: [IndexUnitFact]
-
-        /// The units' names, as given.
-        func unitNames() -> [String] {
-            units.map(\.name)
-        }
-
-        /// The unit named `name`.
-        func unit(named name: String) throws -> IndexUnitFact {
-            try #require(units.first { $0.name == name })
-        }
-
-        /// No record: no unit names one.
-        func record(named name: String) throws -> IndexRecordFact {
-            throw ScanError.commandFailed("record", 1, name)
-        }
-    }
-
     /// A one-target package whose target `name` is at `path` with
     /// `sources`, depending on `dependencies`.
     private static func package(
@@ -123,7 +53,7 @@ struct UnitFilterPathTests {
 
     @Test("a target at the package root and a source with . and .. segments match their units' main files")
     func rootTarget() throws {
-        let root = try Root(files: ["main.swift", "Util.swift"])
+        let root = try FilterRoot(files: ["main.swift", "Util.swift"])
         defer { root.remove() }
         let filter = try root.filter(Self.package(
             target: "Tool",
@@ -142,7 +72,7 @@ struct UnitFilterPathTests {
     @Test("units of a local path dependency nested in the root are another package's and the quarantine leaves them")
     func nestedDependency() throws {
         let dependencyFile = "LocalPackages/Foo/Sources/Foo/Foo.swift"
-        let root = try Root(files: ["Sources/App/App.swift", dependencyFile])
+        let root = try FilterRoot(files: ["Sources/App/App.swift", dependencyFile])
         defer { root.remove() }
         let absolute = DescribedDependency(
             identity: "foo",
@@ -160,11 +90,7 @@ struct UnitFilterPathTests {
             root.unit("App.o-1", module: "App", file: "Sources/App/App.swift"),
             root.unit("Foo.o-1", module: "Foo", file: dependencyFile)
         ]
-        let store = root.build + "/" + BuildSession.storeDirectory + "/" + BuildSession.unitsPath
-        try FileManager.default.createDirectory(atPath: store, withIntermediateDirectories: true)
-        for unit in units {
-            try Data().write(to: URL(fileURLWithPath: store + "/" + unit.name))
-        }
+        let store = try root.store(units)
 
         for dependency in [absolute, relative] {
             let filter = try root.filter(Self.package(
@@ -186,7 +112,7 @@ struct UnitFilterPathTests {
         of a dependency nested in it, and the dependency's own files are another package's
         """, arguments: ["..", "@PARENT@", "../.."])
     func enclosingDependency(location: String) throws {
-        let folder = try Root(files: [
+        let folder = try FilterRoot(files: [
             "Top/Parent/Sources/Kit/Kit.swift", "Top/Parent/Child/Sources/App/App.swift",
             "Top/Parent/Child/Local/Sources/Foo/Foo.swift", "Top/Parent/ChildTwo/Two.swift"
         ])
@@ -226,7 +152,7 @@ struct UnitFilterPathTests {
         one of the package's own modules, whose C99 name isn't its target's
         """)
     func dependencyModules() throws {
-        let root = try Root(files: [
+        let root = try FilterRoot(files: [
             "Shop/Sources/App/App.swift", "Shop/Sources/App/Old.swift", "Shop/Packages/Inner/Inner.swift",
             "Shop/.swiftstats/index-build/checkouts/Far/Far.swift", "Base/One.swift", "Base/Two.swift", "Base/c.c",
             "Base/System.swift", "Shop/.swiftstats/index-build-2/Near.swift"
@@ -259,9 +185,101 @@ struct UnitFilterPathTests {
             Self.changing(system, mainFile: system.mainFile, isSystem: true)
         ]
         let classed = filter.classify(units)
-        let source = UnitsOnly(units: units)
+        let source = FilterRoot.UnitsOnly(units: units)
 
         #expect(filter.dependencyModules(classed) == ["Inner", "Near", "base_kit"])
         #expect(filter.dependencyModules(try IndexWalk.walk(source, filter: filter)) == ["Inner", "Near", "base_kit"])
+    }
+
+    @Test("""
+        a source that is a link into a local path dependency's folder is the package's, and that dependency's \
+        compile of the same file is its own
+        """, arguments: ["..", "../Shared"])
+    func linkedIntoDependency(location: String) throws {
+        let folder = try FilterRoot(files: ["Child/Sources/App/App.swift", "Shared/Shared.swift"])
+        defer { folder.remove() }
+        let root = folder.path + "/Child"
+        try FileManager.default.createSymbolicLink(
+            atPath: root + "/Sources/App/Linked.swift",
+            withDestinationPath: "../../../Shared/Shared.swift"
+        )
+        let filter = try UnitFilter(
+            root: root,
+            scratch: root + "/.swiftstats/index-build",
+            package: Self.package(
+                target: "App",
+                path: "Sources/App",
+                sources: ["App.swift", "Linked.swift"],
+                dependencies: [
+                    DescribedDependency(identity: "kit", type: "fileSystem", location: location, requirement: nil)
+                ]
+            )
+        )
+        let units = [
+            folder.unit("App.o-1", module: "App", file: "Child/Sources/App/App.swift"),
+            folder.unit("Linked.o-1", module: "App", file: "Shared/Shared.swift"),
+            folder.unit("Shared.o-1", module: "Kit", file: "Shared/Shared.swift")
+        ]
+        let classed = filter.classify(units)
+
+        #expect(classed.map(\.unitClass) == [.kept, .kept, .otherPackage])
+        #expect(filter.packagePath(of: units[1].mainFile, module: "App") == "Sources/App/Linked.swift")
+        #expect(filter.dependencyModules(classed) == ["Kit"])
+    }
+
+    @Test("""
+        units of a local package in the root that only another package depends on are that package's, by the \
+        packages the last build compiled, and the quarantine leaves them; the package's own of a module it no \
+        longer has are left over, though a product or that other package has a module of the name, and so are \
+        those of a target it has for a file that is now in that other package's folder
+        """)
+    func indirectDependency() throws {
+        let files = [
+            "Sources/App/App.swift", "Packages/Mid/Sources/Mid/Mid.swift", "Packages/Low/Sources/Low/Low.swift",
+            "Packages/Low/Sources/CLow/low.c"
+        ]
+        let root = try FilterRoot(files: files)
+        defer { root.remove() }
+        let package = Self.package(
+            target: "App",
+            path: "Sources/App",
+            sources: ["App.swift"],
+            dependencies: [
+                DescribedDependency(identity: "mid", type: "fileSystem", location: "Packages/Mid", requirement: nil)
+            ]
+        )
+        let units = [
+            root.unit("App.o-1", module: "App", file: files[0]),
+            root.unit("App.o-2", module: "Low", file: files[0]),
+            root.unit("App.o-3", module: "Product", file: files[0]),
+            root.unit("Low.o-1", module: "Low", file: files[2]),
+            root.unit("Mid.o-1", module: "Mid", file: files[1]),
+            root.unit("low.o-1", module: "", file: files[3]),
+            root.unit("moved.o-1", module: "App", file: files[2])
+        ]
+        _ = try root.store(units)
+
+        #expect(
+            try root.filter(package).classify(units).map(\.unitClass)
+                == [.kept, .otherModule, .otherModule, .otherModule, .otherPackage, .otherModule, .stale]
+        )
+        try BuildHarness.list(
+            [
+                NestedPackages.Package(name: "Probe", path: root.path),
+                NestedPackages.Package(name: "Mid", path: root.path + "/Packages/Mid"),
+                NestedPackages.Package(name: "Low", path: root.path + "/Packages/Low"),
+                NestedPackages.Package(name: "Remote", path: root.build + "/checkouts/Remote")
+            ],
+            root: URL(fileURLWithPath: root.path)
+        )
+        let filter = try root.filter(package)
+        let classed = filter.classify(units)
+        #expect(filter.dependencyRoots == [root.path + "/Packages/Low", root.path + "/Packages/Mid"])
+        #expect(
+            classed.map(\.unitClass)
+                == [.kept, .otherModule, .otherModule, .otherPackage, .otherPackage, .otherPackage, .stale]
+        )
+        #expect(filter.dependencyModules(classed) == ["Low", "Mid"])
+        #expect(try filter.quarantine(classed) == ["App.o-2", "App.o-3", "moved.o-1"])
     }
 }

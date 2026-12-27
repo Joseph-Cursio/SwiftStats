@@ -303,9 +303,12 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       class, first that applies: `system`; `otherPackage` (no main file, or
       one outside the root, under the build directory, under a first path
       component `.build` or `.swiftstats`, or in a local path dependency's
-      folder, but for a file under the root when that folder holds the
-      root: step 4a's adopted deviation; a main file outside the root
-      that is a source's real path isn't outside it); `otherModule` (its
+      folder, but for a unit of a module of the package's own, and for a
+      file under the root when that folder holds the root: step 4a's
+      adopted deviation; a main file outside the root that is a source's
+      real path isn't outside it; the path dependencies are the describe's
+      and the other packages the last build compiled, by
+      `manifest.pif`); `otherModule` (its
       module is no target's C99 name in this script's own describe); `stale`
       (main file missing, or not a source of the target its module names,
       compared as real paths, so a source reached through a link or spelled
@@ -5034,7 +5037,16 @@ class Described:
                 self.library_targets.update(product.get("targets", []))
         # Local path dependencies' folders (step 4a's adopted deviation from
         # design 2.3's rule 2: a nested path dependency is another package).
+        # The describe lists only the package's own; the others the last build
+        # compiled come from its list of projects.
         self.dependency_roots = []
+        for location in compiled_packages(package):
+            try:
+                location = real_path(location, "a compiled package")
+            except ReadError:
+                pass
+            if location != package.root and not is_under(location, package.scratch):
+                self.dependency_roots.append(location)
         for dependency in describe.get("dependencies", []):
             if dependency.get("type") == "fileSystem" and dependency.get("path"):
                 location = package.spellings.restore(dependency["path"])
@@ -5051,6 +5063,18 @@ EXPORTED_IMPORT = re.compile(
     r"(?:(?:open|public|package|internal|fileprivate|private)\s+)?"
     r"import[ \t]+(?:(?:typealias|struct|class|enum|protocol|let|var|func)[ \t]+)?`?([A-Za-z_][A-Za-z0-9_]*)`?",
     re.M)
+
+
+def compiled_packages(package):
+    """The folders of the packages the last build compiled: the projectDirectory of each `PACKAGE:` project in the
+    build's list (`manifest.pif`); empty when the list can't be read."""
+    try:
+        with open(os.path.join(package.scratch, "manifest.pif"), encoding="utf-8") as handle:
+            contents = [entry["contents"] for entry in json.load(handle)]
+        return [entry["projectDirectory"] for entry in contents
+                if entry.get("projectDirectory") and (entry.get("guid") or "").startswith("PACKAGE:")]
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return []
 
 
 def local_package_modules(units, classes, package, described):
@@ -5194,15 +5218,18 @@ def classify_units(units, package, described):
         target = described.by_module.get(unit["module"])
         relative = package.relative(main, target and target["name"]) if os.path.isabs(main or "x") else None
         first = relative.split("/")[0] if relative else None
+        own_source = target is not None and relative is not None and package.source_spellings.is_source(
+            main, target["name"])
         if unit["isSystem"]:
             classes[unit["name"]] = "system"
         elif (not main or relative is None or is_under(main, package.scratch) or first in (".build", ".swiftstats")
-              or any(is_under(main, root) and not (is_under(package.root, root) and is_under(main, package.root))
-                     for root in described.dependency_roots)):
+              or (target is None and any(
+                  is_under(main, root) and not (is_under(package.root, root) and is_under(main, package.root))
+                  for root in described.dependency_roots))):
             classes[unit["name"]] = "otherPackage"
-        elif unit["module"] not in described.by_module:
+        elif target is None:
             classes[unit["name"]] = "otherModule"
-        elif not os.path.exists(main) or not package.source_spellings.is_source(main, target["name"]):
+        elif not os.path.exists(main) or not own_source:
             classes[unit["name"]] = "stale"
         else:
             pending.append(unit)
