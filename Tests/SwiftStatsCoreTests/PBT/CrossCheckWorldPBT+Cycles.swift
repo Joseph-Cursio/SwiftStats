@@ -15,7 +15,7 @@ extension CrossCheckWorldPBT {
     private static let closing = CrossCheckSite(from: "Core/Gamma", into: "Core/Alpha", end: .into)
 
     /// `block` with its cycles of kind `kind` given `planted`.
-    private static func relabellingCycles(
+    static func relabellingCycles(
         _ block: CrossCheckReport,
         _ kind: CrossCheckKind,
         as planted: CrossCheckKind

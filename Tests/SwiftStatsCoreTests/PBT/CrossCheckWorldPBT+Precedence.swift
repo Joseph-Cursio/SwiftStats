@@ -72,8 +72,9 @@ extension CrossCheckWorldPBT {
     /// reads a whole mask may stop applying beside the other's evidence.
     /// The list's order is tested by the pairs whose two rules both apply. For
     /// two causes that both say how M7's references are written, one rule stops
-    /// applying, so those pairs test the rules' reading of a mask instead, and
-    /// a plugin's import takes its kind by an order of its own.
+    /// applying, so those pairs test the rules' reading of a mask instead: the
+    /// order of two such kinds is `cycleTakesTheEarlierEdgeKind`'s. A plugin's
+    /// import takes its kind by an order of its own.
     /// Oracle: model (`CrossCheckCauses`' kinds, and `CrossCheckWorld`'s copy
     /// of §6.3's list), which shares the list with the product as a text, not
     /// as code; planted defect: `laterKindDetected`.
