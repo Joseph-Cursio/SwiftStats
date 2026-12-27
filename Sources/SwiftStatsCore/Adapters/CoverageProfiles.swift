@@ -4,7 +4,8 @@
 //
 //  What a coverage run that ran leaves for the mapping (M5): the export of
 //  every test bundle over all the run's profiles, the bundles, how the
-//  tests went, and which functions each test target's own processes ran.
+//  tests went, which functions each test target's own processes ran, and
+//  which the programs they started did.
 //
 
 import Foundation
@@ -12,7 +13,7 @@ import Foundation
 /// A finished coverage run's data, before it is mapped to records.
 struct CoverageProfiles: Sendable {
     /// What `llvm-profdata` writes between a source path and a name.
-    private static let pathSeparators = [":", ";"]
+    static let pathSeparators = [":", ";"]
 
     /// `llvm-cov export` of every bundle over the merged profiles, as JSON:
     /// `<build>/swiftstats-export.json`.
@@ -31,19 +32,26 @@ struct CoverageProfiles: Sendable {
     /// Whether a program the tests started, or a dynamic library they
     /// loaded, wrote profiles of its own, which aren't counted.
     var hasProgramProfiles = false
+    /// The entry count of each function those ran, by the name
+    /// `ProfileShow` gives it; the largest when several did.
+    var programCounts: [String: Int64] = [:]
     /// The index the build wrote, or why it wasn't read.
     var index: CoverageIndex = .unread("the run read none")
 
-    /// How often `bundle`'s own processes entered `function`. A name that
-    /// isn't a Swift mangled one, such as a program's `async_Main`, can be
-    /// in several files, and the profile then gives it with its source path
-    /// in front: that count is `function`'s when there is one, else the
-    /// plain name's is.
-    func count(of function: CoverageExportFunction, in bundle: String) -> Int64 {
-        let counted = counts[bundle] ?? [:]
+    /// How often `function` was entered by `counted`, entry counts by the
+    /// names `ProfileShow` gives. A name that isn't a Swift mangled one,
+    /// such as a program's `async_Main`, can be in several files, and the
+    /// profile then gives it with its source path in front: that count is
+    /// `function`'s when there is one, else the plain name's is.
+    static func count(of function: CoverageExportFunction, in counted: [String: Int64]) -> Int64 {
         let located = function.filenames.first.flatMap { path in
-            Self.pathSeparators.compactMap { counted[path + $0 + function.name] }.max()
+            pathSeparators.compactMap { counted[path + $0 + function.name] }.max()
         }
         return located ?? counted[function.name] ?? 0
+    }
+
+    /// How often `bundle`'s own processes entered `function`.
+    func count(of function: CoverageExportFunction, in bundle: String) -> Int64 {
+        Self.count(of: function, in: counts[bundle] ?? [:])
     }
 }

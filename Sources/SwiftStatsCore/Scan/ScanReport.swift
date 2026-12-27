@@ -38,8 +38,9 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// the lines' counts don't settle, the attached regions that using an
     /// instance runs, and whether files and attachments are generated
     /// (issue 65); 13 adds to each syntax type edge its references inside
-    /// an `#if` (issue 147).
-    public static let currentSchemaVersion = 13
+    /// an `#if` (issue 147); 14 adds to each record's coverage whether a
+    /// program the tests started ran it (`inStartedPrograms`, issue 182).
+    public static let currentSchemaVersion = 14
 
     /// The output format version (`currentSchemaVersion` when written).
     public let schemaVersion: Int

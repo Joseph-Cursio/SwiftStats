@@ -65,4 +65,14 @@ struct CoverageFileClassifier {
         }
         return package.classify(path)
     }
+
+    /// Where each file `export` names, or an entry of it starts in, belongs.
+    func classes(in export: CoverageExport) -> [String: PackageFileClass] {
+        var classes: [String: PackageFileClass] = [:]
+        for filename in export.files.map(\.filename) + export.functions.compactMap(\.filenames.first)
+        where classes[filename] == nil {
+            classes[filename] = classify(filename)
+        }
+        return classes
+    }
 }

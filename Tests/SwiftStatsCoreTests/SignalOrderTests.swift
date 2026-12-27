@@ -186,7 +186,7 @@ struct SignalOrderTests {
         })
     }
 
-    @Test("report 5 and top 4 name each item's subject and carry M3's inputs in history, and no other payload")
+    @Test("report and top name each item's subject and carry M3's inputs in history, and no other payload")
     func itemShape() throws {
         let repository = try Self.repository()
         defer { repository.remove() }
@@ -212,10 +212,10 @@ struct SignalOrderTests {
         let reportHotspot = reportSignals.first { $0["name"] as? String == "hotspot" }
         let reportItems = reportHotspot?["items"] as? [[String: Any]] ?? []
 
-        #expect(TopReport.currentSchemaVersion == 5)
-        #expect(SnapshotReport.currentSchemaVersion == 6)
-        #expect(top?["schemaVersion"] as? Int == 5)
-        #expect(report?["schemaVersion"] as? Int == 6)
+        #expect(TopReport.currentSchemaVersion == 6)
+        #expect(SnapshotReport.currentSchemaVersion == 7)
+        #expect(top?["schemaVersion"] as? Int == 6)
+        #expect(report?["schemaVersion"] as? Int == 7)
         let item = try #require(topItems.first)
         #expect(topItems.count == 1)
         #expect(Self.keys(item) == ["rank", "subject", "file", "line", "score", "member", "history"])

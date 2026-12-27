@@ -49,6 +49,22 @@ struct WeakTestsTests {
         ])
     }
 
+    @Test("a function a started program ran too says so where the tests didn't run every line, listed as before")
+    func startedProgram() throws {
+        let functions = [80, 81].map { covered in
+            var function = Self.partly(covered)
+            function.inStartedPrograms = .ran
+            return function
+        }
+
+        let signal = try Harness.signal(.weakTests, of: Harness.stored(functions))
+
+        #expect(signal.items.map(\.coverage?.inStartedPrograms) == [.ran, .ran])
+        #expect(SignalHarness.rows(signal).last?.contains(
+            "| 81/100 (81%), ran in a started program or loaded library |"
+        ) == true)
+    }
+
     @Test("""
         at the edges, 49% killed is listed and 50% isn't, 80% covered is and 79% isn't, 3 scored mutants are \
         pooled and 2 counted as fewer; the rule states the thresholds and its funnel counts each case

@@ -24,6 +24,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |
 | [Features/build/type_check_times.feature](Features/build/type_check_times.feature) | Which function, type or file each type-check time the compiler prints goes to |
 | [Features/coverage/linked_tests.feature](Features/coverage/linked_tests.feature) | Which tests are linked to each public function, and which of them call it themselves |
+| [Features/coverage/started_programs.feature](Features/coverage/started_programs.feature) | What the report says of a function that only a program the tests started ran |
 | [Features/properties/property_tests.feature](Features/properties/property_tests.feature) | Which property tests are taken to check a function, by what they write |
 | [Features/clones/divergent_clones.feature](Features/clones/divergent_clones.feature) | When a copy of a clone counts as edited since an earlier commit |
 | [Features/clones/paired_functions.feature](Features/clones/paired_functions.feature) | Which functions of two near copies are compared |

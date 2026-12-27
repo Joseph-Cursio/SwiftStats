@@ -60,6 +60,9 @@ struct TestCallGraph {
     let references: [Node: References]
     /// The production functions the index has a symbol for, by key.
     let production: Set<String>
+    /// The USRs of each of them, by key: its own, and its getter's for a
+    /// shorthand subscript.
+    let symbols: [String: [SpelledName]]
     /// The static and class methods of the test targets, by key.
     let typeMethods: Set<String>
 
@@ -87,6 +90,9 @@ struct TestCallGraph {
         }
         references = found
         production = Set(scan.records.filter { $0.role == .production && join.primary[$0.key] != nil }.map(\.key))
+        symbols = Dictionary(uniqueKeysWithValues: production.map { key in
+            (key, [join.primary[key], join.secondary[key]].compactMap(\.self))
+        })
         let kinds = [IndexSymbolKind.staticMethod, IndexSymbolKind.classMethod]
         typeMethods = Set(
             scan.records

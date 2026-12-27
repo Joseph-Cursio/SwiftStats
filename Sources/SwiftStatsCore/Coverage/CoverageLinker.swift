@@ -47,6 +47,12 @@ struct CoverageLinker {
         names.link(of: record)
     }
 
+    /// `record`'s USRs in the coverage build's index; none when it wasn't
+    /// read or has no symbol for it.
+    func symbols(of record: FunctionRecord) -> [SpelledName] {
+        index?.symbols[record.key] ?? []
+    }
+
     /// The tests of `targets`, the test targets that ran `record`, linked
     /// to it, whose link is `link`; nil for a witness.
     func linkedTests(of record: FunctionRecord, link: CoverageLink, targets: [String]) -> CoverageTestCount? {

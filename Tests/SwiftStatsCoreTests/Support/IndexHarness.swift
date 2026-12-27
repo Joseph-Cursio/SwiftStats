@@ -142,10 +142,8 @@ enum IndexHarness {
     private static func withCoverage(_ covered: Set<String>, on scanned: ScannedSnapshot) -> ScannedSnapshot {
         let records = scanned.report.records.filter { $0.role == .production }.map { record in
             let lines = record.strippedLines
-            return MutationSignalHarness.record(
-                record.key,
-                lines: CoverageTally(covered: covered.contains(record.key) ? lines : 0, total: lines)
-            )
+            let tally = CoverageTally(covered: covered.contains(record.key) ? lines : 0, total: lines)
+            return MutationSignalHarness.record(record.key, of: .init(lines: tally, mutants: []))
         }
         let ran = CoverageSnapshots.ran(options: [])
         return ScannedSnapshot(

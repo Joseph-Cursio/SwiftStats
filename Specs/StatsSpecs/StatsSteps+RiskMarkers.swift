@@ -93,7 +93,7 @@ extension StatsWorld {
     /// `code`.
     func judgeMarkers(running code: String) throws -> JudgedMarkers {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
-        let run = try CoveredRun(package: package, files: try requireFiles(), running: code)
+        let run = try CoveredRun(package: package, files: try requireFiles(), running: code, starting: nil)
         defer { run.remove() }
         return JudgedMarkers(markers: try run.judged(riskFindings).map { marker, verdict in
             let said = switch verdict {

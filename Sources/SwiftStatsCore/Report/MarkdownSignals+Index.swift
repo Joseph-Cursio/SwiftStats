@@ -27,7 +27,7 @@ extension MarkdownSignals {
     static var testOnlyColumns: [Column] {
         [
             ("Test referrers", references(referrers)),
-            ("Lines covered", coverage { tally($0.lines) }),
+            ("Lines covered", linesCovered),
             ("Function score", mutation { functionScore($0.functionScore) })
         ]
     }

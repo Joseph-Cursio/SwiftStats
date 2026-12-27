@@ -117,6 +117,8 @@ struct CoverageIndexLinks {
 
     /// The production functions the index has a symbol for, by key.
     private let known: Set<String>
+    /// Their USRs, by key.
+    let symbols: [String: [SpelledName]]
     /// The number of tests of each target that refer to each production
     /// function themselves, by key, by target.
     private let direct: [String: [String: Int]]
@@ -149,6 +151,7 @@ struct CoverageIndexLinks {
             traits: measured.testTraits
         )
         known = graph.production
+        symbols = graph.symbols
         let setUps = SetUps(in: measured)
         let named = Self.functionsByTestName(measured)
         var directCounts: [String: [String: Int]] = [:]

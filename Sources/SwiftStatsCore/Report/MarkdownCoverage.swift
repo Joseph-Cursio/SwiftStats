@@ -5,7 +5,8 @@
 //  The report's Coverage section (PRD §7.8, M5): how the tests ran and
 //  whether the coverage was carried from an earlier scan, the test
 //  bundles, line and region coverage of the production part and each
-//  production module, the function records with no coverage data, the
+//  production module, the function records with no coverage data, those
+//  that only a program the tests started ran, the
 //  public functions by how their tests are linked, headed by the rule that
 //  linked them, the saturated counts, the files left out by design, and the first unmapped
 //  entries (all are in the JSON). When the collector didn't run, the
@@ -16,6 +17,9 @@
 enum MarkdownCoverage {
     /// Unmapped entries the section lists; the JSON holds them all.
     static let listedUnmapped = 50
+    /// Functions only a started program ran that the section lists; the
+    /// JSON marks them all (`inStartedPrograms`).
+    static let listedInProgram = 50
 
     /// The section's lines after its heading.
     static func render(_ scan: ScanReport) -> [String] {
@@ -32,6 +36,7 @@ enum MarkdownCoverage {
             + "above, which also count code outside functions."
         lines += ["", partial]
         lines += [""] + noData(coverage)
+        lines += onlyInProgram(scan, coverage)
         lines += ["", "Public functions (\(linkRule(status))):", ""] + publicFunctions(scan)
         lines += ["", saturated(coverage), "", dropped(coverage.dropped)]
         lines += [""] + unmapped(coverage.unmapped)
@@ -97,6 +102,36 @@ enum MarkdownCoverage {
         let counts = reasons.sorted { $0.key < $1.key }.map { "\($0.value.count) \($0.key)" }
         let total = reasons.values.reduce(0) { $0 + $1.count }
         return ["Functions with no coverage data: \(total) (\(counts.joined(separator: "; ")))."]
+    }
+
+    /// The functions no test process ran that a program the tests started,
+    /// or a dynamic library they loaded, did, by file, then line, after a
+    /// blank line; nothing when there are none.
+    private static func onlyInProgram(_ scan: ScanReport, _ coverage: CoverageReport) -> [String] {
+        let marked = coverage.records.filter { $0.inStartedPrograms == .ran && $0.testTargets.isEmpty }
+        guard marked.isEmpty == false else {
+            return []
+        }
+        let covered = Dictionary(marked.map { ($0.key, $0) }) { first, _ in first }
+        var table = MarkdownTable(header: ["File", "Line", "Function", "Lines run by the tests themselves"])
+        // The scan's records are by file, then position.
+        for record in scan.records.filter({ covered[$0.key] != nil }).prefix(listedInProgram) {
+            let name = KeyForm.withoutFile(record.key, file: record.file)
+            table.rows.append([
+                record.file,
+                String(record.range.start.line),
+                MarkdownCode.span(name),
+                covered[record.key]?.lines == nil ? "no data" : MarkdownSignals.tally(covered[record.key]?.lines)
+            ])
+        }
+        let lead = "Functions that only a program the tests started, or a dynamic library they loaded, ran: "
+            + "\(marked.count). They don't count as covered, since what it wrote doesn't say which test ran it, or "
+            + "whether it was built from this code."
+        var lines = ["", lead, ""] + table.lines(empty: "")
+        if marked.count > listedInProgram {
+            lines += ["", "\(marked.count - listedInProgram) more in the JSON report (`inStartedPrograms`)."]
+        }
+        return lines
     }
 
     /// The public functions by how their tests are linked, per scope.

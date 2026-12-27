@@ -18,6 +18,9 @@ struct MeasuredCopy {
     /// The family naming it, by M4's copy-to-family rule; `<file>:<line>`
     /// when no family holds it.
     let family: String
+    /// `ran` when a program the tests started ran a function it covers
+    /// whole, or the one holding it; nil when none is known to have.
+    let inStartedPrograms: CoverageProgramRun?
 
     /// The share of its mapped lines that ran, from 0 to 1.
     var share: Double {
@@ -41,7 +44,14 @@ struct MeasuredCopy {
 
     /// The copy as an item lists it.
     var listed: SignalItem.CoveredCopy {
-        SignalItem.CoveredCopy(file: file, line: start, family: family, covered: tally.covered, mapped: tally.total)
+        SignalItem.CoveredCopy(
+            file: file,
+            line: start,
+            family: family,
+            covered: tally.covered,
+            mapped: tally.total,
+            inStartedPrograms: inStartedPrograms
+        )
     }
 
     /// Whether this copy lies inside `other`: the same file, within its lines.

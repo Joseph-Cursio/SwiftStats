@@ -5,7 +5,9 @@ import Gherkin
 /// A scenario's Swift files compiled for coverage with some code that uses
 /// them, run once, and scanned with the coverage of that run and the risk
 /// markers a stand-in for SwiftProjectLint finds. Xcode's selected compiler
-/// is used, with no package manager, so a scenario takes a few seconds.
+/// is used, with no package manager, so a scenario takes a few seconds. A
+/// second program can be compiled from the same files and run, as one the
+/// tests started.
 struct CoveredRun {
     /// A marker SwiftProjectLint finds.
     struct Finding {
@@ -40,11 +42,20 @@ struct CoveredRun {
     private let root: URL
     /// The package.
     private let package: DescribedPackage
+    /// Whether there is a program the tests started.
+    private let startsProgram: Bool
 
     /// `files`, the sources of `package`, written to a new folder, beside
-    /// `code`, which a program runs.
-    init(package: DescribedPackage, files: [StatsWorld.SwiftFile], running code: String) throws {
+    /// `code`, which a program runs, and `started`, which a program it is
+    /// taken to start does.
+    init(
+        package: DescribedPackage,
+        files: [StatsWorld.SwiftFile],
+        running code: String,
+        starting started: String?
+    ) throws {
         self.package = package
+        startsProgram = started != nil
         let made = FileManager.default.temporaryDirectory.appendingPathComponent("StatsSpecs-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
         folder = URL(fileURLWithPath: IndexStoreReader.realPath(made.path))
@@ -56,6 +67,9 @@ struct CoveredRun {
         let modules = package.targets.count > 1 ? package.targets.map(\.name) : []
         let imports = modules.map { "@testable import \($0)\n" }.joined()
         try Self.write(imports + code + "\n", to: folder.appendingPathComponent("main.swift"))
+        if let started {
+            try Self.write(imports + started + "\n", to: folder.appendingPathComponent("started/main.swift"))
+        }
     }
 
     /// Writes `text` to `url`, in a new folder when it has none.
@@ -103,30 +117,44 @@ struct CoveredRun {
         return object
     }
 
-    /// Compiles and runs the program, and gives `llvm-cov`'s export.
-    private func export() throws -> CoverageExport {
-        let program = folder.appendingPathComponent("program").path
-        let main = folder.appendingPathComponent("main.swift").path
+    /// Compiles and runs the program whose top-level code is in `code`, and
+    /// gives its path and its profile's.
+    private func run(_ code: String, as name: String) throws -> (program: String, profile: String) {
+        let program = folder.appendingPathComponent(name).path
+        let main = folder.appendingPathComponent(code).path
         let inputs = package.targets.count > 1
             ? try package.targets.map(compile)
             : package.targets.flatMap(\.sources).map { root.appendingPathComponent($0).path }
         _ = try xcrun(
             Self.compiler + ["-module-name", Self.module, "-I", folder.path, "-o", program] + inputs + [main]
         )
-        let raw = folder.appendingPathComponent("raw").path
+        let raw = folder.appendingPathComponent(name + ".raw").path
         _ = try ProcessRunner.run(
             executable: program,
             arguments: [],
             in: folder,
             environment: ["LLVM_PROFILE_FILE": raw]
         )
-        let profile = folder.appendingPathComponent("profile").path
+        let profile = folder.appendingPathComponent(name + ".profile").path
         _ = try xcrun(["llvm-profdata", "merge", "-sparse", raw, "-o", profile])
+        return (program, profile)
+    }
+
+    /// How often the program the tests started entered each function.
+    private func programCounts() throws -> [String: Int64] {
+        let profile = try run("started/main.swift", as: "started-program").profile
+        let shown = try xcrun(["llvm-profdata", "show", "--all-functions", "--counts", profile])
+        return ProfileShow.counts(String(bytes: shown, encoding: .utf8) ?? "")
+    }
+
+    /// Runs the program, and gives `llvm-cov`'s export.
+    private func export() throws -> CoverageExport {
+        let (program, profile) = try run("main.swift", as: "program")
         return try CoverageExport.decode(try xcrun(["llvm-cov", "export", "-instr-profile", profile, program]))
     }
 
     /// The coverage of the run, as `scan --coverage` maps it.
-    private func coverage() throws -> CoverageReport {
+    func coverage() throws -> CoverageReport {
         let targets = TargetResolver.resolve(package)
         let measured = PackageScanner.measure(
             targets,
@@ -143,13 +171,16 @@ struct CoveredRun {
             skipPatterns: [],
             index: nil
         )
-        let profiles = CoverageProfiles(
+        var profiles = CoverageProfiles(
             export: folder,
             bundles: [],
             testStatus: 0,
             hasExtraProfiles: false,
             counts: [:]
         )
+        if startsProgram {
+            profiles.programCounts = try programCounts()
+        }
         return mapper.report(of: try export(), profiles: profiles) { _ in [:] }
     }
 

@@ -27,4 +27,15 @@ enum PackageFileClass: Equatable {
     /// A production file the scan didn't parse, at this root-relative path
     /// in this module: what the tool gives for it is listed, for `reason`.
     case unmapped(path: String, module: String, reason: String)
+
+    /// The module of a production file, parsed or not; nil for any other.
+    var productionModule: String? {
+        switch self {
+        case let .kept(_, module), let .unmapped(_, module, _):
+            module
+
+        case .build, .outsideRoot, .testFile, .otherPackage, .otherLanguage:
+            nil
+        }
+    }
 }

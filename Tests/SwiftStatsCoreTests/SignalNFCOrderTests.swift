@@ -162,7 +162,8 @@ struct SignalNFCOrderTests {
                         instance: instance,
                         tally: CoverageTally(covered: 0, total: 2),
                         uncovered: [1, 2],
-                        family: instance.file
+                        family: instance.file,
+                        inStartedPrograms: nil
                     )
                 }
                 let tested = instances.map { MutationCopy(instance: $0, mutants: [], family: $0.file) }

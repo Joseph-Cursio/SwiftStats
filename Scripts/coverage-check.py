@@ -41,6 +41,17 @@ build directory, and what llvm-cov itself prints, and runs these checks
       attachment's `onUse` and `generated` (PRD section 7.8, "Figures" and
       "JSON"). A difference names the fields that differ, with this script's
       value and the scan's.
+  1f  a record is marked `inStartedPrograms` (scan schema 14 on) exactly
+      when a raw profile that no test bundle wrote, so one of a program the
+      tests started or a dynamic library they loaded, says one of its
+      export entries ran. A record with no entry is one no test bundle has
+      code for: SwiftStats looks its USR up, and this script, which reads no
+      index, asks that some function of that name and module ran in such a
+      profile, and that each such function has a marked record of its name,
+      so one missing mark among records that share a name isn't noticed.
+      Top-level code is marked exactly when its entry ran. The functions
+      that ran and that SwiftStats can't mark are listed: local ones, and
+      those with a C or Objective-C name.
   2   unmapped entries are listed, and at least 95% of the code regions of
       kept files' entries that fall inside records are mapped; attached
       entries and entries of unscanned files are counted separately.
@@ -124,7 +135,7 @@ A file's `generated` is the scan's own (`files`), as are its records and
 types. A scan whose `schemaVersion` is newer than this script knows
 (KNOWN_SCHEMA) is refused, since it can hold fields this script would have to
 check; one older than 12 is checked without the four fields, and without the
-probe.
+probe, and one older than 14 without 1f.
 
 Usage:
     Scripts/coverage-check.py <package-dir> <scan.json> [--tools <bin dir>]
@@ -172,8 +183,11 @@ CODE, EXPANSION, SKIPPED, GAP = 0, 1, 2, 3
 LIMIT = 20
 # The newest scan `schemaVersion` this script knows. 12 brought the four
 # fields of ADDED_FIELDS; 13 only `conditionalReferences` on syntax type
-# edges, which are no part of the coverage.
-KNOWN_SCHEMA = 13
+# edges, which are no part of the coverage; 14 each record's
+# `inStartedPrograms`.
+KNOWN_SCHEMA = 14
+# The first with `inStartedPrograms`.
+STARTED_SCHEMA = 14
 # The fields 1e compares only from a `schemaVersion` on.
 ADDED_FIELDS = {"files": {"markers": 12, "generated": 12}, "attachments": {"onUse": 12, "generated": 12}}
 
@@ -3114,6 +3128,30 @@ def profiles_by_bundle(package):
     return result
 
 
+def started_programs(package):
+    """{name: entry count} of the functions that ran in the raw profiles no
+    test bundle wrote, by the names `normalised` gives. The collector keeps
+    a merged profile only for the signatures that are a bundle's."""
+    counts = {}
+    for path in sorted(glob.glob(os.path.join(glob.escape(package.build), "out", "**", "codecov", "*.profraw"),
+                                 recursive=True)):
+        match = re.match(r"^(?:XCTest|Swift Testing)(\d+)_\d+\.\d+\.profraw$", os.path.basename(path))
+        if match is None:
+            fail(f"{path} has a name the collector rejects")
+        if os.path.exists(os.path.join(package.build, match.group(1) + ".profdata")) or os.path.getsize(path) == 0:
+            continue
+        name = None
+        for line in run([package.tools["llvm-profdata"], "show", "--all-functions", "--counts", path]).splitlines():
+            header = re.match(r"^  (\S.*):$", line)
+            if header:
+                name = normalised(header.group(1))
+                continue
+            count = re.match(r"^    Function count: (\d+)$", line)
+            if count and name is not None and int(count.group(1)) > 0:
+                counts[name] = max(counts.get(name, 0), clamp(count.group(1)))
+    return counts
+
+
 def mangled_module(package, module):
     """How the names Swift mangles in `module` begin, from a function the
     compiler mangles there. Its name is longer than the module's, since one
@@ -3956,6 +3994,120 @@ class Checker:
                         + ("" if same_order or differences else ", order differs"))
             self.listing(differences)
 
+    # 1f
+    def started(self, mapping, counts, demangle, theirs):
+        self.section("1f  the marks on what started programs ran equal the profiles no test bundle wrote")
+        if self.package.schema < STARTED_SCHEMA:
+            print(f"    not compared: scan schema {self.package.schema} has no marks")
+            return
+        functions = defaultdict(list)
+        for function, _, key in mapping.placed:
+            functions[key].append(function)
+        marks = {r["key"]: r.get("inStartedPrograms") for r in theirs["records"]}
+        odd = {key: mark for key, mark in marks.items() if mark not in (None, "ran")}
+        differences = [f"{key}: the mark {mark!r} is no known one" for key, mark in odd.items()]
+        with_entries = 0
+        for key, entries in functions.items():
+            with_entries += 1
+            ran = any(entry_count(counts, function) > 0 for function in entries)
+            if ran != (marks.get(key) == "ran"):
+                differences.append(f"{key}: {'ran' if ran else 'not known to run'} / scan {marks.get(key)}")
+        self.result("records with entries", not differences,
+                    f"{with_entries} records, {len(counts)} functions ran, {len(differences)} differences")
+        self.listing(sorted(differences))
+
+        # By module and name, for the records with no entry.
+        own = {name for entries in functions.values() for name in (function["name"] for function in entries)}
+        said = demangle([name for name in counts if re.match(r"_?\$[sS]", name)])
+        ran = defaultdict(set)
+        for name, text in said.items():
+            if name not in own:
+                ran[self.started_name(text)].add(text)
+        bare = {key: record for key, record in self.package.record_by_key.items() if key not in functions}
+        unfounded, marked = [], set()
+        for key, record in bare.items():
+            place = (nfc(self.package.modules[record["module"]]), self.record_name(record))
+            is_marked = marks.get(key) == "ran"
+            if record["kind"] == "topLevel":
+                files = [nfc(f"{root}/{record['file']}") for root in self.package.root_spellings]
+                entries = [f"{place[0]}_main"] + [f"{file}{separator}{entry}" for file in files
+                                                  for separator in ":;" for entry in ("main", ASYNC_MAIN)]
+                entered = any(nfc(name) in entries for name in counts)
+                if entered != is_marked:
+                    unfounded.append(f"{key}: " + ("ran, but not marked" if entered else "no program ran its entry"))
+                continue
+            if not is_marked:
+                continue
+            marked.add(place)
+            if place not in ran:
+                unfounded.append(f"{key}: no program ran a function of that name")
+        self.result("records with no entry", not unfounded, f"{len(bare)} records, "
+                    f"{sum(marks.get(key) == 'ran' for key in bare)} marked, {len(unfounded)} unfounded")
+        self.listing(sorted(unfounded))
+        names = defaultdict(list)
+        for key, record in bare.items():
+            if "local" not in record["kind"] and " / func" not in key:
+                names[(nfc(self.package.modules[record["module"]]), self.record_name(record))].append(key)
+        missed, nameless = [], []
+        modules = "|".join(re.escape(nfc(module)) for module in self.package.modules.values())
+        own_local = re.compile(rf"^(?!.*closure #).*#.* in (?:static )?(?:\(extension in )?(?:{modules})[.)]")
+        for place, texts in ran.items():
+            line = f"{names.get(place)}: ran as {sorted(texts)[:3]}"
+            if place in names and place not in marked:
+                (nameless if any(self.has_c_name(bare[key]) for key in names[place]) else missed).append(line)
+            elif place[0] is None and any(own_local.search(nfc(text)) for text in texts):
+                nameless.append(f"local: {sorted(texts)[0]}")
+        self.result("functions of those that ran", not missed, f"{len(missed)} without a marked record, "
+                    f"{len(nameless)} SwiftStats can't mark, by their source")
+        self.listing(sorted(missed) + sorted(nameless))
+
+    def has_c_name(self, record):
+        """Whether `record` may have a C or Objective-C name in the index,
+        or one of its own: it says so, or its file names a class of
+        Objective-C's. Read from the text, so it can be wrong."""
+        source = self.package.source(record["file"])
+        text = source.decode(errors="replace") if isinstance(source, bytes) else source
+        start = record["range"]["start"]["line"]
+        own = "\n".join(text.splitlines()[max(0, start - 2):record["range"]["end"]["line"]])
+        return bool(re.search(r"@_cdecl|@cdecl|@objc|@_silgen_name|@IB", own)
+                    or record["typePath"] and re.search(r"\bNS[A-Z]\w+|@objcMembers", text))
+
+    @staticmethod
+    def record_name(record):
+        """`record`'s name with what tells an accessor from another."""
+        accessor = re.search(r"\{ (\w+)", record["key"].rsplit("::", 1)[-1])
+        if record["kind"] == "accessor" and accessor:
+            return record["name"], accessor.group(1).lower().lstrip("_")
+        if record["kind"] == "subscript":  # one with an accessor's record has no coverage: this is the getter
+            return record["name"], "get"
+        return record["name"], None
+
+    @staticmethod
+    def started_name(text):
+        """(module, (name, accessor)) of a demangled function that isn't in
+        another one, or (None, …) for one that is, or that is no record's."""
+        nothing = (None, (text, None))
+        text = re.sub(r"^(?:static |class |merged |async )+", "", text)
+        extension = re.match(r"^\(extension in ([^)]+)\):", text)
+        text = text[extension.end():] if extension else text
+        if re.search(r"#\d+ | in \S*\.|expression of|default argument|^(?:protocol witness|reabstraction|thunk)", text):
+            private = re.search(r"\((\S+) in _[0-9A-F]+\)", text)
+            if private is None or re.search(r"#\d+ |expression of|default argument", text):
+                return nothing
+        text = re.sub(r"\((\S+) in _[0-9A-F]+\)", r"\1", text)
+        module = extension.group(1) if extension else text.split(".", 1)[0]
+        if re.search(r"\.__(?:de)?allocating_(?:de)?init", text) or text.endswith("deinit"):
+            text = re.sub(r"__(?:de)?allocating_", "", text)
+        accessor = re.match(r"^(.*)\.(getter|setter|didset|willset|read|modify|unsafeAddressor|modify2|read2)(?: :|$)", text)
+        if accessor:
+            kind = {"getter": "get", "setter": "set"}.get(accessor.group(2), accessor.group(2))
+            return module, (accessor.group(1).split(".")[-1], kind)
+        operator = re.match(r"^(?:.*\.)?(\S+) (?:infix|prefix|postfix)", text)
+        if operator:
+            return module, (operator.group(1), None)
+        head = re.split(r"[(<]", re.sub(r"<[^()]*?>(?=\.)", "", text), maxsplit=1)[0]
+        return module, (head.split(".")[-1].strip(), None)
+
     # 1a
     def lcov(self, mapping, scan_files):
         self.section("1a  per-line data equals llvm-cov's lcov DA lines")
@@ -4177,6 +4329,7 @@ def main():
     checker.report(mapping, scan)
     checker.names(mapping, demangle)
     checker.compare(mine, scan)
+    checker.started(mapping, started_programs(package), demangle, scan)
     checker.unmapped(mapping, scan)
     print()
     if checker.failures:

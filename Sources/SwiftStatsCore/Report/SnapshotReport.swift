@@ -19,8 +19,10 @@ public struct SnapshotReport: Codable, Hashable, Sendable {
     /// the index signals (hidden coupling, dead but tested, test-only
     /// production code) and their payloads, `coupling`, `dead` and
     /// `references`, a dead-but-tested item's `mutation.coverage`, and the
-    /// hidden-coupling limits under `thresholds` (M7).
-    public static let currentSchemaVersion = 6
+    /// hidden-coupling limits under `thresholds` (M7); 7 adds
+    /// `inStartedPrograms` to an item's `coverage` and a covered clone copy
+    /// (issue 182).
+    public static let currentSchemaVersion = 7
 
     /// The document's format version.
     public let schemaVersion: Int

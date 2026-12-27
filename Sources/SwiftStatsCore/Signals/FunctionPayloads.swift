@@ -33,7 +33,11 @@ struct FunctionPayloads {
             return nil
         }
         let record = coverage[row.key]
-        return SignalItem.Coverage(lines: record?.lines, regions: record?.regions)
+        return SignalItem.Coverage(
+            lines: record?.lines,
+            regions: record?.regions,
+            inStartedPrograms: record?.inStartedPrograms
+        )
     }
 
     /// `row`'s mutation results; nil when it has no mutants, or the

@@ -15,7 +15,8 @@
 //  clause, for which the compiler emits nothing, and become skipped ranges
 //  of the file. Every production
 //  record then gets its figures (`CoverageRecordLines`) and the test
-//  targets that ran it, or a reason for having none, and a public function
+//  targets that ran it, or a reason for having none, whether a program the
+//  tests started ran it (`StartedProgramRuns`), and a public function
 //  its link kind and linked tests (`CoverageLinker`); attachments get
 //  the lines no record spans; each kept file gets its line data and its
 //  crash markers its counts don't settle (`CoverageMarkerLines`).
@@ -125,31 +126,6 @@ struct CoverageMapper {
         )
     }
 
-    /// The places in `file` where `counts` (by line) are saturated.
-    private static func saturation(_ counts: [(line: Int, count: Int64)], in file: String) -> [CoverageSaturation] {
-        counts.filter { CoverageCount.isSaturated($0.count) }.map { CoverageSaturation(file: file, line: $0.line) }
-    }
-
-    /// Whether `function` is the top-level entry of `module`'s executable.
-    /// Top-level code that uses `await` is in `async_Main`, whatever its
-    /// module; `<module>_main` only starts it and isn't instrumented.
-    private static func isTopLevelEntry(_ function: CoverageExportFunction, module: String) -> Bool {
-        ["\(C99Identifier.moduleName(of: module))_main", "main", "async_Main"].contains(function.name)
-    }
-
-    /// The modules of the production files among `classes`, kept or not.
-    private static func linkedModules(_ classes: [PackageFileClass]) -> Set<String> {
-        Set(classes.compactMap { fileClass -> String? in
-            switch fileClass {
-            case let .kept(_, module), let .unmapped(_, module, _):
-                return module
-
-            case .build, .outsideRoot, .testFile, .otherPackage, .otherLanguage:
-                return nil
-            }
-        })
-    }
-
     /// `export` mapped, with `profiles`' bundles, test outcome and
     /// per-target counts; `demangle` demangles the unmapped entries' names.
     func report(
@@ -157,11 +133,7 @@ struct CoverageMapper {
         profiles: CoverageProfiles,
         demangle: ([String]) -> [String: String]
     ) -> CoverageReport {
-        var classes: [String: PackageFileClass] = [:]
-        for filename in export.files.map(\.filename) + export.functions.compactMap(\.filenames.first)
-        where classes[filename] == nil {
-            classes[filename] = classifier.classify(filename)
-        }
+        let classes = classifier.classes(in: export)
         let ran = EntryCounts(export.functions, in: classes)
         var gathered = Gathered(attachments: CoverageAttachments(generated: generated, parsed: parsed, counts: ran))
         for function in export.functions {
@@ -169,26 +141,20 @@ struct CoverageMapper {
                 gather(function, fileClass: fileClass, into: &gathered)
             }
         }
-        var fileLines: [String: [CoverageLineIterator.Line]] = [:]
-        var markers: [String: [CoverageMarkerLine]] = [:]
-        let regions = CoverageFileRegions.byFile(export.functions)
-        let getters = ThrowingGetters.names(in: parsed.values.map(\.file))
-        for file in export.files {
-            if case let .kept(path, _) = classes[file.filename] {
-                let lines = CoverageLineIterator.lines(of: file.segments)
-                fileLines[path] = lines
-                markers[path] = CoverageMarkerLines
-                    .lines(in: parsed[path], regions: regions[file.filename], lines: lines, getters: getters)
-                let counts = file.segments.map { (line: $0.line, count: $0.executionCount) }
-                gathered.saturated.formUnion(Self.saturation(counts, in: path))
-            }
-        }
+        let (fileLines, markers) = lines(of: export, classes: classes, into: &gathered)
         let kept = fileLines.keys.sorted(by: NFC.precedes)
-        let linked = Self.linkedModules(Array(classes.values))
+        let linked = Set(classes.values.compactMap(\.productionModule))
+        let programs = StartedProgramRuns(profiles, classifier: classifier)
         let names = demangle(gathered.unmapped.map(\.name).sorted())
         return CoverageReport(
             records: records.map { record in
-                coverage(of: record, entries: gathered.entries[record.key] ?? [], profiles: profiles, linked: linked)
+                coverage(
+                    of: record,
+                    entries: gathered.entries[record.key] ?? [],
+                    profiles: profiles,
+                    linked: linked,
+                    programs: programs
+                )
             },
             attachments: gathered.attachments.attachments(fileLines: fileLines, kept: kept, placement: placement),
             unmapped: gathered.unmapped.map { $0.with(demangled: names[$0.name]) }.sorted(by: CoverageUnmapped.order),
@@ -206,6 +172,31 @@ struct CoverageMapper {
                 )
             }
         )
+    }
+
+    /// Each kept file's lines and its crash markers', by path, `classes`
+    /// saying which files of `export` are kept; their saturated counts go
+    /// to `gathered`.
+    private func lines(
+        of export: CoverageExport,
+        classes: [String: PackageFileClass],
+        into gathered: inout Gathered
+    ) -> (lines: [String: [CoverageLineIterator.Line]], markers: [String: [CoverageMarkerLine]]) {
+        var fileLines: [String: [CoverageLineIterator.Line]] = [:]
+        var markers: [String: [CoverageMarkerLine]] = [:]
+        let regions = CoverageFileRegions.byFile(export.functions)
+        let getters = ThrowingGetters.names(in: parsed.values.map(\.file))
+        for file in export.files {
+            if case let .kept(path, _) = classes[file.filename] {
+                let lines = CoverageLineIterator.lines(of: file.segments)
+                fileLines[path] = lines
+                markers[path] = CoverageMarkerLines
+                    .lines(in: parsed[path], regions: regions[file.filename], lines: lines, getters: getters)
+                let counts = file.segments.map { (line: $0.line, count: $0.executionCount) }
+                gathered.saturated.formUnion(CoverageSaturation.places(of: counts, in: path))
+            }
+        }
+        return (fileLines, markers)
     }
 
     /// Adds where `function`, in a file of `fileClass`, goes to `gathered`.
@@ -229,7 +220,7 @@ struct CoverageMapper {
             return
         }
         let counts = function.regions.map { (line: $0.start.line, count: $0.executionCount) }
-        gathered.saturated.formUnion(Self.saturation(counts, in: path))
+        gathered.saturated.formUnion(CoverageSaturation.places(of: counts, in: path))
         let skipped = function.regions.filter(\.isSkipped)
         gathered.skipped[path, default: []].formUnion(skipped.map { region in
             CoverageLineRange(start: region.start.line, end: region.end.line)
@@ -244,7 +235,7 @@ struct CoverageMapper {
             return
         }
         let entry = MappedEntry(function: function, regions: code, skipped: skipped)
-        if Self.isTopLevelEntry(function, module: module), let topLevel = placement.topLevelRecord(in: path) {
+        if TopLevelEntry.isEntry(function.name, of: module), let topLevel = placement.topLevelRecord(in: path) {
             gatherTopLevel(function, entry: entry, record: topLevel, path: path, into: &gathered)
             return
         }
@@ -292,14 +283,17 @@ struct CoverageMapper {
     /// `record`'s coverage from `entries`, the test targets ran by
     /// `profiles`' counts, and for a public function its link rule and
     /// linked tests; with none, a container's empty figures or the reason,
-    /// `linked` naming the modules with files in the export.
+    /// `linked` naming the modules with files in the export; and whether
+    /// `programs`, those the tests started, ran it.
     private func coverage(
         of record: FunctionRecord,
         entries: [MappedEntry],
         profiles: CoverageProfiles,
-        linked: Set<String>
+        linked: Set<String>,
+        programs: StartedProgramRuns
     ) -> CoverageRecord {
         let link = links.link(of: record)
+        let program = programs.run(of: record, functions: entries.map(\.function), symbols: links.symbols(of: record))
         guard entries.isEmpty == false else {
             let reason: String? = containers.contains(record.key)
                 ? nil
@@ -312,7 +306,8 @@ struct CoverageMapper {
                 reason: reason,
                 link: link,
                 linkedTests: nil,
-                directTests: nil
+                directTests: nil,
+                inStartedPrograms: program
             )
         }
         let regions = CoverageRecordLines.deduplicated(entries.flatMap(\.regions))
@@ -339,7 +334,8 @@ struct CoverageMapper {
             reason: nil,
             link: link,
             linkedTests: tests?.all,
-            directTests: tests?.direct
+            directTests: tests?.direct,
+            inStartedPrograms: program
         )
     }
 }

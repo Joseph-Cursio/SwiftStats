@@ -91,6 +91,17 @@ struct CoverageSession {
         }
     }
 
+    /// The entry counts of `written`'s groups that aren't among `bundles`,
+    /// those of the programs the tests started: the largest of each function.
+    private static func programCounts(
+        _ written: [CoverageGroup],
+        without bundles: [CoverageGroup]
+    ) -> [String: Int64] {
+        let kept = Set(bundles.map(\.signature))
+        return written.filter { kept.contains($0.signature) == false }
+            .reduce(into: [:]) { $0.merge($1.counts, uniquingKeysWith: max) }
+    }
+
     /// Runs the tests with coverage and returns their profiles' data,
     /// leaving the package's `Package.resolved` as it found it.
     func collect() throws -> CoverageProfiles {
@@ -157,6 +168,7 @@ struct CoverageSession {
             hasExtraProfiles: groups.contains(where: \.hasExtraProfiles),
             counts: counts,
             hasProgramProfiles: groups.count < written.count,
+            programCounts: Self.programCounts(written, without: groups),
             index: CoverageIndex.read(
                 command: command,
                 library: toolchain.base.libIndexStore,
@@ -267,10 +279,10 @@ struct CoverageSession {
 
     /// `groups` without those of a program the tests started or a dynamic
     /// library they loaded, whose merged profiles are removed too. What it
-    /// ran isn't counted: its profile doesn't say which test started or
-    /// loaded it, nor whether it is this build's (Swift gives every function
-    /// the hash 0, so an older build's counts would be taken for this
-    /// one's). A group whose profiles are all empty stays, since nothing
+    /// ran isn't counted, only noted on each function: its profile doesn't
+    /// say which test started or loaded it, nor whether it is this build's
+    /// (Swift gives every function the hash 0, so an older build's counts
+    /// would be taken for this one's). A group whose profiles are all empty stays, since nothing
     /// says what wrote them.
     private func leavingOutPrograms(_ groups: [CoverageGroup], bundles: [String]) throws -> [CoverageGroup] {
         try groups.filter { group in

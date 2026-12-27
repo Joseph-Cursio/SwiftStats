@@ -145,7 +145,11 @@ struct MutationJudge {
     /// `row`'s coverage payload: its lines and regions.
     func coveragePayload(of row: FunctionRow) -> SignalItem.Coverage {
         let record = coverage[row.key]
-        return SignalItem.Coverage(lines: record?.lines, regions: record?.regions)
+        return SignalItem.Coverage(
+            lines: record?.lines,
+            regions: record?.regions,
+            inStartedPrograms: record?.inStartedPrograms
+        )
     }
 
     /// `row`'s mutation payload, from its `counts`.

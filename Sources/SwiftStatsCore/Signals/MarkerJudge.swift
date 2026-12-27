@@ -226,13 +226,19 @@ struct MarkerJudge {
     func coverage(of subject: RiskSubject) -> SignalItem.Coverage {
         var lineTallies: [CoverageTally] = []
         var regionTallies: [CoverageTally] = []
+        var inStartedPrograms: CoverageProgramRun?
         switch subject.target {
         case .function:
             let record = records[subject.name]
-            return SignalItem.Coverage(lines: record?.lines, regions: record?.regions)
+            return SignalItem.Coverage(
+                lines: record?.lines,
+                regions: record?.regions,
+                inStartedPrograms: record?.inStartedPrograms
+            )
 
         case .type:
             for row in members[subject.name] ?? [] {
+                inStartedPrograms = inStartedPrograms ?? records[row.key]?.inStartedPrograms
                 if let record = records[row.key], let recordLines = record.lines, let regions = record.regions {
                     lineTallies.append(recordLines)
                     regionTallies.append(regions)
@@ -246,7 +252,11 @@ struct MarkerJudge {
             lineTallies.append(attachment.lines)
             regionTallies.append(attachment.regions)
         }
-        return SignalItem.Coverage(lines: Self.sum(lineTallies), regions: Self.sum(regionTallies))
+        return SignalItem.Coverage(
+            lines: Self.sum(lineTallies),
+            regions: Self.sum(regionTallies),
+            inStartedPrograms: inStartedPrograms
+        )
     }
 
     /// The types with coverage data: those with a production function that

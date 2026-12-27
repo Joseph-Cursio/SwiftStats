@@ -239,7 +239,7 @@ struct StoreCoverageTests {
         }
     }
 
-    @Test("a v3 store migrates to v10: old rows get no access, owning type or coverage, and new scans get them")
+    @Test("a v3 store migrates to v11: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -253,7 +253,7 @@ struct StoreCoverageTests {
         let store = try SnapshotStore(at: url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try Self.query(url, "PRAGMA user_version") == "10\n")
+        #expect(try Self.query(url, "PRAGMA user_version") == "11\n")
         #expect(migrated.functions.map(\.key) == old.functions.map(\.key))
         #expect(migrated.functions.allSatisfy { $0.access == nil && $0.typePath == nil && $0.typeFile == nil })
         #expect(migrated.functions.allSatisfy { $0.facts != nil })
@@ -266,5 +266,27 @@ struct StoreCoverageTests {
         #expect(peek.access == .fileprivate && peek.typePath == "Hidden" && peek.typeFile == "Sources/Lib/Lib.swift")
         #expect(fresh.coverage?.report == sample)
         #expect(try store.load(id: old.id).coverage == nil)
+    }
+
+    @Test("a v10 store migrates to v11: whether a started program ran its functions is unknown, all else is kept")
+    func startedProgramsMigration() throws {
+        let made = try TemporaryStore("StoreCoverage")
+        defer { made.remove() }
+        let sample = try CoverageSamples.stored()
+        let id = try made.store.save(try Self.snapshot(commit: "c1", coverage: sample))
+        #expect(try made.store.load(id: id).coverage?.report.records.compactMap(\.inStartedPrograms) == [.ran])
+        // A v10 store's reports were schema 13.
+        let downgrade = StoreDowngrade.undoingVersion11 + [
+            "UPDATE report SET schemaVersion = 13", "UPDATE snapshot SET reportSchemaVersion = 13",
+            "PRAGMA user_version = 10"
+        ]
+        try SnapshotHarness.sqlite(made.url, downgrade.joined(separator: "; "))
+
+        let migrated = try #require(try SnapshotStore(at: made.url).load(id: id).coverage?.report)
+
+        #expect(try made.query("PRAGMA user_version") == "11\n")
+        #expect(migrated.records.map(\.key) == sample.records.map(\.key))
+        #expect(migrated.records.map(\.lines) == sample.records.map(\.lines))
+        #expect(migrated.records.allSatisfy { $0.inStartedPrograms == nil })
     }
 }

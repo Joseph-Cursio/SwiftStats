@@ -65,6 +65,24 @@ struct GenuinelyUnderTestedTests {
         #expect(signal.items.first?.coverage?.lines == Harness.lines(0, of: Harness.functionLines))
     }
 
+    @Test("a function only a started program ran says so beside its lines, and is listed all the same")
+    func startedProgram() throws {
+        let lines = Harness.lines(0, of: Harness.functionLines)
+        let ran = Harness.Function(lines: lines, mutants: Harness.planted(3, .notCovered), inStartedPrograms: .ran)
+        let snapshot = try Harness.stored(
+            [Self.uncovered(3)],
+            Harness.Setup(other: [ran], testLines: ["Lib": 30, "Other": 1])
+        )
+
+        let signal = try Harness.signal(.genuinelyUnderTested, of: snapshot)
+
+        #expect(signal.items.map(\.subject) == [Harness.otherKey(0)])
+        #expect(signal.items.first?.coverage?.inStartedPrograms == .ran)
+        #expect(SignalHarness.rows(signal).last?.contains(
+            "| 0/\(Harness.functionLines) (0%), ran in a started program or loaded library |"
+        ) == true)
+    }
+
     @Test("""
         results that don't list code no test ran leave it out with its thresholds stated, while weak tests is \
         computed and says such functions aren't judged

@@ -15,16 +15,19 @@ extension MutationSignalHarness {
     /// The results file format the run's header names.
     private static let newestFormat = 4
 
-    /// `key`'s coverage record with `lines` (and as many regions).
-    static func record(_ key: String, lines: CoverageTally?) -> CoverageRecord {
-        CoverageRecord(
+    /// The coverage record of `function`, `key`: its lines, and as many
+    /// regions.
+    static func record(_ key: String, of function: Function) -> CoverageRecord {
+        let lines = function.lines
+        return CoverageRecord(
             key: key,
             lines: lines,
             regions: lines,
             testTargets: lines == nil ? [] : ["LibTests"],
             reason: lines == nil ? "no coverage data" : nil,
             link: nil,
-            linkedTests: nil
+            linkedTests: nil,
+            inStartedPrograms: function.inStartedPrograms
         )
     }
 
