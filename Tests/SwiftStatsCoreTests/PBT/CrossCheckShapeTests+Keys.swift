@@ -41,10 +41,10 @@ extension CrossCheckShapeTests {
             Self.indexType(keys[5], usr: "s:Both", cycle: nil)
         ]
         let holders = CrossCheckShape.Holders(facts)
-        let extras = keys.map { holders.keys(of: $0).subtracting(Self.parts) }
+        let extras = keys.map { holders.keys(of: $0, localTo: nil).subtracting(Self.parts) }
         #expect(extras == [[], ["localTo"], ["sharedBy"], ["localTo", "sharedBy"], ["sharedBy"], [], []])
         // A group shares no key with the type of its path.
-        #expect(holders.keys(of: array) == Self.parts)
+        #expect(holders.keys(of: array, localTo: nil) == Self.parts)
     }
 
     @Test("""

@@ -190,6 +190,50 @@ Feature: Which types a type depends on
         | type | depends on | found in |
         | Host | Alpha      | both     |
 
+  Rule: Two types of one name in two functions are two types
+
+    # The source names the function each is in, and so does the compiler's name for each. Both dependencies of the Pads
+    # were once `identityShared`: the comparison took the two for one type.
+    Scenario: Two functions that each declare a type Pad
+      Given the file Sources/Kit/Host.swift of module Kit:
+        """swift
+        struct Ledger {}
+        struct Coin {}
+        struct Host {
+            func first() { struct Pad { let ledger: Ledger } }
+            func second() { struct Pad { let coin: Coin } }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type | depends on | found in        | why                |
+        | Host | Coin       | the index only  | localTypePlacement |
+        | Host | Ledger     | the index only  | localTypePlacement |
+        | Pad  | Coin       | the source only | localTypePlacement |
+        | Pad  | Ledger     | the source only | localTypePlacement |
+
+    # SwiftCodeMetrics names the case and not the value, so it counts the two Pads as one type. It does the same with two
+    # in one function.
+    Scenario: Two default values of one enum case that each declare a type Pad
+      Given the file Sources/Kit/Shape.swift of module Kit:
+        """swift
+        struct Ledger {}
+        struct Coin {}
+        enum Shape {
+            case box(
+                width: Int = { struct Pad { let ledger: Ledger }; return 1 }(),
+                height: Int = { struct Pad { let coin: Coin }; return 1 }()
+            )
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type  | depends on | found in        | why                |
+        | Pad   | Coin       | the source only | identityShared     |
+        | Pad   | Ledger     | the source only | identityShared     |
+        | Shape | Coin       | the index only  | localTypePlacement |
+        | Shape | Ledger     | the index only  | localTypePlacement |
+
   Rule: A type declared in a property's initial value has its own dependencies
 
     # The index credits what such a type names to the type around it. The source credits the type itself, but of two with

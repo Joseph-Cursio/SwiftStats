@@ -77,7 +77,7 @@ struct ClosureCallers {
             module: target,
             isTestTarget: false,
             testCaseClasses: [],
-            typeAccess: SourceDecoding.typeAccess(of: [])
+            typeAccess: TypeAccessIndex()
         )
         return nodes.compactMap { node in
             let runs = node.body.flatMap { body in

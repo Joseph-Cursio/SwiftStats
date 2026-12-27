@@ -11,9 +11,10 @@
 //  takes the first kind in the fixed list (`CrossCheckKind`) whose rule
 //  applies (§6.3), with §6.3.1's derivations for referrers, module values
 //  and cycles. Types are compared by `CrossCheckKey`; where several syntax
-//  types or USRs share a key their facts merge under it and the key is
-//  `identityShared`. Rules 1–5 read only nominal keys: an extension group
-//  never has an index row, so it skips them (C4).
+//  types or USRs share a key, as two local types of one function do, their
+//  facts merge under it and the key is `identityShared`. Rules 1–5 read
+//  only nominal keys: an extension group never has an index row, so it
+//  skips them (C4).
 //
 //  Readings where §6 leaves room, shared with the independent checker
 //  (`Scripts/coupling-check.py crosscheck`, step 7 readings 71–86): rule 3
@@ -141,12 +142,12 @@ struct CrossCheck {
     init(facts: CrossCheckFacts) {
         self.facts = facts
         targets = Dictionary(facts.targets.map { ($0.name, $0) }) { first, _ in first }
-        let grouped = Dictionary(grouping: facts.syntaxTypes, by: \.key)
+        let grouped = Dictionary(grouping: facts.syntaxTypes) { facts.key(of: $0.identity) }
         syntaxHolders = grouped
         syntaxTypes = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
         var holders: [CrossCheckKey: Set<SpelledName>] = [:]
         for row in facts.indexTypes {
-            holders[CrossCheckKey(row), default: []].insert(SpelledName(row.usr))
+            holders[facts.key(of: row), default: []].insert(SpelledName(row.usr))
         }
         indexHolders = holders
         spellings = Self.spellings(facts)

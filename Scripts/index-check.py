@@ -14,6 +14,14 @@ writes no bytecode cache beside itself.
 Modes: dump, build-lines, build, usr, rows, dead, signals and the optional
 coverage-names (design 3.7; non-gating, done-when step 7).
 
+Keys, families and test names are compared in NFC, since the scan counts two
+canonically equal spellings of one (`é` as one scalar or two) as one, as
+Swift's `String` does; USRs and types' paths go by their bytes, as it tells
+those apart. Python's NFC follows the Unicode version of its `unicodedata`
+(`unidata_version`): one older than Swift's leaves the letters added since
+apart, which can only show as a difference in a package that uses one of them
+in two spellings.
+
 `dump` writes the reader's values for a store as JSON: the recorded
 `reader.json` the unit tests read through `RecordedIndexSource`, and the
 other side of `IndexStoreReaderLiveTests` (check u0), so recordings come
@@ -88,7 +96,8 @@ log), or one file holding both (`--combined`, as `2>&1` writes it). Every
 line gets exactly one class (the list is ACCOUNTED_CLASSES and
 UNACCOUNTED_CLASSES below), the classes must add up to the line count, and
 none may be unaccounted:
-  - every line holding `ms<TAB>` must be a whole timing entry, read by this
+  - every line holding `ms<TAB>`, but one in a message its picture repeats
+    or in that repeat, must be a whole timing entry, read by this
     script's own patterns (tab-separated fields; `<digits>[.<1-2 digits>]ms`
     with at most 12 whole digits; `<invalid loc>` or a place split from the
     right as path:line:column; a third field, the declaration, that ends
@@ -109,7 +118,11 @@ none may be unaccounted:
   - no escape or bell character may be left once ANSI CSI and OSC-8
     sequences are removed (lines that held one are counted, a message's
     or an echo's continuation lines among them).
-A diagnostic's message continues on the following lines as far as the last
+A diagnostic's message continues on the following lines up to its picture
+(a numbered source row or an origin note), when the picture's echo of its
+first line is followed by those same lines, whatever they are: of the lines
+that start a picture, the last that fits. When no echo within 1,000 lines
+fits any, it continues as far as the last
 line that makes it end with a diagnostic ID or a group (the build passes
 -debug-diagnostic-names; a quoted source line ending ` [word]` can make it
 seem to end earlier), within 20 lines none of which could not continue a
@@ -173,7 +186,10 @@ with `--store`, with the rows of design section 9.1):
     lines), except that a position that record's innermost local type
     holds goes to that type (a local type's own positions outside its
     members' records); else the innermost type (named `<module>::<type
-    path>`, plus ` @ <file>` when file-scoped), else the file;
+    path>`, plus ` @ <file>` when file-scoped), else the file. An entry
+    at a line number that a `#sourceLocation(file:line:)` in the file gives
+    goes to the file: the compiler prints that number with the file's real
+    path, so it may mean the line or the code so numbered;
   - per record, the sum of its function-body entries and its largest
     expression entry, each in hundredths and rounded to whole ms half up
     once (a sum past Int.max hundredths counting as Int.max, as the Swift
@@ -317,7 +333,13 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       allows it (an accessor record takes a function or method kind of its
       accessor's subkind, 1016 for `init`, 1017 for `borrow`, 1018 for
       `mutate`; the function kind is allowed for global and local computed
-      variables' accessors); a getter whose
+      variables' accessors); one in a freestanding macro's arguments, as in
+      an exit test's closure, goes to none, since nothing there has a
+      record; a `willSet` or `didSet` that a macro moved to a property of
+      its own, as `@Observable` moves `coins`'s to `_coins`, goes to the
+      record where it is written, though the index holds it only as an
+      implicit definition, `didSet:_coins`, at the macro's attribute, and
+      it counts as an accessor of `coins`; a getter whose
       innermost record is a subscript record with no accessor records of
       its own (children of kind
       accessor named `subscript`; a local computed property's getter in its
@@ -344,11 +366,11 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       variant units, none for the file); disagreement; unexplained. Target
       not built, file not indexed, file changed, disagreement and
       unexplained must be 0 (criterion 1), whatever the scan says. Listed
-      apart and not counted there: an unexplained `willSet` or `didSet` that
-      a macro moved to a property of its own, as `@Observable` moves `coins`'s
-      to `_coins`. The index then holds it only as an implicit definition,
-      `didSet:_coins`, at the macro's attribute, and nothing where it is
-      written, so no record can join it;
+      apart and not counted there: an unexplained function written in an
+      observer a macro moved (u2). The index has nothing where it is
+      written, so no record can join it. So is an unexplained observer of a
+      property with an attribute, when the index has no such observer in the
+      file: SwiftUI's `@State` puts its code into the property's setter;
   u5  the disagreements (severalUSRs and sharedUSR rows: kind, key, USR, and
       the definition's place when the scan gives one), the definitions with
       no record (requirement when no record holds it and a childOf relation
@@ -359,7 +381,7 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       USR separates (records whose keys a collision suffix tells apart, as
       the scan's warnings name the collided keys, with differing USRs) equal
       the scan's, each row listed as often, in any order; incompatibleKind and
-      outsideRecords must be 0;
+      outsideRecords must be 0, those in a macro's arguments not counted;
   u6  `swift demangle --tree-only` of `$s` + each `s:` USR (primary and
       secondary) agrees with its record's key: type path (T0's `typePath`
       when the record has one, else the type part of the key's last
@@ -1184,7 +1206,7 @@ rule, agrees too, counted apart (`agrees by fC`), not as an exception.
 Every other record that doesn't agree is an exception, listed by class: no
 export function has any of its names; a function has one but its first
 region is in another file; or it is in the file but outside the range. Of
-the first class, three kinds are explained, counted and listed with their
+the first class, four kinds are explained, counted and listed with their
 note:
   subscript    a subscript declared with explicit accessors, whose own
                USR (`…ip`) names no code while each accessor is a record of
@@ -1192,6 +1214,10 @@ note:
   unexported   a record in a file no export function's first region is in
                (an executable target's file, not linked into any test
                bundle);
+  moved        a `willSet` or `didSet` that a macro moved to a property of
+               its own, as `@Observable` moves `coins`'s to `_coins`, whose
+               name its USR has: the compiler gives the macro's code no
+               coverage;
   ABI module   the USR names a type by its source module while the emitted
                symbol uses its ABI module (`@_originallyDefinedIn`: the USR
                says `_Concurrency.ContinuousClock`, the symbol
@@ -1870,6 +1896,7 @@ SEVERITIES = ("warning", "error", "note", "remark")
 LINE_PREFIXES = tuple(f"{word}: " for word in SEVERITIES + ("info",))
 CONTINUATION_LIMIT = 20
 LATE_END_LIMIT = 200
+ECHO_LIMIT = 1000
 INVALID_LOCATION = "<invalid loc>"
 TIME_WHOLE_DIGITS = 12          # BuildLineGrammar.wholeDigits: no type-check entry reaches 10^12 ms
 MACRO_PLACE = "macro expansion "
@@ -2448,6 +2475,22 @@ def late_end(lines, start, taken):
     return None
 
 
+def pictured_message(lines, start, severity, message):
+    """(how many lines from `start` continue a message, the line of the echo
+    in its picture), judged by the picture alone: a line that starts one, and
+    after it an echo of the message's first line that is followed by all the
+    lines before the picture again. The last such picture is the real one,
+    since a message can quote what looks like one. None when there is none."""
+    end = min(len(lines), start + ECHO_LIMIT)
+    echoes = [row for row in range(start, end) if echoed(lines[row]) == (severity, message)]
+    for picture in reversed([row for row in range(start, end) if echoes and starts_picture(lines[row])]):
+        quoted = lines[start:picture]
+        for echo in echoes:
+            if echo > picture and lines[echo + 1:echo + 1 + len(quoted)] == quoted:
+                return len(quoted), echo
+    return None
+
+
 def echo_lines(lines, start, diagnostic):
     """How many lines from `start` an echo of `diagnostic` goes on for: as
     many as its message did, up to the first that can't continue a message
@@ -2531,7 +2574,9 @@ class BuildLines:
             if echo is None:
                 return "snippet"
             last = self.echoed_diagnostic(echo)
-            if last is None:
+            if last is not None and last["echo"] == index:
+                count = last["continuationLines"]
+            elif last is None:
                 count = continuation_count(texts, index + 1, echo[1], take_all=False)
             else:
                 count = echo_lines(texts, index + 1, last)
@@ -2575,7 +2620,8 @@ class BuildLines:
 
     def diagnostic(self, texts, index, header, assigned):
         kind, path, line, column, severity, message = header
-        count = continuation_count(texts, index + 1, message)
+        pictured = pictured_message(texts, index + 1, severity, message)
+        count, echo = pictured or (continuation_count(texts, index + 1, message), None)
         for offset in range(count):
             assigned[index + 1 + offset] = "continuation"
         joined = "\n".join([message] + texts[index + 1:index + 1 + count])
@@ -2594,7 +2640,7 @@ class BuildLines:
             "macro": path if kind == "macro" else None,
             "line": line, "column": column,
             "text": joined, "message": text, "id": identifier, "group": group,
-            "origin": origin, "excerpt": excerpt, "continuationLines": count,
+            "origin": origin, "excerpt": excerpt, "continuationLines": count, "echo": echo,
             "stream": self.stream, "lineNumber": index + 1,
         })
         return {"file": "diagnostic", "macro": "macroDiagnostic", "buffer": "bufferDiagnostic",
@@ -2629,11 +2675,16 @@ class BuildLines:
 
     def unparsed_timing_lines(self):
         """Lines holding `ms<TAB>` that state no whole-line entry."""
-        return sum(1 for clean, _ in self.lines if "ms\t" in clean) - len(self.entries)
+        return len(self.outside_messages("ms\t")) - len(self.entries)
+
+    def outside_messages(self, mark):
+        """The lines holding `mark` that no message goes on for."""
+        return [clean for (clean, _), kind in zip(self.lines, self.kinds)
+                if mark in clean and kind not in ("continuation", "echoContinuation")]
 
     def other_warning_lines(self):
         """Lines starting `warning: ` that aren't diagnostics."""
-        return sum(1 for clean, _ in self.lines
+        return sum(1 for clean in self.outside_messages("warning: ")
                    if clean.startswith("warning: ") and diagnostic_header(clean) is None)
 
     def summary(self):
@@ -2757,7 +2808,7 @@ def report_accounting(verdict, accounting):
         for kind in UNACCOUNTED_CLASSES:
             if lines.examples[kind]:
                 verdict.listing(f"{kind} line {number}: {text!r}" for number, text in lines.examples[kind])
-        timing_lines = sum(1 for clean, _ in lines.lines if "ms\t" in clean)
+        timing_lines = len(lines.outside_messages("ms\t"))
         read = summary["functionEntries"] + summary["expressionEntries"]
         verdict.result(f"{lines.stream}: every line holding ms<TAB> is an entry"
                        + (" or a spliced entry" if lines.combined else ""),
@@ -3280,6 +3331,36 @@ def top_level_items(text):
     return [item for item in items if item]
 
 
+def made_up_lines(text):
+    """The line numbers the `#sourceLocation(file: ..., line: N)`s of a file
+    give the lines after them, up to the next directive or the last line. One
+    that is the next line's real number gives none."""
+    if "#sourceLocation" not in text:
+        return set()
+    toks = source_tokens(text)
+    starts = set()  # the lines a directive starts on, where the one before it ends
+    named = {}  # the line a directive ends on -> the number the next line gets, None after `#sourceLocation()`
+    for position, token in enumerate(toks):
+        if token[1] == "#sourceLocation":
+            inside = toks[position:past_brackets(toks, position + 1)]
+            digits = inside[-2][1].replace("_", "")
+            end = inside[-1][0]
+            starts.add(token[0])
+            named[end] = int(digits) if digits.isdigit() and int(digits) != end + 1 else None
+    numbers = set()
+    number = None
+    # No line follows a final newline.
+    for line in range(1, text.count("\n") + (1 if text.endswith("\n") else 2)):
+        if line in starts:
+            number = None
+        if number is not None:
+            numbers.add(number)
+            number += 1
+        if line in named:
+            number = named[line]
+    return numbers
+
+
 def statement_lines(text):
     """The lines of a file's top-level statements, each from its first token
     to its last; declarations and compiler directives are not statements."""
@@ -3380,6 +3461,7 @@ class BuildPackage:
                 self.target_of_file.setdefault(path, target)
         self.sources = {}
         self.statements = {}
+        self.made_up = {}
         self.scoped = {}
         self.changed = self.changed_files()
 
@@ -3425,6 +3507,11 @@ class BuildPackage:
         if path not in self.statements:
             self.statements[path] = statement_lines(self.source(path))
         return self.statements[path]
+
+    def made_up_lines(self, path):
+        if path not in self.made_up:
+            self.made_up[path] = made_up_lines(self.source(path))
+        return self.made_up[path]
 
     def type_owner(self, record):
         """`<module>::<type path>`, plus ` @ <file>` for a file-scoped type."""
@@ -3528,7 +3615,10 @@ class Timings:
             bucket["hundredths"] += entry["hundredths"]
             if name != "mapped":
                 continue
-            owner = package.place(path, entry["line"], entry["column"])
+            if entry["line"] in package.made_up_lines(path):
+                owner = "file", path
+            else:
+                owner = package.place(path, entry["line"], entry["column"])
             if owner[0] == "type":
                 record = next((t for t in package.types_by_file[path] if package.type_owner(t) == owner[1]), None)
                 self.module_of_owner[owner] = record["module"] if record else None
@@ -4826,6 +4916,7 @@ class UsrPackage:
         for record in self.records:
             self.records_by_file[record["file"]].append(record)
         self.files = {f["path"]: f for f in self.scan.get("files", [])}
+        self.spelled_paths = {nfc_text(path): path for path in self.files}
         self.scan_targets = {t["name"]: t for t in self.scan.get("targets", [])}
         self.children = defaultdict(list)
         for record in self.records:
@@ -4849,20 +4940,20 @@ class UsrPackage:
         self.sources = {}
 
     def relative(self, path, target=None, spellings=None):
-        """Package-relative NFC path of an absolute path: the spelling in
+        """Package-relative path of an absolute path: the spelling in
         `spellings` (default: the describe's sources) of the source whose
         real path it resolves to (in `target` when that target has one),
         else relative to the root as given, then resolved; None outside the
-        root."""
+        root. A scanned file's is spelled as the scan spells it, any other
+        in NFC."""
         if not path:
             return None
-        source = (spellings or self.source_spellings).source(path, target)
-        if source is not None:
-            return source
-        for candidate in (unicodedata.normalize("NFC", path), resolved(path)):
+        found = (spellings or self.source_spellings).source(path, target)
+        for candidate in (unicodedata.normalize("NFC", path), resolved(path)) if found is None else ():
             if is_under(candidate, self.root) and candidate != self.root:
-                return candidate[len(self.root) + 1:]
-        return None
+                found = candidate[len(self.root) + 1:]
+                break
+        return self.spelled_paths.get(nfc_text(found), found)
 
     def source_bytes(self, path):
         if path not in self.sources:
@@ -5207,8 +5298,9 @@ class UsrJoin:
         primaries = defaultdict(dict)             # record key -> usr -> definition
         pending = []                              # (getter definition, subscript record)
         self.no_record = []
+        self.macro_ranges = {}
         self.implicit = set()
-        self.implicit_observers = defaultdict(set)  # by file and name (`didSet:_coins`), the USRs
+        self.implicit_observers = defaultdict(list)  # by file and name (`didSet:_coins`), the definitions
         joined = set()
         seen = set()
         for path in sorted(self.occurrences_by_file):
@@ -5236,10 +5328,11 @@ class UsrJoin:
                 if occurrence["roles"] & ROLE_IMPLICIT:
                     self.implicit.add((path, occurrence["line"], occurrence["column"], occurrence["usr"]))
                     if occurrence["subkind"] in (SUBKIND_WILL_SET, SUBKIND_DID_SET):
-                        self.implicit_observers[(path, occurrence["name"])].add(occurrence["usr"])
+                        self.implicit_observers[(path, occurrence["name"])].append(definition)
                     continue
+                in_macro = self.in_macro_arguments(path, occurrence["line"], occurrence["column"])
                 holding = [r for r in package.records_by_file.get(path, [])
-                           if holds(r, occurrence["line"], occurrence["column"])]
+                           if not in_macro and holds(r, occurrence["line"], occurrence["column"])]
                 if not holding:
                     requirement = any((rel["roles"] & RELATION_CHILD_OF and rel["kind"] == KIND_PROTOCOL)
                                       or (rel["roles"] & (RELATION_CHILD_OF | RELATION_ACCESSOR_OF)
@@ -5257,6 +5350,11 @@ class UsrJoin:
                     pending.append((definition, record))
                 else:
                     self.no_record.append(dict(definition, subreason="incompatibleKind", key=record["key"]))
+        self.moved = self.observers_moved_by_macros()
+        for key, definition in self.moved.items():
+            primaries[key].setdefault(definition["usr"], definition)
+            joined.add((definition["file"], definition["line"], definition["column"], definition["usr"]))
+            self.implicit = {i for i in self.implicit if (i[0], i[3]) != (definition["file"], definition["usr"])}
         # Disagreements (design 3.5).
         self.disagreements = []
         holders = defaultdict(set)
@@ -5313,7 +5411,7 @@ class UsrJoin:
             else:
                 self.no_record.append(dict(definition, subreason="incompatibleKind", key=record["key"]))
         self.joined = joined
-        self.joined_definitions = [(key, d, "primary") for key, usrs in sorted(primaries.items())
+        self.joined_definitions = [(key, d, "moved" if self.moved.get(key) is d else "primary") for key, usrs in sorted(primaries.items())
                                    for d in usrs.values()]
         self.joined_definitions += [(key, d, "secondary") for key, d in sorted(self.secondary_definitions.items())]
         # By file, position, then USR, file and USR in NFC by their UTF-8
@@ -5357,19 +5455,96 @@ class UsrJoin:
                 reason = "unexplained"
             self.reason[key] = reason
 
+    def in_macro_arguments(self, path, line, column):
+        """Whether a place is in a freestanding macro's arguments."""
+        if path not in self.macro_ranges:
+            self.macro_ranges[path] = macro_ranges(b"\n".join(self.package.source_bytes(path)).decode("utf-8", "replace"))
+        return any(start <= (line, column) < end for start, end in self.macro_ranges[path])
+
     def observers_moved_by_macros(self):
-        """The keys of the unexplained observers a macro moved: no definition
-        of any kind is in the record's range, and the file has an implicit
-        observer of the property's name after `_` for each such record."""
-        moved = defaultdict(list)
-        for record in self.package.records:
-            if self.reason[record["key"]] != "unexplained" or record.get("accessorKind") not in ("willSet", "didSet"):
+        """Record key -> definition of each `willSet` and `didSet` a macro
+        moved to a property of its own, as `@Observable` moves `coins`'s to
+        `_coins`. The index holds it only as an implicit definition,
+        `didSet:_coins`, at the macro's attribute. It is looked for from the
+        record: no definition is in its range, the innermost type around it is
+        the one the index has `_coins` in, and it is the first such record
+        after that type's own `coins`. The definition given is at the record,
+        with `coins` as its property."""
+        moved = {}
+        for record in sorted(self.package.records, key=range_of):
+            path = record["file"]
+            name = f"{record.get('accessorKind')}:_{record['name'].strip('`')}"
+            if (path, name) not in self.implicit_observers or path in self.package.changed or any(
+                    holds(record, line, column) for line, column in self.definitions_in.get(path, [])):
                 continue
-            if not any(holds(record, line, column) for line, column in self.definitions_in.get(record["file"], [])):
-                name = f"{record['accessorKind']}:_{record['name'].strip('`')}"
-                moved[(record["file"], name)].append(record["key"])
-        return sorted(key for place, keys in moved.items()
-                      if len(self.implicit_observers.get(place, ())) >= len(keys) for key in keys)
+            around = [t for t in self.package.scan.get("types", []) if t["file"] == path
+                      and range_of(t)[0] <= range_of(record)[0] and range_of(record)[1] <= range_of(t)[1]]
+            if not around:
+                continue
+            defined = [o for o in self.occurrences_by_file[path] if o["roles"] & ROLE_DEFINITION]
+            written = [o for o in defined if not o["roles"] & ROLE_IMPLICIT]
+            type_range = max(map(range_of, around))
+            of_type = min((o for o in written if o["kind"] in NOMINAL_KINDS | {KIND_EXTENSION}
+                           and type_range[0] <= (o["line"], o["column"]) <= type_range[1]),
+                          key=lambda o: (o["line"], o["column"]), default=None)
+            if of_type is None:
+                continue
+            members = [o for o in defined if any(rel["roles"] & RELATION_CHILD_OF and rel["usr"] == of_type["usr"]
+                                                 for rel in o["relations"])]
+            twins = {o["usr"] for o in members if o["roles"] & ROLE_IMPLICIT}
+            # A local variable of an initial value is filed as the type's child too, but is no property.
+            properties = [o for o in members if o["kind"] in PROPERTY_KINDS and not o["roles"] & ROLE_IMPLICIT
+                          and o["name"] == record["name"].strip("`")
+                          and (o["line"], o["column"]) < range_of(record)[0]]
+            taken = {definition["usr"] for definition in moved.values()}
+            for definition in self.implicit_observers[(path, name)] if properties else []:
+                if definition["usr"] in taken or not any(rel["usr"] in twins for rel in definition["relations"]):
+                    continue
+                line, column = range_of(record)[0]
+                moved[record["key"]] = dict(definition, line=line, column=column, relations=[
+                    {"roles": RELATION_CHILD_OF | RELATION_ACCESSOR_OF, "usr": properties[0]["usr"],
+                     "name": properties[0]["name"], "kind": properties[0]["kind"]}])
+                break
+        return moved
+
+    def in_moved_observers(self):
+        """The keys of the unexplained functions written in an observer a
+        macro moved: the index has no place in the source for them either."""
+        found = []
+        for record in self.package.records:
+            if self.reason[record["key"]] != "unexplained":
+                continue
+            parent = record.get("parentKey")
+            while parent and parent not in self.moved:
+                parent = self.package.by_key.get(parent, {}).get("parentKey")
+            if parent:
+                found.append(record["key"])
+        return sorted(found)
+
+    def observers_macros_left_out(self):
+        """The keys of the unexplained `willSet`s and `didSet`s of properties
+        with an attribute, for which the index has no such observer at all:
+        SwiftUI's `@State` puts the code into the property's setter."""
+        found = []
+        for record in self.package.records:
+            observer, name = record.get("accessorKind"), record["name"].strip("`")
+            if self.reason[record["key"]] != "unexplained" or observer not in ("willSet", "didSet"):
+                continue
+            defined = [o for o in self.occurrences_by_file.get(record["file"], []) if o["roles"] & ROLE_DEFINITION]
+            text = b"\n".join(self.package.source_bytes(record["file"])).decode("utf-8", "replace")
+            properties = [o for o in defined if o["kind"] in PROPERTY_KINDS and o["name"] == name
+                          and not o["roles"] & ROLE_IMPLICIT and (o["line"], o["column"]) < range_of(record)[0]]
+            if not properties:
+                continue
+            written = max(properties, key=lambda o: (o["line"], o["column"]))
+            types = {rel["usr"] for rel in written["relations"] if rel["roles"] & RELATION_CHILD_OF}
+            owners = {written["usr"]} | {o["usr"] for o in defined if o["name"] == f"_{name}"
+                                         and types & {rel["usr"] for rel in o["relations"]}}
+            has_one = any(o["name"] in (f"{observer}:{name}", f"{observer}:_{name}")
+                          and owners & {rel["usr"] for rel in o["relations"]} for o in defined)
+            if not has_one and has_attribute(text, (written["line"], written["column"])):
+                found.append(record["key"])
+        return sorted(found)
 
     def log_compiles(self, module):
         if self.log_text is None:
@@ -5444,8 +5619,80 @@ def base_names(name):
     return [name[:start] for start in starts if PARAMETER_LIST.fullmatch(name, start)] or [name]
 
 
+CONDITION_WORDS = {"if", "guard", "while", "switch", "for"}
+# What starts with `#` and takes no arguments of its own, or none with a body.
+NOT_MACROS = {"#if", "#elseif", "#else", "#endif", "#sourceLocation", "#available", "#unavailable"}
+
+
+def macro_ranges(text):
+    """The places, (line, UTF-8 column) pairs, where each freestanding macro
+    with arguments starts and just past where it ends: `#name`, its `<...>`,
+    `(...)`, and its trailing closures, which it can't have in a condition,
+    where a `{` opens the statement's body."""
+    toks = source_tokens(text)
+    found = []
+    waiting = [False]  # by open bracket, whether a condition's body is still to come
+    repeats = []  # by open bracket, whether it opens a `repeat`'s body
+    ends_repeat = False  # whether the last bracket closed ended one, whose `while` has no body
+    for position, (_, word, start, _) in enumerate(toks):
+        before = toks[position - 1][1] if position else ""
+        if word in OPENING:
+            waiting[-1] = waiting[-1] and word != "{"
+            waiting.append(False)
+            repeats.append(before == "repeat")
+        elif word in CLOSING:
+            waiting = waiting[:-1] or [False]
+            ends_repeat = bool(repeats) and repeats.pop()
+        elif word in CONDITION_WORDS and before != "." and not (word == "while" and before == "}" and ends_repeat):
+            waiting[-1] = True
+        elif word[0] == "#" and len(word) > 1 and word not in NOT_MACROS:
+            end = past_generics(toks, position + 1)
+            if [t[1] for t in toks[end:end + 1]] == ["("]:
+                end = past_brackets(toks, end)
+            while not waiting[-1]:
+                after = [t[1] for t in toks[end:end + 3]]
+                if after[:1] == ["{"]:
+                    end = past_brackets(toks, end)
+                elif len(after) == 3 and after[1:] == [":", "{"] and toks[end - 1][1] == "}":
+                    end = past_brackets(toks, end + 2)
+                else:
+                    break
+            if end > position + 1:
+                found.append((place_in(text, start), place_in(text, toks[end - 1][3])))
+    return found
+
+
+def has_attribute(text, place):
+    """Whether the property named at `place` has an attribute: one of what
+    comes before its name, its modifiers and their `(...)` passed over."""
+    words = [word for line, word, start, _ in source_tokens(text)
+             if line < place[0] or (line == place[0] and place_in(text, start) < place)]
+    while words and words[-1][0] != "@":
+        word = words.pop()
+        if word == ")":
+            depth = 1
+            while words and depth:
+                word = words.pop()
+                depth += (word in CLOSING) - (word in OPENING)
+        elif words and words[-1] == ".":  # `@SwiftUI.State`
+            words.pop()
+        elif word not in DECLARATION_MODIFIERS | {"var"}:
+            return False
+    return bool(words)
+
+
+def place_in(text, index):
+    """The (line, UTF-8 column) of an index into `text`."""
+    line_start = text.rfind("\n", 0, index) + 1
+    return text.count("\n", 0, index) + 1, len(text[line_start:index].encode("utf-8")) + 1
+
+
 def name_token_problem(join, key, definition, how):
-    """Why the source bytes at a joined definition aren't its name token, or None."""
+    """Why the source bytes at a joined definition aren't its name token, or
+    None. One of an observer a macro moved is where the record is, not where
+    the index has it, so there is nothing to check."""
+    if how == "moved":
+        return None
     lines = join.package.source_bytes(definition["file"])
     line, column = definition["line"], definition["column"]
     if line < 1 or line > len(lines):
@@ -5576,10 +5823,13 @@ class ExtendedTypes:
         return extended[-1] in (name, re.search(r"[^@()]*$", usr).group())
 
 
-def demangle_problem(record, facts_key, facts_demangled, is_extended, secondary=False):
+def demangle_problem(record, facts_key, facts_demangled, is_extended, secondary=False, moved=False):
     """What differs between a record's key and its demangled USR, or None.
+    An observer a macro `moved` is that of the property named after a `_`.
     `is_extended` tells whether the index has the key's type as the USR's
-    type path when the two aren't the same text."""
+    type path when the two aren't the same text. Names are compared in NFC:
+    of two keys canonically equal but for their files, the scan writes both
+    in one spelling, and each USR keeps its own."""
     if isinstance(facts_key, str):
         return f"key not read: {facts_key}"
     if isinstance(facts_demangled, str):
@@ -5588,15 +5838,15 @@ def demangle_problem(record, facts_key, facts_demangled, is_extended, secondary=
     path, base, labels, accessor = facts_demangled
     problems = []
     path = [p.strip("`") for p in path]
-    if path != key_path and not is_extended(path):
+    if in_nfc(path) != in_nfc(key_path) and not is_extended(path):
         problems.append(f"type path {path} vs key {key_path}")
-    if base.strip("`") != key_base.strip("`"):
+    if nfc_text(base.strip("`")) != "_" * moved + nfc_text(key_base.strip("`")):
         problems.append(f"base name {base!r} vs key {key_base!r}")
     operator = OPERATOR_HEAD.match(key_base)
     if operator:
         if len(labels) != len(key_labels):
             problems.append(f"{len(labels)} operands vs key {len(key_labels)}")
-    elif labels != key_labels:
+    elif in_nfc(labels) != in_nfc(key_labels):
         problems.append(f"labels {labels} vs key {key_labels}")
     wanted = "get" if secondary else key_accessor
     if wanted is None and accessor is not None:
@@ -5643,7 +5893,7 @@ def path_of(package, value):
     restored = package.spellings.restore(value)
     if os.path.isabs(restored):
         return package.relative(unicodedata.normalize("NFC", restored)) or restored
-    return unicodedata.normalize("NFC", restored)
+    return package.spelled_paths.get(nfc_text(restored), nfc_text(restored))
 
 
 def scan_records(package, block):
@@ -5916,17 +6166,23 @@ def report_own(verdict, join, problems_u3, problems_u6, objc_skipped, checked_u6
         verdict.info(f"subscripts with several getter definitions: {join.several_secondaries}")
 
     verdict.section("u4 reasons criterion 1 doesn't accept")
-    moved = join.observers_moved_by_macros()
+    nested = join.in_moved_observers()
+    left_out = join.observers_macros_left_out()
     for name in FORBIDDEN_REASONS:
-        count = reasons.get(name, 0) - (len(moved) if name == "unexplained" else 0)
+        count = reasons.get(name, 0) - (len(nested) + len(left_out) if name == "unexplained" else 0)
         verdict.result(f"{name}: 0", count == 0, str(count))
-    if moved:
-        verdict.info(f"{len(moved)} unexplained observers a macro moved to another property, not counted")
-        verdict.listing(moved)
-    verdict.section("u5 definitions with no record: expected protocol requirements only")
+    if nested:
+        verdict.info(f"{len(nested)} unexplained functions in an observer a macro moved, not counted")
+        verdict.listing(nested)
+    if left_out:
+        verdict.info(f"{len(left_out)} unexplained observers whose code a macro put elsewhere, not counted")
+        verdict.listing(left_out)
+    verdict.section("u5 definitions with no record: expected protocol requirements and code in a macro's arguments only")
     for name in ("incompatibleKind", "outsideRecords"):
-        count = sum(1 for d in join.no_record if d["subreason"] == name)
-        verdict.result(f"{name}: 0", count == 0, str(count))
+        inside = [join.in_macro_arguments(d["file"], d["line"], d["column"])
+                  for d in join.no_record if d["subreason"] == name]
+        verdict.result(f"{name}: 0", all(inside), str(inside.count(False))
+                       + (f", and {len(inside)} in a macro's arguments" if inside else ""))
     verdict.section("u3 every joined definition sits on its name token")
     verdict.result("source bytes at each joined definition begin with its name token", not problems_u3,
                    f"{len(join.joined_definitions)} definitions checked")
@@ -6037,8 +6293,10 @@ def families_of(records):
     through parent keys), or a computed property's accessors (an accessor
     record with no parent, grouped by its key without the accessor part and
     its file); the id is the root's key, or that property key (PRD 6.6's
-    families, as the existing FamilyIndex names them). Members go by key in
-    NFC by its bytes, then line, as `FunctionFamily` sorts them."""
+    families, as the existing FamilyIndex names them), in NFC, since a
+    property's key and an id are Swift's Strings, which take canonically
+    equal texts as one. Members go by key in NFC by its bytes, then line, as
+    `FunctionFamily` sorts them."""
     first = {}
     for index, record in enumerate(records):
         first.setdefault(record["key"], index)
@@ -6058,7 +6316,8 @@ def families_of(records):
             seen.add(parent_index)
             current = parent_index
         top = records[current]
-        group = ("property", accessor_owner_key(top), top["file"]) if property_accessor(top) else ("record", current)
+        group = (("property", nfc_text(accessor_owner_key(top)), nfc_text(top["file"])) if property_accessor(top)
+                 else ("record", current))
         groups[group].append(index)
     family = {}
     for indices in groups.values():
@@ -6066,7 +6325,7 @@ def families_of(records):
         root = next((i for i in members if not records[i].get("parentKey") and not property_accessor(records[i])), None)
         identifier = records[root]["key"] if root is not None else accessor_owner_key(records[members[0]])
         for index in indices:
-            family.setdefault(records[index]["key"], identifier)
+            family.setdefault(records[index]["key"], nfc_text(identifier))
     return family
 
 
@@ -6942,20 +7201,27 @@ def compare_coupling(verdict, coupling):
 
     verdict.section("u7 family references and family-type references")
     rows = lookup(block, "familyReferences")
-    their_families = {(r.get("from", r.get("fromFamily")), r.get("to", r.get("toFamily")), r.get("via"))
-                      for r in flattened(rows)} if isinstance(rows, list) else set()
+    # A family is named in NFC. A row whose family is another's in a second spelling is one too many.
+    listed = [(nfc_text(r.get("from", r.get("fromFamily"))), nfc_text(r.get("to", r.get("toFamily"))), r.get("via"))
+              for r in flattened(rows)] if isinstance(rows, list) else []
+    their_families = set(listed)
     mine = coupling.family_references
-    verdict.result("family references (from, to, via)", rows is not MISSING and mine == their_families,
-                   f"{len(mine)} mine, {len(their_families)} scan" if rows is not MISSING else "absent")
+    verdict.result("family references (from, to, via)",
+                   rows is not MISSING and mine == their_families and len(listed) == len(their_families),
+                   f"{len(mine)} mine, {len(listed)} scan" if rows is not MISSING else "absent")
+    verdict.listing(f"listed {count} times: {item}" for item, count in Counter(listed).items() if count > 1)
     verdict.listing(f"only mine: {item}" for item in sorted(mine - their_families, key=str))
     verdict.listing(f"only the scan's: {item}" for item in sorted(their_families - mine, key=str))
     rows = lookup(block, "familyTypeReferences")
-    their_type_refs = {(r.get("family"), r.get("module"), r.get("typePath", r.get("name")), r.get("typeFile") or "")
-                       for r in flattened(rows)} if isinstance(rows, list) else set()
+    # A type goes by its path's bytes, as M7 tells types apart, so only the family is in NFC.
+    listed = [(nfc_text(r.get("family")), r.get("module"), r.get("typePath", r.get("name")), r.get("typeFile") or "")
+              for r in flattened(rows)] if isinstance(rows, list) else []
+    their_type_refs = set(listed)
     mine = coupling.family_type_references
     verdict.result("family-type references (family, module, typePath, typeFile)",
-                   rows is not MISSING and mine == their_type_refs,
-                   f"{len(mine)} mine, {len(their_type_refs)} scan" if rows is not MISSING else "absent")
+                   rows is not MISSING and mine == their_type_refs and len(listed) == len(their_type_refs),
+                   f"{len(mine)} mine, {len(listed)} scan" if rows is not MISSING else "absent")
+    verdict.listing(f"listed {count} times: {item}" for item, count in Counter(listed).items() if count > 1)
     verdict.listing(f"only mine: {item}" for item in sorted(mine - their_type_refs, key=str))
     verdict.listing(f"only the scan's: {item}" for item in sorted(their_type_refs - mine, key=str))
 
@@ -7706,7 +7972,7 @@ def usr_mode(arguments):
             facts = key_facts(record, package.by_key)
             problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
                                        lambda path: extended.agree(record, package.by_key, path, trees),
-                                       secondary)
+                                       secondary, key in join.moved)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
     report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked), len(extended.unknown))
@@ -9408,6 +9674,21 @@ def nfc_text(text):
     return unicodedata.normalize("NFC", text) if isinstance(text, str) else text
 
 
+# What stays as it is spelled: USRs and types' paths, which Swift tells apart by their bytes, and a mutant's code.
+SPELLED_FIELDS = {"usr", "usrAccessor", "ids", "typePath", "typeFile", "before", "after"}
+
+
+def in_nfc(value):
+    """`value`, a store's row or read from JSON, with the texts in it in NFC but for SPELLED_FIELDS' and an object's
+    keys: M7 and the signals keep keys, families and test names in Swift's Strings, which take canonically equal
+    texts as one."""
+    if isinstance(value, list):
+        return [in_nfc(item) for item in value]
+    if isinstance(value, dict):
+        return {key: item if key in SPELLED_FIELDS else in_nfc(item) for key, item in value.items()}
+    return nfc_text(value)
+
+
 def nfc_bytes(text):
     """The UTF-8 bytes of `text` in NFC: the order the scan lists build records, attachments and changed
     files in, the index's units and USR lists (keys, owners, names, paths and USRs in NFC by their bytes),
@@ -9522,7 +9803,8 @@ def configured_min_support(config_path):
 
 
 class SignalRows:
-    """The rows design 8's signals read, straight from a store opened read-only (no SwiftStats code)."""
+    """The rows design 8's signals read, straight from a store opened read-only (no SwiftStats code), their texts
+    in NFC as `in_nfc` puts them."""
 
     def __init__(self, path, snapshot_id=None, report_snapshot=None):
         import sqlite3
@@ -9560,7 +9842,7 @@ class SignalRows:
             def rows(sql, table=None):
                 if table is not None and table not in self.tables:
                     return []
-                return [dict(row) for row in database.execute(sql, (self.id,))]
+                return [in_nfc(dict(row)) for row in database.execute(sql, (self.id,))]
             self.collectors = {row["name"]: row for row in rows("SELECT * FROM collectorRun WHERE snapshotId = ?",
                                                                  "collectorRun")}
             scans = rows("SELECT * FROM indexScan WHERE snapshotId = ?", "indexScan")
@@ -9644,9 +9926,9 @@ class SignalRows:
             if data is None:
                 fail(f"the stored report of snapshot {self.id} has encoding {blob['encoding']!r}, not deflate")
             scan = json.loads(data)
-            self.targets = {target["name"]: target for target in scan.get("targets", [])}
+            self.targets = {nfc_text(target["name"]): target for target in scan.get("targets", [])}
             if isinstance(scan.get("history"), dict):
-                self.stored_coupling = scan["history"].get("coupling")
+                self.stored_coupling = in_nfc(scan["history"].get("coupling"))
         self.state ={"package": self.snapshot["package"],
                       "git": {"packagePath": self.snapshot["packagePath"], "commit": self.snapshot["commitHash"],
                               "isDirty": bool(self.snapshot["isDirty"])}}
@@ -11103,7 +11385,7 @@ def signals_mode(arguments):
     in_order = tail == list(M7_SIGNALS) and len(names) > len(M7_SIGNALS) \
         and names[-len(M7_SIGNALS) - 1] == LAST_M6_SIGNAL and all(names.count(name) == 1 for name in M7_SIGNALS)
     verdict.result("report order", in_order, f"last four: {names[-len(M7_SIGNALS) - 1:]}")
-    by_name = {signal.get("name"): signal for signal in report.get("signals", [])}
+    by_name = {signal.get("name"): in_nfc(signal) for signal in report.get("signals", [])}
     if HIDDEN_COUPLING not in by_name:
         verdict.result(f"{HIDDEN_COUPLING} listed", False, "the report has no such signal")
     else:
@@ -11128,12 +11410,13 @@ COVERAGE_EXPORT = os.path.join(".swiftstats", "coverage-build", "swiftstats-expo
 CARRIED_LEAD = "carried from the scan of "
 SUBSCRIPT_NOTE = "a subscript with explicit accessors, each a record of its own"
 UNEXPORTED_NOTE = "no export function's first region is in its file (not linked into any test bundle)"
+MOVED_NOTE = "an observer a macro moved to a property of its own, whose code gets no coverage"
 ABI_MODULE_NOTE = ("the USR names a type by its source module where the emitted symbol uses its ABI module "
                    "(@_originallyDefinedIn): an export function inside the range demangles alike once module names "
                    "are set aside")
 # The kinds of exception this check explains: an exit status of 0 when every
 # remaining exception is one of them.
-EXPLAINED_NOTES = (ABI_MODULE_NOTE, SUBSCRIPT_NOTE, UNEXPORTED_NOTE)
+EXPLAINED_NOTES = (ABI_MODULE_NOTE, MOVED_NOTE, SUBSCRIPT_NOTE, UNEXPORTED_NOTE)
 
 
 def export_symbol(name):
@@ -11311,7 +11594,8 @@ def coverage_names_mode(arguments):
                 explained[note] += 1
                 exceptions["no export function has the name"].append(f"{place}: {note}")
             else:
-                pending.append((place, [usr] + ([accessor] if len(candidates) > 1 else []), inside(start, end, path)))
+                pending.append((place, [usr] + ([accessor] if len(candidates) > 1 else []), inside(start, end, path),
+                                record))
         elif outcome[0] == "agrees":
             counts[f"agrees by {outcome[1]}"] += 1
         elif outcome[0] == "in another file":
@@ -11328,14 +11612,20 @@ def coverage_names_mode(arguments):
         demangler = arguments.demangle or os.path.join(
             os.path.dirname(os.path.dirname(toolchain_of(root, arguments.swift))), "bin", "swift-demangle")
         names = set()
-        for _, usrs, inside_names in pending:
+        for _, usrs, inside_names, _ in pending:
             for usr in usrs:
                 names.add("$s" + usr[2:])
                 if usr.endswith("fc"):
                     names.add("$s" + usr[2:-2] + "fC")
             names.update(inside_names)
         trees = parse_trees(demangle_all(sorted("s:" + name[2:] for name in names), demangler, "--tree-only"))
-        for place, usrs, inside_names in pending:
+        for place, usrs, inside_names, record in pending:
+            facts = demangled_facts(trees.get("$s" + usrs[0][2:]))
+            if (record.get("accessorKind") in ("willSet", "didSet") and not inside_names and not isinstance(facts, str)
+                    and nfc_text(facts[1].strip("`")) == "_" + nfc_text(record["name"].strip("`"))):
+                explained[MOVED_NOTE] += 1
+                exceptions["no export function has the name"].append(f"{place}: {MOVED_NOTE}")
+                continue
             wanted = set()
             for usr in usrs:
                 wanted.add("$s" + usr[2:])

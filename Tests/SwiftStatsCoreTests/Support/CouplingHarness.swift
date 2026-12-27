@@ -57,7 +57,6 @@ struct CouplingHarness {
             let walked = try IndexWalk.walk(source, filter: filter)
             let measured = copy.measured
             let files = Set(measured.files.map(\.path))
-            let join = USRJoin(snapshot: walked, records: measured.records, files: files, changedFiles: [])
             let measuredScan = IndexAdapter.Scan(
                 root: copy.package.root,
                 records: measured.records,
@@ -67,8 +66,10 @@ struct CouplingHarness {
                 topLevelLines: measured.topLevelLines,
                 fileScopedTypes: measured.fileScopedTypes,
                 warnings: measured.warnings,
-                parsed: PackageScanner.parsedByPath(measured.parsed)
+                parsed: PackageScanner.parsedByPath(measured.parsed),
+                macroArguments: measured.macroArguments
             )
+            let join = USRJoin(snapshot: walked, scan: measuredScan, changedFiles: [])
             fixture = copy
             snapshot = walked
             scan = measuredScan

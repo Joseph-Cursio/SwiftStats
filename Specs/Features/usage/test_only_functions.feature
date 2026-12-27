@@ -34,6 +34,69 @@ Feature: Functions only tests use
         | Kit::func sum(_: Int, _: Int) -> Int | production code |
         | Kit::func total(_: [Int]) -> Int     | tests only      |
 
+    # The macro moves the observer to a property of its own, _coins, so the compiler's index doesn't have it where it is
+    # written. It used to be left out, and what it calls wasn't credited to it.
+    Scenario: The didSet of a property of an @Observable class
+      Given the file Sources/Kit/Till.swift of module Kit:
+        """swift
+        import Observation
+
+        @Observable public final class Till {
+            public init() {}
+            public var coins = 0 {
+                didSet { count() }
+            }
+            var notes = 0 {
+                willSet { count() }
+            }
+        }
+        func fill(_ till: Till) { till.notes = 1 }
+        func count() {}
+        """
+      And the file Tests/KitTests/TillTests.swift of module KitTests:
+        """swift
+        import Kit
+        import Testing
+
+        @Test func pays() { Till().coins = 1 }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                           | used by         |
+        | Kit::Till::init()                  | tests only      |
+        | Kit::Till::var coins { didSet }    | tests only      |
+        | Kit::Till::var notes { willSet }   | production code |
+        | Kit::func count()                  | production code |
+        | Kit::func fill(_: Till)            | no other code   |
+
+    # Code in a macro's arguments has no function of its own in SwiftStats. The method of Stub used to be taken for
+    # checkWidth's own, so checkWidth had two symbols in the index and was left out.
+    Scenario: A function with a type inside an exit test's closure
+      Given the file Sources/Kit/Checks.swift of module Kit:
+        """swift
+        import Testing
+
+        public func checkWidth() async {
+            await #expect(processExitsWith: .success) {
+                struct Stub {
+                    func width() -> Int { 1 }
+                }
+                precondition(Stub().width() == 1)
+            }
+        }
+        """
+      And the file Tests/KitTests/ChecksTests.swift of module KitTests:
+        """swift
+        import Kit
+        import Testing
+
+        @Test func checks() async { await checkWidth() }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                     | used by    |
+        | Kit::func checkWidth() async | tests only |
+
   Rule: A local function isn't counted as one no code refers to
 
     # Only the function around it can use it, and that function's references don't count, so none is ever counted. The

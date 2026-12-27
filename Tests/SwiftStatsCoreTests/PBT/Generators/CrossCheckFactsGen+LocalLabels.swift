@@ -55,7 +55,7 @@ extension CrossCheckFactsGen {
             labels.insert("a local placement under extensionPlacement")
         }
         for (place, label) in ownerLabels {
-            let local = referenceIdentity(pool[place])
+            let local = referenceIdentity(pool[place], in: CrossCheckFacts())
             let steps = drawn.reference.syntaxTypes.filter { $0.identity == local }.map { holder in
                 run.ownerStep(ofLocal: holder)?.step
             }
@@ -85,7 +85,7 @@ extension CrossCheckFactsGen {
         _ facts: CrossCheckReference.Facts,
         edgeItems: [[String]: CrossCheckReference.Kind]
     ) -> Bool {
-        let scratch = referenceIdentity(pool[scratchPair.local])
+        let scratch = referenceIdentity(pool[scratchPair.local], in: CrossCheckFacts())
         let alpha = referenceKey(CrossCheckKey(pool[scratchPair.owner]))
         return facts.syntaxEdges.filter { $0.source == scratch }.contains { edge in
             guard let kind = edgeItems[["index"] + alpha.parts + edge.target.key.parts] else {

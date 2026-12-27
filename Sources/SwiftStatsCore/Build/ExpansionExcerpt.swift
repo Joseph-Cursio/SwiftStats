@@ -46,9 +46,6 @@ struct ExpansionExcerpt: Hashable, Sendable {
 
     /// What starts the directive that says where code was written.
     private static let directive = "#sourceLocation(".unicodeScalars
-    /// The marks that put a diagnostic at a place in the row above, as
-    /// `BuildLineGrammar` has them.
-    private static let marks = BuildLineGrammar.decorations.map { String($0) }
 
     /// The lines of the expansion shown around the diagnostic's, itself
     /// included, as far as the `#sourceLocation`s or the gaps around them.
@@ -58,17 +55,11 @@ struct ExpansionExcerpt: Hashable, Sendable {
     /// The number of that line in the expansion.
     let number: Int
 
-    /// The excerpt in the picture `rows` starts with, of the diagnostic of
-    /// `severity` whose message's first line is `message`, its suffixes
-    /// still on it, with `continuation` lines after that; nil when no box in
-    /// the picture has the diagnostic.
-    init?(
-        rows: some Sequence<String>,
-        severity: BuildDiagnostic.Severity,
-        message: Substring,
-        continuation: Int
-    ) {
-        let echoes = Self.marks.map { Array("\($0)\(severity.rawValue): \(message)".utf8) }
+    /// The excerpt in the picture `rows` starts with, of the diagnostic
+    /// `header` begins, whose message has `continuation` more lines; nil
+    /// when no box in the picture has the diagnostic.
+    init?(rows: some Sequence<String>, header: DiagnosticHeader, continuation: Int) {
+        let echoes = header.echoes
         var picture: [Row] = []
         var marked: Int?
         var skipped = 0
@@ -84,7 +75,7 @@ struct ExpansionExcerpt: Hashable, Sendable {
             }
             let row = Self.row(printed)
             if case .marks = row {
-                if marked == nil, echoes.contains(where: { printed.utf8.reversed().starts(with: $0.reversed()) }) {
+                if marked == nil, DiagnosticHeader.isEcho(printed, of: echoes) {
                     marked = picture.indices.last
                     skipped = continuation
                 }

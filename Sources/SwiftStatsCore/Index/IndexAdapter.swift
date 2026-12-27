@@ -77,6 +77,8 @@ enum IndexAdapter {
         /// The scan's parsed files, by path, which the type edges' sites
         /// are classed from (M7b, design §5.3).
         var parsed: [String: ParsedFile] = [:]
+        /// The ranges of each file's freestanding macros, by path.
+        var macroArguments: [String: [SourceSpan]] = [:]
     }
 
     /// A read that can't go on.
@@ -186,7 +188,7 @@ enum IndexAdapter {
         try needUnits(snapshot, plugins: plugins, records: scan.records)
         let changed = Set(products.changedFiles)
         let files = Set(scan.files.map(\.path))
-        let join = USRJoin(snapshot: snapshot, records: scan.records, files: files, changedFiles: changed)
+        let join = USRJoin(snapshot: snapshot, scan: scan, changedFiles: changed)
         let coupling = IndexCoupling(
             snapshot: snapshot,
             join: join,

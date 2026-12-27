@@ -8,15 +8,17 @@
 //  capped by its effective level, worked out with the scope rules
 //  (`AccessScope`) through every type or extension it is nested in; a
 //  `private` type at file scope caps them at `fileprivate`. An extension
-//  names a type by its path as written, generic arguments dropped, a `->`
-//  inside them closing no bracket (`Box<() -> Void>` is `Box`, decided
-//  2026-12-01); the declaration in the extension's own file wins, and a
+//  names a type by its path, generic arguments dropped, a `->` inside them
+//  closing no bracket (`Box<() -> Void>` is `Box`, decided 2026-12-01),
+//  with its module or by a typealias too (`ExtendedTypePaths`, 2026-12-27);
+//  the declaration in the extension's own file wins, and a
 //  file-scoped type of another file is never the one meant. The names an
 //  extension's `where` clause can use alone follow the same rule: neither
 //  such a type's names count, nor those another file nests as `private` or
-//  `fileprivate` in a type both files see. Paths are told
-//  apart by their bytes, as Swift tells names apart: `É` as one scalar and
-//  `E` with a combining accent are two types, equal to `String`'s `==`.
+//  `fileprivate` in a type both files see, nor those nested under an `#if`
+//  that isn't compiled when the extension is (`BuildConditions`). Paths are
+//  told apart by their bytes, as Swift tells names apart: `É` as one scalar
+//  and `E` with a combining accent are two types, equal to `String`'s `==`.
 //
 
 import SwiftSyntax
@@ -27,10 +29,16 @@ struct TypeAccessIndex {
     private enum Parent {
         /// The file's own scope.
         case file
-        /// The type at this path.
+        /// The type at this path, as written.
         case type(String)
-        /// An extension of the type at this path, with the level it writes.
+        /// An extension of the type at this path, as written, with the
+        /// level it writes.
         case extended(String, written: AccessLevel?)
+
+        /// Whether it is an extension.
+        var isExtension: Bool {
+            if case .extended = self { true } else { false }
+        }
 
         /// The path of the type it is or extends; nil for the file.
         var path: String? {
@@ -46,6 +54,8 @@ struct TypeAccessIndex {
 
     /// One declaration of a type.
     private struct Declaration {
+        /// Its name.
+        let name: String
         /// Its file.
         let file: String
         /// The level it writes.
@@ -56,23 +66,13 @@ struct TypeAccessIndex {
         let names: ExtendedTypeNames
     }
 
-    /// The names one file nests in a type, in it or in its extensions.
-    private struct Nested {
-        /// The file.
-        let file: String
-        /// All of them.
-        var names = ExtendedTypeNames()
-        /// Those not written `private` or `fileprivate`, which other files
-        /// see too.
-        var shared = ExtendedTypeNames()
-    }
-
     /// Collects one file's type declarations.
     private final class Collector: SyntaxVisitor {
-        /// The declarations found, by their paths' bytes.
-        private(set) var declarations: [[UInt8]: [Declaration]] = [:]
-        /// The names nested in each type, by its path's bytes.
-        private(set) var nested: [[UInt8]: Nested] = [:]
+        /// The declarations found.
+        private(set) var declarations: [Declaration] = []
+        /// The names declared for them, for typealiases and for associated
+        /// types.
+        private(set) var names: [NamedType] = []
         /// The file walked.
         private let file: String
         /// The open types and extensions, outermost first.
@@ -128,7 +128,7 @@ struct TypeAccessIndex {
         }
 
         override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-            let extended = TypeAccessIndex.unspecialized(CanonicalText.render(node.extendedType))
+            let extended = ExtendedTypePaths.written(node.extendedType)
             parents.append(.extended(extended, written: AccessLevel.written(in: node.modifiers)))
             return .visitChildren
         }
@@ -138,12 +138,12 @@ struct TypeAccessIndex {
         }
 
         override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-            addToParent(node.name, node.modifiers)
+            addName(node.name, node.modifiers, value: ExtendedTypePaths.written(node.initializer.value))
             return .skipChildren
         }
 
         override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
-            addToParent(node.name, node.modifiers)
+            addName(node.name, node.modifiers)
             return .skipChildren
         }
 
@@ -178,22 +178,23 @@ struct TypeAccessIndex {
             .skipChildren
         }
 
-        /// Adds `name`, declared with `modifiers`, to the names nested in
-        /// the type or extension it is in, whose level it takes when it
-        /// writes none.
-        private func addToParent(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax) {
-            guard let parent = parents.last, let path = parent.path else {
-                return
-            }
-            let key = Array(path.utf8)
-            nested[key, default: Nested(file: file)].names.insert(name.text)
+        /// Adds `name`, declared with `modifiers`, a typealias of the type
+        /// written `value` when it has one. It takes the level of the
+        /// extension it is in when it writes none.
+        private func addName(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, value: String? = nil) {
             var level = AccessLevel.written(in: modifiers)
-            if case .extended(_, let written) = parent {
+            if case .extended(_, let written) = parents.last {
                 level = level ?? written
             }
-            if level.map({ $0 > .fileprivate }) ?? true {
-                nested[key, default: Nested(file: file)].shared.insert(name.text)
-            }
+            names.append(NamedType(
+                name: name.text,
+                parent: parents.last?.path,
+                depthInExtension: parents.lastIndex { $0.isExtension }.map { parents.count - 1 - $0 },
+                file: file,
+                isShared: level.map { $0 > .fileprivate } ?? true,
+                conditions: BuildConditions(around: Syntax(name)),
+                value: value
+            ))
         }
 
         /// Records a type declared with `modifiers` and `parameters`, that
@@ -204,18 +205,16 @@ struct TypeAccessIndex {
             _ parameters: GenericParameterClauseSyntax?,
             mayInherit: Bool = false
         ) -> SyntaxVisitorContinueKind {
-            addToParent(name, modifiers)
+            addName(name, modifiers)
             let parent = parents.last ?? .file
-            let path = parent.path.map { $0 + "." + name.text } ?? name.text
-            let declaration = Declaration(
+            declarations.append(Declaration(
+                name: name.text,
                 file: file,
                 written: AccessLevel.written(in: modifiers),
                 parent: parent,
                 names: ExtendedTypeNames(parameters: parameters, mayInherit: mayInherit)
-            )
-            let key = Array(path.utf8)
-            declarations[key, default: []].append(declaration)
-            parents.append(.type(path))
+            ))
+            parents.append(.type(parent.path.map { $0 + "." + name.text } ?? name.text))
             return .visitChildren
         }
 
@@ -224,29 +223,36 @@ struct TypeAccessIndex {
         }
     }
 
-    /// Each type's declarations, by its path's bytes.
-    private let declarations: [[UInt8]: [Declaration]]
-    /// What each file nests in each type, by its path's bytes.
-    private let nested: [[UInt8]: [Nested]]
+    /// Which type each path means.
+    private let paths: ExtendedTypePaths
+    /// Each type's declarations, by its path.
+    private let declarations: [[SpelledName]: [Declaration]]
+    /// The names nested in each type, by its path.
+    private let nested: [[SpelledName]: [NamedType]]
 
     /// An index of no types: nothing caps an extension's members.
     init() {
-        declarations = [:]
-        nested = [:]
+        self.init(files: [], module: nil)
     }
 
-    /// The index of the types declared in `files`, one module's.
-    init(files: [(path: String, tree: SourceFileSyntax)]) {
-        var found: [[UInt8]: [Declaration]] = [:]
-        var foundNested: [[UInt8]: [Nested]] = [:]
-        for file in files {
+    /// The index of the types declared in `files`, those of `module`, whose
+    /// name is nil when unknown.
+    init(files: [(path: String, tree: SourceFileSyntax)], module: String?) {
+        let collectors = files.map { file in
             let collector = Collector(file: file.path)
             collector.walk(file.tree)
-            found.merge(collector.declarations) { $0 + $1 }
-            foundNested.merge(collector.nested.mapValues { [$0] }) { $0 + $1 }
+            return collector
         }
-        declarations = found
-        nested = foundNested
+        let names = collectors.flatMap(\.names)
+        let resolved = ExtendedTypePaths(names, module: module)
+        paths = resolved
+        declarations = Dictionary(grouping: collectors.flatMap(\.declarations)) { declaration in
+            let parent = declaration.parent.path.map { resolved.path(of: $0, in: declaration.file) } ?? []
+            return parent + [SpelledName(EscapedPath.bare(declaration.name))]
+        }
+        nested = Dictionary(grouping: names.filter { $0.parent != nil }) { name in
+            resolved.path(of: name.parent ?? "", in: name.file)
+        }
     }
 
     /// `path` without generic arguments: `Outer.Inner` for `Outer<T>.Inner<U>`,
@@ -269,29 +275,54 @@ struct TypeAccessIndex {
         return result
     }
 
-    /// What caps the members of the type an extension in `file` extends,
-    /// written `type`; nil when the module declares no such type.
-    func memberCap(ofExtended type: String, in file: String) -> AccessLevel? {
-        memberCap(of: Self.unspecialized(type), in: file)
+    /// What caps the members of the type that `node`, an extension in
+    /// `file`, extends; nil when the module declares no such type.
+    func memberCap(ofExtendedBy node: ExtensionDeclSyntax, in file: String) -> AccessLevel? {
+        memberCap(of: paths.path(of: ExtendedTypePaths.written(node.extendedType), in: file), in: file)
     }
 
-    /// The names the `where` clause of an extension in `file` of the type
-    /// written `type` can use alone: the type's own and the parameters of
-    /// the types around it; nil when neither the module, as far as `file`
-    /// sees it, nor the standard library's list has the type.
-    func names(ofExtended type: String, in file: String) -> ExtendedTypeNames? {
-        let path = Self.unspecialized(type)
+    /// The names the `where` clause of `node`, an extension in `file`, can
+    /// use alone: the extended type's own and the parameters of the types
+    /// around it; nil when neither the module, as far as `file` sees it, nor
+    /// the standard library's list has the type.
+    func names(ofExtendedBy node: ExtensionDeclSyntax, in file: String) -> ExtendedTypeNames? {
+        names(
+            at: paths.path(of: ExtendedTypePaths.written(node.extendedType), in: file),
+            in: file,
+            under: BuildConditions(around: Syntax(node))
+        )
+    }
+
+    /// What `file` nests as `private` or `fileprivate` in the type that
+    /// `node`, an extension in it, extends, however either is spelled, where
+    /// both can be compiled together.
+    func privateNames(ofExtendedBy node: ExtensionDeclSyntax, in file: String) -> [NamedType] {
+        let path = paths.path(of: ExtendedTypePaths.written(node.extendedType), in: file)
+        return (nested[path] ?? []).filter { $0.file == file && $0.isShared == false }
+            .filter { $0.conditions.contradict(BuildConditions(around: Syntax(node))) == false }
+    }
+
+    /// The names an extension in `file`, compiled under `conditions`, of the
+    /// type at `path` can use alone.
+    private func names(
+        at path: [SpelledName],
+        in file: String,
+        under conditions: BuildConditions
+    ) -> ExtendedTypeNames? {
         let seen = declarations(at: path, in: file)
-        guard var known = seen.isEmpty ? ExtendedTypeNames.standard(path) : ExtendedTypeNames() else {
+        let standard = ExtendedTypeNames.standard(path.map(\.text).joined(separator: "."))
+        guard var known = seen.isEmpty ? standard : ExtendedTypeNames() else {
             return nil
         }
-        for names in seen.map(\.names) + nestedNames(at: path, in: file) {
-            known.formUnion(names)
+        for declaration in seen {
+            known.formUnion(declaration.names)
         }
-        for parent in seen.compactMap(\.parent.path) {
-            if let outer = names(ofExtended: parent, in: file) {
-                known.addParameters(of: outer)
-            }
+        for name in nestedNames(at: path, in: file) where name.conditions.contradict(conditions) == false {
+            known.insert(name.name)
+        }
+        if path.count > 1, seen.isEmpty == false,
+           let outer = names(at: path.dropLast(), in: file, under: conditions) {
+            known.addParameters(of: outer)
         }
         return known
     }
@@ -300,31 +331,28 @@ struct TypeAccessIndex {
     /// own, and what each other file shares, unless that file nests it in a
     /// private type of its own at that path. (When `file` has such a type,
     /// that already caps the members of its extensions.)
-    private func nestedNames(at path: String, in file: String) -> [ExtendedTypeNames] {
-        (nested[Array(path.utf8)] ?? []).compactMap { one in
-            if one.file == file {
-                return one.names
-            }
-            return hasOwnType(at: path, in: one.file) ? nil : one.shared
+    private func nestedNames(at path: [SpelledName], in file: String) -> [NamedType] {
+        (nested[path] ?? []).filter { name in
+            name.file == file || (name.isShared && hasOwnType(at: path, in: name.file) == false)
         }
     }
 
     /// Whether the type at `path`, as `file` means it, is one that no other
     /// file sees.
-    private func hasOwnType(at path: String, in file: String) -> Bool {
+    private func hasOwnType(at path: [SpelledName], in file: String) -> Bool {
         declarations(at: path, in: file).contains { memberCap(of: $0) <= .fileprivate }
     }
 
     /// The declarations of the type at `path` that `file` means: its own,
     /// else those of other files, whose file-scoped types it doesn't see.
-    private func declarations(at path: String, in file: String) -> [Declaration] {
-        let found = declarations[Array(path.utf8)] ?? []
+    private func declarations(at path: [SpelledName], in file: String) -> [Declaration] {
+        let found = declarations[path] ?? []
         let local = found.filter { $0.file == file }
         return local.isEmpty ? found.filter { memberCap(of: $0) > .fileprivate } : local
     }
 
     /// What caps the members of the type at `path`, as `file` means it.
-    private func memberCap(of path: String, in file: String) -> AccessLevel? {
+    private func memberCap(of path: [SpelledName], in file: String) -> AccessLevel? {
         declarations(at: path, in: file).map(memberCap(of:)).max()
     }
 
@@ -337,13 +365,13 @@ struct TypeAccessIndex {
             scope = .file
 
         case .type(let parent):
-            let cap = memberCap(of: parent, in: declaration.file) ?? .open
+            let cap = memberCap(of: paths.path(of: parent, in: declaration.file), in: declaration.file) ?? .open
             scope = AccessScope(defaultLevel: .internal, defaultIsWritten: false, cap: cap)
 
         case let .extended(type, written):
             scope = AccessScope.file.members(
                 ofExtensionWritten: written,
-                typeCap: memberCap(of: type, in: declaration.file)
+                typeCap: memberCap(of: paths.path(of: type, in: declaration.file), in: declaration.file)
             )
         }
         let level = scope.level(written: declaration.written)

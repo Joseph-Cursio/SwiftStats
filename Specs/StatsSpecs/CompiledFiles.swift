@@ -111,7 +111,8 @@ struct CompiledFiles {
             topLevelLines: measured.topLevelLines,
             fileScopedTypes: measured.fileScopedTypes,
             warnings: measured.warnings,
-            parsed: PackageScanner.parsedByPath(measured.parsed)
+            parsed: PackageScanner.parsedByPath(measured.parsed),
+            macroArguments: measured.macroArguments
         )
         let run = IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
         guard let report = run.report else {

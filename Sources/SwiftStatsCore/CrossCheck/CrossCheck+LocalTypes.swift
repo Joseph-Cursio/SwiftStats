@@ -104,9 +104,10 @@ extension CrossCheck {
         var primaries: [CrossCheckFacts.SyntaxType: CrossCheckFacts.TypeRecord] = [:]
         var standing: [CrossCheckFacts.TypeRecord: Set<CrossCheckKey>] = [:]
         for type in facts.syntaxTypes where type.identity.kindClass == .nominal {
-            if let primary = Self.primaryRecord(of: type, key: type.key, starts: starts) {
+            let key = facts.key(of: type.identity)
+            if let primary = Self.primaryRecord(of: type, key: key, starts: starts) {
                 primaries[type] = primary
-                standing[primary, default: []].insert(type.key)
+                standing[primary, default: []].insert(key)
             }
         }
         let nominals = facts.syntaxTypes.filter { type in
@@ -117,7 +118,7 @@ extension CrossCheck {
             standing: standing,
             records: Dictionary(grouping: facts.typeRecords) { RecordFile(module: $0.module, file: $0.file) },
             scopes: Dictionary(grouping: locals, by: \.identity.localTo),
-            nominals: Set(nominals.map(\.key))
+            nominals: Set(nominals.map { facts.key(of: $0.identity) })
         )
         var owners: [SyntaxTypeIdentity: Set<CrossCheckKey?>] = [:]
         for local in locals {
@@ -187,7 +188,7 @@ extension CrossCheck {
         for edges in syntaxEdges.values {
             for edge in edges where edge.source.kindClass == .nominal {
                 if let owner = localOwners[edge.source] {
-                    found.insert(EdgeKey(source: owner, target: CrossCheckKey(edge.target)))
+                    found.insert(EdgeKey(source: owner, target: facts.key(of: edge.target)))
                 }
             }
         }

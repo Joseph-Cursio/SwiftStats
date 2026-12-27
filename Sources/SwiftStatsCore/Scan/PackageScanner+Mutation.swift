@@ -30,16 +30,17 @@ extension PackageScanner {
     }
 
     /// `run`'s results mapped onto `measured`, the package with `targets`
-    /// and `configuration`, as the store's rows hold them; nil unless it
-    /// ran. A `--since` run's results are merged with its base's
-    /// (`MutationMerge`), the merge's notes added to the run's reason; a
-    /// full run that found nothing to test gives empty results over the
-    /// scan's files. The warnings are the mapping's.
+    /// and `configuration`, which excludes `excludedFiles`, as the store's
+    /// rows hold them; nil unless it ran. A `--since` run's results are
+    /// merged with its base's (`MutationMerge`), the merge's notes added to
+    /// the run's reason; a full run that found nothing to test gives empty
+    /// results over the scan's files. The warnings are the mapping's.
     static func mutation(
         of run: MutationRun,
         measured: ScanMeasurements,
         targets: [TargetSummary],
-        configuration: SwiftStatsConfiguration
+        configuration: SwiftStatsConfiguration,
+        excludedFiles: [String]
     ) -> MappedMutation {
         guard run.status.state == .ran else {
             return MappedMutation(run: run, report: nil, warnings: [])
@@ -47,7 +48,8 @@ extension PackageScanner {
         let mapper = MutationMapper(
             measured: measured,
             targets: targets,
-            excluded: configuration.excluded.map(GlobPattern.init)
+            excluded: configuration.excluded.map(GlobPattern.init),
+            excludedFiles: excludedFiles
         )
         let record = run.results.flatMap { results in
             run.resultsFile.map { file in

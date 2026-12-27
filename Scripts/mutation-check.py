@@ -219,6 +219,14 @@ targets and their files, the parsed files and the generated marks. Top-level
 statement lines come from `coverage-check.py`'s `statement_lines`, which this
 script imports. It reads the source and results bytes itself.
 
+Owners, test names and family names are compared in NFC, since the scan
+counts two canonically equal spellings of one (`é` as one scalar or two) as
+one, as Swift's `String` does. A mutant's code before and after and the types
+that are file-scoped stay as they are spelled. Python's NFC follows
+the Unicode version of its `unicodedata` (`unidata_version`): one older than
+Swift's leaves the letters added since apart, which can only show as a
+difference in a package that uses one of them in two spellings.
+
 Usage:
     Scripts/mutation-check.py merge <package-dir> <scan.json> [--base-results <file>]
                               [--base-report <file>] [--since-report <file>]
@@ -259,7 +267,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from fractions import Fraction
 
 # Loading coverage-check.py below would otherwise write a `__pycache__` into
@@ -338,6 +346,22 @@ def nfc_bytes(text):
     the signals' for subjects, files, identities and partner keys (`SignalSortKey`), and the families' for keys,
     ids and files (`FunctionFamily`)."""
     return nfc(text).encode("utf-8")
+
+
+# The fields holding a mutant's code, which every comparison reads as it is spelled.
+CODE_FIELDS = ("before", "after")
+
+
+def in_nfc(value):
+    """`value`, read from JSON or a store's row, with every text in it in NFC, the texts the scan counts two
+    canonically equal spellings of as one; not an object's keys, nor a mutant's code (CODE_FIELDS)."""
+    if isinstance(value, str):
+        return nfc(value)
+    if isinstance(value, list):
+        return [in_nfc(item) for item in value]
+    if isinstance(value, dict):
+        return {key: item if key in CODE_FIELDS else in_nfc(item) for key, item in value.items()}
+    return value
 
 
 def tree_hash(files):
@@ -789,10 +813,10 @@ class Package:
         self.files = {f["path"]: f for f in self.scan["files"]}
         self.spellings = {nfc(path): path for path in self.files}
         configuration = self.scan.get("configuration", {})
-        self.excluded_files = set(configuration.get("excludedFiles", []))
+        self.excluded_files = set(in_nfc(configuration.get("excludedFiles", [])))
         self.excluded_globs = [COVERAGE_CHECK.glob_regex(p) for p in configuration.get("excluded", [])]
         self.targets = sorted(
-            ((COVERAGE_CHECK.Package.directory(t["path"]), t) for t in self.scan["targets"]),
+            ((nfc(COVERAGE_CHECK.Package.directory(t["path"])), t) for t in self.scan["targets"]),
             key=lambda pair: (-len(pair[0]), pair[0]),
         )
         self.sources = {}
@@ -820,13 +844,15 @@ class Package:
         return self.statement_cache[path]
 
     def type_owner(self, record):
-        owner = f"{record['module']}::{record['name']}"
+        """How an attachment names a type, in NFC; which types are file-scoped goes by their names' bytes."""
+        owner = nfc(f"{record['module']}::{record['name']}")
         if record.get("isLocal"):
             return owner
         path = record["file"]
         if path not in self.scoped_cache:
             self.scoped_cache[path] = COVERAGE_CHECK.file_scoped_paths(self.types_by_file[path], self.text(path))
-        return owner + " @ " + path if COVERAGE_CHECK.is_file_scoped(record["name"], self.scoped_cache[path]) else owner
+        is_scoped = COVERAGE_CHECK.is_file_scoped(record["name"], self.scoped_cache[path])
+        return owner + " @ " + nfc(path) if is_scoped else owner
 
     def classify(self, path):
         """(class, the scan's spelling of a kept or unmapped path, reason) of a mutant's path."""
@@ -838,7 +864,7 @@ class Package:
         if normal.startswith("/") or normal == ".." or normal.startswith("../"):
             return ("outsideRoot", None, None)
         spelled = self.spellings.get(normal, normal)
-        target = next((t for prefix, t in self.targets if spelled.startswith(prefix)), None)
+        target = next((t for prefix, t in self.targets if normal.startswith(prefix)), None)
         if target is not None and target["isTest"]:
             return ("testFiles", None, None)
         if not spelled.endswith(".swift"):
@@ -847,7 +873,7 @@ class Package:
             return ("otherPackage", None, None)
         if spelled in self.files:
             return ("kept", spelled, None)
-        excluded = spelled in self.excluded_files or any(g.match(spelled) for g in self.excluded_globs)
+        excluded = normal in self.excluded_files or any(g.match(spelled) for g in self.excluded_globs)
         return ("unmapped", spelled, EXCLUDED if excluded else NOT_PARSED)
 
     def production_paths(self):
@@ -1046,29 +1072,30 @@ class Figures:
                 self.unmapped[place["reason"]] += 1
                 continue
             target = self.records[place["owner"]] if place["place"] == "record" \
-                else self.attachments[(place["place"], place["owner"])]
+                else self.attachments[(place["place"], nfc(place["owner"]))]
             add(target["counts"], verdict, crash, flag)
             target["carried"] += key in carried
-            target["tests"].update(tests)
+            target["tests"].update(in_nfc(tests))
         self.package = package
         self.results = results
         self.placement = placement
 
     def module_of(self, place, owner, file_modules):
         if place == "record":
-            return self.package.record_by_key[owner]["module"]
+            return nfc(self.package.record_by_key[owner]["module"])
         if place == "type":
             return owner.split("::", 1)[0]
         return file_modules.get(owner)
 
     def rollups(self):
-        """{("module", name) or ("project", "production"): the expected mutation roll-up}."""
+        """{("module", name) or ("project", "production"): the expected mutation roll-up}, the names in NFC,
+        as attachments' owners are."""
         package = self.package
-        production = {name for name, target in package.production_paths().items()}
+        production = {nfc(name) for name in package.production_paths()}
         file_modules = {}
         for _, target in package.targets:
             for path in target.get("files", []):
-                file_modules.setdefault(path, target["name"])
+                file_modules.setdefault(nfc(path), nfc(target["name"]))
         modules = {name: zero_counts() for name in production}
         project = zero_counts()
         carried = defaultdict(int)
@@ -1090,11 +1117,12 @@ class Figures:
         functions = {name: defaultdict(int) for name in modules}
         project_functions = defaultdict(int)
         for record in package.records:
-            if record["module"] not in modules or record["file"] in generated:
+            module = nfc(record["module"])
+            if module not in modules or record["file"] in generated:
                 continue
             state = function_state(self.records.get(record["key"], {}).get("counts"),
                                    dispositions.get(nfc(record["file"])))
-            functions[record["module"]][state] += 1
+            functions[module][state] += 1
             project_functions[state] += 1
         complete = self.results.complete
         out = {}
@@ -1361,7 +1389,7 @@ class Checker:
             if theirs is None:
                 continue
             for field in ("place", "owner", "reason", "anchor"):
-                if theirs.get(field) != mine[field]:
+                if in_nfc(theirs.get(field)) != in_nfc(mine[field]):
                     differences.append(f"{key_text(key)}: {field} {mine[field]!r} / scan {theirs.get(field)!r}")
         self.result("scanned bytes", not placement.stale,
                     f"{len(placement.hashes)} kept files with mutants hash as the scan's files[].sha256")
@@ -1441,7 +1469,7 @@ class Checker:
                 if scan.get(field) != mine["counts"][field]:
                     differences.append(f"{key}: {field} {mine['counts'][field]} / scan {scan.get(field)}")
             tests = sorted(mine["tests"], key=nfc_bytes)
-            if scan.get("killingTests") != tests:
+            if in_nfc(scan.get("killingTests")) != tests:
                 differences.append(f"{key}: killingTests {tests} / scan {scan.get('killingTests')}")
         order = [r["key"] for r in mutation.get("records", [])]
         in_order = order == sorted(order, key=nfc_bytes)
@@ -1451,7 +1479,10 @@ class Checker:
         self.listing(differences)
 
         differences = []
-        theirs = {(a["attachedTo"], a["owner"]): a for a in mutation.get("attachments", [])}
+        listed = [(a["attachedTo"], nfc(a["owner"])) for a in mutation.get("attachments", [])]
+        differences += [f"{key}: listed {count} times in the scan" for key, count in sorted(Counter(listed).items())
+                        if count > 1]
+        theirs = dict(zip(listed, mutation.get("attachments", [])))
         for key in sorted(set(theirs) | set(figures.attachments)):
             mine = figures.attachments.get(key)
             scan = theirs.get(key)
@@ -1479,7 +1510,7 @@ class Checker:
         self.listing(totals)
 
         differences = []
-        scan_rollups = {(r["scope"], r["name"]): r for r in package.scan.get("rollups", [])}
+        scan_rollups = {(r["scope"], nfc(r["name"])): r for r in package.scan.get("rollups", [])}
         expected = figures.rollups()
         for key in sorted(set(scan_rollups) | set(expected)):
             scan = scan_rollups.get(key, {}).get("mutation")
@@ -1549,7 +1580,7 @@ class Checker:
         print(f"    snapshot {snapshot} of {name} at '{package_path}' of {run.get('commit')} "
               f"in {os.path.realpath(store_path)}")
         version = database.execute("PRAGMA user_version").fetchone()[0]
-        self.result("store version", version == 5, f"user_version {version}")
+        self.result("store version is 5 or later", version >= 5, f"user_version {version}")
 
         def rows(table, order):
             return [dict(row) for row in database.execute(
@@ -1899,7 +1930,7 @@ def snapshot_id(database, name, package_path, commit, dirty):
 
 
 class StoredRows:
-    """A snapshot's mutation rows, production functions and swiftmutator run, read from a store."""
+    """A snapshot's mutation rows, production functions and swiftmutator run, read from a store, in NFC."""
 
     def __init__(self, path, name, root, commit, dirty):
         database = sqlite3.connect(f"file:{os.path.abspath(path)}?mode=ro", uri=True)
@@ -1909,7 +1940,7 @@ class StoredRows:
             fail(f"no snapshot of {name} at {commit} (dirty {dirty}) in {path}")
 
         def rows(sql):
-            return [dict(row) for row in database.execute(sql, (self.id,))]
+            return [in_nfc(dict(row)) for row in database.execute(sql, (self.id,))]
         self.scan = rows("SELECT * FROM mutationScan WHERE snapshotId = ?")
         if not self.scan:
             fail(f"snapshot {self.id} in {path} holds no mutation rows")
@@ -1985,11 +2016,12 @@ class SinceChecks(Checker):
         unlisted = sorted(p for p, f in rows.files.items() if f["disposition"] == "unlisted"
                           and base_rows.files.get(p, {}).get("disposition") != "unlisted")
         fresh = sorted({row["path"] for row in rows.mutants if row["carried"] == 0})
-        selected = sorted(p for p in selection if is_production(package, p))
+        selected = sorted({nfc(p) for p in selection if is_production(package, p)})
         self.result("fresh rows in retested paths", set(fresh) <= set(tested), f"fresh rows in {fresh}")
         if since_results is not None:
-            chosen = sorted(item["path"] for item in since_results.first.get("since", {}).get("files", [])
-                            if is_production(package, item["path"]))
+            # One file can be listed twice, as git and as the disk spells it.
+            chosen = sorted({nfc(item["path"]) for item in since_results.first.get("since", {}).get("files", [])
+                             if is_production(package, item["path"])})
             self.result("retested = selection", tested == selected and not unlisted,
                         f"retested {tested}, unlisted {unlisted}, selection {selected}")
             self.result("retested = since.files less tests", tested == chosen, f"since.files {chosen}")
@@ -2014,7 +2046,7 @@ class SinceChecks(Checker):
                 differences.append(f"{path}: gone from C's tree but not deleted")
             if rows.rows_of(path):
                 differences.append(f"{path}: rows remain at a deleted path")
-        tests = sorted({p for p in selection if package.classify(p)[0] == "testFiles"}
+        tests = sorted({nfc(p) for p in selection if package.classify(p)[0] == "testFiles"}
                        | {p for p in deleted if package.classify(p)[0] == "testFiles"})
         marked = sorted(p for p, f in rows.files.items() if f["changedTest"])
         if tests != marked:
@@ -2264,7 +2296,7 @@ def nonnegative_lines(covered, total):
 
 
 class SignalStore:
-    """The rows the M6 signals read, straight from a store (no SwiftStats code)."""
+    """The rows the M6 signals read, straight from a store (no SwiftStats code), their texts in NFC."""
 
     def __init__(self, path, snapshot):
         database = sqlite3.connect(f"file:{os.path.abspath(path)}?mode=ro", uri=True)
@@ -2276,7 +2308,7 @@ class SignalStore:
             fail(f"no snapshot of {snapshot['package']} at {git.get('commit')} in {path}")
 
         def rows(sql):
-            return [dict(row) for row in database.execute(sql, (self.id,))]
+            return [in_nfc(dict(row)) for row in database.execute(sql, (self.id,))]
         self.schema = rows("SELECT reportSchemaVersion FROM snapshot WHERE id = ?")[0]["reportSchemaVersion"]
         self.collectors = {row["name"]: row for row in rows("SELECT * FROM collectorRun WHERE snapshotId = ?")}
         scan = rows("SELECT * FROM mutationScan WHERE snapshotId = ?")
@@ -2957,13 +2989,13 @@ def signal_limits(settings):
 def signals(arguments):
     with open(arguments.report) as handle:
         report = json.load(handle)
-    by_name = {signal["name"]: signal for signal in report.get("signals", [])}
+    by_name = {signal["name"]: in_nfc(signal) for signal in report.get("signals", [])}
     for name in SIGNAL_COLLECTORS:
         if name not in by_name:
             fail(f"{arguments.report} lists no {name} signal")
     store = SignalStore(arguments.store, report["snapshot"])
     limits = signal_limits(arguments.set)
-    model = SignalModel(store, limits, report.get("scan"))
+    model = SignalModel(store, limits, in_nfc(report.get("scan")))
     checker = SignalChecks(arguments.all)
     checker.lists_not_covered = store.scan["listsNotCovered"] if store.scan else None
     print(f"snapshot {store.id} of {report['snapshot']['package']} at {report['snapshot']['git'].get('commit')}")

@@ -7,9 +7,11 @@
 //  kind class. A nominal syntax type maps to the index through it; an
 //  extension group's key is its own, which no index key equals; an index
 //  type's is always nominal. Several syntax types, or several USRs, may
-//  share one key (design §3.5): their facts merge under it. Two keys whose
-//  texts are canonically equal are equal, as `String`s are, and the block
-//  writes them in one spelling (erratum E14, `CrossCheck+Spelling`).
+//  share one key (design §3.5): their facts merge under it, unless both
+//  sides name the function each is local to (`CrossCheckFacts+LocalTypes`).
+//  Two keys whose texts are canonically equal are equal, as `String`s are,
+//  and the block writes them in one spelling (erratum E14,
+//  `CrossCheck+Spelling`).
 //
 
 /// A type's key in the cross-check.
@@ -22,6 +24,9 @@ struct CrossCheckKey: Hashable, Sendable {
     let typeFile: String
     /// Nominal type or extension group.
     let kindClass: SyntaxTypeIdentity.KindClass
+    /// The key of the function it is local to, when both sides name it;
+    /// empty otherwise.
+    var localTo = ""
 
     /// Whether it is an extension group's.
     var isGroup: Bool {

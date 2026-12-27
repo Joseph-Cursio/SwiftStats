@@ -26,7 +26,7 @@ struct FileCode: Hashable, Sendable {
             module: module,
             isTestTarget: false,
             testCaseClasses: [],
-            typeAccess: SourceDecoding.typeAccess(of: [file])
+            typeAccess: SourceDecoding.typeAccess(of: [file], module: module)
         )
         tokens = CanonicalText.significant(file.tree.tokens(viewMode: .sourceAccurate)).map { token in
             let location = context.converter.location(for: token.positionAfterSkippingLeadingTrivia)

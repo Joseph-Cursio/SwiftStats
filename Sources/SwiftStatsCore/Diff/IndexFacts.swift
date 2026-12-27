@@ -14,6 +14,17 @@
 /// Each side's primary USRs, for the `usr` match rule and the `usr
 /// changed` facts.
 struct IndexFacts {
+    /// What tells a file's private names apart in a USR: 32 digits of a
+    /// hash of the file's name.
+    private static var fileHash: Regex<Substring> {
+        /33_[0-9A-F]{32}LL/
+    }
+    /// What the USR of an observer that a macro moved holds: the name of a
+    /// private property that starts with `_`. One written so holds it too.
+    private static var underscored: Regex<Substring> {
+        /[0-9]_(?![0-9A-F]{32}LL).*33_[0-9A-F]{32}LL/
+    }
+
     /// No USRs: the index doesn't compare, or isn't read.
     static let empty = Self(old: [:], new: [:])
 
@@ -50,15 +61,30 @@ struct IndexFacts {
         return usrs
     }
 
+    /// Whether `before` and `after`, the USRs of the observer `record`,
+    /// differ only as a macro makes them: just one is that of its private
+    /// twin, or both are, in a file whose name changed.
+    private static func isSameObserver(_ record: FunctionRow, _ before: String, _ after: String) -> Bool {
+        guard ["willSet", "didSet"].contains(record.accessorKind) else {
+            return false
+        }
+        return before.contains(underscored) != after.contains(underscored)
+            || SpelledName(before.replacing(fileHash, with: "")) == SpelledName(after.replacing(fileHash, with: ""))
+    }
+
     /// The records of `pairs` (older, newer) whose key is the same on both
     /// sides and whose primary USR, held on both, differs: the key now
     /// names another declaration (a retargeted typealias, a type moved to
-    /// another module). Sorted by key, then the older USR, each in NFC
-    /// by its bytes (`NFC.precedes`); never a delta.
+    /// another module). A `willSet` or `didSet` that a macro such as
+    /// `@Observable` moves has the USR of a private twin of its property:
+    /// it is left out when only the macro or the file's name made it change.
+    /// Sorted by key, then the older USR, each in NFC by
+    /// its bytes (`NFC.precedes`); never a delta.
     func changes(_ pairs: [(FunctionRow, FunctionRow)]) -> [USRChange] {
         pairs.compactMap { older, newer -> USRChange? in
             guard older.key == newer.key, let before = old[older.key], let after = new[newer.key],
-                  SpelledName(before) != SpelledName(after) else {
+                  SpelledName(before) != SpelledName(after),
+                  Self.isSameObserver(newer, before, after) == false else {
                 return nil
             }
             return USRChange(key: newer.key, before: before, after: after)

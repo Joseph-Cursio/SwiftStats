@@ -40,12 +40,21 @@ extension CrossCheckFactsGen {
 
     /// The reference's key of `key`.
     static func referenceKey(_ key: CrossCheckKey) -> CrossCheckReference.Key {
-        .init(module: key.module, typePath: key.typePath, typeFile: key.typeFile, isGroup: key.isGroup)
+        .init(
+            module: key.module,
+            typePath: key.typePath,
+            typeFile: key.typeFile,
+            isGroup: key.isGroup,
+            localTo: key.localTo
+        )
     }
 
-    /// The reference's identity of `identity`.
-    static func referenceIdentity(_ identity: SyntaxTypeIdentity) -> CrossCheckReference.Identity {
-        CrossCheckReference.Identity(key: referenceKey(CrossCheckKey(identity)), localTo: identity.localTo)
+    /// The reference's identity of `identity`, one of `facts`'.
+    static func referenceIdentity(
+        _ identity: SyntaxTypeIdentity,
+        in facts: CrossCheckFacts
+    ) -> CrossCheckReference.Identity {
+        CrossCheckReference.Identity(key: referenceKey(facts.key(of: identity)), localTo: identity.localTo)
     }
 
     /// `facts` as the reference reads them.
@@ -60,12 +69,17 @@ extension CrossCheckFactsGen {
     private static func readSyntax(_ facts: CrossCheckFacts, into read: inout CrossCheckReference.Facts) {
         read.targets = facts.targets.map { .init(name: $0.name, isTest: $0.isTest, isPlugin: $0.isPlugin) }
         read.syntaxTypes = facts.syntaxTypes.map { type in
-            .init(identity: referenceIdentity(type.identity), isTest: type.isTest, file: type.file, line: type.line)
+            .init(
+                identity: referenceIdentity(type.identity, in: facts),
+                isTest: type.isTest,
+                file: type.file,
+                line: type.line
+            )
         }
         read.syntaxEdges = facts.syntaxEdges.map { edge in
             .init(
-                source: referenceIdentity(edge.source),
-                target: referenceIdentity(edge.target),
+                source: referenceIdentity(edge.source, in: facts),
+                target: referenceIdentity(edge.target, in: facts),
                 kinds: edge.kinds,
                 targetClass: edge.targetClass,
                 aliasOnly: edge.aliasOnly,
@@ -75,7 +89,7 @@ extension CrossCheckFactsGen {
                 line: edge.line
             )
         }
-        read.syntaxCycles = facts.syntaxCycles.map { $0.map(referenceIdentity) }
+        read.syntaxCycles = facts.syntaxCycles.map { $0.map { referenceIdentity($0, in: facts) } }
         read.syntaxPairs = facts.syntaxPairs.map { pair in
             .init(
                 sourceModule: pair.fromModule,
@@ -102,7 +116,7 @@ extension CrossCheckFactsGen {
     /// reference reads them.
     private static func readIndex(_ facts: CrossCheckFacts, into read: inout CrossCheckReference.Facts) {
         read.indexTypes = facts.indexTypes.map { type in
-            .init(key: referenceKey(CrossCheckKey(type)), usr: type.usr, cycle: type.cycle)
+            .init(key: referenceKey(facts.key(of: type)), usr: type.usr, cycle: type.cycle)
         }
         read.typeEdges = facts.typeEdges.map { row in
             .init(
@@ -238,7 +252,7 @@ extension CrossCheckFactsGen {
         var labels = Set(items.map { "a \($0.family.rawValue) item" })
         labels.formUnion(items.map { "a \($0.kind.rawValue) item" })
         labels.formUnion(drawn.rowClasses.map { "a \($0.rawValue) row" })
-        let syntaxKeys = Dictionary(grouping: drawn.facts.syntaxTypes, by: \.key).values
+        let syntaxKeys = Dictionary(grouping: drawn.facts.syntaxTypes) { CrossCheckKey($0.identity) }.values
         let indexKeys = Dictionary(grouping: drawn.facts.indexTypes, by: CrossCheckKey.init).values
         if syntaxKeys.contains(where: { $0.count > 1 }) || indexKeys.contains(where: { $0.count > 1 }) {
             labels.insert("a shared key")

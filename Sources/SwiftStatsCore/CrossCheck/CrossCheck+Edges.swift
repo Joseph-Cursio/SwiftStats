@@ -145,7 +145,8 @@ extension CrossCheck {
                 }
                 continue
             }
-            syntaxEdges[EdgeKey(source: source.key, target: target.key), default: []].append(edge)
+            let key = EdgeKey(source: facts.key(of: edge.source), target: facts.key(of: edge.target))
+            syntaxEdges[key, default: []].append(edge)
         }
         agreements[.edges] = indexEdges.keys.filter { syntaxEdges[$0] != nil }.count
         localOwners = localTypeOwners()

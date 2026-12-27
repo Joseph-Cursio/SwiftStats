@@ -381,6 +381,8 @@ If the SCM function record has no SwiftStats record, `localTo` falls back to SCM
 
 M7's `TypeIdentity` is (module, typePath, typeFile). Several syntax types can share it while their full identities differ: local types of one name in different functions (SIP's six `Collector` types sit in six functions, with six different `localTo` keys, `probe-syntax/out/sip.run1.json`), or a nominal type and a local type of one path. M7 also gives several USRs one identity (SIP holds 6 `typeIndex` rows for `SwiftInferCore.Collector`). The syntax side stores each with its full identity (§3.6). The cross-check maps through the three-part key and classes such endpoints `identityShared` (§6.3 rule 5). No warning is given: nothing is lost on the syntax side.
 
+Since 2026-12-27 (issue 146) the cross-check tells types local to different functions apart when both sides name the function. The compiler builds a local type's USR on its function's (`s:4Core4HostV5firstSiyF`, then `9CollectorL_V`), and the function's record holds that USR. So an index type's function is the one with the longest stored USR (a subscript's getter's too) that the type's begins with. When a syntax type of the same three-part key has that function's key as its `localTo`, and no other USR of the key has that function, the two are compared under the three-part key and the function. Every other type goes by the three-part key, as before: two in one function, or in two default values of one enum case, which SCM merges; those in initial values, enum cases' default values and attributes, which are no records; and those in a function with no USR or an Objective-C one.
+
 ### 3.6 The type identity key (stored, diffed)
 
 ```
@@ -626,7 +628,7 @@ Inputs (every one stored, §6.8):
 
 ### 6.2 What is compared
 
-Endpoint keys. A nominal syntax type is compared through its three-part key (module, typePath, typeFile), M7's `TypeIdentity`; an extension group through its full identity, which no index key equals. An index type is compared through its three-part key. Where several syntax types or several USRs share a three-part key, their facts are merged under it (edges OR-ed, kinds united, `references` summed, `aliasOnly` AND-ed), and the key is `identityShared` (rule 5). A merged syntax edge's `targetClass` is the class of the first edge in identity order (§3.6; spelled out 2026-12-18: two functions' local types can share a key and be of unlike kinds, and the item's place can be the other's; the code and the checker already gave the first's class).
+Endpoint keys. A nominal syntax type is compared through its three-part key (module, typePath, typeFile), M7's `TypeIdentity`; an extension group through its full identity, which no index key equals. An index type is compared through its three-part key. Since 2026-12-27 a local type whose function both sides name is compared with that function too (§3.5). Where several syntax types or several USRs share a three-part key, their facts are merged under it (edges OR-ed, kinds united, `references` summed, `aliasOnly` AND-ed), and the key is `identityShared` (rule 5). A merged syntax edge's `targetClass` is the class of the first edge in identity order (§3.6; spelled out 2026-12-18: two functions' local types can share a key and be of unlike kinds, and the item's place can be the other's; the code and the checker already gave the first's class).
 
 1. **Module pairs** (every target, test targets included).
    - The syntax pairs are `syntaxModuleEdge`'s (from, to), **less** self pairs (from = to) and pairs to `Swift`, `_Concurrency` and `_StringProcessing`, the modules SCM's `ceAll` leaves out (`SCM/Coupling/Package/PackagePass.swift:13-23`). The left-out pairs are counted in `excluded`, not compared (K11).
@@ -1113,7 +1115,7 @@ Swift Testing, macOS 14 (for `@Observable`), no remote dependency. Every M7b cas
 | `pluginTarget` | `PluginHelper` naming `PluginConfig` in `CouplingPlugin`; its `import PackagePlugin` | edges / syntax; modulePairs / syntax |
 | `noIndexValue` | not reachable from a type: compare.md's cases are function records | hand-built facts |
 | `noSyntaxValue` | not reachable: needs a type SwiftStats records and SCM doesn't | hand-built facts |
-| `identityShared` | two local `Collector` types in two functions of `Locals`, each naming `Ledger` (the index-only `Locals → Ledger` it also gives is `localTypePlacement`, below) | edges / syntax and index |
+| `identityShared` | two local `Probe` types in the two branches of one function of `Locals`, which SCM counts as one (until 2026-12-27 also the two `Collector`s in two functions, now `nestingFamily` and `localTypePlacement`) | edges / index; referrers / index |
 | `crossModuleCycle` | `extension Ledger` in `CouplingExt` naming `Auditor`, and `Auditor` holding a `Ledger` | cycles / index |
 | `crossModule` | `Auditor → Ledger` | edges / index; referrers / index |
 | `systemModule` | `import Foundation`; `#if canImport(Darwin) import Darwin #endif` (active) | modulePairs / syntax |
@@ -1123,7 +1125,7 @@ Swift Testing, macOS 14 (for `@Observable`), no remote dependency. Every M7b cas
 | `extensionPlacement` | `extension Array where Element == Ledger { func totals() -> Int }` in `CouplingCore` | edges / syntax; referrers / syntax |
 | `extensionPlacement` | `extension Ledger` in `CouplingExt` naming `CouplingCore.Shop` (all references from another target) | edges / index |
 | `nestingFamily` | `Outer.InnerA` and `Outer.InnerB` naming each other | edges / index |
-| `localTypePlacement` | the local `Collector`s' stored properties `let ledger: Ledger` and `var ledgers: [Ledger]`, which M7 counts from `Locals`' functions (erratum E5, step m7b-11) | edges / index; referrers / index |
+| `localTypePlacement` | the local `Collector`s' stored properties `let ledger: Ledger` and `var ledgers: [Ledger]`, which M7 counts from `Locals`' functions (erratum E5, step m7b-11); since 2026-12-27 the two `Collector`s' own edges too | edges / index and syntax; referrers / index and syntax |
 | `qualifierReference` | `Checkout` naming only `Shop.Item`; `CheckoutTwo` naming `Shop.Item` and calling a member of a `Shop` it never names (C2) | edges / index |
 | `signatureExpression` | `func open(policy: Policy = Defaults.policy)` naming `Defaults` only there; `extension Holder<Badge> { func label() }` naming `Badge` only in the extension's generic arguments (erratum E4) | edges / index |
 | `attributeName` | `Receipt` naming the result builder `LineBuilder` only as `@LineBuilder`, `Teller` the global actor `DeskActor` only as `@DeskActor`, and `Dial` the property wrapper `Clamped` only on a local variable; `Gauge`, with `@Clamped` on a stored property, agrees and gives no item (erratum E10) | edges / index; referrers / index |

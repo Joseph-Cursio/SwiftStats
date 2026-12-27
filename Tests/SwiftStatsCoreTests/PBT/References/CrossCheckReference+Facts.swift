@@ -24,6 +24,8 @@ extension CrossCheckReference {
         let typeFile: String
         /// Whether it is an extension group.
         let isGroup: Bool
+        /// The function it is local to, when both sides name it, else "".
+        var localTo = ""
 
         /// Its spelling in an item's key: module, path, file, kind class.
         var parts: [String] {

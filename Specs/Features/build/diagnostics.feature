@@ -141,6 +141,52 @@ Feature: Compiler warnings, read from a build's output
 
   Rule: A message can run over several lines
 
+    # The picture the compiler prints after a diagnostic repeats its whole message, so that says where the message ends.
+    Scenario Outline: A message is read whole, whatever source it quotes: <second>
+      Given the build's standard error:
+        """
+        /pkg/Tests/ShopTests/TillTests.swift:4:22: warning: '#require(_:_:)' is redundant because 'open {
+        <second>
+        <third>
+        }' never equals 'nil' (from macro 'require') [bridged_warning]
+        3 | @Test func opens() throws {
+        4 |     _ = try #require(open {
+          |                      `- warning: '#require(_:_:)' is redundant because 'open {
+        <second>
+        <third>
+        }' never equals 'nil' (from macro 'require') [bridged_warning]
+        5 |
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                                     | message                                                                                                         | ID              |
+        | /pkg/Tests/ShopTests/TillTests.swift:4:22 | '#require(_:_:)' is redundant because 'open {\n<second>\n<third>\n}' never equals 'nil' (from macro 'require') | bridged_warning |
+
+      Examples:
+        | second                | third                                 |
+        | let ready = one       | \|\| two                              |
+        | \| a table \|         | \| of text \|                         |
+        | let coins = [penny]   |                                       |
+        | 7 \| let coins = [a]  | 8 \| return coins                     |
+        | in a string of a test | /a/b.swift:1:2: warning: no [some_id] |
+
+    # The package's own plugins are compiled without the option that prints IDs.
+    Scenario: A message with no ID is read whole too
+      Given the build's standard error:
+        """
+        /pkg/Plugins/Tool/Tool.swift:4:9: warning: 'old()' is deprecated: first
+
+        last
+        4 |         old()
+          |         `- warning: 'old()' is deprecated: first
+
+        last
+        """
+      When SwiftStats reads the build's output
+      Then the diagnostics are:
+        | place                             | message                               | ID |
+        | /pkg/Plugins/Tool/Tool.swift:4:9 | 'old()' is deprecated: first\n\nlast |    |
+
     Scenario: A message that quotes source text ends with its ID, lines later
       Given the build's standard error:
         """
@@ -172,8 +218,6 @@ Feature: Compiler warnings, read from a build's output
         | /pkg/Sources/Shop/Till.swift:1:8 | warning  | the first message\ngoes on |
         | /pkg/Sources/Shop/Till.swift:2:8 | note     | the second one             |
 
-    # A blank line, and the 21st after the first, end a message unless a later line ends it with an ID or a group
-    # directly before the picture the compiler prints after it.
     Scenario: A message that quotes a blank line is read on to its ID
       Given the build's standard error:
         """
@@ -213,6 +257,8 @@ Feature: Compiler warnings, read from a build's output
         | place                                     | message                                                                                                                                                | ID              |
         | /pkg/Tests/ShopTests/TillTests.swift:4:22 | '#require(_:_:)' is redundant because 'open {\n\n        let coins = [penny]\n\n        return coins\n    }' never equals 'nil' (from macro 'require') | bridged_warning |
 
+    # Where no picture repeats the message, a blank line, and the 21st after the first, end it unless a later line ends
+    # it with an ID or a group directly before a picture.
     Scenario: Another tool's output after a warning is no part of it
       Given the build's standard error:
         """

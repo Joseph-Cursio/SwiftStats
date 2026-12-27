@@ -88,7 +88,7 @@ struct TypeAccessPBT {
     /// components' names joined by `.`, whatever the arguments hold.
     /// Why it holds: `TypeAccessIndex.unspecialized`'s doc comment
     /// (`Outer<T>.Inner<U>` reads `Outer.Inner`, `Box<() -> Void>` reads
-    /// `Box`, decided 2026-12-01), which `memberCap(ofExtended:in:)` and
+    /// `Box`, decided 2026-12-01), which `memberCap(ofExtendedBy:in:)` and
     /// the typed-extension caps rely on.
     /// Why it might not: the grammar is closed (an identifier, `[A]`,
     /// `A?`, `(A, B)`, `() -> A`, `(A) throws -> B`, `Box<...>`), nested

@@ -67,6 +67,18 @@ extension StatsStepsTests {
             saying: "+ | Lib::func first()  |"
         ),
         FailingCase(
+            "a wrong access level",
+            collected + """
+                Then the access levels are:
+                  | function | access   |
+                  | first    | internal |
+                  | second   | public   |
+
+            """,
+            failsAt: "the access levels are:",
+            saying: "+ | second   | internal |"
+        ),
+        FailingCase(
             "keys asked for before anything was collected",
             """
                 Then there are no keys

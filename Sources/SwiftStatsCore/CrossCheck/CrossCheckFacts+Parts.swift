@@ -30,11 +30,6 @@ extension CrossCheckFacts {
         let file: String
         /// That record's start line.
         let line: Int
-
-        /// Its key: the identity without `localTo`.
-        var key: CrossCheckKey {
-            CrossCheckKey(identity)
-        }
     }
 
     /// A stored syntax edge.

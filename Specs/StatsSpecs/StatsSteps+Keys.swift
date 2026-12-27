@@ -4,6 +4,14 @@ import SwiftSyntax
 
 /// Function keys (PRD §6.1), and the Swift files other areas read too.
 extension StatsSteps {
+    /// The columns `Then the access levels are:` can have.
+    enum AccessColumn: String, CaseIterable {
+        /// The function's name.
+        case function
+        /// Its access level.
+        case access
+    }
+
     /// Defines the steps about Swift files and their functions' keys.
     static func defineKeySteps(in registry: inout StepRegistry<StatsWorld>) throws {
         try registry.define("the file {word} of module {word}:") { world, context in
@@ -26,6 +34,15 @@ extension StatsSteps {
             let keys = try world.require(world.functions).keys
             try expectEqual(rows: keys.map { [$0] }, [], what: "The keys")
         }
+        try registry.define("the access levels are:") { world, context in
+            let table = try context.dataTable()
+            let columns = try checkedColumns(of: table, as: AccessColumn.self)
+            let actual = try world.require(world.functions).records.map { record in
+                columns.map { $0 == .function ? record.name : record.access.rawValue }
+            }
+            let expected = Array(table.rows.dropFirst())
+            try expectEqual(rows: actual, expected, what: "The access levels", header: table.header)
+        }
     }
 }
 
@@ -46,17 +63,23 @@ extension StatsWorld {
 
     /// The function records of every file, in the order written, each file's
     /// in the order of the file, with keys that two share told apart as a
-    /// scan does.
+    /// scan does, which also reads a module's files together to work out what
+    /// access a function has.
     func collectFunctions() throws -> Functions {
-        let records = try requireFiles().flatMap { file in
-            let tree = SourceDecoding.parse(file.source)
-            return FunctionCollector.collect(tree, context: FileContext(
+        let parsed = try requireFiles().map { ($0, SourceDecoding.parse($0.source)) }
+        let modules = Dictionary(grouping: parsed) { $0.0.module }
+        let typeAccess = modules.mapValues { files in
+            TypeAccessIndex(files: files.map { ($0.0.path, $0.1) }, module: files.first?.0.module)
+        }
+        let records = parsed.flatMap { file, tree in
+            FunctionCollector.collect(tree, context: FileContext(
                 module: file.module,
                 file: file.path,
                 isTestTarget: false,
                 testCaseClasses: [],
                 converter: SourceLocationConverter(fileName: file.path, tree: tree),
-                firstLineColumnOffset: 0
+                firstLineColumnOffset: 0,
+                typeAccess: typeAccess[file.module]
             ))
         }
         return Functions(records: KeyCollisions.resolve(records).records)

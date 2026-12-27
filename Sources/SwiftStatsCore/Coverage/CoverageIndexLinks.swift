@@ -143,7 +143,8 @@ struct CoverageIndexLinks {
                 targets: targets,
                 topLevelLines: measured.topLevelLines,
                 fileScopedTypes: measured.fileScopedTypes,
-                warnings: measured.warnings
+                warnings: measured.warnings,
+                macroArguments: measured.macroArguments
             ),
             traits: measured.testTraits
         )

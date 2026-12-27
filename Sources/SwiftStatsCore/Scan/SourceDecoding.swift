@@ -56,10 +56,10 @@ enum SourceDecoding {
         )
     }
 
-    /// The member caps of the types declared in `files`, one target's
-    /// parsed files, which every context of that target shares.
-    static func typeAccess(of files: [ParsedFile]) -> TypeAccessIndex {
-        TypeAccessIndex(files: files.map { ($0.path, $0.tree) })
+    /// The member caps of the types declared in `files`, the parsed files
+    /// of target `module`, which every context of that target shares.
+    static func typeAccess(of files: [ParsedFile], module: String) -> TypeAccessIndex {
+        TypeAccessIndex(files: files.map { ($0.path, $0.tree) }, module: C99Identifier.moduleName(of: module))
     }
 
     /// The context `file` is walked in as a file of target `module`, whose

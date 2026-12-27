@@ -9,16 +9,19 @@
 //  read by `BuildLineGrammar`, first that matches: a timing line (standard
 //  error only; one holding `ms<TAB>` that doesn't read is counted); a
 //  source excerpt, box or decorated line, which is skipped; a diagnostic's
-//  first line. A diagnostic's message takes the lines after it that can't
-//  be anything else (a line holding `ms<TAB>` is never one, so a refused
-//  timing line ends the message, and on the standard error is counted), at
-//  most 20, up to the last of them after which the joined text ends with
-//  an ID or a group (all of them when none does), which are read from that
-//  end (`DiagnosticText`), so a quoted source line ending ` [word]` doesn't
-//  end it early. When none of them does, the message may quote a blank line
-//  or more than 20 lines of source, so it is read on, past blank lines, to
-//  the picture the compiler prints after it, and takes the lines up to there
-//  when the last of them ends with an ID or a group (`lateEnd`). A macro
+//  first line. The picture the compiler prints after a diagnostic repeats
+//  its whole message, so the lines that follow both its first line and the
+//  picture's row that repeats that line are its message, whatever they hold
+//  (`echo`). The message of one with no such picture takes the lines after
+//  it that can't be anything else (a line holding `ms<TAB>` is never one,
+//  so a refused timing line ends the message, and on the standard error is
+//  counted), at most 20, up to the last of them after which the joined text
+//  ends with an ID or a group (all of them when none does), which are read
+//  from that end (`DiagnosticText`), so a quoted source line ending
+//  ` [word]` doesn't end it early. When none of them does, the message may
+//  quote a blank line or more than 20 lines of source, so it is read on,
+//  past blank lines, to a picture, and takes the lines up to there when the
+//  last of them ends with an ID or a group (`lateEnd`). A macro
 //  diagnostic's place is the origin note on the line after its message, and
 //  one that a `#sourceLocation` in the expansion places in a file has the
 //  note too, its code read from the picture after it (`ExpansionExcerpt`). A
@@ -46,6 +49,14 @@ enum BuildOutputReader {
         var otherWarnings = 0
     }
 
+    /// The lines of a message after its first.
+    private struct MessageLines {
+        /// How many there are.
+        let taken: Int
+        /// The lines of its picture that repeat them.
+        var repeated = 0..<0
+    }
+
     /// How many lines can continue a diagnostic's message that doesn't end
     /// with an ID or a group.
     static let continuationLimit = 20
@@ -53,6 +64,11 @@ enum BuildOutputReader {
     /// after its first. Assumed: more than a quoted call has, and few enough
     /// that a warning with no ID can't take a line from far down the log.
     static let lateEndLimit = 200
+    /// How many lines after a diagnostic's first its picture's row that
+    /// repeats it is looked for in. Assumed: more than two of the longest
+    /// call anyone quotes, and few enough to look through for each
+    /// diagnostic that has no picture.
+    static let echoLimit = 1_000
     /// What a line Swift Build prints as a warning but isn't a diagnostic
     /// starts with, as scalars: a combining mark after its space doesn't
     /// hide it (decided U13).
@@ -103,7 +119,12 @@ enum BuildOutputReader {
             return stripped.text
         }
         var index = 0
+        var repeated = 0..<0
         while index < lines.count {
+            if repeated.contains(index) {
+                index = repeated.upperBound
+                continue
+            }
             let text = lines[index]
             index += 1
             if timings, BuildLineGrammar.holdsTimingMark(text) {
@@ -119,7 +140,8 @@ enum BuildOutputReader {
             if let header = BuildLineGrammar.header(text[...]) {
                 let read = diagnostic(header, following: lines[index...])
                 file.diagnostics.append(read.diagnostic)
-                index += read.consumed
+                repeated = read.lines.repeated
+                index += read.lines.taken
                 continue
             }
             if BuildLineGrammar.starts(text, with: warningPrefix) {
@@ -129,12 +151,30 @@ enum BuildOutputReader {
         return file
     }
 
-    /// How many of the `following` lines a message whose first line is
-    /// `first` takes: up to the last, of those that can continue it, after
-    /// which the joined text ends with an ID or a group, since a quoted
-    /// source line ending ` [word]` reads as one, but the real suffix comes
-    /// on a later line; when none does, up to a later line that ends it so
-    /// before its picture (`lateEnd`), or all of them when there is none.
+    /// The `following` lines that the message `header` begins takes, by the
+    /// picture after it; nil when no picture shows it. The picture starts
+    /// right after the message, and has a row that ends with the message's
+    /// first line, which the others follow as they follow it here.
+    private static func echo(of header: DiagnosticHeader, in following: ArraySlice<String>) -> MessageLines? {
+        let echoes = header.echoes
+        let near = following.prefix(echoLimit)
+        for row in near.indices where DiagnosticHeader.isEcho(near[row], of: echoes) {
+            let taken = zip(following, following[(row + 1)...]).prefix { $0 == $1 }.count
+            let picture = following.startIndex + taken
+            if picture < row, BuildLineGrammar.startsPicture(following[picture]) {
+                return MessageLines(taken: taken, repeated: (row + 1)..<(row + 1 + taken))
+            }
+        }
+        return nil
+    }
+
+    /// How many of the `following` lines a message that no picture repeats,
+    /// whose first line is `first`, takes: up to the last, of those that can
+    /// continue it, after which the joined text ends with an ID or a group,
+    /// since a quoted source line ending ` [word]` reads as one, but the real
+    /// suffix comes on a later line; when none does, up to a later line that
+    /// ends it so before a picture (`lateEnd`), or all of them when there is
+    /// none.
     private static func continuation(of first: Substring, in following: ArraySlice<String>) -> Int {
         var joined = String(first)
         var taken = 0
@@ -170,17 +210,17 @@ enum BuildOutputReader {
         return taken + open.count
     }
 
-    /// The diagnostic `header` begins, and how many of the `following`
-    /// lines its message's continuation took (the origin note after a
-    /// diagnostic in a macro expansion, and the picture after that, are
-    /// read, not taken).
+    /// The diagnostic `header` begins, and the `following` lines its
+    /// message's continuation took (the origin note after a diagnostic in a
+    /// macro expansion, and the picture after that, are read, not taken).
     private static func diagnostic(
         _ header: DiagnosticHeader,
         following: ArraySlice<String>
-    ) -> (diagnostic: BuildDiagnostic, consumed: Int) {
-        let consumed = continuation(of: header.message, in: following)
-        let joined = ([String(header.message)] + following.prefix(consumed)).joined(separator: "\n")
-        let rest = following.dropFirst(consumed)
+    ) -> (diagnostic: BuildDiagnostic, lines: MessageLines) {
+        let lines = echo(of: header, in: following)
+            ?? MessageLines(taken: continuation(of: header.message, in: following))
+        let joined = ([String(header.message)] + following.prefix(lines.taken)).joined(separator: "\n")
+        let rest = following.dropFirst(lines.taken)
         var origin = rest.first.flatMap(BuildLineGrammar.originPlace)
         if case .unknown = header.location {
             origin = nil
@@ -195,13 +235,8 @@ enum BuildOutputReader {
             origin: origin
         )
         if case .file = header.location, origin != nil {
-            diagnostic.excerpt = ExpansionExcerpt(
-                rows: rest.dropFirst(),
-                severity: header.severity,
-                message: header.message,
-                continuation: consumed
-            )
+            diagnostic.excerpt = ExpansionExcerpt(rows: rest.dropFirst(), header: header, continuation: lines.taken)
         }
-        return (diagnostic, consumed)
+        return (diagnostic, lines)
     }
 }

@@ -76,10 +76,8 @@ Agreements: modulePairs 5, moduleValues 29, edges 38, referrers 38, cycles 3.
 | pluginTarget | — | A | in a plugin target, whose units the index doesn't read | moduleValues | 1 |
 | pluginTarget | syntax | A | in a plugin target, whose units the index doesn't read | edges | 3 |
 | pluginTarget | syntax | A | in a plugin target, whose units the index doesn't read | referrers | 3 |
-| identityShared | index | A | several syntax types or USRs share M7's identity | edges | 2 |
-| identityShared | syntax | A | several syntax types or USRs share M7's identity | edges | 1 |
-| identityShared | index | A | several syntax types or USRs share M7's identity | referrers | 2 |
-| identityShared | syntax | A | several syntax types or USRs share M7's identity | referrers | 1 |
+| identityShared | index | A | several syntax types or USRs share M7's identity | edges | 1 |
+| identityShared | index | A | several syntax types or USRs share M7's identity | referrers | 1 |
 | crossModuleCycle | index | B | an index cycle across modules, closed by an extension of another module's type | cycles | 1 |
 | crossModule | index | B | across modules; SwiftCodeMetrics' `ce` is module-local | edges | 3 |
 | crossModule | index | B | across modules; SwiftCodeMetrics' `ce` is module-local | referrers | 1 |
@@ -91,11 +89,13 @@ Agreements: modulePairs 5, moduleValues 29, edges 38, referrers 38, cycles 3.
 | extensionPlacement | index | C | an extension's members: SwiftCodeMetrics credits the extension group, the index the extended type | edges | 1 |
 | extensionPlacement | syntax | C | an extension's members: SwiftCodeMetrics credits the extension group, the index the extended type | edges | 3 |
 | extensionPlacement | syntax | C | an extension's members: SwiftCodeMetrics credits the extension group, the index the extended type | referrers | 3 |
-| nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | edges | 2 |
-| nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | referrers | 2 |
+| nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | edges | 4 |
+| nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | referrers | 4 |
 | nestingFamily | index | C | one nesting family: SwiftCodeMetrics leaves the whole family out, M7 only ancestor and descendant | cycles | 1 |
 | localTypePlacement | index | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | edges | 1 |
+| localTypePlacement | syntax | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | edges | 2 |
 | localTypePlacement | index | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | referrers | 1 |
+| localTypePlacement | syntax | C | a local type's stored properties: SwiftCodeMetrics credits the local type, M7 its enclosing type | referrers | 2 |
 | qualifierReference | index | C | named only as a qualifier (`A` in `A.B`) | edges | 4 |
 | qualifierReference | index | C | named only as a qualifier (`A` in `A.B`) | referrers | 4 |
 | signatureExpression | index | C | named in a default argument, an attribute argument or an extension's generic arguments, which SwiftCodeMetrics doesn't walk | edges | 2 |
@@ -124,9 +124,8 @@ Examples:
 | pluginTarget | modulePairs | syntax | `CouplingPlugin → PackagePlugin` |
 | pluginTarget | moduleValues | — | `CouplingPlugin` ceAll: syntax 1, index 0 |
 | pluginTarget | edges | syntax | `CouplingPlugin::CouplingPlugin` → `CouplingPlugin::PluginConfig` at Plugins/CouplingPlugin/CouplingPlugin.swift:8 |
-| identityShared | edges | index | `CouplingCore::Locals` → `CouplingCore::Collector` (shared by 2) at Sources/CouplingCore/Locals.swift:9 |
 | identityShared | edges | index | `CouplingCore::Locals` → `CouplingCore::Probe` (local to `CouplingCore::Locals::func probe(_: Bool) -> Int`) (shared by 2) at Sources/CouplingCore/Locals.swift:26 |
-| identityShared | edges | syntax | `CouplingCore::Collector` (shared by 2) → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
+| identityShared | referrers | index | `CouplingCore::Locals` → `CouplingCore::Probe` (local to `CouplingCore::Locals::func probe(_: Bool) -> Int`) (shared by 2) at Sources/CouplingCore/Locals.swift:26 |
 | crossModuleCycle | cycles | index | `CouplingCore::Ledger`, `CouplingExt::Auditor` |
 | crossModule | edges | index | `CouplingCore::Ledger` → `CouplingExt::Auditor` at Sources/CouplingExt/Ledger+Audit.swift:7 |
 | crossModule | edges | index | `CouplingExt::Auditor` → `CouplingCore::Ledger` at Sources/CouplingExt/Auditor.swift:6 |
@@ -141,11 +140,12 @@ Examples:
 | extensionPlacement | edges | index | `CouplingCore::Ledger` → `CouplingCore::Shop` at Sources/CouplingExt/Ledger+Stock.swift:7 |
 | extensionPlacement | edges | syntax | `CouplingCore::Array` (extension group) → `CouplingCore::Ledger` at Sources/CouplingCore/Extensions.swift:35 |
 | extensionPlacement | edges | syntax | `CouplingExt::Ledger` (extension group) → `CouplingExt::Auditor` at Sources/CouplingExt/Ledger+Audit.swift:7 |
+| nestingFamily | edges | index | `CouplingCore::Locals` → `CouplingCore::Collector` (local to `CouplingCore::Locals::func first() -> Int`) at Sources/CouplingCore/Locals.swift:9 |
+| nestingFamily | edges | index | `CouplingCore::Locals` → `CouplingCore::Collector` (local to `CouplingCore::Locals::func second() -> Int`) at Sources/CouplingCore/Locals.swift:17 |
 | nestingFamily | edges | index | `CouplingCore::Outer.InnerA` → `CouplingCore::Outer.InnerB` at Sources/CouplingCore/Edges.swift:6 |
-| nestingFamily | edges | index | `CouplingCore::Outer.InnerB` → `CouplingCore::Outer.InnerA` at Sources/CouplingCore/Edges.swift:12 |
-| nestingFamily | referrers | index | `CouplingCore::Outer.InnerB` → `CouplingCore::Outer.InnerA` at Sources/CouplingCore/Edges.swift:12 |
 | localTypePlacement | edges | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
-| localTypePlacement | referrers | index | `CouplingCore::Locals` → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
+| localTypePlacement | edges | syntax | `CouplingCore::Collector` (local to `CouplingCore::Locals::func first() -> Int`) → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:7 |
+| localTypePlacement | edges | syntax | `CouplingCore::Collector` (local to `CouplingCore::Locals::func second() -> Int`) → `CouplingCore::Ledger` at Sources/CouplingCore/Locals.swift:15 |
 | qualifierReference | edges | index | `CouplingCore::Archive` → `CouplingCore::Registry` at Sources/CouplingCore/Edges.swift:98 |
 | qualifierReference | edges | index | `CouplingCore::BOMType` → `CouplingCore::Shop` at Sources/CouplingCore/Bom.swift:1 |
 | qualifierReference | edges | index | `CouplingCore::Checkout` → `CouplingCore::Shop` at Sources/CouplingCore/Edges.swift:19 |

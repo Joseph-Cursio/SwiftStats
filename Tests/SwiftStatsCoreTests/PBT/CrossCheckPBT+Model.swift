@@ -76,16 +76,16 @@ extension CrossCheckPBT {
         let nominal = facts.syntaxTypes.filter { $0.identity.key.isGroup == false && $0.isTest == false }
         let production = Set(nominal.map(\.identity.key)).union(facts.indexTypes.map(\.key))
         for target in production {
-            let syntax = Set(syntaxEdges.filter { $0[1] == target }.map { parts($0[0]) })
+            let syntax = Set(syntaxEdges.filter { $0[1] == target }.map { $0[0] })
             let rows = facts.typeEdges.filter { row in
                 row.target == target && row.mask & CrossCheckReference.Mask.sameTarget != 0
             }
-            let merged = Dictionary(grouping: rows) { row in row.source.map(parts) ?? [row.container ?? ""] }
-            let index = Set(merged.map { referrer, rows in
-                rows.contains { $0.source != nil } ? referrer : [CrossCheckReference.container(of: rows)]
-            })
-            lines += index.subtracting(syntax).map { line("referrers", "index", parts(target) + $0) }
-            lines += syntax.subtracting(index).map { line("referrers", "syntax", parts(target) + $0) }
+            let owners = Set(rows.compactMap(\.source))
+            let containers = Dictionary(grouping: rows.filter { $0.source == nil }) { $0.container ?? "" }.values
+                .map { [CrossCheckReference.container(of: $0)] }
+            let index = owners.subtracting(syntax).map(parts) + containers
+            lines += index.map { line("referrers", "index", parts(target) + $0) }
+            lines += syntax.subtracting(owners).map { line("referrers", "syntax", parts(target) + parts($0)) }
         }
 
         lines += valueLines(facts)

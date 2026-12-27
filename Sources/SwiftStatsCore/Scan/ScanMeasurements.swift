@@ -24,6 +24,9 @@ struct ScanMeasurements {
     let markers: [RawFinding]
     /// Each file's top-level statement lines, by path.
     let topLevelLines: [String: Set<Int>]
+    /// The ranges of each file's freestanding macros, whose arguments get
+    /// no records, by path.
+    let macroArguments: [String: [SourceSpan]]
     /// Each file's `private` and `fileprivate` types, as dotted paths, by path.
     let fileScopedTypes: [String: FileScopedPaths]
     /// The test inventory.

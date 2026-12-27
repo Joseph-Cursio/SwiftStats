@@ -20,10 +20,10 @@ extension CrossCheckFacts {
     /// The key of every fact that names a type, on both sides, as that
     /// fact spells it.
     var heldKeys: [CrossCheckKey] {
-        syntaxTypes.map(\.key)
-            + syntaxEdges.flatMap { [CrossCheckKey($0.source), CrossCheckKey($0.target)] }
-            + syntaxCycles.joined().map(CrossCheckKey.init)
-            + indexTypes.map(CrossCheckKey.init)
+        syntaxTypes.map { key(of: $0.identity) }
+            + syntaxEdges.flatMap { [key(of: $0.source), key(of: $0.target)] }
+            + syntaxCycles.joined().map { key(of: $0) }
+            + indexTypes.map { key(of: $0) }
             + typeEdges.flatMap { [$0.source, $0.target].compactMap(\.self) }
     }
 }

@@ -81,14 +81,14 @@ extension CrossCheck {
         var numbered: [Int: Set<CrossCheckKey>] = [:]
         for row in facts.indexTypes {
             if let cycle = row.cycle {
-                numbered[cycle, default: []].insert(CrossCheckKey(row))
+                numbered[cycle, default: []].insert(facts.key(of: row))
             }
         }
         var cycles = numbered.sorted { $0.key < $1.key }.map { Cycle(side: .index, members: $0.value) }
         for members in facts.syntaxCycles {
             let types = members.compactMap { syntaxTypes[$0] }
             if types.count == members.count, types.contains(where: \.isTest) == false {
-                cycles.append(Cycle(side: .syntax, members: Set(types.map(\.key))))
+                cycles.append(Cycle(side: .syntax, members: Set(types.map { facts.key(of: $0.identity) })))
             }
         }
         var merged: Set<Cycle> = []

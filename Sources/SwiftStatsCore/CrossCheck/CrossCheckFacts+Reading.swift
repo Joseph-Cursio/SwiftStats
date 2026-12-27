@@ -34,7 +34,9 @@ extension CrossCheckFacts {
         if let index = report.index {
             indexTypes = index.types
             moduleEdges = index.moduleEdges
-            typeEdges = (index.edgeLists?.typeEdges ?? []).map(TypeEdge.init)
+            let types = LocalTypes(syntaxTypes, indexTypes: index.types, records: index.records)
+            localTypes = types
+            typeEdges = (index.edgeLists?.typeEdges ?? []).map { TypeEdge($0, localTypes: types) }
             systemModules = index.edgeLists?.systemModules ?? []
         }
         typeRecords = report.types.map(TypeRecord.init)
@@ -67,12 +69,13 @@ extension CrossCheckFacts.SyntaxEdge {
 }
 
 extension CrossCheckFacts.TypeEdge {
-    /// The facts of the `index` block's `edge`, by M7's keys; a mask name
-    /// no bit has reads as no bit.
-    init(_ edge: IndexTypeEdge) {
+    /// The facts of the `index` block's `edge`, by M7's keys, a local type's
+    /// with its function when `localTypes` has it; a mask name no bit has
+    /// reads as no bit.
+    init(_ edge: IndexTypeEdge, localTypes: CrossCheckFacts.LocalTypes) {
         self.init(
-            target: CrossCheckKey(edge.target),
-            source: edge.source.map(CrossCheckKey.init),
+            target: localTypes.key(CrossCheckKey(edge.target), usr: edge.target.usr),
+            source: edge.source.map { localTypes.key(CrossCheckKey($0), usr: $0.usr) },
             container: edge.fromContainer,
             mask: TypeEdgeMask(names: edge.mask) ?? [],
             file: edge.file,

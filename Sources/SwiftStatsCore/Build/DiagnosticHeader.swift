@@ -15,4 +15,15 @@ struct DiagnosticHeader: Hashable, Sendable {
     let severity: BuildDiagnostic.Severity
     /// The message's first line, its suffixes still on it.
     let message: Substring
+
+    /// How the row of the diagnostic's picture that repeats it ends: the
+    /// message's other lines follow that row just as they follow this one.
+    var echoes: [[UInt8]] {
+        BuildLineGrammar.decorations.map { Array("\($0)\(severity.rawValue): \(message)".utf8) }
+    }
+
+    /// Whether `line` ends as one of `echoes`.
+    static func isEcho(_ line: String, of echoes: [[UInt8]]) -> Bool {
+        echoes.contains { line.utf8.reversed().starts(with: $0.reversed()) }
+    }
 }

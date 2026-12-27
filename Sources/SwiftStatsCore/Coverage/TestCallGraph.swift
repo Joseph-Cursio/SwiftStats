@@ -68,7 +68,7 @@ struct TestCallGraph {
     /// references within its `traits` (by key) are left out.
     init(snapshot: IndexSnapshot, scan: IndexAdapter.Scan, traits: [String: [SourceSpan]]) {
         let files = Set(scan.files.map(\.path))
-        let join = USRJoin(snapshot: snapshot, records: scan.records, files: files, changedFiles: [])
+        let join = USRJoin(snapshot: snapshot, scan: scan, changedFiles: [])
         let input = IndexCoupling.input(snapshot: snapshot, join: join, scan: scan, joinable: files)
         var reader = Reader(input)
         var found: [Node: References] = [:]

@@ -23,7 +23,11 @@
 //  requirement's getter or setter, its `childOf` or `accessorOf` relation
 //  names a property or subscript whose own definition in the file is a
 //  child of a protocol), a kind the innermost record doesn't match, or
-//  outside every record.
+//  outside every record. Code written in a freestanding macro's arguments
+//  has no records (PRD §6.1a), so what is defined there, such as a type in
+//  an exit test's closure, is outside every record too, not the function's
+//  around it. An observer a macro moved is first put back where it was
+//  written (`USRJoin+Observers.swift`).
 //
 //  A record is read once, but each unit naming it files its occurrences
 //  under that unit's main file (two files with one name and the same bytes
@@ -101,7 +105,8 @@ struct USRJoin {
     /// The rule, as the `index` collector's `usr:` option states it.
     static let rule = "non-implicit function-like definitions to the innermost record holding the definition's "
         + "line and UTF-8 column, kind and subkind compatible, borrow and mutate accessors included; a shorthand "
-        + "subscript's getter as its secondary accessor USR"
+        + "subscript's getter as its secondary accessor USR; none in a macro's arguments; a willSet or didSet a "
+        + "macro moved to the property's twin where it is written"
 
     /// Each record's primary USR, by key, records in a disagreement left
     /// out.
@@ -126,14 +131,24 @@ struct USRJoin {
     /// How many distinct implicit function-like definitions were skipped.
     let implicitCount: Int
     /// Each unit-read file's occurrences, as `occurrences(in:)` files
-    /// them, kept for the coupling so it doesn't file them again.
+    /// them, kept for the coupling so it doesn't file them again, the
+    /// observers macros moved put back.
     let filedOccurrences: [String: [IndexOccurrenceFact]]
 
     /// The join of `snapshot`'s definitions to `records`, those of `files`
-    /// (the scanned files) that aren't among `changedFiles`.
-    init(snapshot: IndexSnapshot, records: [FunctionRecord], files: Set<String>, changedFiles: Set<String>) {
-        filedOccurrences = Self.occurrences(in: snapshot)
-        var assignments = Self.assignments(of: filedOccurrences, to: records, files: files.subtracting(changedFiles))
+    /// (the scanned files) that aren't among `changedFiles`;
+    /// `macroArguments` are the ranges of each file's freestanding macros.
+    init(
+        snapshot: IndexSnapshot,
+        records: [FunctionRecord],
+        files: Set<String>,
+        changedFiles: Set<String>,
+        macroArguments: [String: [SourceSpan]]
+    ) {
+        let joinable = files.subtracting(changedFiles)
+        let byFile = Dictionary(grouping: records.filter { joinable.contains($0.file) }, by: \.file)
+        filedOccurrences = Self.puttingObserversBack(in: Self.occurrences(in: snapshot), records: byFile)
+        var assignments = Self.assignments(of: filedOccurrences, to: byFile, files: joinable, macros: macroArguments)
         let settled = Self.settled(assignments.primaries)
         primary = settled.primary
         primaryDefinitions = settled.definitions
@@ -173,19 +188,21 @@ struct USRJoin {
     }
 
     /// What the definitions among `filed` (each file's occurrences, as
-    /// `occurrences(in:)` files them) give `records`: each definition met
-    /// once (variant units can repeat one), its position noted, and the
-    /// function-like ones in `joinable` files (scanned, unchanged)
-    /// assigned or set aside.
+    /// `occurrences(in:)` files them) give the records `byFile`: each
+    /// definition met once (variant units can repeat one), its position
+    /// noted, and the function-like ones in `joinable` files (scanned,
+    /// unchanged) assigned or set aside, those in `macroArguments` to no
+    /// record.
     private static func assignments(
         of filed: [String: [IndexOccurrenceFact]],
-        to records: [FunctionRecord],
-        files joinable: Set<String>
+        to byFile: [String: [FunctionRecord]],
+        files joinable: Set<String>,
+        macros macroArguments: [String: [SourceSpan]]
     ) -> Assignments {
-        let byFile = Dictionary(grouping: records, by: \.file)
         var assignments = Assignments()
         for (file, occurrences) in filed.sorted(by: { $0.key < $1.key }) {
             let members = protocolMembers(in: occurrences)
+            let arguments = macroArguments[file, default: []]
             var seen: Set<[SpelledName]> = []
             for occurrence in occurrences where occurrence.roles & IndexSymbolKind.Role.definition != 0 {
                 let identity = [
@@ -201,7 +218,7 @@ struct USRJoin {
                 if joinable.contains(file), USRKinds.isFunctionLike(occurrence) {
                     assign(
                         Definition(file: file, position: position, occurrence: occurrence),
-                        among: byFile[file, default: []],
+                        among: arguments.contains { $0.contains(position) } ? [] : byFile[file, default: []],
                         protocolMembers: members,
                         to: &assignments
                     )

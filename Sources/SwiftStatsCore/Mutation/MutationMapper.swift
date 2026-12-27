@@ -72,7 +72,7 @@ struct MutationMapper {
     private let placement: PositionPlacement
     /// The parsed files, by path.
     private let parsed: [String: ParsedFile]
-    /// The parsed files' paths, by their NFC spelling.
+    /// The parsed and the excluded files' paths, by their NFC spelling.
     private let spellings: [NFCPath: String]
     /// Kept files whose paths are spelled apart (other bytes) but are equal
     /// case-folded or in NFC, each group sorted by bytes.
@@ -87,14 +87,19 @@ struct MutationMapper {
     }
 
     /// A mapper onto `measured`, the package with `targets`, whose
-    /// configuration excludes `excluded`.
-    init(measured: ScanMeasurements, targets: [TargetSummary], excluded: [GlobPattern]) {
+    /// configuration excludes `excluded`, and with it `excludedFiles`.
+    init(
+        measured: ScanMeasurements,
+        targets: [TargetSummary],
+        excluded: [GlobPattern],
+        excludedFiles: [String]
+    ) {
         let paths = Set(measured.files.map(\.path))
         classifier = PackageFileClassifier(targets: targets, parsed: paths, excluded: excluded)
         placement = PositionPlacement(measured: measured)
         let files = measured.parsed.map(\.file)
         parsed = Dictionary(files.map { ($0.path, $0) }) { first, _ in first }
-        spellings = Dictionary(files.map { (NFCPath($0.path), $0.path) }) { first, _ in first }
+        spellings = Dictionary((files.map(\.path) + excludedFiles).map { (NFCPath($0), $0) }) { first, _ in first }
         let testModules = Set(targets.filter(\.isTest).map(\.name))
         let production = measured.parsed.filter { testModules.contains($0.module) == false }.map(\.file.path)
         // Told apart by their bytes: a `String` set would fold an NFC and an
@@ -303,7 +308,8 @@ struct MutationMapper {
     /// The class of the file at `path`, relative to the project: a leading
     /// `./` taken off, under a `.build` folder at any depth a build product,
     /// else as `PackageFileClassifier` sorts it, spelled as the scan spells
-    /// the parsed file of the same NFC spelling, if any.
+    /// the parsed or excluded file of the same NFC spelling, if any, since
+    /// the configuration's globs go by bytes.
     func classify(_ path: String) -> PackageFileClass {
         var relative = path
         while relative.hasPrefix(Self.currentDirectory) {

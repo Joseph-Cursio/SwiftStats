@@ -12,13 +12,14 @@
 //  records included, else the innermost type, else the file
 //  (`PositionPlacement`); a position a record holds inside a local type
 //  declared in it, outside the type's members (a stored property's
-//  implicit accessors), goes to that type. Paths are the compiler's
-//  absolute paths (a linked target directory's files under their real
-//  path, a linked file under its link), resolved and looked up among the
-//  scanned files' real paths, then the describe's other sources'
-//  (`SourcePaths`), so a file reached through a symbolic link or spelled
-//  in another case is the scanned file, or the source as the manifest
-//  spells it; any other path is made relative to the root's real path,
+//  implicit accessors), goes to that type; one at a line number that a
+//  `#sourceLocation` gives another line (`MadeUpLines`) goes to the file.
+//  Paths are the compiler's absolute paths (a linked target directory's
+//  files under their real path, a linked file under its link), resolved and
+//  looked up among the scanned files' real paths, then the describe's
+//  other sources' (`SourcePaths`), so a file reached through a symbolic
+//  link or spelled in another case is the scanned file, or the source as
+//  the manifest spells it; any other path is made relative to the root's real path,
 //  compared in NFC. Per record and attachment, the function-body entries
 //  are summed and the largest expression entry kept, in hundredths, each
 //  rounded to whole milliseconds once, half up; a sum stops at `Int.max`
@@ -119,7 +120,8 @@ struct TimingMapper {
     /// The rule the `map:` option records: what changes it changes the
     /// figures.
     static let rule = "type-check entries in hundredths of a ms by name position (line, UTF-8 column) to the "
-        + "innermost record of any role, else type, else file, a local type before the record declaring it; "
+        + "innermost record of any role, else type, else file, a local type before the record declaring it, the "
+        + "file for a line number a #sourceLocation in it gives another line; "
         + "per record the sum of function-body entries (inclusive of local functions, not local types' members) "
         + "and the largest expression entry, whole ms half up; totals leave out records nested in a body, "
         + "local types' members not nested"
@@ -140,6 +142,8 @@ struct TimingMapper {
     private let changed: Set<NFCPath>
     /// The scanned files' paths, by their NFC spelling.
     private let spellings: [NFCPath: String]
+    /// The line numbers each file's `#sourceLocation`s give, by path.
+    private let madeUpLines: [String: [ClosedRange<Int>]]
     /// The keys of the records nested in a body.
     private let nested: Set<String>
 
@@ -165,6 +169,7 @@ struct TimingMapper {
         self.build = build
         changed = Set(changedFiles.map(NFCPath.init))
         spellings = Dictionary(measured.files.map { (NFCPath($0.path), $0.path) }) { first, _ in first }
+        madeUpLines = MadeUpLines.ranges(of: measured.parsed.map(\.file))
         nested = Self.nestedInBody(measured.records, types: measured.types)
     }
 
@@ -320,7 +325,14 @@ struct TimingMapper {
         guard let path = spellings[relative] else {
             return .unscanned(relative.spelling)
         }
-        let position = SourcePosition(line: place.line, column: place.column)
+        return self.place(SourcePosition(line: place.line, column: place.column), in: path)
+    }
+
+    /// Where an entry at `position` in the scanned file `path` goes.
+    private func place(_ position: SourcePosition, in path: String) -> Placement {
+        if madeUpLines[path, default: []].contains(where: { $0.contains(position.line) }) {
+            return .file(path)
+        }
         switch placement.place(at: position, end: nil, in: path) {
         case .record(let key):
             return placement.localTypeOwner(at: position, inRecord: key, in: path).map(Placement.type) ?? .record(key)

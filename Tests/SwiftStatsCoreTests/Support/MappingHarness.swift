@@ -66,6 +66,8 @@ struct MappingHarness {
     let measured: ScanMeasurements
     /// Its targets, the configuration's exclusions applied.
     let targets: [TargetSummary]
+    /// The files its configuration excludes.
+    let excludedFiles: [String]
     /// Its configuration.
     let configuration: SwiftStatsConfiguration
 
@@ -74,7 +76,8 @@ struct MappingHarness {
         MutationMapper(
             measured: measured,
             targets: targets,
-            excluded: configuration.excluded.map(GlobPattern.init)
+            excluded: configuration.excluded.map(GlobPattern.init),
+            excludedFiles: excludedFiles
         )
     }
 
@@ -87,7 +90,7 @@ struct MappingHarness {
             root: package.root
         )
         let resolved = TargetResolver.resolve(try package.describer.describePackage(at: package.root))
-        targets = PackageScanner.excluding(resolved, by: configuration).targets
+        (targets, excludedFiles) = PackageScanner.excluding(resolved, by: configuration)
         measured = PackageScanner.measure(targets, root: package.root, configuration: configuration)
     }
 

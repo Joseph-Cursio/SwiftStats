@@ -94,6 +94,20 @@ struct MutationFileClassTests {
         #expect(latin1 == Self.nowhere(.unmapped, "not parsed"))
     }
 
+    @Test("an excluded file whose name the disk and the configuration spell decomposed is `excluded`, not `not parsed`")
+    func excludedDecomposed() throws {
+        let harness = try MappingHarness(TemporaryPackage([
+            "Sources/Lib/Lib.swift": Self.source,
+            Self.decomposed: Self.source,
+            ".swiftstats.yml": "excluded:\n  - Sources/Lib/Cafe\u{301}*.swift\n"
+        ]))
+        defer { harness.remove() }
+        let hash = try harness.hash(Self.decomposed)
+        for path in [Self.decomposed, Self.precomposed] {
+            #expect(Self.place(path, hash: hash, in: harness) == Self.nowhere(.unmapped, "excluded"))
+        }
+    }
+
     @Test("""
         in a kept file, a mutant whose file hash isn't the scanned bytes' is unmapped as `file changed`, one with a \
         symbolic link's `link:` hash as `symlink`, and one with no hash as `no file hash`; with the scanned hash it \

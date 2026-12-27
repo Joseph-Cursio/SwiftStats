@@ -79,7 +79,7 @@ final class CrashMarkerPositions: SyntaxVisitor {
                 module: module,
                 isTestTarget: false,
                 testCaseClasses: [],
-                typeAccess: SourceDecoding.typeAccess(of: [])
+                typeAccess: TypeAccessIndex()
             ),
             getters: getters
         )

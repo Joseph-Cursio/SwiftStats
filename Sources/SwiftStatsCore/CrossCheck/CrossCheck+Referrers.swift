@@ -57,7 +57,8 @@ extension CrossCheck {
             let referrer = row.source.map(Referrer.owner) ?? .container(row.container ?? "")
             index[row.target, default: [:]][referrer, default: MergedReferrer()].add(row)
         }
-        let production = facts.syntaxTypes.filter { $0.key.isGroup == false && $0.isTest == false }.map(\.key)
+        let nominals = facts.syntaxTypes.filter { $0.identity.kindClass == .nominal && $0.isTest == false }
+        let production = nominals.map { facts.key(of: $0.identity) }
         for target in Set(production).union(indexHolders.keys) {
             let sources = syntax[target] ?? []
             let referrers = index[target] ?? [:]

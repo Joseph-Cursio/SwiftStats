@@ -47,7 +47,8 @@ final class DeclarationCollector: SyntaxVisitor {
     /// declarations; the context's types cap extensions' members, or the
     /// file's own when it has none.
     static func collect(_ tree: SourceFileSyntax, context: FileContext) -> [APIDeclaration] {
-        let index = context.typeAccess ?? TypeAccessIndex(files: [(context.file, tree)])
+        let index = context.typeAccess
+            ?? TypeAccessIndex(files: [(context.file, tree)], module: C99Identifier.moduleName(of: context.module))
         let collector = Self(module: context.module, file: context.file, typeAccess: index)
         collector.walk(tree)
         return collector.declarations
@@ -56,7 +57,8 @@ final class DeclarationCollector: SyntaxVisitor {
     /// Walks `tree`, a file of `module`, and returns its API declarations;
     /// only the file's own types cap extensions' members.
     static func collect(_ tree: SourceFileSyntax, module: String) -> [APIDeclaration] {
-        let collector = Self(module: module, file: "", typeAccess: TypeAccessIndex(files: [("", tree)]))
+        let index = TypeAccessIndex(files: [("", tree)], module: C99Identifier.moduleName(of: module))
+        let collector = Self(module: module, file: "", typeAccess: index)
         collector.walk(tree)
         return collector.declarations
     }

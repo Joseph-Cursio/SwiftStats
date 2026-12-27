@@ -150,7 +150,7 @@ extension CrossCheckShapeTests {
                 let forms = CrossCheckShape.itemForms(family: family, side: item["side"] as? String)
                 #expect(forms.contains(Set(item.keys)), "\(family): \(item.keys.sorted())")
                 for endpoint in Self.endpoints(of: item) {
-                    let expected = holders.keys(of: try Self.key(of: endpoint))
+                    let expected = holders.keys(of: try Self.key(of: endpoint), localTo: endpoint["localTo"] as? String)
                     #expect(Set(endpoint.keys) == expected, "\(endpoint)")
                     extras.formUnion(expected.subtracting(CrossCheckShape.endpointKeys))
                 }
