@@ -174,6 +174,30 @@ extension CrossCheckTests {
         #expect(Self.listings(unplaced, in: .edges) == [Self.edgeListing("index", .unclassified, host, seed)])
     }
 
+    /// The nested function's record has no type. Its parent's says whose
+    /// the local type is.
+    @Test("nestingFamily: a type and a local type of a function nested in its method")
+    func nestedFunctionFamily() {
+        let host = CrossCheckSamples.nominal("Core", "Host")
+        let deep = CrossCheckSamples.local("Core", "Deep", in: "Core.Host.outer() / inner()")
+        var facts = Self.ownedFacts(deep, file: "Host.swift", line: 3, owner: host)
+        facts.syntaxEdges = []
+        facts.typeEdges = [CrossCheckSamples.row(host, deep, mask: CrossCheckSamples.plainMention)]
+        facts.functionTypes["Core.Host.outer()"] = Self.function("Host", typeFile: nil, parentKey: nil)
+        var orphan = facts
+        facts.functionTypes["Core.Host.outer() / inner()"] = Self.function(
+            nil,
+            typeFile: nil,
+            parentKey: "Core.Host.outer()"
+        )
+        orphan.functionTypes["Core.Host.outer() / inner()"] = Self.function(nil, typeFile: nil, parentKey: nil)
+
+        #expect(Self.listings(facts, in: .edges) == [Self.edgeListing("index", .nestingFamily, host, deep)])
+        #expect(Self.listings(facts, in: .referrers) == [Self.referrerListing("index", .nestingFamily, deep, host)])
+        #expect(Self.listings(orphan, in: .edges) == [Self.edgeListing("index", .unclassified, host, deep)])
+        #expect(Self.matchesReference(facts) && Self.matchesReference(orphan))
+    }
+
     @Test("rule 13: a nested function's local type in an extension's method walks up to the method's type")
     func extensionMethodOwner() {
         let host = CrossCheckSamples.nominal("Core", "Host")

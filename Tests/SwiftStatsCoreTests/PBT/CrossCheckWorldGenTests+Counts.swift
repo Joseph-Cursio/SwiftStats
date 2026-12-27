@@ -45,14 +45,14 @@ extension CrossCheckWorldGenTests {
     static let leastShown = """
         cycles: 2920
         edges: 916
-        locals: 1992
+        locals: 1957
         modules: 2383
         """
     /// The digests of the first draws' descriptions.
     static let digests: [CrossCheckCause.Group: String] = [
         .cycles: "aff84dfdd05e906",
         .edges: "52db3a47f36d7ed0",
-        .locals: "643a3d8de3040acd",
+        .locals: "569f33fa3388f932",
         .modules: "ae8d6a61882b5eeb"
     ]
     /// The counts that hang on the causes, by group.
@@ -158,7 +158,7 @@ extension CrossCheckWorldGenTests {
 
     /// Group (d).
     private static let localCounts = """
-        aliasedLocal: 43
+        aliasedLocal: 52
         hidden: attributeMention: 15
         hidden: defaultArgument: 14
         hidden: enumCase: 9
@@ -170,30 +170,32 @@ extension CrossCheckWorldGenTests {
         hidden: localInMethod: 7
         hidden: localInNestedFunction: 11
         hidden: qualifierMention: 24
-        localInExtension: 39
-        localInExtensionAbroad: 42
-        localInExtensionOfOutsideType: 47
-        localInExtensionOfPrivateType: 42
-        localInFreeFunction: 60
-        localInInitialValue: 40
-        localInLineTwin: 46
-        localInMethod: 47
-        localInMethodOfUnmeasuredOwner: 43
+        localInExtension: 36
+        localInExtensionAbroad: 41
+        localInExtensionOfOutsideType: 45
+        localInExtensionOfPrivateType: 45
+        localInFreeFunction: 49
+        localInInitialValue: 46
+        localInInitialValueNamedByItsOwner: 47
+        localInLineTwin: 39
+        localInMethod: 43
+        localInMethodOfUnmeasuredOwner: 33
         localInNestedFunction: 36
-        localMissedByIndex: 58
-        localNamedAbroad: 57
-        localNamedByItsOwner: 57
-        localOfNamedOwner: 42
-        localOfUnmeasuredOwner: 43
-        localOnTwoTypesRecord: 57
-        localsOfOneName: 54
+        localInNestedFunctionNamedByItsOwner: 43
+        localMissedByIndex: 48
+        localNamedAbroad: 44
+        localNamedByItsOwner: 36
+        localOfNamedOwner: 43
+        localOfUnmeasuredOwner: 53
+        localOnTwoTypesRecord: 25
+        localsOfOneName: 49
         sharedIndexKey: 25
         siblingTypes: 20
-        site: a nested type: 273
-        site: a private type: 19
-        site: a shared line: 101
-        site: a type nested in an extension group: 25
-        site: a type path in two targets: 93
+        site: a nested type: 228
+        site: a private type: 18
+        site: a shared line: 80
+        site: a type nested in an extension group: 21
+        site: a type path in two targets: 97
         """
 
     /// Group (a).

@@ -53,6 +53,14 @@ extension CrossCheckCausesTests {
             "edges index Core/Desk > Core/Local in Core::Desk.func run0(): nestingFamily",
             "referrers index Core/Local in Core::Desk.func run0() > Core/Desk: nestingFamily"
         ]),
+        Example("localInNestedFunctionNamedByItsOwner", "Core/Desk", [
+            "edges index Core/Desk > Core/Local in Core::func inner1(): nestingFamily",
+            "referrers index Core/Local in Core::func inner1() > Core/Desk: nestingFamily"
+        ]),
+        Example("localInInitialValueNamedByItsOwner", "Core/Desk", [
+            "edges index Core/Desk > Core/Local in Core::Desk.value: nestingFamily",
+            "referrers index Core/Local in Core::Desk.value > Core/Desk: nestingFamily"
+        ]),
         Example("localInFreeFunction", "trace > Core/Lamp", [
             "edges syntax Core/Local in Core::func trace0() > Core/Lamp: unclassified",
             "referrers index Core/Lamp > record:Core::func trace0(): ownerlessReferrer",

@@ -13,9 +13,11 @@
 //  cross-check, by someone who had read it. Those of the first two kinds quote
 //  the sentence that settles them, one the first author hadn't been given:
 //  - from the deciding rules themselves, `conditionalSystemImport` (row 1),
-//    `siblingsNamedAbroad` (row 11), `localNamedByItsOwner` (row 12) and
-//    `localNamedAbroad` (row 13). These four hold the code to its own rule,
-//    not to the printed meaning;
+//    `siblingsNamedAbroad` (row 11), `localNamedByItsOwner`,
+//    `localInNestedFunctionNamedByItsOwner` and
+//    `localInInitialValueNamedByItsOwner` (row 12) and `localNamedAbroad`
+//    (row 13). These six hold the code to its own rule, not to the printed
+//    meaning;
 //  - from an erratum or `Docs/m7b-decisions.md`, `toolchainImport`,
 //    `attributeBesideOtherSites`, `conditionalAliasedReferences`,
 //    `localOfUnmeasuredOwner`, `localInMethodOfUnmeasuredOwner`,
