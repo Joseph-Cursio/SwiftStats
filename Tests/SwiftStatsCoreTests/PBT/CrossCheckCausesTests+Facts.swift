@@ -119,6 +119,21 @@ extension CrossCheckCausesTests {
         #expect(facts.indexTypes.contains { $0.typePath.hasSuffix("Nail") } == false)
     }
 
+    /// `localMissedByIndex` holds as long as M7 has no edge of the two types,
+    /// so no other cause that gives one is planted there after it.
+    @Test("no cause is planted on an edge that another says M7 lacks")
+    func missedEdgeStaysMissed() {
+        let site = CrossCheckSite(from: "Core/Desk", into: "Core/Lamp", end: .into)
+        let world = CrossCheckCauses.localMissedByIndex.planted(in: .sample, at: site)
+        let places: [CrossCheckSite.Place] = [.owner, .slot]
+        for place in places {
+            #expect(site.holds(place, in: .sample))
+            #expect(site.holds(place, in: world) == false)
+        }
+        let turned = CrossCheckSite(from: site.into, into: site.from, end: .into)
+        #expect(turned.holds(.owner, in: world))
+    }
+
     /// An item reads back as the slot it was predicted at.
     @Test("an item reads back as the slot it was predicted at")
     func slotReadsAnItem() {

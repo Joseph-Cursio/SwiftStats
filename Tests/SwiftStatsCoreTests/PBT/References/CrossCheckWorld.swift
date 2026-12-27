@@ -106,6 +106,8 @@ struct CrossCheckWorld: Sendable {
     var stated: [CrossCheckSlot: [CrossCheckKind]] = [:]
     /// The kinds among the list's first five that hold for a type, by label.
     var typeKinds: [String: [CrossCheckKind]] = [:]
+    /// The edges a planted cause says M7 lacks, which no later one may give.
+    var missedByIndex: Set<Arrow> = []
 
     /// The label of `identity`, its `localTo` left out: that of a type that
     /// is no local one, and of types that share a key.

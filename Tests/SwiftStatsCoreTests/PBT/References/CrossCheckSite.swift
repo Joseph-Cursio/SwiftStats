@@ -156,7 +156,8 @@ struct CrossCheckSite: Hashable, Sendable, CustomStringConvertible {
         let isOneModule = CrossCheckWorld.module(of: from) == CrossCheckWorld.module(of: into)
         let isOneFamily = CrossCheckWorld.family(of: from) == CrossCheckWorld.family(of: into)
         let isNested = CrossCheckWorld.isNested(from, into)
-        let isFree = world.hasEdge(from, into) == false
+        let isMissed = world.missedByIndex.contains(CrossCheckWorld.Arrow(source: from, target: into))
+        let isFree = world.hasEdge(from, into) == false && isMissed == false
         switch place {
         case .agreed:
             return world.isAgreed(from, into)

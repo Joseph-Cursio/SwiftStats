@@ -143,7 +143,8 @@ extension CrossCheckCauses {
 
     /// `localInMethod` where M7 has no edge of `A`. That "M7 [credits] its
     /// enclosing type" is false, so for the local type's edge "no rule
-    /// explains it".
+    /// explains it". A second local type of `A` that names `T` would make it
+    /// true, so none is planted there.
     static let localMissedByIndex = CrossCheckCause(
         name: "localMissedByIndex",
         group: .locals,
@@ -154,6 +155,7 @@ extension CrossCheckCauses {
         if let record = world.record(of: site.from) {
             let run = world.addFunction(named: "run", of: site.from, in: record.module)
             _ = world.addLocal(in: record, localTo: run, storing: site.into, statedAs: .unclassified)
+            world.missedByIndex.insert(CrossCheckWorld.Arrow(source: site.from, target: site.into))
         }
     }
 
