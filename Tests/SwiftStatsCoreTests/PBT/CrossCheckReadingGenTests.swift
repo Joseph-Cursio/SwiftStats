@@ -14,8 +14,6 @@ import Testing
 /// or to a pool or weight in `CrossCheckFactsGen`, redraws them.
 @Suite("Cross-check reading generator")
 struct CrossCheckReadingGenTests {
-    /// The runs a property that reads a written report makes.
-    static let readingRuns = 200
     /// The census: how many of the thousand draws reach each label.
     static let census: [String: Int] = [
         "a `parentKey` chain cut short": 249,
@@ -131,7 +129,7 @@ struct CrossCheckReadingGenTests {
         come often enough
         """)
     func labelsComeOften() {
-        let floor = CrossCheckFactsGenTests.floor(runs: Self.readingRuns)
+        let floor = CrossCheckFactsGenTests.floor(runs: CrossCheckReadingPBT.readingRuns)
         for label in CrossCheckFactsGen.readingLabels {
             #expect(Double(Self.census[label] ?? 0) >= floor, Comment(rawValue: label))
         }
