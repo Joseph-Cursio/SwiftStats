@@ -48,15 +48,18 @@ extension CrossCheckWorldGen {
     /// about equally often.
     private static let rarer: [Set<String>] = [
         [],
-        ["conditionalType", "pluginImport", "sharedIndexKey", "unmeasuredType"],
-        ["localInExtension", "localInInitialValue", "localInMethod", "localInNestedFunction"],
+        [
+            "conditionalType", "localInExtension", "localInInitialValue", "localInMethod", "localInNestedFunction",
+            "pluginImport", "sharedIndexKey", "unmeasuredType"
+        ],
+        [],
         [
             "conditionalMemberCycle", "crossModuleUse", "pluginEdges", "siblingTypes", "unindexedType"
         ],
         ["unindexedMemberCycle", "unmeasuredMemberCycle"],
         ["defaultArgument", "extensionHead", "sharedIndexKeyCycle", "sharedSyntaxKey", "sharedSyntaxKeyCycle"],
         ["attributeMention", "crossModuleCycle", "qualifierMention"],
-        ["attributeCycle", "enumCase", "inferredMember", "qualifierCycle"]
+        ["attributeCycle", "enumCase", "inferredMember"]
     ]
     /// How often any other entry is drawn, but for those of the next two
     /// numbers.

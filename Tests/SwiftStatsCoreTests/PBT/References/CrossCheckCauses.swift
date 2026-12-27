@@ -31,12 +31,14 @@
 //    `containerNamesUnmeasuredType`, `nestedTypeOfNamingType`,
 //    `cycleBesidePlainMention` and `localInLocalType`;
 //  - from §3.5's paragraph of 2026-12-27, on which local types of one name
-//    share a key, `localsOfOneName`, `localBesideNamesakes` and
-//    `localBesideUnnamedNamesake`.
+//    share a key, `localsOfOneName`, `localBesideNamesakes`,
+//    `localBesideUnnamedNamesake` and all of `+LocalNames` and
+//    `+LocalCycles`.
 //
 //  Each entry quotes the sentence it rests on. The entries are in
 //  `+Modules`, `+Evidence`, `+Ends`, `+Placement`, `+Enclosing`, `+Cycles`,
-//  `+Locals`, `+LocalTwins` and `+NamedLocals`.
+//  `+Locals`, `+LocalTwins`, `+NamedLocals`, `+LocalNames` and
+//  `+LocalCycles`.
 //
 //  How a meaning is read:
 //  - A meaning explains an item when it accounts for every reference behind

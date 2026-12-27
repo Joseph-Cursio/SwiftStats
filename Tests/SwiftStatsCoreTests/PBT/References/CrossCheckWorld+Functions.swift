@@ -119,6 +119,14 @@ extension CrossCheckWorld {
         return addLocalNode(plain, localTo: localTo)
     }
 
+    /// Adds a second local type of `label`'s name to its function `localTo`,
+    /// in the lines of `record`. The syntax side has one type for the two.
+    mutating func addLocalNamesake(of label: String, in record: CrossCheckFacts.TypeRecord, localTo: String) {
+        let plain = "\(record.module)/\(Self.path(of: label))"
+        addLocalRecord(plain, file: record.file, range: roomInside(record))
+        addLocalNode(plain, localTo: localTo)
+    }
+
     /// Adds the syntax type of a local type `plain` of the function `localTo`
     /// and its record.
     mutating func addLocalSyntaxType(_ plain: String, localTo: String, file: String, range: SourceSpan) {

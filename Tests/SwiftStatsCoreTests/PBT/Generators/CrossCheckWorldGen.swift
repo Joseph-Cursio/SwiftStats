@@ -41,7 +41,7 @@ enum CrossCheckWorldGen {
     /// entries, so each is rare.
     static let edgeRuns = 1_590
     /// The runs of one over local types.
-    static let localRuns = 670
+    static let localRuns = 870
     /// The runs of one over module pairs, values and test targets.
     static let moduleRuns = 590
     /// The shares of the draws, in hundredths: a number below `noCause` is

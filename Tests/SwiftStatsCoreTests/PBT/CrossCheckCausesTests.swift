@@ -48,7 +48,8 @@ struct CrossCheckCausesTests {
 
     /// Every example.
     static let examples: [Example] = [
-        moduleExamples, edgeExamples, endExamples, placementExamples, enclosingExamples, cycleExamples, localExamples
+        moduleExamples, edgeExamples, endExamples, placementExamples, enclosingExamples, cycleExamples, localExamples,
+        localNameExamples
     ].flatMap(\.self)
 
     /// The items of `world`, a line each, sorted.

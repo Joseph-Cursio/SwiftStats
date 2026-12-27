@@ -52,6 +52,40 @@ extension CrossCheckWorld {
         }
     }
 
+    /// Puts two local types of the names in `labels` that name each other in
+    /// the free function `localTo` of `module`. M7 credits their code to the
+    /// function, a container. States their edges `unclassified` and the
+    /// container's references `ownerlessReferrer`.
+    mutating func addLocalCycle(of labels: [String], in module: String, localTo: String) {
+        let file = "Sources/\(module)/Free.swift"
+        let own = labels.map { plain in
+            addLocal(plain, localTo: localTo, file: file, range: nextBlock(in: file))
+        }
+        let identities = labels.map { Self.identity($0, localTo: localTo) }
+        let container = "record:\(localTo)"
+        for (source, target) in [(0, 1), (1, 0)] {
+            addSyntaxEdge(identities[source], identities[target])
+            state(.unclassified, .edges, .syntax, [own[source], own[target]])
+            state(.ownerlessReferrer, .referrers, .index, [own[target], container])
+        }
+        for node in indexNodes where identities.contains(node.identity) {
+            let mask: TypeEdgeMask = [Self.plain, .sameTarget]
+            link(IndexLink(source: nil, container: container, target: node.usr, mask: mask, file: file))
+        }
+    }
+
+    /// Adds M7's row from the type `owner` to each USR of `label`, a plain
+    /// mention in the type's own code.
+    mutating func referToLocals(_ label: String, from owner: String) {
+        guard let from = usr(owner) else {
+            return
+        }
+        let mask: TypeEdgeMask = [.edge, .sameTarget, .ownerTarget, Self.plain]
+        for node in indexNodes where node.label == label {
+            link(IndexLink(source: from, container: nil, target: node.usr, mask: mask, file: Self.file(of: owner)))
+        }
+    }
+
     /// Adds an extension of the type at `path` of `module`, in a file of
     /// its own. Gives its record.
     mutating func addExtension(of path: String, in module: String) -> CrossCheckFacts.TypeRecord {

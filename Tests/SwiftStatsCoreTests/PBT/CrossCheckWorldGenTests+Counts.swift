@@ -40,19 +40,20 @@ extension CrossCheckWorldGenTests {
         """
     /// In how many of 50,000 draws, from another seed than the census's, the
     /// label comes that a property over the group needs and that comes least
-    /// often: `qualifierCycle`, `plainMentionAndImplicit`, `localsOfOneName`
-    /// and an instability that an import of the target moves.
+    /// often: `strayCycleBesideUnmeasured`, `plainMentionAndImplicit`,
+    /// `localMissedByIndex` and an instability that an import of the target
+    /// moves.
     static let leastShown = """
-        cycles: 2635
+        cycles: 2383
         edges: 895
-        locals: 1702
+        locals: 1218
         modules: 2383
         """
     /// The digests of the first draws' descriptions.
     static let digests: [CrossCheckCause.Group: String] = [
-        .cycles: "345ad887c4674c77",
+        .cycles: "dec596cdfc8bfabf",
         .edges: "5a39fd32df9c906",
-        .locals: "8948acd1a3f38bb6",
+        .locals: "59325d51298d199a",
         .modules: "ae8d6a61882b5eeb"
     ]
     /// The counts that hang on the causes, by group.
@@ -62,11 +63,13 @@ extension CrossCheckWorldGenTests {
 
     /// Group (c).
     private static let cycleCounts = """
-        aliasCycle: 61
-        attributeCycle: 46
-        conditionalMemberCycle: 48
-        crossModuleCycle: 59
-        cycleBesidePlainMention: 66
+        aliasCycle: 56
+        attributeCycle: 39
+        conditionalMemberCycle: 45
+        crossModuleCycle: 44
+        cycleBesidePlainMention: 51
+        cyclesOfLocals: 42
+        cyclesOfUnnamedLocals: 62
         hidden: aliasCycle: 27
         hidden: attributeCycle: 13
         hidden: crossModuleCycle: 22
@@ -76,20 +79,21 @@ extension CrossCheckWorldGenTests {
         hidden: sharedSyntaxKeyCycle: 11
         hidden: unindexedMemberCycle: 5
         hidden: unmeasuredMemberCycle: 5
-        memberCycle: 62
-        plainMentionCycle: 62
-        plainMentionInCycle: 66
-        pluginCycle: 57
-        qualifierCycle: 41
-        sharedIndexKeyCycle: 53
-        sharedSyntaxKeyCycle: 62
-        site: a nested type: 117
-        site: a type nested in an extension group: 38
-        site: a type path in two targets: 295
-        site: widens a cycle on both sides: 49
-        strayCycleBesideUnmeasured: 42
-        strayStoredCycle: 54
-        unindexedMemberCycle: 55
+        memberCycle: 36
+        plainMentionCycle: 43
+        plainMentionInCycle: 51
+        pluginCycle: 49
+        qualifierCycle: 43
+        sharedIndexKeyCycle: 46
+        sharedSyntaxKeyCycle: 64
+        site: a nested type: 122
+        site: a shared line: 4
+        site: a type nested in an extension group: 30
+        site: a type path in two targets: 281
+        site: widens a cycle on both sides: 46
+        strayCycleBesideUnmeasured: 64
+        strayStoredCycle: 50
+        unindexedMemberCycle: 49
         unmeasuredMemberCycle: 67
         """
 
@@ -167,7 +171,7 @@ extension CrossCheckWorldGenTests {
 
     /// Group (d).
     private static let localCounts = """
-        aliasedLocal: 36
+        aliasedLocal: 22
         hidden: attributeMention: 15
         hidden: defaultArgument: 14
         hidden: enumCase: 9
@@ -179,36 +183,45 @@ extension CrossCheckWorldGenTests {
         hidden: localInMethod: 7
         hidden: localInNestedFunction: 11
         hidden: qualifierMention: 24
-        localBesideNamesakes: 26
-        localBesideUnnamedNamesake: 29
-        localInExtension: 33
-        localInExtensionAbroad: 26
-        localInExtensionOfOutsideType: 35
-        localInExtensionOfPrivateType: 27
-        localInFreeFunction: 31
-        localInInitialValue: 39
-        localInInitialValueNamedByItsOwner: 23
-        localInLineTwin: 37
-        localInLocalType: 35
-        localInMethod: 44
-        localInMethodOfPrivateType: 35
-        localInMethodOfUnmeasuredOwner: 38
-        localInNestedFunction: 27
-        localInNestedFunctionNamedByItsOwner: 47
-        localMissedByIndex: 44
-        localNamedAbroad: 27
-        localNamedByItsOwner: 45
-        localOfNamedOwner: 43
-        localOfUnmeasuredOwner: 35
-        localOnTwoTypesRecord: 42
-        localsOfOneName: 49
+        localBesideNamesakes: 22
+        localBesideUnnamedNamesake: 21
+        localInExtension: 31
+        localInExtensionAbroad: 27
+        localInExtensionOfOutsideType: 21
+        localInExtensionOfPrivateType: 33
+        localInFreeFunction: 24
+        localInInitialValue: 35
+        localInInitialValueNamedByItsOwner: 26
+        localInLineTwin: 26
+        localInLocalType: 25
+        localInMethod: 36
+        localInMethodOfPrivateType: 24
+        localInMethodOfUnmeasuredOwner: 31
+        localInNestedFunction: 24
+        localInNestedFunctionNamedByItsOwner: 19
+        localMissedByIndex: 24
+        localNamedAbroad: 28
+        localNamedByItsOwner: 26
+        localOfNamedOwner: 20
+        localOfUnmeasuredOwner: 30
+        localOnTwoTypesRecord: 26
+        localsNamedByTheirOwner: 25
+        localsOfInitialValues: 30
+        localsOfNamedAndUnnamedFunction: 21
+        localsOfNestedFunctions: 27
+        localsOfOneFunction: 27
+        localsOfOneName: 26
+        localsOfSubscripts: 26
+        localsOfUnnamedFunctions: 20
+        localsOfUnnamedNestedFunction: 23
         sharedIndexKey: 25
         siblingTypes: 20
-        site: a nested type: 242
-        site: a private type: 20
-        site: a shared line: 80
-        site: a type nested in an extension group: 20
-        site: a type path in two targets: 99
+        site: a nested type: 253
+        site: a private type: 28
+        site: a shared line: 69
+        site: a type nested in an extension group: 17
+        site: a type path in two targets: 108
+        unnamedLocalsNamedByTheirOwner: 27
         """
 
     /// Group (a).

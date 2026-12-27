@@ -22,7 +22,7 @@ extension CrossCheckCauses {
         localOfNamedOwner, localNamedAbroad,
         aliasedLocal, localsOfOneName, localOfUnmeasuredOwner, localInMethodOfUnmeasuredOwner,
         localMissedByIndex, localInFreeFunction
-    ] + localTwins + namedLocals
+    ] + localTwins + namedLocals + localNames
 
     /// `struct A { func run() { struct L { let t: T } } }`.
     static let localInMethod = local("localInMethod", .owner, .local) { world, site, record in
@@ -100,7 +100,8 @@ extension CrossCheckCauses {
     /// Two methods of `A` each have a local type `L` with the property, and
     /// both sides name the methods. "The two are compared under the three-part
     /// key and the function" (§3.5, 2026-12-27), so each `L` is one type on
-    /// each side, and its edge has the kind it has by itself.
+    /// each side, and its edge has the kind it has by itself. `+LocalNames` has
+    /// the same where the methods aren't named.
     static let localsOfOneName = local("localsOfOneName", .owner, .alone) { world, site, record in
         let functions = ["run", "walk"].map { name in
             world.addFunction(named: name, of: site.from, in: record.module, naming: .usr)

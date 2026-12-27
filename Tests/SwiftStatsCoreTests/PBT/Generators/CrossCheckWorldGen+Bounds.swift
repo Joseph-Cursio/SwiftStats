@@ -49,10 +49,13 @@
 //  - `localOnTwoTypesRecord`: the compiler takes no two such types that it
 //    sees together;
 //  - `uncountedConditionalReferences`: a store written before the count was;
-//  - a function whose record has no USR, though the index has the types in it,
-//    as some of a world's own functions are. A scan gives the same items where
-//    the function is an `@objc` method or has a C name (`@_cdecl`), since no
-//    local type's USR begins with its USR then;
+//  - a function whose record has no USR, though the index has the types in it:
+//    some of a world's own functions, and those of `localsOfUnnamedFunctions`,
+//    `unnamedLocalsNamedByTheirOwner`, `localBesideUnnamedNamesake`,
+//    `cyclesOfUnnamedLocals` and `localsOfUnnamedNestedFunction`. For all but
+//    the last a scan gives the same items where the function is an `@objc`
+//    method or has a C name (`@_cdecl`), since no local type's USR begins with
+//    its USR then. A nested function can be neither;
 //  - `reexportedModule` gives the pair to one importer alone, where a scan
 //    could give it to every importer of the re-exporting target.
 //
@@ -93,6 +96,11 @@ extension CrossCheckWorldGen {
     ]
     /// The ones among them that take the first type, whatever the site's end.
     private static let ownerRemovals: Set<String> = ["localOfUnmeasuredOwner", "localInMethodOfUnmeasuredOwner"]
+    /// The causes that put two local types or more in the first type.
+    private static let needingLines = Set(
+        ["localsOfOneName", "localInLocalType"]
+            + CrossCheckCauses.localNames.map(\.name)
+    )
     /// The causes that give a type's key to a second one.
     private static let sharings: Set<String> = ["sharedSyntaxKey", "sharedIndexKey"]
     /// The places whose code can stand in the second type's own file.
@@ -208,8 +216,7 @@ extension CrossCheckWorldGen {
               own.range.start.line == own.range.end.line else {
             return true
         }
-        let needsLines = ["localsOfOneName", "localInLocalType"].contains(cause.name)
-        return needsLines == false && world.records.contains { record in
+        return needingLines.contains(cause.name) == false && world.records.contains { record in
             record != own && record.file == own.file && own.range.contains(record.range)
         } == false
     }

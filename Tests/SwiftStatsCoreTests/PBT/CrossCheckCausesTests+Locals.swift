@@ -5,7 +5,8 @@
 //  Family group (d)'s entries, worked by hand on `CrossCheckWorld.sample`:
 //  a local type `Local` in `Desk`, or in the type or function its entry is
 //  about, with a stored property of the type `Lamp`. An item names the
-//  function of a local type that shares its key with no other.
+//  function of a local type that shares its key with no other. `+LocalNames`
+//  has the other entries about two of one name.
 //
 
 @testable import SwiftStatsCore

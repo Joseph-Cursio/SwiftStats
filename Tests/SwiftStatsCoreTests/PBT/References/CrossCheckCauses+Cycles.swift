@@ -21,7 +21,7 @@ extension CrossCheckCauses {
         qualifierCycle, attributeCycle, memberCycle, aliasCycle, conditionalMemberCycle, unindexedMemberCycle,
         unmeasuredMemberCycle, sharedSyntaxKeyCycle, sharedIndexKeyCycle, crossModuleCycle, pluginCycle,
         plainMentionCycle, plainMentionInCycle, cycleBesidePlainMention, strayStoredCycle, strayCycleBesideUnmeasured
-    ]
+    ] + localCycles
 
     /// `qualifierMention` closes the path in M7.
     static let qualifierCycle = cycle("qualifierCycle", .qualifierReference, .closer) { world, site in

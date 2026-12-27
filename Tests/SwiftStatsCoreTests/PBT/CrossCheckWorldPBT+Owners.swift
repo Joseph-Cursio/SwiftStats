@@ -24,26 +24,29 @@ extension CrossCheckWorldPBT {
     /// exactly the causes'. A stored property of the local type gives the
     /// syntax side the local type's edge and M7 its enclosing type's, each
     /// with its referrer, and both are `localTypePlacement` exactly when that
-    /// enclosing type is one of the package's that M7 credits.
+    /// enclosing type is one of the package's that M7 credits. Of several
+    /// local types of one name, those that share a key are `identityShared`,
+    /// and those that both sides name the functions of are apart.
     /// Why it holds: design §6.3's meaning of the kind ("SwiftCodeMetrics
     /// credits the local type, M7 its enclosing type"), and the owner's
     /// decision of 2026-12-10 on which type encloses it
-    /// (`Docs/m7b-decisions.md`).
+    /// (`Docs/m7b-decisions.md`), and §3.5 on which of them share a key.
     /// Why it might not: the enclosing type is found in turn by the function's
     /// record, by the innermost type record around the local type, by the
     /// function's parents and by an extension's name, so an outer, another
     /// target's, a private or a same-named local type may be taken for it, or
-    /// none.
+    /// none; and a USR may be put to the wrong function, or to none.
     /// Oracle: model (`CrossCheckCauses` over `CrossCheckWorld`, where each
     /// entry states the owner of the code it plants), which shares the
     /// design's sentences and the facts' types with the product, and no code;
     /// its header names the entries that rest on a decision and not on a
     /// meaning; planted defects: `ownerInAnotherTargetDetected`,
-    /// `anyOwnerOfTwoDetected` and `CrossCheckWorldPBT+Defects`.
-    /// The runs are `CrossCheckWorldGen.localRuns`, 670. The rarest required
-    /// label, `localsOfOneName`, comes in 1,702 of 50,000 draws
-    /// (`CrossCheckWorldGenTests`), so 670 runs miss it with a chance of about
-    /// 8 × 10⁻¹¹ (design D14's 10⁻⁶ asks for 399, and 602 with a margin of a
+    /// `anyOwnerOfTwoDetected`, `localsToldApartWronglyDetected` and
+    /// `CrossCheckWorldPBT+Defects`.
+    /// The runs are `CrossCheckWorldGen.localRuns`, 870. The rarest required
+    /// label, `localMissedByIndex`, comes in 1,218 of 50,000 draws
+    /// (`CrossCheckWorldGenTests`), so 870 runs miss it with a chance of about
+    /// 5 × 10⁻¹⁰ (design D14's 10⁻⁶ asks for 561, and 844 with a margin of a
     /// half).
     /// Tier: Strict (stop-ship).
     @Test(
@@ -119,6 +122,27 @@ extension CrossCheckWorldPBT {
 
         Self.expectDetected("any owner of two on a record", in: world, sourceLocation: #_sourceLocation) { block in
             CrossCheckPBT.relabelling(block, .unclassified, as: .localTypePlacement)
+        }
+    }
+
+    @Test("a planted defect's block fails the planted worlds' check: no local type, or every one, told apart")
+    func localsToldApartWronglyDetected() {
+        let site = CrossCheckSite(from: "Core/Desk", into: "Core/Lamp", end: .into)
+        let named = CrossCheckCauses.localsOfOneName.planted(in: .sample, at: site)
+        let unnamed = CrossCheckCauses.localsOfUnnamedFunctions.planted(in: .sample, at: site)
+        let locals = unnamed.syntaxTypes.map(\.identity).filter { $0.localTo.isEmpty == false }
+        let rows = unnamed.indexNodes.filter { $0.usr.contains("/Local#") }
+
+        Self.expectDetected("no local type told apart", in: named, sourceLocation: #_sourceLocation) { _ in
+            var facts = named.facts
+            facts.localTypes = CrossCheckFacts.LocalTypes()
+            return CrossCheck.make(facts)
+        }
+        #expect(locals.count == 2 && rows.count == 2)
+        Self.expectDetected("every local type told apart", in: unnamed, sourceLocation: #_sourceLocation) { _ in
+            var facts = unnamed.facts
+            facts.tellApart(Dictionary(uniqueKeysWithValues: zip(rows.map { SpelledName($0.usr) }, locals)))
+            return CrossCheck.make(facts)
         }
     }
 }

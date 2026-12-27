@@ -44,9 +44,9 @@ extension CrossCheckWorldPBT {
     /// and no code; planted defects: `unclassifiedEdgeIgnoredDetected`,
     /// `sharedKeyNotWaivedDetected` and `CrossCheckWorldPBT+Defects`.
     /// The runs are `CrossCheckWorldGen.cycleRuns`, 440. The rarest required
-    /// label, `qualifierCycle`, comes in 2,635 of 50,000 draws
+    /// label, `strayCycleBesideUnmeasured`, comes in 2,383 of 50,000 draws
     /// (`CrossCheckWorldGenTests`), so 440 runs miss it with a chance of about
-    /// 5 × 10⁻¹¹ (design D14's 10⁻⁶ asks for 256, and 387 with a margin of a
+    /// 5 × 10⁻¹⁰ (design D14's 10⁻⁶ asks for 283, and 428 with a margin of a
     /// half).
     /// Tier: Strict (stop-ship).
     @Test(
