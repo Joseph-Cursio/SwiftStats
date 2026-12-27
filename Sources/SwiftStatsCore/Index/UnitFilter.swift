@@ -11,7 +11,9 @@
 //  source's real path, under the
 //  scratch folder, `.swiftstats`, `.build` or a local path dependency's
 //  folder: dependency checkouts, local packages nested in the root and
-//  Swift Build's generated test entry points), `otherModule` (its module
+//  Swift Build's generated test entry points; when a dependency's folder
+//  holds the root, as `.package(path: "..")` gives, the files under the
+//  root are still the package's), `otherModule` (its module
 //  is no target's C99 name in the T1 describe), `stale` (its main file is
 //  gone, or isn't a source of the target its module maps to), `duplicate`
 //  (another unit of the same module, main file and triple is newer: the
@@ -64,9 +66,10 @@ struct UnitFilter: Sendable {
     static let quarantineDirectory = "swiftstats-quarantined-units"
     /// The rule, as the `index` collector's `units:` option states it.
     static let rule = "kept: non-system units whose main file exists under the package root (or is a source "
-        + "reached through a link) outside .swiftstats, .build and local path dependencies' folders and is, as real "
-        + "paths, a source of the target whose C99 name is the unit's module (T1 describe); newest per module, file "
-        + "and triple; other triples read as variants; stale and other-module units moved out before outskirts runs"
+        + "reached through a link) outside .swiftstats, .build and local path dependencies' folders (one that holds "
+        + "the root doesn't count for files under the root) and is, as real paths, a source of the target whose C99 "
+        + "name is the unit's module (T1 describe); newest per module, file and triple; other triples read as "
+        + "variants; stale and other-module units moved out before outskirts runs"
     /// The first path components under the root whose files are never the
     /// package's sources.
     private static let buildFolders: Set<String> = [".build", ".swiftstats"]
@@ -80,7 +83,8 @@ struct UnitFilter: Sendable {
     /// The targets' sources, by real path.
     private let sources: SourcePaths
     /// The real paths of the describe's local path dependencies, in NFC:
-    /// their files are another package's even when under the root. Not
+    /// their files are another package's even when under the root, but when
+    /// one holds the root, those under the root are the package's. Not
     /// private, for tests: they are only compared as `String`s, which read
     /// any spelling alike, so no class shows their bytes.
     let dependencyRoots: [String]
@@ -120,10 +124,18 @@ struct UnitFilter: Sendable {
         return CodePointOrder.precedes(rhs.name, lhs.name)
     }
 
-    /// Whether `path` (absolute, in NFC) is a local path dependency's root
-    /// or under one.
+    /// Whether `path` is `folder` or under it (both absolute, in NFC).
+    private static func isUnder(_ path: String, _ folder: String) -> Bool {
+        path == folder || path.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
+    }
+
+    /// Whether `path` (absolute, in NFC) belongs to a local path
+    /// dependency: it is in the folder of one, and not under the root when
+    /// that folder holds the root too, as `.package(path: "..")` gives.
     private func isInDependency(_ path: String) -> Bool {
-        dependencyRoots.contains { path == $0 || path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
+        dependencyRoots.contains { folder in
+            Self.isUnder(path, folder) && (Self.isUnder(root, folder) && Self.isUnder(path, root)) == false
+        }
     }
 
     /// The target name of module `module` (a C99 name), or nil when it is

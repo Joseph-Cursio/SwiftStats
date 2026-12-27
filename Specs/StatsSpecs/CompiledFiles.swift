@@ -6,7 +6,9 @@ import Gherkin
 /// compiler writes as it compiles them. Xcode's selected compiler is used,
 /// with no package manager, so a scenario takes about a second.
 struct CompiledFiles {
-    /// The folder's real path, which holds the files at their paths.
+    /// The package's folder, by its real path, which the files' paths are
+    /// from. It is in the temporary folder, so that a file of a package
+    /// around it, `../Sources/Kit/Kit.swift`, is in that too.
     let root: URL
     /// The package the files make.
     private let package: DescribedPackage
@@ -34,10 +36,11 @@ struct CompiledFiles {
         self.dependencies = dependencies
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("StatsSpecs-\(UUID().uuidString)")
+            .appendingPathComponent("package")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         root = URL(fileURLWithPath: IndexStoreReader.realPath(folder.path))
         for file in files {
-            let url = root.appendingPathComponent(file.path)
+            let url = root.appendingPathComponent(file.path).standardizedFileURL
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
@@ -76,7 +79,7 @@ struct CompiledFiles {
                     "-I", modules.path, "-index-store-path", store.path,
                     "-F", platform + "/Developer/Library/Frameworks", "-I", platform + "/Developer/usr/lib",
                     "-plugin-path", usr.path + "/lib/swift/host/plugins/testing"
-                ] + options + target.sources.map { root.appendingPathComponent($0).path },
+                ] + options + target.sources.map { root.appendingPathComponent($0).standardizedFileURL.path },
                 in: objects
             )
         }
@@ -134,8 +137,8 @@ struct CompiledFiles {
         return IndexAdapter.run(products: products, scan: scan, opening: IndexStoreReader.open)
     }
 
-    /// Removes the folder.
+    /// Removes the temporary folder.
     func remove() {
-        try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
     }
 }

@@ -6,7 +6,8 @@
 //  doesn't have: a target at the package root (`path: "."`) and a source
 //  that isn't a clean path, which must match the unit's main file as
 //  `TargetResolver` joins them, and a local path dependency nested in the
-//  root, whose units are another package's and stay in the store; and the
+//  root, whose units are another package's and stay in the store; one whose
+//  folder holds the root, whose units under the root are the package's; and the
 //  modules of other packages that outskirts scans with the package's own.
 //
 
@@ -178,6 +179,44 @@ struct UnitFilterPathTests {
             #expect(try filter.quarantine(classed).isEmpty)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: store).sorted() == ["App.o-1", "Foo.o-1"])
+    }
+
+    @Test("""
+        when a local path dependency's folder holds the root, files under the root are the package's, but for those \
+        of a dependency nested in it, and the dependency's own files are another package's
+        """, arguments: ["..", "@PARENT@", "../.."])
+    func enclosingDependency(location: String) throws {
+        let folder = try Root(files: [
+            "Top/Parent/Sources/Kit/Kit.swift", "Top/Parent/Child/Sources/App/App.swift",
+            "Top/Parent/Child/Local/Sources/Foo/Foo.swift", "Top/Parent/ChildTwo/Two.swift"
+        ])
+        defer { folder.remove() }
+        let parent = folder.path + "/Top/Parent"
+        let root = parent + "/Child"
+        let dependencies = [location.replacingOccurrences(of: "@PARENT@", with: parent), "Local"].map { path in
+            DescribedDependency(identity: path, type: "fileSystem", location: path, requirement: nil)
+        }
+        let units = [
+            folder.unit("App.o-1", module: "App", file: "Top/Parent/Child/Sources/App/App.swift"),
+            folder.unit("Foo.o-1", module: "Foo", file: "Top/Parent/Child/Local/Sources/Foo/Foo.swift"),
+            folder.unit("Gone.o-1", module: "App", file: "Top/Parent/Child/Sources/App/Gone.swift"),
+            folder.unit("Kit.o-1", module: "Kit", file: "Top/Parent/Sources/Kit/Kit.swift"),
+            folder.unit("Two.o-1", module: "Two", file: "Top/Parent/ChildTwo/Two.swift")
+        ]
+        let filter = try UnitFilter(
+            root: root,
+            scratch: root + "/.swiftstats/index-build",
+            package: Self.package(
+                target: "App",
+                path: "Sources/App",
+                sources: ["App.swift"],
+                dependencies: dependencies
+            )
+        )
+        let classed = filter.classify(units)
+
+        #expect(classed.map(\.unitClass) == [.kept, .otherPackage, .stale, .otherPackage, .otherPackage])
+        #expect(filter.dependencyModules(classed) == ["Foo", "Kit", "Two"])
     }
 
     @Test("""

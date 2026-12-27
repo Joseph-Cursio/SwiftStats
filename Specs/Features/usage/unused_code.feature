@@ -47,6 +47,28 @@ Feature: Unused code
         | Registry |
         | Rules    |
 
+    # Examples and benchmarks are often packages of their own in the folder of the package they use. The files of such
+    # a package were taken for those of the package around it, so its own public code counted as unused.
+    Scenario: A package depends on the one whose folder it is in
+      Given the local packages it depends on:
+        | name  | folder |
+        | Rules | ..     |
+      And the file ../Sources/Rules/Rules.swift of module Rules:
+        """swift
+        public func rules() -> [String] { [] }
+        """
+      And the file Sources/Examples/Examples.swift of module Examples:
+        """swift
+        import Rules
+
+        public func examples() -> [String] { rules() }
+        """
+      When SwiftStats decides whose public code counts as used
+      Then the public code of these modules counts as used:
+        | module   |
+        | Examples |
+        | Rules    |
+
     Scenario: A package that depends on no other
       Given the file Sources/Rules/NamingRules.swift of module Rules:
         """swift

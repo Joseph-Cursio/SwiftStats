@@ -303,7 +303,8 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       class, first that applies: `system`; `otherPackage` (no main file, or
       one outside the root, under the build directory, under a first path
       component `.build` or `.swiftstats`, or in a local path dependency's
-      folder: step 4a's adopted deviation; a main file outside the root
+      folder, but for a file under the root when that folder holds the
+      root: step 4a's adopted deviation; a main file outside the root
       that is a source's real path isn't outside it); `otherModule` (its
       module is no target's C99 name in this script's own describe); `stale`
       (main file missing, or not a source of the target its module names,
@@ -5196,7 +5197,8 @@ def classify_units(units, package, described):
         if unit["isSystem"]:
             classes[unit["name"]] = "system"
         elif (not main or relative is None or is_under(main, package.scratch) or first in (".build", ".swiftstats")
-              or any(is_under(main, root) for root in described.dependency_roots)):
+              or any(is_under(main, root) and not (is_under(package.root, root) and is_under(main, package.root))
+                     for root in described.dependency_roots)):
             classes[unit["name"]] = "otherPackage"
         elif unit["module"] not in described.by_module:
             classes[unit["name"]] = "otherModule"
