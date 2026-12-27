@@ -51,9 +51,11 @@ struct FixtureSubset: Sendable, CustomTestStringConvertible {
         [key.module, key.typePath, key.typeFile, key.kindClass.rawValue]
     }
 
-    /// Whether `lhs` comes before `rhs`: their parts in code point order.
+    /// Whether `lhs` comes before `rhs`: their parts in code point order, and
+    /// then the functions they are local to, which tell apart the fixture's two
+    /// `Collector`s. Without those the two would come in a set's order.
     static func precedes(_ lhs: CrossCheckKey, _ rhs: CrossCheckKey) -> Bool {
-        parts(lhs).lexicographicallyPrecedes(parts(rhs)) { first, second in
+        (parts(lhs) + [lhs.localTo]).lexicographicallyPrecedes(parts(rhs) + [rhs.localTo]) { first, second in
             first.unicodeScalars.lexicographicallyPrecedes(second.unicodeScalars)
         }
     }
