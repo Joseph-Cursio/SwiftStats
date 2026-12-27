@@ -23,6 +23,8 @@ extension CrossCheckWorldPBT {
         case agreementsLost = "a family's agreements left out"
         /// The block isn't compared.
         case notCompared = "the sides not compared"
+        /// The block isn't compared, and says all it did when it was.
+        case notComparedStillListed = "the sides not compared, though listed"
         /// An item is listed twice.
         case itemDoubled = "an item listed twice"
         /// An item isn't listed.
@@ -102,8 +104,14 @@ extension CrossCheckWorldPBT {
         case .kindChanged:
             return CrossCheckPBT.relabelling(block, .attributeName, as: .signatureExpression)
 
-        case .notCompared:
-            return .notCompared(.indexAbsent)
+        case .notCompared, .notComparedStillListed:
+            let listed = change == .notCompared ? .notCompared(.indexAbsent) : block
+            return CrossCheckReport(
+                notCompared: .indexAbsent,
+                agreements: listed.agreements,
+                excluded: listed.excluded,
+                items: listed.items
+            )
 
         case .pairExcluded:
             let excluded = block.excluded.map { own in

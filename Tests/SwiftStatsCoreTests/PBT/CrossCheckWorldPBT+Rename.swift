@@ -59,7 +59,9 @@ extension CrossCheckWorldPBT {
         )
     }
 
-    /// What `block` says around its items, a line each.
+    /// What `block` says around its items, a line each. The counts are worked
+    /// out from the items, so blocks whose items agree differ in them only
+    /// where the counting itself goes by a name.
     private static func summaries(_ block: CrossCheckReport) -> [String] {
         let counts = (block.counts + block.countsBySide).map { count in
             "\(count.kind) \(count.family?.rawValue ?? "") \(count.side?.rawValue ?? ""): \(count.count)"
@@ -81,8 +83,10 @@ extension CrossCheckWorldPBT {
     /// one.
     /// Oracle: metamorphic; shares the facts' and items' types with the
     /// product, and the names of those modules; planted defects:
-    /// `changedFieldDetected`, `classifierByNameDetected`,
-    /// `excludedByNameDetected` and `respelledNameDetected`.
+    /// `changedFieldDetected`, `exchangedKindsDetected`,
+    /// `exchangedSidesDetected`, `nothingComparedDetected`,
+    /// `classifierByNameDetected`, `excludedByNameDetected` and
+    /// `respelledNameDetected`.
     /// Tier: Strict (stop-ship).
     @Test(
         "renaming a package's modules and types renames the cross-check's items and changes nothing else",

@@ -77,7 +77,8 @@ extension CrossCheckWorldPBT {
     /// import takes its kind by an order of its own.
     /// Oracle: model (`CrossCheckCauses`' kinds, and `CrossCheckWorld`'s copy
     /// of §6.3's list), which shares the list with the product as a text, not
-    /// as code; planted defect: `laterKindDetected`.
+    /// as code; planted defects: `laterKindDetected`,
+    /// `itemBesideTheSharedOneDetected` and `pairSharingNothingDetected`.
     /// Tier: Strict (stop-ship). A walk: 290 pairs, one site each.
     @Test(
         "an item two planted causes share takes the earlier kind, for every ordered pair of them",
@@ -146,6 +147,24 @@ extension CrossCheckWorldPBT {
                     pair, CrossCheckPBT.replacing(block, items: block.items.filter { $0.family != .referrers })
                 )
             }
+        }
+    }
+
+    /// A test target's item is one no two causes share, so the block is right
+    /// and shows nothing of the list's order.
+    @Test("two causes that share no item fail the precedence check, though the block is the world's")
+    func pairSharingNothingDetected() {
+        let pair = SharedItem(
+            first: CrossCheckCauses.testTargetEdges,
+            second: CrossCheckCauses.testTargetEdges,
+            site: CrossCheckSite(from: "CoreTests", into: "unused", end: .into)
+        )
+        let block = CrossCheck.make(pair.world.facts)
+
+        let isRight = Self.checkItems(pair.world, block)
+        #expect(isRight)
+        PlantedDefect.expectDetected("a pair that shares nothing", sourceLocation: #_sourceLocation) {
+            Self.checkPrecedence(pair, block)
         }
     }
 

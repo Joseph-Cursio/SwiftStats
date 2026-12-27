@@ -96,6 +96,60 @@ extension CrossCheckWorldPBT {
         }
     }
 
+    /// The two edges are M7's, of one family and side, so the block's counts
+    /// stay as they were.
+    @Test("a renamed block in which two edges have each other's kinds fails the rename check")
+    func exchangedKindsDetected() {
+        let plants = [
+            (CrossCheckCauses.inferredMember, CrossCheckSite(from: "Core/Desk", into: "Core/Lamp", end: .into)),
+            (CrossCheckCauses.enumCase, CrossCheckSite(from: "Core/Outer", into: "Core/Day", end: .into))
+        ]
+        let facts = plants.reduce(CrossCheckWorld.sample) { $1.0.planted(in: $0, at: $1.1) }.facts
+        let block = CrossCheck.make(facts)
+        let renamed = CrossCheck.make(Self.sampleMap.facts(facts))
+        let planted = CrossCheckPBT.replacing(renamed, items: renamed.items.map { item in
+            let other: CrossCheckKind = item.kind == .inferredReceiver ? .implicitMemberCase : .inferredReceiver
+            return CrossCheckItem(kind: other, detail: item.detail)
+        })
+
+        let isRight = Self.checkRename(block, renamed, by: Self.sampleMap)
+        #expect(isRight)
+        #expect(planted.countsBySide == renamed.countsBySide)
+        PlantedDefect.expectDetected("two edges' kinds exchanged", sourceLocation: #_sourceLocation) {
+            Self.checkRename(block, planted, by: Self.sampleMap)
+        }
+    }
+
+    /// The world has a cycle of each side, both `unclassified`, so the block's
+    /// counts stay as they were.
+    @Test("a renamed block in which two cycles have each other's sides fails the rename check")
+    func exchangedSidesDetected() {
+        let site = CrossCheckSite(from: "Core/Gamma", into: "Core/Alpha", end: .into)
+        let facts = CrossCheckCauses.strayStoredCycle.planted(in: .sample, at: site).facts
+        let block = CrossCheck.make(facts)
+        let renamed = CrossCheck.make(Self.sampleMap.facts(facts))
+        let planted = CrossCheckPBT.replacing(renamed, items: renamed.items.map { item in
+            guard case let .cycle(cycle, side) = item.detail else {
+                return item
+            }
+            return CrossCheckItem(kind: item.kind, detail: .cycle(cycle, side: side == .index ? .syntax : .index))
+        })
+
+        let isRight = Self.checkRename(block, renamed, by: Self.sampleMap)
+        #expect(isRight)
+        #expect(planted.countsBySide == renamed.countsBySide)
+        PlantedDefect.expectDetected("two cycles' sides exchanged", sourceLocation: #_sourceLocation) {
+            Self.checkRename(block, planted, by: Self.sampleMap)
+        }
+    }
+
+    @Test("a planted defect's blocks fail the rename check: neither world compared")
+    func nothingComparedDetected() {
+        PlantedDefect.expectDetected("nothing compared", sourceLocation: #_sourceLocation) {
+            Self.checkRename(.notCompared(.indexAbsent), .notCompared(.indexAbsent), by: Self.sampleMap)
+        }
+    }
+
     /// Rule 7 of an edge asking whether one end's module is `Core`. An edge of
     /// two others takes the next kind that applies, and a cycle through it
     /// may lose its own.
