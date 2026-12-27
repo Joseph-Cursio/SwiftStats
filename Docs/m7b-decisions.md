@@ -113,3 +113,19 @@ The owner asked for issue 70 to be fixed, which supersedes two Known limits of 2
 
 1. **A typealias whose raw name ends in a dot and its target's name** (`` typealias `t.Foo` = Out.Foo ``) reads as an alias. SwiftCodeMetrics spells a reference without its backticks, so the last name of a dotted spelling is read from the source at the reference's offset, in files that hold a backtick (`TreeOffsets.lastName`). `coupling-check.py` reads it from the file's bytes.
 2. **A type in code that doesn't parse** has one record, where it is written. swift-syntax keeps a misplaced attribute (`let @Foo({ struct Crate {} }) x = 1`) as unexpected code and adds a copy whose every token is missing, and both were walked. The copy is taken out as the file is parsed (`MissingAttributes`), for functions and SwiftCodeMetrics' walk too. The edges of a type written there may not be stored: SwiftCodeMetrics doesn't take it as a local type, so it joins no record, and the scan warns. Nor does the code in such an attribute count towards the complexity and fan-out of the function that holds it, or give that function's type an edge, as it did through the copy: SwiftCodeMetrics skips unexpected code by its definition for a file that doesn't parse, and marks the function as having syntax errors.
+
+## Decided 2026-12-26, a type named at home and in an extension abroad (issue 174)
+
+The property tests of the cross-check found the shape. The owner took the recommended option.
+
+1. **A type named at home where SwiftCodeMetrics doesn't read it, and plainly in an extension of the naming type in another target**, stays as it is: the edge and its referrer are `unclassified`, and it is a Known limit (`Docs/m7b-results.md`). No code changed, and `CrossCheckMixedPlacementTests` stays pinned.
+
+Not taken: letting rule 11 take a mask with both placements when, its plain bit aside, another rule explains it, which would also hide a plain mention at home that SwiftCodeMetrics missed; and a new mask bit for a plain mention abroad, so that the rules can tell the two apart. The bit changes the `edges:` rule, so packages scanned before would need `scan --index` again; issue 174 keeps it as a possible fix.
+
+## Decided 2026-12-27, the index's two lists beside a run without an `edges:` rule
+
+The property test of the report's round trip found that the reader's comment and its code disagree. The owner took the recommended option.
+
+1. **`CrossCheckFacts(report:)` reads `index.typeEdges` and `index.systemModules` whenever the block holds them**, whatever the run's options. A scan writes them exactly when its run held an `edges:` rule (design §5.4), so the two readings differ only on a report no scan writes, and no output shows it. The code stays, the comment is corrected, and an example states what is read (`edgesWithoutTheOptionAreRead`).
+
+Not taken: going by the run's options in the reader too, a second check of a rule the scan already keeps.
