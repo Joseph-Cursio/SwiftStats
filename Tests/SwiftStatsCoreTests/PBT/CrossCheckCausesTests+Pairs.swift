@@ -11,7 +11,7 @@ import Testing
 
 extension CrossCheckCausesTests {
     /// A site of the sample for each place two entries can share.
-    private static let sharedSites: [CrossCheckSite.Place: CrossCheckSite] = [
+    static let sharedSites: [CrossCheckSite.Place: CrossCheckSite] = [
         .pair: CrossCheckSite(from: "Core", into: "Argon", end: .into),
         .pluginPair: CrossCheckSite(from: "Gen", into: "Argon", end: .into),
         .slot: CrossCheckSite(from: "Core/Desk", into: "Core/Lamp", end: .into),
@@ -30,7 +30,7 @@ extension CrossCheckCausesTests {
     private static let sharedPairCount = 290
 
     /// The earlier in §6.3's list of the two entries' kinds.
-    private static func earlier(_ first: CrossCheckCause, _ second: CrossCheckCause) -> CrossCheckKind? {
+    static func earlier(_ first: CrossCheckCause, _ second: CrossCheckCause) -> CrossCheckKind? {
         CrossCheckWorld.listOrder.first { $0 == first.kind || $0 == second.kind }
     }
 
@@ -39,7 +39,7 @@ extension CrossCheckCausesTests {
     /// other, or a cycle, only M7's when one cause makes a cycle across
     /// modules, whose kind is "for the item itself" (§6.3.1). An edge's own
     /// referrer is derived, and can take the referenced type's kind first.
-    private static func isShared(
+    static func isShared(
         _ slot: CrossCheckSlot,
         _ causes: [CrossCheckCause],
         _ site: CrossCheckSite

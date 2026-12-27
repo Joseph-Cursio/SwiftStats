@@ -47,7 +47,7 @@ struct CrossCheckCausesTests {
     }
 
     /// Every example.
-    private static let examples: [Example] = [
+    static let examples: [Example] = [
         moduleExamples, edgeExamples, endExamples, placementExamples, enclosingExamples, cycleExamples, localExamples
     ].flatMap(\.self)
 
