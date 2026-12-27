@@ -10,7 +10,7 @@ struct BlockPathTests {
     private static func marker(_ code: String) throws -> CrashMarkerPositions.Marker {
         let text = "func f() {\n" + code + "\n}"
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [])
+        let markers = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [:])
         return try #require(markers.count == 1 ? markers.first : nil)
     }
 
@@ -26,58 +26,11 @@ struct BlockPathTests {
         return (levels, path.isOtherSide)
     }
 
-    /// Which of the markers at `column` of line 1, on a path of one level
-    /// from the block at column 1 to the statement at 10, after `exits` and
-    /// the `break`s of a `repeat` at `repeating`, are unsure in code whose
-    /// `regions` are these columns and counts.
-    private static func isUnsure(
-        _ column: Int,
-        isOtherSide: Bool,
-        exits: [BlockPath.Exit],
-        repeating: [SourcePosition],
-        in regions: [(columns: Range<Int>, count: Int64)]
-    ) -> Bool {
-        let level = BlockPath.Level(
-            block: SourcePosition(line: 1, column: 1),
-            exits: exits,
-            statement: SourcePosition(line: 1, column: 10)
-        )
-        let marker = CrashMarkerPositions.Marker(
-            rule: "forceUnwrap",
-            line: 1,
-            position: SourcePosition(line: 1, column: column),
-            basis: .region,
-            own: [],
-            path: BlockPath(
-                levels: [level],
-                isOtherSide: isOtherSide,
-                repeating: repeating
-            ),
-            value: nil
-        )
-        let entries = regions.map { region in
-            CoverageFileRegions.Entry(name: "$s3Lib", region: RegionFixture.region(region.columns, region.count))
-        }
-        let line = CoverageLineIterator.Line(line: 1, executionCount: 1, partlyRun: true)
-        return CoverageMarkerLines.lines(of: [marker], regions: CoverageFileRegions(entries), lines: [line])
-            .contains { $0.unsure == 1 }
-    }
-
-    /// Whether a marker at `column` is unsure with nothing leaving the block
-    /// before it.
-    private static func isUnsure(
-        _ column: Int,
-        isOtherSide: Bool,
-        in regions: [(columns: Range<Int>, count: Int64)]
-    ) -> Bool {
-        isUnsure(column, isOtherSide: isOtherSide, exits: [], repeating: [], in: regions)
-    }
-
     @Test("each block is listed out to the first with a counter of its own", arguments: [
         ("a; b!", [[0, 4]]),
         ("a { b; c! }", [[3, 8]]),
         ("if a { b; c! }", [[6, 11]]),
-        ("switch a { case 1: b; c! }", [[20, 23]]),
+        ("switch a { case 1: b; c! }", [[12, 23]]),
         ("for a in b { c! }", [[12, 14]]),
         ("do { a! }", [[4, 6], [0, 1]]),
         ("if a { } else if b { c! }", [[20, 22]]),
@@ -107,8 +60,24 @@ struct BlockPathTests {
         ("if a { throw b }; c!", [[8, 19]]),
         ("guard a else { b() }; c!", [[14, 23]]),
         ("try a(); b; c!", [[1, 10]]),
-        ("a; try b(); if c { return; return }; d!", [[4, 13], [20, 28, 38]]),
+        ("a; try b(); if c { return; return }; d!", [[4, 13], [20, 38]]),
+        ("guard a else { b(); return }; c!", [[14, 31]]),
+        ("for a in b { guard c else { break } }; d!", []),
+        ("for a in b { guard c else { if d { return }; continue } }; e!", [[36, 60]]),
+        ("for a in b { guard c else { d { break }; return } }; e!", [[27, 54]]),
+        ("switch a { case 1: if b { fallthrough }; c!\ndefault: d }", [[27, 42]]),
+        ("switch a { case 1: guard b else { fallthrough }; c!\ndefault: d }", [[33, 50]]),
+        ("switch a { case 1: guard b else { fallthrough }\ndefault: d }; c!", []),
+        ("try a(try b()) + (try c()); d!", [[1, 29]]),
+        ("try a(); return try b(); c!", [[1, 10], [10, 26]]),
+        ("do { try b(); return; try c() }; d!", [[6, 15, 34]]),
+        ("if a { return }; let b = c!", [[8, 26]]),
+        ("if a { return }; let b: C, d = { }; e!", [[8, 18]]),
+        ("if a { return }; async let b = c; d!", [[8, 18]]),
         ("switch a { case 1: try b(); c!\ndefault: d }", [[20, 29]]),
+        // A `case`'s region starts at the `case`.
+        ("switch a { case 1: throw b\ndefault: c }; d!", [[12, 15]]),
+        ("switch a { case 1: b; throw c\ndefault: d }; e!", [[23, 15]]),
         ("a: do { if b { break a }; c! }", [[16, 27]]),
         ("while a { if b { continue }; c! }", [[18, 30]]),
         // What leaves something in the statement, or comes after it, doesn't.
@@ -118,13 +87,33 @@ struct BlockPathTests {
         ("if a { b! }; return", []),
         ("b!; return", []),
         ("try? a(); b!", []),
+        ("try? a() + (try b()); c!", []),
+        ("try? a(try b()); c!", []),
+        ("async let a = try b(); c!", []),
         ("a { return }; b!", []),
         ("func a() { return }; b!", [])
     ] as [(String, [[Int]])])
     func exits(code: String, exits: [[Int]]) throws {
         #expect(try Self.marker(code).path.levels.first?.exits.map { exit in
-            (exit.places + [exit.next]).map(\.column)
+            (exit.places.map(\.start) + [exit.next]).map(\.column)
         } == exits)
+    }
+
+    @Test("where the code under a try ends isn't shown when a macro there may hide what threw", arguments: [
+        ("try a(b); c!", 9),
+        ("try #require(b); c!", nil),
+        ("try a(#b); c!", nil),
+        ("try a(b { #c }); d!", 16)
+    ] as [(String, Int?)])
+    func hiddenEnd(code: String, end: Int?) throws {
+        let places = try Self.marker(code).path.levels.first?.exits.flatMap(\.places) ?? []
+
+        #expect(places == [
+            .onError(
+                start: SourcePosition(line: 2, column: 1),
+                end: end.map { SourcePosition(line: 2, column: $0) }
+            )
+        ])
     }
 
     @Test("a repeat's own break and continue before the marker are listed, those of another loop aren't", arguments: [
@@ -138,7 +127,12 @@ struct BlockPathTests {
         ("repeat { if a { break } } while b!", []),
         ("repeat { while a { break } } while b; c!", []),
         ("repeat { a { while b { break } } } while c; d!", []),
-        ("repeat { break } while a; if b { c! }", [])
+        ("repeat { break } while a; if b { c! }", []),
+        ("switch a { case 1: repeat { break } while b; fallthrough\ndefault: c! }", [29]),
+        ("switch a { case 1: repeat { break } while b; fallthrough\ncase 2: fallthrough\ndefault: c! }", [29]),
+        ("switch a { case 1: repeat { break } while b\ndefault: c! }", []),
+        ("switch a { case 1: repeat { break } while b; fallthrough\ncase 2: d\ndefault: c! }", []),
+        ("switch a { case 1: repeat { break } while b; switch c { case 1: fallthrough\ndefault: d }\ndefault: e! }", [])
     ] as [(String, [Int])])
     func repeating(code: String, columns: [Int]) throws {
         #expect(try Self.marker(code).path.repeating.map(\.column) == columns)
@@ -155,104 +149,51 @@ struct BlockPathTests {
     func outermost() throws {
         let text = "if a { b } else { c! }\nfunc f() { struct A { var b = c! } }"
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/main.swift"))
-        let levels = CrashMarkerPositions.markers(of: file, module: "Lib", getters: []).map(\.path.levels.count)
+        let levels = CrashMarkerPositions.markers(of: file, module: "Lib", getters: [:]).map(\.path.levels.count)
 
         #expect(levels == [1, 0])
     }
 
-    @Test("a marker is unsure when its statement's count isn't its block's, unless it ran beside the wrong count")
-    func unsure() {
-        let wrong = [(1..<40, Int64(3)), (9..<40, 0)]
-        #expect(Self.isUnsure(12, isOtherSide: false, in: wrong))
-        #expect(Self.isUnsure(12, isOtherSide: true, in: wrong))
-
-        // An other side's count is worked out from the wrong one.
-        let less = [(1..<40, Int64(3)), (9..<40, 1), (20..<30, 0)]
-        #expect(Self.isUnsure(12, isOtherSide: false, in: less) == false)
-        #expect(Self.isUnsure(22, isOtherSide: true, in: less))
-        let below = [(1..<40, Int64(3)), (9..<40, 0), (20..<30, Int64.max)]
-        #expect(Self.isUnsure(22, isOtherSide: true, in: below))
-
-        let right = [(1..<40, Int64(3)), (20..<30, 0)]
-        #expect(Self.isUnsure(22, isOtherSide: true, in: right) == false)
-        #expect(Self.isUnsure(22, isOtherSide: false, in: right) == false)
+    @Test("a function or closure is no result builder's when a statement in it says so", arguments: [
+        ("a!", true),
+        ("if a { b! } else { throw c }", true),
+        ("switch a { case 1: b!\ndefault: try c() }", true),
+        ("do { a! }; for b in c { d() }", true),
+        ("a { return b }; c!", true),
+        ("func a() { return }; struct B { var c: Int { return 1 } }; d!", true),
+        ("#if DEBUG\nreturn\n#endif\na!", true),
+        ("if a { return }; b!", false),
+        ("a!; guard b else { throw c }", false),
+        ("a!; while b { }", false),
+        ("a!; repeat { } while b", false),
+        ("defer { a! }", false),
+        ("do { a! } catch { }", false),
+        ("for a in b { if c { continue }; d! }", false),
+        ("switch a { case 1: fallthrough\ndefault: b! }", false),
+        ("a { b! }; return", true),
+        ("a { b!; return }", false)
+    ])
+    func builder(code: String, isInBuilder: Bool) throws {
+        #expect(try Self.marker(code).path.isInBuilder == isInBuilder)
     }
 
-    @Test("after something that can leave the block, a statement may have run less often by as much as that ran")
-    func unsureAfterExits() {
-        // Whether a marker in the statement at column 10 is unsure when a
-        // `return` at 3 ran `left` times, of the 3 that the block began,
-        // and the code from 6 on and from the statement on ran so often.
-        func isUnsure(left: Int64, next: Int64, last: Int64) -> Bool {
-            let exit = BlockPath.Exit(
-                places: [SourcePosition(line: 1, column: 3)],
-                isCatching: false,
-                next: SourcePosition(line: 1, column: 6)
-            )
-            return Self.isUnsure(
-                12,
-                isOtherSide: false,
-                exits: [exit],
-                repeating: [],
-                in: [(1..<40, 3), (3..<5, left), (6..<40, next), (9..<40, last)]
-            )
-        }
-
-        #expect(isUnsure(left: 3, next: 0, last: 0) == false)
-        #expect(isUnsure(left: 0, next: 0, last: 0))
-        #expect(isUnsure(left: 2, next: 0, last: 0))
-        #expect(isUnsure(left: 2, next: 1, last: 0))
-        #expect(isUnsure(left: Int64.max, next: 0, last: 0) == false)
-    }
-
-    @Test("what a do adds to the count for an error it caught needn't be there after a later exit")
-    func afterCaughtError() {
-        // A block that began once with a `do` that caught an error at 3, the
-        // code from 6 on counted twice, a `switch` there that returned at 7,
-        // and nothing from 9 on.
-        func isUnsure(isCatching: Bool) -> Bool {
-            let place = { SourcePosition(line: 1, column: $0) }
-            let exits = [
-                BlockPath.Exit(places: [place(3)], isCatching: isCatching, next: place(6)),
-                BlockPath.Exit(places: [place(7)], isCatching: false, next: place(10))
-            ]
-            return Self.isUnsure(
-                12,
-                isOtherSide: false,
-                exits: exits,
-                repeating: [],
-                in: [(1..<40, 1), (6..<40, 2), (7..<8, 1), (9..<40, 0)]
-            )
-        }
-
-        #expect(isUnsure(isCatching: true) == false)
-        #expect(isUnsure(isCatching: false))
-    }
-
-    @Test("after a repeat a break of which ran, a marker that ran did and one that didn't may have")
-    func unsureAfterRepeat() {
-        // Whether a marker at 12 is unsure when a `break` at 3 ran `ended`
-        // times and it, and the block, `count` times.
-        func isUnsure(ended: Int64, count: Int64) -> Bool {
-            Self.isUnsure(
-                12,
-                isOtherSide: false,
-                exits: [],
-                repeating: [SourcePosition(line: 1, column: 3)],
-                in: [(1..<40, count), (3..<5, ended)]
-            )
-        }
-
-        #expect(isUnsure(ended: 1, count: 0))
-        #expect(isUnsure(ended: 0, count: 0) == false)
-        #expect(isUnsure(ended: 1, count: 1) == false)
-        // A count worked out as below 0.
-        #expect(isUnsure(ended: 1, count: Int64.max))
-        #expect(isUnsure(ended: 0, count: Int64.max) == false)
-    }
-
-    @Test("a block no region holds shows nothing")
-    func uncountedBlock() {
-        #expect(Self.isUnsure(12, isOtherSide: false, in: [(9..<40, 0)]) == false)
+    @Test("the loop or do that tests a marker is found, but not for code with a counter of its own", arguments: [
+        ("while a, b! { }", 1),
+        ("while a ? b : c! { }", 1),
+        ("d; for a in b where a > c! { }", 4),
+        ("for case .a(b!) in c { }", 1),
+        ("while a ? b! : c { }", nil),
+        ("while a { b! }", nil),
+        ("for a in b! { }", nil),
+        ("while a.c({ b! }) { }", nil),
+        ("repeat { } while a!", nil),
+        ("a; do { b } catch let c where c == d! { }", 4),
+        ("do { a } catch B.c(d!) { }", 1),
+        ("do { a } catch { b! }", nil),
+        ("do { a } catch where b ? c! : d { }", nil),
+        ("do { a! } catch { }", nil)
+    ] as [(String, Int?)])
+    func tester(code: String, column: Int?) throws {
+        #expect(try Self.marker(code).path.testedBy?.column == column)
     }
 }

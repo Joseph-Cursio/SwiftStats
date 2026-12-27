@@ -37,17 +37,19 @@ struct UncountedErrors {
         /// `ends`. The compiler starts one where the name ends if the
         /// property is a global or local one, but not if it is the type's
         /// own. One where the call ends shows that the call can throw: the
-        /// name is taken to be a function's then, though it can be that of a
-        /// property holding a closure that throws.
+        /// name is a function's then, but for a call that fits a closure
+        /// the property gives that can throw too, whose end isn't given
+        /// unless the name is surely no such property's (`KnownFunction`).
         case getter(ends: [SourcePosition])
         /// Something read under the `try` that starts at `start`. A region
         /// that starts after one of the `calls` there, or where the code
         /// under the `try` ends, after an operator, shows that that can
         /// throw instead.
         case read(start: SourcePosition, calls: [SourcePosition], end: SourcePosition)
-        /// Something that one of the `catches`, which start there, must have
-        /// caught: nothing was thrown if none of them ran.
-        case through(Self, catches: [SourcePosition])
+        /// Something that got here by way of one of the `places`, where a
+        /// `catch` that caught it or the `case` it was thrown in starts:
+        /// nothing was thrown if none of them ran.
+        case through(Self, places: [SourcePosition])
     }
 
     /// What in a statement, or another node before a marker, may throw
@@ -81,8 +83,8 @@ struct UncountedErrors {
         .memberBlockItem, .catchClause, .switchCase
     ]
 
-    /// The names of the package's properties whose getter can throw.
-    let getters: Set<String>
+    /// The package's properties whose getter can throw.
+    let getters: ThrowingGetters.Names
     /// Places some code.
     let position: (AbsolutePosition) -> SourcePosition
     /// What each node asked for throws, by whether it is in code that has
@@ -90,8 +92,8 @@ struct UncountedErrors {
     private var known: [Bool: [SyntaxIdentifier: Thrown]] = [:]
 
     /// Creates a finder for a file whose code `position` places, of a
-    /// package where the properties called `getters` can throw when read.
-    init(getters: Set<String>, position: @escaping (AbsolutePosition) -> SourcePosition) {
+    /// package where the getters of the properties `getters` can throw.
+    init(getters: ThrowingGetters.Names, position: @escaping (AbsolutePosition) -> SourcePosition) {
         self.getters = getters
         self.position = position
     }
@@ -110,13 +112,6 @@ struct UncountedErrors {
             return Syntax(branch.body).id == child.id
         }
         return [.forStmt, .whileStmt, .repeatStmt, .guardStmt].contains(parent.kind)
-    }
-
-    /// Whether `sibling`, before what holds a marker, needs no look at what
-    /// it throws: a `try` covers the marker too, and the first side of a
-    /// `?:` ran only if the second, which holds the marker, didn't.
-    private static func isJudged(_ sibling: Syntax) -> Bool {
-        sibling.is(TryExprSyntax.self) || sibling.is(UnresolvedTernaryExprSyntax.self)
     }
 
     /// Whether an error in `node` can skip `marker`, which any can when that
@@ -172,7 +167,15 @@ struct UncountedErrors {
             }
             isRest = isRest || other != nil || earlier.contains { $0.is(UnresolvedTernaryExprSyntax.self) }
             outermost = covers.first.map { position($0.node.positionAfterSkippingLeadingTrivia) } ?? outermost
-            for sibling in earlier.reversed() where sibling.id != other && Self.isJudged(sibling) == false {
+            // The first side of a `?:` ran only if the second, which holds the
+            // marker, didn't.
+            for sibling in earlier.reversed()
+            where sibling.id != other && sibling.is(UnresolvedTernaryExprSyntax.self) == false {
+                // A `try` covers the marker too, but one in it does not.
+                if let attempt = sibling.as(TryExprSyntax.self) {
+                    found += thrown(in: Syntax(attempt.expression), isUncounted: isUncounted).leaving
+                    continue
+                }
                 let errors = thrown(in: sibling, isUncounted: isUncounted)
                 found += errors.leaving
                 found += errors.caught.compactMap { error, end in
@@ -184,6 +187,31 @@ struct UncountedErrors {
                 isUncounted = BlockPathFinder.isDeferred(parent)
             }
             child = parent
+        }
+        if own == nil, let entered = child.as(SwitchCaseSyntax.self) {
+            let start = position(entered.positionAfterSkippingLeadingTrivia)
+            found += causes(fallingInto: entered, takenOffAfter: isRest ? start : outermost)
+        }
+        return found
+    }
+
+    /// What was thrown in the `case`s that go on into `entered`, the one
+    /// that holds a marker; `start` is where something may have been taken
+    /// off its count after, if anything may.
+    private mutating func causes(
+        fallingInto entered: SwitchCaseSyntax,
+        takenOffAfter start: SourcePosition?
+    ) -> [Cause] {
+        var found: [Cause] = []
+        var start = start
+        for earlier in FallingCases.into(entered) {
+            let place = position(earlier.positionAfterSkippingLeadingTrivia)
+            let errors = thrown(in: Syntax(earlier), isUncounted: false)
+            let twice = errors.caught.compactMap { caught in start.map { Cause.caught(caught.error, after: $0) } }
+            found += (errors.leaving + twice).map { .through($0, places: [place]) }
+            if errors.canLeave {
+                start = place
+            }
         }
         return found
     }
@@ -245,9 +273,14 @@ struct UncountedErrors {
     private func danger(of read: Read, isAwaited: Bool) -> Danger? {
         let name = CallSignature.name(of: read.node.baseName)
         let other = read.call == nil ? Danger.possible : nil
-        let ends = [Syntax(read.node), read.call.map { Syntax($0) }]
-            .compactMap { $0?.endPositionBeforeTrailingTrivia }
-        let getter = getters.contains(name) ? Danger.getter(ends: ends) : nil
+        let getter = getters[name].map { closures in
+            let call = read.call.flatMap { call -> Syntax? in
+                let isFunction = closures.contains { $0.fit(call) } == false
+                    || KnownFunction.isCalled(name, at: read.node, isMember: read.isMember, by: call)
+                return isFunction ? Syntax(call) : nil
+            }
+            return Danger.getter(ends: [Syntax(read.node), call].compactMap { $0?.endPositionBeforeTrailingTrivia })
+        }
         if read.isMember {
             guard read.call == nil else {
                 return getter

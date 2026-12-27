@@ -69,6 +69,23 @@ struct ErrorCover {
             .map(Self.init)
     }
 
+    /// Whether the errors of `attempt`, a `try` in `code`, go no further
+    /// than something in there: a `try?` or `try!` covers it, or it is in an
+    /// `async let`'s value.
+    static func isHeld(_ attempt: Syntax, in code: Syntax) -> Bool {
+        var child = attempt
+        while child.id != code.id, let parent = child.parent, child.is(CodeBlockItemSyntax.self) == false {
+            let earlier = parent.is(ExprListSyntax.self)
+                ? parent.children(viewMode: .sourceAccurate).prefix { $0.id != child.id } : []
+            let marks = ([parent] + earlier).compactMap { $0.as(TryExprSyntax.self)?.questionOrExclamationMark }
+            if marks.isEmpty == false || isAsyncValue(child) {
+                return true
+            }
+            child = parent
+        }
+        return false
+    }
+
     /// Whether `node` is the whole value of an `async let`.
     static func isAsyncValue(_ node: Syntax) -> Bool {
         guard let clause = node.parent?.as(InitializerClauseSyntax.self),

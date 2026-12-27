@@ -53,7 +53,8 @@ enum MarkerBasis: Hashable, Sendable {
         if isSkippable(node.as(ForceUnwrapExprSyntax.self)?.expression) {
             return .part
         }
-        // How many blocks and `?:`s hold it, for a `defer` around them.
+        // How many blocks, `else if`s and `?:`s hold it, for a `defer` around
+        // them.
         var branches = 0
         var child = node
         while let parent = child.parent, bounds.contains(child.kind) == false, parent.id != own?.holder.id {
@@ -63,7 +64,8 @@ enum MarkerBasis: Hashable, Sendable {
             if isUncounted(child, in: parent) {
                 return .part
             }
-            if parent.is(CodeBlockItemListSyntax.self) || isTernaryBranch(child, in: parent) {
+            if parent.is(CodeBlockItemListSyntax.self) && isReached(child, in: parent) == false
+                || isTernaryBranch(child, in: parent) || isOtherIf(child, in: parent) {
                 branches += 1
             }
             if parent.is(DeferStmtSyntax.self) {
@@ -115,6 +117,16 @@ enum MarkerBasis: Hashable, Sendable {
         default:
             false
         }
+    }
+
+    /// Whether `statement`, one of `list`, runs whenever the code around that
+    /// does: they are a `do`'s, and nothing before it can leave them.
+    private static func isReached(_ statement: Syntax, in list: Syntax) -> Bool {
+        guard list.parent?.parent?.is(DoStmtSyntax.self) == true else {
+            return false
+        }
+        let earlier = list.children(viewMode: .sourceAccurate).prefix { $0.id != statement.id }
+        return earlier.contains(where: canLeave) == false
     }
 
     /// Whether something in `code` can leave it early.
@@ -170,6 +182,12 @@ enum MarkerBasis: Hashable, Sendable {
         return parent.is(ExprListSyntax.self) && parent.children(viewMode: .sourceAccurate)
             .prefix { $0.id != child.id }
             .contains { $0.is(UnresolvedTernaryExprSyntax.self) }
+    }
+
+    /// Whether `child` is the `if` after the `else` of `parent`: what that
+    /// tests first is in no block.
+    private static func isOtherIf(_ child: Syntax, in parent: Syntax) -> Bool {
+        child.is(IfExprSyntax.self) && parent.is(IfExprSyntax.self)
     }
 
     /// Whether a `?.` before the end of `expression` may skip what follows.

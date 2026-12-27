@@ -10,7 +10,7 @@ struct CoverageAttachmentsTests {
     /// which `G.swift` is generated, is generated. No file has a line of the
     /// type's own, as when it shares its line with a function.
     private static func generated(_ files: [String]) -> [Bool] {
-        var attachments = CoverageAttachments(generated: ["G.swift"], parsed: [:])
+        var attachments = CoverageAttachments(generated: ["G.swift"], parsed: [:], counts: EntryCounts())
         for file in files {
             attachments.attach(
                 [RegionFixture.region(1..<9, 1)],

@@ -20,6 +20,8 @@ final class SpanVisitor: SyntaxAnyVisitor {
     private let declarations: DeclarationSpans
     /// The spans of types and imports.
     private let types: TypeSpans
+    /// The spans of functions and properties.
+    private let members: MemberSpans
     /// Where names bound in functions and closures can be read.
     private let names: LocalNameSpans
 
@@ -29,13 +31,14 @@ final class SpanVisitor: SyntaxAnyVisitor {
         expressions = ExpressionSpans(places: places)
         declarations = DeclarationSpans(places: places)
         types = TypeSpans(places: places)
+        members = MemberSpans(places: places)
         names = LocalNameSpans(places: places)
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
         spans += declarations.spans(of: node) + statements.spans(of: node) + expressions.spans(of: node)
-        spans += types.spans(of: node) + names.spans(of: node)
+        spans += types.spans(of: node) + members.spans(of: node) + names.spans(of: node)
         return .visitChildren
     }
 

@@ -163,4 +163,27 @@ struct MarkerJudgeTests {
         #expect(counted(0, 0, 1, 2) == [unsure, sure])
         #expect(counted(0, 3, 0, 3) == [noData, noData])
     }
+
+    @Test("a marker is unsure on a line whose count is no real one, though the line counts as covered")
+    func saturatedLine() throws {
+        let snapshot = try RiskyFixture.stored()
+        let report = try #require(snapshot.coverage?.report)
+        let files = report.files.map { file in
+            CoverageFileLines(
+                file: file.file,
+                lines: file.lines.map { run in
+                    CoverageLineRun(start: run.start, end: run.end, count: run.ran ? Int64.max : 0, partlyRun: false)
+                },
+                skipped: file.skipped,
+                markers: [],
+                generated: file.generated
+            )
+        }
+        let changed = Self.replacing(report, files: files, attachments: report.attachments)
+        let verdicts = Self.verdicts(RiskyFixture.crash, of: snapshot, by: MarkerJudge(snapshot, coverage: changed))
+
+        let all = verdicts.values.flatMap(\.self)
+        #expect(all.contains(.tested(partlyRun: true)))
+        #expect(all.contains(.tested(partlyRun: false)) == false)
+    }
 }

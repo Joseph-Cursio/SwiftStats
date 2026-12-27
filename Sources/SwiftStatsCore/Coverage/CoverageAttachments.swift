@@ -31,9 +31,11 @@ struct CoverageAttachments {
     private let generated: Set<String>
     /// Each parsed file with its module, by path.
     private let parsed: [String: (module: String, file: ParsedFile)]
+    /// How often the package's code ran, by where it starts.
+    private let counts: EntryCounts
     /// Where the closures types keep start, in each file asked for.
     private var closures: [String: Set<SourcePosition>] = [:]
-    /// The initialisers that may call a closure, once asked for.
+    /// The package's initialisers, once asked for.
     private var callers: ClosureCallers?
     /// The attached regions by key, then by file.
     private var regions: [Key: [String: [CoverageRegion]]] = [:]
@@ -41,10 +43,12 @@ struct CoverageAttachments {
     private var useRegions: [Key: [String: [CoverageRegion]]] = [:]
 
     /// Nothing attached yet, in a scan of the files `parsed`, by path, with
-    /// their modules, whose `generated` files are these.
-    init(generated: Set<String>, parsed: [String: (module: String, file: ParsedFile)]) {
+    /// their modules, whose `generated` files are these and whose code ran as
+    /// often as `counts` says.
+    init(generated: Set<String>, parsed: [String: (module: String, file: ParsedFile)], counts: EntryCounts) {
         self.generated = generated
         self.parsed = parsed
+        self.counts = counts
     }
 
     /// The tally of `regions`, by file, each range of a file once.
@@ -92,12 +96,12 @@ struct CoverageAttachments {
         return starts.contains(start)
     }
 
-    /// The package's initialisers that may call a closure passed to them.
+    /// The package's initialisers, which may call or keep a closure.
     private mutating func closureCallers() -> ClosureCallers {
         if let callers {
             return callers
         }
-        let found = ClosureCallers(files: parsed.keys.sorted().compactMap { parsed[$0] })
+        let found = ClosureCallers(files: parsed.keys.sorted().compactMap { parsed[$0] }, counts: counts)
         callers = found
         return found
     }

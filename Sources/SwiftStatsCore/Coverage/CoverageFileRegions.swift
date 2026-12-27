@@ -8,7 +8,7 @@
 //  initial value and the closure that is all of it, into the larger count.
 //
 
-/// The code regions of one file.
+/// The code regions of one file, and those of the code left out of the build.
 struct CoverageFileRegions {
     /// A region and the mangled name of its entry.
     struct Entry: Hashable, Sendable {
@@ -18,20 +18,25 @@ struct CoverageFileRegions {
         let region: CoverageRegion
     }
 
-    /// The regions.
+    /// The code regions.
     private let entries: [Entry]
+    /// The skipped regions: the code of inactive `#if`s.
+    private let skipped: [CoverageRegion]
 
-    /// The regions `entries`.
+    /// The regions `entries`, code and skipped ones.
     init(_ entries: [Entry]) {
-        self.entries = entries
+        self.entries = entries.filter(\.region.isCode)
+        skipped = entries.map(\.region).filter(\.isSkipped)
     }
 
-    /// The code regions of `functions`, by the name of the file they are in.
+    /// The code and skipped regions of `functions`, by the name of the file
+    /// they are in.
     static func byFile(_ functions: [CoverageExportFunction]) -> [String: Self] {
         var found: [String: [Entry]] = [:]
         for function in functions {
             let files = function.filenames
-            for region in function.regions where region.isCode && files.indices.contains(region.fileID) {
+            for region in function.regions
+            where (region.isCode || region.isSkipped) && files.indices.contains(region.fileID) {
                 found[files[region.fileID], default: []].append(Entry(name: function.name, region: region))
             }
         }
@@ -46,32 +51,64 @@ struct CoverageFileRegions {
 
     /// Whether the compiler miscounts a statement on `path`: it says it ran
     /// more or less often than the block holding it began or, when something
-    /// left the block before it, than the code after the last that did.
+    /// left the block before it, than the code after the last that did. Only
+    /// a result builder's code is counted so.
     func isMiscounted(_ path: BlockPath) -> Bool {
-        path.levels.contains(where: isMiscounted)
+        path.isInBuilder && path.levels.contains(where: isMiscounted)
     }
 
     /// Whether the compiler miscounts the statement of `level` (see
     /// `isMiscounted(_:)` for a path), or one before it that something left
-    /// the block from: the code after that ran less often by no more than
-    /// what can leave did. After a `do` with a `catch` it may count more
-    /// than ran, an error no call threw being counted twice
-    /// (`UncountedErrors`); no more can have run than before it.
+    /// the block from: the code after that ran less often, by no more than
+    /// what can leave did and no less than what is known to have. After a
+    /// `do` with a `catch` it may count more than ran, an error no call
+    /// threw being counted twice (`UncountedErrors`); no more can have run
+    /// than before it.
     private func isMiscounted(_ level: BlockPath.Level) -> Bool {
         guard var expected = count(at: level.block) else {
             return false
         }
         var most = expected
-        for exit in level.exits where exit.places.contains(where: ran) {
+        for exit in level.exits where exit.places.contains(where: { ran(at: $0.start) }) {
             let next = count(at: exit.next) ?? 0
-            let least = exit.places.reduce(most) { $0 - min($0, count(at: $1) ?? 0) }
-            if next < least {
+            let left = exit.places.map(leaving)
+            let least = left.reduce(most) { $0 - min($0, $1.upperBound) }
+            let greatest = left.reduce(most) { $0 - min($0, $1.lowerBound) }
+            if next < least || (exit.isCatching == false && next > greatest) {
                 return true
             }
             expected = next
             most = exit.isCatching ? min(most, next) : next
         }
         return expected != count(at: level.statement)
+    }
+
+    /// Whether `count`, a marker's on `path`, is what something that left
+    /// took off the count of a block around it: a call that threw before it
+    /// in its statement, or anything in the statements before that.
+    func isRest(_ count: Int64, on path: BlockPath) -> Bool {
+        path.levels.first.map { self.count(at: $0.statement) != count } == true || path.levels.contains { level in
+            level.exits.contains { exit in exit.places.contains { leaving(by: $0).upperBound > 0 } }
+        }
+    }
+
+    /// How often `place` left as the compiler counts it. What threw under a
+    /// `try` it takes off where a region starts after it, by the `try`'s
+    /// end; where the code ends with the `try` that can't be seen.
+    private func leaving(by place: BlockPath.Place) -> ClosedRange<Int64> {
+        guard isSkipped(place.start) == false, let before = innermost(at: place.start, inside: nil),
+              let count = count(at: place.start) else {
+            return 0...0
+        }
+        guard case .onError(_, let end) = place else {
+            return count...count
+        }
+        guard let end, let after = innermost(at: end, inside: nil), before.start <= after.start,
+              let rest = self.count(at: end) else {
+            return 0...count
+        }
+        let thrown = max(count - rest, 0)
+        return thrown...thrown
     }
 
     /// Whether the compiler counts too few in what follows a `repeat` on
@@ -102,8 +139,9 @@ struct CoverageFileRegions {
                 entry.region.start <= start && calls.contains(entry.region.end)
             }
 
-        case let .through(error, catches):
-            catches.allSatisfy { hasRegion(from: $0) && ran(at: $0) == false } || rulesOut(error, at: position)
+        case let .through(error, places):
+            places.allSatisfy { isSkipped($0) || (hasRegion(from: $0) && ran(at: $0) == false) }
+                || rulesOut(error, at: position)
         }
     }
 
@@ -117,9 +155,15 @@ struct CoverageFileRegions {
         entries.contains { $0.region.start == start && position < $0.region.end }
     }
 
-    /// Whether the code at `position` ran.
+    /// Whether the code at `position` ran, which no code of an inactive
+    /// `#if` does, though the region around that holds it.
     func ran(at position: SourcePosition) -> Bool {
-        count(at: position).map { $0 > 0 } == true
+        isSkipped(position) == false && count(at: position).map { $0 > 0 } == true
+    }
+
+    /// Whether `position` is in the code of an inactive `#if`.
+    private func isSkipped(_ position: SourcePosition) -> Bool {
+        skipped.contains { $0.start <= position && position < $0.end }
     }
 
     /// The innermost region holding `position`, of those that don't start

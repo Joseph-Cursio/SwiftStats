@@ -18,7 +18,7 @@ struct MarkerBasisTests {
     static func bases(_ code: String) throws -> [MarkerBasis] {
         let text = "func f() {\n" + code + "\n}"
         let file = try #require(SourceDecoding.parsedFile(Data(text.utf8), path: "Sources/Lib/Lib.swift"))
-        return CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad"]).map(\.basis)
+        return CrashMarkerPositions.markers(of: file, module: "Lib", getters: ["bad": []]).map(\.basis)
     }
 
     /// Whether a marker on `basis` ran in code whose `regions` are these
@@ -31,7 +31,8 @@ struct MarkerBasisTests {
             basis: basis,
             own: [],
             path: .unknown,
-            value: nil
+            value: nil,
+            isInClosure: false
         )
         let entries = regions.map { columns in
             CoverageFileRegions.Entry(name: "$s3Lib", region: RegionFixture.region(columns, 1))
@@ -57,8 +58,11 @@ struct MarkerBasisTests {
         "a![b?.c ?? 1] = c!",
         "defer { a! }",
         "defer { a! ? 1 : 2 }",
+        "defer { if a! { b } else if c { d } }",
+        "if a { b } else if c! { d }",
         "defer { a.forEach { if b { c! } } }",
         "defer { func g() { if b { c! } } }",
+        "defer { do { a!; throw b } catch { } }",
         "a?.b == c!",
         "a?.b >= c!",
         "a += b!",
@@ -69,7 +73,8 @@ struct MarkerBasisTests {
         "while case a!...b! = c { }",
         "for case .a(let b) in c! { }",
         "repeat { if a { break } } while b!",
-        "_ = try! a.bad + b!"
+        "_ = try! a.bad + b!",
+        "_ = try! a + 1 + (try b.bad); c!"
     ])
     func region(_ code: String) throws {
         let bases = try Self.bases(code)
@@ -104,9 +109,18 @@ struct MarkerBasisTests {
         "a?.b += c!",
         "a? &+= c!",
         "defer { if a { b! } }",
+        "defer { if a { b } else if c! { d } }",
+        "defer { do { if a { b } else if c! { d } } }",
         "defer { for a in b { c! } }",
         "defer { a ? b! : 0 }",
-        "defer { a ? 0 : b! }"
+        "defer { a ? 0 : b! }",
+        "defer { do { throw a; b! } catch { } }",
+        "defer { do { do { throw a } catch { }; b! } }",
+        "defer { do { try a(); b! } catch { } }",
+        "defer { do { if a { b! } } }",
+        "defer { do { do { throw a } catch { throw b }; c! } catch { } }",
+        "defer { do { } catch { a! } }",
+        "defer { a: do { if b { break a }; c! } }"
     ])
     func part(_ code: String) throws {
         #expect(try Self.bases(code) == [.part])
@@ -127,6 +141,7 @@ struct MarkerBasisTests {
         "return try a.bad + b!",
         "(try? a.bad + b!) ?? 1",
         "try? a(b.bad, c!)",
+        "try? a((try b.bad + 1) + 2) + c!",
         "do { _ = try a.bad; c! } catch { }",
         "do { _ = try a.bad } catch is A { }; c!",
         "do { _ = try a.bad } catch let b where b.c { }; d!",
@@ -208,6 +223,8 @@ struct MarkerBasisTests {
         "(try? a.bad) ?? b!",
         "let a = try? b(try c.bad); d!",
         "let a = b!; try c.bad",
+        "_ = try? a.c + (try b.bad); d!",
+        "_ = try? a() ?? try b.bad; c!",
         "do { _ = try a.bad } catch { }; c!",
         "do { _ = try a.bad } catch let b { }; c!",
         "do { _ = try a.bad } catch is A { } catch { b() }; c!",

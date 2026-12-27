@@ -17,8 +17,9 @@ struct StatementSpans {
     /// The spans `node` makes itself, not those of the nodes in it.
     func spans(of node: Syntax) -> [Span] {
         switch node.as(SyntaxEnum.self) {
-        case .codeBlockItem:
-            [places.span(.statement, node)]
+        case .codeBlockItem(let statement):
+            // Without the `;` after it.
+            [places.span(.statement, statement.item)]
 
         case .conditionElementList(let conditions):
             laterConditions(of: conditions)
@@ -49,7 +50,7 @@ struct StatementSpans {
             return [block(.guardElse, check.body)]
         }
         if let loop = node.as(WhileStmtSyntax.self) {
-            return [block(.loopBody, loop.body)]
+            return [block(.loopBody, loop.body), places.span(.tested, loop.conditions).with(places.start(of: loop))]
         }
         if let loop = node.as(RepeatStmtSyntax.self) {
             let condition = places.span(.repeatCondition, loop.condition).with(places.start(of: loop.body))
@@ -57,6 +58,9 @@ struct StatementSpans {
         }
         if let last = node.as(DeferStmtSyntax.self) {
             return [block(.deferBody, last.body)]
+        }
+        if node.is(FallThroughStmtSyntax.self) {
+            return [places.span(.fallsThrough, node)]
         }
         let label = node.as(BreakStmtSyntax.self)?.label ?? node.as(ContinueStmtSyntax.self)?.label
         return leavingWord(node).map { [places.span(.leave, node).named($0).labelled(label?.plainName)] } ?? []
@@ -93,12 +97,13 @@ struct StatementSpans {
 
     /// A `for`'s block and filter, and the loop when it can throw.
     private func spans(of loop: ForStmtSyntax) -> [Span] {
-        var found = [block(.loopBody, loop.body)]
+        let start = places.start(of: loop)
+        var found = [block(.loopBody, loop.body), places.span(.tested, loop.pattern).with(start)]
         if loop.caseKeyword != nil {
             found.append(places.span(.forFilter, loop.pattern))
         }
         if let filter = loop.whereClause {
-            found.append(places.span(.forFilter, filter))
+            found += [places.span(.forFilter, filter), places.span(.tested, filter).with(start)]
         }
         if loop.tryKeyword != nil {
             found.append(places.span(.throwingLoop, loop))
@@ -116,6 +121,9 @@ struct StatementSpans {
         found.append(places.span(.doStatement, attempt).flagged(attempt.catchClauses.contains(where: catchesAll)))
         for clause in attempt.catchClauses {
             found.append(block(.catchBody, clause.body).with(start))
+            if clause.catchItems.isEmpty == false {
+                found.append(places.span(.tested, clause.catchItems).with(start))
+            }
             found += clause.catchItems.map { places.span(.catchItem, $0) }
         }
         return found

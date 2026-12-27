@@ -126,7 +126,7 @@ extension UncountedErrors {
                 }
                 if statement == nil, let catching = parent.as(DoStmtSyntax.self),
                    Syntax(catching.body).id == child.id {
-                    let caught = Cause.through(cause, catches: catching.catchClauses.map { clause in
+                    let caught = Cause.through(cause, places: catching.catchClauses.map { clause in
                         errors.position(clause.body.positionAfterSkippingLeadingTrivia)
                     })
                     let catches = Syntax(catching.catchClauses)
@@ -207,7 +207,10 @@ extension UncountedErrors {
         /// turn can come to it.
         private func isAfter(_ statement: DoStmtSyntax, _ exit: Syntax) -> Bool {
             var current = Syntax(statement)
+            // The innermost `case` left so far.
+            var left: SwitchCaseSyntax?
             while current.id != node.id, let parent = current.parent {
+                left = current.as(SwitchCaseSyntax.self) ?? left
                 let holdsBoth = parent.range.contains(exit.position)
                 if holdsBoth, Self.loops.contains(parent.kind) {
                     return true
@@ -217,8 +220,7 @@ extension UncountedErrors {
                     case .codeBlockItemList, .doStmt:
                         return true
 
-                    case .switchCaseList where current.tokens(viewMode: .sourceAccurate)
-                        .contains { $0.tokenKind == .keyword(.fallthrough) }:
+                    case .switchCaseList where left.map(FallingCases.fallsThrough) == true:
                         return true
 
                     default:
@@ -232,7 +234,7 @@ extension UncountedErrors {
         }
 
         override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.questionOrExclamationMark != nil {
+            if node.questionOrExclamationMark != nil || ErrorCover.isHeld(Syntax(node), in: self.node) {
                 return .skipChildren
             }
             errors.causes(under: ErrorCover(node), skipping: nil, since: nil, isUncounted: isUncounted)

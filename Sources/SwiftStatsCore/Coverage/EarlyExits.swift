@@ -4,8 +4,9 @@
 //
 //  What can leave some code early (PRD §7.8, issue 65), leaving out the
 //  functions and closures in it: a `return`, a `throw`, the body of a
-//  `guard`, a `try`, and a `break` or `continue` of something around the
-//  code. A `break` or `continue` of a `repeat` inside it is kept apart: it
+//  `guard`, a `try` whose errors nothing around it holds (`ErrorCover`),
+//  and a `break`, `continue` or `fallthrough` of something around the code.
+//  A `break` or `continue` of a `repeat` inside it is kept apart: it
 //  doesn't leave the code, but the compiler counts what follows the
 //  `repeat` as if it did.
 //
@@ -58,13 +59,20 @@ final class EarlyExits: SyntaxAnyVisitor {
             leaving.append(node)
 
         case .guardStmt:
-            leaving += node.as(GuardStmtSyntax.self).map { [Syntax($0.body)] } ?? []
+            // One that can go on in the code leaves by what in it does.
+            if let body = node.as(GuardStmtSyntax.self)?.body, goesOn(from: Syntax(body)) == false {
+                leaving.append(Syntax(body))
+            }
 
         case .tryExpr:
-            leaving += node.as(TryExprSyntax.self)?.questionOrExclamationMark == nil ? [node] : []
+            let isPlain = node.as(TryExprSyntax.self)?.questionOrExclamationMark == nil
+            leaving += isPlain && ErrorCover.isHeld(node, in: code) == false ? [node] : []
 
         case .breakStmt, .continueStmt:
             add(node)
+
+        case .fallThroughStmt:
+            leaving += isEarly(node) ? [node] : []
 
         default:
             break
@@ -72,17 +80,54 @@ final class EarlyExits: SyntaxAnyVisitor {
         return Self.bodies.contains(node.kind) ? .skipChildren : .visitChildren
     }
 
+    /// Whether the code holds `node`.
+    private func holds(_ node: Syntax) -> Bool {
+        code.position <= node.position && node.endPosition <= code.endPosition
+    }
+
     /// Records `jump`, a `break` or `continue`, when it leaves the code or is
     /// of a `repeat` in it.
     private func add(_ jump: Syntax) {
-        guard let target = Self.target(of: jump),
-              code.position <= target.position, target.endPosition <= code.endPosition else {
+        guard let target = Self.target(of: jump), holds(target) else {
             leaving.append(jump)
             return
         }
         if target.is(RepeatStmtSyntax.self) {
             repeating.append(jump)
         }
+    }
+
+    /// Whether a `break` or `continue` in `body`, a `guard`'s in the code,
+    /// stays in the code, or a `fallthrough` does.
+    private func goesOn(from body: Syntax) -> Bool {
+        let jumps = EarlyExits(leaving: body)
+        jumps.walk(body)
+        return jumps.leaving.contains { jump in
+            switch jump.kind {
+            case .breakStmt, .continueStmt:
+                Self.target(of: jump).map(holds) == true
+
+            case .fallThroughStmt:
+                isEarly(jump) == false
+
+            default:
+                false
+            }
+        }
+    }
+
+    /// Whether `jump`, a `fallthrough`, leaves the code early: its `switch`
+    /// is around that, and it doesn't end the code, a whole `case`.
+    private func isEarly(_ jump: Syntax) -> Bool {
+        var current = jump
+        while let parent = current.parent, parent.is(SwitchCaseSyntax.self) == false {
+            current = parent
+        }
+        guard let entered = current.parent, let list = entered.parent else {
+            return true
+        }
+        let isEnd = jump.parent?.parent?.id == current.id
+        return holds(list) == false && (entered.id != code.id || isEnd == false)
     }
 
     deinit {

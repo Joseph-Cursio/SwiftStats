@@ -15,10 +15,29 @@
 /// The blocks around a crash marker, up to the first that the compiler
 /// counts by itself.
 struct BlockPath: Hashable, Sendable {
+    /// Something that can leave a block (`EarlyExits`), in no other such
+    /// thing.
+    enum Place: Hashable, Sendable {
+        /// What leaves whenever it runs, which starts at `start`.
+        case always(start: SourcePosition)
+        /// The `try` that starts at `start`, which leaves when something
+        /// under it throws. That shows where its code ends; `end` is nil
+        /// when a macro there may hide it.
+        case onError(start: SourcePosition, end: SourcePosition?)
+
+        /// Where it starts.
+        var start: SourcePosition {
+            switch self {
+            case .always(let start), .onError(let start, _):
+                start
+            }
+        }
+    }
+
     /// A statement that something in it can leave the block from.
     struct Exit: Hashable, Sendable {
-        /// Where what can leave is (`EarlyExits`).
-        let places: [SourcePosition]
+        /// What can leave.
+        let places: [Place]
         /// Whether a `do` in it catches errors.
         let isCatching: Bool
         /// Where the statement after it starts.
@@ -36,7 +55,7 @@ struct BlockPath: Hashable, Sendable {
     }
 
     /// Nothing to compare: the marker has a counter of its own.
-    static let unknown = Self(levels: [], isOtherSide: false, repeating: [])
+    static let unknown = Self(levels: [], isOtherSide: false, repeating: [], testedBy: nil, isInBuilder: false)
 
     /// The blocks, innermost first.
     let levels: [Level]
@@ -45,4 +64,13 @@ struct BlockPath: Hashable, Sendable {
     let isOtherSide: Bool
     /// Where each `break` and `continue` is of a `repeat` before the marker.
     let repeating: [SourcePosition]
+    /// Where the `for` or `while` starts that tests the marker's code on
+    /// each turn, or the `do` whose `catch` tests it, if one does: the
+    /// compiler works out what a `?:`'s first side or a call that threw
+    /// leaves there from how often the loop began, which is too few, or from
+    /// 0 in a `catch`.
+    let testedBy: SourcePosition?
+    /// Whether the function or closure around the marker can be a result
+    /// builder's (`BuilderBar`): only there do the `levels` tell anything.
+    let isInBuilder: Bool
 }

@@ -8,11 +8,11 @@
 //  after an early exit a region of its own, so a marker ran when the
 //  innermost region holding its `!` did. Where the region says less
 //  (`MarkerBasis`), a marker in one that ran is unsure, and so is one the
-//  compiler miscounts in a result builder or after a `repeat`
-//  (`BlockPath`). In a part of an expression with a counter of its own, what
-//  comes before that part doesn't matter (`OwnCounter`). A marker in no
-//  region, such as one in a default argument, has no count
-//  (`CrashMarkerPositions.Marker.value`).
+//  compiler miscounts in a result builder, after a `repeat`, or in what a
+//  loop tests on each turn or a `catch` tests (`BlockPath`). In a part of
+//  an expression with a counter of its own, what comes before that part
+//  doesn't matter (`OwnCounter`). A marker in no region, such as one in a
+//  default argument, has no count (`CrashMarkerPositions.Marker.value`).
 //
 
 /// Finds what the lines' own counts don't say of crash markers.
@@ -38,13 +38,13 @@ enum CoverageMarkerLines {
     }
 
     /// The marker lines of the file `source` with the code `regions` and the
-    /// mapped `lines`, in a package where the properties called `getters`
-    /// can throw when read; none when it wasn't parsed or has no region.
+    /// mapped `lines`, in a package where the getters of the properties
+    /// `getters` can throw; none when it wasn't parsed or has no region.
     static func lines(
         in source: (module: String, file: ParsedFile)?,
         regions: CoverageFileRegions?,
         lines mapped: [CoverageLineIterator.Line],
-        getters: Set<String>
+        getters: ThrowingGetters.Names
     ) -> [CoverageMarkerLine] {
         guard let source, let regions else {
             return []
@@ -95,21 +95,32 @@ enum CoverageMarkerLines {
     /// What `regions` say of `marker`.
     private static func outcome(of marker: CrashMarkerPositions.Marker, regions: CoverageFileRegions) -> Outcome {
         if let own = marker.own.first(where: { regions.hasRegion(from: $0.start, holding: marker.position) }) {
-            return regions.ran(at: marker.position) ? outcome(of: marker, on: own.basis, regions: regions) : .unrun
+            guard let count = regions.count(at: marker.position), CoverageCount.isSaturated(count) == false else {
+                return .unsure
+            }
+            return count > 0 ? outcome(of: marker, on: own.basis, regions: regions) : .unrun
         }
         let deciding = if case .label(let start) = marker.basis { start } else { marker.position }
         guard let count = regions.count(at: deciding, inside: marker.value) else {
-            return .uncounted
+            // The compiler leaves out a closure that nothing reaches. The
+            // others can run all the same: code above can use a local
+            // function or type.
+            return marker.isInClosure && regions.count(at: deciding) == 0 ? .unrun : .uncounted
+        }
+        // One worked out as below 0 reads as saturated, and nothing runs so
+        // often: it says neither that the marker ran nor that it didn't.
+        guard CoverageCount.isSaturated(count) == false else {
+            return .unsure
         }
         let isRun = count > 0
         // Code beside the wrong count, and not in a side worked out from
-        // it, still ran when its count says so.
-        if marker.path.isOtherSide || isRun == false, regions.isMiscounted(marker.path) {
+        // it or after something left, still ran when its count says so.
+        if marker.path.isOtherSide || isRun == false || regions.isRest(count, on: marker.path),
+           regions.isMiscounted(marker.path) {
             return .unsure
         }
-        // One counted too low ran if its count is above 0. A count worked
-        // out as below 0 reads as saturated.
-        if isRun == false || CoverageCount.isSaturated(count), regions.isShort(marker.path) {
+        // One counted too low ran if its count is above 0.
+        if isRun == false, regions.isShort(marker.path) || marker.path.testedBy.map(regions.ran) == true {
             return .unsure
         }
         return isRun ? outcome(of: marker, on: marker.basis, regions: regions) : .unrun

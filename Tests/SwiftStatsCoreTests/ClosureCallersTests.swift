@@ -3,20 +3,24 @@ import Foundation
 import Testing
 
 /// Which initialisers can only call a closure given to them, whatever
-/// typealias and module its type is written by and whichever class declares
-/// them (issue 65).
+/// typealias and module its type is written by (issue 65).
 @Suite("Closure callers")
 struct ClosureCallersTests {
     /// Whether the closures that the file `text` of the module `App` passes
     /// to `init` of the types they are in are kept, by line, where `others`
     /// are the package's other files, each after its module's name.
-    private static func kept(in text: String, beside others: [(String, String)] = []) throws -> Bool {
+    static func isKept(in text: String, beside others: [(String, String)]) throws -> Bool {
         let files = try ([("App", text)] + others).enumerated().map { index, source in
             let path = "Sources/\(source.0)/\(index).swift"
             return (module: source.0, file: try #require(SourceDecoding.parsedFile(Data(source.1.utf8), path: path)))
         }
-        let callers = ClosureCallers(files: files)
+        let callers = ClosureCallers(files: files, counts: EntryCounts())
         return StoredClosures.starts(in: files[0].file, module: "App", callers: callers).isEmpty == false
+    }
+
+    /// `isKept(in:beside:)`, most often of one file.
+    private static func kept(in text: String, beside others: [(String, String)] = []) throws -> Bool {
+        try isKept(in: text, beside: others)
     }
 
     /// A type with an initialiser taking a `type`, given a closure.
@@ -157,39 +161,8 @@ struct ClosureCallersTests {
         #expect(try Self.kept(in: Self.box("Self.A", holding: "typealias A = Int")))
     }
 
-    @Test("an initialiser of the class hides one it would inherit with the same labels", arguments: [
-        ("convenience init(run: @escaping () -> Int) { }", true),
-        ("convenience init(run: @escaping Work) { }", true),
-        ("convenience init(run: @escaping () -> (Swift.Int)) { }", true),
-        ("convenience init(run: Int) { }", true),
-        ("convenience init(run: @escaping () -> Int, n: Int) { }", false),
-        ("convenience init(other: @escaping () -> Int) { }", false)
-    ])
-    func redeclared(own: String, isKept: Bool) throws {
-        let base = """
-            typealias Work = () -> Int
-            class Base { init(n: Int) { }; convenience init(run: () -> Int) { } }
-            """
-        let text = "class Sub: Base { \(own); static let live = Sub(run: { 1 }) }"
-
-        #expect(try Self.kept(in: text, beside: [("App", base)]) == isKept)
-    }
-
-    @Test("a class inherits no convenience initialiser when it can't see a designated one", arguments: [
-        ("init(m: Int) { }", true),
-        ("package init(m: Int) { }", true),
-        ("public init(m: Int) { }", false),
-        ("convenience init(m: Int) { }", false)
-    ])
-    func unseen(other: String, isKept: Bool) throws {
-        let base = "public init(n: Int) { }; public convenience init(run: () -> Int) { }"
-        let parent = "open class Base { \(other); \(base) }"
-        let text = "class Sub: Base { static let live = Sub(run: { 1 }) }"
-
-        #expect(try Self.kept(in: "import Core\n" + text, beside: [("Core", parent)]) == isKept)
-        #expect(try Self.kept(in: text, beside: [("App", parent)]) == false)
-    }
-
+    // As compiled and run: Swift takes the superclass's when that alone can
+    // keep the closure.
     @Test("one that an extension in another module adds counts only where that is imported")
     func addedElsewhere() throws {
         let others = [
@@ -202,75 +175,6 @@ struct ClosureCallersTests {
         #expect(try Self.kept(in: "import Far\n" + text, beside: others) == false)
         // Swift sees a member once any file of the module imports it.
         #expect(try Self.kept(in: text, beside: others + [("App", "import Far")]) == false)
-    }
-
-    @Test("a class has the initialisers it inherits", arguments: [
-        ("", "init(run: () -> Int) { }", false),
-        ("", "init(run: @escaping () -> Int) { }", true),
-        ("", "init(other: () -> Int) { }", true),
-        ("", "init(n: Int) { }; convenience init(run: () -> Int) { }", false),
-        ("convenience init(z: Int) { }", "init(run: () -> Int) { }", false),
-        ("init(z: Int) { }", "init(run: () -> Int) { }", true),
-        ("init(z: Int) { }", "init(n: Int) { }; convenience init(run: () -> Int) { }", true),
-        ("override init(n: Int) { }", "init(n: Int) { }; convenience init(run: () -> Int) { }", false),
-        (
-            "override convenience init(n: Int) { }; init(z: Int) { }",
-            "init(n: Int) { }; convenience init(run: () -> Int) { }",
-            false
-        ),
-        ("required init(n: Int) { }", "required init(n: Int) { }; convenience init(run: () -> Int) { }", false),
-        (
-            "override init(n: Int) { }",
-            "init(n: Int) { }; init(n: String) { }; convenience init(run: () -> Int) { }",
-            true
-        ),
-        (
-            "override init(n: Int) { }",
-            "init(n: Int) { }; init(m: Int) { }; convenience init(run: () -> Int) { }",
-            true
-        ),
-        ("override init() { }", "convenience init(run: () -> Int) { }", false),
-        ("#if DEBUG\ninit(z: Int) { }\n#endif", "init(run: () -> Int) { }", true),
-        ("#if DEBUG\nconvenience init(z: Int) { }\n#endif", "init(run: () -> Int) { }", false)
-    ])
-    func inherited(own: String, parent: String, isKept: Bool) throws {
-        let live = "\nstatic let live = Sub(run: { 1 }) }"
-        let base = "class Base { \(parent) }"
-        let shared = "open class Base { \(parent.replacingOccurrences(of: "init", with: "public init")) }"
-
-        #expect(try Self.kept(in: "class Sub: Base { \(own)" + live, beside: [("App", base)]) == isKept)
-        #expect(try Self.kept(in: "class Mid: Base { }; class Sub: Mid { \(own)" + live, beside: [("App", base)])
-            == isKept)
-        #expect(try Self.kept(in: "import Core\nclass Sub: Core.Base { \(own)" + live, beside: [("Core", shared)])
-            == isKept)
-    }
-
-    @Test("a superclass is found by any name for it", arguments: [
-        ("class Sub: Codable, Base", "class Base", false),
-        ("class Sub: @unchecked Sendable, Base", "class Base", false),
-        ("class Sub: Base & Codable", "class Base", false),
-        ("class Sub: Base<Int>", "class Base<T>", false),
-        ("typealias Other = Base; class Sub: Other", "class Base", false),
-        ("class Sub: Codable", "class Base", true),
-        ("class Sub: Base", "protocol Base { }; struct Not", true)
-    ])
-    func superclass(opening: String, base: String, isKept: Bool) throws {
-        let text = opening + " { static let live = Sub(run: { 1 }) }"
-
-        #expect(try Self.kept(in: text, beside: [("App", base + " { init(run: () -> Int) { } }")]) == isKept)
-    }
-
-    @Test("an initialiser and a typealias a class inherits are read where they are declared")
-    func inheritedNames() throws {
-        let base = "typealias Work = Int; class Base { typealias Work = () -> Int; init(run: Work) { } }"
-        let live = "static let live = Sub(run: { 1 }) }"
-
-        #expect(try Self.kept(in: "class Sub: Base { typealias Work = Int; \(live)", beside: [("App", base)]) == false)
-        #expect(try Self.kept(in: "class Sub: Base { init(run: Work) { }; \(live)", beside: [("App", base)]) == false)
-        // One another module can't call builds nothing there.
-        let core = [("Core", "open class Base { init(run: () -> Int) { } }")]
-        #expect(try Self.kept(in: "import Core\nclass Sub: Base { \(live)", beside: core))
-        #expect(try Self.kept(in: "@testable import Core\nclass Sub: Base { \(live)", beside: core) == false)
     }
 
     @Test("an extension of another module's type has that type's initialisers", arguments: [

@@ -169,16 +169,24 @@ struct ExpressionSpans {
         guard let call = call(of: node) else {
             return places.span(isMember ? .member : .name, node).named(word)
         }
-        return places.span(.called, node).named(word).flagged(isMember).with(places.span(.call, call).end)
+        let base = node.as(MemberAccessExprSyntax.self)?.base?.as(DeclReferenceExprSyntax.self)
+        return places
+            .span(.called, node)
+            .named(word)
+            .labelled(base?.baseName.plainName)
+            .flagged(isMember)
+            .given(call.argumentLabels)
+            .with(places.span(.call, call).end)
     }
 
     /// The call whose function `node` is.
-    private func call(of node: Syntax) -> Syntax? {
+    private func call(of node: Syntax) -> FunctionCallExprSyntax? {
         var called = node
         while let parent = called.parent, called.keyPathInParent == \GenericSpecializationExprSyntax.expression {
             called = parent
         }
-        return called.keyPathInParent == \FunctionCallExprSyntax.calledExpression ? called.parent : nil
+        return called.keyPathInParent == \FunctionCallExprSyntax.calledExpression
+            ? called.parent?.as(FunctionCallExprSyntax.self) : nil
     }
 
     /// Whether `element` is `=` or an operator such as `+=`.

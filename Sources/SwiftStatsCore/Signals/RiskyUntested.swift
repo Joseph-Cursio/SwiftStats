@@ -54,8 +54,8 @@ enum RiskyUntested {
         + "tested, and so does a crash marker the compiler counts with code that ran: in a later condition of an if, "
         + "guard or while, a repeat's condition, a pattern, a case, catch or where clause, code `?.` skips, "
         + "a branch in a defer, code after a getter, async let or for loop that can throw, code after a "
-        + "repeat, or code after an if with no else in a result builder; the unsure are these; a marker "
-        + "reached only by crashing exit tests reads as untested"
+        + "repeat, a case that such code falls into, or code after an if with no else in a result builder; the unsure "
+        + "are these, and those whose count is below 0; a marker reached only by crashing exit tests reads as untested"
     /// The limit stated first over coverage from before issue 65.
     static let olderLimit = "this coverage was collected before SwiftStats told apart the code on one line, so every "
         + "crash marker on a line where other code ran reads as tested, and a type only built as untested; "
