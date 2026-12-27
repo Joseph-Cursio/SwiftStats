@@ -14,6 +14,26 @@ extension StatsStepsTests {
     /// The failing scenarios.
     static let failingForDiagnostics: [FailingCase] = [
         FailingCase(
+            "a time given to another function",
+            """
+                Given the file Sources/Kit/Kit.swift of module Kit:
+                  \"\"\"
+                  func one() {}
+                  \"\"\"
+                And the build's standard error:
+                  \"\"\"
+                  2.00ms\t/pkg/Sources/Kit/Kit.swift:1:6\tglobal function one
+                  \"\"\"
+                When SwiftStats reads the build's output
+                Then the type-check times go to:
+                  | owner           | milliseconds |
+                  | Kit::func two() | 2            |
+
+            """,
+            failsAt: "the type-check times go to:",
+            saying: "+ | Kit::func one() | 2            |"
+        ),
+        FailingCase(
             "a wrong severity",
             read + """
                 Then the diagnostics are:

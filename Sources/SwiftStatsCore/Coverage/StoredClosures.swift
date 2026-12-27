@@ -43,7 +43,7 @@ final class StoredClosures: SyntaxVisitor {
             module: module,
             isTestTarget: false,
             testCaseClasses: [],
-            typeAccess: SourceDecoding.typeAccess(of: [])
+            typeAccess: TypeAccessIndex()
         )
         let collector = StoredClosures(context: described, callers: callers)
         collector.walk(file.tree)

@@ -65,6 +65,24 @@ extension FunctionCollector {
         pushContext(key: key, node: node)
     }
 
+    /// Reads what the file `node` declares `private`, and what caps the
+    /// members of its extensions.
+    func readTypes(of node: SourceFileSyntax) {
+        fileScopedTypes = FileScopedTypes.paths(in: node)
+        let module = C99Identifier.moduleName(of: context.module)
+        fileScopedNames = FileScopedTypes.names(in: node, module: module)
+        typeAccess = context.typeAccess ?? TypeAccessIndex(files: [(context.file, node)], module: module)
+    }
+
+    /// Notes the range of `node`, a freestanding macro, and skips it.
+    func skipMacro(_ node: Syntax) -> SyntaxVisitorContinueKind {
+        macroArguments.append(context.span(
+            from: node.positionAfterSkippingLeadingTrivia,
+            to: node.endPositionBeforeTrailingTrivia
+        ))
+        return .skipChildren
+    }
+
     /// Opens a type scope.
     func pushType(name: String, modifiers: DeclModifierListSyntax, owner: SyntaxIdentifier) {
         let enclosing = enclosingAccess

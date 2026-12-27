@@ -43,7 +43,8 @@ public struct USRListing: Codable, Hashable, Sendable {
     public enum Subreason: String, CaseIterable, Sendable {
         /// A record holds it, but the innermost one isn't compatible.
         case incompatibleKind
-        /// No record holds it and it isn't a requirement.
+        /// No record holds it and it isn't a requirement, as in a
+        /// freestanding macro's arguments.
         case outsideRecords
         /// No record holds it and it is a protocol's requirement: a
         /// requirement without a body.

@@ -111,6 +111,15 @@ programs that record what ran. What this script can't tell:
     a coverage entry when it was. An alias in any branch is taken to be
     there.
 
+Names, keys, owners and paths are compared in NFC, since the scan counts two
+canonically equal spellings of one (`é` as one scalar or two) as one text, as
+Swift's `String` does. What Swift tells apart by its bytes stays as it is
+spelled: globs, the types that are file-scoped, source text, and the paths
+and module names given to a tool. Python's NFC follows the Unicode version of
+its `unicodedata` (`unidata_version`): one older than Swift's leaves the
+letters added since apart, which can only show as a difference in a package
+that uses one of them in two spellings.
+
 A file's `generated` is the scan's own (`files`), as are its records and
 types. A scan whose `schemaVersion` is newer than this script knows
 (KNOWN_SCHEMA) is refused, since it can hold fields this script would have to
@@ -184,6 +193,26 @@ PAST_RECORD = "region extends past its record"
 def fail(message):
     print(f"error: {message}", file=sys.stderr)
     sys.exit(2)
+
+
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
+
+
+def nfc_bytes(text):
+    """`text` in NFC by its UTF-8 bytes: the scan's order for keys, owners, paths and names (`NFC.precedes`)."""
+    return nfc(text).encode("utf-8")
+
+
+def in_nfc(value):
+    """`value`, read from JSON, with every text in it but an object's keys in NFC."""
+    if isinstance(value, str):
+        return nfc(value)
+    if isinstance(value, list):
+        return [in_nfc(item) for item in value]
+    if isinstance(value, dict):
+        return {key: in_nfc(item) for key, item in value.items()}
+    return value
 
 
 def clamp(count):
@@ -1007,7 +1036,8 @@ class Package:
         self.root = os.path.abspath(root)
         self.real_root = os.path.realpath(root)
         with open(scan_path) as handle:
-            self.scan = json.load(handle)
+            spelled = json.load(handle)
+        self.scan = in_nfc(spelled)
         self.schema = self.scan.get("schemaVersion")
         if type(self.schema) is not int:  # `true` is an int to Python
             fail(f"{scan_path} has no schemaVersion that is a whole number ({self.schema!r}); it isn't a "
@@ -1039,7 +1069,8 @@ class Package:
         if problem is not None:
             fail(f"{export_path}: {problem}, which SwiftStats rejects")
         self.tools = tools or self.find_tools()
-        self.modules = self.find_modules()
+        self.spelled_modules = self.find_modules()
+        self.modules = in_nfc(self.spelled_modules)
         self.bundles = self.find_bundles()
 
         self.records = [r for r in self.scan["records"] if r["role"] == "production"]
@@ -1050,18 +1081,23 @@ class Package:
         self.types_by_file = defaultdict(list)
         for record in self.scan.get("types", []):
             self.types_by_file[record["file"]].append(record)
-        self.parsed = {f["path"] for f in self.scan["files"]}
-        configuration = self.scan.get("configuration", {})
-        self.excluded_files = set(configuration.get("excludedFiles", []))
-        self.excluded_globs = [glob_regex(p) for p in configuration.get("excluded", [])]
+        # What goes by its bytes stays as the scan spells it: a type's name
+        # when it says which types are file-scoped, a path to open, a glob.
+        for record, raw in zip(self.scan.get("types", []), spelled.get("types", [])):
+            record["spelledName"] = raw["name"]
+        self.spelled_paths = {nfc(f["path"]): f["path"] for f in spelled["files"]}
+        self.spelled_targets = {nfc(t["name"]): t["name"] for t in spelled["targets"]}
+        self.parsed = set(self.spelled_paths)
+        self.excluded_files = set(self.scan.get("configuration", {}).get("excludedFiles", []))
+        self.excluded_globs = [glob_regex(p) for p in spelled.get("configuration", {}).get("excluded", [])]
         self.targets = sorted(
             ((self.directory(t["path"]), t) for t in self.scan["targets"]),
             key=lambda pair: (-len(pair[0]), pair[0]),
         )
-        self.root_spellings = self.spellings(self.root)
+        self.root_spellings = [nfc(spelling) for spelling in self.spellings(self.root)]
         self.build_spellings = sorted(
             {spelling + "/" + BUILD_DIRECTORY for spelling in self.root_spellings}
-            | set(self.spellings(self.build)),
+            | {nfc(spelling) for spelling in self.spellings(self.build)},
             key=lambda s: (-len(s), s),
         )
         accessor_parents = {r["key"].rsplit(" / {", 1)[0] for r in self.records
@@ -1107,7 +1143,7 @@ class Package:
         if self.aliases is None:
             self.aliases = defaultdict(set)
             for file in sorted(self.parsed):
-                text = re.sub(r"//[^\n]*|/\*.*?\*/", " ", self.source(file), flags=re.DOTALL)
+                text = nfc(re.sub(r"//[^\n]*|/\*.*?\*/", " ", self.source(file), flags=re.DOTALL))
                 for name, target in ALIAS.findall(re.sub(r"(?<!\s)\s+(?=\.)", "", text)):
                     target = re.split(r"\swhere\s", target)[0].strip()
                     # One that goes on after the line can stand for any type.
@@ -1155,10 +1191,11 @@ class Package:
         return tools
 
     def find_modules(self):
-        """{target name: module name}, as SwiftPM describes the package."""
+        """{target name: module name}, as SwiftPM describes the package, the
+        module names as they are spelled, for the compiler."""
         described = json.loads(run([self.tools["swift"], "package", "--scratch-path", self.build,
                                     "describe", "--type", "json"], cwd=self.root))
-        found = {target["name"]: target["c99name"] for target in described["targets"]}
+        found = {nfc(target["name"]): target["c99name"] for target in described["targets"]}
         missing = sorted({target["name"] for target in self.scan["targets"]} - set(found))
         if missing:
             fail(f"`swift package describe` lists no target {', '.join(missing)}, which the scan has")
@@ -1173,7 +1210,7 @@ class Package:
             name = os.path.basename(path)[: -len(".xctest")]
             executable = os.path.join(path, "Contents", "MacOS", name)
             if os.path.exists(executable):
-                found.setdefault(name, os.path.realpath(executable))
+                found.setdefault(nfc(name), os.path.realpath(executable))
         if not found:
             fail(f"no test bundle under {self.build}")
         return dict(sorted(found.items()))
@@ -1188,7 +1225,8 @@ class Package:
 
     def source(self, path):
         if path not in self.sources:
-            with open(os.path.join(self.root, path), encoding="utf-8", errors="replace") as handle:
+            spelled = self.spelled_paths.get(path, path)
+            with open(os.path.join(self.root, spelled), encoding="utf-8", errors="replace") as handle:
                 self.sources[path] = handle.read()
         return self.sources[path]
 
@@ -1199,14 +1237,15 @@ class Package:
 
     def type_owner(self, record):
         """How an attachment names a type: `<module>::<name>`, plus
-        ` @ <file>` for a file-scoped type."""
+        ` @ <file>` for a file-scoped type, which goes by its name's bytes."""
         owner = f"{record['module']}::{record['name']}"
         if record.get("isLocal"):
             return owner
         path = record["file"]
         if path not in self.scoped_cache:
-            self.scoped_cache[path] = file_scoped_paths(self.types_by_file[path], self.source(path))
-        return owner + " @ " + path if is_file_scoped(record["name"], self.scoped_cache[path]) else owner
+            types = [{**t, "name": t["spelledName"]} for t in self.types_by_file[path]]
+            self.scoped_cache[path] = file_scoped_paths(types, self.source(path))
+        return owner + " @ " + path if is_file_scoped(record["spelledName"], self.scoped_cache[path]) else owner
 
     def relative(self, path, spellings):
         for spelling in spellings:
@@ -1216,7 +1255,9 @@ class Package:
         return None
 
     def classify(self, filename):
-        """(class, relative path, module, reason) of an export file."""
+        """(class, relative path, module, reason) of an export file, its path
+        in NFC. Only a glob reads the path as the export spells it."""
+        spelled, filename = filename, nfc(filename)
         if self.relative(filename, self.build_spellings) is not None:
             return ("build", None, None, None)
         path = self.relative(filename, self.root_spellings)
@@ -1233,7 +1274,8 @@ class Package:
             return ("otherPackage", None, None, None)
         if path in self.parsed:
             return ("kept", path, target["name"], None)
-        excluded = path in self.excluded_files or any(g.match(path) for g in self.excluded_globs)
+        spelled = "/".join(spelled.split("/")[-path.count("/") - 1:])
+        excluded = path in self.excluded_files or any(g.match(spelled) for g in self.excluded_globs)
         return ("unmapped", path, target["name"], "excluded" if excluded else "not parsed")
 
 
@@ -1295,6 +1337,7 @@ class Span:
                  "inputs")
 
     def __init__(self, raw):
+        raw = in_nfc(raw)
         self.kind = raw["kind"]
         self.start = position(raw["start"])
         self.end = position(raw["end"])
@@ -2687,19 +2730,20 @@ class TypeNames:
         return False
 
 
-def read_spans(probe, root, files):
+def read_spans(probe, package, files):
     """{file: spans} of the package's `files`, from the probe's `spans` mode."""
+    files = [package.spelled_paths.get(path, path) for path in files]
     with tempfile.TemporaryDirectory(prefix="coverage-check-") as scratch:
         request, answer = os.path.join(scratch, "files.json"), os.path.join(scratch, "spans.json")
         with open(request, "w", encoding="utf-8") as handle:
-            json.dump({"root": root, "files": files}, handle)
+            json.dump({"root": package.root, "files": files}, handle)
         run([probe, "spans", request, "--output", answer])
         with open(answer, encoding="utf-8") as handle:
             read = json.load(handle)["files"]
     unread = [file["path"] for file in read if not file["readable"]]
     if unread:
         fail(f"the probe can't read {', '.join(unread)}")
-    return {file["path"]: [Span(raw) for raw in file["spans"]] for file in read}
+    return {nfc(file["path"]): [Span(raw) for raw in file["spans"]] for file in read}
 
 
 def build_probe():
@@ -2804,7 +2848,8 @@ class Mapping:
             return
         records = self.package.records_by_file[path]
         top_level = next((r for r in records if r["kind"] == "topLevel"), None)
-        if top_level is not None and function["name"] in (f"{self.package.modules[module]}_main", "main", ASYNC_MAIN):
+        mains = (f"{self.package.modules[module]}_main", "main", ASYNC_MAIN)
+        if top_level is not None and nfc(function["name"]) in mains:
             statements = self.package.statement_lines(path)
             own = [r for r in code if r.start[0] in statements]
             # No region on a statement line: the record gets no entry (null).
@@ -3014,11 +3059,6 @@ def _negated(point):
     return (-point[0], -point[1])
 
 
-def nfc_bytes(text):
-    """`text` in NFC by its UTF-8 bytes: the scan's order for keys, owners, paths and names (`NFC.precedes`)."""
-    return unicodedata.normalize("NFC", text).encode("utf-8")
-
-
 # --------------------------------------------------------------------------
 # Tools: profiles per test target, demangling, lcov, report
 
@@ -3059,7 +3099,8 @@ def profiles_by_bundle(package):
             if count and name is not None:
                 show[signature][name] = clamp(count.group(1))
     result = {bundle: {} for bundle in package.bundles}
-    prefixes = {bundle: mangled_module(package, package.modules.get(bundle, bundle)) for bundle in package.bundles}
+    prefixes = {bundle: mangled_module(package, package.spelled_modules.get(bundle, bundle))
+                for bundle in package.bundles}
     for signature, counts in sorted(show.items()):
         hits = {}
         for bundle in package.bundles:
@@ -3092,7 +3133,7 @@ def demangler(package):
             output = run([package.tools["swift"], "demangle", "--compact"], stdin="\n".join(missing) + "\n")
             lines = output.split("\n")
             for name, text in zip(missing, lines):
-                cache[name] = text
+                cache[name] = nfc(text)
         return {n: cache[n] for n in names}
 
     return demangle
@@ -3333,7 +3374,7 @@ def demangled_trees(package, names):
         if match is None or current not in trees:
             continue
         # The demangler writes the spaces of a name as U+00A0.
-        node = Node(match.group(2), (match.group(3) or "").replace("\u00a0", " "))
+        node = Node(match.group(2), nfc(match.group(3) or "").replace("\u00a0", " "))
         depth = len(match.group(1)) // 2
         del path[depth:]
         if path:
@@ -3605,14 +3646,15 @@ def bound_names(bindings):
     return names
 
 
-def module_agreement(module, target):
+def module_agreement(package, module, target):
     """Why `module` isn't the module SwiftPM builds `target` as; None when it
     is. SwiftPM puts `_` for a leading digit and for each scalar that can't be
-    in a C99 identifier (`my-lib` is `my_lib`). Which non-ASCII ones can is a
-    long table, so each of those may be itself or `_` here."""
+    in a C99 identifier (`my-lib` is `my_lib`), so the target's name counts as
+    it is spelled: a combining accent is a scalar of its own. Which non-ASCII
+    ones can is a long table, so each of those may be itself or `_` here."""
     pattern = re.sub(
         "[^A-Za-z0-9_]", lambda match: "_" if match.group(0).isascii() else f"[_{match.group(0)}]",
-        re.sub("^[0-9]", "_", target),
+        re.sub("^[0-9]", "_", package.spelled_targets.get(target, target)),
     )
     return None if re.fullmatch(pattern, module) else f"module {module} is not {target}"
 
@@ -3700,7 +3742,7 @@ def value_agreement(package, parsed, record, key):
     if parsed["kind"] == "topLevel" and parsed["inClosure"] and len(chain) == 1 and not type_path:
         if not package.has_top_level_code(record):
             return f"top-level code is not the initializer of {', '.join(names) or '_'}"
-        return module_agreement(parsed["module"], module)
+        return module_agreement(package, parsed["module"], module)
     allowed = []
     if parsed["kind"] in ("member", "localMember"):
         if enum_case:
@@ -3719,7 +3761,7 @@ def value_agreement(package, parsed, record, key):
         return outer_agreement(package, parsed["outer"], record, parent_key(record, key))
     if parsed["kind"] != "member":
         return f"local type {parsed['typePath']} is not {type_path or '(none)'}"
-    if why := module_agreement(parsed["module"], module):
+    if why := module_agreement(package, parsed["module"], module):
         return why
     return type_agreement(package, parsed, record, type_path)
 
@@ -3785,7 +3827,7 @@ def agreement(package, parsed, record):
     if kind == "topLevel":
         if record["kind"] != "topLevel":
             return "top-level entry on a record that is not top-level code"
-        return module_agreement(parsed["module"], module) if parsed["module"] is not None else None
+        return module_agreement(package, parsed["module"], module) if parsed["module"] is not None else None
     if kind == "unknown":
         return f"unknown context: {parsed['text'][:120]}"
     if parsed["accessor"] and record["key"] in package.containers and parsed["base"] == "subscript":
@@ -3801,7 +3843,7 @@ def agreement(package, parsed, record):
         return f"initializer context: {parsed['base']}"
     if len(chain) > 1:
         return "a member entry on a nested record"
-    if why := module_agreement(parsed["module"], module):
+    if why := module_agreement(package, parsed["module"], module):
         return why
     why = type_agreement(package, parsed, record, record.get("typePath") or "")
     return why or compare_member(parsed, parse_declaration(chain[-1][1]), record["kind"])
@@ -4122,7 +4164,7 @@ def main():
     if any(package.schema >= version for added in ADDED_FIELDS.values() for version in added.values()):
         tests = {target["name"] for target in package.scan["targets"] if target["isTest"]}
         files = sorted(set(mapping.file_lines) | {f["path"] for f in package.scan["files"] if f["module"] not in tests})
-        mapping.add_marks(mine, read_spans(os.path.abspath(arguments.probe or build_probe()), package.root, files))
+        mapping.add_marks(mine, read_spans(os.path.abspath(arguments.probe or build_probe()), package, files))
     if arguments.dump:
         with open(arguments.dump, "w") as handle:
             json.dump(mine, handle, indent=1, sort_keys=True)

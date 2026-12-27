@@ -57,7 +57,8 @@ extension CrossCheckShapePBT {
             typeFile: text("typeFile"),
             isGroup: text("kindClass") == "extensionGroup"
         )
-        return stray(endpoint, "endpoint \(key.parts)", [holders.keys(of: key)])
+        let keys = holders.keys(of: key, localTo: endpoint["localTo"] as? String)
+        return stray(endpoint, "endpoint \(key.parts)", [keys])
     }
 
     /// What is wrong with the keys of `item`, of its endpoints and of the

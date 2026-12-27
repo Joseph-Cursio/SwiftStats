@@ -60,9 +60,12 @@ struct AccessScope {
         types: TypeAccessIndex,
         fileScopedNames: FileScopedNames
     ) -> Self {
-        let extended = CanonicalText.render(node.extendedType)
-        let typeCap = types.memberCap(ofExtended: extended, in: file)
-        let isLimited = fileScopedNames.areRequired(by: node, inside: types.names(ofExtended: extended, in: file))
+        let typeCap = types.memberCap(ofExtendedBy: node, in: file)
+        let isLimited = fileScopedNames.areRequired(
+            by: node,
+            inside: types.names(ofExtendedBy: node, in: file),
+            nested: types.privateNames(ofExtendedBy: node, in: file)
+        )
         return members(
             ofExtensionWritten: AccessLevel.written(in: node.modifiers),
             typeCap: isLimited ? min(typeCap ?? .open, .fileprivate) : typeCap

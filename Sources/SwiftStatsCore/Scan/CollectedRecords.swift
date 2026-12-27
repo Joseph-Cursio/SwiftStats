@@ -20,6 +20,8 @@ struct CollectedRecords {
     var markers: [RawFinding] = []
     /// Each file's top-level statement lines, by path.
     var topLevelLines: [String: Set<Int>] = [:]
+    /// The ranges of each file's freestanding macros, by path.
+    var macroArguments: [String: [SourceSpan]] = [:]
     /// Each file's `private` and `fileprivate` types, as dotted paths, by path.
     var fileScopedTypes: [String: FileScopedPaths] = [:]
     /// Each file's member records' selectors (`MemberSelector`), by the

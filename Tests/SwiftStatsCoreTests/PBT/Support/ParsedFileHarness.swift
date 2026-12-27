@@ -61,7 +61,7 @@ enum ParsedFileHarness {
         isTestTarget: Bool,
         testCaseClasses: Set<String>
     ) -> [FileContext] {
-        let typeAccess = SourceDecoding.typeAccess(of: files)
+        let typeAccess = SourceDecoding.typeAccess(of: files, module: module)
         return files.map { file in
             SourceDecoding.context(
                 of: file,

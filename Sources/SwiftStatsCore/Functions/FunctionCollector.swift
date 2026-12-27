@@ -40,6 +40,9 @@ final class FunctionCollector: SyntaxVisitor {
     /// The contexts opened so far, in source order, for finding the one a
     /// local type is declared in (`KeyContext`).
     var contexts: [KeyContext] = []
+    /// The ranges of the freestanding macros, whose arguments get no
+    /// records.
+    var macroArguments: [SourceSpan] = []
     /// The member caps of the types extensions extend: the context's, or
     /// the file's own types'.
     var typeAccess = TypeAccessIndex()
@@ -53,9 +56,7 @@ final class FunctionCollector: SyntaxVisitor {
     // MARK: - Files and types
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        fileScopedTypes = FileScopedTypes.paths(in: node)
-        fileScopedNames = FileScopedTypes.names(in: node, module: C99Identifier.moduleName(of: context.module))
-        typeAccess = context.typeAccess ?? TypeAccessIndex(files: [(context.file, node)])
+        readTypes(of: node)
         addTopLevelCode(node)
         return .visitChildren
     }
@@ -185,12 +186,12 @@ final class FunctionCollector: SyntaxVisitor {
 
     /// Code passed to a freestanding macro is the macro's input, not code
     /// the compiler builds as written, so it gets no records (PRD §6.1a).
-    override func visit(_: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
+    override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+        skipMacro(Syntax(node))
     }
 
-    override func visit(_: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
+    override func visit(_ node: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
+        skipMacro(Syntax(node))
     }
 
     // MARK: - #if

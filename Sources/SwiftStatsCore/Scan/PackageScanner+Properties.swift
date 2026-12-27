@@ -269,7 +269,8 @@ extension PackageScanner {
             of: mutationRun,
             measured: measured,
             targets: targets,
-            configuration: configuration
+            configuration: configuration,
+            excludedFiles: pending.excludedFiles
         )
         return ExternalScan(
             timed: adapters + [run?.timed, cloneRun?.timed, coverage.timed].compactMap(\.self) + indexGroup.timed

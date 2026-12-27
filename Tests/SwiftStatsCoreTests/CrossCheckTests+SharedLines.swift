@@ -273,7 +273,7 @@ extension CrossCheckTests {
         let run = CrossCheckReferenceRun(facts: CrossCheckFactsGen.reference(facts))
         let product = facts.syntaxTypes
             .filter { $0.identity.typePath == path && $0.identity.localTo.isEmpty != isLocal }
-            .map { CrossCheck.primaryRecord(of: $0, key: $0.key, starts: starts)?.name }
+            .map { CrossCheck.primaryRecord(of: $0, key: CrossCheckKey($0.identity), starts: starts)?.name }
         let reference = run.facts.syntaxTypes
             .filter { $0.identity.key.typePath == path && $0.identity.localTo.isEmpty != isLocal }
             .map { run.primaryRecord(of: $0)?.name }

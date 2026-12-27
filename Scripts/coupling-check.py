@@ -3738,6 +3738,7 @@ class CrossFacts:
         self.module_edges = []
         self.type_records = []
         self.function_records = {}
+        self.function_usrs = defaultdict(set)
         self.usr_reasons = Counter()
         self.problems = []
 
@@ -3803,6 +3804,7 @@ def facts_from_scan(scan):
     for item in index.get("records", []):
         if item.get("reason"):
             facts.usr_reasons[item["reason"]] += 1
+        facts.function_usrs[item["key"]].update(filter(None, (item.get("usr"), item.get("usrAccessor"))))
     return facts
 
 
@@ -3825,10 +3827,11 @@ def facts_from_store(database, snapshot):
             options = []
             facts.problems.append("collectorRun.options of index isn't JSON")
         facts.index_run = {"state": row[0], "reason": row[1], "options": options}
-    for key, module, type_path, type_file, reason, parent in database.execute(
-            "SELECT key, module, typePath, typeFile, usrReason, parentKey FROM function WHERE snapshotId = ?",
-            (snapshot,)):
+    for key, module, type_path, type_file, reason, parent, usr, accessor in database.execute(
+            "SELECT key, module, typePath, typeFile, usrReason, parentKey, usr, usrAccessor FROM function "
+            "WHERE snapshotId = ?", (snapshot,)):
         facts.function_records[key] = (module, type_path, type_file, parent)
+        facts.function_usrs[key].update(filter(None, (usr, accessor)))
         if reason:
             facts.usr_reasons[reason] += 1
     by_ordinal = {}
@@ -3980,9 +3983,11 @@ class CrossModel:
         a holder's identity as stored is `spelled`."""
         facts = self.facts
         self.targets = {nfc(name): target for name, target in facts.targets.items()}
+        self.named_locals = self.locals_by_function()
+        self.functions_named = set(self.named_locals.values())
         self.spellings = self.first_spellings()
         self.syntax_types = [
-            {"identity": same_text(entry["identity"]), "key": same_text(entry["identity"])[:4],
+            {"identity": same_text(entry["identity"]), "key": self.key_of(entry["identity"]),
              "localTo": nfc(entry["identity"][4]), "spelled": entry["identity"], "isTest": entry["isTest"],
              "file": entry["file"] and nfc(entry["file"]), "line": entry["line"]}
             for entry in facts.syntax_types]
@@ -3991,11 +3996,12 @@ class CrossModel:
         for syntax_type in self.syntax_types:
             self.syntax_holders[syntax_type["key"]].append(syntax_type)
             self.type_of[syntax_type["identity"]] = syntax_type
-        self.index_rows = [dict(row, key=same_text(row["key"])) for row in facts.index_types]
+        self.index_rows = [dict(row, key=self.index_key(row["key"], row["usr"])) for row in facts.index_types]
         self.index_holders = defaultdict(set)
         for row in self.index_rows:
             self.index_holders[row["key"]].add(row["usr"])
-        self.edge_rows = [dict(row, to=same_text(row["to"]), **{"from": row["from"] and same_text(row["from"])})
+        self.edge_rows = [dict(row, to=self.index_key(row["to"], row["toUsr"]),
+                               **{"from": row["from"] and self.index_key(row["from"], row["fromUsr"])})
                           for row in facts.type_edges]
         self.type_records = [dict(record, module=nfc(record["module"]), name=nfc(record["name"]),
                                   file=nfc(record["file"])) for record in facts.type_records]
@@ -4018,11 +4024,12 @@ class CrossModel:
         held = [entry["identity"] for entry in facts.syntax_types]
         held += [edge[end] for edge in facts.syntax_edges for end in ("from", "to")]
         held += [member for members in facts.syntax_cycles for member in members]
-        held += [row["key"] for row in facts.index_types]
-        held += [row[end] for row in facts.type_edges for end in ("from", "to") if row[end] is not None]
+        named = {(self.key_of(identity), identity[:4]) for identity in held}
+        named |= {(self.index_key(row["key"], row["usr"]), row["key"]) for row in facts.index_types}
+        named |= {(self.index_key(row[end], row[end + "Usr"]), row[end])
+                  for row in facts.type_edges for end in ("from", "to") if row[end] is not None}
         first = {}
-        for spelled in {identity[:4] for identity in held}:
-            key = same_text(spelled)
+        for key, spelled in named:
             first[key] = min(first.get(key, spelled), spelled)
         return first
 
@@ -4032,9 +4039,42 @@ class CrossModel:
     def is_plugin(self, module):
         return self.targets.get(nfc(module), {}).get("type") == "plugin"
 
-    @staticmethod
-    def key_of(identity):
-        return same_text(identity)[:4]
+    def locals_by_function(self):
+        """Design 3.5, since 2026-12-27: the local types whose function both
+        sides name, as (three-part key and kind class, function) by USR. Read
+        from the functions: the compiler builds a local type's USR on its
+        function's, so those of `f` are the ones that begin with a USR of `f`
+        and with no longer USR of another function (one nested in `f`). Where
+        a function has two of one key, they aren't told apart."""
+        facts = self.facts
+        wanted = {same_text(entry["identity"]) for entry in facts.syntax_types if entry["identity"][4]}
+        rows = sorted({row["usr"]: same_text(row["key"]) for row in facts.index_types}.items())
+        names = [usr for usr, _ in rows]
+        depth = {}
+        for function, usrs in facts.function_usrs.items():
+            for start in usrs:
+                place = bisect.bisect_right(names, start)
+                while place < len(names) and names[place].startswith(start):
+                    if len(start) > depth.get(names[place], (0, ""))[0]:
+                        depth[names[place]] = (len(start), nfc(function))
+                    place += 1
+        keys = dict(rows)
+        claimed = defaultdict(list)
+        for usr, (_, function) in depth.items():
+            if keys[usr] + (function,) in wanted:
+                claimed[(keys[usr], function)].append(usr)
+        return {usrs[0]: claim for claim, usrs in claimed.items() if len(usrs) == 1}
+
+    def key_of(self, identity):
+        """A syntax type's key: M7's three parts and the kind class, and its
+        function when both sides name it."""
+        same = same_text(identity)
+        return same if same[4] and (same[:4], same[4]) in self.functions_named else same[:4]
+
+    def index_key(self, key, usr):
+        """The same of an index type's three parts and USR."""
+        named = self.named_locals.get(usr)
+        return same_text(key) + ((named[1],) if named else ())
 
     def shared(self, key):
         return len(self.syntax_holders.get(key, [])) > 1 or len(self.index_holders.get(key, ())) > 1
@@ -4042,7 +4082,7 @@ class CrossModel:
     def endpoint(self, key):
         """Design 6.6's endpoint for a key (readings 77, 78), in the key's one
         spelling (erratum E14)."""
-        module, path, file, kind_class = self.spellings.get(key, key)
+        module, path, file, kind_class = self.spellings.get(key, key[:4])
         out = {"module": module, "typePath": path, "typeFile": file, "kindClass": kind_class}
         holders = self.syntax_holders.get(key, [])
         count = max(len(holders), len(self.index_holders.get(key, ())))
@@ -4117,7 +4157,7 @@ class CrossModel:
         """Rule 12's syntax nesting families of a key (reading 79), by
         outermost names without backticks (erratum E12); a local type has
         its `localTo` record's family and its rule 13 owner's."""
-        module, path, file, _ = key
+        module, path, file, _ = key[:4]
         found = {(module, file, path_names(path)[0])}
         for holder in self.syntax_holders.get(key, []):
             record = self.function_records.get(holder["localTo"]) if holder["localTo"] else None

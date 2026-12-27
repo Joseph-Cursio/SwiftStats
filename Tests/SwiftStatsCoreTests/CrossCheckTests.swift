@@ -18,11 +18,11 @@ import Testing
 /// with the exact tallies the independent checker agrees with
 /// (`coupling-check.py crosscheck`, steps 7 and 11); the two items erratum
 /// E5 named, the index-only edge `Locals → Ledger` and its referrer, are
-/// `localTypePlacement` (step 11), and no item is unclassified. Each production
-/// type's syntax referrers number its `caWithinModule` wherever no key
-/// involved is shared (§6.2.4 as amended: `Ledger`'s two local
-/// `Collector` sources share one key). Each "not compared" reason applies
-/// in §6.5's order, the block then holding only it.
+/// `localTypePlacement` (step 11), as are the two local `Collector`s' own, and
+/// no item is unclassified. Each production type's syntax referrers number its
+/// `caWithinModule` wherever no key involved is shared (§6.2.4 as amended).
+/// Each "not compared" reason applies in §6.5's order, the block then holding
+/// only it.
 @Suite("Cross-check")
 struct CrossCheckTests {
     /// §9.1's kinds table: each row's kind, then its family and side as
@@ -31,7 +31,7 @@ struct CrossCheckTests {
         (.buildConfiguration, "edges syntax"), (.buildConfiguration, "referrers syntax"),
         (.buildConfiguration, "modulePairs syntax"),
         (.pluginTarget, "edges syntax"), (.pluginTarget, "modulePairs syntax"),
-        (.identityShared, "edges syntax"), (.identityShared, "edges index"),
+        (.identityShared, "edges index"), (.identityShared, "referrers index"),
         (.crossModuleCycle, "cycles index"),
         (.crossModule, "edges index"), (.crossModule, "referrers index"),
         (.systemModule, "modulePairs syntax"), (.systemModule, "moduleValues -"),
@@ -41,6 +41,7 @@ struct CrossCheckTests {
         (.extensionPlacement, "edges index"),
         (.nestingFamily, "edges index"),
         (.localTypePlacement, "edges index"), (.localTypePlacement, "referrers index"),
+        (.localTypePlacement, "edges syntax"), (.localTypePlacement, "referrers syntax"),
         (.qualifierReference, "edges index"),
         (.signatureExpression, "edges index"),
         (.attributeName, "edges index"), (.attributeName, "referrers index"),
@@ -57,13 +58,14 @@ struct CrossCheckTests {
         buildConfiguration modulePairs syntax 1, buildConfiguration moduleValues - 1, \
         buildConfiguration edges syntax 1, buildConfiguration referrers syntax 1, \
         pluginTarget modulePairs syntax 1, pluginTarget moduleValues - 1, pluginTarget edges syntax 3, \
-        pluginTarget referrers syntax 3, identityShared edges index 2, identityShared edges syntax 1, \
-        identityShared referrers index 2, identityShared referrers syntax 1, crossModuleCycle cycles index 1, \
+        pluginTarget referrers syntax 3, identityShared edges index 1, \
+        identityShared referrers index 1, crossModuleCycle cycles index 1, \
         crossModule edges index 3, crossModule referrers index 1, systemModule modulePairs syntax 4, \
         systemModule moduleValues - 2, reexport modulePairs index 1, reexport moduleValues - 2, \
         testScope testModules syntax 1, extensionPlacement edges index 1, extensionPlacement edges syntax 3, \
-        extensionPlacement referrers syntax 3, nestingFamily edges index 2, nestingFamily referrers index 2, \
-        nestingFamily cycles index 1, localTypePlacement edges index 1, localTypePlacement referrers index 1, \
+        extensionPlacement referrers syntax 3, nestingFamily edges index 4, nestingFamily referrers index 4, \
+        nestingFamily cycles index 1, localTypePlacement edges index 1, localTypePlacement edges syntax 2, \
+        localTypePlacement referrers index 1, localTypePlacement referrers syntax 2, \
         qualifierReference edges index 4, qualifierReference referrers index 4, \
         signatureExpression edges index 2, signatureExpression referrers index 2, \
         attributeName edges index 3, attributeName referrers index 3, \
@@ -76,26 +78,28 @@ struct CrossCheckTests {
     /// The two items erratum E5 named and step 11's rule 13 classes: the
     /// index-only edge `Locals → Ledger`, whose mentions are the local
     /// `Collector`s' stored properties (`Locals.swift:7:25`, `:15:27`), and
-    /// the referrer it implies.
+    /// the referrer it implies; and the same of each `Collector` on the syntax
+    /// side, since both sides name the function it is local to.
     static let localPlacements = [
+        ("edges", "index", "Locals", "Ledger"),
+        ("edges", "syntax", "Collector", "Ledger"),
+        ("edges", "syntax", "Collector", "Ledger"),
+        ("referrers", "index", "Ledger", "Locals"),
+        ("referrers", "syntax", "Ledger", "Collector"),
+        ("referrers", "syntax", "Ledger", "Collector")
+    ].map { family, side, first, second in
         CrossCheckListing(
-            family: "edges",
-            side: "index",
+            family: family,
+            side: side,
             kind: "localTypePlacement",
-            key: ["CouplingCore", "Locals", "", "nominal", "CouplingCore", "Ledger", "", "nominal"]
-        ),
-        CrossCheckListing(
-            family: "referrers",
-            side: "index",
-            kind: "localTypePlacement",
-            key: ["CouplingCore", "Ledger", "", "nominal", "CouplingCore", "Locals", "", "nominal"]
+            key: ["CouplingCore", first, "", "nominal", "CouplingCore", second, "", "nominal"]
         )
-    ]
+    }
 
     /// How many of the fixture's production nominal types the referrer
     /// count check compares: those whose key and whose sources' keys no
     /// other syntax type or USR shares.
-    static let referrerTypesCompared = 81
+    static let referrerTypesCompared = 84
 
     /// Index runs that didn't run, each with the text its block reads.
     static let unrun: [(run: CollectorStatus, text: String)] = [
@@ -155,7 +159,7 @@ struct CrossCheckTests {
             #expect(reached.contains("\(row.kind.rawValue) \(row.place)"))
         }
         #expect(Self.tallies(block) == Self.fixtureTallies)
-        #expect(block.items.count == 79)
+        #expect(block.items.count == 83)
         #expect(block.agreements.map(\.count) == [5, 29, 38, 38, 3])
         #expect(block.excluded == CrossCheckReport.Excluded(selfPairs: 0, implicitModulePairs: 0))
         let placed = block.items.filter { $0.kind == .localTypePlacement }
@@ -169,7 +173,7 @@ struct CrossCheckTests {
 
         #expect(block.items.contains { $0.kind == .unclassified } == false)
         #expect(block.counts.last == CrossCheckCount(kind: .unclassified, family: nil, side: nil, count: 0))
-        #expect(block.counts.first { $0.kind == .localTypePlacement }?.count == 2)
+        #expect(block.counts.first { $0.kind == .localTypePlacement }?.count == 6)
     }
 
     @Test("""
@@ -183,21 +187,18 @@ struct CrossCheckTests {
         }
         let report = try #require(scanned)
         let types = try #require(report.syntaxCoupling?.types)
-        var run = CrossCheck(facts: CrossCheckFacts(report: report))
+        let facts = CrossCheckFacts(report: report)
+        var run = CrossCheck(facts: facts)
         run.compareEdges()
         var sources: [CrossCheckKey: Set<CrossCheckKey>] = [:]
         for key in run.syntaxEdges.keys {
             sources[key.target, default: []].insert(key.source)
         }
         var compared = 0
-        var differing: [String] = []
         for type in types where type.isTest == false && type.kindClass == .nominal {
-            let key = CrossCheckKey(type.identity)
+            let key = facts.key(of: type.identity)
             let referrers = sources[key] ?? []
             if run.isShared(key) || referrers.contains(where: run.isShared) {
-                if referrers.count != type.caWithinModule {
-                    differing.append("\(type.module).\(type.typePath)")
-                }
                 continue
             }
             compared += 1
@@ -205,7 +206,6 @@ struct CrossCheckTests {
         }
 
         #expect(compared == Self.referrerTypesCompared)
-        #expect(differing == ["CouplingCore.Ledger"])
     }
 
     @Test("the Coupling fixture's T0 cross-check is not compared, in the signals' needsIndex words")

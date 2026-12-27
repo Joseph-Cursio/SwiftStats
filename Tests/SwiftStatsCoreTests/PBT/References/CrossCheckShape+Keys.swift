@@ -37,14 +37,18 @@ extension CrossCheckShape {
         /// The JSON keys of the endpoint `key` (§6.6): the four parts,
         /// `localTo` when exactly one syntax type holds it and that type is
         /// local, and `sharedBy` when several syntax types, or several
-        /// USRs, do.
-        func keys(of key: CrossCheckReference.Key) -> Set<String> {
+        /// USRs, do. A type both sides name the function of is held by its
+        /// key with that function, `localTo`.
+        func keys(of key: CrossCheckReference.Key, localTo: String?) -> Set<String> {
             var keys = endpointKeys
-            let types = syntax[key, default: []]
+            var own = key
+            own.localTo = localTo ?? ""
+            let held = syntax[own] == nil ? key : own
+            let types = syntax[held, default: []]
             if types.count == 1, types.allSatisfy({ $0.localTo.isEmpty == false }) {
                 keys.insert("localTo")
             }
-            if types.count > 1 || index[key, default: []].count > 1 {
+            if types.count > 1 || index[held, default: []].count > 1 {
                 keys.insert("sharedBy")
             }
             return keys

@@ -53,7 +53,7 @@ extension CrossCheckFactsGen {
 
     /// The test label `facts` reach, given the reference's `items`.
     static func testLabels(of facts: CrossCheckReference.Facts, items: [CrossCheckReference.Item]) -> Set<String> {
-        let stub = referenceIdentity(pool[stubPlace])
+        let stub = referenceIdentity(pool[stubPlace], in: CrossCheckFacts())
         guard facts.syntaxEdges.contains(where: { $0.target == stub }),
               items.contains(where: { $0.family == .testModules && $0.key == [stub.key.module] }) else {
             return []

@@ -10,9 +10,10 @@
 //  module-scope roll-up; M7's `typeIndex` rows and module edges with
 //  M7b's `typeEdge` rows (masks parsed) and system modules; and the scan's
 //  own type records (where they are, whether under an `#if`) and each
-//  function record's enclosing type, by key. `init(report:)` takes them
-//  from a scan report, whose blocks a fresh scan builds from the rows it
-//  writes; tests build them by hand.
+//  function record's enclosing type, by key; and the local types both sides
+//  name the function of. `init(report:)` takes them from a scan report,
+//  whose blocks a fresh scan builds from the rows it writes; tests build
+//  them by hand.
 //
 
 /// The stored facts of both sides the cross-check compares.
@@ -45,4 +46,6 @@ struct CrossCheckFacts: Sendable {
     var typeRecords: [TypeRecord] = []
     /// Each function record's enclosing type, by record key.
     var functionTypes: [String: FunctionType] = [:]
+    /// The local type each USR is, when both sides name its function.
+    var localTypes = LocalTypes()
 }

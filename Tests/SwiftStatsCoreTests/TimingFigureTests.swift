@@ -81,7 +81,7 @@ struct TimingFigureTests {
 
         """
     /// The small library's file.
-    private static let file = "Sources/Lib/Lib.swift"
+    static let file = "Sources/Lib/Lib.swift"
     /// Half of `Int.max` hundredths, rounded up: two of them pass it by
     /// one.
     static let halfMaximal = Int.max / 2 + 1

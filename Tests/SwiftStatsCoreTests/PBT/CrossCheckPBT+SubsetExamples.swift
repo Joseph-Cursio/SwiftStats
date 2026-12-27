@@ -25,6 +25,13 @@ extension CrossCheckPBT {
         CrossCheckKey(module: "M", typePath: name, typeFile: "", kindClass: .nominal)
     }
 
+    /// What rule 13 classes on `side` of the whole fixture, unclassified.
+    static func unexplained(on side: String) -> [CrossCheckListing] {
+        CrossCheckTests.localPlacements.filter { $0.side == side }.map { listing in
+            CrossCheckListing(family: listing.family, side: listing.side, kind: "unclassified", key: listing.key)
+        }
+    }
+
     @Test("dropping a stored cycle's first member and the local placement's source keeps every item in §9.1's table")
     func cycleAndPlacementDropExample() async throws {
         let facts = try await Self.fixtureFacts()
@@ -42,9 +49,25 @@ extension CrossCheckPBT {
 
         #expect(Self.subsetLabels(facts, dropped: dropped) == [Self.brokenCycle])
         #expect(Self.checkAligned(facts, kept: kept, dropped: dropped))
-        #expect(Self.checkClassified(block, localsDropped: false))
-        #expect(block.items.contains { $0.kind == .unclassified } == false)
+        #expect(Self.checkClassified(block, of: facts, dropping: dropped))
+        #expect(block.items.filter { $0.kind == .unclassified }.map(CrossCheckListing.init)
+            == Self.unexplained(on: "syntax"))
         #expect(block.items.contains { $0.kind == .localTypePlacement } == false)
+    }
+
+    @Test("dropping one of the two local Collectors leaves the other explaining Locals → Ledger")
+    func oneLocalDropExample() async throws {
+        let facts = try await Self.fixtureFacts()
+        let locals = Self.localKeys(facts)
+        #expect(Set(locals.map(\.localTo)) == [
+            "CouplingCore::Locals::func first() -> Int", "CouplingCore::Locals::func second() -> Int"
+        ])
+        for local in locals {
+            let block = CrossCheck.make(Self.subset(facts, dropping: [local]))
+
+            #expect(Self.checkClassified(block, of: facts, dropping: [local]))
+            #expect(block.items.count { $0.kind == .localTypePlacement } == 4)
+        }
     }
 
     @Test("""
@@ -55,16 +78,15 @@ extension CrossCheckPBT {
         let facts = try await Self.fixtureFacts()
         let dropped = Self.localKeys(facts)
         let block = CrossCheck.make(Self.subset(facts, dropping: dropped))
-        let unexplained = CrossCheckTests.localPlacements.map { listing in
-            CrossCheckListing(family: listing.family, side: listing.side, kind: "unclassified", key: listing.key)
-        }
 
-        #expect(dropped.map(FixtureSubset.parts) == [["CouplingCore", "Collector", "", "nominal"]])
+        #expect(dropped.map(FixtureSubset.parts)
+            == Array(repeating: ["CouplingCore", "Collector", "", "nominal"], count: 2))
         #expect(Self.subsetLabels(facts, dropped: dropped) == [Self.localsDropped])
-        #expect(block.items.filter { $0.kind == .unclassified }.map(CrossCheckListing.init) == unexplained)
-        #expect(Self.checkClassified(block, localsDropped: true))
+        #expect(block.items.filter { $0.kind == .unclassified }.map(CrossCheckListing.init)
+            == Self.unexplained(on: "index"))
+        #expect(Self.checkClassified(block, of: facts, dropping: dropped))
         PlantedDefect.expectDetected("the local types dropped, read as kept", sourceLocation: #_sourceLocation) {
-            Self.checkClassified(block, localsDropped: false)
+            Self.checkClassified(block, of: facts, dropping: [])
         }
     }
 
@@ -79,7 +101,7 @@ extension CrossCheckPBT {
 
         #expect(dropped.count < keys.count)
         #expect(Self.checkAligned(facts, kept: kept, dropped: dropped))
-        #expect(Self.checkClassified(block, localsDropped: false))
+        #expect(Self.checkClassified(block, of: facts, dropping: dropped))
         #expect(block.items.isEmpty == false)
     }
 

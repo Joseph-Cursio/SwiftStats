@@ -324,7 +324,8 @@ extension PackageScanner {
                 fileScopedTypes: measured.fileScopedTypes,
                 warnings: measured.warnings,
                 exportedImports: Self.exportedImports(of: measured.parsed),
-                parsed: Self.parsedByPath(measured.parsed)
+                parsed: Self.parsedByPath(measured.parsed),
+                macroArguments: measured.macroArguments
             )
             let index = index(after: mapped.run, configuration: configuration, scan: scan)
             let periphery = periphery(after: mapped.run, index: index, configuration: configuration, scan: scan)

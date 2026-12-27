@@ -33,6 +33,14 @@ extension StatsSteps {
         case message
     }
 
+    /// The columns of `Then the type-check times go to:`.
+    enum TimeColumn: String, CaseIterable {
+        /// A function's key, a type, or a file's path.
+        case owner
+        /// The sum of its functions' times; empty when it has none.
+        case milliseconds
+    }
+
     /// Defines the steps about the build's output.
     static func defineDiagnosticSteps(in registry: inout StepRegistry<StatsWorld>) throws {
         try registry.define("the build's standard error:") { world, context in
@@ -49,6 +57,7 @@ extension StatsSteps {
         }
         try defineDiagnosticChecks(in: &registry)
         try defineWarningChecks(in: &registry)
+        try defineTimeChecks(in: &registry)
     }
 
     /// Defines the steps that check what the output held.
@@ -73,6 +82,34 @@ extension StatsSteps {
         try registry.define("{int} other warning lines are counted") { world, context in
             let counted = try world.require(world.buildOutput).otherWarningLines
             try expectEqual(String(counted), try text(context), what: "The other warning lines")
+        }
+    }
+
+    /// Defines the step that checks what the type-check times went to.
+    private static func defineTimeChecks(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("the type-check times go to:") { world, context in
+            let table = try context.dataTable()
+            let columns = try checkedColumns(of: table, as: TimeColumn.self)
+            let mapped = try world.typeCheckTimes()
+            let owners = mapped.records.map { ($0.key, $0.milliseconds) }
+                + mapped.attachments.map { ($0.owner, $0.milliseconds) }
+            let actual = owners.map { owner, milliseconds in
+                columns.map { column in
+                    switch column {
+                    case .owner:
+                        owner
+
+                    case .milliseconds:
+                        milliseconds.map(String.init) ?? ""
+                    }
+                }
+            }
+            try expectEqual(
+                rows: actual,
+                Array(table.rows.dropFirst()),
+                what: "What the type-check times went to",
+                header: table.header
+            )
         }
     }
 
@@ -191,5 +228,30 @@ extension StatsWorld {
         )
         reader.parsed = files.compactMap { SourceDecoding.parsedFile(Data($0.source.utf8), path: $0.path) }
         return reader.read(try require(buildOutput).diagnostics)
+    }
+
+    /// What the times the build's output held go to, for a package of the
+    /// scenario's files, whose root the build names `/pkg`.
+    func typeCheckTimes() throws -> TimingMapper.Mapped {
+        let entries = try require(buildOutput).entries
+        let targets = try describedTargets()
+        let folder = try CompiledFiles(
+            package: DescribedPackage(name: "Package", targets: targets),
+            files: try requireFiles()
+        )
+        defer { folder.remove() }
+        let measured = PackageScanner.measure(
+            TargetResolver.resolve(DescribedPackage(name: "Package", targets: targets)),
+            root: folder.root,
+            configuration: SwiftStatsConfiguration(),
+            moduleNames: ModuleNames(targets: targets),
+            platformTable: .candidates([])
+        )
+        return TimingMapper(
+            measured: measured,
+            root: Self.packageRoot,
+            build: Self.packageRoot + "/.swiftstats/index-build",
+            changedFiles: []
+        ).map(entries)
     }
 }

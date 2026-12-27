@@ -130,8 +130,14 @@ struct FileScopedNames {
     /// an `any`. `known` are the names of the type it extends. The left side
     /// is mostly one of those, so it counts only when they are all known: a
     /// `Key` there is likely an unknown type's parameter, or a name `Self`
-    /// has from a protocol the clause makes it conform to.
-    func areRequired(by node: ExtensionDeclSyntax, inside known: ExtendedTypeNames?) -> Bool {
+    /// has from a protocol the clause makes it conform to. `nested` are those
+    /// of them that are in that type, which the extension may spell another
+    /// way than they do.
+    func areRequired(
+        by node: ExtensionDeclSyntax,
+        inside known: ExtendedTypeNames?,
+        nested: [NamedType]
+    ) -> Bool {
         guard paths.isEmpty == false, let whereClause = node.genericWhereClause else {
             return false
         }
@@ -141,7 +147,7 @@ struct FileScopedNames {
             && ExtendedTypeNames.isSelfConstrained(by: whereClause) == false
         return (sides.compactMap(\.right) + (isComplete ? sides.compactMap(\.left) : []))
             .flatMap(Self.parts)
-            .contains { isOne($0, in: scope, known: known) }
+            .contains { isOne($0, in: scope, known: known, nested: nested) }
     }
 
     /// Whether `node` names one of them in the type it extends, that type's
@@ -192,15 +198,25 @@ struct FileScopedNames {
 
     /// Whether `type` is one of them or nested in one that is a type, by
     /// its whole name or, for one nested in the type at `scope`, by the
-    /// rest of it. One of the `known` names of that type hides the file's
-    /// own. A type reached through a private typealias isn't private.
-    private func isOne(_ type: TypeSyntax, in scope: [String], known: ExtendedTypeNames?) -> Bool {
+    /// rest of it, which `nested` holds those of whatever that type is
+    /// spelled. One of the `known` names of that type hides the file's own.
+    /// A type reached through a private typealias isn't private.
+    private func isOne(
+        _ type: TypeSyntax,
+        in scope: [String],
+        known: ExtendedTypeNames?,
+        nested: [NamedType]
+    ) -> Bool {
         guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self) else {
             return false
         }
         let written = path(of: type)
         guard let first = written.first else {
             return false
+        }
+        let inner = nested.filter { SpelledName(EscapedPath.bare($0.name)) == SpelledName(first) }
+        if inner.contains(where: { written.count == 1 || $0.value == nil }) {
+            return true
         }
         let outers = known?.contains(first) == true ? [scope] : [[], scope]
         return outers.contains { outer in

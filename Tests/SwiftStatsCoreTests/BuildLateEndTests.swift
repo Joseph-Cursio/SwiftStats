@@ -5,7 +5,8 @@ import Testing
 /// A diagnostic's message read on for its ID, past a blank line or the 20
 /// lines a message with none takes at most, as one that quotes such source
 /// needs, when the picture the compiler prints comes directly after it, and
-/// what ends it before one is found. The samples follow what Swift 6.4.4
+/// what ends it before one is found, when no picture repeats it
+/// (`BuildEchoTests`). The samples follow what Swift 6.4.4
 /// prints for a redundant `#require`.
 @Suite("Build output: an ID far down a message")
 struct BuildLateEndTests {
@@ -110,13 +111,15 @@ struct BuildLateEndTests {
             + quoted.joined(separator: "\n") + ")' never equals 'nil' (from macro 'require')")
     }
 
-    @Test("a quoted line that starts with | is no picture, though the one before it ends in brackets", arguments: [
+    @Test("a quoted line that starts with | ends a message that no picture repeats", arguments: [
         "    || list == [two]", "| [one]", "    |- [one]", "+--- [one]"
     ])
     func quotedBar(line: String) {
-        let found = Self.diagnostics(Self.redundantRequire(["", "    list == [one]", line]))
+        let found = Self.diagnostics(
+            ["\(Self.root)/A.swift:1:1: warning: open", "", "    list == [one]", line, "end [some_id]", ""]
+        )
         #expect(found.map(\.identifier) == [nil])
-        #expect(found.first?.message == "'#require(_:_:)' is redundant because 'Coin(")
+        #expect(found.first?.message == "open")
     }
 
     @Test("a numbered row or an origin note directly after the ID ends the message", arguments: [

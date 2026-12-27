@@ -66,7 +66,7 @@ extension CrossCheckFactsGen {
         of facts: CrossCheckReference.Facts,
         kinds: [[String]: CrossCheckReference.Kind]
     ) -> [(index: CrossCheckReference.Kind?, syntax: CrossCheckReference.Kind?)] {
-        let local = referenceIdentity(pool[pair.local])
+        let local = referenceIdentity(pool[pair.local], in: CrossCheckFacts())
         let owner = referenceKey(CrossCheckKey(pool[pair.owner])).parts
         return facts.syntaxEdges.filter { $0.source == local }.map { edge in
             let target = edge.target.key.parts

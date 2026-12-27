@@ -129,7 +129,7 @@ public struct PackageScanner {
             let testCaseClasses = target.isTest
                 ? TestCaseClassIndex.testCaseClasses(in: parsed.map(\.tree)).union(packageTestCases)
                 : []
-            let typeAccess = SourceDecoding.typeAccess(of: parsed)
+            let typeAccess = SourceDecoding.typeAccess(of: parsed, module: target.name)
             for file in parsed {
                 let context = SourceDecoding.context(
                     of: file,
@@ -142,6 +142,7 @@ public struct PackageScanner {
                 collected.records += functions.records
                 collected.selectors[file.path] = functions.selectors
                 collected.signatures[file.path] = functions.signatures
+                collected.macroArguments[file.path] = functions.macroArguments
                 collected.types += TypeCollector.collect(file.tree, context: context)
                 collected.declarations += DeclarationCollector.collect(file.tree, context: context)
                 collected.markers += MarkerCollector.collect(file.tree, context: context)
@@ -266,6 +267,7 @@ public struct PackageScanner {
             declarations: collected.declarations,
             markers: collected.markers,
             topLevelLines: collected.topLevelLines,
+            macroArguments: collected.macroArguments,
             fileScopedTypes: collected.fileScopedTypes,
             tests: inventory.tests,
             testReferences: inventory.references,
