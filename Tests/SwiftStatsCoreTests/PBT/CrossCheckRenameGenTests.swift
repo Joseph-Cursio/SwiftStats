@@ -17,12 +17,14 @@ struct CrossCheckRenameGenTests {
     private static let leastShown = 1_561
     /// The census: how many of the draws have each label.
     private static let census: [String: Int] = [
-        "a new name past ASCII": 778,
+        "a new name past ASCII": 482,
         "a renamed module": 862,
         "a renamed module in an item across modules": 29,
         "a renamed nested path": 708,
         "a world with a cause": 751,
-        "an edge of two families, one name beginning the other": 54,
+        "an edge of two families, one name beginning the other": 29,
+        "an edge of two families, their names alike but for case": 37,
+        "an import of a module renamed with a leading underscore": 121,
         "group cycles": 343,
         "group edges": 246,
         "group locals": 250,
@@ -31,7 +33,7 @@ struct CrossCheckRenameGenTests {
         "reach half": 308,
         "reach modules": 288,
         "reach nested": 127,
-        "two names in another order": 1_000
+        "two names in another order": 999
     ]
 
     /// The census draws. Throws when one is dropped.
@@ -44,7 +46,7 @@ struct CrossCheckRenameGenTests {
     /// marks a test target's name has, and there is one for every name.
     @Test("no two new names are the same, and none is a module's that keeps its name")
     func freshNamesAreApart() {
-        let pools = [CrossCheckWorldGen.freshNames] + CrossCheckWorldGen.kinNames
+        let pools = [CrossCheckWorldGen.freshNames, CrossCheckWorldGen.caseNames] + CrossCheckWorldGen.kinNames
 
         for names in pools {
             #expect(Set(names).count == names.count)
@@ -52,6 +54,7 @@ struct CrossCheckRenameGenTests {
             #expect(CrossCheckWorldGen.fixedModules.isDisjoint(with: names))
             #expect(names.allSatisfy { $0.contains("Test") == false && $0.contains(".") == false })
         }
+        #expect(Set(CrossCheckWorldGen.caseNames.map { $0.lowercased() }).count == 1)
         #expect(pools[0].contains { $0.precomposedStringWithCanonicalMapping.utf8.count != $0.utf8.count })
     }
 

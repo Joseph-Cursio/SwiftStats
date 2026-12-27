@@ -8,10 +8,11 @@
 //  since an extension finds its type by name. No two have the same new name,
 //  and none is a name the world holds already.
 //
-//  In half the draws the new names are one start, past ASCII or not, with more
-//  and more letters after it, so of any two one begins the other. A rule that
-//  asks whether one text begins another, or cuts a name short, can't tell them
-//  apart.
+//  In a third of the draws the new names are one start, past ASCII or not, with
+//  more and more letters after it, so of any two one begins the other. A rule
+//  that asks whether one text begins another, or cuts a name short, can't tell
+//  them apart. In another third they are one word in upper and lower case, so
+//  no two differ in anything but case.
 //
 //  Only the modules that the design names itself keep theirs: the ones left
 //  out of the comparison and the ones the toolchain implies. No new name is
@@ -39,14 +40,24 @@ extension CrossCheckWorldGen {
     /// before a nesting family's hides what it would be taken for.
     static let nearFamiliesLabel = "an edge of two families, one name beginning the other"
 
+    /// The label of a case with such an edge, where the two new names differ in
+    /// nothing but case.
+    static let caseFamiliesLabel = "an edge of two families, their names alike but for case"
+    /// The label of a case in which a target imports a module whose new name has
+    /// the leading underscore that two of the modules left out have.
+    static let underscoreLabel = "an import of a module renamed with a leading underscore"
+
     /// The label of a case with an item across modules, one of them renamed.
     static let crossingLabel = "a renamed module in an item across modules"
 
     /// The modules that keep their names.
     static let fixedModules = CrossCheckWorld.implicitModules.union(CrossCheckWorld.toolchainModules)
     /// How new names begin: before, between and after the old ones, in lower
-    /// case, and past ASCII, with one accent in one scalar and one in two.
-    private static let starts = ["Aa", "Mu", "Zz", "ko", "\u{C9}l", "E\u{301}n", "\u{65E5}\u{672C}", "\u{17D}a"]
+    /// case, after an underscore, and past ASCII, with one accent in one scalar
+    /// and one in two.
+    private static let starts = [
+        "Aa", "Mu", "Zz", "ko", "_U", "\u{C9}l", "E\u{301}n", "\u{65E5}\u{672C}", "\u{17D}a"
+    ]
     /// How they end. Each is the start of the next, or of others, so that some
     /// new names begin with another whole one.
     private static let endings = ["", "a", "ar", "ara", "i", "in", "ing", "o", "or"]
@@ -57,9 +68,16 @@ extension CrossCheckWorldGen {
     static let kinNames = starts.map { start in
         (0..<namePicks).map { start + String(repeating: "a", count: $0) }
     }
+    /// The new names that differ in nothing but case: a word of six letters, of
+    /// which each number's bits say the ones in upper case.
+    static let caseNames = (0..<namePicks).map { number in
+        "kernel".enumerated().reduce(into: "") { name, letter in
+            name += (number >> letter.offset) & 1 == 1 ? letter.element.uppercased() : String(letter.element)
+        }
+    }
     /// The new names of each kind of draw: `kinNames`, and as often all of
-    /// `freshNames`.
-    private static let pools = kinNames + starts.map { _ in freshNames }
+    /// `freshNames` or of `caseNames`.
+    private static let pools = kinNames + starts.flatMap { _ in [freshNames, caseNames] }
     /// How many numbers pick new names. More than a world has names, so each
     /// has a number of its own.
     static let namePicks = 64
@@ -147,8 +165,13 @@ extension CrossCheckWorldGen {
         return CrossCheckRenameMap(names: names)
     }
 
-    /// Whether `drawn` has what `nearFamiliesLabel` says.
-    private static func hasNearFamilies(_ drawn: CrossCheckRenameCase) -> Bool {
+    /// Whether `drawn` has an edge of M7's between two families of one target,
+    /// one renamed at least, whose names are `alike` and not the same, and no
+    /// kind that comes before a nesting family's.
+    private static func hasFamilies(
+        _ drawn: CrossCheckRenameCase,
+        whose alike: (String, String) -> Bool
+    ) -> Bool {
         drawn.planting.world.items.contains { slot, kind in
             guard slot.family == .edges, slot.side == .index,
                   CrossCheckWorld.earliest([kind, .nestingFamily]) == .nestingFamily, kind != .nestingFamily else {
@@ -159,7 +182,15 @@ extension CrossCheckWorldGen {
                 drawn.map.names[CrossCheckWorld.family(of: label)] != nil
             }
             return isRenamed && Set(slot.key.map(CrossCheckWorld.module)).count == 1 && families[0] != families[1]
-                && (families[0].hasPrefix(families[1]) || families[1].hasPrefix(families[0]))
+                && alike(families[0], families[1])
+        }
+    }
+
+    /// Whether a target of `drawn` imports a module whose new name has a
+    /// leading underscore.
+    private static func importsUnderscore(_ drawn: CrossCheckRenameCase) -> Bool {
+        drawn.planting.world.facts.syntaxPairs.contains { pair in
+            pair.fromModule != pair.toModule && drawn.map.names[pair.toModule]?.hasPrefix("_") == true
         }
     }
 
@@ -178,7 +209,9 @@ extension CrossCheckWorldGen {
             (nested.contains { map.words($0) != $0 }, renamedNestedLabel),
             (map.names.values.contains { $0.unicodeScalars.contains { $0.isASCII == false } }, pastASCIILabel),
             (isReordered, reorderedLabel),
-            (hasNearFamilies(drawn), nearFamiliesLabel),
+            (hasFamilies(drawn) { $0.hasPrefix($1) || $1.hasPrefix($0) }, nearFamiliesLabel),
+            (hasFamilies(drawn) { $0.lowercased() == $1.lowercased() }, caseFamiliesLabel),
+            (importsUnderscore(drawn), underscoreLabel),
             (crossing.contains { map.names[CrossCheckWorld.module(of: $0)] != nil }, crossingLabel)
         ]
         return parts.filter(\.0).map(\.1) + ["group \(drawn.group.rawValue)", "reach \(drawn.reach)"]

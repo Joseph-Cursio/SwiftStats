@@ -66,6 +66,37 @@ extension CrossCheckWorldPBT {
         #expect(isRight)
     }
 
+    @Test("an edge between two types whose names differ in case alone is no nesting family's")
+    func renamedFamiliesApartInCase() {
+        let site = CrossCheckSite(from: "Core/Desk", into: "Core/Lamp", end: .into)
+        let facts = CrossCheckCauses.inferredMember.planted(in: .sample, at: site).facts
+        let map = CrossCheckRenameMap(names: ["Desk": "LAMP"])
+        let renamed = CrossCheck.make(map.facts(facts))
+
+        #expect(Self.itemLines(renamed) == [
+            "edges index Core/LAMP > Core/Lamp: inferredReceiver",
+            "referrers index Core/Lamp > Core/LAMP: inferredReceiver"
+        ])
+        let isRight = Self.checkRename(CrossCheck.make(facts), renamed, by: map)
+        #expect(isRight)
+    }
+
+    /// Two of the three modules left out begin with an underscore. The one
+    /// imported here does too, and is compared.
+    @Test("an import of a module with a leading underscore is compared, not left out")
+    func renamedUnderscoreImport() {
+        let site = CrossCheckSite(from: "Core", into: "Argon", end: .into)
+        let facts = CrossCheckCauses.strayImport.planted(in: .sample, at: site).facts
+        let map = CrossCheckRenameMap(names: ["Argon": "_Argon"])
+        let renamed = CrossCheck.make(map.facts(facts))
+
+        #expect(Self.itemLines(renamed) == [
+            "modulePairs syntax Core > _Argon: unclassified", "moduleValues both Core > ceAll: unclassified"
+        ])
+        let isRight = Self.checkRename(CrossCheck.make(facts), renamed, by: map)
+        #expect(isRight)
+    }
+
     /// `Nail`'s record is named `Core.Frame.Nail`, so it is found by its last
     /// name, on a line that `Mate` starts. The two new names agree up to
     /// their first scalar past ASCII, where neither has anything.

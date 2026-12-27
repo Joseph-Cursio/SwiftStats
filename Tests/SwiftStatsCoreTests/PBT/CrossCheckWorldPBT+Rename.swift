@@ -23,7 +23,7 @@ extension CrossCheckWorldPBT {
     static let renameAntecedents = [
         CrossCheckWorldGen.plantedLabel, CrossCheckWorldGen.renamedModuleLabel, CrossCheckWorldGen.renamedNestedLabel,
         CrossCheckWorldGen.pastASCIILabel, CrossCheckWorldGen.reorderedLabel, CrossCheckWorldGen.nearFamiliesLabel,
-        CrossCheckWorldGen.crossingLabel
+        CrossCheckWorldGen.caseFamiliesLabel, CrossCheckWorldGen.underscoreLabel, CrossCheckWorldGen.crossingLabel
     ] + CrossCheckCause.Group.allCases.map { "group \($0.rawValue)" }
 
     /// The names of the sample's targets and a few of its types, renamed: the
@@ -75,8 +75,10 @@ extension CrossCheckWorldPBT {
     /// §6.2 and errata E8 and E9 write out, which keep theirs here.
     /// Why it might not: a rule may know a module by its name or a file by a
     /// type's, a name past ASCII may be cut or respelled, a prefix may be taken
-    /// for a whole component, and new names sort otherwise, so whatever takes
-    /// the first of several by name takes another one.
+    /// for a whole component, two names that differ in case for one, a leading
+    /// underscore for a module the design leaves out, and new names sort
+    /// otherwise, so whatever takes the first of several by name takes another
+    /// one.
     /// Oracle: metamorphic; shares the facts' and items' types with the
     /// product, and the names of those modules; planted defects:
     /// `changedFieldDetected`, `classifierByNameDetected`,
