@@ -9,11 +9,11 @@
 //
 //  Three things come from elsewhere:
 //  - The clause that names the files that couldn't be decoded
-//    (`; couldn't decode <file1>, <file2>`) isn't in the design. Its
+//    (`; couldn't decode <file1>, <file2>`) wasn't in the design. Its
 //    wording was handed to the author from the program's own comment, so
 //    the model can't tell whether that wording is right.
-//  - The warning has no file, where the design says `""`: settled before
-//    this was written.
+//  - The warning has no file, where the design said `""`: settled before
+//    this was written. The design has both as built since 2026-12-28.
 //  - What is there and isn't a file with a table, a directory of that name
 //    included, counts as a file that couldn't be decoded, and all six keys
 //    of a table are required: settled too.

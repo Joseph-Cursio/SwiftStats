@@ -94,10 +94,10 @@ struct PlatformTableLocatorPBT {
     /// … and the first that decodes wins"; "When none does, the table is
     /// …, and the scan warns"), and the header of `PlatformTableLocator`
     /// ("naming any table file that was there but didn't decode").
-    /// Why it might not: the clause that names the files is the program's,
-    /// not the design's, whose text also gives the warning an empty file
-    /// where the program gives none. Assumed bounds: no link, no file kept
-    /// from reading by its permissions and no directory given twice.
+    /// Why it might not: the design took the clause that names the files,
+    /// and the warning having no file, from the program (2026-12-28), so
+    /// its words can't judge those two. Assumed bounds: no link, no file
+    /// kept from reading by its permissions and no directory given twice.
     /// Oracle: reference (`TableLocatorModel`, written from the design's
     /// words by an author who had not read `PlatformTableLocator`);
     /// shares: `URL.path`, SwiftCodeMetrics' `PlatformTable`, and the

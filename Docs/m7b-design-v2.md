@@ -92,7 +92,7 @@ SwiftStats' own parse is reused: `SourceFileInput(path: file.path, tree: file.tr
 
 ### 1.2 Module names (`Coupling/ModuleNames.swift`)
 
-`ModuleNames(targets: package.targets)` holds `c99 → target` and `target → c99`, built from `DescribedTarget.name` and `.c99name`. `c99name` is decoded from describe, else computed by `C99Identifier.moduleName(of:)`. SwiftPM rejects two targets with one C99 name, so the map is a bijection. A clash, should one appear, makes the scan warn (`targets <a> and <b> share the C99 name <c99>; coupling uses <a>`) and keep the first target in `CodePointOrder`.
+`ModuleNames(targets: package.targets)` holds `c99 → target` and `target → c99`, built from `DescribedTarget.name` and `.c99name`. `c99name` is decoded from describe, else computed by `C99Identifier.moduleName(of:)`. SwiftPM rejects two targets with one C99 name, so the map is a bijection. A clash, should one appear, makes the scan warn (`targets <a> and <b> share the C99 name <c99>; coupling uses <a>`) and keep the first target in `CodePointOrder`. Said on 2026-12-28, as built: when more than two share a name, each later one has a warning of its own that names the first, and the warnings are in the order of their whole messages, by `NFC.precedes`, with `CodePointOrder` breaking ties.
 
 - **In:** `analyzeFile(_:module:)` and `analyzeModule(name:isTest:files:)` get `<C99>`. The probe's 3 key differences on SIP came from mixing the two forms (C3). Imports name C99 modules (`import generate_manual`), and `PackagePass` matches import names against the scanned module names (`SCM/Coupling/Package/PackagePass.swift:13-24`). So target names would lose every edge to a dashed target.
 - **Out:** these values pass through `names.target(of:)` when the name is a package C99 name, and keep it when it isn't (`Foundation`, `ArgumentParser` seen from SIP):
@@ -145,7 +145,7 @@ When none does, the table is `PlatformTable(sdkVersion: "missing", types: [], pr
 
 > `SwiftCodeMetrics' platform table wasn't found beside swiftstats (looked in <dir1>, …, <dir4>): platform types count as external, and coupling records "platform table: missing", so it doesn't compare with a scan that found the table. Copy SwiftCodeMetrics_SwiftCodeMetrics.bundle from the build's products folder beside the binary.`
 
-The warning's file is `""`, as for other package-level warnings. The located table's `sdkVersion` (27.2 for 0.3.0) becomes `MetricsInfo.platformTable` and a `swiftstats` option (§4).
+The warning has no file (corrected 2026-12-28: this said `""`). A table file that was there but didn't decode is named too, so the message tells it from one that wasn't there: after the directories, inside the parentheses, comes `; couldn't decode <file1>, …`, the files in the order they were tried (added 2026-12-28, as built). The located table's `sdkVersion` (27.2 for 0.3.0) becomes `MetricsInfo.platformTable` and a `swiftstats` option (§4).
 
 Unit tests that assert platform-name counts pass `.file(<Tests/Fixtures/Coupling/PlatformTable.json>)`, a small committed table with `sdkVersion: "fixture"` listing only the names the fixture uses. A future SCM table then can't move their numbers. Step 1 records which candidate `.located` used under `swift test` (SCM's own tests find the bundle there too). A test asserts that `.located` found a table whose `sdkVersion` isn't `missing`, so a layout change fails loudly instead of quietly adding the warning to every test scan. If no candidate works on one of the two build systems, step 1 adds that layout's path as a fifth candidate. It doesn't change the 35 test files that construct `PackageScanner`.
 
@@ -395,7 +395,7 @@ Since 2026-12-27 (issue 146) the cross-check tells types local to different func
 - `kindClass`: separates `SwiftInferCLI.Evidence` (a group) from `SwiftInferCore.Evidence` (critic §2.4).
 - `localTo`: `''` for non-local types; §3.4's SwiftStats key otherwise.
 
-SCM's `TypeKey` (module, path, file, localTo) is unique per result, and each part maps one to one, so identities are unique within a scan. Should two results still map to one identity (a file-scope disagreement could cause it), the second in SCM's order is dropped with the warning `SwiftCodeMetrics types <…> and <…> map to one identity; the second isn't stored`, and the `UNIQUE` constraint of §7.1 holds.
+SCM's `TypeKey` (module, path, file, localTo) is unique per result, and each part maps one to one, so identities are unique within a scan. Should two results still map to one identity (a file-scope disagreement could cause it), the second in SCM's order is dropped with the warning `SwiftCodeMetrics types <…> and <…> map to one identity; the second isn't stored`, and the `UNIQUE` constraint of §7.1 holds. The second type's edges, from it and to it, aren't stored either: they aren't given to the first, and they count in the edge warning of §2.4 (added 2026-12-28, as built).
 
 The cross-check maps a nominal syntax type to the index through `(module, typePath, typeFile)`, M7's `TypeIdentity`. Groups never map (they have no USR).
 
@@ -443,7 +443,7 @@ C3 found SCM's `module::text[ @ file]` equal to SwiftStats' key on every coll re
 
 ### 3.9 Ranges into tree offsets (`Coupling/TreeOffsets.swift`)
 
-The tree is decoded without the byte order mark (`Scan/SourceDecoding.swift:37, 64`), while SwiftStats' columns on line 1 of a BOM file carry +3 (C12). One helper turns a SwiftStats (line, column) into a tree `AbsolutePosition`: subtract `ParsedFile.byteOrderMarkLength` from the column on line 1, then call `SourceLocationConverter.position(ofLine:column:)`. §3.3's extension join, §2.4's attribution and §5.3's index sites all use it. The fixture's BOM file has an extension, a type, a function and a qualifier site on line 1 (§9.1).
+The tree is decoded without the byte order mark (`Scan/SourceDecoding.swift:37, 64`), while SwiftStats' columns on line 1 of a BOM file carry +3 (C12). One helper turns a SwiftStats (line, column) into a tree `AbsolutePosition`: subtract `ParsedFile.byteOrderMarkLength` from the column on line 1, then call `SourceLocationConverter.position(ofLine:column:)`. (Corrected 2026-12-28: the build keeps each file's line starts and adds the column to its line's, which gives the converter's offset for every place in the file. They differ outside it: for a line the file doesn't have the helper gives nil and the converter the file's start or end, and for a column outside its line the helper counts past the line's edge and the converter stops at it.) §3.3's extension join, §2.4's attribution and §5.3's index sites all use it. The fixture's BOM file has an extension, a type, a function and a qualifier site on line 1 (§9.1).
 
 ---
 
