@@ -50,13 +50,16 @@ extension CrossCheckCausesTests {
     func masksSayWhereTheCodeIs() {
         let abroad = Self.facts("foreignExtension", at: "Core/Desk > Ext/Cup")
         #expect(abroad.typeEdges.last?.mask.names == [
-            "edge", "sameTarget", "foreignTarget", "typeMention", "sitePlain"
+            "edge", "sameTarget", "foreignTarget", "typeMention", "siteForeignPlain"
         ])
         let home = Self.facts("foreignExtensionAtHome", at: "Core/Desk > Core/Lamp")
-        #expect(home.typeEdges.last?.mask.names == ["edge", "otherTarget", "foreignTarget", "typeMention", "sitePlain"])
+        #expect(home.typeEdges.last?.mask.names == [
+            "edge", "otherTarget", "foreignTarget", "typeMention", "siteForeignPlain"
+        ])
         let both = Self.facts("siblingsNamedAbroad", at: "Core/Outer.Left > Core/Outer.Right")
         #expect(both.typeEdges.last?.mask.names == [
-            "edge", "sameTarget", "otherTarget", "ownerTarget", "foreignTarget", "typeMention", "sitePlain"
+            "edge", "sameTarget", "otherTarget", "ownerTarget", "foreignTarget", "typeMention", "sitePlain",
+            "siteForeignPlain"
         ])
         let nested = Self.facts("nestedReferrer", at: "Core/Outer > Core/Outer.Left")
         #expect(nested.typeEdges.last?.mask.names == [

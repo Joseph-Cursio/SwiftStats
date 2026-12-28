@@ -295,7 +295,7 @@ extension CrossCheckTests {
     func extensionBeforeLocal() {
         let host = CrossCheckSamples.nominal("Core", "Host")
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
-        let foreign = Self.localFacts([.edge, .otherTarget, .foreignTarget, .typeMention, .sitePlain])
+        let foreign = Self.localFacts([.edge, .otherTarget, .foreignTarget, .typeMention, .siteForeignPlain])
         var placed = foreign
         placed.typeEdges = [CrossCheckSamples.row(host, ledger, mask: CrossCheckSamples.plainMention)]
 

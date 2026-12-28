@@ -9,9 +9,14 @@
 //  while SwiftCodeMetrics credits the local type. An index-only edge A → B
 //  is explained when a production syntax edge L → B exists, taken by full
 //  identity before §6.2's merge, from a nominal local type L whose owner is
-//  A. No mask bit is read, so member bits don't matter. The syntax-side
-//  twin, a syntax-only edge L → B whose source key isn't shared and whose
-//  one holder is local, is explained by an index edge from L's owner to B.
+//  A. M7 credits L itself with its functions, though. So when M7 has the
+//  edge L → B too, L may name B in those alone, and A's edge must have a
+//  mention that L's declaration can hold, a plain one or an attribute's
+//  name; one of default arguments, qualifiers or members alone is A's own
+//  (erratum E17). When M7 has no such edge, no mask bit is read: A was
+//  credited with L's mention, whatever its form. The syntax-side twin, a
+//  syntax-only edge L → B whose source key isn't shared and whose one
+//  holder is local, is explained by an index edge from L's owner to B.
 //  Referrers and cycles take the kind through §6.3.1's edge-item
 //  derivations.
 //
@@ -93,6 +98,10 @@ extension CrossCheck {
         /// stored property declares that, and so on.
         var surroundings: Set<CrossCheckKey> = []
     }
+
+    /// The mentions a local type's own declaration can hold where M7 credits
+    /// its owner.
+    private static let declarationSites: TypeEdgeMask = [.sitePlain, .siteAttributeName]
 
     /// The nominal key of the type the function record `record` sits
     /// in; nil when it has no type path.
@@ -318,13 +327,21 @@ extension CrossCheck {
 
     /// The pairs (A, B) of rule 13's index side: every production syntax
     /// edge from a nominal local type L to B, by full identity, with A
-    /// L's owner.
+    /// L's owner; but not where the index has the edge L → B too and A's
+    /// has no mention that L's declaration can hold (erratum E17).
     func localTypePlacements() -> Set<EdgeKey> {
         var found: Set<EdgeKey> = []
         for edges in syntaxEdges.values {
             for edge in edges where edge.source.kindClass == .nominal {
-                if let owner = localOwners[edge.source] {
-                    found.insert(EdgeKey(source: owner, target: facts.key(of: edge.target)))
+                guard let owner = localOwners[edge.source] else {
+                    continue
+                }
+                let target = facts.key(of: edge.target)
+                let placed = EdgeKey(source: owner, target: target)
+                let isOwn = indexEdges[EdgeKey(source: facts.key(of: edge.source), target: target)] != nil
+                    && indexEdges[placed]?.mask.isDisjoint(with: Self.declarationSites) == true
+                if isOwn == false {
+                    found.insert(placed)
                 }
             }
         }

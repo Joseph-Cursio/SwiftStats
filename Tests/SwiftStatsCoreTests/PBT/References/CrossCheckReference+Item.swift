@@ -61,18 +61,23 @@ extension CrossCheckReference {
         static let member = 1 << 15
         /// Bit 16: a mention in an attribute's name (erratum E10).
         static let siteAttributeName = 1 << 16
-        /// The five site bits.
+        /// Bit 17: a mention anywhere else, in an extension of the owner in
+        /// another target (erratum E17).
+        static let siteForeignPlain = 1 << 17
+        /// The six site bits.
         static let sites = siteQualifier | siteSignature | siteExtensionHead | sitePlain | siteAttributeName
+            | siteForeignPlain
         /// The four reference-class bits.
         static let referenceClasses = implicit | typeMention | memberCase | member
-        /// Every defined bit by its name, in bit order; bits 6, 7 and 17
+        /// Every defined bit by its name, in bit order; bits 6, 7 and 18
         /// onwards are reserved.
         static let named: [(name: String, bit: Int)] = [
             ("edge", edge), ("sameTarget", sameTarget), ("otherTarget", otherTarget), ("ownerTarget", ownerTarget),
             ("foreignTarget", foreignTarget), ("nested", nested), ("implicit", implicit),
             ("typeMention", typeMention), ("siteQualifier", siteQualifier), ("siteSignature", siteSignature),
             ("siteExtensionHead", siteExtensionHead), ("sitePlain", sitePlain), ("memberCase", memberCase),
-            ("member", member), ("siteAttributeName", siteAttributeName)
+            ("member", member), ("siteAttributeName", siteAttributeName),
+            ("siteForeignPlain", siteForeignPlain)
         ]
     }
 }

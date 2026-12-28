@@ -136,13 +136,24 @@ extension CrossCheckFactsGen {
     static let bothTargets = "a row in both targets"
     /// The label of an index-only edge whose rows' masks differ.
     static let twoMasks = "rows of two masks merged"
+    /// The label of an `extensionPlacement` edge with a reference at home and
+    /// its plain mentions abroad.
+    static let plainAbroad = "a plain mention abroad beside a reference at home"
+    /// The label of an unclassified edge with plain mentions at home and
+    /// abroad.
+    static let plainInBoth = "a plain mention at home and one abroad"
     /// Every label of this file.
-    static let maskLabels = [caseBesideMention, signatureBesideQualifier, bothTargets, twoMasks]
+    static let maskLabels = [
+        caseBesideMention, signatureBesideQualifier, bothTargets, twoMasks, plainAbroad, plainInBoth
+    ]
 
     /// How often a second class is OR-ed into a row's.
     static let extraClassRate: Float = 0.25
     /// The forms a mix takes, `anyTwo` as often as the others together.
     static let mixForms: [MixForm] = [.anyTwo, .anyTwo, .caseBesideMention, .signatureBesideQualifier]
+    /// Where the plain mention of a row in its owner's target and a third one
+    /// can be: abroad, at home, or in both.
+    static let plainPlaces = 3
     /// How often a row is in the referenced type's target and another.
     static let bothTargetsRate: Float = 0.1
 
@@ -165,6 +176,40 @@ extension CrossCheckFactsGen {
         case .signatureBesideQualifier:
             MaskMix(own: .qualifier, extra: .signature, bothTargets: both)
         }
+    }
+
+    /// `mask`, its plain mention where the row of `draw` can have it: abroad
+    /// when all its references are, and otherwise at home, abroad or both.
+    static func placed(_ mask: TypeEdgeMask, of draw: RowDraw) -> TypeEdgeMask {
+        guard draw.foreignTarget, mask.contains(.sitePlain) else {
+            return mask
+        }
+        let abroad = mask.subtracting(.sitePlain).union(.siteForeignPlain)
+        guard draw.ownerTarget else {
+            return abroad
+        }
+        return switch (draw.source + draw.target) % plainPlaces {
+        case 0:
+            abroad
+
+        case 1:
+            mask
+
+        default:
+            abroad.union(mask)
+        }
+    }
+
+    /// The labels of an edge `item` with a plain mention abroad.
+    private static func foreignLabels(of item: CrossCheckReference.Item, mask: Int) -> Set<String> {
+        typealias Mask = CrossCheckReference.Mask
+        guard mask & Mask.siteForeignPlain != 0 else {
+            return []
+        }
+        if item.kind == .extensionPlacement, mask & Mask.ownerTarget != 0 {
+            return [plainAbroad]
+        }
+        return item.kind == .unclassified && mask & Mask.sitePlain != 0 ? [plainInBoth] : []
     }
 
     /// The mask labels `facts` reach, given the reference's `items`.
@@ -200,6 +245,7 @@ extension CrossCheckFactsGen {
                mask & Mask.member == 0 {
                 labels.insert(caseBesideMention)
             }
+            labels.formUnion(foreignLabels(of: item, mask: mask))
             if item.kind == .signatureExpression, mask & Mask.siteQualifier != 0, mask & Mask.siteSignature != 0 {
                 labels.insert(signatureBesideQualifier)
             }

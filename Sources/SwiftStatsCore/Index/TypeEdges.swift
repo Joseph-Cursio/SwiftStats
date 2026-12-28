@@ -78,12 +78,13 @@ struct TypeEdges {
     /// rather than from type paths, finds a name written after a module
     /// selector, and spells a container without regard to the files' order;
     /// v4 counts imports, for the system modules and the module edges, in
-    /// the scanned files alone.
-    static let rule = "v4: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+    /// the scanned files alone; v5 tells a plain mention in an extension of
+    /// the owner in another target from one at home.
+    static let rule = "v5: every non-test referrer of a production type by USR, with the OR of: edge, same or "
         + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
-        + "attribute name, extension head, plain site, from SwiftStats' parse), enum case member, other member; "
-        + "and each target's system-module dependencies and its module edges' importing files, among the scanned "
-        + "files"
+        + "attribute name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case "
+        + "member, other member; and each target's system-module dependencies and its module edges' importing "
+        + "files, among the scanned files"
 
     /// The rows, in order.
     let rows: [Row]

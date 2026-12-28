@@ -51,7 +51,11 @@ extension CrossCheckPBT {
         facts.addBoth(ledger)
         facts.addBoth(auditor)
         facts.typeEdges = [
-            CrossCheckSamples.row(ledger, auditor, mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .sitePlain])
+            CrossCheckSamples.row(
+                ledger,
+                auditor,
+                mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .siteForeignPlain]
+            )
         ]
         return facts
     }

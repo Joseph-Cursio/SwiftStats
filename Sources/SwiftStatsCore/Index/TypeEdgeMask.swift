@@ -9,10 +9,10 @@
 //  referrer, against the owner's, and whether owner and referenced type
 //  are nested), its reference class (implicit; a type mention, with its
 //  site class from SwiftStats' parse, `ReferenceSite`; an enum case
-//  member; another member). Bits 6, 7 and 17 onwards are reserved: a
+//  member; another member). Bits 6, 7 and 18 onwards are reserved: a
 //  stored mask holding one is damaged. Bits are named, in bit order, as
-//  the scan JSON spells a mask, so the site class bit 16 (added for issue
-//  40) comes last.
+//  the scan JSON spells a mask, so the site class bits 16 (added for issue
+//  40) and 17 (issue 174) come last.
 //
 
 /// The reference classes, site classes and placement bits of one referrer
@@ -46,7 +46,7 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
     /// A type mention among an extension's extended type's generic
     /// arguments, or in its `where` clause.
     static let siteExtensionHead = Self(rawValue: 1 << 12)
-    /// A type mention at any other site.
+    /// A type mention at any other site, but for `siteForeignPlain`'s.
     static let sitePlain = Self(rawValue: 1 << 13)
     /// A non-implicit occurrence of a member of the type whose symbol is
     /// an enum case.
@@ -56,6 +56,9 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
     /// A type mention in an attribute's name (`@Lines`), its generic
     /// arguments included.
     static let siteAttributeName = Self(rawValue: 1 << 16)
+    /// For an owner referrer: a type mention at any other site, in an
+    /// extension of the owner declared in another target.
+    static let siteForeignPlain = Self(rawValue: 1 << 17)
 
     /// Every bit with its name, in bit order.
     static let named: [(bit: Self, name: String)] = [
@@ -73,12 +76,15 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
         (.sitePlain, "sitePlain"),
         (.memberCase, "memberCase"),
         (.member, "member"),
-        (.siteAttributeName, "siteAttributeName")
+        (.siteAttributeName, "siteAttributeName"),
+        (.siteForeignPlain, "siteForeignPlain")
     ]
     /// Every defined bit.
     static let defined = Self(named.map(\.bit))
-    /// The five site classes.
-    static let sites: Self = [.siteQualifier, .siteSignature, .siteExtensionHead, .sitePlain, .siteAttributeName]
+    /// The six site classes.
+    static let sites: Self = [
+        .siteQualifier, .siteSignature, .siteExtensionHead, .sitePlain, .siteAttributeName, .siteForeignPlain
+    ]
 
     /// The bits, raw.
     let rawValue: Int
@@ -88,7 +94,7 @@ struct TypeEdgeMask: OptionSet, Hashable, Sendable {
         Self.named.filter { contains($0.bit) }.map(\.name)
     }
 
-    /// Whether a reserved bit (6, 7, 17 onwards, or a negative value's
+    /// Whether a reserved bit (6, 7, 18 onwards, or a negative value's
     /// sign) is set.
     var hasReservedBits: Bool {
         rawValue & ~Self.defined.rawValue != 0

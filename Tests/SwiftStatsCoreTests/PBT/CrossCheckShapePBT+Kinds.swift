@@ -48,7 +48,7 @@ extension CrossCheckShapePBT {
     /// and whose mask decides its kind, in the order of their kinds, rule 11
     /// first, and `Poppy`'s, which rule 13 takes for its local `Petal`.
     static let maskedSources: [(path: String, mask: TypeEdgeMask)] = [
-        ("Sage", [.edge, .sameTarget, .foreignTarget, .typeMention, .sitePlain]),
+        ("Sage", [.edge, .sameTarget, .foreignTarget, .typeMention, .siteForeignPlain]),
         ("Rose", CrossCheckSamples.plainMention.union(.nested)),
         ("Poppy", CrossCheckSamples.plainMention),
         ("Orchid", [.edge, .sameTarget, .ownerTarget, .typeMention, .siteQualifier]),

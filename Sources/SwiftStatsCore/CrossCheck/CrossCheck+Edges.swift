@@ -80,6 +80,15 @@ extension CrossCheck {
         return (row.line ?? 0, row.column ?? 0) < (other.line ?? 0, other.column ?? 0)
     }
 
+    /// Whether a foreign extension places the edge with `mask` (rule 11):
+    /// every reference is in one, or every plain mention is, and the other
+    /// rules have a kind for what is left at home.
+    private static func isPlacedAbroad(_ mask: TypeEdgeMask) -> Bool {
+        mask.contains(.foreignTarget)
+            && (mask.contains(.ownerTarget) == false
+                || (mask.contains(.siteForeignPlain) && mask.contains(.sitePlain) == false))
+    }
+
     /// Rules 14, 15, 16, 21, 22 and 27 on `mask`.
     private static func referenceKinds(_ mask: TypeEdgeMask) -> [CrossCheckKind] {
         let mention = mask.contains(.typeMention)
@@ -239,8 +248,9 @@ extension CrossCheck {
 
     /// The kind of an index-only edge with merged mask `mask`: rules 1–5
     /// on both ends, 7 across modules, 11 for references all from a
-    /// foreign extension, 12 for one nesting family or bit `nested`, 13
-    /// for a local type of the source naming the target, 14 for a
+    /// foreign extension, or plain mentions all from one, 12 for one nesting
+    /// family or bit `nested`, 13 for a local type of the source naming the
+    /// target, 14 for a
     /// qualifier the only site, 15 for signature and extension-head sites,
     /// 16 for an attribute's name with no plain site, 21, 22 and 27 by
     /// reference class.
@@ -249,7 +259,7 @@ extension CrossCheck {
         if key.source.module != key.target.module {
             found.append(.crossModule)
         }
-        if mask.contains(.foreignTarget), mask.contains(.ownerTarget) == false {
+        if Self.isPlacedAbroad(mask) {
             found.append(.extensionPlacement)
         }
         if shareFamily(key.source, key.target) || mask.contains(.nested) {

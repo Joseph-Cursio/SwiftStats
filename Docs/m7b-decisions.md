@@ -116,6 +116,8 @@ The owner asked for issue 70 to be fixed, which supersedes two Known limits of 2
 
 ## Decided 2026-12-26, a type named at home and in an extension abroad (issue 174)
 
+Superseded on 2026-12-28 (below): the mask has the bit now.
+
 The property tests of the cross-check found the shape. The owner took the recommended option.
 
 1. **A type named at home where SwiftCodeMetrics doesn't read it, and plainly in an extension of the naming type in another target**, stays as it is: the edge and its referrer are `unclassified`, and it is a Known limit (`Docs/m7b-results.md`). No code changed, and `CrossCheckMixedPlacementTests` stays pinned.
@@ -137,3 +139,11 @@ The owner asked for issue 189 to be fixed. The issue listed three ways; this is 
 1. **A local type in the initial value or attributes of another local type's stored property** has that other type's owner (design erratum E16), at any depth. Outside every function and type, the outermost local type is the owner. It is what M7 credits, so row 13's sentence and its steps agree again.
 
 Not taken: reading the enclosing function out of SwiftCodeMetrics' key, which gives the same owner with more to parse; having M7 credit the outer local type, which would change stored type edges; and a Known limit, which the notes on the property tests had recommended.
+
+## Decided 2026-12-28, three gaps in the cross-check's rules (issue 174, and issue 146's list)
+
+The owner chose to fix issue 174 together with two items of issue 146's list that lie in the same code, knowing that packages scanned with `--index` need `scan --index` again. Design erratum E17 has the rules.
+
+1. **A plain mention in an extension abroad has its own mask bit**, the fix the decision of 2026-12-26 left possible. An edge with a mention at home that SwiftCodeMetrics doesn't read, and a plain one abroad, is `extensionPlacement`. A plain mention at home still stops it.
+2. **A local type's family reaches every type around it**, not only the nearest, unless a type on the way shares its key with another.
+3. **Where the index has the local type's edge too, `localTypePlacement` needs a mention that its declaration can hold in the owner's**, so an owner's default value, qualifier or member keeps its own kind.

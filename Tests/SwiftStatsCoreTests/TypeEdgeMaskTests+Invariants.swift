@@ -92,7 +92,8 @@ extension TypeEdgeMaskTests {
 
     @Test("""
         each mask keeps §5.2's rules: no reserved bit; one or both target bits; owner rows one or both placement \
-        bits, container rows none and never edge or nested; nested never edge; site bits exactly with typeMention
+        bits, container rows none and never edge or nested; nested never edge; site bits exactly with typeMention, the \
+        foreign plain one only in rows with a foreign reference and the plain one only beside a reference at home
         """, arguments: [RecordedFixture.coupling, .index])
     func masksKeepTheRules(_ fixture: RecordedFixture) throws {
         let harness = try CouplingHarness(fixture)
@@ -111,6 +112,9 @@ extension TypeEdgeMaskTests {
             #expect(mask.isSuperset(of: [.nested, .edge]) == false)
             #expect(mask.contains(.typeMention) == (mask.isDisjoint(with: TypeEdgeMask.sites) == false))
             #expect(mask.isDisjoint(with: [.implicit, .typeMention, .memberCase, .member]) == false)
+            #expect(mask.contains(.siteForeignPlain) == false || mask.contains(.foreignTarget))
+            #expect(mask.contains(.sitePlain) == false || mask.contains(.foreignTarget) == false
+                || mask.contains(.ownerTarget))
         }
     }
 

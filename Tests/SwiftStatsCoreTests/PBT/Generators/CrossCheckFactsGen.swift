@@ -203,7 +203,7 @@ enum CrossCheckFactsGen {
     /// How often a row is in its owner's target.
     static let ownerTargetRate: Float = 0.8
     /// How often a row is in a third target.
-    static let foreignTargetRate: Float = 0.2
+    static let foreignTargetRate: Float = 0.45
     /// How often a row is between nested types.
     static let nestedRate: Float = 0.1
     /// How often a row ORs `implicit` into its class's bits.

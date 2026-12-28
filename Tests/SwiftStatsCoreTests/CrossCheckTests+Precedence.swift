@@ -25,7 +25,11 @@ extension CrossCheckTests {
         facts.addBoth(ledger)
         facts.addBoth(auditor)
         facts.typeEdges = [
-            CrossCheckSamples.row(ledger, auditor, mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .sitePlain])
+            CrossCheckSamples.row(
+                ledger,
+                auditor,
+                mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .siteForeignPlain]
+            )
         ]
 
         #expect(CrossCheckListing.listings(CrossCheck.make(facts)) == [
@@ -45,7 +49,11 @@ extension CrossCheckTests {
         facts.addIndex(auditor, cycle: 1)
         facts.typeEdges = [
             CrossCheckSamples.row(auditor, ledger, mask: [.edge, .otherTarget, .ownerTarget, .typeMention, .sitePlain]),
-            CrossCheckSamples.row(ledger, auditor, mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .sitePlain])
+            CrossCheckSamples.row(
+                ledger,
+                auditor,
+                mask: [.edge, .sameTarget, .foreignTarget, .typeMention, .siteForeignPlain]
+            )
         ]
         let block = CrossCheck.make(facts)
         let cycle = try #require(block.items.last)

@@ -88,14 +88,18 @@ extension CrossCheckWorld {
 
     /// Adds the bits `evidence` to M7's row from the type `source` to the
     /// type `target`, for a reference in code of the target `container`: of
-    /// the type itself in its own target, of its extension in another.
+    /// the type itself in its own target, of its extension in another, where
+    /// a plain mention has a bit of its own.
     mutating func refer(_ source: String, _ target: String, from container: String, by evidence: TypeEdgeMask) {
         guard let from = usr(source), let into = usr(target) else {
             return
         }
         let isNested = Self.isNested(source, target)
         let placement: TypeEdgeMask = container == Self.module(of: source) ? .ownerTarget : .foreignTarget
-        let mask: TypeEdgeMask = [evidence, isNested ? .nested : .edge, placement, Self.scope(container, target)]
+        var mask: TypeEdgeMask = [evidence, isNested ? .nested : .edge, placement, Self.scope(container, target)]
+        if placement == .foreignTarget, mask.remove(.sitePlain) != nil {
+            mask.insert(.siteForeignPlain)
+        }
         let abroad = "Sources/\(container)/\(Self.path(of: source))+Group.swift"
         let file = container == Self.module(of: source) ? Self.file(of: source) : abroad
         link(IndexLink(source: from, container: nil, target: into, mask: mask, file: file))

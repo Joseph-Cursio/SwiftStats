@@ -326,28 +326,41 @@ struct CrossCheck {
     /// The nesting families of `key`: its own, each local holder's
     /// enclosing function record's, its owner's (rule 13), since a type
     /// declared in an initial value has no enclosing function record, and
-    /// that of the local type whose stored property declares it.
+    /// that of the local type whose stored property declares it; and those
+    /// of each of these types in turn, since a local type's family is that
+    /// of the outermost type around it. A type that several syntax types
+    /// could be leads no further.
     private func families(of key: CrossCheckKey) -> Set<NestingFamily> {
-        let own = NestingFamily(module: key.module, file: key.typeFile, outermost: key.outermost)
-        var found: Set<NestingFamily> = [own]
-        for holder in syntaxHolders[key] ?? [] where holder.identity.localTo.isEmpty == false {
-            if let enclosing = facts.functionTypes[holder.identity.localTo], let path = enclosing.typePath,
-               path.isEmpty == false {
-                found.insert(NestingFamily(
-                    module: enclosing.module,
-                    file: enclosing.typeFile ?? "",
-                    outermost: CrossCheckKey.outermost(of: path)
-                ))
+        var found: Set<NestingFamily> = []
+        var seen: Set<CrossCheckKey> = [key]
+        var next = [key]
+        while let type = next.popLast() {
+            found.insert(NestingFamily(module: type.module, file: type.typeFile, outermost: type.outermost))
+            let holders = syntaxHolders[type] ?? []
+            guard type == key || holders.count == 1 else {
+                continue
             }
-            var around = localSurroundings[holder.identity] ?? []
-            if let owner = localOwners[holder.identity] {
-                around.insert(owner)
-            }
-            for type in around {
-                found.insert(NestingFamily(module: type.module, file: type.typeFile, outermost: type.outermost))
+            for holder in holders where holder.identity.localTo.isEmpty == false {
+                found.formUnion(enclosingFamily(of: holder.identity))
+                var around = localSurroundings[holder.identity] ?? []
+                if let owner = localOwners[holder.identity] {
+                    around.insert(owner)
+                }
+                next += around.filter { seen.insert($0).inserted }
             }
         }
         return found
+    }
+
+    /// The nesting family of the type whose function the local syntax type
+    /// `identity` is declared in; empty when its record names none.
+    private func enclosingFamily(of identity: SyntaxTypeIdentity) -> Set<NestingFamily> {
+        guard let enclosing = facts.functionTypes[identity.localTo], let path = enclosing.typePath,
+              path.isEmpty == false else {
+            return []
+        }
+        let outermost = CrossCheckKey.outermost(of: path)
+        return [NestingFamily(module: enclosing.module, file: enclosing.typeFile ?? "", outermost: outermost)]
     }
 
     /// Lists `detail` as an item of `kind`, ordered by `key`, then

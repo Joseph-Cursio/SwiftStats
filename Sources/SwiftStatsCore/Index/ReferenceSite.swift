@@ -245,8 +245,10 @@ enum ReferenceSite: CaseIterable, Sendable {
         }
     }
 
-    /// The site class's bit in a `typeEdge` mask.
-    var bit: TypeEdgeMask {
+    /// The site class's bit in a `typeEdge` mask; a plain mention has one of
+    /// its own in an extension of the owner declared in another target
+    /// (`isForeign`), so that it can't be taken for one at home.
+    func bit(isForeign: Bool) -> TypeEdgeMask {
         switch self {
         case .attributeName:
             .siteAttributeName
@@ -255,7 +257,7 @@ enum ReferenceSite: CaseIterable, Sendable {
             .siteExtensionHead
 
         case .plain:
-            .sitePlain
+            isForeign ? .siteForeignPlain : .sitePlain
 
         case .qualifier:
             .siteQualifier

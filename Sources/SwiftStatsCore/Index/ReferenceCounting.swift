@@ -177,12 +177,11 @@ struct ReferenceCounting {
             bits.insert(.implicit)
         } else if occurrence.usr == type.usr {
             bits.insert(.typeMention)
-            if let site = sites.site(of: located) {
-                bits.insert(site.bit)
-            } else {
+            let site = sites.site(of: located)
+            if site == nil {
                 siteNotFound += 1
-                bits.insert(.sitePlain)
             }
+            bits.insert((site ?? .plain).bit(isForeign: bits.contains(.foreignTarget)))
         } else {
             bits.insert(occurrence.kind == IndexSymbolKind.enumConstant ? .memberCase : .member)
         }

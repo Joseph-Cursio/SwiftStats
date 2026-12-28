@@ -297,3 +297,88 @@ Feature: Which types a type depends on
       Then the type dependencies are:
         | type | depends on | found in       | why           |
         | Host | Tally      | the index only | nestingFamily |
+
+    # What Column's method names is Column's own dependency, so Shelf's comes from its default value alone. It was once
+    # `localTypePlacement`, as if Column's property had named Lamp.
+    Scenario: A default value, and a type declared in the method whose own method names the same type
+      Given the file Sources/Kit/Shelf.swift of module Kit:
+        """swift
+        struct Lamp {}
+        struct Shelf {
+            func take(_ kind: Any.Type = Lamp.self) {
+                struct Column { func light(_ lamp: Lamp) {} }
+            }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type   | depends on | found in       | why                 |
+        | Column | Lamp       | both           |                     |
+        | Shelf  | Lamp       | the index only | signatureExpression |
+
+    # The index credits Shelf with a protocol of Column's, here through its alias.
+    Scenario: A type declared in a method that conforms to two protocols by one alias
+      Given the file Sources/Kit/Shelf.swift of module Kit:
+        """swift
+        protocol Lit {}
+        protocol Tall {}
+        typealias Shown = Lit & Tall
+        struct Shelf {
+            func take() { struct Column: Shown {} }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type   | depends on | found in        | why                |
+        | Column | Lit        | the source only | localTypePlacement |
+        | Column | Tall       | the source only | localTypePlacement |
+        | Shelf  | Lit        | the index only  | localTypePlacement |
+        | Shelf  | Tall       | the index only  | localTypePlacement |
+
+  Rule: A type declared in a method belongs to the family of every type around it
+
+    # SwiftCodeMetrics counts no dependency inside a family. Only the nearest type around Leaf was once looked at, here
+    # Outer, so these were `unclassified`.
+    Scenario Outline: A type two methods deep that names <named>
+      Given the file Sources/Kit/Host.swift of module Kit:
+        """swift
+        struct Host {
+            func first() {
+                struct Outer {
+                    func second() { struct Leaf { func use(_ it: <named>) {} } }
+                }
+            }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type | depends on | found in       | why           |
+        | Leaf | <named>    | the index only | nestingFamily |
+
+      Examples: The nearest type, and the outermost
+        | named |
+        | Outer |
+        | Host  |
+
+  Rule: A dependency only an extension in another module makes is explained by where it is
+
+    # SwiftCodeMetrics counts an extension apart from its type, and the index counts both as the type. It also doesn't
+    # read a default value. Together the two were once `unclassified`.
+    Scenario: An extension in another module, and a default value in the type's own
+      Given the file Sources/Core/Core.swift of module Core:
+        """swift
+        public struct Lamp {}
+        public struct Shelf {
+            public func take(_ kind: Any.Type = Lamp.self) {}
+        }
+        """
+      And the file Sources/Shop/Shop.swift of module Shop:
+        """swift
+        import Core
+
+        extension Shelf { public func light(_ lamp: Lamp) {} }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type  | depends on | found in       | why                |
+        | Shelf | Lamp       | the index only | extensionPlacement |

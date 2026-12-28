@@ -21,6 +21,12 @@
 //  a syntax-only edge L → B whose key one syntax type alone holds, that
 //  type local, no second USR on the key, and an index edge from L's owner
 //  to B.
+//  Where the index has L → B as well, L may name B in its functions alone,
+//  so A's edge must then hold a mention that L's declaration can be: a plain
+//  one or an attribute's name (design erratum E17).
+//  Rule 11, `extensionPlacement`, also takes an index-only edge with code at
+//  home when what is plainly named is named in an extension abroad only
+//  (design erratum E17).
 //  Rule 16, `attributeName` (design erratum E10): the type is named as an
 //  attribute, at any site beside it that SwiftCodeMetrics doesn't walk, but
 //  nowhere at a plain site, which SwiftCodeMetrics should have seen.
@@ -75,6 +81,13 @@ extension CrossCheckReferenceRun {
             && (outer.typeFile.isEmpty || outer.typeFile == inner.typeFile)
     }
 
+    /// Whether `mask` has a mention as a type's own declaration makes them,
+    /// in a property's type or value, a case, a clause or a wrapper's name.
+    static func namesAsDeclared(_ mask: Int) -> Bool {
+        typealias Mask = CrossCheckReference.Mask
+        return mask & Mask.sitePlain != 0 || mask & Mask.siteAttributeName != 0
+    }
+
     /// Both sides' edges and the edge items.
     func edgeSets() -> EdgeSets {
         var sets = EdgeSets()
@@ -95,7 +108,10 @@ extension CrossCheckReferenceRun {
             }
             let key = EdgeKey(source: edge.source.key, target: edge.target.key)
             if !edge.source.key.isGroup, !edge.source.localTo.isEmpty, let owner = owners[edge.source].flatMap(\.self) {
-                sets.localPairs.insert(EdgeKey(source: owner, target: edge.target.key))
+                let ofOwner = EdgeKey(source: owner, target: edge.target.key)
+                if sets.index[key] == nil || Self.namesAsDeclared(sets.index[ofOwner] ?? 0) {
+                    sets.localPairs.insert(ofOwner)
+                }
             }
             var merge = sets.syntax[key] ?? SyntaxMerge()
             merge.kinds.formUnion(edge.kinds)
@@ -125,10 +141,14 @@ extension CrossCheckReferenceRun {
         let signatureSites = Mask.siteSignature | Mask.siteExtensionHead
         let member = mask & Mask.member != 0
         let signatureOnly = sites & ~(Mask.siteQualifier | signatureSites) == 0 && sites & signatureSites != 0
-        let attribute = sites & Mask.siteAttributeName != 0 && sites & Mask.sitePlain == 0
+        let attribute = sites & Mask.siteAttributeName != 0
+            && sites & (Mask.sitePlain | Mask.siteForeignPlain) == 0
+        let abroad = mask & Mask.foreignTarget != 0
+        let home = mask & Mask.ownerTarget != 0
+        let plainOnlyAbroad = sites & Mask.siteForeignPlain != 0 && sites & Mask.sitePlain == 0
         let rules: [(applies: Bool, kind: Kind)] = [
             (key.source.module != key.target.module, .crossModule),
-            (mask & Mask.foreignTarget != 0 && mask & Mask.ownerTarget == 0, .extensionPlacement),
+            (abroad && (!home || plainOnlyAbroad), .extensionPlacement),
             (shareFamily(key.source, key.target) || mask & Mask.nested != 0, .nestingFamily),
             (local, .localTypePlacement),
             (mention && sites == Mask.siteQualifier, .qualifierReference),

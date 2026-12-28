@@ -79,7 +79,9 @@ enum TypeEdgeMaskModel {
                 bits.insert(.implicit)
             } else if occurrence.usr == referenced {
                 bits.insert(.typeMention)
-                bits.insert(sites.site(of: located)?.bit ?? .sitePlain)
+                let site = sites.site(of: located)?.bit(isForeign: false) ?? .sitePlain
+                // Design erratum E17: a plain mention abroad has a bit of its own.
+                bits.insert(site == .sitePlain && bits.contains(.foreignTarget) ? .siteForeignPlain : site)
             } else if occurrence.kind == IndexSymbolKind.enumConstant {
                 bits.insert(.memberCase)
             } else {

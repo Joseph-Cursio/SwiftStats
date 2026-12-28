@@ -2183,9 +2183,9 @@ KIND_CLASSES = {"nominal", "extensionGroup"}
 MASK_BITS = [(0, "edge"), (1, "sameTarget"), (2, "otherTarget"), (3, "ownerTarget"), (4, "foreignTarget"),
              (5, "nested"), (8, "implicit"), (9, "typeMention"), (10, "siteQualifier"), (11, "siteSignature"),
              (12, "siteExtensionHead"), (13, "sitePlain"), (14, "memberCase"), (15, "member"),
-             (16, "siteAttributeName")]
+             (16, "siteAttributeName"), (17, "siteForeignPlain")]
 NAMED_MASK = sum(1 << bit for bit, _ in MASK_BITS)
-SITE_BITS = (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 16)
+SITE_BITS = (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 16) | (1 << 17)
 # Design 5.1: a container referrer's description starts with one of these.
 CONTAINER_PREFIXES = ("record:", "symbol:", "type:", "file:")
 TYPE_EDGE_FROM = ["fromUsr", "fromModule", "fromTypePath", "fromTypeFile"]
@@ -2881,6 +2881,10 @@ def type_edge_problems(edges):
             problems.append(f"{name}: nested and edge together")
         if mask & SITE_BITS and not mask & (1 << 9):
             problems.append(f"{name}: a site bit without typeMention")
+        if mask & (1 << 13) and mask & ((1 << 3) | (1 << 4)) == 1 << 4:
+            problems.append(f"{name}: a plain site at home in a row with foreign references alone (erratum E17)")
+        if mask & (1 << 17) and not mask & (1 << 4):
+            problems.append(f"{name}: a foreign plain site without a foreign reference (erratum E17)")
         pair = (row["toUsr"], row["fromUsr"], container)
         if pair in pairs:
             problems.append(f"{name}: the pair {pair} is stored twice")
@@ -2967,12 +2971,14 @@ def mode_rows(args):
 # and marked "Reading <n>" below (54 onwards).
 
 # Design 5.5: the `edges:` option's text, verbatim (reading 54), as erratum
-# E10 amends it, the attribute name among the sites, and the importing files
-# since token v4 (2026-12-26).
-EDGES_RULE = ("v4: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+# E10 amends it, the attribute name among the sites, the importing files
+# since token v4 (2026-12-26), and the foreign plain site since v5 (erratum
+# E17, issue 174).
+EDGES_RULE = ("v5: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
-              "name, extension head, plain site, from SwiftStats' parse), enum case member, other member; and "
-              "each target's system-module dependencies and its module edges' importing files, among the scanned files")
+              "name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case member, "
+              "other member; and each target's system-module dependencies and its module edges' importing files, "
+              "among the scanned files")
 MASK_BIT = {name: 1 << bit for bit, name in MASK_BITS}
 # Design 5.3's site classes as the probe's `sites` mode spells them, in the
 # order its steps are tried (attributeName's between 3 and 4, erratum E10).
@@ -3137,7 +3143,8 @@ class EdgeModel:
             told_by = referrer if by_usr else tuple(nfc(part) for part in referrer)
             evidence = self.pairs.get((told_by, referenced))
             if evidence is None:
-                evidence = {"mask": 0, "first": None, "mentions": set(), "referrer": referrer, "spellings": set()}
+                evidence = {"mask": 0, "first": None, "mentions": set(), "foreign": set(), "referrer": referrer,
+                            "spellings": set()}
                 self.pairs[(told_by, referenced)] = evidence
             evidence["spellings"].add(referrer)
             if owner is None:
@@ -3148,6 +3155,8 @@ class EdgeModel:
                 evidence["first"] = position
             if mention is not None:
                 evidence["mentions"].add(mention)
+                if mask & MASK_BIT["foreignTarget"]:
+                    evidence["foreign"].add(mention)
                 self.mentions[path].add(mention[1:])
                 self.mention_usrs[mention].add(usr)
             self.notes["counted references"] += 1
@@ -3197,7 +3206,8 @@ class EdgeModel:
 
     def apply_sites(self, answers):
         """Each mention's site bit from the probe; a mention with no token
-        is plain and counted (design 5.1, 5.3 step 1; reading 66). Returns
+        is plain and counted (design 5.1, 5.3 step 1; reading 66), and a
+        plain one abroad has a bit of its own (erratum E17). Returns
         problems with the answer itself."""
         problems = []
         for file in answers.get("files", []):
@@ -3215,7 +3225,10 @@ class EdgeModel:
         for evidence in self.pairs.values():
             for mention in evidence["mentions"]:
                 site = self.sites.get(mention)
-                evidence["mask"] |= SITE_MASK.get(site, SITE_MASK["plain"])
+                bit = SITE_MASK.get(site, SITE_MASK["plain"])
+                if bit == SITE_MASK["plain"] and mention in evidence["foreign"]:
+                    bit = MASK_BIT["siteForeignPlain"]  # Erratum E17: an extension of the owner in another target
+                evidence["mask"] |= bit
                 if site is None:
                     for usr in self.mention_usrs[mention]:
                         not_found.add(mention[:3] + (usr,))
@@ -3638,6 +3651,10 @@ def mode_edges(args):
 # in several spellings in the one that comes first by code points. A container's
 # description follows the same rule among the rows of its one referrer. Module
 # pairs compare as they are.
+# Design 6.3's erratum E17 (issue 174) tells a plain mention in an extension
+# abroad from one at home (rule 11), follows a local type's family through the
+# types around it (rule 12) and, where the index has the local type's own edge
+# too, wants a mention that can be its in the owner's edge (rule 13).
 # Design 6.3's erratum E15 (issue 147): a syntax-only edge no rule explains is
 # `buildConfiguration` when every reference behind it is in an `#if`.
 CROSS_KINDS = [(number, name, group) for number, (name, group) in enumerate([
@@ -3694,6 +3711,10 @@ ITEM_FIELDS = {
 ENDPOINT_FIELDS = {"module", "typePath", "typeFile", "kindClass", "localTo", "sharedBy"}
 QUALIFIER, SIGNATURE, EXTENSION_HEAD = (1 << 10), (1 << 11), (1 << 12)
 REFERENCE_CLASSES = (1 << 8) | (1 << 9) | (1 << 14) | (1 << 15)
+# Erratum E17: the mentions a local type's stored property, case or clause can
+# be, so what rule 13 looks for in its owner's edge when M7 has the local
+# type's own.
+DECLARATION_SITES = MASK_BIT["sitePlain"] | MASK_BIT["siteAttributeName"]
 
 
 def mask_value(names, problems, where):
@@ -4157,18 +4178,26 @@ class CrossModel:
         """Rule 12's syntax nesting families of a key (reading 79), by
         outermost names without backticks (erratum E12); a local type has
         its `localTo` record's family, its rule 13 owner's, and those of the
-        local types whose stored properties it is in (issue 189)."""
-        module, path, file, _ = key[:4]
-        found = {(module, file, path_names(path)[0])}
-        for holder in self.syntax_holders.get(key, []):
-            record = self.function_records.get(holder["localTo"]) if holder["localTo"] else None
-            if record and record[1]:
-                found.add((record[0], record[2] or "", path_names(record[1])[0]))
-            owner = self.local_owners.get(holder["identity"]) if holder["localTo"] else None
-            around = self.local_surroundings.get(holder["identity"], ()) if holder["localTo"] else ()
-            for other in (owner, *around):
-                if other is not None:
-                    found.add((other[0], other[2], path_names(other[1])[0]))
+        local types whose stored properties it is in (issue 189), and what
+        each of these has in turn, one that several syntax types hold aside
+        (erratum E17)."""
+        found, asked, waiting = set(), {key}, [key]
+        while waiting:
+            current = waiting.pop()
+            found.add((current[0], current[2], path_names(current[1])[0]))
+            holders = self.syntax_holders.get(current, [])
+            if current != key and len(holders) > 1:
+                continue
+            for holder in holders:
+                if not holder["localTo"]:
+                    continue
+                record = self.function_records.get(holder["localTo"])
+                if record and record[1]:
+                    found.add((record[0], record[2] or "", path_names(record[1])[0]))
+                around = {self.local_owners.get(holder["identity"]),
+                          *self.local_surroundings.get(holder["identity"], ())} - {None} - asked
+                asked |= around
+                waiting += around
         return found
 
     def one_family(self, first, second):
@@ -4394,7 +4423,10 @@ class CrossModel:
         found = self.member_rules(source) + self.member_rules(target)
         if source[0] != target[0]:
             found.append(KIND_NUMBER["crossModule"])
-        if mask & MASK_BIT["foreignTarget"] and not mask & MASK_BIT["ownerTarget"]:
+        # Erratum E17: also where the plain mentions are all abroad, beside
+        # references at home that another rule reads.
+        if mask & MASK_BIT["foreignTarget"] and (not mask & MASK_BIT["ownerTarget"] or (
+                mask & MASK_BIT["siteForeignPlain"] and not mask & MASK_BIT["sitePlain"])):
             found.append(KIND_NUMBER["extensionPlacement"])
         if self.one_family(source, target) or mask & MASK_BIT["nested"]:
             found.append(KIND_NUMBER["nestingFamily"])
@@ -4407,7 +4439,8 @@ class CrossModel:
         if mention and sites and not sites & ~(QUALIFIER | SIGNATURE | EXTENSION_HEAD) and sites & (
                 SIGNATURE | EXTENSION_HEAD):
             found.append(KIND_NUMBER["signatureExpression"])
-        if mention and sites & MASK_BIT["siteAttributeName"] and not sites & MASK_BIT["sitePlain"]:
+        if mention and sites & MASK_BIT["siteAttributeName"] and not sites & (
+                MASK_BIT["sitePlain"] | MASK_BIT["siteForeignPlain"]):
             found.append(KIND_NUMBER["attributeName"])  # The other sites and members don't matter (erratum E10)
         member, member_case = mask & MASK_BIT["member"], mask & MASK_BIT["memberCase"]
         if not mention and member:
@@ -4597,15 +4630,23 @@ class CrossModel:
         by full identity before design 6.2's merge, from a local type L whose
         owner is A (readings 90, 103): the index-only edges A -> B that
         `localTypePlacement` explains (Docs/m7b-decisions.md, 2026-12-10;
-        design 9.1 erratum E5; reading 89)."""
+        design 9.1 erratum E5; reading 89). Where the index has L -> B too,
+        only an A -> B with a mention L's declaration can hold (erratum
+        E17)."""
         found = set()
         for edges in syntax.values():
             for edge in edges:
                 if edge["from"][3] != "nominal":
                     continue
                 owner = self.local_owners.get(same_text(edge["from"]))
-                if owner is not None:
-                    found.add((owner, self.key_of(edge["to"])))
+                if owner is None:
+                    continue
+                target = self.key_of(edge["to"])
+                placed = self.index_edges.get((owner, target))
+                if (self.key_of(edge["from"]), target) in self.index_edges and placed is not None and not (
+                        placed["mask"] & DECLARATION_SITES):
+                    continue
+                found.add((owner, target))
         return found
 
     def local_twin(self, source, target):

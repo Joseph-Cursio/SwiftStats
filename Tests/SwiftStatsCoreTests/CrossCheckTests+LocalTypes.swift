@@ -14,7 +14,9 @@ import Testing
 /// enclosing function's type and SwiftCodeMetrics to the local type. An
 /// index-only edge A → B is `localTypePlacement` when a syntax edge L → B
 /// exists, by full identity, from a local type L whose owner is A,
-/// whatever the edge's mask; its referrer follows the edge. Here L's
+/// whatever the edge's mask, unless the index has L → B too and the mask no
+/// mention that L's declaration can hold, a plain one or an attribute's name
+/// (erratum E17); its referrer follows the edge. Here L's
 /// `localTo` record has a type path, which gives the owner; the other
 /// owner steps are `CrossCheckTests+LocalOwners` and
 /// `CrossCheckTests+OwnerBranches`. The syntax-side twin, a
@@ -24,17 +26,41 @@ import Testing
 /// before them come first; rule 13 comes before the site, reference-class
 /// and alias rules.
 extension CrossCheckTests {
-    /// The masks rule 13 wins over, as bit names added to `edge`,
-    /// `sameTarget` and `ownerTarget`, with the kind each gives without a
-    /// local type (rules 14, 15, 21, 22, 27, and none for the fixture's
-    /// own mask).
-    static let localMasks: [(names: [String], alone: CrossCheckKind)] = [
-        (["typeMention", "siteQualifier"], .qualifierReference),
-        (["typeMention", "siteSignature"], .signatureExpression),
-        (["implicit", "member"], .inferredReceiver),
-        (["memberCase"], .implicitMemberCase),
-        (["implicit"], .implicitOnly),
-        (["implicit", "typeMention", "sitePlain", "member"], .unclassified)
+    /// A mask, as bit names added to `edge`, `sameTarget` and `ownerTarget`.
+    struct LocalMask: Sendable, CustomTestStringConvertible {
+        /// The names.
+        let names: [String]
+        /// The kind it gives without a local type.
+        let alone: CrossCheckKind
+        /// Whether rule 13 wins over that kind beside the local type's own
+        /// index edge.
+        let isLocal: Bool
+
+        /// The names.
+        var testDescription: String {
+            names.joined(separator: " ")
+        }
+    }
+
+    /// Masks of each kind.
+    static let localMasks = [
+        LocalMask(names: ["typeMention", "siteQualifier"], alone: .qualifierReference, isLocal: false),
+        LocalMask(names: ["typeMention", "siteSignature"], alone: .signatureExpression, isLocal: false),
+        LocalMask(
+            names: ["typeMention", "siteQualifier", "siteSignature", "member"],
+            alone: .signatureExpression,
+            isLocal: false
+        ),
+        LocalMask(names: ["implicit", "member"], alone: .inferredReceiver, isLocal: false),
+        LocalMask(names: ["memberCase"], alone: .implicitMemberCase, isLocal: false),
+        LocalMask(names: ["implicit"], alone: .implicitOnly, isLocal: false),
+        LocalMask(
+            names: ["implicit", "typeMention", "siteAttributeName", "member"],
+            alone: .attributeName,
+            isLocal: true
+        ),
+        LocalMask(names: ["typeMention", "siteSignature", "sitePlain"], alone: .unclassified, isLocal: true),
+        LocalMask(names: ["implicit", "typeMention", "sitePlain", "member"], alone: .unclassified, isLocal: true)
     ]
 
     /// `Core.Host`, `Core.Ledger` and a local `Core.Collector` in
@@ -92,17 +118,42 @@ extension CrossCheckTests {
         ])
     }
 
-    @Test("rule 13 reads no mask: it comes before the site, reference-class and alias rules", arguments: localMasks)
-    func localBeforeMaskRules(names: [String], alone: CrossCheckKind) throws {
-        let mask = try #require(TypeEdgeMask(names: names)).union([.edge, .sameTarget, .ownerTarget])
+    @Test("rule 13 reads no mask where the index lacks the local type's own edge", arguments: localMasks)
+    func localBeforeMaskRules(_ example: LocalMask) throws {
+        let mask = try #require(TypeEdgeMask(names: example.names)).union([.edge, .sameTarget, .ownerTarget])
         let host = CrossCheckSamples.nominal("Core", "Host")
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")
-        var unexplained = Self.localFacts(mask)
-        unexplained.functionTypes = [:]
+        let collector = CrossCheckSamples.local("Core", "Collector", in: "Core.Host.make()")
+        let facts = Self.localFacts(mask)
+        var unowned = facts
+        unowned.functionTypes = [:]
 
-        #expect(Self.listings(Self.localFacts(mask), in: .edges).first
-            == Self.edgeListing("index", .localTypePlacement, host, ledger))
-        #expect(Self.listings(unexplained, in: .edges).first == Self.edgeListing("index", alone, host, ledger))
+        #expect(Self.listings(facts, in: .edges) == [
+            Self.edgeListing("index", .localTypePlacement, host, ledger),
+            Self.edgeListing("syntax", .localTypePlacement, collector, ledger)
+        ])
+        #expect(Self.listings(unowned, in: .edges).first == Self.edgeListing("index", example.alone, host, ledger))
+        #expect(Self.matchesReference(facts))
+    }
+
+    /// The local type may name the target in its methods alone, which M7
+    /// credits to it, so the owner's edge says whether it is the owner's own.
+    @Test(
+        "rule 13, where the index has the local type's edge too, takes a mention its declaration can hold",
+        arguments: localMasks
+    )
+    func ownerBesideLocalEdge(_ example: LocalMask) throws {
+        let mask = try #require(TypeEdgeMask(names: example.names)).union([.edge, .sameTarget, .ownerTarget])
+        let host = CrossCheckSamples.nominal("Core", "Host")
+        let ledger = CrossCheckSamples.nominal("Core", "Ledger")
+        let collector = CrossCheckSamples.local("Core", "Collector", in: "Core.Host.make()")
+        var facts = Self.localFacts(mask)
+        facts.typeEdges.append(CrossCheckSamples.row(collector, ledger, mask: CrossCheckSamples.plainMention))
+
+        #expect(Self.listings(facts, in: .edges) == [
+            Self.edgeListing("index", example.isLocal ? .localTypePlacement : example.alone, host, ledger)
+        ])
+        #expect(Self.matchesReference(facts))
     }
 
     @Test("nestingFamily (12) before localTypePlacement (13): a local type naming a type of its owner's family")

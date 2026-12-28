@@ -57,12 +57,10 @@
 //    type (`namelessConditionalType`), and whether they are one family;
 //  - a type under an `#if` that the index holds all the same.
 //
-//  One shape is left out because a meaning and a rule disagree, and the item
-//  is `unclassified`:
-//  - a type named at home where SwiftCodeMetrics doesn't read it (in a
-//    default argument, say), or not named at all, and plainly in an extension
-//    in another target. Each reference has a meaning, but the mask doesn't
-//    say which was where (`CrossCheckMixedPlacementTests`).
+//  One shape has examples instead, `CrossCheckMixedPlacementTests`: a type
+//  named at home where SwiftCodeMetrics doesn't read it (in a default
+//  argument, say), or used without its name, and plainly in an extension in
+//  another target.
 //
 //  Of the shapes a meaning does settle, these have no entry, so the reference
 //  model alone judges them:

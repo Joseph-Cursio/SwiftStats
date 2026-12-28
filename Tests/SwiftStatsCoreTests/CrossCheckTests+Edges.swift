@@ -52,6 +52,12 @@ extension CrossCheckTests {
         (["implicit", "typeMention", "siteQualifier"], .qualifierReference),
         ([], .unclassified),
         (["foreignTarget", "typeMention", "sitePlain"], .unclassified),
+        (["foreignTarget", "typeMention", "siteForeignPlain"], .extensionPlacement),
+        (["foreignTarget", "typeMention", "siteSignature", "siteForeignPlain"], .extensionPlacement),
+        (["foreignTarget", "typeMention", "siteAttributeName", "siteForeignPlain"], .extensionPlacement),
+        (["foreignTarget", "implicit", "typeMention", "member", "siteForeignPlain"], .extensionPlacement),
+        (["foreignTarget", "typeMention", "sitePlain", "siteForeignPlain"], .unclassified),
+        (["foreignTarget", "typeMention", "siteSignature"], .signatureExpression),
         (["nested", "typeMention", "sitePlain"], .nestingFamily),
         (["nested", "typeMention", "siteAttributeName"], .nestingFamily)
     ]
@@ -107,7 +113,7 @@ extension CrossCheckTests {
         facts.addBoth(ledger)
         facts.addBoth(auditor)
         facts.typeEdges = [
-            CrossCheckSamples.row(auditor, ledger, mask: [.sameTarget, .foreignTarget, .typeMention, .sitePlain])
+            CrossCheckSamples.row(auditor, ledger, mask: [.sameTarget, .foreignTarget, .typeMention, .siteForeignPlain])
         ]
 
         #expect(CrossCheckListing.listings(CrossCheck.make(facts)) == [
@@ -124,14 +130,20 @@ extension CrossCheckTests {
         facts.addBoth(ledger)
         facts.addBoth(shop)
         facts.typeEdges = [
-            CrossCheckSamples.row(ledger, shop, mask: [.edge, .otherTarget, .foreignTarget, .typeMention, .sitePlain])
+            CrossCheckSamples.row(
+                ledger,
+                shop,
+                mask: [.edge, .otherTarget, .foreignTarget, .typeMention, .siteForeignPlain]
+            )
         ]
         var owned = facts
         owned.typeEdges = [
             CrossCheckSamples.row(
                 ledger,
                 shop,
-                mask: [.edge, .otherTarget, .foreignTarget, .ownerTarget, .typeMention, .sitePlain]
+                mask: [
+                    .edge, .otherTarget, .foreignTarget, .ownerTarget, .typeMention, .sitePlain, .siteForeignPlain
+                ]
             )
         ]
 

@@ -121,13 +121,13 @@ struct TypeEdgeMaskTests {
         Expected(
             referenced: "CouplingCore.Shop",
             from: "CouplingCore.Ledger",
-            mask: "edge otherTarget foreignTarget typeMention sitePlain member",
+            mask: "edge otherTarget foreignTarget typeMention member siteForeignPlain",
             first: "Sources/CouplingExt/Ledger+Stock.swift:7:41"
         ),
         Expected(
             referenced: "CouplingExt.Auditor",
             from: "CouplingCore.Ledger",
-            mask: "edge sameTarget foreignTarget typeMention sitePlain member",
+            mask: "edge sameTarget foreignTarget typeMention member siteForeignPlain",
             first: "Sources/CouplingExt/Ledger+Audit.swift:7:28"
         ),
         // Containers with no owner: no placement bits beside the target.

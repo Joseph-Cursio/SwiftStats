@@ -20,7 +20,9 @@
 //  - a key's nesting families are (module, typeFile, the path's first
 //    component), plus, for each local syntax type holding it, its `localTo`
 //    record's (module, typeFile, the record's type path's first
-//    component) and its rule 13 owner's (issue 55). Two keys share a family when a member of one set and a
+//    component) and its rule 13 owner's (issue 55), and so on from the owner
+//    outwards while one syntax type alone holds it (design erratum E17). Two
+//    keys share a family when a member of one set and a
 //    member of the other have the same module and outermost name and the
 //    same type file or one of the two type files empty (reading 79, as
 //    amended by design erratum E8: a private member of a family
@@ -178,14 +180,39 @@ struct CrossCheckReferenceRun {
 
     /// `key`'s syntax nesting families (rule 12).
     func families(of key: Key) -> Set<FamilyKey> {
-        var found: Set<FamilyKey> = [FamilyKey(module: key.module, typeFile: key.typeFile, outermost: key.outermost)]
+        nest(of: key).reduce(into: declaringFamilies(of: key)) { found, around in
+            found.insert(FamilyKey(module: around.module, typeFile: around.typeFile, outermost: around.outermost))
+            if syntaxHolders[around]?.count == 1 {
+                found.formUnion(declaringFamilies(of: around))
+            }
+        }
+    }
+
+    /// `key` and the types around it, outwards: each round adds the owners
+    /// and the surrounding types of what the last one found, until none is
+    /// new. Past `key`, only a type one syntax type holds leads on.
+    private func nest(of key: Key) -> Set<Key> {
+        var found: Set<Key> = [key]
+        var last = found
+        while !last.isEmpty {
+            let leading = last.filter { $0 == key || syntaxHolders[$0]?.count == 1 }
+            let around = leading.flatMap { type in
+                (syntaxHolders[type] ?? []).flatMap { holder in
+                    [owners[holder.identity].flatMap(\.self)].compactMap(\.self)
+                        + Array(surroundings[holder.identity] ?? [])
+                }
+            }
+            last = Set(around).subtracting(found)
+            found.formUnion(last)
+        }
+        return found
+    }
+
+    /// The families of the functions the local syntax types holding `key`
+    /// are declared in.
+    private func declaringFamilies(of key: Key) -> Set<FamilyKey> {
+        var found: Set<FamilyKey> = []
         for holder in syntaxHolders[key] ?? [] where !holder.identity.localTo.isEmpty {
-            if let owner = owners[holder.identity].flatMap(\.self) {
-                found.insert(FamilyKey(module: owner.module, typeFile: owner.typeFile, outermost: owner.outermost))
-            }
-            for around in surroundings[holder.identity] ?? [] {
-                found.insert(FamilyKey(module: around.module, typeFile: around.typeFile, outermost: around.outermost))
-            }
             guard let function = facts.functionTypes[holder.identity.localTo], let path = function.typePath,
                   !path.isEmpty else {
                 continue

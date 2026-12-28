@@ -2,26 +2,26 @@
 //  CrossCheckMixedPlacementTests.swift
 //  SwiftStatsCoreTests
 //
-//  A shape on which the cross-check's printed meanings and its rules
-//  disagree (M7b PBT round 2), so `CrossCheckCauses` has no entry for it. A
-//  type names another in its own target only where SwiftCodeMetrics doesn't
-//  read it, or uses it without naming it, and an extension of the type in
-//  another target names it plainly:
+//  Two causes on one row of M7's (M7b PBT round 2, issue 174). A type names
+//  another in its own target only where SwiftCodeMetrics doesn't read it, or
+//  uses it without naming it, and an extension of the type in another target
+//  names it plainly:
 //
 //      struct Shelf { func take(_ kind: Any.Type = Lamp.self) {} }  // Core
 //      extension Shelf { func light(_ lamp: Lamp) {} }              // Ext
 //
 //  SwiftCodeMetrics has no edge from either, and each has a meaning:
 //  `signatureExpression` for the first and `extensionPlacement` for the
-//  second. M7's one row holds both, and its mask doesn't say which mention
-//  was where. Rule 11 wants `foreignTarget` without `ownerTarget`, and the
-//  other rules allow no plain mention, so the item is `unclassified`. Scans
-//  of small packages give the same for all seven ways below. For an
-//  extension's head that is the generic argument form, `extension Box<Lamp>`:
-//  a `where` clause in the forms tried is an edge of SwiftCodeMetrics' too.
+//  second. The row's mask says that the plain mention is the one abroad
+//  (design erratum E17), so the item is `extensionPlacement`, the earlier of
+//  the two in the list. Until 2026-12-28 the mask didn't, and the item was
+//  `unclassified`. Scans of small packages give the same for all seven ways
+//  below. For an extension's head that is the generic argument form,
+//  `extension Box<Lamp>`: a `where` clause in the forms tried is an edge of
+//  SwiftCodeMetrics' too.
 //
-//  The owner ruled on 2026-12-26 that this stays as it is: a Known limit
-//  (`Docs/m7b-results.md`, issue 174). So the shape is pinned as a known issue.
+//  A plain mention at home that SwiftCodeMetrics has no edge for is something
+//  no rule explains, whatever is abroad.
 //
 
 @testable import SwiftStatsCore
@@ -56,13 +56,15 @@ struct CrossCheckMixedPlacementTests {
         #expect(Self.kind(of: [name]) == CrossCheckCausesTests.cause(name)?.kind)
     }
 
-    /// The two together have a kind of the list.
-    @Test("a mention at home and one abroad together have a kind", arguments: home)
+    /// The two together have the kind that comes first in the list.
+    @Test("a mention at home and one abroad together are extensionPlacement", arguments: home)
     func mixedPlacementHasAKind(_ name: String) {
-        let kind = Self.kind(of: [name, "foreignExtensionAtHome"])
-        #expect(kind != nil)
-        withKnownIssue("no rule reads a mask of mentions at home and abroad") {
-            #expect(kind != .unclassified)
-        }
+        #expect(Self.kind(of: [name, "foreignExtensionAtHome"]) == .extensionPlacement)
+    }
+
+    /// The extension abroad doesn't hide a plain mention at home.
+    @Test("a plain mention at home stays unclassified beside one abroad")
+    func plainMentionAtHomeIsNotHidden() {
+        #expect(Self.kind(of: ["plainMention", "foreignExtensionAtHome"]) == .unclassified)
     }
 }

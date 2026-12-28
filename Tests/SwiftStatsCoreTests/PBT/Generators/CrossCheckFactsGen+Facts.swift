@@ -234,7 +234,7 @@ extension CrossCheckFactsGen {
                             target: CrossCheckKey(target),
                             source: owner.map(CrossCheckKey.init),
                             container: container,
-                            mask: index == mixedPlace ? mixed : mask,
+                            mask: CrossCheckFactsGen.placed(index == mixedPlace ? mixed : mask, of: draw),
                             file: place.file,
                             line: place.line,
                             column: place.column
