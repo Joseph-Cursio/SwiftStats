@@ -239,7 +239,7 @@ struct StoreCoverageTests {
         }
     }
 
-    @Test("a v3 store migrates to v11: old rows get no access, owning type or coverage, and new scans get them")
+    @Test("a v3 store migrates to v12: old rows get no access, owning type or coverage, and new scans get them")
     func migration() throws {
         let directory = try SnapshotHarness.temporaryDirectory("StoreCoverage")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -253,7 +253,7 @@ struct StoreCoverageTests {
         let store = try SnapshotStore(at: url)
         let migrated = try store.load(id: old.id)
 
-        #expect(try Self.query(url, "PRAGMA user_version") == "11\n")
+        #expect(try Self.query(url, "PRAGMA user_version") == "12\n")
         #expect(migrated.functions.map(\.key) == old.functions.map(\.key))
         #expect(migrated.functions.allSatisfy { $0.access == nil && $0.typePath == nil && $0.typeFile == nil })
         #expect(migrated.functions.allSatisfy { $0.facts != nil })
@@ -268,7 +268,7 @@ struct StoreCoverageTests {
         #expect(try store.load(id: old.id).coverage == nil)
     }
 
-    @Test("a v10 store migrates to v11: whether a started program ran its functions is unknown, all else is kept")
+    @Test("a v10 store migrates to v12: whether a started program ran its functions is unknown, all else is kept")
     func startedProgramsMigration() throws {
         let made = try TemporaryStore("StoreCoverage")
         defer { made.remove() }
@@ -284,7 +284,7 @@ struct StoreCoverageTests {
 
         let migrated = try #require(try SnapshotStore(at: made.url).load(id: id).coverage?.report)
 
-        #expect(try made.query("PRAGMA user_version") == "11\n")
+        #expect(try made.query("PRAGMA user_version") == "12\n")
         #expect(migrated.records.map(\.key) == sample.records.map(\.key))
         #expect(migrated.records.map(\.lines) == sample.records.map(\.lines))
         #expect(migrated.records.allSatisfy { $0.inStartedPrograms == nil })

@@ -3,9 +3,9 @@
 //  SwiftStatsCoreTests
 //
 //  The history signals when their list could only be empty (PRD §8, issue
-//  183): tests not keeping up in a package without tests, or whose
-//  often-changed functions have no test file by name, and all five in a
-//  package that isn't committed. Each says so instead of showing 0
+//  183): tests not keeping up in a package without tests, or whose tests
+//  the history doesn't see (issue 180), and all five in a package that
+//  isn't committed. Each says so instead of showing 0
 //  members, which means it looked and found nothing. First, how the
 //  engine leaves such a signal out.
 //
@@ -84,18 +84,43 @@ extension SignalTests {
     }
 
     @Test("""
-        with tests, tests not keeping up is left out when no often-changed function has a test file by name, and \
-        lists none when nothing changed often
+        with tests, tests not keeping up lists an often-changed function that no test file is named for, and lists \
+        none when nothing changed often
         """)
     func noTestFileByName() throws {
         let others = ["Tests/LibTests/OtherTests.swift": "func testOther() {}\n"]
         let often = try Self.signals(changes: 3, others: others)
         let twice = try Self.signals(changes: 2, others: others)
 
-        #expect(often[.testsNotKeepingUp]?.leftOut == "none of the production functions changed 3+ times in the "
-            + "window (1) has a committed test file matching by name")
+        #expect(often[.testsNotKeepingUp]?.leftOut == nil)
+        #expect(often[.testsNotKeepingUp]?.members.map(\.subject) == ["Lib::func busy(_: Int) -> Int"])
+        #expect(often[.testsNotKeepingUp]?.items.first?.history?.anyTestChanges == 0)
         #expect(twice[.testsNotKeepingUp]?.leftOut == nil)
         #expect(twice[.testsNotKeepingUp]?.items.isEmpty == true)
+    }
+
+    @Test("tests that aren't committed leave tests not keeping up out, and no other signal; committed, they don't")
+    func testsNotCommitted() throws {
+        let repository = try HistoryRepository()
+        defer { repository.remove() }
+        for step in 0..<5 {
+            try repository.write(["Sources/Lib/Busy.swift": Self.busy(step)])
+            try repository.commit("Change busy, \(step)", day: step)
+        }
+        try repository.write(["Tests/LibTests/BusyTests.swift": "func testBusy() {}\n"])
+        let workspace = try repository.workspace()
+
+        let before = Self.byName(try workspace.signals(id: try workspace.scanWorkingTree().id))
+        try repository.commit("Add the test", day: 5)
+        let after = Self.byName(try workspace.signals(id: try workspace.scanWorkingTree().id))
+
+        #expect(before[.testsNotKeepingUp]?.leftOut
+            == "none of the package's tests has a history, as when they aren't committed yet or are in a submodule")
+        #expect(before[.testsNotKeepingUp]?.items.isEmpty == true)
+        #expect(before[.testsNotKeepingUp]?.candidates == 1)
+        #expect(before[.hotspot]?.leftOut == nil && before[.hotspot]?.members.isEmpty == false)
+        #expect(after[.testsNotKeepingUp]?.leftOut == nil)
+        #expect(after[.testsNotKeepingUp]?.members.map(\.subject) == ["Lib::func busy(_: Int) -> Int"])
     }
 
     @Test("a package folder that isn't committed leaves every history signal out; once committed, none is")

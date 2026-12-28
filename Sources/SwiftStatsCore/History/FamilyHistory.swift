@@ -38,8 +38,12 @@ public struct FamilyHistory: Codable, Hashable, Sendable {
     /// Fixes in the window that changed a line of it which another fix had
     /// changed within the repeat window.
     public let repeatedFixes: Int?
-    /// Of its changes in the window, those that also changed a matching test file.
+    /// Of its changes in the window, those that also changed a test file matching it by name.
     public let testChanges: Int?
+    /// Of its changes in the window, those whose commit also changed a test
+    /// file, whatever its name; null when the family has no history, and in
+    /// a report stored before store v12.
+    public let anyTestChanges: Int?
     /// Whether a test file matching it by name exists.
     public let hasTests: Bool
     /// When it first appeared.

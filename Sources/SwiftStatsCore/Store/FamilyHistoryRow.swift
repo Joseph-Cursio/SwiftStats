@@ -45,6 +45,9 @@ public struct FamilyHistoryRow: Codable, Hashable, Sendable, FetchableRecord, Pe
     public var repeatedFixes: Int?
     /// Changes in the window that also changed a matching test file.
     public var testChanges: Int?
+    /// Its changes in the window that also changed any test file; null
+    /// also in a row written before store v12.
+    public var anyTestChanges: Int?
     /// Whether a test file matching it by name exists.
     public var hasTests: Bool
     /// When it first appeared.
@@ -71,6 +74,7 @@ public struct FamilyHistoryRow: Codable, Hashable, Sendable, FetchableRecord, Pe
         reverts = history.reverts
         repeatedFixes = history.repeatedFixes
         testChanges = history.testChanges
+        anyTestChanges = history.anyTestChanges
         hasTests = history.hasTests
         firstSeen = history.firstSeen
         lastChanged = history.lastChanged

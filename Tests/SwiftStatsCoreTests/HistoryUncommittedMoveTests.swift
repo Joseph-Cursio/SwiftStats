@@ -265,10 +265,12 @@ struct HistoryUncommittedMoveTests {
         let moved = try #require(try repository.history().family("func area()"))
         #expect(moved.hasTests)
         #expect(moved.testChanges == 1)
+        #expect(moved.anyTestChanges == 1)
 
         try Self.delete("Tests/LibTests/Shapes/ShapeTests.swift", in: repository)
         let deleted = try #require(try repository.history().family("func area()"))
         #expect(deleted.hasTests == false)
         #expect(deleted.testChanges == 0)
+        #expect(deleted.anyTestChanges == 1)
     }
 }

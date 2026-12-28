@@ -42,7 +42,9 @@ struct StoreSampleBase: Sendable {
     static let gitVersion = "git version 2.50.1"
     /// What the family histories' counts are set apart by, so a column
     /// read back into another shows.
-    static let countsApart = (allChanges: 10, allFixes: 20, reverts: 30, repeatedFixes: 40, testChanges: 50)
+    static let countsApart = (
+        allChanges: 10, allFixes: 20, reverts: 30, repeatedFixes: 40, testChanges: 50, anyTestChanges: 60
+    )
     /// The history's commit log, newest first: a fix, a sweep and a plain
     /// commit.
     static let commitLog = [
@@ -125,6 +127,7 @@ struct StoreSampleBase: Sendable {
             reverts: position + Self.countsApart.reverts,
             repeatedFixes: position + Self.countsApart.repeatedFixes,
             testChanges: position + Self.countsApart.testChanges,
+            anyTestChanges: position + Self.countsApart.anyTestChanges,
             hasTests: ordinals.contains(0),
             firstSeen: commitLog[ordinals.last ?? 0].date,
             lastChanged: commitLog[ordinals.first ?? 0].date,

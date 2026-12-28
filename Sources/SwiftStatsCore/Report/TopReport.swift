@@ -20,8 +20,8 @@ public struct TopReport: Codable, Hashable, Sendable {
     /// `references`, items as `report` writes them (M7); 6 adds
     /// `inStartedPrograms` to an item's `coverage` and a covered clone copy
     /// (issue 182); 7 adds `partnerLine` to an item's `coupling` (issue
-    /// 183).
-    public static let currentSchemaVersion = 7
+    /// 183); 8 adds `anyTestChanges` to an item's `history` (issue 180).
+    public static let currentSchemaVersion = 8
 
     /// The document's format version.
     public let schemaVersion: Int

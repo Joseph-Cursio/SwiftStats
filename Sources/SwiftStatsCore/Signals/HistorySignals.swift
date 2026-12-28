@@ -37,16 +37,19 @@ enum HistorySignals {
         guard let run = snapshot.history else {
             return nil
         }
+        let unjudged = uncommitted(snapshot, pool: pool)
+            ?? (signal == .testsNotKeepingUp ? testsUnjudged(pool, snapshot: snapshot) : nil)
+        // Where no change can come with a test change, its lack says nothing.
+        let ranked = unjudged == nil ? pool : []
         return SignalComputation(
             rule: rule(for: signal, thresholds: thresholds, count: pool.count),
             candidates: pool.count,
-            scored: pool.compactMap { candidate in
+            scored: ranked.compactMap { candidate in
                 score(signal, candidate, windowStart: run.windowStart).map { value in
                     SignalScore(item(candidate), score: value)
                 }
             },
-            unjudged: uncommitted(snapshot, pool: pool)
-                ?? (signal == .testsNotKeepingUp ? testsUnjudged(pool, snapshot: snapshot) : nil)
+            unjudged: unjudged
         )
     }
 
@@ -63,17 +66,29 @@ enum HistorySignals {
     }
 
     /// Why no function of `pool` can have tests that don't keep up: the
-    /// package has no tests, or no often-changed function has any by name.
+    /// package has no tests, its history sees none of them, or its snapshot
+    /// was stored before store v12, when only the test files matching a
+    /// function by name counted.
     private static func testsUnjudged(_ pool: [Candidate], snapshot: StoredSnapshot) -> String? {
         guard snapshot.hasTests else {
             return SignalComputation.noTests
         }
+        guard seesTests(snapshot) || pool.contains(where: { ($0.history.anyTestChanges ?? 0) > 0 }) else {
+            return "none of the package's tests has a history, as when they aren't committed yet or are in a submodule"
+        }
         let often = pool.filter { $0.changes >= minimumChanges }
-        guard often.isEmpty == false, often.contains(where: \.history.hasTests) == false else {
+        guard often.isEmpty == false, often.allSatisfy({ $0.history.anyTestChanges == nil }) else {
             return nil
         }
-        return "none of the production functions changed \(minimumChanges)+ times in the window (\(often.count)) has "
-            + "a committed test file matching by name"
+        return "this snapshot's history counts only changes to test files named for a function's file or type; "
+            + "check out its commit and scan it again to count any test file"
+    }
+
+    /// Whether the history of `snapshot` holds a file with tests: one that
+    /// isn't committed, or is in a submodule, never changes in it.
+    private static func seesTests(_ snapshot: StoredSnapshot) -> Bool {
+        let files = Set(snapshot.functions.filter { $0.role == .test || $0.role == .helper }.map(\.file))
+        return snapshot.familyHistory.contains { $0.changes != nil && files.contains($0.file) }
     }
 
     /// Production families outside generated files with known history.
@@ -125,8 +140,9 @@ enum HistorySignals {
             "complex, unchanged in the window, never fixed, and older than the window"
 
         case .testsNotKeepingUp:
-            "\(minimumChanges)+ changes in the window, a test file matching by name, "
-                + "and a test change in under \(Int(testChangeShare * 100))% of them"
+            "\(minimumChanges)+ changes in the window, under \(Int(testChangeShare * 100))% of them in a commit that "
+                + "also changed a test file, whatever that tests, so a function whose own tests lag behind can be "
+                + "missed"
 
         case .unstableFixes:
             "reverted, or fixed again on the same lines within the repeat window"
@@ -155,10 +171,10 @@ enum HistorySignals {
             value = candidate.changes == 0 && history.allFixes == 0 && old ? Double(candidate.cognitive ?? 0) : nil
 
         case .testsNotKeepingUp:
-            let testChanges = history.testChanges ?? 0
-            let lagging = Double(testChanges) < testChangeShare * Double(candidate.changes)
-            value = history.hasTests && candidate.changes >= minimumChanges && lagging
-                ? Double(candidate.changes - testChanges) : nil
+            value = history.anyTestChanges.flatMap { testChanges in
+                let lagging = Double(testChanges) < testChangeShare * Double(candidate.changes)
+                return candidate.changes >= minimumChanges && lagging ? Double(candidate.changes - testChanges) : nil
+            }
 
         case .unstableFixes:
             value = Double((history.reverts ?? 0) + (history.repeatedFixes ?? 0))
@@ -190,6 +206,7 @@ enum HistorySignals {
                 reverts: history.reverts ?? 0,
                 repeatedFixes: history.repeatedFixes ?? 0,
                 testChanges: history.testChanges ?? 0,
+                anyTestChanges: history.anyTestChanges,
                 firstSeen: history.firstSeen,
                 tracedBy: history.tracedBy
             )

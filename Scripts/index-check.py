@@ -953,8 +953,8 @@ hidden-coupling part:
      number from 1 to 1,000,000 or a confidence outside 0 to 100 is bad
      input here, as SwiftStats must refuse it), and no limits for
      dead-but-tested or test-only-production (they take none). The report
-     schema is printed (6 since M7, 7 since issue 182, 8 since issue 183),
-     not failed.
+     schema is printed (6 since M7, 7 since issue 182, 8 since issue 183, 9
+     since issue 180), not failed.
   n  names: the report's last three signals are hidden-coupling,
      dead-but-tested and test-only-production, in that order, each once,
      right after uneven-clone-mutation.
@@ -11702,7 +11702,7 @@ def signals_mode(arguments):
     verdict.section("t   thresholds: the report lists the hidden-coupling limits this check uses, and none for "
                     "dead but tested or test-only")
     verdict.info(f"report schema {report.get('schemaVersion')} (6 since M7, 7 since issue 182, "
-                 "8 since issue 183)")
+                 "8 since issue 183, 9 since issue 180)")
     listed_limits = (report.get("thresholds") or {}).get("limits") or {}
     verdict.result("hidden-coupling limits", listed_limits.get(HIDDEN_COUPLING) == limits,
                    f"expected {limits}, got {listed_limits.get(HIDDEN_COUPLING)}")

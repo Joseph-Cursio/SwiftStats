@@ -126,6 +126,8 @@ final class StatsWorld {
     var judgements: Judgements?
     /// The history of the repository's package.
     var history: HistoryReport?
+    /// What the report says of functions whose tests don't keep up.
+    var laggingTests: SignalResult?
     /// The diff of the repository's first commit with its last.
     var diff: SnapshotDiffReport?
     /// What a backfill made of each of the repository's commits.

@@ -34,8 +34,11 @@ public struct SignalItem: Codable, Hashable, Sendable {
         public let reverts: Int
         /// Repeated fixes in the window.
         public let repeatedFixes: Int
-        /// Changes in the window that changed a matching test too.
+        /// Changes in the window that changed a test file matching by name too.
         public let testChanges: Int
+        /// Changes in the window whose commit changed a test file too; nil
+        /// in a snapshot stored before store v12.
+        public let anyTestChanges: Int?
         /// When it first appeared.
         public let firstSeen: String?
         /// How surely its history was traced.

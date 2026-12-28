@@ -204,6 +204,7 @@ extension CouplingSignalHarness {
                 reverts: 0,
                 repeatedFixes: 0,
                 testChanges: 0,
+                anyTestChanges: 0,
                 hasTests: false,
                 firstSeen: nil,
                 lastChanged: nil,

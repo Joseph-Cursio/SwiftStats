@@ -13,6 +13,8 @@ struct HistoryStory {
         let branch: String?
         /// The number of the one line it changes, or nil for all of them.
         let line: Int?
+        /// The other file it changes, or nil for none.
+        let otherFile: String?
     }
 
     /// Describes the package from its files, as `CloneStory.Describer` does:
@@ -30,12 +32,31 @@ struct HistoryStory {
             return found.map { "\(folder)/\($0)" }
         }
 
+        /// The test targets of the package at `root`: the folders in `Tests`.
+        private static func testTargets(at root: URL) -> [DescribedTarget] {
+            names(in: root.appendingPathComponent("Tests")).map { name in
+                DescribedTarget(
+                    name: name,
+                    type: "test",
+                    moduleType: "SwiftTarget",
+                    path: "Tests/\(name)",
+                    sources: names(in: root.appendingPathComponent("Tests/\(name)")).filter { $0.hasSuffix(".swift") }
+                )
+            }
+        }
+
+        /// What `folder` holds, sorted; nothing when there is no such folder.
+        private static func names(in folder: URL) -> [String] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+        }
+
         /// The package at `root`.
         func describePackage(at root: URL) throws -> DescribedPackage {
             let manifest = try String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8)
             let named = manifest.matches(of: /\.target\(name: "(\w+)"\)/).map { String($0.output.1) }
             let paths = try (["Lib"] + named).flatMap { try Self.files(of: $0, at: root) }
-            return CloneStory.Describer(paths: paths).describePackage(at: root)
+            let code = CloneStory.Describer(paths: paths).describePackage(at: root)
+            return DescribedPackage(name: code.name, targets: code.targets + Self.testTargets(at: root))
         }
     }
 
@@ -66,11 +87,19 @@ struct HistoryStory {
             }
             let lines = values.enumerated().map { "    let part\($0.offset + 1) = \($0.element)\n" }.joined()
             let source = "func \(Self.function) -> Int {\n\(lines)    return part1 + part2 + part3\n}\n"
+            if let file = commit.otherFile {
+                try repository.write([file: "func day\(day)() {}\n"], in: repository.root)
+            }
             try repository.commit(source, at: Self.path, message: commit.message, day: day)
             if let branch = commit.branch, day == commits.count - 1 || commits[day + 1].branch != branch {
                 try repository.merge(branch, day: day)
             }
         }
+    }
+
+    /// Writes a file with a test at `path`, and doesn't commit it.
+    func writeTest(at path: String) throws {
+        try repository.write([path: "func testTotal() {}\n"], in: repository.root)
     }
 
     /// Commits a file at `path`, whose bytes needn't be UTF-8.
