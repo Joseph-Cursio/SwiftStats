@@ -96,6 +96,26 @@ extension CrossCheckTests {
         ])
     }
 
+    /// A scan's row of a type that names another in its target has `edge` too,
+    /// and the edge's kind is then the referrer's. With no such bit the rule's
+    /// own words for a referrer decide.
+    @Test("rule 7: an index-only referrer in another module, with no edge that says so")
+    func crossModuleReferrer() {
+        let ledger = CrossCheckSamples.nominal("Core", "Ledger")
+        let auditor = CrossCheckSamples.nominal("Ext", "Auditor")
+        var facts = CrossCheckSamples.facts()
+        facts.addBoth(ledger)
+        facts.addBoth(auditor)
+        facts.typeEdges = [
+            CrossCheckSamples.row(auditor, ledger, mask: [.sameTarget, .foreignTarget, .typeMention, .sitePlain])
+        ]
+
+        #expect(CrossCheckListing.listings(CrossCheck.make(facts)) == [
+            Self.referrerListing("index", .crossModule, ledger, auditor)
+        ])
+        #expect(Self.matchesReference(facts))
+    }
+
     @Test("rule 11: an index-only edge only another target's extension makes, foreignTarget and not ownerTarget")
     func extensionPlacementIndex() {
         let ledger = CrossCheckSamples.nominal("Core", "Ledger")

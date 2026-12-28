@@ -4,10 +4,12 @@
 //
 //  How the cross-check's facts are read from a scan report (M7b, design
 //  §6.1): its `syntaxCoupling` block, its module-scope roll-ups' module
-//  values, its `index` block (M7b's lists when the run held an `edges:`
-//  rule), its `index` collector run, its targets, type records and
-//  function records. A fresh scan's blocks are built from the rows it
-//  writes, so a fresh report and a stored one read the same facts.
+//  values, its `index` block (M7b's lists when the block holds them), its
+//  `index` collector run, its targets, type records and function records.
+//  A scan writes those lists exactly when its run held an `edges:` rule
+//  (§5.4), so the run's options aren't read for them here. A fresh scan's
+//  blocks are built from the rows it writes, so a fresh report and a
+//  stored one read the same facts.
 //
 
 extension CrossCheckFacts {

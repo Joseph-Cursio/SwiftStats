@@ -105,6 +105,16 @@ extension CrossCheckPBT {
         #expect(block.items.isEmpty == false)
     }
 
+    @Test("the two local Collectors, which only their functions tell apart, have one order whatever a set gives")
+    func collectorOrderExample() async throws {
+        let locals = try await Array(Self.localKeys(Self.fixtureFacts()))
+        let ordered = locals.sorted(by: FixtureSubset.precedes)
+
+        #expect(ordered.map(FixtureSubset.parts)
+            == Array(repeating: ["CouplingCore", "Collector", "", "nominal"], count: 2))
+        #expect(locals.reversed().sorted(by: FixtureSubset.precedes) == ordered)
+    }
+
     @Test("a subset's index cycles number by size, then first member, whatever order a set gives them in")
     func cycleNumberingExample() {
         let tied = (0..<Self.tiedCycles).map { Set([Self.nominalKey("T\($0)b"), Self.nominalKey("T\($0)a")]) }

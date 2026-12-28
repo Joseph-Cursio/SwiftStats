@@ -41,6 +41,29 @@ extension CrossCheckTests {
         #expect(Self.matchesReference(facts))
     }
 
+    /// Two functions each have a local `Draft`, one key, and the index has
+    /// neither. Rule 1 comes before `identityShared` and asks each of them.
+    @Test("a key two types share is buildConfiguration when either is under an #if", arguments: [0, 1])
+    func sharedKeyUnderIfConfig(_ conditional: Int) {
+        let ledger = CrossCheckSamples.nominal("Core", "Ledger")
+        let drafts = ["Core.first()", "Core.second()"].map { CrossCheckSamples.local("Core", "Draft", in: $0) }
+        var facts = CrossCheckSamples.facts()
+        facts.addBoth(ledger)
+        facts.syntaxEdges = [CrossCheckSamples.edge(drafts[0], ledger)]
+        for (place, draft) in drafts.enumerated() {
+            let line = 1 + place
+            facts.syntaxTypes.append(Self.placed(draft, file: "Drafts.swift", line: line))
+            facts.typeRecords.append(
+                CrossCheckSamples.record(
+                    of: draft, file: "Drafts.swift", lines: line...line, ifConfig: place == conditional
+                )
+            )
+        }
+
+        #expect(Self.listings(facts, in: .edges).map(\.kind) == ["buildConfiguration"])
+        #expect(Self.matchesReference(facts))
+    }
+
     /// Two of a scan's edges can be one here: their sources differ only in
     /// what the index can't tell apart.
     @Test("edges listed as one are buildConfiguration only when each is (E15)", arguments: [

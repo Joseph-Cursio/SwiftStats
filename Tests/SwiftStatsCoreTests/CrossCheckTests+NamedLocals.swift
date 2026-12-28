@@ -110,6 +110,19 @@ extension CrossCheckTests {
         CrossCheckSamples.indexType(CrossCheckSamples.nominal("Kit", "Pad"), usr: usr, cycle: nil)
     }
 
+    /// M7's row from the type `source` to the type `target`, a plain mention.
+    static func plainEdge(_ source: CrossCheckKey, _ target: CrossCheckKey) -> CrossCheckFacts.TypeEdge {
+        CrossCheckFacts.TypeEdge(
+            target: target,
+            source: source,
+            container: nil,
+            mask: CrossCheckSamples.plainMention,
+            file: "Host.swift",
+            line: 1,
+            column: 1
+        )
+    }
+
     @Test(
         "a local type's USR names its function when it begins with the function's, one type to a function",
         arguments: namedLocals
@@ -137,6 +150,50 @@ extension CrossCheckTests {
         )
 
         #expect(types.byUSR.values.map(\.localTo) == [key])
+    }
+
+    /// The compiler takes no private type in a function, and SwiftCodeMetrics
+    /// gives one nested in a local type no file, so no scan gives this.
+    @Test("a file-scoped local type is told apart with its file")
+    func fileScopedLocalType() {
+        let usr = "s:3Kit4HostV5firstSiyF3PadL_V"
+        let pad = SyntaxTypeIdentity(
+            module: "Kit",
+            typePath: "Pad",
+            typeFile: "Host.swift",
+            kindClass: .nominal,
+            localTo: Self.first.key
+        )
+        let types = CrossCheckFacts.LocalTypes(
+            [CrossCheckSamples.syntaxType(pad)],
+            indexTypes: [CrossCheckSamples.indexType(pad, usr: usr, cycle: nil)],
+            records: [Self.usrs(Self.first.key, Self.first.usr)]
+        )
+
+        #expect(types.byUSR == [SpelledName(usr): pad])
+    }
+
+    /// A type can't name a local type of another type's method, so this edge is
+    /// made by hand. A scan gives the clause's shape where a local type's method
+    /// holds the other local type: `func run() { struct Pad {}; struct Room {
+    /// func deep() { struct Leaf { let pad: Pad } } } }`.
+    @Test("rule 13: a local type's edge to another function's local type, told apart, is its owner's too")
+    func placementToNamedLocal() {
+        let host = CrossCheckSamples.nominal("Core", "Host")
+        let leaf = CrossCheckSamples.local("Core", "Leaf", in: "Core.Host.make()")
+        let pad = CrossCheckSamples.local("Core", "Pad", in: "Core.Ledger.make()")
+        var facts = Self.ownedFacts(leaf, file: "Host.swift", line: 3, owner: host)
+        facts.addBoth(pad)
+        facts.functionTypes[leaf.localTo] = Self.function("Host", typeFile: nil, parentKey: nil)
+        facts.functionTypes[pad.localTo] = Self.function("Ledger", typeFile: nil, parentKey: nil)
+        facts.tellApart([SpelledName("s:Core.Pad"): pad])
+        facts.syntaxEdges = [CrossCheckSamples.edge(leaf, pad)]
+        var target = CrossCheckSamples.key(pad)
+        target.localTo = pad.localTo
+        facts.typeEdges = [Self.plainEdge(CrossCheckSamples.key(host), target)]
+
+        #expect(Self.edgeKinds(facts) == ["index Host localTypePlacement", "syntax Leaf localTypePlacement"])
+        #expect(Self.matchesReference(facts))
     }
 
     @Test("two local types of one name in two functions are two: each has its own edges, and none is identityShared")
