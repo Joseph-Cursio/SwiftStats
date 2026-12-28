@@ -11,7 +11,9 @@
 //  selector's position, so the token is the one after `::`. Otherwise the
 //  token isn't found, unless it is an enum case pattern's case name
 //  after a base spelling the mention's name, where the index files the
-//  written type a second time (erratum E7): the base is then the token.
+//  written type a second time (erratum E7), or, when a case is filed there
+//  too, after any base (`catch Boxed<Int>.missing`, or a typealias's name,
+//  erratum E18): the base's last name is then the token.
 //  The first class that applies, in this order:
 //  a qualifier, when the token names an `IdentifierTypeSyntax` that is the
 //  base type of a `MemberTypeSyntax` (`A.B` in a type), or a
@@ -59,7 +61,7 @@ enum ReferenceSite: CaseIterable, Sendable {
         /// constructor of one.
         private let namesPackageType: (IndexOccurrenceFact) -> Bool
         /// Each file's occurrences by position, made once per file when a
-        /// member name is first looked up in it.
+        /// place is first looked up in it.
         private var byPosition: [String: [SourcePosition: [IndexOccurrenceFact]]] = [:]
 
         /// A classifier over `parsed` (by path), member names looked up
@@ -93,8 +95,11 @@ enum ReferenceSite: CaseIterable, Sendable {
         /// and the access's base ends in a token spelling `name`, that base
         /// token: the index files an enum case pattern's written type a
         /// second time at the case name (`catch Failure.missing`, design
-        /// §5.3, erratum E7). Else nil.
-        private static func mentionToken(_ token: TokenSyntax, named name: String) -> TokenSyntax? {
+        /// §5.3, erratum E7). When an enum case is filed at the member name
+        /// too (`isCase`), the base's last name whatever it spells, read
+        /// through its generic arguments: `Boxed` in `Boxed<Int>.missing`,
+        /// or a typealias of the type (erratum E18). Else nil.
+        private static func mentionToken(_ token: TokenSyntax, named name: String, isCase: Bool) -> TokenSyntax? {
             if spelling(token) == name {
                 return token
             }
@@ -103,9 +108,11 @@ enum ReferenceSite: CaseIterable, Sendable {
                   access.ancestorOrSelf(mapping: { $0.as(ExpressionPatternSyntax.self) }) != nil else {
                 return nil
             }
-            let base = access.base?.as(DeclReferenceExprSyntax.self)?.baseName
-                ?? access.base?.as(MemberAccessExprSyntax.self)?.declName.baseName
-            guard let base, spelling(base) == name else {
+            let specialized = isCase ? access.base?.as(GenericSpecializationExprSyntax.self) : nil
+            let written = specialized?.expression ?? access.base
+            let base = written?.as(DeclReferenceExprSyntax.self)?.baseName
+                ?? written?.as(MemberAccessExprSyntax.self)?.declName.baseName
+            guard let base, isCase || spelling(base) == name else {
                 return nil
             }
             return base
@@ -176,16 +183,17 @@ enum ReferenceSite: CaseIterable, Sendable {
 
         /// The site class of the type mention `located`; nil when its file
         /// wasn't parsed, its position lies outside the parsed text, or the
-        /// token there is neither its name nor an enum case pattern's case
-        /// name after it (`mentionToken`).
+        /// token there is neither its name nor the case name of an enum case
+        /// pattern whose base stands for it (`mentionToken`).
         mutating func site(of located: OccurrenceFacts.Located) -> ReferenceSite? {
             let occurrence = located.occurrence
             let position = SourcePosition(line: occurrence.line, column: occurrence.column)
+            let isCase = Self.holdsCase(occurrences(in: located.file, at: position))
             guard let file = files[located.file],
                   let offset = offsets.offset(of: position, in: located.file),
                   offset >= 0,
                   let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)),
-                  let token = Self.mentionToken(Self.selected(found), named: occurrence.name) else {
+                  let token = Self.mentionToken(Self.selected(found), named: occurrence.name, isCase: isCase) else {
                 return nil
             }
             if isQualifier(token, in: located.file) {

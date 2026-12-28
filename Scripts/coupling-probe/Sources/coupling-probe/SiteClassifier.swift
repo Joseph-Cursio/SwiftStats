@@ -8,7 +8,8 @@
 //  tree offset, `token(at:)` names the token, and its name (backticks
 //  stripped) must be the mention's, the name after `::` when the position is
 //  a module selector's (`Core::Desk`); or, by E7, the token is the case name
-//  of an enum case pattern whose base spells the mention. Then the first
+//  of an enum case pattern whose base spells the mention, or, by E18, whose
+//  base spells anything when the index files an enum case there. Then the first
 //  class that applies: a qualifier (step 2: `A` in `A.B` in a type, or in
 //  `A.B(…)` and `A.B.self` where the index files a package type or its
 //  constructor at `B`; a chain's middle part by E6; not `A` in `A.init(…)`,
@@ -29,14 +30,17 @@ struct SiteClassifier {
     let byteOrderMark: Bool
     /// Where the index files a package type or a constructor of one.
     let qualifiers: Set<SitePosition>
+    /// Where the index files an enum case.
+    let cases: Set<SitePosition>
     /// The tree's lines.
     private let lines: LineTable
 
     /// A classifier over `tree`.
-    init(tree: SourceFileSyntax, byteOrderMark: Bool, qualifiers: Set<SitePosition>) {
+    init(tree: SourceFileSyntax, byteOrderMark: Bool, qualifiers: Set<SitePosition>, cases: Set<SitePosition>) {
         self.tree = tree
         self.byteOrderMark = byteOrderMark
         self.qualifiers = qualifiers
+        self.cases = cases
         lines = LineTable(bytes: tree.syntaxTextBytes)
     }
 
@@ -91,7 +95,7 @@ struct SiteClassifier {
         return .plain
     }
 
-    /// Step 1, with erratum E7.
+    /// Step 1, with errata E7 and E18.
     private func mentionToken(_ mention: SiteMention) -> TokenSyntax? {
         let shift = byteOrderMark && mention.line == 1 ? SourceFile.byteOrderMark.count : 0
         guard let offset = lines.offset(line: mention.line, column: mention.column - shift),
@@ -102,20 +106,42 @@ struct SiteClassifier {
         if Self.spelled(token) == mention.name {
             return token
         }
-        return caseBase(of: token, named: mention.name)
+        guard let base = patternBase(of: token) else {
+            return nil
+        }
+        if cases.contains(SitePosition(line: mention.line, column: mention.column)) {
+            return lastName(of: base)
+        }
+        return caseBase(base, named: mention.name)
     }
 
-    /// Erratum E7: `token` is the member name of a member access inside an
-    /// expression pattern, and the access's base is a reference, or a
-    /// member access whose member, spells `name`: that base token.
-    private func caseBase(of token: TokenSyntax, named name: String) -> TokenSyntax? {
+    /// The base of the member access inside an expression pattern whose
+    /// member name is `token`.
+    private func patternBase(of token: TokenSyntax) -> ExprSyntax? {
         guard let reference = Self.reference(named: token),
               let access = reference.parent?.as(MemberAccessExprSyntax.self),
               access.declName.id == reference.id,
-              access.ancestorOrSelf(mapping: { $0.as(ExpressionPatternSyntax.self) }) != nil,
-              let base = access.base else {
+              access.ancestorOrSelf(mapping: { $0.as(ExpressionPatternSyntax.self) }) != nil else {
             return nil
         }
+        return access.base
+    }
+
+    /// Erratum E18: the last name of a pattern's base, `Boxed` in
+    /// `Boxed<Int>` and `Away` in `Outer.Away`.
+    private func lastName(of base: ExprSyntax) -> TokenSyntax? {
+        if let specialization = base.as(GenericSpecializationExprSyntax.self) {
+            return lastName(of: specialization.expression)
+        }
+        if let access = base.as(MemberAccessExprSyntax.self) {
+            return access.declName.baseName
+        }
+        return base.as(DeclReferenceExprSyntax.self)?.baseName
+    }
+
+    /// Erratum E7: a pattern's base that is a reference, or a member access
+    /// whose member, spells `name`: that base token.
+    private func caseBase(_ base: ExprSyntax, named name: String) -> TokenSyntax? {
         if let baseReference = base.as(DeclReferenceExprSyntax.self), Self.spelled(baseReference.baseName) == name {
             return baseReference.baseName
         }

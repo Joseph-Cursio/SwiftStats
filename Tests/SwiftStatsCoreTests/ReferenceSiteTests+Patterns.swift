@@ -106,4 +106,39 @@ extension ReferenceSiteTests {
 
         #expect(found == [.plain, .plain, .qualifier, .plain, .plain, .qualifier, .signature, .signature])
     }
+
+    @Test("""
+        a type filed at an enum case pattern's case name is classed at the base's last name whatever that \
+        spells, a generic base's or a typealias's; at a static member's name, where no case is filed, it \
+        isn't found
+        """)
+    func patternBaseSpelledOtherwise() throws {
+        let source = """
+            func check() {
+                do {} catch Boxed<Int>.missing {}
+                do {} catch Plainly.missing {}
+                do {} catch Outer.Away.missing {}
+                do {} catch Outer.Boxed<Int>.missing {}
+                do {} catch Plainly.usual {}
+                _ = Plainly.missing
+            }
+            func late(_ run: (any Error) -> Void = { if case Boxed<Int>.missing = $0 {} }) {}
+            func later(_ run: (any Error) -> Void = { if case Plainly.missing = $0 {} }) {}
+            """
+        let type = { (name: String, word: String, ordinal: Int) in
+            Filing(name: name, kind: IndexSymbolKind.enum, word: word, ordinal: ordinal)
+        }
+        let cases = (0 ... 6).map { ordinal in
+            Filing(name: "missing", kind: IndexSymbolKind.enumConstant, word: "missing", ordinal: ordinal)
+        }
+        let mentions = [
+            type("Boxed", "Boxed", 0), type("Boxed", "missing", 0), type("Plain", "missing", 1),
+            type("Plain", "missing", 2), type("Boxed", "missing", 3), type("Plain", "usual", 0),
+            type("Plain", "missing", 4), type("Boxed", "missing", 5), type("Plain", "missing", 6)
+        ]
+
+        let found = try Self.sites(of: mentions, in: source, filed: mentions + cases)
+
+        #expect(found == [.plain, .plain, .plain, .plain, .plain, nil, nil, .signature, .signature])
+    }
 }

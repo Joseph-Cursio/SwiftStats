@@ -2974,8 +2974,8 @@ def mode_rows(args):
 # E10 amends it, the attribute name among the sites, the importing files
 # since token v4 (2026-12-26), and the foreign plain site since v5 (erratum
 # E17, issue 174). Token v6 (2026-12-29) has v5's words: an enum case
-# pattern's base is no qualifier (erratum E7), nor an explicit init's
-# (erratum E18).
+# pattern's base is no qualifier (erratum E7), nor an explicit init's, and a
+# pattern's base is found whatever it spells (erratum E18).
 EDGES_RULE = ("v6: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case member, "
@@ -3210,7 +3210,9 @@ class EdgeModel:
                        "mentions": [{"line": line, "column": column, "name": name}
                                     for line, column, name in sorted(self.mentions[path])],
                        "qualifiers": [{"line": line, "column": column}
-                                      for line, column in sorted(self.qualifying_positions(path))]}
+                                      for line, column in sorted(self.qualifying_positions(path))],
+                       "cases": [{"line": line, "column": column}
+                                 for line, column in sorted(self.case_positions(path))]}
                       for path in sorted(self.mentions)],
         }
 
