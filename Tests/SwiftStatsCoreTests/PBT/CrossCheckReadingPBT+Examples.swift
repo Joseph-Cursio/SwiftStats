@@ -163,13 +163,12 @@ extension CrossCheckReadingPBT {
         #expect(read.functionTypes[Self.looped.second]?.parentKey == Self.looped.first)
     }
 
-    /// Pins what is read today from a report no scan gives: the two lists
-    /// beside a run without an `edges:` rule, which design §5.4 leaves out.
-    /// They are read, though the reader's own header says only the rule's
-    /// are; nothing shows it, since the two sides are then not compared.
-    /// Whether the reader should go by the options is the owner's to rule.
-    @Test("type edges and system modules beside a run with no `edges:` rule aren't read, and nothing is compared")
-    func edgesWithoutTheOptionAreIgnored() throws {
+    /// A report no scan gives: the two lists beside a run without an `edges:`
+    /// rule, which design §5.4 leaves out. The reader takes what the block
+    /// holds, whatever the run's options (the owner's ruling of 2026-12-27);
+    /// no output shows it, since the two sides are then not compared.
+    @Test("type edges and system modules beside a run with no `edges:` rule are read, and nothing is compared")
+    func edgesWithoutTheOptionAreRead() throws {
         let ruled = Self.loopedFacts()
         let facts = Self.ruleless(ruled)
         var report = try ReportWriter.report(of: facts, usrs: Self.loopedUSRs)
@@ -178,14 +177,10 @@ extension CrossCheckReadingPBT {
         #expect(report.index?.edgeLists?.typeEdges.count == 3)
         let read = CrossCheckFacts(report: report)
         let block = CrossCheck.make(read)
-        var expected = facts
-        expected.typeEdges = []
-        expected.systemModules = []
 
         #expect(block.notCompared?.reason == .indexPredatesM7b && block.items.isEmpty)
-        withKnownIssue("the index's two lists are read whatever the run's options") {
-            #expect(Self.checkReading(read, block, expected, locals: Self.loopedLocals, hasRule: false))
-        }
+        #expect(read.typeEdges.count == 3 && read.systemModules.count == 1)
+        #expect(Self.checkReading(read, block, facts, locals: Self.loopedLocals, hasRule: false))
     }
 
     @Test("planted defects' output fails the reading check, each a fact read from another place or not at all")
