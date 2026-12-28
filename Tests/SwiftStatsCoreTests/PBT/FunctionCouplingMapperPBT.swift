@@ -9,6 +9,9 @@ import Testing
 /// Over drafted files each function has the coupling its statements and
 /// parameters give by definition (`FunctionBodyModel`), as a scan measures
 /// it (`+Bodies`).
+/// And over joined records of shapes no scan gives, a subscript takes its
+/// parameters from its first accessor that carries any (`PlacementModel`,
+/// `+Placement`).
 /// Each property has examples that call its check, and meta-tests feed
 /// planted defects' output to the checks.
 @Suite("Function coupling mapper: properties", .tags(.pbt))
