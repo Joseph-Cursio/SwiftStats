@@ -17,7 +17,7 @@ import Testing
 @Suite("Syntax analysis generator")
 struct SyntaxAnalysisGenTests {
     /// The base runs of the property that reads these draws.
-    static let runs = 300
+    static let runs = SyntaxCouplingBuilderPBT.joinRuns
 
     /// The census.
     static let census: [String: Int] = [
