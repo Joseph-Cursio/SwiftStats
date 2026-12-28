@@ -31,6 +31,7 @@ enum StatsSteps {
         try defineModuleDependencySteps(in: &registry)
         try defineWorkingTreeSteps(in: &registry)
         try defineKilledScanSteps(in: &registry)
+        try defineLeftOutSteps(in: &registry)
         return registry
     }
 

@@ -125,7 +125,7 @@ struct KilledScanStory {
     }
 
     /// The `swiftstats` built beside this test bundle.
-    private static func swiftstats() -> URL {
+    static func swiftstats() -> URL {
         var info = Dl_info()
         _ = dladdr(#dsohandle, &info)
         var bundle = URL(fileURLWithPath: info.dli_fname.map { String(cString: $0) } ?? "/")

@@ -21,6 +21,8 @@ extension PackageScanner {
     /// measured, waited for with the other external collectors, and the
     /// T1 group and the SwiftMutator run asked for, which follow them.
     struct PendingRuns {
+        /// The local packages in the folder that the scan leaves out.
+        let leftOut: BackgroundJob<[LeftOutPackage]>
         /// SwiftInferProperties' run; nil when the tools are skipped.
         let properties: BackgroundJob<SwiftInferRun>?
         /// The coverage run, or its skip.
@@ -152,14 +154,19 @@ extension PackageScanner {
     /// and the coverage run when `tiers` asks for it, started in the
     /// background, with the T1 group and the SwiftMutator run `tiers` asks
     /// for, before the scan sets the git state it read and the files the
-    /// SwiftMutator copy leaves out.
+    /// SwiftMutator copy leaves out. The search for the local packages that
+    /// `package`, the one at `root`, depends on and `targets` don't cover
+    /// starts too.
     func startBackground(
+        _ package: DescribedPackage,
         root: URL,
         targets: [TargetSummary],
         configuration: SwiftStatsConfiguration,
         tiers: RequestedTiers
     ) -> PendingRuns {
-        PendingRuns(
+        let search = LeftOutPackages(root: root, configuration: configuration, describer: describer)
+        return PendingRuns(
+            leftOut: BackgroundJob { search.find(from: package, scanned: targets) },
             properties: startProperties(root: root, targets: targets, configuration: configuration),
             coverage: startCoverage(root: root, configuration: configuration, requested: tiers.coverage),
             mutation: tiers.mutation.map { MutationScope(request: $0, base: tiers.base, git: nil, ignoring: []) },
@@ -182,7 +189,8 @@ extension PackageScanner {
         return CollectorRun.startProperties(root: root, targets: targets, configuration: configuration, locator: tools)
     }
 
-    /// The runs that go alone, once every background run has ended, on
+    /// The runs that go alone, once every background run and the search for
+    /// the local packages left out have ended, on
     /// `targets` of the package at `root` under `configuration`: the T1
     /// group, skipped unless `pending` asks for it, after `pending`'s T1
     /// gate has been given its coverage run's status and `measured`, then,
@@ -195,6 +203,9 @@ extension PackageScanner {
         pending: PendingRuns,
         measured: ScanMeasurements
     ) throws -> (IndexGroup, MutationRun) {
+        // A gate that stops the scan would leave the search's SwiftPM
+        // running, and its scratch folder behind.
+        _ = pending.leftOut.wait()
         if pending.index, let gate = pending.indexGate {
             try gate(pending.coverage.wait().status, measured)
         }

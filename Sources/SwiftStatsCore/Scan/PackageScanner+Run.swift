@@ -99,7 +99,7 @@ extension PackageScanner {
         let configuration = try SwiftStatsConfiguration.load(configurationFile, root: root)
         let package = try describer.describePackage(at: root)
         let (targets, excluded) = Self.excluding(TargetResolver.resolve(package), by: configuration)
-        var pending = startBackground(root: root, targets: targets, configuration: configuration, tiers: tiers)
+        var pending = startBackground(package, root: root, targets: targets, configuration: configuration, tiers: tiers)
         pending.prepare(git: git, ignoring: ignoring, saving: saving, indexSaving: indexSaving, excluded: excluded)
         let scan = measured(targets, of: package, root: root, configuration: configuration)
         let (measured, effects) = (scan.measurements, scan.effects)
@@ -137,7 +137,7 @@ extension PackageScanner {
                 coverage: external.coverage,
                 mutation: external.mutationReport,
                 syntaxCoupling: try SyntaxCouplingRows.normalized(measured.coupling.report)
-            ).with(external.index),
+            ).with(external.index).leavingOut(pending.leftOut.wait()),
             configuration: configuration,
             measureMilliseconds: scan.milliseconds,
             adapters: external.timed,

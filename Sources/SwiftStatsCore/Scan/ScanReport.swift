@@ -39,8 +39,10 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// instance runs, and whether files and attachments are generated
     /// (issue 65); 13 adds to each syntax type edge its references inside
     /// an `#if` (issue 147); 14 adds to each record's coverage whether a
-    /// program the tests started ran it (`inStartedPrograms`, issue 182).
-    public static let currentSchemaVersion = 14
+    /// program the tests started ran it (`inStartedPrograms`, issue 182); 15
+    /// adds the local packages in the folder that the scan left out
+    /// (`leftOutPackages`, issue 178).
+    public static let currentSchemaVersion = 15
 
     /// The output format version (`currentSchemaVersion` when written).
     public let schemaVersion: Int
@@ -120,6 +122,10 @@ public struct ScanReport: Codable, Hashable, Sendable {
     /// §2.3–§2.5, §6); present exactly when `metrics.couplingDefinition`
     /// is set.
     public internal(set) var syntaxCoupling: SyntaxCouplingReport?
+    /// The local packages in the package's folder that it depends on and
+    /// the scan doesn't cover, sorted by path; empty when there are none
+    /// (PRD §7.14).
+    public internal(set) var leftOutPackages: [LeftOutPackage] = []
     /// What the history collector found; absent when it didn't run (PRD §7.13).
     public internal(set) var history: HistoryReport?
 }

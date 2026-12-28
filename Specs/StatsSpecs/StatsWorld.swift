@@ -74,6 +74,8 @@ final class StatsWorld {
     /// The package `Given the package … depends on …, in the repository …`
     /// made, removed with the scenario.
     var folderStory: FolderStory?
+    /// The packages `Given the packages:` made, removed with the scenario.
+    var leftOutStory: LeftOutStory?
     /// The module `Given only test targets depend on module …` named.
     var testOnlyModule: String?
     /// The build's standard error.
@@ -128,6 +130,8 @@ final class StatsWorld {
     var history: HistoryReport?
     /// What the report says of functions whose tests don't keep up.
     var laggingTests: SignalResult?
+    /// What scanning one of the scenario's packages printed.
+    var scanned: LeftOutStory.Printed?
     /// The diff of the repository's first commit with its last.
     var diff: SnapshotDiffReport?
     /// What a backfill made of each of the repository's commits.
@@ -223,6 +227,7 @@ final class StatsWorld {
         firstScan?.remove()
         historyStory?.remove()
         folderStory?.remove()
+        leftOutStory?.remove()
         if let buildDirectory {
             try? FileManager.default.removeItem(at: buildDirectory)
         }

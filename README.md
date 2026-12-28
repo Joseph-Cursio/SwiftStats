@@ -38,6 +38,8 @@ swiftstats report
 
 `scan` reads the source and the git history, and stores a snapshot in `.swiftstats/`, which git ignores. On [swift-algorithms](https://github.com/apple/swift-algorithms) it takes a few seconds. `report` prints that snapshot as Markdown, starting with the lists of functions worth a look.
 
+A scan covers one package. When it depends on local packages in its own folder, `scan` and `report` name them and say how much code they hold; scan each one by itself to measure it.
+
 To see one list in full, name its signal:
 
 ```bash
