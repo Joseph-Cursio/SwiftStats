@@ -15,6 +15,7 @@
 //  one after `_`. The record is the first observer of the kind and the
 //  property's name after the property's own definition, a member of a type:
 //  a local variable of that name in the initial value has no type path.
+//  `USRJoin+ObserverBodies` puts back the functions written in it.
 //
 
 extension USRJoin {
@@ -46,20 +47,16 @@ extension USRJoin {
         let properties = occurrences.filter { occurrence in
             occurrence.roles & IndexSymbolKind.Role.definition != 0 && USRKinds.isProperty(occurrence.kind)
         }
-        return occurrences.map { occurrence in
+        var observers: [SpelledName: FunctionRecord] = [:]
+        let observed = occurrences.map { occurrence in
             guard isMovedObserver(occurrence), let property = written(occurrence, among: properties),
                   let record = record(of: occurrence, on: property, among: records) else {
                 return occurrence
             }
-            return IndexOccurrenceFact(
-                line: record.range.start.line,
-                column: record.range.start.column,
-                roles: occurrence.roles & ~IndexSymbolKind.Role.implicit,
-                usr: occurrence.usr,
-                name: occurrence.name,
-                kind: occurrence.kind,
-                subkind: occurrence.subkind,
-                properties: occurrence.properties,
+            observers[occurrence.usr] = record
+            return explicit(
+                occurrence,
+                at: record,
                 relations: [
                     IndexOccurrenceFact.Relation(
                         roles: IndexSymbolKind.RelationRole.childOf | IndexSymbolKind.RelationRole.accessorOf,
@@ -72,6 +69,27 @@ extension USRJoin {
                 ]
             )
         }
+        return puttingFunctionsBack(in: observed, of: observers, records: records)
+    }
+
+    /// `occurrence`, an implicit definition, as an explicit one where
+    /// `record` starts, with `relations`.
+    static func explicit(
+        _ occurrence: IndexOccurrenceFact,
+        at record: FunctionRecord,
+        relations: [IndexOccurrenceFact.Relation]
+    ) -> IndexOccurrenceFact {
+        IndexOccurrenceFact(
+            line: record.range.start.line,
+            column: record.range.start.column,
+            roles: occurrence.roles & ~IndexSymbolKind.Role.implicit,
+            usr: occurrence.usr,
+            name: occurrence.name,
+            kind: occurrence.kind,
+            subkind: occurrence.subkind,
+            properties: occurrence.properties,
+            relations: relations
+        )
     }
 
     /// Whether `occurrence` is an observer's implicit definition: the
@@ -119,7 +137,7 @@ extension USRJoin {
     }
 
     /// The USR of what `occurrence` is declared in.
-    private static func parent(of occurrence: IndexOccurrenceFact) -> SpelledName? {
+    static func parent(of occurrence: IndexOccurrenceFact) -> SpelledName? {
         occurrence.relations.first { $0.roles & IndexSymbolKind.RelationRole.childOf != 0 }?.usr
     }
 }

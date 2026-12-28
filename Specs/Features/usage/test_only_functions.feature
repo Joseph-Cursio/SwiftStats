@@ -69,6 +69,73 @@ Feature: Functions only tests use
         | Kit::func count()                  | production code |
         | Kit::func fill(_: Till)            | no other code   |
 
+    # The macro moves these functions with the observer. They used to be left out, and what they call counted as used by
+    # the observer.
+    Scenario: The functions in the didSet of a property of an @Observable class
+      Given the file Sources/Kit/Till.swift of module Kit:
+        """swift
+        import Observation
+
+        @Observable public final class Till {
+            public init() {}
+            public var coins = 0 {
+                didSet {
+                    func tell() { count() }
+                    var isFull: Bool { coins > limit() }
+                    if isFull { tell() }
+                }
+            }
+        }
+        func count() {}
+        func limit() -> Int { 9 }
+        """
+      And the file Tests/KitTests/TillTests.swift of module KitTests:
+        """swift
+        import Kit
+        import Testing
+
+        @Test func pays() { Till().coins = 1 }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                                                   | used by                 |
+        | Kit::Till::init()                                          | tests only              |
+        | Kit::Till::var coins { didSet }                            | tests only              |
+        | Kit::Till::var coins { didSet } / func tell()              | only the code around it |
+        | Kit::Till::var coins { didSet } / var isFull: Bool { get } | only the code around it |
+        | Kit::func count()                                          | production code         |
+        | Kit::func limit() -> Int                                   | production code         |
+
+    # A protocol's requirements have no code, so SwiftStats has no function for them. The requirement area() used to be
+    # taken for room's own, so room had two symbols in the index and was left out. Square's area() implements it, and
+    # what a protocol asks for isn't judged.
+    Scenario: A function with a protocol inside it
+      Given the file Sources/Kit/Room.swift of module Kit:
+        """swift
+        public func room() -> Int {
+            protocol Shape {
+                func area() -> Int
+            }
+            struct Square: Shape {
+                func area() -> Int { 4 }
+            }
+            let shapes: [any Shape] = [Square()]
+            return shapes[0].area()
+        }
+        """
+      And the file Tests/KitTests/RoomTests.swift of module KitTests:
+        """swift
+        import Kit
+        import Testing
+
+        @Test func rooms() { #expect(room() == 4) }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                                             | used by    |
+        | Kit::func room() -> Int                              | tests only |
+        | Kit::func room() -> Int / Square::func area() -> Int | left out   |
+
     # Code in a macro's arguments has no function of its own in SwiftStats. The method of Stub used to be taken for
     # checkWidth's own, so checkWidth had two symbols in the index and was left out.
     Scenario: A function with a type inside an exit test's closure
