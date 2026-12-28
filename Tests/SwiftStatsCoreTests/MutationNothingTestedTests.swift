@@ -94,7 +94,7 @@ struct MutationNothingTestedTests {
         let under = try Harness.signal(.genuinelyUnderTested, of: snapshot)
 
         let cause = "the run found no code SwiftMutator could test"
-        #expect(weak.leftOut == nil && weak.items.isEmpty)
+        #expect(weak.leftOut == "none of the production functions (1) has coverage data and at least 3 scored mutants")
         #expect(Harness.unbalanced(weak.rule).isEmpty)
         #expect(weak.rule.hasSuffix(
             "; the mutation results don't list code no test ran (\(cause)), so functions no test ran aren't judged"

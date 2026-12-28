@@ -79,6 +79,20 @@ extension StatsStepsTests {
             saying: "+ | second   | internal |"
         ),
         FailingCase(
+            "a name the report doesn't show",
+            """
+                Given the file Sources/Lib/File.swift of module Lib:
+                  \"\"\"
+                  func first(_ count: Int) {}
+                  \"\"\"
+                When SwiftStats collects the functions
+                Then the report names the function "func first(_:) …"
+
+            """,
+            failsAt: "the report names the function",
+            saying: "func first(_: Int)"
+        ),
+        FailingCase(
             "keys asked for before anything was collected",
             """
                 Then there are no keys

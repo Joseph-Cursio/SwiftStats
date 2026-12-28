@@ -8,15 +8,16 @@
 //  files, each counted out by the first that applies: no USR (W, counted
 //  by reason, which the funnel breaks down); public or open in a
 //  library-product target (P: a library's API used only by its tests is
-//  expected), by target name as the index results list them;
-//  a witness or override (V); `@objc` (J: a `c:` USR); an entry point (M:
-//  a parameterless `static func main()` in an executable target, the only
-//  place SwiftPM builds `@main`, which the records don't keep and the
-//  index never references); a deinitializer (D). The rest are candidates
-//  (C), listed when tests reference them and no production code does:
-//  references within a function's own family don't count, and a
-//  property's reads and writes count for its reading and writing
-//  accessors (design §4.1). A function inside another, or in top-level
+//  expected), by target name as the index results list them; in a target
+//  only test targets depend on (T, issue 183: such a target is mostly a
+//  test helper, whose code only tests should use); a witness or override
+//  (V); `@objc` (J: a `c:` USR); an entry point (M: a parameterless
+//  `static func main()` in an executable target, the only place SwiftPM
+//  builds `@main`, which the records don't keep and the index never
+//  references); a deinitializer (D). The rest are candidates (C), listed
+//  when tests reference them and no production code does: references
+//  within a function's own family don't count, and a property's reads and
+//  writes count for its reading and writing accessors (design §4.1). A function inside another, or in top-level
 //  code, is in its family, whose code is the only code that can use it,
 //  so one with no other reference is counted apart from the functions no
 //  other code refers to (issue 67). One in a property's initial value has
@@ -33,8 +34,8 @@ import Foundation
 /// The test-only production code signal.
 enum TestOnlyProduction {
     /// Why a function with a USR isn't a candidate: the first that
-    /// applies of public API, witness, `@objc`, entry point and
-    /// deinitializer.
+    /// applies of public API, a target only test targets depend on,
+    /// witness, `@objc`, entry point and deinitializer.
     enum Exclusion {
         /// A deinitializer.
         case deinitializer
@@ -44,6 +45,8 @@ enum TestOnlyProduction {
         case objc
         /// Public or open in a library-product target.
         case publicAPI
+        /// In a target only test targets depend on.
+        case testOnlyTarget
         /// A witness or override.
         case witness
     }
@@ -149,9 +152,10 @@ enum TestOnlyProduction {
     /// The rule as reports state it, before the funnel.
     static let rule = "production functions whose only references come from test targets (index: calls, reads and "
         + "writes; references within the function's own family don't count, and a property's reads and writes count "
-        + "for its reading and writing accessors); public API of library-product modules, witnesses and overrides, "
-        + "@objc declarations, entry points of executable targets and deinitializers are left out and counted; either "
-        + "dead or missing a production caller; types and properties aren't judged"
+        + "for its reading and writing accessors); public API of library-product modules, code in targets only test "
+        + "targets depend on, witnesses and overrides, @objc declarations, entry points of executable targets and "
+        + "deinitializers are left out and counted; references from targets only test targets depend on count as "
+        + "production code's; either dead or missing a production caller; types and properties aren't judged"
 
     /// The accesses that make a library-product target's function its API.
     private static let libraryAccess: Set<FunctionAccess> = [.public, .open]
@@ -182,7 +186,33 @@ enum TestOnlyProduction {
             item(entry.row, references: entry.references, payloads: payloads)
         }
         let tally = Tally(judged.map(\.verdict))
-        return SignalComputation(rule: rule + "; " + funnel(tally), candidates: tally.pool, scored: scored)
+        let testOnlyTargets = Set(judged.filter { $0.verdict == .excluded(.testOnlyTarget) }.map(\.row.module))
+        // A test the configuration excludes from the scan is still in the index.
+        let hasTests = inputs.snapshot.hasTests || judged.contains { ($0.references?.tests ?? 0) > 0 }
+        return SignalComputation(
+            rule: rule + "; " + funnel(tally, testOnlyTargets: testOnlyTargets),
+            candidates: tally.pool,
+            scored: scored,
+            unjudged: unjudged(tally, testOnlyTargets: testOnlyTargets, hasTests: hasTests)
+        )
+    }
+
+    /// Why no function can be listed: the package has no tests, the index
+    /// has none of its production functions, or `testOnlyTargets` hold
+    /// every one that could have been judged, as in a package with one
+    /// library and no products.
+    private static func unjudged(_ tally: Tally, testOnlyTargets: Set<String>, hasTests: Bool) -> String? {
+        guard hasTests else {
+            return SignalComputation.noTests
+        }
+        if tally.pool > 0, tally.withUSR == 0 {
+            return "none of the production functions (\(tally.pool)) has a USR in the index"
+        }
+        let leftOut = tally.count(.testOnlyTarget)
+        return tally.candidates == 0 && leftOut > 0
+            ? "every production function it could judge (\(leftOut)) is in a target only test targets depend on "
+                + "(\(TestOnlyTargets.list(testOnlyTargets)))"
+            : nil
     }
 
     /// The pool of `inputs`, each function with what the signal decides of
@@ -191,14 +221,21 @@ enum TestOnlyProduction {
     static func judged(_ inputs: SignalInputs, index: IndexReport) -> [Judged] {
         let usrs = Dictionary(index.records.map { ($0.key, $0) }) { first, _ in first }
         let library = Set(index.libraryModules)
+        let testOnlyTargets = inputs.snapshot.testOnlyTargets
         let executables = inputs.snapshot.executableTargets
         let parents = Dictionary(inputs.snapshot.functions.map { ($0.key, $0.parentKey) }) { first, _ in first }
         return ProductionFunctions(inputs.snapshot).rows.map { row in
-            guard let record = usrs[row.key], let usr = record.usr else {
+            guard let record = usrs[row.key], record.usr != nil else {
                 return Judged(row: row, verdict: .withoutUSR(usrs[row.key]?.reason), references: nil)
             }
             let references = record.coupling?.references
-            let excluded = exclusion(of: row, usr: usr, record: record, library: library, executables: executables)
+            let excluded = exclusion(
+                of: row,
+                record: record,
+                library: library,
+                testOnlyTargets: testOnlyTargets,
+                executables: executables
+            )
             if let excluded {
                 return Judged(row: row, verdict: .excluded(excluded), references: references)
             }
@@ -222,13 +259,15 @@ enum TestOnlyProduction {
     }
 
     /// The funnel from the production functions to the listed ones, each
-    /// part summing to its whole.
-    static func funnel(_ tally: Tally) -> String {
+    /// part summing to its whole, with `testOnlyTargets` the targets only
+    /// test targets depend on that functions were counted out for.
+    static func funnel(_ tally: Tally, testOnlyTargets: Set<String>) -> String {
         let withUSR = tally.withUSR
         let candidates = tally.candidates
         return "\(tally.pool) production functions = \(tally.withoutUSR) without a USR\(byReason(tally)) + "
             + "\(withUSR) with one; "
             + "\(withUSR) = \(tally.count(.publicAPI)) public API of a library product + "
+            + "\(TestOnlyTargets.term(tally.count(.testOnlyTarget), names: testOnlyTargets)) + "
             + "\(tally.count(.witness)) witnesses or overrides + \(tally.count(.objc)) @objc + "
             + "\(tally.count(.entryPoint)) entry points + \(tally.count(.deinitializer)) deinitializers + "
             + "\(candidates) candidates; \(candidates) = \(tally.listed) listed + \(tally.production) with a "
@@ -248,24 +287,27 @@ enum TestOnlyProduction {
         return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
     }
 
-    /// The first exclusion that applies to `row`, whose primary USR is
-    /// `usr` and whose index facts are `record`, with `library` the
-    /// library-product targets and `executables` the executable ones; nil
-    /// for a candidate.
+    /// The first exclusion that applies to `row`, whose index facts, with a
+    /// primary USR, are `record`, with `library` the library-product
+    /// targets, `testOnlyTargets` those only test targets depend on and
+    /// `executables` the executable ones; nil for a candidate.
     private static func exclusion(
         of row: FunctionRow,
-        usr: String,
         record: IndexRecordUSR,
         library: Set<String>,
+        testOnlyTargets: Set<String>,
         executables: Set<String>
     ) -> Exclusion? {
         if let access = row.access, libraryAccess.contains(access), library.contains(row.module) {
             return .publicAPI
         }
+        if testOnlyTargets.contains(row.module) {
+            return .testOnlyTarget
+        }
         if record.coupling?.witness == true {
             return .witness
         }
-        if usr.hasPrefix(objcPrefix) {
+        if record.usr?.hasPrefix(objcPrefix) == true {
             return .objc
         }
         if isEntryPoint(row, executables: executables) {

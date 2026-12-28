@@ -209,6 +209,27 @@ struct WeakTestsTests {
     }
 
     @Test("""
+        functions none of which has coverage data and enough scored mutants leave it out, with the number set; \
+        without production functions it lists none
+        """)
+    func nothingToJudge() throws {
+        let snapshot = try Harness.stored([
+            Self.function(killed: 0, survived: 2),
+            Harness.Function(lines: nil, mutants: Harness.planted(3, .survived))
+        ])
+        let four = SignalThresholds(limits: ["weak-tests": ["mutants": 4]])
+        let text = "none of the production functions (2) has coverage data and at least "
+
+        let left = try Harness.signal(.weakTests, of: snapshot)
+        let none = try Harness.signal(.weakTests, of: Harness.stored([]))
+
+        #expect(left.leftOut == text + "3 scored mutants")
+        #expect(left.rule.contains("2 production functions = 1 with coverage data + 1 without"))
+        #expect(try Harness.signal(.weakTests, of: snapshot, thresholds: four).leftOut == text + "4 scored mutants")
+        #expect(none.leftOut == nil && none.items.isEmpty)
+    }
+
+    @Test("""
         functions without coverage data, with only build errors, with no mutant, or in unresolved and unlisted \
         files are counted apart in the funnel and never listed
         """)

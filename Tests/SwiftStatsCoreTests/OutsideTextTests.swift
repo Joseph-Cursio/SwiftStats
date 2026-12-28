@@ -70,7 +70,7 @@ struct OutsideTextTests {
 
         let history = try repository.history()
 
-        let row = try #require(MarkdownSignals.history(history).first { $0.contains("Fix: ") })
+        let row = try #require(MarkdownSignals.history(history, records: []).first { $0.contains("Fix: ") })
         #expect(row.contains(" | " + Self.cell.replacingOccurrences(of: "``cannot", with: "``Fix: cannot") + " | "))
     }
 

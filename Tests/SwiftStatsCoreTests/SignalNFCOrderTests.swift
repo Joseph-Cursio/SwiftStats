@@ -99,7 +99,7 @@ struct SignalNFCOrderTests {
             index: nil,
             build: nil,
             deadCode: nil,
-            executableTargets: [],
+            targets: [],
             syntaxCoupling: nil
         )
     }

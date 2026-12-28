@@ -43,6 +43,8 @@ enum CouplingSignalHarness {
         /// The collector, history or index, that didn't run; nil when both
         /// ran.
         var missing: String?
+        /// Whether the package is committed: `loneOne()` then has a history.
+        var isCommitted = true
     }
 
     /// `Ếo` in one scalar for `Ế` and in two: two Objective-C classes of

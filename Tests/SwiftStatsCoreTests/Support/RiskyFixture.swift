@@ -184,6 +184,13 @@ enum RiskyFixture {
         }
     }
 
+    /// The same snapshot once the SQL `statement` changed its store.
+    static func stored(changedBy statement: String) throws -> StoredSnapshot {
+        try stored { store in
+            try SnapshotHarness.sqlite(store, statement)
+        }
+    }
+
     /// The same snapshot as a SwiftStats that judged crash markers by
     /// another rule stored it.
     static func storedByAnotherRule() throws -> StoredSnapshot {

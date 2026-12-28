@@ -19,8 +19,9 @@ public struct TopReport: Codable, Hashable, Sendable {
     /// `test-only-production`) and their payloads, `coupling`, `dead` and
     /// `references`, items as `report` writes them (M7); 6 adds
     /// `inStartedPrograms` to an item's `coverage` and a covered clone copy
-    /// (issue 182).
-    public static let currentSchemaVersion = 6
+    /// (issue 182); 7 adds `partnerLine` to an item's `coupling` (issue
+    /// 183).
+    public static let currentSchemaVersion = 7
 
     /// The document's format version.
     public let schemaVersion: Int

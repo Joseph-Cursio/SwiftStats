@@ -110,6 +110,7 @@ struct HiddenCouplingFixtureTests {
             #expect(item.coupling == SignalItem.Coupling(
                 partner: IndexHarness.parseLine,
                 partnerFile: "Sources/Kits/Support.swift",
+                partnerLine: 5,
                 support: 3,
                 changesA: 3,
                 changesB: 3,

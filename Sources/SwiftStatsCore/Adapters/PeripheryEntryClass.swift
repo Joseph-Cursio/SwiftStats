@@ -9,7 +9,9 @@
 //  the scan didn't parse, in a file that changed during the scan (its
 //  position may be stale), a `borrow` or `mutate` accessor (outskirts takes
 //  one for a method nothing calls), a local variable (outskirts reports one
-//  as a global once locals are indexed), else production code. Only
+//  as a global once locals are indexed), unused `Codable` support that code
+//  the compiler writes may use (`CodingSupport`), an unused declaration its
+//  author marked as kept (`KeptMarks`), else production code. Only
 //  production entries are mapped to records; the others are counted apart.
 //
 
@@ -19,10 +21,14 @@ public enum PeripheryEntryClass: String, Sendable {
     case accessor
     /// Under the build directory (none expected, given the exclude).
     case build
+    /// `Codable` support that code the compiler writes may use.
+    case coding
     /// In a file that changed during the scan.
     case fileChanged
     /// A local variable.
     case local
+    /// Marked as kept by its author.
+    case marked
     /// Outside the package root.
     case outsideRoot
     /// Production code: mapped to records.

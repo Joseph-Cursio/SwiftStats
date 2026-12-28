@@ -10,7 +10,10 @@
 //  `Collection`, `BidirectionalCollection`, `RandomAccessCollection`,
 //  `IteratorProtocol`, `Equatable`, `Hashable`, `Comparable`,
 //  `CustomStringConvertible`, `Decodable`, `Encodable`), as
-//  `MemberSelector` writes them.
+//  `MemberSelector` writes them. `CodingSupport` reads the names too, as
+//  the protocols that make no type `Codable`; when they change, so does
+//  what it leaves out, and the text of `PeripheryOutput.rule` must change
+//  with them, so that results from before aren't compared with new ones.
 //
 
 /// The standard protocols the link rule knows.

@@ -142,7 +142,13 @@ the report names, by package, path, commit and dirtiness):
      uneven clone mutation swiftclonedetector, then swiftmutator) that didn't
      run is named with its state and reason; genuinely under-tested also
      needs results that list code no test ran; then no mutation rows, then,
-     for the two coverage signals, no coverage rows.
+     for the two coverage signals, no coverage rows. With its inputs it is
+     still left out, its rule, funnel and candidates kept, when its list
+     could only be empty (issue 183): there are production functions and
+     none is in the pool of weak tests and genuinely under-tested; for the
+     latter, the package has one production module, its tests measured, and
+     no ratio set; functions have suggestions and none a scored mutant; or
+     there are clone classes and none has two measured copies.
   r  each production module's and the project's test and production lines
      stored in the roll-ups equal those re-derived from the report's scan
      (the tests of test targets depending on the module directly, generated
@@ -2269,11 +2275,14 @@ WEAK_NOT_LISTED_NOTE = ("; the mutation results don't list code no test ran (a S
                         "so functions no test ran aren't judged")
 NOT_LISTED_REASON = ("the mutation results don't list code no test ran (a SwiftMutator build before 13f96a46), "
                      "so low scores can't be told from missing ones")
+# Why genuinely under-tested can list nothing in a package with one production module and no ratio.
+ONLY_MODULE_REASON = ("the package has one production module, whose test-to-code ratio is the project's, so no function "
+                      "can be listed; signals.genuinely-under-tested.ratio sets a ratio to compare it with")
 FIRST_M6_SCHEMA = 8
 # The `swiftstats report --format json` versions that list the thresholds used: 5 (M6), and 6 (M7), which
-# adds the index signals and their payloads and leaves M6's signals and payloads as they were, and 7, which adds
-# `inStartedPrograms` to the coverage payload.
-REPORT_SCHEMAS = (5, 6, 7)
+# adds the index signals and their payloads and leaves M6's signals and payloads as they were, 7, which adds
+# `inStartedPrograms` to the coverage payload, and 8, which adds `partnerLine` to the coupling payload.
+REPORT_SCHEMAS = (5, 6, 7, 8)
 NAMED_KILLING_TESTS = 5
 VERIFIED_BONUS = 50
 UNKILLED = ("survived", "timedOut", "noCoverage", "notCovered")
@@ -2884,9 +2893,31 @@ class SignalModel:
         return None
 
 
+    def unjudged(self, name):
+        """Why a signal with its inputs could only list nothing (issue 183), None when it could list something."""
+        def scored(limits):
+            minimum = int(limits["mutants"])
+            return f"{minimum} scored mutant" + ("" if minimum == 1 else "s")
+        if name == "best-property-target":
+            _, with_results, numbers = self.best_property_target()
+            return None if numbers[0] == 0 or with_results > 0 else \
+                f"none of the production functions with a suggestion ({numbers[0]}) has a scored mutant"
+        limits = self.limits[name]
+        if name == "uneven-clone-mutation":
+            classes, pooled = len(self.store.clone_classes), self.uneven_clone_mutation()[1]
+            return None if classes == 0 or pooled > 0 else \
+                f"none of the clone classes ({classes}) has {MINIMUM_COPIES} copies with at least {scored(limits)}"
+        functions = len(self.store.functions)
+        if functions > 0 and not self.pool(int(limits["mutants"]))[0]:
+            return f"none of the production functions ({functions}) has coverage data and at least {scored(limits)}"
+        if name == "genuinely-under-tested" and self.genuinely_under_tested()[3]:
+            return ONLY_MODULE_REASON
+        return None
+
+
 class SignalChecks(Checker):
     def thresholds(self, report, limits):
-        self.section("t   thresholds: report 5 or 6 lists the limits this script uses")
+        self.section("t   thresholds: report 5 to 8 lists the limits this script uses")
         self.result("report schema", report.get("schemaVersion") in REPORT_SCHEMAS,
                     f"expected one of {REPORT_SCHEMAS}, got {report.get('schemaVersion')}")
         listed = (report.get("thresholds") or {}).get("limits")
@@ -2900,7 +2931,7 @@ class SignalChecks(Checker):
     def requirements(self, model, signals):
         self.section("s   requirements: each signal is computed, or left out with the reason its inputs give")
         for name in SIGNAL_COLLECTORS:
-            expected = model.left_out(name)
+            expected = model.left_out(name) or model.unjudged(name)
             actual = signals[name].get("leftOut")
             self.result(f"{name} left out", expected == actual, f"expected {expected!r}, got {actual!r}")
 

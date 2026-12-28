@@ -68,7 +68,9 @@ enum CloneHotspot {
         return SignalComputation(
             rule: rule(thresholds: thresholds, count: kept.count) + folded + leftOut,
             candidates: kept.count,
-            scored: kept.map(item)
+            scored: kept.map(item),
+            unjudged: snapshot.cloneClasses.isEmpty
+                ? nil : HistorySignals.uncommitted(snapshot, pool: HistorySignals.pool(snapshot))
         )
     }
 

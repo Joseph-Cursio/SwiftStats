@@ -20,7 +20,9 @@
 //  mutants ran; else it is counted, the first that applies, as in a file
 //  without full mutation results (unresolved or unlisted), with no mutant,
 //  with only survived or timed-out mutants in a run with coverage off, with
-//  only not-covered or no-coverage mutants, with only build errors. The
+//  only not-covered or no-coverage mutants, with only build errors. One in
+//  a target only test targets depend on (`TestOnlyTargets`), mostly a test
+//  helper, is counted apart and not judged, which takes the index. The
 //  index isn't required: without it outskirts' results are mapped by
 //  position, and the payload says so. Items score by their mutants that ran
 //  and sort by score, highest first, then by their killing tests, most
@@ -52,6 +54,8 @@ enum DeadButTested {
         /// Production-dead in a file without full mutation results
         /// (unresolved or unlisted).
         case partialResults
+        /// Production-dead in a target only test targets depend on.
+        case testOnlyTarget
         /// Production-dead, its mutants only survived or timed out in a
         /// run with coverage off.
         case unchecked
@@ -80,15 +84,21 @@ enum DeadButTested {
     }
 
     /// The rule as reports state it, before the funnels.
-    static let rule = "production functions no production code uses (outskirts with test targets not counted as "
-        + "roots; public API of library-product modules, the package modules they re-export and the local packages "
-        + "scanned with them, Codable and "
-        + "Equatable/Hashable/Comparable properties retained) whose mutants the tests run (killed, survived or timed "
-        + "out; killed only, for files mutated with coverage off); a function nested in a production-dead one (an "
-        + "accessor, a local function) is dead with it, and only the outermost is judged and listed, with the "
-        + "mutants of all of them; delete the code and its tests, which frees test and mutation time; a function "
-        + "called only from an inactive #if branch reads as unused (outskirts' limit); types and properties "
-        + "aren't judged"
+    static let rule = "production functions no production code uses (outskirts with test targets not counted as roots; "
+        + "public API of library-product modules, the package modules they re-export and the local packages scanned "
+        + "with them, Codable and Equatable/Hashable/Comparable properties retained; Codable support that code the "
+        + "compiler writes may use and declarations marked as kept for SwiftLint counted as used) whose mutants the "
+        + "tests run (killed, survived or timed out; killed only, for files mutated with coverage off); a function "
+        + "nested in a production-dead one (an accessor, a local function) is dead with it, and only the outermost is "
+        + "judged and listed, with the mutants of all of them; code in targets only test targets depend on is left "
+        + "out, which only a snapshot with index results shows; delete the code and its tests, which frees test and "
+        + "mutation time; a function called only from an inactive #if branch reads as unused (outskirts' limit); types "
+        + "and properties aren't judged"
+
+    /// What the rule states before the funnels when another rule classed the
+    /// dead-code results.
+    static let otherRuleLimit = "these dead-code results were classed by the rule of another SwiftStats, so code said "
+        + "here to count as used may be listed; scan --index classes them again; "
 
     /// The dispositions of files without full mutation results.
     private static let partial: Set<MutationFileDisposition> = [.unresolved, .unlisted]
@@ -107,13 +117,42 @@ enum DeadButTested {
             item(entry, payloads: payloads)
         }
         let verdicts = judged.map(\.verdict)
+        let testOnlyTargets = Set(judged.filter { $0.verdict == .testOnlyTarget }.map(\.row.module))
         let pool = Set(judged.map(\.row.key))
         return SignalComputation(
-            rule: rule + "; " + functionsFunnel(verdicts) + "; "
+            rule: rule + "; " + storedLimit(snapshot)
+                + functionsFunnel(verdicts, testOnlyTargets: testOnlyTargets) + "; "
                 + declarationsFunnel(declarations, covered: declarations.coveredByEntries(of: pool)),
             candidates: judged.count,
-            scored: scored
+            scored: scored,
+            unjudged: unjudged(verdicts, testOnlyTargets: testOnlyTargets)
         )
+    }
+
+    /// `otherRuleLimit` when another rule classed `snapshot`'s dead-code
+    /// results; empty when this build's did.
+    private static func storedLimit(_ snapshot: StoredSnapshot) -> String {
+        let run = snapshot.info.collectors.first { $0.name == PeripheryAdapter.name }
+        return run?.options.contains(PeripheryOutput.ruleOption) == false ? otherRuleLimit : ""
+    }
+
+    /// Why no function can be listed: production code leaves some of
+    /// `verdicts`' functions unused, and all of them are in
+    /// `testOnlyTargets`, or no mutant shows of any other whether a test
+    /// ran it.
+    private static func unjudged(_ verdicts: [Verdict], testOnlyTargets: Set<String>) -> String? {
+        let unused = verdicts.filter { $0 != .used && $0 != .nested }
+        let dead = unused.filter { $0 != .testOnlyTarget }
+        if dead.isEmpty, unused.isEmpty == false {
+            return "every function no production code uses (\(unused.count)) is in a target only test targets "
+                + "depend on (\(TestOnlyTargets.list(testOnlyTargets)))"
+        }
+        let leftOut = unused.count - dead.count
+        let others = leftOut > 0 ? ", leaving out " + TestOnlyTargets.term(leftOut, names: testOnlyTargets) : ""
+        return dead.isEmpty || dead.contains(.listed) || dead.contains(.notCovered)
+            ? nil
+            : "none of the functions no production code uses (\(dead.count)\(others)) has a mutant that shows whether "
+                + "the tests run it"
     }
 
     /// The unused declarations of `dead`, function entries matched by the
@@ -136,6 +175,7 @@ enum DeadButTested {
         mutation: MutationReport
     ) -> [Judged] {
         let ran = MutantsRan(mutation)
+        let testOnlyTargets = inputs.snapshot.testOnlyTargets
         let rows = ProductionFunctions(inputs.snapshot).rows
         let parents = Dictionary(rows.map { ($0.key, $0.parentKey) }) { first, _ in first }
         let chains = Dictionary(rows.map { ($0.key, chain(of: $0.key, parents: parents)) }) { first, _ in first }
@@ -152,7 +192,7 @@ enum DeadButTested {
                 .used
 
             case row.key:
-                verdict(dead: true, facts: facts)
+                testOnlyTargets.contains(row.module) ? .testOnlyTarget : verdict(dead: true, facts: facts)
 
             default:
                 .nested
@@ -207,17 +247,21 @@ enum DeadButTested {
 
     /// The functions funnel: the pool, the production-dead functions and
     /// why those not listed aren't, those nested in another apart, each
-    /// part summing to its whole.
-    static func functionsFunnel(_ verdicts: [Verdict]) -> String {
+    /// part summing to its whole. Those in `testOnlyTargets` are a part
+    /// only when there are any: without the index none are known, and a 0
+    /// would say there are none.
+    static func functionsFunnel(_ verdicts: [Verdict], testOnlyTargets: Set<String>) -> String {
         let count = { (verdict: Verdict) in verdicts.count { $0 == verdict } }
         let unrun = count(.notCovered) + count(.buildErrors) + count(.noMutant) + count(.unchecked)
         let dead = verdicts.count - count(.used)
+        let testOnly = count(.testOnlyTarget)
+        let leftOut = testOnly > 0 ? TestOnlyTargets.term(testOnly, names: testOnlyTargets) + " + " : ""
         return "\(verdicts.count) production functions = \(dead) production-dead + \(count(.used)) used; "
-            + "\(dead) = \(count(.listed)) listed + \(unrun) with no mutant that ran + \(count(.partialResults)) in "
-            + "files without full mutation results (unresolved or unlisted) + \(count(.nested)) nested in one of "
-            + "those, judged with it; \(unrun) = \(count(.notCovered)) only not covered or no coverage + "
-            + "\(count(.buildErrors)) only build errors + \(count(.noMutant)) no mutant + \(count(.unchecked)) only "
-            + "survived or timed out in a run with coverage off"
+            + "\(dead) = \(count(.listed)) listed + \(leftOut)\(unrun) with no mutant that ran + "
+            + "\(count(.partialResults)) in files without full mutation results (unresolved or unlisted) + "
+            + "\(count(.nested)) nested in one of those, judged with it; \(unrun) = \(count(.notCovered)) only not "
+            + "covered or no coverage + \(count(.buildErrors)) only build errors + \(count(.noMutant)) no mutant + "
+            + "\(count(.unchecked)) only survived or timed out in a run with coverage off"
     }
 
     /// The declarations funnel: the `production` run's unused production

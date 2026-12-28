@@ -157,7 +157,7 @@ extension CouplingSignalHarness {
             fixCommits: [],
             revertCommits: [],
             sweepCommits: [],
-            families: [],
+            families: facts.isCommitted ? try committed(in: scanned) : [],
             coupling: facts.pairs,
             warnings: []
         )
@@ -183,6 +183,34 @@ extension CouplingSignalHarness {
             info = info.with(run: indexRun)
         }
         return ScannedSnapshot(info: info, report: report)
+    }
+
+    /// The history of `loneOne()`, changed once.
+    private static func committed(in scanned: ScannedSnapshot) throws -> [FamilyHistory] {
+        let record = try #require(scanned.report.records.first { $0.name == "loneOne" })
+        return [
+            FamilyHistory(
+                family: record.key,
+                file: record.file,
+                line: record.range.start.line,
+                generated: false,
+                changes: 1,
+                sweepChanges: 0,
+                allChanges: 1,
+                fixes: 0,
+                allFixes: 0,
+                fixScore: 0,
+                fixRate: 0,
+                reverts: 0,
+                repeatedFixes: 0,
+                testChanges: 0,
+                hasTests: false,
+                firstSeen: nil,
+                lastChanged: nil,
+                tracedBy: .key,
+                changedBy: nil
+            )
+        ]
     }
 
     /// Hidden coupling over `snapshot`, with `thresholds`.

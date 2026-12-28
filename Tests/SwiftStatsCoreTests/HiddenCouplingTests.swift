@@ -204,6 +204,7 @@ struct HiddenCouplingTests {
         let snapshot = try Harness.stored(facts, in: made.store)
         let signal = try Harness.signal(snapshot, thresholds: SignalThresholds())
         let alpha = try #require(snapshot.functions.first { $0.name == "alpha" })
+        let delta = try #require(snapshot.functions.first { $0.name == "delta" })
 
         #expect(signal.items.map(\.subject) == [3, 2, 1, 0].map { facts.pairs[$0].familyA })
         #expect(signal.items.map { $0.coupling?.partner } == [3, 2, 1, 0].map { facts.pairs[$0].familyB })
@@ -214,6 +215,7 @@ struct HiddenCouplingTests {
         #expect(signal.items.first?.coupling == SignalItem.Coupling(
             partner: facts.pairs[3].familyB,
             partnerFile: "Sources/Other/Other.swift",
+            partnerLine: delta.startLine,
             support: 4,
             changesA: 8,
             changesB: 8,
@@ -225,6 +227,32 @@ struct HiddenCouplingTests {
         #expect(signal.items[1].coupling?.confidence == SignalItem.CouplingConfidence(support: 3, smaller: 3))
         #expect(signal.items[1].coupling?.sameFile == true && signal.items[1].coupling?.sameModule == true)
         #expect(signal.items[1].coupling?.modules == ["Lib", "Lib"])
+    }
+
+    @Test("""
+        production pairs the index didn't see whole leave it out; without a production pair it lists none, \
+        unless no production function is committed
+        """)
+    func nothingToJudge() throws {
+        let made = try TemporaryStore("HiddenCoupling")
+        defer { made.remove() }
+        let plain = try Harness.plain(in: made.store)
+        let signal = { (names: [(String, String)], isCommitted: Bool) in
+            var facts = Harness.Facts()
+            facts.isCommitted = isCommitted
+            facts.pairs = try Self.pairs(names, in: plain)
+            return try Harness.signal(try Harness.stored(facts, in: made.store), thresholds: SignalThresholds())
+        }
+
+        let unseen = try signal([("unseen", "callee"), ("testIt", "loneOne")], true)
+        #expect(unseen.leftOut
+            == "the index didn't see both functions of any production pair that changes together (1)")
+        #expect(unseen.candidates == 2 && unseen.rule.contains("; 1 = 0 judged + 1 with a family the index didn't see"))
+        #expect(try signal([("testIt", "loneOne")], true).leftOut == nil)
+        #expect(try signal([], true).leftOut == nil)
+        #expect(try signal([], false).leftOut
+            == "none of the package's production functions outside generated files has a history, as when "
+            + "they aren't committed yet")
     }
 
     @Test("""

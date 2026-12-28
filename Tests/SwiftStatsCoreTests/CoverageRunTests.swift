@@ -49,7 +49,8 @@ struct CoverageRunTests {
             let flags = "--build-system\tswiftbuild\t--enable-code-coverage\t--scratch-path\t\(build)"
             #expect(Array(swift.prefix(5)) == [
                 "--version", "build\t--show-bin-path\t\(flags)", "build\t--build-tests\t\(flags)",
-                "package\t--scratch-path\t\(build)\tdescribe\t--type\tjson", "test\t--skip-build\t\(flags)"
+                "package\t--scratch-path\t\(build)\tdescribe\t--type\tjson",
+                "test\t--skip-build\t\(flags)\t--event-stream-output-path\t\(build)/swiftstats-events.jsonl"
             ])
             #expect(swift.count == 6 && swift[5].hasPrefix("demangle\t--compact\t"))
             let ignore = outcome.root.appendingPathComponent(".swiftstats/.gitignore")
@@ -268,8 +269,8 @@ struct CoverageRunTests {
         scenario.testStatus = 1
         scenario.testError = "error: no tests found at @BUILD@/out/Products/Debug\n"
         #expect(try CoverageHarness.failure(scenario) == """
-            `swift test --skip-build --build-system swiftbuild --enable-code-coverage --scratch-path <build>` \
-            exited with status 1: \
+            `swift test --skip-build --build-system swiftbuild --enable-code-coverage --scratch-path <build> \
+            --event-stream-output-path <build>/swiftstats-events.jsonl` exited with status 1: \
             `error: no tests found at <build>/out/Products/Debug`
             """)
     }

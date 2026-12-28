@@ -8,8 +8,9 @@ import Testing
 /// line ratio below the project's, or below
 /// `signals.genuinely-under-tested.ratio` when set; scored by unkilled
 /// mutants, ordered by score, then line coverage cross-multiplied. Left out
-/// when the results don't list code no test ran; with one production module
-/// whose tests are measured, nothing can be listed without the ratio.
+/// when the results don't list code no test ran, and with one production
+/// module whose tests are measured, since nothing can be listed then without
+/// the ratio.
 @Suite("Genuinely under-tested")
 struct GenuinelyUnderTestedTests {
     /// The harness's shorthand.
@@ -106,8 +107,8 @@ struct GenuinelyUnderTestedTests {
     }
 
     @Test("""
-        one production module whose tests are measured lists nothing and says so first; the ratio, when set, \
-        makes its test code low below it; a module with no test code is low without it
+        one production module whose tests are measured is left out, its rule saying so first; the ratio, when \
+        set, makes its test code low below it; a module with no test code is low without it
         """)
     func singleModule() throws {
         let tested = try Harness.stored([Self.uncovered(3)])
@@ -115,6 +116,8 @@ struct GenuinelyUnderTestedTests {
         let ratio = SignalThresholds(limits: ["genuinely-under-tested": ["ratio": 100]])
 
         let plain = try Harness.signal(.genuinelyUnderTested, of: tested)
+        #expect(plain.leftOut == "the package has one production module, whose test-to-code ratio is the project's, "
+            + "so no function can be listed; signals.genuinely-under-tested.ratio sets a ratio to compare it with")
         #expect(plain.items.isEmpty && plain.candidates == 1)
         #expect(plain.rule.contains(
             "; one production module: its ratio is the project's, so no function can be listed; 1 production module "
@@ -143,6 +146,15 @@ struct GenuinelyUnderTestedTests {
         }
     }
 
+    @Test("too few scored mutants come before the one module as the reason; without production functions there is none")
+    func nothingToJudge() throws {
+        let few = try Harness.signal(.genuinelyUnderTested, of: Harness.stored([Self.uncovered(2)]))
+        let none = try Harness.signal(.genuinelyUnderTested, of: Harness.stored([]))
+
+        #expect(few.leftOut == "none of the production functions (1) has coverage data and at least 3 scored mutants")
+        #expect(none.leftOut == nil && none.items.isEmpty)
+    }
+
     /// `Lib`'s one function has 4 production lines and its test 10 test
     /// lines (2.5 per production line), so a ratio of 2.5 is met exactly.
     @Test("""
@@ -160,7 +172,7 @@ struct GenuinelyUnderTestedTests {
         let lines = ModuleRatios(tested, ratio: nil).payload("Lib").moduleLines
         #expect(lines == SignalItem.RatioLines(testLines: 10, productionLines: 4))
         for (signal, ratio) in [(above, "0.25"), (exact, "2.5")] {
-            #expect(signal.items.isEmpty && signal.candidates == 1)
+            #expect(signal.leftOut == nil && signal.items.isEmpty && signal.candidates == 1)
             #expect(signal.rule.contains("one production module:") == false)
             #expect(signal.rule.contains(
                 "; 1 production module = 0 with low test code + 1 without; 0 = 0 with no test code + 0 below the "

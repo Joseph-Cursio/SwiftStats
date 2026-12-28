@@ -74,6 +74,8 @@ final class StatsWorld {
     /// The package `Given the package … depends on …, in the repository …`
     /// made, removed with the scenario.
     var folderStory: FolderStory?
+    /// The module `Given only test targets depend on module …` named.
+    var testOnlyModule: String?
     /// The build's standard error.
     var standardError: String?
     /// The build's standard output, its task log.
@@ -109,6 +111,12 @@ final class StatsWorld {
     /// What the program `Given the tests start a program that runs:` gave
     /// runs.
     var startedProgram: String?
+    /// The test targets `Given the package's test targets:` listed.
+    var testTargets: [String] = []
+    /// What XCTest printed while coverage was measured.
+    var xctestOutput: String?
+    /// The events Swift Testing wrote then, a JSON object on each line.
+    var swiftTestingEvents: String?
     /// The scan an earlier Given step started, removed with the scenario.
     var firstScan: KilledScanStory?
 
@@ -149,13 +157,26 @@ final class StatsWorld {
     var riskMarkers: JudgedMarkers?
     /// The functions and what ran them.
     var coveredFunctions: CoveredFunctions?
+    /// What the report says of the coverage run whose tests failed.
+    var coverageReason: String?
     /// The functions and what uses them.
     var testOnly: TestOnlyFunctions?
+    /// The functions no production code uses and what the report makes of
+    /// them.
+    var deadButTested: DeadButTestedFunctions?
+    /// Why the report leaves out the list a When step looked for; nil when
+    /// it doesn't.
+    var leftOut: String?
     /// The modules whose public code counts as used.
     var modulesInUse: ModulesInUse?
     /// The warning on the unused code outskirts finds; `.some(nil)` when
     /// there is none.
     var unusedCodeWarning: String??
+    /// What outskirts lists as unused, and what the report leaves out of
+    /// that.
+    var unusedCode: JudgedCode?
+    /// The unused declarations the report lists.
+    var unusedDeclarations: ListedDeclarations?
     /// The types each type depends on.
     var typeDependencies: TypeDependencies?
     /// What the report makes of the scan before the last file was written.

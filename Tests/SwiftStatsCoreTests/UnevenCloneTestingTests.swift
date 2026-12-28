@@ -275,6 +275,28 @@ struct UnevenCloneTestingTests {
             + "(Sources/Lib/Twins.swift:24) | 3 | ") == true)
     }
 
+    @Test("classes without two copies with coverage data leave the signal out; without classes it lists none")
+    func nothingToJudge() throws {
+        let files = [Self.file: UnevenHarness.functions(2)]
+        let clones = [
+            FakeClone(run: "default", mass: 40, spans: [(Self.file, Self.lines(0)), (Self.file, Self.lines(1))])
+        ]
+        let runs = [Self.file: [UnevenHarness.run(Self.lines(0), 1)]]
+
+        let measuredOnce = try SignalHarness.signal(
+            .unevenCloneTesting,
+            of: try UnevenHarness.stored(files, clones: clones, runs: runs)
+        )
+        let withoutClasses = try SignalHarness.signal(
+            .unevenCloneTesting,
+            of: try UnevenHarness.stored(files, clones: [], runs: runs)
+        )
+
+        #expect(measuredOnce.leftOut == "none of the clone classes (1) has 2 copies with coverage data")
+        #expect(measuredOnce.rule.contains("leaving 1 classes with fewer than 2 measurable copies out"))
+        #expect(withoutClasses.leftOut == nil && withoutClasses.items.isEmpty)
+    }
+
     @Test("without coverage the signal is left out, naming the skipped coverage run")
     func withoutCoverage() throws {
         let files = [Self.file: UnevenHarness.functions(2)]

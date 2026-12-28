@@ -23,8 +23,7 @@ public enum MarkdownReport {
 
     /// `report` as Markdown, ending in a newline.
     public static func render(_ report: SnapshotReport) -> String {
-        var lines = header(report.snapshot)
-        lines += ["", "## Signals"] + MarkdownSignals.render(report.signals, history: report.scan.history)
+        var lines = ["", "## Signals"] + MarkdownSignals.render(report.signals, history: report.scan.history)
         lines += ["", "## Collectors", ""] + collectors(report.snapshot.collectors)
         lines += ["", "## Coverage", ""] + MarkdownCoverage.render(report.scan)
         lines += ["", "## Mutation", ""] + MarkdownMutation.render(report.scan)
@@ -42,10 +41,11 @@ public enum MarkdownReport {
         lines += ["", "## Law checks", ""] + MarkdownLaws.render(report.scan)
         lines += ["", "## Clones", ""] + MarkdownClones.render(report.scan)
         if let history = report.scan.history {
-            lines += ["", "## History", ""] + MarkdownSignals.history(history)
+            lines += ["", "## History", ""] + MarkdownSignals.history(history, records: report.scan.records)
         }
         let modules = report.scan.rollups.filter { $0.scope == .module }.sorted { NFC.precedes($0.name, $1.name) }
         lines += ["", "## Modules", ""] + summary(modules)
+        lines = header(report.snapshot) + MarkdownFunctionName.note(for: lines) + lines
         return lines.joined(separator: "\n") + "\n"
     }
 

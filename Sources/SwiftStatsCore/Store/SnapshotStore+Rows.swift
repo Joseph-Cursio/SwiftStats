@@ -94,7 +94,7 @@ extension SnapshotStore {
             index: index,
             build: try BuildRows(id: id, in: database)?.stored,
             deadCode: try DeadCodeRows(id: id, in: database)?.stored,
-            executableTargets: index == nil ? [] : try executableTargets(id: id, in: database),
+            targets: index == nil ? [] : try targets(id: id, in: database),
             syntaxCoupling: try syntaxCoupling(id: id, in: database)
         )
     }

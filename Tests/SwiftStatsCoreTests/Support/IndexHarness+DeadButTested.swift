@@ -10,6 +10,7 @@
 //  by hand to add to the fixture's results.
 //
 
+import Foundation
 @testable import SwiftStatsCore
 import Testing
 
@@ -164,6 +165,43 @@ extension IndexHarness {
             owner: entry.owner,
             module: entry.module,
             strippedLines: entry.strippedLines
+        )
+    }
+
+    /// `scanned` with no target but the test targets depending on `name`,
+    /// through its report's JSON.
+    static func onlyTestsDepend(on name: String, in scanned: ScannedSnapshot) throws -> ScannedSnapshot {
+        let encoded = try ScanReportEncoder.encode(scanned.report)
+        var object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let targets = try #require(object["targets"] as? [[String: Any]])
+        object["targets"] = targets.map { target in
+            var target = target
+            if target["isTest"] as? Bool == false, let dependencies = target["dependencies"] as? [String] {
+                target["dependencies"] = dependencies.filter { $0 != name }
+            }
+            return target
+        }
+        let edited = try JSONSerialization.data(withJSONObject: object)
+        return ScannedSnapshot(info: scanned.info, report: try JSONDecoder().decode(ScanReport.self, from: edited))
+    }
+
+    /// `scanned` with dead-code results that an older `classes:` rule
+    /// classed.
+    static func classedByOlderRule(_ scanned: ScannedSnapshot) throws -> ScannedSnapshot {
+        let run = try #require(scanned.info.collectors.first { $0.name == PeripheryAdapter.name })
+        let older = CollectorRunInfo(
+            name: run.name,
+            state: run.state,
+            reason: run.reason,
+            version: run.version,
+            identity: run.identity,
+            identityLabel: run.identityLabel,
+            options: run.options.map { $0 == PeripheryOutput.ruleOption ? "classes: an older rule" : $0 },
+            durationMilliseconds: run.durationMilliseconds
+        )
+        return ScannedSnapshot(
+            info: scanned.info.with(run: older),
+            report: scanned.report.with(deadCode: scanned.report.deadCode, status: older.status)
         )
     }
 }

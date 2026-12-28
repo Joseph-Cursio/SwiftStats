@@ -17,14 +17,17 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | Path | Holds |
 | --- | --- |
 | [Features/identity/function_keys.feature](Features/identity/function_keys.feature) | The key every metric is attached to a function by: what is in it, what stays out, and when it names the file |
+| [Features/identity/function_names.feature](Features/identity/function_names.feature) | How the Markdown reports shorten a function's name when its signature is very long |
 | [Features/api/access_levels.feature](Features/api/access_levels.feature) | Which access level a function in an extension has, however the extension names its type |
 | [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, by their own message or the branch they came from, why one doesn't, and which of a function's changes were fixes |
 | [Features/history/git_text.feature](Features/history/git_text.feature) | That names and messages that aren't UTF-8, and git's settings, leave the history as it is, and that a past commit is scanned without the files macOS can't hold |
+| [Features/history/test_changes.feature](Features/history/test_changes.feature) | When the report leaves out the list of functions whose tests don't keep up |
 | [Features/configuration/signal_thresholds.feature](Features/configuration/signal_thresholds.feature) | The limits under `signals:` in `.swiftstats.yml`, their defaults and their ranges |
 | [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |
 | [Features/build/type_check_times.feature](Features/build/type_check_times.feature) | Which function, type or file each type-check time the compiler prints goes to |
 | [Features/coverage/linked_tests.feature](Features/coverage/linked_tests.feature) | Which tests are linked to each public function, and which of them call it themselves |
 | [Features/coverage/started_programs.feature](Features/coverage/started_programs.feature) | What the report says of a function that only a program the tests started ran |
+| [Features/coverage/failed_tests.feature](Features/coverage/failed_tests.feature) | Which failed tests the report names, how, and when it says that others may have failed too |
 | [Features/properties/property_tests.feature](Features/properties/property_tests.feature) | Which property tests are taken to check a function, by what they write |
 | [Features/clones/divergent_clones.feature](Features/clones/divergent_clones.feature) | When a copy of a clone counts as edited since an earlier commit |
 | [Features/clones/paired_functions.feature](Features/clones/paired_functions.feature) | Which functions of two near copies are compared |
@@ -33,7 +36,8 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/mutation/copied_package.feature](Features/mutation/copied_package.feature) | What is in the copy of the package that mutations are tested in, that a locked file doesn't keep it from being removed, when its submodules make the results no longer stand, and what a build that fails there says |
 | [Features/risk/untested_markers.feature](Features/risk/untested_markers.feature) | When a force unwrap, `try!`, `as!` or `@unchecked Sendable` counts as run by a test |
 | [Features/usage/test_only_functions.feature](Features/usage/test_only_functions.feature) | Which functions only tests use, and how the report counts the others |
-| [Features/usage/unused_code.feature](Features/usage/unused_code.feature) | Whose public code counts as used when unused code is looked for, and when the report says the result is probably wrong |
+| [Features/usage/dead_but_tested.feature](Features/usage/dead_but_tested.feature) | Which functions the report says to delete with their tests, and that it leaves test helpers out |
+| [Features/usage/unused_code.feature](Features/usage/unused_code.feature) | Whose public code counts as used when unused code is looked for, when the report says the result is probably wrong, which unused code it leaves out because the compiler may use it or it is marked as kept, and how it lists what only tests use |
 | [Features/coupling/type_dependencies.feature](Features/coupling/type_dependencies.feature) | Which types a type depends on, and why the source and the compiler's index can differ |
 | [Features/coupling/module_dependencies.feature](Features/coupling/module_dependencies.feature) | Which modules a module depends on, and that a file `excluded:` leaves out adds none |
 | [Features/snapshots/past_commits.feature](Features/snapshots/past_commits.feature) | That `diff` and `backfill` can scan a past commit of a package that depends on a folder around it |

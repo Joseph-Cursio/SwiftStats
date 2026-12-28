@@ -35,10 +35,9 @@ enum UntestedProperty {
             let strong = candidate.scoreBand == .strong || judgement?.verified == true
             return strong && judgement?.disproven != true && candidate.decision != .rejected
         }
-        let hasTests = snapshot.functions.contains { $0.role == .test || $0.role == .helper }
         let noTestTarget = "; the package has no test target, so no test can be found"
         return SignalComputation(
-            rule: rule + (hasTests ? "" : noTestTarget),
+            rule: rule + (snapshot.hasTests ? "" : noTestTarget),
             candidates: pool.count,
             scored: pool.compactMap { candidate in
                 guard candidate.testedBy == nil, let row = functions.row(of: candidate) else {

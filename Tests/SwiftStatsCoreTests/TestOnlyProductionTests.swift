@@ -5,8 +5,9 @@ import Testing
 /// Test-only production code (M7, design §8.3) on a small package with
 /// hand-made index results: each production function counted out by the
 /// first exclusion that applies (no USR by reason, public API of a
-/// library-product target by target name, witness, `@objc`, entry point
-/// of an executable target, deinitializer), the candidates split into
+/// library-product target by target name, a target only test targets depend
+/// on, witness, `@objc`, entry point of an executable target,
+/// deinitializer), the candidates split into
 /// listed, production-referenced, local and unreferenced, the funnel's parts
 /// summing, the items ordered by test referrers then key with their
 /// references, and the left-out reasons in order.
@@ -16,16 +17,17 @@ struct TestOnlyProductionTests {
     private typealias Harness = TestOnlyHarness
 
     /// The funnel the harness's cases give.
-    private static let funnel = "26 production functions = 3 without a USR (1 inactive #if branch, 1 top-level "
-        + "code, 1 no reason stored) + 23 with one; 23 = 2 public API of a library product + 2 witnesses or "
-        + "overrides + 1 @objc + 1 entry points + 1 deinitializers + 16 "
+    private static let funnel = "28 production functions = 4 without a USR (2 inactive #if branch, 1 top-level "
+        + "code, 1 no reason stored) + 24 with one; 24 = 2 public API of a library product + 1 in targets only test "
+        + "targets depend on (Support) + 2 witnesses or overrides + 1 @objc + 1 entry points + 1 deinitializers + 16 "
         + "candidates; 16 = 6 listed + 3 with a production reference + 3 local functions only the code around "
         + "them can use + 4 with no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)"
 
     @Test("""
         each function is counted out by the first exclusion that applies, in order: no USR by reason, public API \
-        of a library-product target only, a witness, @objc, a parameterless static main() of an executable target \
-        only, a deinitializer; the rest are listed, production-referenced, local or unreferenced
+        of a library-product target only, a target only test targets depend on, a witness, @objc, a parameterless \
+        static main() of an executable target only, a deinitializer; the rest are listed, production-referenced, \
+        local or unreferenced
         """)
     func exclusions() throws {
         let made = try TemporaryStore("TestOnly")
@@ -35,6 +37,7 @@ struct TestOnlyProductionTests {
         let verdicts = try Harness.verdicts(snapshot)
 
         #expect(snapshot.executableTargets == ["Tool"])
+        #expect(snapshot.testOnlyTargets == ["Support"])
         #expect(verdicts == [
             "Lib::func api() -> Int": .excluded(.publicAPI),
             "Lib::func conformingAPI() -> Int": .excluded(.publicAPI),
@@ -59,6 +62,8 @@ struct TestOnlyProductionTests {
             "Lib::func topLevel() -> Int": .withoutUSR(.topLevelCode),
             "Lib::func unjoined() -> Int": .withoutUSR(nil),
             "Inner::func helper() -> Int": .listed,
+            "Support::func assist() -> Int": .excluded(.testOnlyTarget),
+            "Support::func absent() -> Int": .withoutUSR(.inactiveIfBranch),
             "Tool::Tool::static func main()": .excluded(.entryPoint),
             "Tool::Tool::static func main(_: [String])": .listed,
             "Tool::Tool::func main()": .unreferenced
@@ -78,7 +83,7 @@ struct TestOnlyProductionTests {
 
         #expect(signal.leftOut == nil)
         #expect(signal.rule == TestOnlyProduction.rule + "; " + Self.funnel)
-        #expect(signal.candidates == 26)
+        #expect(signal.candidates == 28)
         #expect(signal.items.map(\.subject) == [
             "Lib::func alsoTests() -> Int",
             "Lib::func onlyTests() -> Int",
@@ -124,8 +129,8 @@ struct TestOnlyProductionTests {
         #expect(tally.count(USRReason.pluginTarget) == 0)
         #expect(TestOnlyProduction.byReason(tally)
             == " (1 disagreement, 2 inactive #if branch, 1 top-level code, 1 no reason stored)")
-        #expect(TestOnlyProduction.funnel(tally).hasPrefix("6 production functions = 5 without a USR (1 "
-            + "disagreement, 2 inactive #if branch, 1 top-level code, 1 no reason stored) + 1 with one; "))
+        #expect(TestOnlyProduction.funnel(tally, testOnlyTargets: []).hasPrefix("6 production functions = 5 without "
+            + "a USR (1 disagreement, 2 inactive #if branch, 1 top-level code, 1 no reason stored) + 1 with one; "))
         #expect(TestOnlyProduction.byReason(TestOnlyProduction.Tally([.listed])).isEmpty)
     }
 
@@ -150,9 +155,11 @@ struct TestOnlyProductionTests {
 
     @Test("an empty pool states the funnel with every part zero")
     func emptyFunnel() {
-        #expect(TestOnlyProduction.funnel(TestOnlyProduction.Tally([])) == "0 production functions = 0 without a "
-            + "USR + 0 with one; 0 = 0 public API of a library product + 0 witnesses or overrides + 0 @objc + 0 "
-            + "entry points + 0 deinitializers + 0 candidates; 0 = 0 listed + 0 with a production reference + 0 local "
+        let empty = TestOnlyProduction.funnel(TestOnlyProduction.Tally([]), testOnlyTargets: [])
+
+        #expect(empty == "0 production functions = 0 without a USR + 0 with one; 0 = 0 public API of a library "
+            + "product + 0 in targets only test targets depend on + 0 witnesses or overrides + 0 @objc + 0 entry "
+            + "points + 0 deinitializers + 0 candidates; 0 = 0 listed + 0 with a production reference + 0 local "
             + "functions only the code around them can use + 0 with no reference from other code (not listed: "
             + "fan-in 0 isn't dead, PRD §7.6a)")
     }

@@ -30,6 +30,20 @@ extension StatsStepsTests {
             saying: "11 of 20 production functions read as unused"
         ),
         FailingCase(
+            "a function only tests use, listed as unused by them",
+            """
+                When outskirts finds these functions unused:
+                  | function | also when tests count as users |
+                  | one()    | no                             |
+                Then the report lists these unused declarations:
+                  | name  | used by tests |
+                  | one() | no            |
+
+            """,
+            failsAt: "the report lists these unused declarations:",
+            saying: "+ | one() | yes"
+        ),
+        FailingCase(
             "no warning when there is one",
             """
                 When outskirts finds 11 of the package's 20 functions unused
@@ -38,6 +52,45 @@ extension StatsStepsTests {
             """,
             failsAt: "the report doesn't doubt it",
             saying: "It warns: 11 of 20"
+        ),
+        FailingCase(
+            "unused code left out for another reason",
+            """
+                Given the file Sources/Kit/Kit.swift of module Kit:
+                  \"\"\"
+                  func one() {} // swiftlint:disable:this unused_declaration
+                  \"\"\"
+                When outskirts lists as unused:
+                  | kind          | name  | place                   |
+                  | function.free | one() | Sources/Kit/Kit.swift:1 |
+                Then the report leaves out:
+                  | name  | place                   | reason          |
+                  | one() | Sources/Kit/Kit.swift:1 | Codable support |
+
+            """,
+            failsAt: "the report leaves out:",
+            saying: "marked as kept"
+        ),
+        FailingCase(
+            "unused code the report leaves out",
+            """
+                Given the file Sources/Kit/Kit.swift of module Kit:
+                  \"\"\"
+                  func one() {} // swiftlint:disable:this unused_declaration
+                  func two() {}
+                  \"\"\"
+                When outskirts lists as unused:
+                  | kind          | name  | place                   |
+                  | function.free | one() | Sources/Kit/Kit.swift:1 |
+                  | function.free | two() | Sources/Kit/Kit.swift:2 |
+                Then the report lists as unused:
+                  | name  | place                   |
+                  | one() | Sources/Kit/Kit.swift:1 |
+                  | two() | Sources/Kit/Kit.swift:2 |
+
+            """,
+            failsAt: "the report lists as unused:",
+            saying: "- | one()"
         )
     ]
 }

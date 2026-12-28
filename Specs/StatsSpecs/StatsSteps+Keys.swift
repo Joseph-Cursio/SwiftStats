@@ -34,6 +34,15 @@ extension StatsSteps {
             let keys = try world.require(world.functions).keys
             try expectEqual(rows: keys.map { [$0] }, [], what: "The keys")
         }
+        try registry.define("the report names the function {string}") { world, context in
+            let expected = try text(context)
+            let records = try world.require(world.functions).records
+            try expectEqual(
+                records.map { MarkdownSignals.display($0.key, file: $0.file, line: $0.range.start.line) },
+                records.prefix(1).map { MarkdownCode.span(expected) + " (\($0.file):\($0.range.start.line))" },
+                what: "The name"
+            )
+        }
         try registry.define("the access levels are:") { world, context in
             let table = try context.dataTable()
             let columns = try checkedColumns(of: table, as: AccessColumn.self)

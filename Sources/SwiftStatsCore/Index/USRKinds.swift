@@ -51,6 +51,16 @@ enum USRKinds {
     /// What a `borrow` or `mutate` accessor's USR ends in, a static one's
     /// `Z` aside: a variable's, then a subscript's.
     private static let borrowOrMutateEndings = ["vb", "vz", "ib", "iz"]
+    /// What the USR of a member of the standard library's
+    /// `KeyedDecodingContainer`, or of its protocol, starts with, in
+    /// whichever module's extension it is.
+    private static let keyedDecodingPrefixes = [
+        "s:s22KeyedDecodingContainerV", "s:s30KeyedDecodingContainerProtocolP"
+    ]
+    /// The same for `KeyedEncodingContainer`.
+    private static let keyedEncodingPrefixes = [
+        "s:s22KeyedEncodingContainerV", "s:s30KeyedEncodingContainerProtocolP"
+    ]
 
     /// Whether `occurrence`'s symbol is function-like: a function or
     /// method of any subkind, an initializer, a deinitializer or a
@@ -68,6 +78,17 @@ enum USRKinds {
     static func namesBorrowOrMutate(_ usr: String) -> Bool {
         let name = usr.hasSuffix("Z") ? usr.dropLast() : usr[...]
         return usr.hasPrefix("s:") && borrowOrMutateEndings.contains(where: name.hasSuffix)
+    }
+
+    /// Whether `usr` is a member's of the standard library's
+    /// `KeyedDecodingContainer` or of its protocol.
+    static func isInKeyedDecodingContainer(_ usr: String) -> Bool {
+        keyedDecodingPrefixes.contains(where: usr.hasPrefix)
+    }
+
+    /// The same for `KeyedEncodingContainer`.
+    static func isInKeyedEncodingContainer(_ usr: String) -> Bool {
+        keyedEncodingPrefixes.contains(where: usr.hasPrefix)
     }
 
     /// Whether `kind` is a property kind: an instance, class or static

@@ -161,19 +161,25 @@ enum CoverageAdapter {
     /// tests failed, that a program's or a dynamic library's profiles were
     /// left out, or both; nil when neither.
     private static func ranReason(_ profiles: CoverageProfiles) -> String? {
-        let passed = profiles.testStatus == 0
+        let failing = profiles.testStatus == 0 ? nil : failingReason(
+            status: profiles.testStatus,
+            failed: profiles.failedTests,
+            hasExtraProfiles: profiles.hasExtraProfiles
+        )
         guard profiles.hasProgramProfiles else {
-            return passed ? nil : failingReason(profiles)
+            return failing
         }
-        return (passed ? "tests passed" : failingReason(profiles)) + "; " + programsNote
+        return (failing ?? "tests passed") + "; " + programsNote
     }
 
-    /// Why a run whose tests failed still ran: its coverage comes from the
-    /// test processes' profiles, which may miss a process that crashed
-    /// after an exit test's child wrote a profile in its name.
-    private static func failingReason(_ profiles: CoverageProfiles) -> String {
-        "tests failing (swift test exited \(profiles.testStatus)); coverage merged from the test processes' profiles"
-            + (profiles.hasExtraProfiles
+    /// Why a run whose tests failed still ran, `failed` among them and
+    /// `swift test` exiting with `status`: its coverage comes from the test
+    /// processes' profiles, which may miss a process that crashed after an
+    /// exit test's child wrote a profile in its name (`hasExtraProfiles`).
+    static func failingReason(status: Int32, failed: FailedTests, hasExtraProfiles: Bool) -> String {
+        "tests failing (swift test exited \(status))" + failed.note
+            + "; coverage merged from the test processes' profiles"
+            + (hasExtraProfiles
                 ? "; a test process may have crashed after an exit test, so coverage may be incomplete"
                 : "")
     }

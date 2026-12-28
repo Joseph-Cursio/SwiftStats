@@ -4,8 +4,9 @@
 //
 //  A small package scanned with hand-made index results, for test-only
 //  production code (M7, design §8.3): a library-product target `Lib`, a
-//  library `Inner` in no product, an executable `Tool` and a test target
-//  `LibTests`. Each production function gets the USR, reason, witness
+//  library `Inner` in no product, an executable `Tool` that depends on it,
+//  a library `Support` only tests depend on and a test target `LibTests`,
+//  which depends on the three libraries. Each production function gets the USR, reason, witness
 //  flag and referrers a test gives it by name (its key's last segment);
 //  the rest get a Swift USR and no referrers. The snapshot is stored and
 //  read back, so the signal reads it as a report would.
@@ -78,6 +79,11 @@ enum TestOnlyHarness {
             public func helper() -> Int { 1 }
 
             """,
+        "Sources/Support/Support.swift": """
+            public func assist() -> Int { 1 }
+            func absent() -> Int { 2 }
+
+            """,
         "Sources/Tool/Tool.swift": """
             @main
             struct Tool {
@@ -97,17 +103,19 @@ enum TestOnlyHarness {
 
     /// The package's targets.
     static let targets = [
-        target("Inner", type: "library", path: "Sources/Inner"),
-        target("Lib", type: "library", path: "Sources/Lib"),
-        target("LibTests", type: "test", path: "Tests/LibTests"),
-        target("Tool", type: "executable", path: "Sources/Tool")
+        target("Inner", type: "library", path: "Sources/Inner", dependencies: []),
+        target("Lib", type: "library", path: "Sources/Lib", dependencies: []),
+        target("LibTests", type: "test", path: "Tests/LibTests", dependencies: ["Inner", "Lib", "Support"]),
+        target("Support", type: "library", path: "Sources/Support", dependencies: []),
+        target("Tool", type: "executable", path: "Sources/Tool", dependencies: ["Inner"])
     ]
 
     /// The test containers the index names of a record's referrers, at most.
     private static let namedReferrers = 5
     /// Two test referrers, as two of the listed cases have.
     private static let twoTests = 2
-    /// Three test referrers, beside a production one.
+    /// Three test referrers: beside a production one, and more than any
+    /// listed case has.
     private static let threeTests = 3
 
     /// The library-product targets the index results name.
@@ -134,13 +142,27 @@ enum TestOnlyHarness {
         "func flagged() -> Int": Facts(reason: .inactiveIfBranch),
         "func topLevel() -> Int": Facts(reason: .topLevelCode),
         "func outer() -> Int": Facts(usr: "s:outer", sameModule: 1),
-        "func helper() -> Int": Facts(usr: "s:helper", tests: 1)
+        "func helper() -> Int": Facts(usr: "s:helper", tests: 1),
+        "func assist() -> Int": Facts(usr: "s:assist", tests: threeTests),
+        "func absent() -> Int": Facts(reason: .inactiveIfBranch)
     ]
 
     /// The Swift target `name` of `type` at `path`, holding the file
-    /// named after it.
-    private static func target(_ name: String, type: String, path: String) -> DescribedTarget {
-        DescribedTarget(name: name, type: type, moduleType: "SwiftTarget", path: path, sources: ["\(name).swift"])
+    /// named after it, that depends on the targets `dependencies`.
+    private static func target(
+        _ name: String,
+        type: String,
+        path: String,
+        dependencies: [String]
+    ) -> DescribedTarget {
+        DescribedTarget(
+            name: name,
+            type: type,
+            moduleType: "SwiftTarget",
+            path: path,
+            sources: ["\(name).swift"],
+            targetDependencies: dependencies
+        )
     }
 
     /// The package scanned at commit `c1`, holding index results with
@@ -148,7 +170,19 @@ enum TestOnlyHarness {
     /// has none, as if the index listed no record of its key), stored in
     /// `store` and read back.
     static func stored(_ facts: [String: Facts], in store: SnapshotStore) throws -> StoredSnapshot {
-        let package = try TemporaryPackage(files, targets: targets)
+        try stored(facts, tests: files["Tests/LibTests/LibTests.swift"], in: store)
+    }
+
+    /// The same, with `tests` as the test target's file; no test target
+    /// when nil.
+    static func stored(
+        _ facts: [String: Facts],
+        tests: String?,
+        in store: SnapshotStore
+    ) throws -> StoredSnapshot {
+        var files = files
+        files["Tests/LibTests/LibTests.swift"] = tests
+        let package = try TemporaryPackage(files, targets: targets.filter { tests != nil || $0.type != "test" })
         defer { package.remove() }
         let scanned = try SnapshotHarness.scan(package, commit: "c1")
         let records = scanned.report.records.compactMap { record -> IndexRecordUSR? in

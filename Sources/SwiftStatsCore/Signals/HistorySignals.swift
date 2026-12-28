@@ -44,8 +44,36 @@ enum HistorySignals {
                 score(signal, candidate, windowStart: run.windowStart).map { value in
                     SignalScore(item(candidate), score: value)
                 }
-            }
+            },
+            unjudged: uncommitted(snapshot, pool: pool)
+                ?? (signal == .testsNotKeepingUp ? testsUnjudged(pool, snapshot: snapshot) : nil)
         )
+    }
+
+    /// Why no signal can list anything by history: `snapshot` holds
+    /// production functions, and `pool`, those with a history, is empty:
+    /// mostly since they aren't committed, but a committed file that is a
+    /// symbolic link or in a submodule gives its functions none either.
+    static func uncommitted(_ snapshot: StoredSnapshot, pool: [Candidate]) -> String? {
+        guard pool.isEmpty, ProductionFunctions(snapshot).rows.isEmpty == false else {
+            return nil
+        }
+        return "none of the package's production functions outside generated files has a history, as when they aren't "
+            + "committed yet"
+    }
+
+    /// Why no function of `pool` can have tests that don't keep up: the
+    /// package has no tests, or no often-changed function has any by name.
+    private static func testsUnjudged(_ pool: [Candidate], snapshot: StoredSnapshot) -> String? {
+        guard snapshot.hasTests else {
+            return SignalComputation.noTests
+        }
+        let often = pool.filter { $0.changes >= minimumChanges }
+        guard often.isEmpty == false, often.contains(where: \.history.hasTests) == false else {
+            return nil
+        }
+        return "none of the production functions changed \(minimumChanges)+ times in the window (\(often.count)) has "
+            + "a committed test file matching by name"
     }
 
     /// Production families outside generated files with known history.

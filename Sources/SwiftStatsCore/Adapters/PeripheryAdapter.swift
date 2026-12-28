@@ -129,7 +129,7 @@ enum PeripheryAdapter {
             .sorted(by: CodePointOrder.precedes)
         options = PeripheryCommand.Run.ordered.map { PeripheryCommand.option($0, retained: retained) }
             + [PeripheryCommand.retainOption(targets: units.retained, dependencies: units.dependencies)]
-            + ["classes: " + PeripheryOutput.rule]
+            + [PeripheryOutput.ruleOption]
             + ["map: " + DeadCodeMapper.rule]
         let configuration = products.scratch.appendingPathComponent(PeripheryCommand.configurationName)
         do {
@@ -145,7 +145,9 @@ enum PeripheryAdapter {
             files: Dictionary(job.scan.files.map { ($0.path, $0.module) }) { first, _ in first },
             changedFiles: Set(products.changedFiles),
             records: job.scan.records,
-            localUSRs: units.localUSRs
+            localUSRs: units.localUSRs,
+            types: job.scan.types,
+            markedLines: job.scan.parsed.mapValues(KeptMarks.lines(in:))
         )
         var entries: [PeripheryEntry] = []
         for run in PeripheryCommand.Run.ordered {

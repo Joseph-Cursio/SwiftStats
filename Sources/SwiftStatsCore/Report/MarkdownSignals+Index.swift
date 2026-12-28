@@ -36,7 +36,7 @@ extension MarkdownSignals {
     /// and whether the families share a file or a module.
     static var hiddenCouplingColumns: [Column] {
         [
-            ("Partner", coupling { display($0.partner, file: $0.partnerFile) }),
+            ("Partner", coupling { display($0.partner, file: $0.partnerFile, line: $0.partnerLine) }),
             ("Changes", coupling { "\($0.changesA)/\($0.changesB)" }),
             ("Confidence", coupling(confidence)),
             ("Same file / module", coupling { "\($0.sameFile ? "yes" : "no") / \($0.sameModule ? "yes" : "no")" })

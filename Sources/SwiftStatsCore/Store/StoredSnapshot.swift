@@ -8,9 +8,8 @@
 //  v4 has no coverage and function rows without access or owning type;
 //  one stored before v5 has no mutation results; one stored before v6 has
 //  no T1 results and no coupling pairs; one stored before M7b (v7) has no
-//  syntax-side coupling. The executable targets, which only the stored
-//  scan report names, are read for a snapshot holding index results
-//  alone.
+//  syntax-side coupling. The targets, which only the stored scan report
+//  names, are read for a snapshot holding index results alone.
 //
 
 /// A snapshot's metadata and its rows.
@@ -62,12 +61,32 @@ public struct StoredSnapshot: Hashable, Sendable {
     /// Its dead-code results, as the scan JSON holds them, and when they
     /// were collected; nil when it holds none.
     public let deadCode: StoredDeadCode?
-    /// Its executable targets, by name, from its stored report: where a
-    /// parameterless `static func main()` is an entry point (test-only
-    /// production code, M7 design §8.3). Read only for a snapshot holding
-    /// index results; empty for any other.
-    public let executableTargets: Set<String>
+    /// Its targets, from its stored report, for test-only production code
+    /// and dead but tested (M7 design §8.2, §8.3). Read only for a
+    /// snapshot holding index results; empty for any other.
+    public let targets: [TargetSummary]
     /// Its syntax-side coupling, read from its v7 rows; nil exactly when
     /// its report has no coupling definition (a snapshot from before M7b).
     public let syntaxCoupling: StoredSyntaxCoupling?
+
+    /// The names of `targets`' executable ones: where a parameterless
+    /// `static func main()` is an entry point.
+    var executableTargets: Set<String> {
+        Set(targets.filter { $0.type == SnapshotStore.executableType }.map(\.name))
+    }
+
+    /// The names of `targets`' ones only test targets depend on, directly or
+    /// through each other; none without index results, which alone say what
+    /// library products offer: a library its own tests use would be one.
+    var testOnlyTargets: Set<String> {
+        guard let report = index?.report else {
+            return []
+        }
+        return TestOnlyTargets.names(in: targets, libraryModules: Set(report.libraryModules))
+    }
+
+    /// Whether the scan found a test, or a helper in a test target.
+    var hasTests: Bool {
+        functions.contains { $0.role == .test || $0.role == .helper }
+    }
 }

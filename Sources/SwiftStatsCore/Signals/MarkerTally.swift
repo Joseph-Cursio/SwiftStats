@@ -20,11 +20,27 @@ struct MarkerTally {
 
     /// The counts as the rule states them.
     var text: String {
-        let total = tested + untested + noData.values.reduce(0, +)
-        let reasons = noData.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }
-        let why = reasons.isEmpty ? "" : " (" + reasons.joined(separator: ", ") + ")"
+        let total = tested + untested + withoutData
+        let why = reasons.isEmpty ? "" : " (" + reasons + ")"
         return "\(total) markers: \(tested) tested (\(partlyRun) unsure, counted with other code), "
-            + "\(untested) untested, \(noData.values.reduce(0, +)) with no coverage data\(why)"
+            + "\(untested) untested, \(withoutData) with no coverage data\(why)"
+    }
+
+    /// Why no marker can be listed: there are some, and none has coverage
+    /// data.
+    var unjudged: String? {
+        tested + untested == 0 && withoutData > 0
+            ? "none of the crash and race markers (\(withoutData)) has coverage data: \(reasons)" : nil
+    }
+
+    /// The markers with no coverage data.
+    private var withoutData: Int {
+        noData.values.reduce(0, +)
+    }
+
+    /// Those by reason, in words.
+    private var reasons: String {
+        noData.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }.joined(separator: ", ")
     }
 
     /// Counts `verdict`.
