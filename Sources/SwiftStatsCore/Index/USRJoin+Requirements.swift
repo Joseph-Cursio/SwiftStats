@@ -15,7 +15,7 @@
 
 extension USRJoin {
     /// The name the scan gives a subscript's explicit accessors.
-    private static let subscriptName = "subscript"
+    static let subscriptName = "subscript"
 
     /// The keys of `records`' subscripts that have accessor records of their
     /// own: explicit accessors, which the scan names `subscript` with the

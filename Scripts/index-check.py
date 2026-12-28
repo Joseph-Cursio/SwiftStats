@@ -113,8 +113,9 @@ none may be unaccounted:
     an excerpt's echo of a diagnostic (and the echo's own continuation
     lines), Swift Build's summary form (`warning: <path>:<l>:<c> <text>`,
     no colon after the column), a manifest-command line (`warning:
-    '<package>': .../swift-frontend -frontend ...`) or a SwiftPM package
-    warning (`warning: '<package>': <text>`);
+    '<package>': .../swift-frontend -frontend ...`), a SwiftPM package
+    warning (`warning: '<package>': <text>`) or Swift Build's own
+    `warning: missing creator for mutated node: ('<path>')`;
   - no escape or bell character may be left once ANSI CSI and OSC-8
     sequences are removed (lines that held one are counted, a message's
     or an echo's continuation lines among them).
@@ -343,7 +344,11 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       its own, as `@Observable` moves `coins`'s to `_coins`, goes to the
       record where it is written, though the index holds it only as an
       implicit definition, `didSet:_coins`, at the macro's attribute, and
-      it counts as an accessor of `coins`; a getter whose
+      it counts as an accessor of `coins`; so does a function written in
+      such an observer, when just one implicit definition is declared in
+      the same function and local types with its base name, kind and labels
+      (as many, for an initializer or a subscript), and it fits no other record; a protocol requirement goes
+      to no record, in a function's body too; a getter whose
       innermost record is a subscript record with no accessor records of
       its own (children of kind
       accessor named `subscript`; a local computed property's getter in its
@@ -372,12 +377,13 @@ compares the result with the scan JSON's `index` block (design 9.2) and the
       unexplained must be 0 (criterion 1), whatever the scan says. Listed
       apart and not counted there: an unexplained function written in an
       observer a macro moved (u2). The index has nothing where it is
-      written, so no record can join it. So is an unexplained observer of a
+      written, so two overloads with the same labels can't be told apart.
+      So is an unexplained observer of a
       property with an attribute, when the index has no such observer in the
       file: SwiftUI's `@State` puts its code into the property's setter;
   u5  the disagreements (severalUSRs and sharedUSR rows: kind, key, USR, and
       the definition's place when the scan gives one), the definitions with
-      no record (requirement when no record holds it and a childOf relation
+      no record (requirement when a childOf relation
       names a protocol, or a childOf or accessorOf relation names a property
       or subscript that the same file defines as a child of a protocol: a
       property or subscript requirement's getter or setter; incompatibleKind
@@ -1261,8 +1267,9 @@ note:
                bundle);
   moved        a `willSet` or `didSet` that a macro moved to a property of
                its own, as `@Observable` moves `coins`'s to `_coins`, whose
-               name its USR has: the compiler gives the macro's code no
-               coverage;
+               name its USR has, or a function written in one, whose USR
+               starts with the observer's: the compiler gives the macro's
+               code no coverage;
   ABI module   the USR names a type by its source module while the emitted
                symbol uses its ABI module (`@_originallyDefinedIn`: the USR
                says `_Concurrency.ContinuousClock`, the symbol
@@ -1964,6 +1971,11 @@ WHITE_SPACE = ("\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u200
 FOUNDATION_WHITESPACES = ("\t \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
                           "\u2006\u2007\u2008\u2009\u200a\u200b\u202f\u205f\u3000")
 
+# What Swift Build itself warns of a path one of its tasks changes and none
+# makes, as in a C++ package's resource bundle (mlx-swift's). No compiler
+# message, so no diagnostic: the reader counts it among its other lines.
+BUILD_SYSTEM_WARNING = re.compile(r"warning: missing creator for mutated node: \('.+'\)")
+
 # Line classes. Every line of every input gets exactly one; the ones in
 # UNACCOUNTED fail the check.
 ACCOUNTED_CLASSES = (
@@ -1984,6 +1996,7 @@ ACCOUNTED_CLASSES = (
     "summaryForm",                # warning: <path>:<l>:<c> <text>  (no colon after the column)
     "manifestCommand",            # warning: '<package>': <toolchain>/swift-frontend -frontend ...
     "packageWarning",             # warning: '<package>': <text> (SwiftPM's own)
+    "buildSystemWarning",         # warning: missing creator for mutated node: ('<path>') (Swift Build's own)
     "buildError",                 # error: <text> with no place (Build failed, SwiftDriver ... failed)
     "info",                       # info: <text>
     "spliced",                    # --combined only: a timing line broken by the other stream
@@ -2647,6 +2660,8 @@ class BuildLines:
                 return "manifestCommand"
             if package_warning(text):
                 return "packageWarning"
+            if BUILD_SYSTEM_WARNING.fullmatch(text):
+                return "buildSystemWarning"
             return "otherWarningPrefixed"
         if text.startswith("error: "):
             return "summaryForm" if summary_form(text) else "buildError"
@@ -5410,16 +5425,19 @@ class UsrJoin:
                     if occurrence["subkind"] in (SUBKIND_WILL_SET, SUBKIND_DID_SET):
                         self.implicit_observers[(path, occurrence["name"])].append(definition)
                     continue
+                # Before the record that holds it: a protocol in a function
+                # is in that function's range.
+                if any((rel["roles"] & RELATION_CHILD_OF and rel["kind"] == KIND_PROTOCOL)
+                       or (rel["roles"] & (RELATION_CHILD_OF | RELATION_ACCESSOR_OF)
+                           and rel["kind"] in PROPERTY_KINDS and rel["usr"] in protocol_members)
+                       for rel in occurrence["relations"]):
+                    self.no_record.append(dict(definition, subreason="requirement", key=None))
+                    continue
                 in_macro = self.in_macro_arguments(path, occurrence["line"], occurrence["column"])
                 holding = [r for r in package.records_by_file.get(path, [])
                            if not in_macro and holds(r, occurrence["line"], occurrence["column"])]
                 if not holding:
-                    requirement = any((rel["roles"] & RELATION_CHILD_OF and rel["kind"] == KIND_PROTOCOL)
-                                      or (rel["roles"] & (RELATION_CHILD_OF | RELATION_ACCESSOR_OF)
-                                          and rel["kind"] in PROPERTY_KINDS and rel["usr"] in protocol_members)
-                                      for rel in occurrence["relations"])
-                    self.no_record.append(dict(definition, subreason="requirement" if requirement else "outsideRecords",
-                                               key=None))
+                    self.no_record.append(dict(definition, subreason="outsideRecords", key=None))
                     continue
                 record = innermost(holding)
                 if compatible(record, occurrence):
@@ -5431,6 +5449,8 @@ class UsrJoin:
                 else:
                     self.no_record.append(dict(definition, subreason="incompatibleKind", key=record["key"]))
         self.moved = self.observers_moved_by_macros()
+        self.moved_observers = set(self.moved)
+        self.moved.update(self.functions_in_moved_observers())
         for key, definition in self.moved.items():
             primaries[key].setdefault(definition["usr"], definition)
             joined.add((definition["file"], definition["line"], definition["column"], definition["usr"]))
@@ -5587,9 +5607,89 @@ class UsrJoin:
                 break
         return moved
 
+    def functions_in_moved_observers(self):
+        """Record key -> definition of each function written in an observer
+        a macro moved. The index has these too as implicit definitions at
+        the macro's attribute, each a child of what it is declared in: a
+        function, or a type in one. A record's is the one in the USR of the
+        record around it, in local types of the names its key has, with its
+        base name, its kind and its labels. One that several fit,
+        or that fits several, isn't known."""
+        placed = {}
+        by_parent = defaultdict(list)
+        for record in self.package.records:
+            by_parent[record.get("parentKey")].append(record)
+        around = [(key, self.moved[key]["usr"]) for key in self.moved]
+        while around:
+            parent, parent_usr = around.pop()
+            implicit = self.implicit_in(self.package.by_key[parent]["file"])
+            within = [(o, *self.implicit_place(o, implicit)) for o in implicit.values() if function_like(o)]
+            pairs = []
+            for record in by_parent[parent]:
+                facts = key_facts(record, self.package.by_key)
+                if isinstance(facts, str):
+                    continue
+                path, _, labels, _ = facts
+                # A function in a property's initial value: the property's
+                # types are in the segments before its own.
+                before = [split_top(segment, "::") for segment in
+                          split_top(record["key"][len(parent) + 3:], " / ")[:-1]]
+                path = [type_name(part) for parts in before if len(parts) > 1 for part in split_top(parts[0], ".")] + path
+                for occurrence, holder, types, name in within:
+                    if (holder == parent_usr and compatible(record, occurrence)
+                            and in_nfc(types) == in_nfc(path if record["kind"] != "accessor"
+                                                        or record.get("name") != "subscript" else [])
+                            and nfc_text(name) == nfc_text(record["name"].strip("`"))
+                            and (record["kind"] in ("accessor", "deinit")
+                                 or self.same_labels(record, labels, occurrence["name"].rpartition("(")[2]))):
+                        pairs.append((record["key"], occurrence))
+            keys = Counter(key for key, _ in pairs)
+            usrs = Counter(occurrence["usr"] for _, occurrence in pairs)
+            for key, occurrence in pairs:
+                if keys[key] == 1 and usrs[occurrence["usr"]] == 1:
+                    record = self.package.by_key[key]
+                    line, column = range_of(record)[0]
+                    placed[key] = {"file": record["file"], "line": line, "column": column,
+                                   **{name: occurrence[name] for name in ("usr", "name", "kind", "subkind", "relations")}}
+                    around.append((key, occurrence["usr"]))
+        return placed
+
+    @staticmethod
+    def same_labels(record, labels, named):
+        """Whether a record's `labels` are those `named` in the index (`_:of:)`);
+        as many, for an operator, an initializer or a subscript."""
+        found = named.rstrip(")").split(":")[:-1]
+        if record["kind"] != "func" or OPERATOR_HEAD.match(record["name"]):
+            return len(found) == len(labels)
+        return in_nfc(found) == in_nfc([label.strip("`") for label in labels])
+
+    def implicit_in(self, path):
+        """The file's implicit definitions, by USR."""
+        return {o["usr"]: o for o in self.occurrences_by_file.get(path, [])
+                if o["roles"] & ROLE_DEFINITION and o["roles"] & ROLE_IMPLICIT}
+
+    @staticmethod
+    def implicit_place(occurrence, implicit):
+        """(the USR of the function around an implicit definition, the names
+        of the types between them, its base name or its property's)."""
+        def above(item, role):
+            return next((rel["usr"] for rel in item["relations"] if rel["roles"] & role), None)
+
+        owner = implicit.get(above(occurrence, RELATION_ACCESSOR_OF))
+        if owner is not None and owner["subkind"] == SUBKIND_SUBSCRIPT:
+            return owner["usr"], [], "subscript"
+        named = owner or occurrence
+        types = []
+        holder = above(named, RELATION_CHILD_OF)
+        while holder in implicit and implicit[holder]["kind"] in NOMINAL_KINDS:
+            types.insert(0, implicit[holder]["name"])
+            holder = above(implicit[holder], RELATION_CHILD_OF)
+        name = named["name"]
+        return holder, types, name.rpartition("(")[0] if name.endswith(")") else name
+
     def in_moved_observers(self):
         """The keys of the unexplained functions written in an observer a
-        macro moved: the index has no place in the source for them either."""
+        macro moved, none of which u2's rule finds a definition for."""
         found = []
         for record in self.package.records:
             if self.reason[record["key"]] != "unexplained":
@@ -8052,7 +8152,7 @@ def usr_mode(arguments):
             facts = key_facts(record, package.by_key)
             problem = demangle_problem(record, facts, demangled_facts(trees.get("$s" + usr[2:])),
                                        lambda path: extended.agree(record, package.by_key, path, trees),
-                                       secondary, key in join.moved)
+                                       secondary, key in join.moved_observers)
             if problem:
                 problems_u6.append(f"{key}{' (secondary)' if secondary else ''}: {problem} [{demangled[usr]}]")
     report_own(verdict, join, problems_u3, problems_u6, objc_skipped, len(checked), len(extended.unknown))
@@ -11739,7 +11839,7 @@ COVERAGE_EXPORT = os.path.join(".swiftstats", "coverage-build", "swiftstats-expo
 CARRIED_LEAD = "carried from the scan of "
 SUBSCRIPT_NOTE = "a subscript with explicit accessors, each a record of its own"
 UNEXPORTED_NOTE = "no export function's first region is in its file (not linked into any test bundle)"
-MOVED_NOTE = "an observer a macro moved to a property of its own, whose code gets no coverage"
+MOVED_NOTE = "an observer a macro moved to a property of its own, or a function in one, whose code gets no coverage"
 ABI_MODULE_NOTE = ("the USR names a type by its source module where the emitted symbol uses its ABI module "
                    "(@_originallyDefinedIn): an export function inside the range demangles alike once module names "
                    "are set aside")
@@ -11947,11 +12047,27 @@ def coverage_names_mode(arguments):
                 if usr.endswith("fc"):
                     names.add("$s" + usr[2:-2] + "fC")
             names.update(inside_names)
+        usr_of = {item.get("key"): item["usr"] for item in index_records if str(item.get("usr") or "").startswith("s:")}
+        # The observers each record is, or is written in: a moved one's name
+        # starts the USR of what is in it.
+        observers = {}
+        for _, usrs, _, record in pending:
+            around, observers[record["key"]] = record, []
+            while around is not None:
+                usr = usr_of.get(around["key"])
+                if around.get("accessorKind") in ("willSet", "didSet") and usr and usrs[0].startswith(usr):
+                    observers[record["key"]].append((around, "$s" + usr[2:]))
+                    names.add("$s" + usr[2:])
+                around = records.get(around.get("parentKey"))
         trees = parse_trees(demangle_all(sorted("s:" + name[2:] for name in names), demangler, "--tree-only"))
+
+        def is_moved(observer, name):
+            facts = demangled_facts(trees.get(name))
+            return (not isinstance(facts, str)
+                    and nfc_text(facts[1].strip("`")) == "_" + nfc_text(observer["name"].strip("`")))
+
         for place, usrs, inside_names, record in pending:
-            facts = demangled_facts(trees.get("$s" + usrs[0][2:]))
-            if (record.get("accessorKind") in ("willSet", "didSet") and not inside_names and not isinstance(facts, str)
-                    and nfc_text(facts[1].strip("`")) == "_" + nfc_text(record["name"].strip("`"))):
+            if not inside_names and any(is_moved(*observer) for observer in observers[record["key"]]):
                 explained[MOVED_NOTE] += 1
                 exceptions["no export function has the name"].append(f"{place}: {MOVED_NOTE}")
                 continue

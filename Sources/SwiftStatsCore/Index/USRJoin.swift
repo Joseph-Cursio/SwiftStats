@@ -22,12 +22,14 @@
 //  `childOf` relation names a protocol, or, for a property or subscript
 //  requirement's getter or setter, its `childOf` or `accessorOf` relation
 //  names a property or subscript whose own definition in the file is a
-//  child of a protocol), a kind the innermost record doesn't match, or
-//  outside every record. Code written in a freestanding macro's arguments
+//  child of a protocol), wherever the protocol is declared, a function's
+//  body included; a kind the innermost record doesn't match; or outside
+//  every record. Code written in a freestanding macro's arguments
 //  has no records (PRD §6.1a), so what is defined there, such as a type in
 //  an exit test's closure, is outside every record too, not the function's
 //  around it. An observer a macro moved is first put back where it was
-//  written (`USRJoin+Observers.swift`).
+//  written, with the functions in it (`USRJoin+Observers.swift`,
+//  `USRJoin+ObserverBodies.swift`).
 //
 //  A record is read once, but each unit naming it files its occurrences
 //  under that unit's main file (two files with one name and the same bytes
@@ -105,8 +107,9 @@ struct USRJoin {
     /// The rule, as the `index` collector's `usr:` option states it.
     static let rule = "non-implicit function-like definitions to the innermost record holding the definition's "
         + "line and UTF-8 column, kind and subkind compatible, borrow and mutate accessors included; a shorthand "
-        + "subscript's getter as its secondary accessor USR; none in a macro's arguments; a willSet or didSet a "
-        + "macro moved to the property's twin where it is written"
+        + "subscript's getter as its secondary accessor USR; none in a macro's arguments; no protocol "
+        + "requirement; a willSet or didSet a macro moved to the property's twin, and the functions in it, where "
+        + "they are written"
 
     /// Each record's primary USR, by key, records in a disagreement left
     /// out.
@@ -268,11 +271,14 @@ struct USRJoin {
             assignments.implicit.insert(place)
             return
         }
+        // Before the innermost record: a protocol can be declared in a
+        // function, whose record its requirements would go to.
+        guard isRequirement(occurrence, protocolMembers: protocolMembers) == false else {
+            assignments.withoutRecord.append(definition.listing(.noRecord, key: nil, subreason: .requirement))
+            return
+        }
         guard let record = innermost(of: records, holding: definition.position) else {
-            let requirement = isRequirement(occurrence, protocolMembers: protocolMembers)
-            assignments.withoutRecord.append(
-                definition.listing(.noRecord, key: nil, subreason: requirement ? .requirement : .outsideRecords)
-            )
+            assignments.withoutRecord.append(definition.listing(.noRecord, key: nil, subreason: .outsideRecords))
             return
         }
         if USRKinds.isCompatible(record, with: occurrence) {

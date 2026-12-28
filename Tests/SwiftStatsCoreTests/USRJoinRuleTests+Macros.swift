@@ -18,7 +18,7 @@ extension USRJoinRuleTests {
 
     /// `source` as `file` of a package, measured, and joined with
     /// `occurrences`.
-    private static func join(_ source: String, _ occurrences: [IndexOccurrenceFact]) throws -> USRJoin {
+    static func join(_ source: String, _ occurrences: [IndexOccurrenceFact]) throws -> USRJoin {
         let package = try TemporaryPackage([file: source])
         defer { package.remove() }
         let measured = PackageScanner.measure(
@@ -40,7 +40,7 @@ extension USRJoinRuleTests {
 
     /// A definition of the property `name`, whose USR is `usr`, of the type
     /// `type`, at `line`, implicit when `isImplicit`.
-    private static func property(
+    static func property(
         _ name: String,
         usr: String,
         of type: String,
@@ -62,7 +62,7 @@ extension USRJoinRuleTests {
 
     /// The implicit definition of the property `twin`'s observer of
     /// `subkind`, whose USR is `usr`, at the macro's attribute on `line`.
-    private static func movedObserver(
+    static func movedObserver(
         _ usr: String,
         subkind: Int,
         of twin: String,
