@@ -2975,8 +2975,8 @@ def mode_rows(args):
 # since token v4 (2026-12-26), and the foreign plain site since v5 (erratum
 # E17, issue 174). Token v6 (2026-12-29) has v5's words: an enum case
 # pattern's base is no qualifier (erratum E7), nor an explicit init's, a
-# pattern's base is found whatever it spells, and a typealias's base is a
-# qualifier (erratum E18).
+# pattern's base is found whatever it spells, also before a module selector,
+# and a typealias's base is a qualifier (erratum E18).
 EDGES_RULE = ("v6: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case member, "
@@ -3190,7 +3190,8 @@ class EdgeModel:
         `owner`: the childOf chain, or an extension's extended type) is one
         (reading 60), or that is a typealias's (erratum E18). Not where an
         enum case stands too: the index files a pattern's written type again
-        at the case name (erratum E7)."""
+        at the case name (erratum E7). After a module selector the two stand
+        apart, the type at the module, and the probe tells (erratum E18)."""
         coupling = self.coupling
         found = set()
         cases = self.case_positions(path)

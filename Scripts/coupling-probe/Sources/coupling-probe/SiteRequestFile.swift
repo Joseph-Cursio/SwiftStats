@@ -7,8 +7,8 @@
 //  of one or of a typealias (M7b design §5.3 step 2, with erratum E18: what
 //  makes `A.B(…)` and `A.B.self` a qualifier), and those at which it files
 //  an enum case (erratum E18: where a pattern's base is the mention's
-//  token). The checker computes them from its own read of the index; the
-//  probe only reads syntax.
+//  token, and what stands before is no qualifier). The checker computes them
+//  from its own read of the index; the probe only reads syntax.
 //
 
 /// A file and its mentions.

@@ -13,7 +13,9 @@
 //  after a base spelling the mention's name, where the index files the
 //  written type a second time (erratum E7), or, when a case is filed there
 //  too, after any base (`catch Boxed<Int>.missing`, or a typealias's name,
-//  erratum E18): the base's last name is then the token.
+//  erratum E18): the base's last name is then the token. After a module
+//  selector (`catch Plain.Core::missing`) the type is filed at `Core` and
+//  the case at `missing`.
 //  The first class that applies, in this order:
 //  a qualifier, when the token names an `IdentifierTypeSyntax` that is the
 //  base type of a `MemberTypeSyntax` (`A.B` in a type), or a
@@ -124,12 +126,6 @@ enum ReferenceSite: CaseIterable, Sendable {
             token.identifier?.name ?? token.text
         }
 
-        /// Whether one of `filed`, the occurrences at one place, is of an
-        /// enum case.
-        private static func holdsCase(_ filed: [IndexOccurrenceFact]) -> Bool {
-            filed.contains { $0.kind == IndexSymbolKind.enumConstant }
-        }
-
         /// Whether `token` lies under a function or enum case parameter's
         /// default value, or an attribute's arguments.
         private static func isSignature(_ token: TokenSyntax) -> Bool {
@@ -188,12 +184,15 @@ enum ReferenceSite: CaseIterable, Sendable {
         mutating func site(of located: OccurrenceFacts.Located) -> ReferenceSite? {
             let occurrence = located.occurrence
             let position = SourcePosition(line: occurrence.line, column: occurrence.column)
-            let isCase = Self.holdsCase(occurrences(in: located.file, at: position))
             guard let file = files[located.file],
                   let offset = offsets.offset(of: position, in: located.file),
                   offset >= 0,
-                  let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)),
-                  let token = Self.mentionToken(Self.selected(found), named: occurrence.name, isCase: isCase) else {
+                  let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)) else {
+                return nil
+            }
+            let written = Self.selected(found)
+            let isCase = namesCase(written, in: located.file)
+            guard let token = Self.mentionToken(written, named: occurrence.name, isCase: isCase) else {
                 return nil
             }
             if isQualifier(token, in: located.file) {
@@ -254,9 +253,21 @@ enum ReferenceSite: CaseIterable, Sendable {
                 return false
             }
             let filed = occurrences(in: file, at: position)
-            return Self.holdsCase(filed) == false && filed.contains { occurrence in
+            return namesCase(access.declName.baseName, in: file) == false && filed.contains { occurrence in
                 occurrence.kind == IndexSymbolKind.typealias || namesPackageType(occurrence)
             }
+        }
+
+        /// Whether the index files an enum case at `token`, a name in
+        /// `file`. It files a case at the case's own name, also after a
+        /// module selector, whose module is where it files a type
+        /// (`Plain.Core::missing`).
+        private mutating func namesCase(_ token: TokenSyntax, in file: String) -> Bool {
+            let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+            guard let position = offsets.position(ofOffset: start, in: file) else {
+                return false
+            }
+            return occurrences(in: file, at: position).contains { $0.kind == IndexSymbolKind.enumConstant }
         }
 
         /// The occurrences in `file` at `position`.

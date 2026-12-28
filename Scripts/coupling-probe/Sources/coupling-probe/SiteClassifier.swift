@@ -9,8 +9,10 @@
 //  stripped) must be the mention's, the name after `::` when the position is
 //  a module selector's (`Core::Desk`); or, by E7, the token is the case name
 //  of an enum case pattern whose base spells the mention, or, by E18, whose
-//  base spells anything when the index files an enum case there. Then the first
-//  class that applies: a qualifier (step 2: `A` in `A.B` in a type, or in
+//  base spells anything when the index files an enum case there. A case
+//  written after a module selector (`Plain.Core::missing`) is filed at its
+//  own name, and the type at the module. Then the first class that
+//  applies: a qualifier (step 2: `A` in `A.B` in a type, or in
 //  `A.B(…)` and `A.B.self` where the index files a package type or its
 //  constructor at `B`; a chain's middle part by E6; not `A` in `A.init(…)`,
 //  by E18), a signature (step 3: a
@@ -110,7 +112,7 @@ struct SiteClassifier {
         guard let base = patternBase(of: token) else {
             return nil
         }
-        if cases.contains(SitePosition(line: mention.line, column: mention.column)) {
+        if cases.contains(place(of: token)) {
             return lastName(of: base)
         }
         return caseBase(base, named: mention.name)
@@ -152,8 +154,17 @@ struct SiteClassifier {
         return nil
     }
 
+    /// Where the index files a symbol at `token`: its line and column, with
+    /// a byte order mark's bytes on line 1.
+    private func place(of token: TokenSyntax) -> SitePosition {
+        let place = lines.position(ofOffset: token.positionAfterSkippingLeadingTrivia.utf8Offset)
+        let shift = byteOrderMark && place.line == 1 ? SourceFile.byteOrderMark.count : 0
+        return SitePosition(line: place.line, column: place.column + shift)
+    }
+
     /// Step 2, with erratum E6, and E18's: the keyword `init` is no nested
-    /// type's name.
+    /// type's name. Nor is an enum case's (E7's correction), which is asked
+    /// at the member's name: its first token may be a module selector's.
     private func isQualifier(_ token: TokenSyntax) -> Bool {
         if let identifierType = token.parent?.as(IdentifierTypeSyntax.self), identifierType.name.id == token.id {
             return Self.isChild(identifierType, at: \MemberTypeSyntax.baseType)
@@ -179,12 +190,11 @@ struct SiteClassifier {
         if case .keyword(.`init`) = outer.declName.baseName.tokenKind {
             return false
         }
-        let start = outer.declName.positionAfterSkippingLeadingTrivia
-        var place = lines.position(ofOffset: start.utf8Offset)
-        if byteOrderMark, place.line == 1 {
-            place = SitePosition(line: 1, column: place.column + SourceFile.byteOrderMark.count)
+        guard cases.contains(place(of: outer.declName.baseName)) == false,
+              let first = outer.declName.firstToken(viewMode: .sourceAccurate) else {
+            return false
         }
-        return qualifiers.contains(place)
+        return qualifiers.contains(place(of: first))
     }
 
     /// Step 3: an ancestor is a function or enum case parameter's default
