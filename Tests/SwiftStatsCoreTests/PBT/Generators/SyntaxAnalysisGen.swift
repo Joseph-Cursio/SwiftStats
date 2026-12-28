@@ -45,8 +45,20 @@ enum SyntaxAnalysisGen {
         case plain
         /// With the module and the whole path.
         case qualified
+        /// As a typealias, with the module.
+        case qualifiedAlias
         /// As `Self`.
         case selfName
+
+        /// The typealias's spelling that has the module when this one does.
+        var aliased: Self {
+            switch self {
+            case .alias, .plain, .selfName:
+                .alias
+            case .qualified, .qualifiedAlias:
+                .qualifiedAlias
+            }
+        }
     }
 
     /// Which records of a two-member cycle are left out.
@@ -212,8 +224,10 @@ enum SyntaxAnalysisGen {
     static let otherBuckets: [TypeBucket?] = [nil, .external, .platform]
     /// How a typealias is spelled.
     static let aliasText = "Alias"
+    /// How it is spelled with the module.
+    static let qualifiedAliasText = "\(module).\(aliasText)"
     /// The spellings, a typealias as often as the module's own two.
-    static let spellings: [Spelling] = [.plain, .qualified, .alias, .alias, .selfName]
+    static let spellings: [Spelling] = [.plain, .qualified, .alias, .qualifiedAlias, .selfName]
 
     /// A place in a list whose length depends on other decisions.
     static let pick = Gen<Int>.value(in: 0...largestPick)

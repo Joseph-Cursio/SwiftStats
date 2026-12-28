@@ -104,7 +104,7 @@ extension SyntaxAnalysisGen {
                     slot: own[reference.place % own.count],
                     target: target,
                     bucket: .module,
-                    spelling: text(draw.isAliased ? .alias : reference.spelling, of: target)
+                    spelling: text(draw.isAliased ? reference.spelling.aliased : reference.spelling, of: target)
                 ))
             }
         }
@@ -177,6 +177,8 @@ extension SyntaxAnalysisGen {
                 target.path.split(separator: ".").last.map(String.init) ?? target.path
             case .qualified:
                 "\(module).\(target.path)"
+            case .qualifiedAlias:
+                qualifiedAliasText
             case .selfName:
                 "Self"
             }

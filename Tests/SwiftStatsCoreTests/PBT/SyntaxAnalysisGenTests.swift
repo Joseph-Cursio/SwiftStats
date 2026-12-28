@@ -33,6 +33,7 @@ struct SyntaxAnalysisGenTests {
         "a stored edge left with no reference": 237,
         "a typealias and a name on one edge": 593,
         "an edge by typealias alone": 767,
+        "an edge by typealias alone, one with its module": 591,
         "an edge that isn't stored": 631,
         "an extension's record left out": 299,
         "some of an edge's references in an #if": 672,

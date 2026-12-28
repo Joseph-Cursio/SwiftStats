@@ -112,6 +112,8 @@ extension SyntaxAnalysisGen {
     static let mixedSpelling = "a typealias and a name on one edge"
     /// When every reference of an edge is by a typealias.
     static let aliasOnly = "an edge by typealias alone"
+    /// When one of them has the module before it.
+    static let qualifiedAliasOnly = "an edge by typealias alone, one with its module"
     /// When some of an edge's references are in an `#if`.
     static let mixedConditional = "some of an edge's references in an #if"
     /// When an edge has an end that isn't stored.
@@ -119,11 +121,14 @@ extension SyntaxAnalysisGen {
     /// When an extension's record is left out.
     static let omittedExtension = "an extension's record left out"
 
+    /// The texts that spell a typealias.
+    static let aliasTexts = [aliasText, qualifiedAliasText]
+
     /// The labels a property over these draws must reach.
     static let required = [
         sharedIdentity, referenceInSecond, referenceToSecond, emptyCycle, lonelyCycle, bareEdge, secondEntry,
-        offBucket, halfConditional, elsewhere, placeless, mixedSpelling, aliasOnly, mixedConditional, droppedEdge,
-        omittedExtension
+        offBucket, halfConditional, elsewhere, placeless, mixedSpelling, aliasOnly, qualifiedAliasOnly,
+        mixedConditional, droppedEdge, omittedExtension
     ]
 
     /// The labels of `drawn`.
@@ -168,13 +173,15 @@ extension SyntaxAnalysisGen {
     /// there.
     private static func edgeLabels(of draw: BuilderJoinModel.Draw, reading: Reading) -> [String] {
         let credited = zip(draw.references, draw.references.map(reading.standing)).compactMap { reference, standing in
-            standing.map { (isAlias: reference.spelling == aliasText, standing: $0) }
+            standing.map { (isAlias: aliasTexts.contains(reference.spelling), text: reference.spelling, standing: $0) }
         }
         let groups = Dictionary(grouping: credited) { [$0.standing.source, $0.standing.target] }.values
+        let byAlias = groups.filter { $0.allSatisfy(\.isAlias) }
         return [
             (credited.contains { $0.standing.files.count != 1 }, placeless),
             (groups.contains { Set($0.map(\.isAlias)).count > 1 }, mixedSpelling),
-            (groups.contains { $0.allSatisfy(\.isAlias) }, aliasOnly),
+            (byAlias.isEmpty == false, aliasOnly),
+            (byAlias.contains { $0.contains { $0.text == qualifiedAliasText } }, qualifiedAliasOnly),
             (groups.contains { Set($0.map(\.standing.isConditional)).count > 1 }, mixedConditional),
             (draw.edges.contains { reading.isStored($0.source, $0.target) == false }, droppedEdge),
             (draw.omitted.contains { base.records[$0].isExtension }, omittedExtension)
