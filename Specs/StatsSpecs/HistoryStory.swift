@@ -5,6 +5,16 @@ import Gherkin
 /// A scenario's package as a git repository whose commits each change one
 /// function, `total()`.
 struct HistoryStory {
+    /// One commit, which changes the function.
+    struct Change {
+        /// Its message, whose bytes needn't be UTF-8.
+        let message: Data
+        /// The branch it is made on, or nil for the main line.
+        let branch: String?
+        /// The number of the one line it changes, or nil for all of them.
+        let line: Int?
+    }
+
     /// Describes the package from its files, as `CloneStory.Describer` does:
     /// the function's target, and those the manifest names, which must have
     /// a file, as SwiftPM demands.
@@ -31,6 +41,8 @@ struct HistoryStory {
 
     /// The function's file.
     private static let path = "Sources/Lib/Total.swift"
+    /// How many lines of the function a commit can change by themselves.
+    static let lineCount = 3
     /// How a scenario writes the function.
     static let function = "total()"
 
@@ -39,13 +51,25 @@ struct HistoryStory {
     /// How many commits changed the function: the day of the next one.
     private let changes: Int
 
-    /// A repository with a commit for each of `messages`, oldest first.
-    init(messages: [Data]) throws {
+    /// A repository with a commit for each of `commits`, oldest first. The
+    /// ones in a row on one branch are merged after the last of them.
+    init(changes commits: [Change]) throws {
         repository = try StoryRepository()
-        changes = messages.count
-        for (day, message) in messages.enumerated() {
-            let source = "func \(Self.function) -> Int { \(day) }\n"
-            try repository.commit(source, at: Self.path, message: message, day: day)
+        changes = commits.count
+        var values = Array(repeating: 0, count: Self.lineCount)
+        for (day, commit) in commits.enumerated() {
+            if let branch = commit.branch, day == 0 || commits[day - 1].branch != branch {
+                try repository.start(branch, day: day)
+            }
+            for index in values.indices where commit.line == nil || commit.line == index + 1 {
+                values[index] = day
+            }
+            let lines = values.enumerated().map { "    let part\($0.offset + 1) = \($0.element)\n" }.joined()
+            let source = "func \(Self.function) -> Int {\n\(lines)    return part1 + part2 + part3\n}\n"
+            try repository.commit(source, at: Self.path, message: commit.message, day: day)
+            if let branch = commit.branch, day == commits.count - 1 || commits[day + 1].branch != branch {
+                try repository.merge(branch, day: day)
+            }
         }
     }
 

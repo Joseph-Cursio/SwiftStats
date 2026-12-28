@@ -89,17 +89,20 @@ struct HistoryMeasuresTests {
         #expect(commit("Fix the parser", "1111111").isFix)
         #expect(commit("fixes #12", "1111111").isFix)
         #expect(commit("Resolve the protocols as a fixed point", "1111111").isFix == false)
-        #expect(commit("Correct a regression in the lexer", "1111111").isFix)
+        #expect(commit("hotfix: the lexer", "1111111").isFix)
+        // Naming a bug or a regression says nothing of what a commit did.
+        #expect(commit("Send bug reports to the owner", "1111111").matchesFix == false)
+        #expect(commit("Add a regression test for the lexer", "1111111").matchesFix == false)
         #expect(commit("Fix the mechanical SwiftLint warnings", "1111111").isFix == false)
         #expect(commit("Fix the parser", "abcdef1234").isFix == false)
         #expect(commit("Revert \"Add it\"", "1111111").isRevert)
-        // Quoting a fix undoes it; a revert in its own words may be one.
-        let quoting = commit("Revert \"Work around a bug\"", "1111111")
-        #expect(quoting.isRevert && quoting.matchesFix && quoting.isFix == false)
+        let quoting = commit("Revert \"Fix the parser\"", "1111111")
+        #expect(quoting.isRevert && quoting.matchesFix == false && quoting.isFix == false)
         #expect(quoting.exclusion == "excluded-subject")
-        #expect(commit("Revert the cache, which had a bug", "1111111").isFix)
     }
 
+    /// Each body says the commit fixes an issue, so only the subject's type
+    /// can stop it counting.
     @Test("by default a style:, chore: or revert: subject is no fix, with a scope, a ! or neither", arguments: [
         ("revert!: work around a bug", true),
         ("revert(core)!: work around a bug", true),
@@ -115,7 +118,7 @@ struct HistoryMeasuresTests {
     func excludedTypes(subject: String, isExcluded: Bool) {
         let modules = ModuleMap(targets: [], anchorTree: [], excluded: [])
         let classifier = CommitClassifier(options: .standard, ignored: [], windowStart: 0, modules: modules)
-        let commit = HistoryCommit(hash: "1111111", time: 1, subject: subject, body: "", changes: [])
+        let commit = HistoryCommit(hash: "1111111", time: 1, subject: subject, body: "Fixes #12\n", changes: [])
         let facts = classifier.facts(of: commit)
 
         #expect(facts.matchesFix)

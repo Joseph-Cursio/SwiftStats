@@ -80,7 +80,17 @@ The exclusions were right. All three excluded commits are SwiftLint cleanups, la
 
 Recall is an estimate from the systematic sample. In each repository 14 of the 27 unmatched commits sampled are fixes, about 52%. Scaled to all unmatched commits, the patterns miss about 225 of 433 on SwiftInferProperties and about 101 of 194 on the rules package. Recall is then about 2 / (2 + 225) ≈ 1% and 1 / (1 + 101) ≈ 1%.
 
-So the default patterns barely find fixes in these repositories. Their subjects rarely use fix-style words; a fix is often written as the behaviour it corrects, such as "Stop reporting a clock read as an extractable pure kernel". With the defaults, the bug-prone and unstable-fixes signals see almost none of these repositories' fixes, so since v0.2.19 each has its own lists (next section). `LabelFixtureTests.fixes` checks that every commit is labelled and computes precision from the fixture's stored flags. `FixDetectionPinTests` classifies each whole window under the defaults and reproduces this table: the commits matched, excluded and counted, the tally against the labels, and the recall of about 1%.
+So the default patterns barely find fixes in these repositories. Their subjects rarely use fix-style words; a fix is often written as the behaviour it corrects, such as "Stop reporting a clock read as an extractable pure kernel". With the defaults, the bug-prone and unstable-fixes signals see almost none of these repositories' fixes, so since v0.2.19 each has its own lists (next section). `LabelFixtureTests.fixes` checks that every commit is labelled and computes precision from the fixture's stored flags. Until v0.2.41, `FixDetectionPinTests` classified each whole window under the defaults and reproduced this table: the commits matched, excluded and counted, the tally against the labels, and the recall of about 1%.
+
+### The defaults since v0.2.41 (issue 179)
+
+The section above and the per-repository section below are of the defaults of their date: where they give the defaults, or say what leaving a key out means, they mean those of v0.2.19. Since v0.2.41 the defaults also read the branch a commit was merged from, its pull request's title and a `Fixes #N` line in its body, and no longer take `bug` or `regression` anywhere in a subject for a fix (PRD §7.13).
+
+- **Against the owner's labels** (the 60 above): 7 of the 31 fixes are found, where 3 were, and 1 of the 29 commits labelled `not-fix` is counted, where none was. So the defaults still miss most fixes of these two repositories, whose branches seldom say `fix`, and their own lists below are still worth having.
+- **Against 300 commits of six repositories**, a sample of each kind of evidence (a fix branch, a title, a `Fixes` or `Closes` line, a subject, none) labelled by Claude from the message and the diff, without being told the kind: scaled back to all their commits, about 95% of the commits counted are fixes and about 61% of the fixes are counted, where the old defaults had about 87% and 4%. The rule was chosen with these labels, and they aren't the owner's, so take the figures as the reason for the choice and not as a measurement of it.
+- **By kind of evidence**, the share that were fixes: a fix branch alone 80%, most of the others being lint cleanups on a branch the exclusions now leave out; a branch and a `Fixes` line 97%; a title 89%; a subject 88%; a `Fixes` line alone 79%; a `Closes` line alone 78%, which isn't a default; no evidence 39%.
+
+`FixDetectionPinTests` classifies windows recorded without their merges, so its pins show only what the subject and body defaults count: 10 SwiftInferProperties commits, a recall of about 4%, and still 1 on the rules package.
 
 ### Per-repository fix patterns (v0.2.19, provisional)
 

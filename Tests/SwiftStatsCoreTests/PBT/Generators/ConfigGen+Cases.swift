@@ -61,7 +61,7 @@ extension ConfigGen {
         ["excluded"], ["generated"], ["store"], ["history"], ["signals"], ["collectors"], ["history", "window"],
         ["history", "repeat_window"], ["history", "half_life"], ["history", "bulk_files"],
         ["history", "fix_patterns"], ["history", "fix_exclude_patterns"], ["history", "fix_body_patterns"],
-        ["history", "fix_body_exclude_patterns"], ["history", "ignore_revs"],
+        ["history", "fix_body_exclude_patterns"], ["history", "fix_branch_patterns"], ["history", "ignore_revs"],
         ["history", "coupling"], ["history", "coupling", "min_support"], ["signals", "hotspot"],
         ["signals", "bug-prone", "threshold"], ["signals", "clone-hotspot", "threshold"], ["signals", "weak-tests"],
         ["signals", "genuinely-under-tested", "ratio"], ["signals", "uneven-clone-mutation", "high"],

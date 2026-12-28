@@ -47,7 +47,7 @@ enum HistoryCollector {
         let top = input.top
         let tree = try GitHistoryWalk.files(top: top, commit: input.commit, packagePath: input.packagePath)
         let (modules, placingWarnings) = moduleMap(of: input, tree: tree)
-        let commits = try GitHistoryWalk.commits(top: top, commit: input.commit, packagePath: input.packagePath)
+        let commits = try commits(of: input)
         let anchor = try anchorTime(of: input)
         let windowStart = anchor - input.options.windowDays * day
         let classifier = CommitClassifier(
@@ -91,6 +91,18 @@ enum HistoryCollector {
             coupling: measures.coupling(minimumSupport: input.options.couplingMinSupport),
             warnings: (shallowWarnings(top: top) + placingWarnings + dateWarnings + chain.warnings).sorted()
         )
+    }
+
+    /// The commits behind `input`'s package, newest first, each with the
+    /// merge that brought it in.
+    private static func commits(of input: HistoryInput) throws -> [HistoryCommit] {
+        let merges = try MergeWalk.merges(top: input.top, commit: input.commit)
+        return try GitHistoryWalk.commits(top: input.top, commit: input.commit, packagePath: input.packagePath)
+            .map { commit in
+                var commit = commit
+                commit.merge = merges[commit.hash]
+                return commit
+            }
     }
 
     /// The lineages of `input`'s functions, from the analysed commit's
@@ -210,6 +222,7 @@ enum HistoryCollector {
             for (key, hashes) in history.lines {
                 side.lines[file.path + "\u{0}" + key] = hashes
             }
+            side.fileLines[file.path] = history.fileLines
         }
         return side
     }

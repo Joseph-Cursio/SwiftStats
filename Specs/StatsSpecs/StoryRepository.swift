@@ -126,6 +126,18 @@ struct StoryRepository {
         try git(["-c", "protocol.file.allow=always", "submodule", "--quiet", "add", origin.path, path], day: 0)
     }
 
+    /// Makes the branch `name` from the current commit, for the next ones.
+    func start(_ name: String, day: Int) throws {
+        try git(["checkout", "-q", "-b", name], day: day)
+    }
+
+    /// Merges the branch `name` into the main line on day `day`, with git's
+    /// own message.
+    func merge(_ name: String, day: Int) throws {
+        try git(["checkout", "-q", "main"], day: day)
+        try git(["merge", "-q", "--no-ff", "--no-edit", name], day: day)
+    }
+
     /// Commits what is staged on day `day`, with `message`.
     private func commitStaged(message: Data, day: Int) throws {
         let tree = try git(["write-tree"], day: day)

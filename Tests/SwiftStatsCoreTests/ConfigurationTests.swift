@@ -44,11 +44,12 @@ struct ConfigurationTests {
     func recordedHistoryOptions() {
         #expect(HistoryOptions.standard.recorded == [
             "window: 90d",
-            #"fix_patterns: ['^(fix|fixes|fixed)\b', '\bbug\b', '\bregression\b', '^hotfix\b']"#,
-            #"fix_exclude_patterns: ['\b(swiftlint|lint|violations?|warnings?)\b', "#
+            #"fix_patterns: ['^(fix|fixes|fixed)\b', '^hotfix\b']"#,
+            #"fix_exclude_patterns: ['(?<![^\W_])(swiftlint|lint|violations?|warnings?)(?![^\W_])', "#
                 + #"'^(style|chore|revert)(\(.*\))?!?:', '^revert "']"#,
-            "fix_body_patterns: []",
+            #"fix_body_patterns: ['^fix(es|ed)?:? \S*(#|/issues/)\d+']"#,
             "fix_body_exclude_patterns: []",
+            "fix_branch_patterns: ['^(fix|bugfix|hotfix)[/_-]']",
             "repeat_window: 14d",
             "half_life: 90d",
             "bulk_files: 30",

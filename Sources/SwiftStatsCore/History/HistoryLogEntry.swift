@@ -17,7 +17,8 @@ public struct HistoryLogEntry: Codable, Hashable, Sendable {
     /// `history.bulk-files`, or an ignore list names it.
     public let sweep: Bool
     /// Whether it counts as a fix: its subject or body matches a fix
-    /// pattern, neither matches an exclusion, and it isn't a sweep.
+    /// pattern, or the merge that brought it in is called one, neither its
+    /// subject nor its body matches an exclusion, and it isn't a sweep.
     public let fix: Bool
 
     /// Creates an entry. Fields are documented on their properties.

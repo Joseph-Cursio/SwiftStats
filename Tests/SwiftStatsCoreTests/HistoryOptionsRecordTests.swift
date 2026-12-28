@@ -46,6 +46,7 @@ struct HistoryOptionsRecordTests {
             fixExcludePatterns: exclude,
             fixBodyPatterns: body,
             fixBodyExcludePatterns: bodyExclude,
+            fixBranchPatterns: standard.fixBranchPatterns,
             repeatWindowDays: standard.repeatWindowDays,
             halfLifeDays: standard.halfLifeDays,
             bulkFiles: standard.bulkFiles,
@@ -72,7 +73,7 @@ struct HistoryOptionsRecordTests {
         options.recorded.first { $0.hasPrefix("\(key): ") }
     }
 
-    /// The lines `options` records for its four fix pattern lists, in the
+    /// The lines `options` records for its five fix pattern lists, in the
     /// order it records them.
     static func fixLines(of options: HistoryOptions) -> [String] {
         options.recorded.filter { $0.hasPrefix("fix_") }
@@ -100,11 +101,11 @@ struct HistoryOptionsRecordTests {
 
         #expect(Self.fixLines(of: joined) == [
             "fix_patterns: ['a | b']", "fix_exclude_patterns: ['c | d']", "fix_body_patterns: ['e | f']",
-            "fix_body_exclude_patterns: ['g | h']"
+            "fix_body_exclude_patterns: ['g | h']", "fix_branch_patterns: ['^(fix|bugfix|hotfix)[/_-]']"
         ])
         #expect(Self.fixLines(of: split) == [
             "fix_patterns: ['a', 'b']", "fix_exclude_patterns: ['c', 'd']", "fix_body_patterns: ['e', 'f']",
-            "fix_body_exclude_patterns: ['g', 'h']"
+            "fix_body_exclude_patterns: ['g', 'h']", "fix_branch_patterns: ['^(fix|bugfix|hotfix)[/_-]']"
         ])
         let oneHash = Self.options(ignore: ["abcdef0 1234567"])
         let twoHashes = Self.options(ignore: ["abcdef0", "1234567"])
@@ -117,15 +118,15 @@ struct HistoryOptionsRecordTests {
     /// subject's and the body's lists changes what is recorded.
     @Test("the body pattern lists are recorded empty, and a pattern moved between subject and body lists shows")
     func bodyListsRecorded() throws {
-        let standard = HistoryOptions.standard
-        #expect(Self.line("fix_body_patterns", of: standard) == "fix_body_patterns: []")
-        #expect(Self.line("fix_body_exclude_patterns", of: standard) == "fix_body_exclude_patterns: []")
+        let empty = Self.options(fix: [], exclude: [], ignore: [])
+        #expect(Self.line("fix_body_patterns", of: empty) == "fix_body_patterns: []")
+        #expect(Self.line("fix_body_exclude_patterns", of: empty) == "fix_body_exclude_patterns: []")
         let subject = Self.options(fix: ["a"], exclude: ["b"], ignore: [])
         let body = Self.options(fix: [], exclude: [], ignore: [], body: ["a"], bodyExclude: ["b"])
         #expect(subject.recorded != body.recorded)
         #expect(Self.fixLines(of: body) == [
             "fix_patterns: []", "fix_exclude_patterns: []", "fix_body_patterns: ['a']",
-            "fix_body_exclude_patterns: ['b']"
+            "fix_body_exclude_patterns: ['b']", "fix_branch_patterns: ['^(fix|bugfix|hotfix)[/_-]']"
         ])
         let read = try Self.readBack(body.recorded)
         #expect(read == body)
@@ -160,11 +161,12 @@ struct HistoryOptionsRecordTests {
         #expect(text == #"""
         history:
           window: 90d
-          fix_patterns: ['^(fix|fixes|fixed)\b', '\bbug\b', '\bregression\b', '^hotfix\b']
-          fix_exclude_patterns: ['\b(swiftlint|lint|violations?|warnings?)\b', \#
+          fix_patterns: ['^(fix|fixes|fixed)\b', '^hotfix\b']
+          fix_exclude_patterns: ['(?<![^\W_])(swiftlint|lint|violations?|warnings?)(?![^\W_])', \#
         '^(style|chore|revert)(\(.*\))?!?:', '^revert "']
-          fix_body_patterns: []
+          fix_body_patterns: ['^fix(es|ed)?:? \S*(#|/issues/)\d+']
           fix_body_exclude_patterns: []
+          fix_branch_patterns: ['^(fix|bugfix|hotfix)[/_-]']
           repeat_window: 14d
           half_life: 90d
           bulk_files: 30

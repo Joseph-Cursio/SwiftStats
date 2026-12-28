@@ -1,9 +1,14 @@
 Feature: Which commits are fixes
-  SwiftStats counts the fixes each function has had, for the bug-prone and safe-to-leave lists, so it has to say which
-  commits are fixes. A commit is one when its subject matches one of history.fix_patterns or its body one of
-  history.fix_body_patterns, unless its subject matches one of history.fix_exclude_patterns or its body one of
-  history.fix_body_exclude_patterns, and unless it is a sweep: a commit that changed so many of the package's Swift
-  files that it says nothing about any one function, or one the repository says to ignore.
+  SwiftStats counts the fixes each function has had, for the bug-prone, unstable-fixes and safe-to-leave lists, so it has
+  to say which commits are fixes. A commit is one when its subject matches one of history.fix_patterns, its body one of
+  history.fix_body_patterns, or the merge that brought it in is called a fix, unless its subject matches one of
+  history.fix_exclude_patterns or its body one of history.fix_body_exclude_patterns, and unless it is a sweep: a commit
+  that changed so many of the package's Swift files that it says nothing about any one function, or one the repository
+  says to ignore.
+
+  A merge is called a fix when the branch it merged matches one of history.fix_branch_patterns, or its title one of
+  history.fix_patterns, and neither matches one of history.fix_exclude_patterns. The title is the first line after a
+  subject that names a branch, where GitHub and GitLab put the pull request's title; any other subject is a title itself.
 
   The subject is the message's first paragraph and the body is the rest, trailers included, as git log gives them.
 
@@ -14,7 +19,7 @@ Feature: Which commits are fixes
 
   Docs/PRD.md §7.13 gives the rules and §10.1 the settings.
 
-  Rule: By default a commit is a fix when its subject starts with fix, fixes, fixed or hotfix, or holds the word bug or regression
+  Rule: By default a commit is a fix when its subject starts with fix, fixes, fixed or hotfix, or a line of its body with Fixes and an issue
 
     Scenario: The default fix patterns
       Given the commits:
@@ -24,8 +29,6 @@ Feature: Which commits are fixes
         | Fixed the total                    |
         | fix(till): round to the penny      |
         | Hotfix for the till                |
-        | Work around a bug in Foundation    |
-        | Guard the total against regression |
       When SwiftStats classifies the commits
       Then the commits are judged:
         | subject                            | fix |
@@ -34,8 +37,24 @@ Feature: Which commits are fixes
         | Fixed the total                    | yes |
         | fix(till): round to the penny      | yes |
         | Hotfix for the till                | yes |
-        | Work around a bug in Foundation    | yes |
-        | Guard the total against regression | yes |
+
+    # Naming an issue to close says nothing of whether it was a bug or a feature.
+    Scenario: The default body pattern
+      Given the commits:
+        | subject              | body                                                  |
+        | Round to the penny   | Fixes #12                                             |
+        | Round the total      | It was a penny out.\n\nfixed: ada/till#12             |
+        | Round the tax        | Fixes https://github.com/ada/till/issues/12           |
+        | Print the total      | Closes #12                                            |
+        | Print the tax        | This also fixes #12.                                  |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject              | fix |
+        | Round to the penny   | yes |
+        | Round the total      | yes |
+        | Round the tax        | yes |
+        | Print the total      | no  |
+        | Print the tax        | no  |
 
     Scenario: Subjects that only look like one
       Given the commits:
@@ -46,6 +65,8 @@ Feature: Which commits are fixes
         | List the fixes in the report    |
         | Debug the till                  |
         | Close three bugs                |
+        | Send bug reports to the owner   |
+        | Add a regression test           |
       When SwiftStats classifies the commits
       Then the commits are judged:
         | subject                         | fix | why not |
@@ -55,57 +76,189 @@ Feature: Which commits are fixes
         | List the fixes in the report    | no  |         |
         | Debug the till                  | no  |         |
         | Close three bugs                | no  |         |
+        | Send bug reports to the owner   | no  |         |
+        | Add a regression test           | no  |         |
 
     Scenario: A revert isn't a fix for what the commit it undoes said
       The words in quotes, as git revert writes them, or after revert: are the undone commit's.
 
       Given the commits:
-        | subject                                 |
-        | Revert "Work around a bug in the till"  |
-        | Revert "Fix the total"                  |
-        | revert: work around a bug in the till   |
-        | revert(till): work around a bug         |
-        | revert!: work around a bug in the till  |
+        | subject                     | body      |
+        | Revert "Fix the total"      |           |
+        | Revert "Round to the penny" | Fixes #12 |
+        | revert: fix the total       | Fixes #12 |
+        | revert(till): the total     | Fixes #12 |
+        | revert!: the total          | Fixes #12 |
       When SwiftStats classifies the commits
       Then the commits are judged:
-        | subject                                 | fix | why not          |
-        | Revert "Work around a bug in the till"  | no  | excluded-subject |
-        | Revert "Fix the total"                  | no  |                  |
-        | revert: work around a bug in the till   | no  | excluded-subject |
-        | revert(till): work around a bug         | no  | excluded-subject |
-        | revert!: work around a bug in the till  | no  | excluded-subject |
+        | subject                     | fix | why not          |
+        | Revert "Fix the total"      | no  |                  |
+        | Revert "Round to the penny" | no  | excluded-subject |
+        | revert: fix the total       | no  | excluded-subject |
+        | revert(till): the total     | no  | excluded-subject |
+        | revert!: the total          | no  | excluded-subject |
 
     Scenario: A revert is a fix when its own words say so
       Given the commits:
         | subject                                 | body                       |
-        | Revert the new rounding and fix the bug |                            |
+        | Revert the new rounding                 | Fixes #12                  |
         | Fix the crash on an empty basket        | This reverts commit 1a2b3. |
       When SwiftStats classifies the commits
       Then the commits are judged:
         | subject                                 | fix |
-        | Revert the new rounding and fix the bug | yes |
+        | Revert the new rounding                 | yes |
         | Fix the crash on an empty basket        | yes |
 
     Scenario: Lint and warning cleanups, and style: and chore: commits, aren't fixes
       A ! before the colon, which marks a breaking change, makes no difference.
 
       Given the commits:
-        | subject                                |
-        | Fix SwiftLint line_length              |
-        | Fix two lint violations                |
-        | Fix a compiler warning                 |
-        | style: tidy up after the bug hunt      |
-        | chore(deps): bump past a bug in GRDB   |
-        | chore!: drop the bug workarounds       |
+        | subject                      | body      |
+        | Fix SwiftLint line_length    |           |
+        | Fix two lint violations      |           |
+        | Fix a compiler warning       |           |
+        | style: indent the till       | Fixes #12 |
+        | chore(deps): bump GRDB       | Fixes #12 |
+        | chore!: drop the workarounds | Fixes #12 |
       When SwiftStats classifies the commits
       Then the commits are judged:
-        | subject                                | fix | why not          |
-        | Fix SwiftLint line_length              | no  | excluded-subject |
-        | Fix two lint violations                | no  | excluded-subject |
-        | Fix a compiler warning                 | no  | excluded-subject |
-        | style: tidy up after the bug hunt      | no  | excluded-subject |
-        | chore(deps): bump past a bug in GRDB   | no  | excluded-subject |
-        | chore!: drop the bug workarounds       | no  | excluded-subject |
+        | subject                      | fix | why not          |
+        | Fix SwiftLint line_length    | no  | excluded-subject |
+        | Fix two lint violations      | no  | excluded-subject |
+        | Fix a compiler warning       | no  | excluded-subject |
+        | style: indent the till       | no  | excluded-subject |
+        | chore(deps): bump GRDB       | no  | excluded-subject |
+        | chore!: drop the workarounds | no  | excluded-subject |
+
+  Rule: A commit is also a fix when the merge that brought it in is called one
+
+    Scenario: By default a branch says so by starting with fix, bugfix or hotfix
+      Given the commits:
+        | subject         | merged by                                     |
+        | Round the total | Merge pull request #7 from ada/fix/total      |
+        | Round the tax   | Merge pull request #8 from ada/fix-tax        |
+        | Round the tip   | Merge branch 'bugfix/tip'                     |
+        | Round the fee   | Merge remote-tracking branch 'origin/fix/fee' |
+        | Print the total | Merge pull request #9 from ada/print-total    |
+        | Print the tax   | Merge branch 'fixtures/tax'                   |
+        | Print the tip   | Merge branch 'main' into fix/tip              |
+        | Print the fee   |                                               |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject         | fix |
+        | Round the total | yes |
+        | Round the tax   | yes |
+        | Round the tip   | yes |
+        | Round the fee   | yes |
+        | Print the total | no  |
+        | Print the tax   | no  |
+        | Print the tip   | no  |
+        | Print the fee   | no  |
+
+    Scenario: A merge's title is read as a subject is
+      Given the commits:
+        | subject         | merged by                                                    |
+        | Round the total | Merge pull request #7 from ada/total\n\nFix the total        |
+        | Round the tax   | Merge branch 'tax' into 'main'\n\nFix the tax\n\nCloses #8   |
+        | Round the tip   | Fix the tip (#9)                                             |
+        | Print the total | Merge pull request #7 from ada/print\n\nPrint the fixed total |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject         | fix |
+        | Round the total | yes |
+        | Round the tax   | yes |
+        | Round the tip   | yes |
+        | Print the total | no  |
+
+    Scenario: The exclusions hold for the merge, and for each commit it brought in
+      Given the commits:
+        | subject                  | merged by                                                     |
+        | Wrap the long lines      | Merge pull request #7 from ada/fix-swiftlint-warnings         |
+        | Wrap the long names      | Merge pull request #7 from ada/fix_lint_errors                |
+        | Move the till            | Merge pull request #8 from ada/fix/till\n\nFix the violations |
+        | Drop two lint exceptions | Merge pull request #9 from ada/fix/total                      |
+        | Round the total          | Merge pull request #9 from ada/fix/total                      |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject                  | fix | why not          |
+        | Wrap the long lines      | no  |                  |
+        | Wrap the long names      | no  |                  |
+        | Move the till            | no  |                  |
+        | Drop two lint exceptions | no  | excluded-subject |
+        | Round the total          | yes |                  |
+
+    Scenario: history.fix_branch_patterns takes the place of the default
+      Given the configuration:
+        """yaml
+        history:
+          fix_branch_patterns: ['^repair/']
+        """
+      And the commits:
+        | subject         | merged by                 |
+        | Round the total | Merge branch 'repair/sum' |
+        | Round the tax   | Merge branch 'fix/tax'    |
+      When SwiftStats classifies the commits
+      Then the commits are judged:
+        | subject         | fix |
+        | Round the total | yes |
+        | Round the tax   | no  |
+
+  Rule: A function's fixes are the ones that corrected it
+
+    Scenario: The commit that adds a function isn't a fix of it
+      Given the commits, oldest first, that each change total():
+        | subject           |
+        | Fix the basket    |
+        | Print the total   |
+      When SwiftStats reads the history
+      Then total() has 2 changes
+      And total() has 0 fixes, 0 of them repeated
+
+    # Not every commit of such a branch is a fix, so together they say no more than that something was fixed.
+    Scenario: Commits that only their branch calls fixes count as one
+      Given the commits, oldest first, that each change total():
+        | subject                | branch    |
+        | Add the total          |           |
+        | Round to the penny     | fix/penny |
+        | Round once             | fix/penny |
+        | Name the parts         | fix/penny |
+      When SwiftStats reads the history
+      Then total() has 4 changes
+      And total() has 1 fixes, 0 of them repeated
+
+    Scenario: Commits that say themselves that they are fixes each count
+      Given the commits, oldest first, that each change total():
+        | subject                | branch    |
+        | Add the total          |           |
+        | Fix the rounding       | fix/penny |
+        | Fix the empty basket   | fix/penny |
+        | Name the parts         | fix/penny |
+      When SwiftStats reads the history
+      Then total() has 2 fixes, 0 of them repeated
+
+  Rule: A fix is repeated when it changes a line that another fix changed in the 14 days before
+
+    Scenario: The same line, and another one
+      Given the commits, oldest first, that each change total():
+        | subject           | line |
+        | Add the total     |      |
+        | Fix the rounding  | 1    |
+        | Fix the tax       | 2    |
+        | Fix it for good   | 1    |
+      When SwiftStats reads the history
+      Then total() has 3 fixes, 1 of them repeated
+
+    Scenario: Commits of one branch are one piece of work, and a second branch is another
+      Given the commits, oldest first, that each change total():
+        | subject           | branch      | line |
+        | Add the total     |             |      |
+        | Round to a penny  | fix/penny   | 1    |
+        | Round it once     | fix/penny   | 1    |
+        | Round the tax     | fix/penny   | 2    |
+        | Round it down     | fix/penny-2 | 1    |
+        | Round the tax up  | fix/penny-2 | 2    |
+      When SwiftStats reads the history
+      Then total() has 2 fixes, 1 of them repeated
 
   Rule: A repository's own patterns take the place of the defaults, list by list
 
@@ -156,7 +309,7 @@ Feature: Which commits are fixes
     Scenario: The subject patterns never read the body
       Given the commits:
         | subject            | body                                |
-        | Round to the penny | Fixes #12, a bug and a regression.  |
+        | Round to the penny | Fix a bug, a regression and #12.    |
         | Fix the total      | SwiftLint had no warnings about it. |
       When SwiftStats classifies the commits
       Then the commits are judged:

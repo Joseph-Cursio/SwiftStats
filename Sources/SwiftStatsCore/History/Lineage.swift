@@ -10,6 +10,9 @@
 struct Lineage {
     /// Indices of the commits that changed it, newest first.
     var changes: [Int] = []
+    /// The lines of it each of those commits changed, by the commit's index;
+    /// the commit that added it has none.
+    var lines: [Int: ChangedLines] = [:]
     /// The commit that added it; nil if the walk ended first.
     var birth: Int?
     /// The least certain link in its descent.

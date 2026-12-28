@@ -50,6 +50,7 @@ struct HistoryChain {
             for (event, lineage) in moving {
                 if event.changed {
                     lineages[lineage].changes.append(index)
+                    lineages[lineage].lines[index] = event.lines
                 }
                 lineages[lineage].link(event.method)
                 if let old = event.old, tracked[old] == nil {

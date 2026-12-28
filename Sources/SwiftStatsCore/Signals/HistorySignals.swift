@@ -101,7 +101,7 @@ enum HistorySignals {
                 + "and a test change in under \(Int(testChangeShare * 100))% of them"
 
         case .unstableFixes:
-            "reverted, or fixed again within the repeat window"
+            "reverted, or fixed again on the same lines within the repeat window"
 
         case .bestPropertyTarget, .cloneHotspot, .deadButTested, .divergentClones, .genuinelyUnderTested,
             .hiddenCoupling, .missingTemplate, .riskyUntested, .testOnlyProduction, .toolDisagreement, .uncheckedLaws,

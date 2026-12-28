@@ -84,20 +84,22 @@ struct FixDetectionPinTests {
     /// How close a derived figure must be to its pin.
     private static let tolerance = 0.001
 
-    /// The pins. The default rows reproduce `Docs/m3-results.md`'s fix
-    /// detection table (3 matched, 2 and 1 counted, every counted commit a
-    /// fix) and its recall of about 1%. The config rows are what each
+    /// The pins. The windows don't say which merge brought a commit in, so
+    /// the default rows are what the subject and body defaults count: more
+    /// than `Docs/m3-results.md`'s fix detection table, made before a body
+    /// saying `Fixes #12` counted, by 8 SwiftInferProperties commits. The
+    /// config rows are what each
     /// repository's config counts: 33 and 98.
     static let pins = [
         Pin(
             repo: "SwiftInferProperties",
             configured: false,
-            matched: 3,
+            matched: 11,
             reasons: ["sweep": 1],
-            counted: 2,
-            tally: Tally(truePositives: 2, falsePositives: 0, falseNegatives: 14, trueNegatives: 14),
+            counted: 10,
+            tally: Tally(truePositives: 3, falsePositives: 0, falseNegatives: 13, trueNegatives: 14),
             estimatedFixes: 226.5185,
-            recall: 0.0088
+            recall: 0.0441
         ),
         Pin(
             repo: "SwiftProjectLintRules",

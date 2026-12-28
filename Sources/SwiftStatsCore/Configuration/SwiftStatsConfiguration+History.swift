@@ -16,7 +16,7 @@ extension SwiftStatsConfiguration {
     /// The keys `history:` may hold.
     private static let historyKeys: Set<String> = [
         "window", "fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns",
-        "repeat_window", "half_life", "bulk_files", "ignore_revs", "coupling"
+        "fix_branch_patterns", "repeat_window", "half_life", "bulk_files", "ignore_revs", "coupling"
     ]
 
     /// The smallest `history.coupling.min_support` the file may set.
@@ -50,6 +50,9 @@ extension SwiftStatsConfiguration {
         let fixBodyExcludePatterns = try Self.value("fix_body_exclude_patterns", in: mapping).map { node in
             try patterns(node, key: "history.fix_body_exclude_patterns", path: path)
         }
+        let fixBranchPatterns = try Self.value("fix_branch_patterns", in: mapping).map { node in
+            try patterns(node, key: "history.fix_branch_patterns", path: path)
+        }
         let repeatWindowDays = try Self.value("repeat_window", in: mapping).map { node in
             try days(node, key: "history.repeat_window", path: path)
         }
@@ -68,6 +71,7 @@ extension SwiftStatsConfiguration {
             fixExcludePatterns: fixExcludePatterns ?? standard.fixExcludePatterns,
             fixBodyPatterns: fixBodyPatterns ?? standard.fixBodyPatterns,
             fixBodyExcludePatterns: fixBodyExcludePatterns ?? standard.fixBodyExcludePatterns,
+            fixBranchPatterns: fixBranchPatterns ?? standard.fixBranchPatterns,
             repeatWindowDays: repeatWindowDays ?? standard.repeatWindowDays,
             halfLifeDays: halfLifeDays ?? standard.halfLifeDays,
             bulkFiles: bulkFiles ?? standard.bulkFiles,

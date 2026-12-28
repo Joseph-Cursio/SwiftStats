@@ -103,6 +103,28 @@ struct HistoryRepository {
         return try git(["rev-parse", "HEAD"])
     }
 
+    /// Makes `branch` from the current commit, commits each of `commits` on
+    /// it after `change` with the commit's number from 0, and merges it with
+    /// `message`, all on `day`. The hashes of the commits, oldest first, and
+    /// of the merge.
+    @discardableResult
+    func merge(
+        branch: String,
+        commits: [String],
+        message: String,
+        day: Int,
+        change: (Int) throws -> Void
+    ) throws -> (commits: [String], merge: String) {
+        try git(["checkout", "-q", "-b", branch])
+        let hashes = try commits.enumerated().map { number, subject in
+            try change(number)
+            return try commit(subject, day: day)
+        }
+        try git(["checkout", "-q", "main"])
+        try git(["merge", "-q", "--no-ff", "-m", message, branch], environment: Self.dated(day))
+        return (hashes, try git(["rev-parse", "HEAD"]))
+    }
+
     /// Commits what is staged with `message`, whatever its encoding, and
     /// with `time` as its committer time whether or not git can read it.
     func commitByHand(_ message: Data, time: String) throws {

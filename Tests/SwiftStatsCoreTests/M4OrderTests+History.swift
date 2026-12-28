@@ -102,6 +102,8 @@ extension M4OrderTests {
             sweepReason: nil,
             subjectMatchesFix: false,
             bodyMatchesFix: false,
+            mergeMatchesFix: false,
+            merge: nil,
             excludedSubject: false,
             excludedBody: false,
             isRevertCommit: false,
