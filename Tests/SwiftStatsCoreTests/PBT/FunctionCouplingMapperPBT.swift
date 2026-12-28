@@ -6,6 +6,9 @@ import Testing
 /// Any raw values SwiftCodeMetrics may give (`RawCouplingGen`) are stored,
 /// or left out with a warning, by the design's table
 /// (`CouplingTableModel`), the receiver kinds no release has among them.
+/// Over drafted files each function has the coupling its statements and
+/// parameters give by definition (`FunctionBodyModel`), as a scan measures
+/// it (`+Bodies`).
 /// Each property has examples that call its check, and meta-tests feed
 /// planted defects' output to the checks.
 @Suite("Function coupling mapper: properties", .tags(.pbt))
