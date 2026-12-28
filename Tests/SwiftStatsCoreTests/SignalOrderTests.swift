@@ -212,17 +212,17 @@ struct SignalOrderTests {
         let reportHotspot = reportSignals.first { $0["name"] as? String == "hotspot" }
         let reportItems = reportHotspot?["items"] as? [[String: Any]] ?? []
 
-        #expect(TopReport.currentSchemaVersion == 7)
-        #expect(SnapshotReport.currentSchemaVersion == 8)
-        #expect(top?["schemaVersion"] as? Int == 7)
-        #expect(report?["schemaVersion"] as? Int == 8)
+        #expect(TopReport.currentSchemaVersion == 8)
+        #expect(SnapshotReport.currentSchemaVersion == 9)
+        #expect(top?["schemaVersion"] as? Int == 8)
+        #expect(report?["schemaVersion"] as? Int == 9)
         let item = try #require(topItems.first)
         #expect(topItems.count == 1)
         #expect(Self.keys(item) == ["rank", "subject", "file", "line", "score", "member", "history"])
         #expect(item["subject"] as? String == "Lib::func busy(_: Int) -> Int")
         #expect(Self.keys(item["history"]) == [
             "changes", "cognitive", "fixes", "allFixes", "fixScore", "reverts", "repeatedFixes", "testChanges",
-            "firstSeen", "tracedBy"
+            "anyTestChanges", "firstSeen", "tracedBy"
         ])
         #expect(reportItems.map(Self.keys) == [Self.keys(item)])
         let history = try #require(hotspot.items.first?.history)

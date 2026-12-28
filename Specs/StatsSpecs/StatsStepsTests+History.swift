@@ -10,6 +10,19 @@ extension StatsStepsTests {
 
         """
 
+    /// Five commits, the last of which adds the only test.
+    private static let fiveCommits = """
+            Given the commits, oldest first, that each change total():
+              | subject      | also changes                      |
+              | Start        |                                   |
+              | Count        |                                   |
+              | Round        |                                   |
+              | Skip         |                                   |
+              | Add the test | Tests/LibTests/InvoiceTests.swift |
+            When SwiftStats looks for functions whose tests don't keep up
+
+        """
+
     /// A package that depends on the folder around it.
     private static let exampleOfKit = """
             Given the package Kit/Example depends on .., in the repository Kit
@@ -58,6 +71,24 @@ extension StatsStepsTests {
             """,
             failsAt: "the fixes in the history",
             saying: "the feature has 2 rows, and the result has 1 row"
+        ),
+        FailingCase(
+            "a function wrongly said not to be listed",
+            fiveCommits + """
+                Then the report doesn't list total()
+
+            """,
+            failsAt: "the report doesn't list total()",
+            saying: "The report lists Lib::func total() -> Int."
+        ),
+        FailingCase(
+            "a test change too many",
+            fiveCommits + """
+                Then the report lists total(), with 5 changes, 2 of them with a test change
+
+            """,
+            failsAt: "the report lists total()",
+            saying: "The number of changes, then of those with a test change"
         ),
         FailingCase(
             "a wrong way of merging",

@@ -25,6 +25,7 @@ enum StoreMigrations {
         steps.registerMigration("v9", migrate: version9)
         steps.registerMigration("v10", migrate: version10)
         steps.registerMigration("v11", migrate: version11)
+        steps.registerMigration("v12", migrate: version12)
         return steps
     }
 
@@ -81,40 +82,6 @@ enum StoreMigrations {
             table.column("data", .blob).notNull()
         }
         try database.execute(sql: "PRAGMA user_version = 1")
-    }
-
-    /// M3: each snapshot's history run and its families' history.
-    private static func version2(_ database: Database) throws {
-        try database.create(table: HistoryRunRow.databaseTableName) { table in
-            snapshotColumn(table).primaryKey()
-            table.column("commitHash", .text).notNull()
-            table.column("date", .text).notNull()
-            table.column("windowDays", .integer).notNull()
-            table.column("windowStart", .text).notNull()
-            table.column("mergeStyle", .text).notNull()
-            table.column("commits", .integer).notNull()
-            table.column("windowCommits", .integer).notNull()
-        }
-        try database.create(table: FamilyHistoryRow.databaseTableName) { table in
-            snapshotColumn(table).indexed()
-            table.column("family", .text).notNull()
-            table.column("file", .text).notNull()
-            table.column("line", .integer).notNull()
-            table.column("generated", .boolean).notNull()
-            let counts = [
-                "changes", "sweepChanges", "allChanges", "fixes", "allFixes", "reverts", "repeatedFixes", "testChanges"
-            ]
-            for name in counts {
-                table.column(name, .integer)
-            }
-            table.column("fixScore", .double)
-            table.column("fixRate", .double)
-            table.column("hasTests", .boolean).notNull()
-            table.column("firstSeen", .text)
-            table.column("lastChanged", .text)
-            table.column("tracedBy", .text).notNull()
-        }
-        try database.execute(sql: "PRAGMA user_version = 2")
     }
 
     /// M4: function rows' generated flag and side effects, scan-wide facts,

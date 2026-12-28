@@ -2281,8 +2281,9 @@ ONLY_MODULE_REASON = ("the package has one production module, whose test-to-code
 FIRST_M6_SCHEMA = 8
 # The `swiftstats report --format json` versions that list the thresholds used: 5 (M6), and 6 (M7), which
 # adds the index signals and their payloads and leaves M6's signals and payloads as they were, 7, which adds
-# `inStartedPrograms` to the coverage payload, and 8, which adds `partnerLine` to the coupling payload.
-REPORT_SCHEMAS = (5, 6, 7, 8)
+# `inStartedPrograms` to the coverage payload, 8, which adds `partnerLine` to the coupling payload, and 9, which
+# adds `anyTestChanges` to the history payload.
+REPORT_SCHEMAS = (5, 6, 7, 8, 9)
 NAMED_KILLING_TESTS = 5
 VERIFIED_BONUS = 50
 UNKILLED = ("survived", "timedOut", "noCoverage", "notCovered")

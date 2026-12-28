@@ -27,7 +27,7 @@ struct HistoryMeasuresTests {
         #expect(TestNameMatcher.typeName(of: "Lib::func f()") == nil)
     }
 
-    @Test("a change that also touches a matching test counts as a test change")
+    @Test("a change that also touches a test counts as a test change, and apart when the test matches by name")
     func testChanges() throws {
         let repository = try HistoryRepository()
         defer { repository.remove() }
@@ -43,12 +43,23 @@ struct HistoryMeasuresTests {
         try repository.commit("Change both", day: 1)
         try repository.write(["Sources/Lib/Shape.swift": HistorySources.area(extra: "_ = 2\n        ")])
         try repository.commit("Change the shape only", day: 2)
+        try repository.write([
+            "Sources/Lib/Shape.swift": HistorySources.area(extra: "_ = 3\n        "),
+            "Tests/LibTests/DrawingTests.swift": "func testDrawing() {}\n"
+        ])
+        try repository.commit("Change the shape and a test named for a feature", day: 3)
+        try repository.write([
+            "Sources/Lib/Shape.swift": HistorySources.area(extra: "_ = 4\n        "),
+            "Tests/LibTests/Fixture.txt": "4\n"
+        ])
+        try repository.commit("Change the shape and a file that isn't Swift", day: 4)
 
         let area = try #require(try repository.history().family("func area()"))
 
         #expect(area.hasTests)
-        #expect(area.changes == 3)
+        #expect(area.changes == 5)
         #expect(area.testChanges == 2)
+        #expect(area.anyTestChanges == 3)
     }
 
     @Test("families changed together often enough are coupled")

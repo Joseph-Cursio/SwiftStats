@@ -38,6 +38,11 @@ struct CommitFacts: Sendable {
     /// The test names of the test files it changed.
     let testNames: Set<String>
 
+    /// Whether it changed a test file.
+    var changesTests: Bool {
+        testNames.isEmpty == false
+    }
+
     /// Whether it counts as a sweep.
     var isSweep: Bool {
         sweepReason != nil

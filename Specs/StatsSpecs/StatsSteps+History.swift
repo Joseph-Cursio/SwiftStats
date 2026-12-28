@@ -21,6 +21,8 @@ extension StatsSteps {
         /// The number of the one line of the function it changes; the whole
         /// of it when left out or empty.
         case line
+        /// Another file it changes; none when left out or empty.
+        case also = "also changes"
     }
 
     /// Defines the steps about a repository's history.
@@ -49,9 +51,7 @@ extension StatsSteps {
         try registry.define("SwiftStats reads the history") { world, _ in
             world.history = try world.repositoryStory().history()
         }
-        try registry.define("SwiftStats looks for functions whose tests don't keep up") { world, _ in
-            world.leftOut = try world.repositoryStory().signal(.testsNotKeepingUp).leftOut
-        }
+        try defineTestChangeSteps(in: &registry)
         try registry.define("the fixes in the history are:") { world, context in
             let table = try context.dataTable()
             _ = try columns(of: table, as: SubjectColumn.self)
@@ -89,6 +89,32 @@ extension StatsSteps {
         }
     }
 
+    /// Defines the steps about functions whose tests don't keep up.
+    private static func defineTestChangeSteps(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("the file {word}, with a test, isn't committed") { world, context in
+            try world.repositoryStory().writeTest(at: try text(context))
+        }
+        try registry.define("SwiftStats looks for functions whose tests don't keep up") { world, _ in
+            let signal = try world.repositoryStory().signal(.testsNotKeepingUp)
+            world.laggingTests = signal
+            world.leftOut = signal.leftOut
+        }
+        let row = "the report lists total(), with {int} changes, {int} of them with a test change"
+        try registry.define(row) { world, context in
+            let listed = try world.requireLaggingTests().first { $0.subject.contains(HistoryStory.function) }
+            let history = listed?.history
+            try expectEqual(
+                [history?.changes, history?.anyTestChanges].map { $0.map(String.init) ?? "not listed" },
+                context.arguments.map(\.text),
+                what: "The number of changes, then of those with a test change"
+            )
+        }
+        try registry.define("the report doesn't list total()") { world, _ in
+            let listed = try world.requireLaggingTests().map(\.subject)
+            try expect(listed.isEmpty, "The report lists \(listed.joined(separator: ", ")).")
+        }
+    }
+
     /// The commit a row of `Given the commits, oldest first, that each
     /// change total():` describes.
     private static func change(_ cells: [ChangeColumn: String]) throws -> HistoryStory.Change {
@@ -100,7 +126,8 @@ extension StatsSteps {
         return HistoryStory.Change(
             message: WrittenBytes.data(of: cells[.subject] ?? ""),
             branch: branch.isEmpty ? nil : branch,
-            line: Int(line)
+            line: Int(line),
+            otherFile: cells[.also].flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 
@@ -158,5 +185,17 @@ extension StatsWorld {
             )
         }
         return historyStory
+    }
+}
+
+extension StatsWorld {
+    /// The functions the report lists as those whose tests don't keep up;
+    /// the scenario fails when it leaves the list out.
+    func requireLaggingTests() throws -> [SignalItem] {
+        let signal = try require(laggingTests)
+        if let reason = signal.leftOut {
+            throw StepFailure("The report leaves the list out: \(reason)")
+        }
+        return signal.members
     }
 }

@@ -88,7 +88,7 @@ Signals combine several measurements. Each is a list that `report` shows and `to
 | `hotspot` | Complex functions that change often |
 | `bug-prone` | Functions with many recent bug fixes |
 | `unstable-fixes` | Functions reverted, or fixed again soon on the same lines |
-| `tests-not-keeping-up` | Functions that change often while their tests rarely do |
+| `tests-not-keeping-up` | Functions that change often, rarely in the same commit as any test file |
 | `safe-to-leave` | Complex code that is old, stable and never needed a fix |
 | `risky-untested` | Crash and data-race markers in code no test ran |
 | `weak-tests` | Covered functions whose tests miss most mutants |

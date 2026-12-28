@@ -188,7 +188,7 @@ public enum MarkdownSignals {
         case .testsNotKeepingUp:
             [
                 ("Changes", history { String($0.changes) }),
-                ("With a test change", history { String($0.testChanges) }),
+                ("With a test change", history { MarkdownNumber.optional($0.anyTestChanges) }),
                 traced
             ]
 

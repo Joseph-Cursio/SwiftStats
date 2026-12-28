@@ -232,7 +232,7 @@ struct MarkdownIndexTests {
         }
     }
 
-    @Test("report and top write schemas 8 and 7, the same bytes twice in both formats")
+    @Test("report and top write schemas 9 and 8, the same bytes twice in both formats")
     func schemasAndDeterminism() async throws {
         try await IndexHarness.scan(indexed: true) { snapshot in
             let made = try IndexReportHarness.made(snapshot)
@@ -241,9 +241,9 @@ struct MarkdownIndexTests {
             let json = try ScanReportEncoder.encode(made.report)
             let object = try JSONSerialization.jsonObject(with: json) as? [String: Any]
 
-            #expect(SnapshotReport.currentSchemaVersion == 8)
-            #expect(TopReport.currentSchemaVersion == 7)
-            #expect(object?["schemaVersion"] as? Int == 8)
+            #expect(SnapshotReport.currentSchemaVersion == 9)
+            #expect(TopReport.currentSchemaVersion == 8)
+            #expect(object?["schemaVersion"] as? Int == 9)
             #expect(json == (try ScanReportEncoder.encode(again)))
             #expect(MarkdownReport.render(made.report) == MarkdownReport.render(again))
             for name in [SignalName.hiddenCoupling, .deadButTested, .testOnlyProduction] {
@@ -252,7 +252,7 @@ struct MarkdownIndexTests {
                 let ranked = TopReport(snapshot: made.report.snapshot, signal: first, limit: 5)
                 let top = try ScanReportEncoder.encode(ranked)
                 let topObject = try JSONSerialization.jsonObject(with: top) as? [String: Any]
-                #expect(topObject?["schemaVersion"] as? Int == 7)
+                #expect(topObject?["schemaVersion"] as? Int == 8)
                 #expect(top == (try ScanReportEncoder.encode(
                     TopReport(snapshot: again.snapshot, signal: second, limit: 5)
                 )))

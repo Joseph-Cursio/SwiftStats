@@ -45,6 +45,7 @@ struct SignalEdgeTests {
                         reverts: 0,
                         repeatedFixes: 0,
                         testChanges: 0,
+                        anyTestChanges: 0,
                         firstSeen: nil,
                         tracedBy: .key
                     )
