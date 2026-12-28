@@ -161,8 +161,8 @@ extension ScanReport {
 
     /// The report with `status` replacing its collector's status, and
     /// `rollups`, `coverage`, `mutation` and `warnings` replacing its own,
-    /// its build, index and dead-code results and its syntax coupling
-    /// kept, and no history.
+    /// its build, index and dead-code results, its syntax coupling and the
+    /// packages it left out kept, and no history.
     private func replacing(
         _ status: CollectorStatus,
         rollups: [Rollup],
@@ -198,6 +198,14 @@ extension ScanReport {
         report.index = index
         report.deadCode = deadCode
         report.syntaxCoupling = syntaxCoupling
+        report.leftOutPackages = leftOutPackages
+        return report
+    }
+
+    /// The report with `packages` as the local packages it left out.
+    func leavingOut(_ packages: [LeftOutPackage]) -> Self {
+        var report = self
+        report.leftOutPackages = packages
         return report
     }
 }

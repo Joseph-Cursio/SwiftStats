@@ -43,6 +43,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/snapshots/past_commits.feature](Features/snapshots/past_commits.feature) | That `diff` and `backfill` can scan a past commit of a package that depends on a folder around it |
 | [Features/snapshots/working_tree.feature](Features/snapshots/working_tree.feature) | Which files count as a change to the working tree, after which the report asks for a new scan |
 | [Features/scan/killed_scan.feature](Features/scan/killed_scan.feature) | What a scan does while a build, a compile job or tests that a killed or stopped scan started still run |
+| [Features/scan/local_packages.feature](Features/scan/local_packages.feature) | Which local packages the scan and the report say weren't scanned |
 | [Features/sitrep/counts.feature](Features/sitrep/counts.feature) | The counts taken by Sitrep's rules |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [StatsSpecs](StatsSpecs) | The `StatsSpecs` target: the step definitions, their own tests, and the tests that run every feature |

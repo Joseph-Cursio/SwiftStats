@@ -184,8 +184,8 @@ LIMIT = 20
 # The newest scan `schemaVersion` this script knows. 12 brought the four
 # fields of ADDED_FIELDS; 13 only `conditionalReferences` on syntax type
 # edges, which are no part of the coverage; 14 each record's
-# `inStartedPrograms`.
-KNOWN_SCHEMA = 14
+# `inStartedPrograms`; 15 only `leftOutPackages`, no part of it either.
+KNOWN_SCHEMA = 15
 # The first with `inStartedPrograms`.
 STARTED_SCHEMA = 14
 # The fields 1e compares only from a `schemaVersion` on.

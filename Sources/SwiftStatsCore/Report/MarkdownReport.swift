@@ -45,7 +45,8 @@ public enum MarkdownReport {
         }
         let modules = report.scan.rollups.filter { $0.scope == .module }.sorted { NFC.precedes($0.name, $1.name) }
         lines += ["", "## Modules", ""] + summary(modules)
-        lines = header(report.snapshot) + MarkdownFunctionName.note(for: lines) + lines
+        lines = MarkdownFunctionName.note(for: lines) + lines
+        lines = header(report.snapshot) + LeftOutNotice.markdown(for: report.scan) + lines
         return lines.joined(separator: "\n") + "\n"
     }
 

@@ -153,14 +153,21 @@ struct ScanCommand: ParsableCommand {
                 report = snapshot.report
                 FileHandle.standardError.write(Data((summary(snapshot.info, store: workspace.store.url) + "\n").utf8))
             }
-            // A run asked for that collected nothing doesn't fail the
-            // scan, as a failed coverage run never has, but says so.
-            for line in UnrunNotice.lines(for: report, requested: requested) {
-                FileHandle.standardError.write(Data((line + "\n").utf8))
-            }
+            printNotices(on: report, requested: requested)
             if output != nil || format != nil || noStore {
                 try CommandFailure.write(try ScanReportEncoder.encode(report), to: output)
             }
+        }
+    }
+
+    /// Prints what the scan of `report` leaves out, then what it was asked
+    /// for with `requested` and collected nothing: that doesn't fail it, as
+    /// a failed coverage run never has, but it says so.
+    private func printNotices(on report: ScanReport, requested: RequestedTiers) {
+        let notices = LeftOutNotice.lines(for: report, isStored: noStore == false)
+            + UnrunNotice.lines(for: report, requested: requested)
+        for line in notices {
+            FileHandle.standardError.write(Data((line + "\n").utf8))
         }
     }
 
