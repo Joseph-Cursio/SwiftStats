@@ -89,7 +89,8 @@ enum RiskyUntested {
             rule: rule + "; " + tally.text + "; " + leftOut(production) + "; "
                 + storedLimit(snapshot) + limits,
             candidates: pool,
-            scored: scored
+            scored: scored,
+            unjudged: tally.unjudged
         )
     }
 

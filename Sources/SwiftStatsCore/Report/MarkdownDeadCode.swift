@@ -8,11 +8,13 @@
 //  they are and the status doesn't say so, as an earlier snapshot's
 //  doesn't, outskirts' version and build (`sha256:` and
 //  10 hex digits, with its label), the two runs and their result counts,
-//  the retained public modules, then the unused production declarations
+//  the retained public modules, that another version of SwiftStats classed
+//  the results when one did, then the unused production declarations
 //  by kind and the other hints, the dead records and the test-to-code
 //  ratio both ways per production module, the results left out per class,
-//  the unused production declarations themselves (at most 50; the JSON
-//  lists all) and outskirts' known limits. When outskirts didn't run, the
+//  the unused production declarations themselves, each once with whether
+//  tests use it (at most 50; the JSON lists all), and outskirts' known
+//  limits. When outskirts didn't run, the
 //  section says why, and when that status was carried from an earlier scan
 //  of the same tree, from when. Modules and other hints are listed by
 //  name, in NFC by its bytes.
@@ -20,10 +22,36 @@
 
 /// Renders the Dead code section.
 enum MarkdownDeadCode {
+    /// What makes entries of the two runs the same declaration.
+    private struct Spot: Hashable {
+        /// Its file; nil outside the package.
+        let file: String?
+        /// Its name's line.
+        let line: Int
+        /// Its name's column.
+        let column: Int
+        /// outskirts' kind.
+        let kind: String
+        /// Its name.
+        let name: String
+
+        /// The declaration `entry` reports.
+        init(_ entry: DeadCodeDeclaration) {
+            file = entry.file
+            line = entry.line
+            column = entry.column
+            kind = entry.kind
+            name = entry.name
+        }
+    }
+
     /// Characters of outskirts' build hash shown after `sha256:`.
     private static let shortHashLength = 10
     /// What starts a build's identity.
     private static let hashPrefix = "sha256:"
+    /// What the section says of results another SwiftStats classed.
+    private static let otherRule = "Classed by another version of SwiftStats, whose rules differ: what is listed and "
+        + "left out below can differ from what the limits say, until the next `scan --index`."
     /// What outskirts' known limits are (design §5.6), as the section
     /// lists them.
     private static let limits = [
@@ -38,7 +66,12 @@ enum MarkdownDeadCode {
             + "leaves them out, and counts one as dead only with its property or type. A function, property or type "
             + "used only in their bodies is still reported unused, with what it covers.",
         "Unused local variables come back as unused globals once locals are indexed; SwiftStats classes them local "
-            + "and leaves them out."
+            + "and leaves them out.",
+        "`CodingKeys` enums and `decode`/`encode` overloads come back as unused when only the `Codable` code the "
+            + "compiler writes uses them. SwiftStats leaves out those it may use, so a really unused one can be "
+            + "missed. What is used only inside them is still reported unused.",
+        "outskirts doesn't read SwiftLint's comments. SwiftStats leaves out a declaration marked "
+            + "`swiftlint:disable:this`, `:next` or `:previous` for `unused_declaration`."
     ]
 
     /// The section's lines after its heading; `runs` are the snapshot's
@@ -63,6 +96,9 @@ enum MarkdownDeadCode {
         let retained = status?.options.first { $0.hasPrefix(PeripheryCommand.retainOptionLead) }
             .map { String($0.dropFirst(PeripheryCommand.retainOptionLead.count)) }
         lines.append("Retained public modules: \(retained ?? "not recorded").")
+        if let status, status.options.contains(PeripheryOutput.ruleOption) == false {
+            lines.append(otherRule)
+        }
         lines += ["", "### Unused declarations", ""] + declarations(dead)
         lines += ["", "### Dead records and the test-to-code ratio", ""] + ratios(scan)
         lines += ["", "Results left out, per class:", ""] + dropped(dead)
@@ -82,7 +118,9 @@ enum MarkdownDeadCode {
     }
 
     /// The unused production declarations by kind per run, the other hints
-    /// and the declarations themselves.
+    /// and the declarations themselves, those that tests don't use first.
+    /// The roots run counts what tests use as used, so only it tells which
+    /// those are.
     private static func declarations(_ dead: DeadCodeReport) -> [String] {
         let unused = dead.declarations.filter(\.isUnusedProduction)
         var table = MarkdownTable(header: ["Kind", "Roots run", "Production run"])
@@ -95,16 +133,25 @@ enum MarkdownDeadCode {
         var lines = ["Unused production declarations by kind:", ""] + table.lines(empty: "")
         lines += ["", hints(dead)]
         let covered = Dictionary(grouping: dead.records) { "\($0.run.rawValue)#\($0.declaration)" }
-        let header = ["Run", "Kind", "Name", "Place", "Via", "Records covered"]
-        lines += ["", "Unused production declarations:", ""]
-        lines += MarkdownList.lines(unused, header: header, empty: "No unused production declarations.") { entry in
+        let roots = unused.filter { $0.run == .roots }
+        let listed = Set(roots.map(Spot.init))
+        let onlyTests = unused.filter { $0.run == .production && listed.contains(Spot($0)) == false }
+        let header = ["Kind", "Name", "Place", "Used by tests", "Via", "Records covered"]
+        let rows = roots + onlyTests
+        if rows.isEmpty == false {
+            let users = "\(roots.count) that tests don't use either, \(onlyTests.count) that only tests use, "
+                + "directly or through other code"
+            lines += ["", "Unused production declarations: \(rows.count) (\(users))."]
+        }
+        lines.append("")
+        lines += MarkdownList.lines(rows, header: header, empty: "No unused production declarations.") { entry in
             let records = covered["\(entry.run.rawValue)#\(entry.ordinal)", default: []]
             let vias = Set(records.map(\.via.rawValue)).sorted()
             return [
-                entry.run.rawValue,
                 entry.kind,
                 MarkdownCode.span(entry.name),
                 entry.file.map { "\($0):\(entry.line)" } ?? "outside the package",
+                entry.run == .roots ? "no" : "yes",
                 vias.isEmpty ? "—" : vias.joined(separator: ", "),
                 String(records.count)
             ]
@@ -165,7 +212,8 @@ enum MarkdownDeadCode {
     private static func dropped(_ dead: DeadCodeReport) -> [String] {
         var table = MarkdownTable(header: [
             "Run", "Test targets", "Local declarations", "Outside the package", "Under the build directory",
-            "Unscanned files", "Files changed during the scan", "`borrow` and `mutate` accessors"
+            "Unscanned files", "Files changed during the scan", "`borrow` and `mutate` accessors",
+            "`Codable` support", "Marked as kept"
         ])
         for run in DeadCodeRun.ordered {
             guard let counts = dead.dropped[run.rawValue] else {
@@ -173,7 +221,7 @@ enum MarkdownDeadCode {
             }
             table.rows.append([run.rawValue] + [
                 counts.test, counts.local, counts.outsideRoot, counts.build, counts.unscanned, counts.fileChanged,
-                counts.accessor
+                counts.accessor, counts.coding, counts.marked
             ].map(String.init))
         }
         return table.lines(empty: "Nothing left out.")

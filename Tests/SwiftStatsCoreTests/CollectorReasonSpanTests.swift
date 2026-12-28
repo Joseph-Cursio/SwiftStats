@@ -23,7 +23,8 @@ struct CollectorReasonSpanTests {
             #expect(outcome.run.status.state == .failed)
             #expect(outcome.run.status.reason == """
                 `` swift test --skip-build --build-system swiftbuild --enable-code-coverage --scratch-path <build> \
-                --skip `two words` `` exited with status 1: `error: no tests found`
+                --event-stream-output-path <build>/swiftstats-events.jsonl --skip `two words` `` \
+                exited with status 1: `error: no tests found`
                 """)
         }
     }

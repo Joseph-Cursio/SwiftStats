@@ -68,7 +68,9 @@ enum UnevenCloneTesting {
                 + "\(foldedCount) classes whose poorly covered copies lie inside a listed class's are folded into it; "
                 + "\(shared) uncovered lines are counted by more than one item",
             candidates: pool,
-            scored: kept.map { item($0.member, folded: $0.folded) }
+            scored: kept.map { item($0.member, folded: $0.folded) },
+            unjudged: pool == 0 && fewCopies > 0
+                ? "none of the clone classes (\(fewCopies)) has \(minimumCopies) copies with coverage data" : nil
         )
     }
 

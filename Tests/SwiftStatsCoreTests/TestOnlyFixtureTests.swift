@@ -5,7 +5,7 @@ import Testing
 /// Test-only production code (M7, design §8.3, §13 step 9a) on the Index
 /// fixture, scanned with its recorded build and index, stored and read
 /// back: `onlyTestsCall()`, `index-support`'s `parseLine(_:)` (public, but
-/// in no library product) and the setter only a test writes are listed;
+/// in no library product: the executable `IndexApp` depends on it) and the setter only a test writes are listed;
 /// public API of `IndexCore` and `index-kit` (a dashed library-product
 /// target, by target name), the witness and the default implementation,
 /// `Tool.main()` and `Session`'s deinitializer are counted out; a nested
@@ -17,8 +17,8 @@ struct TestOnlyFixtureTests {
     /// The funnel the fixture gives, as the checker counts it on a real
     /// scan of the fixture.
     private static let funnel = "96 production functions = 3 without a USR (2 inactive #if branch, 1 top-level "
-        + "code) + 93 with one; 93 = 58 public API of a library product + 2 witnesses or overrides + 0 @objc + 1 "
-        + "entry points + 1 deinitializers + 31 "
+        + "code) + 93 with one; 93 = 58 public API of a library product + 0 in targets only test targets "
+        + "depend on + 2 witnesses or overrides + 0 @objc + 1 entry points + 1 deinitializers + 31 "
         + "candidates; 31 = 3 listed + 15 with a production reference + 7 local functions only the code around "
         + "them can use + 6 with no reference from other code (not listed: fan-in 0 isn't dead, PRD §7.6a)"
 

@@ -120,8 +120,18 @@ enum UnevenCloneMutation {
             rule: rule(thresholds: thresholds) + "; " + funnel(tally, members: members, kept: kept, limits: limits)
                 + notes,
             candidates: snapshot.cloneClasses.count - tally.fewCopies,
-            scored: kept.map { item($0.member, folded: $0.folded) }
+            scored: kept.map { item($0.member, folded: $0.folded) },
+            unjudged: unjudged(tally, limits: limits)
         )
+    }
+
+    /// Why no class can be listed: there are some, and none has two copies
+    /// with enough scored mutants.
+    private static func unjudged(_ tally: Tally, limits: Limits) -> String? {
+        tally.classes > 0 && tally.classes == tally.fewCopies
+            ? "none of the clone classes (\(tally.classes)) has \(UnevenCloneTesting.minimumCopies) copies with at "
+                + "least \(MutationPool.scored(limits.mutants))"
+            : nil
     }
 
     /// Whether a file whose results are `disposition` lacks full results:

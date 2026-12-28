@@ -111,8 +111,8 @@ struct DeadButTestedInputsTests {
 
     @Test("""
         the left-out reasons come in order: predates M7, needs periphery, needs swiftmutator, no dead-code rows, \
-        then no mutation rows; the index isn't required; a left-out signal states the rule alone and lists \
-        nothing
+        then no mutation rows; the index isn't required; a signal without its inputs states the rule alone and \
+        lists nothing
         """)
     func leftOut() async throws {
         try await Harness.scan(indexed: true) { scanned in
@@ -124,7 +124,6 @@ struct DeadButTestedInputsTests {
             }
             let noPeriphery = "needs periphery: skipped, " + BuildAdapter.notRequestedReason
 
-            #expect(try reason(mutated) == nil)
             #expect(try reason(scanned) == "needs swiftmutator: skipped, " + MutationAdapter.notRequestedReason)
             #expect(try reason(IndexStoreSamples.plain(mutated)) == noPeriphery)
             #expect(try reason(IndexStoreSamples.plain(scanned)) == noPeriphery)
@@ -133,7 +132,7 @@ struct DeadButTestedInputsTests {
             let reload = { try Harness.signal(.deadButTested, of: try made.store.load(id: id)) }
             try SnapshotHarness.sqlite(made.url, "UPDATE collectorRun SET state = 'skipped', reason = 'not "
                 + "requested; scan --index runs it' WHERE name = 'index' AND snapshotId = \(id)")
-            #expect(try reload().leftOut == nil)
+            #expect(try reload().leftOut?.hasPrefix("none of the functions no production code uses (") == true)
             try SnapshotHarness.sqlite(made.url, "DELETE FROM mutationScan WHERE snapshotId = \(id)")
             #expect(try reload().leftOut == "the snapshot holds no mutation rows")
             try SnapshotHarness.sqlite(made.url, "DELETE FROM deadScan WHERE snapshotId = \(id)")
@@ -142,6 +141,33 @@ struct DeadButTestedInputsTests {
             #expect(noRows.rule == DeadButTested.rule && noRows.items.isEmpty && noRows.candidates == 0)
             try SnapshotHarness.sqlite(made.url, "UPDATE snapshot SET reportSchemaVersion = 8 WHERE id = \(id)")
             #expect(try reload().leftOut == "the snapshot predates M7")
+        }
+    }
+
+    @Test("""
+        without a mutant that shows whether a test ran an unused function it is left out; a mutant no test ran, or \
+        no unused function, is an answer
+        """)
+    func nothingToJudge() async throws {
+        try await Harness.scan(indexed: true) { scanned in
+            let made = try TemporaryStore("DeadButTestedNothing")
+            defer { made.remove() }
+            let signal = { (results: Harness.Results) in
+                let snapshot = try Harness.stored(Harness.with(results, on: scanned), in: made.store)
+                return try Harness.signal(.deadButTested, of: snapshot)
+            }
+
+            let unjudged = try signal(Harness.Results())
+            let unrun = Harness.Results(mutants: [Harness.onlyTestsCall: Harness.planted(1, .notCovered)])
+            #expect(unjudged.leftOut == "none of the functions no production code uses (9) has a mutant that shows "
+                + "whether the tests run it")
+            #expect(unjudged.candidates == 96 && unjudged.items.isEmpty)
+            #expect(try signal(unrun).leftOut == nil)
+
+            let id = try made.store.save(Harness.with(Harness.Results(), on: scanned))
+            try SnapshotHarness.sqlite(made.url, "DELETE FROM deadRecord; DELETE FROM deadDeclaration")
+            let used = try Harness.signal(.deadButTested, of: try made.store.load(id: id))
+            #expect(used.leftOut == nil && used.items.isEmpty)
         }
     }
 }

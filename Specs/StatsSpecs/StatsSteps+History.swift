@@ -49,6 +49,9 @@ extension StatsSteps {
         try registry.define("SwiftStats reads the history") { world, _ in
             world.history = try world.repositoryStory().history()
         }
+        try registry.define("SwiftStats looks for functions whose tests don't keep up") { world, _ in
+            world.leftOut = try world.repositoryStory().signal(.testsNotKeepingUp).leftOut
+        }
         try registry.define("the fixes in the history are:") { world, context in
             let table = try context.dataTable()
             _ = try columns(of: table, as: SubjectColumn.self)

@@ -209,6 +209,7 @@ struct MarkdownIndexSignalsTests {
         let coupling = SignalItem.Coupling(
             partner: "Other::func g() -> Int",
             partnerFile: "Sources/Other/G.swift",
+            partnerLine: 7,
             support: 3,
             changesA: 4,
             changesB: 9,
@@ -231,7 +232,7 @@ struct MarkdownIndexSignalsTests {
         #expect(lines == [
             "| # | Family | Score | Partner | Changes | Confidence | Same file / module |",
             "| --- | --- | --- | --- | --- | --- | --- |",
-            "| 1 | \(place) | 3 | `func g() -> Int` (Sources/Other/G.swift) | 4/9 | 3/4 (75%) | no / no |",
+            "| 1 | \(place) | 3 | `func g() -> Int` (Sources/Other/G.swift:7) | 4/9 | 3/4 (75%) | no / no |",
             "| 1 | \(place) | 3 | — | — | — | — |"
         ])
     }

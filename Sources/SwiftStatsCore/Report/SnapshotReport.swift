@@ -21,8 +21,9 @@ public struct SnapshotReport: Codable, Hashable, Sendable {
     /// `references`, a dead-but-tested item's `mutation.coverage`, and the
     /// hidden-coupling limits under `thresholds` (M7); 7 adds
     /// `inStartedPrograms` to an item's `coverage` and a covered clone copy
-    /// (issue 182).
-    public static let currentSchemaVersion = 7
+    /// (issue 182); 8 adds `partnerLine` to an item's `coupling` (issue
+    /// 183).
+    public static let currentSchemaVersion = 8
 
     /// The document's format version.
     public let schemaVersion: Int

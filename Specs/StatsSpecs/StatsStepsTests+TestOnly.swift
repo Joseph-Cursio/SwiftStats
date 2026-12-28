@@ -6,6 +6,12 @@ extension StatsStepsTests {
               \"\"\"
               func one() {}
               \"\"\"
+            And the file Tests/KitTests/Other.swift of module KitTests:
+              \"\"\"
+              import Testing
+
+              @Test func nothing() {}
+              \"\"\"
             When SwiftStats looks for functions that only tests use
 
         """
@@ -42,12 +48,27 @@ extension StatsStepsTests {
                       func f5() {}; func f6() {}; func f7() {}; func f8() {}; func f9() {}
                   }
                   \"\"\"
+                And the file Tests/KitTests/Other.swift of module KitTests:
+                  \"\"\"
+                  import Testing
+
+                  @Test func nothing() {}
+                  \"\"\"
                 When SwiftStats looks for functions that only tests use
                 Then the report on them counts "0 with no reference from other code"
 
             """,
             failsAt: "the report on them counts",
             saying: "+ 10 with no reference from other code"
+        ),
+        FailingCase(
+            "a list the report doesn't leave out",
+            unused + """
+                Then the report leaves the list out, since "the scan found no tests in the package"
+
+            """,
+            failsAt: "the report leaves the list out",
+            saying: "it doesn't"
         )
     ]
 }

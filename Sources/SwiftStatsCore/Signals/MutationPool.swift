@@ -129,6 +129,14 @@ struct MutationPool {
         count == 1 ? "1 scored mutant" : "\(count) scored mutants"
     }
 
+    /// Why no function can be listed: there are some, and none is in the
+    /// pool, `minimum` being the fewest scored mutants.
+    func unjudged(minimum: Int) -> String? {
+        functions > 0 && candidates.isEmpty
+            ? "none of the production functions (\(functions)) has coverage data and at least \(Self.scored(minimum))"
+            : nil
+    }
+
     /// The funnel down to the pool, `minimum` being the fewest scored
     /// mutants: each part named, its parts summing to it.
     func funnel(minimum: Int) -> String {

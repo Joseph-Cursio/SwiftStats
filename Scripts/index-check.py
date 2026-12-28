@@ -805,7 +805,18 @@ JSON's `deadCode` block (design 9.2), its roll-ups and, with --store, the
            an accessor's: outskirts has no kind for them, so it lists one as
            an unused method even when its property is used; told by its
            USR's subkind in the index, 1017 or 1018, or without the index by
-           its name, `borrow:x` or `mutate:x`); `local`; else `production`.
+           its name, `borrow:x` or `mutate:x`); `local`; `coding` (hint
+           unused: a `CodingKeys` enum, conforming to `CodingKey`, of a type
+           whose declarations' `conformances` in the scan JSON lead, through
+           the protocols, classes and actors of the scan, to a name that
+           none of them has and that isn't one of Swift's own protocols,
+           `AnyObject` or a raw type, or
+           a `decode`, `decodeIfPresent`, `encode` or `encodeIfPresent`
+           (_:forKey:) of the standard library's keyed containers, by its
+           USR); `marked` (hint unused, no parameter or import: a
+           `swiftlint:disable:this`, `:next` or `:previous` line comment for
+           `unused_declaration`, found by the small tokenizer, is about its
+           line); else `production`.
            `local` (the default `--local-rule plan`, step 6a's adopted
            reading): a variable kind (`var.*`) other than `var.parameter`
            whose `ids` hold a USR some definition in a read
@@ -916,12 +927,13 @@ Inputs `dead` (mapping part) trusts, besides the run part's:
   - the scan JSON's `records` (`key`, `file`, `kind`, `accessorKind`,
     `range`, `parentKey`, `module`, `role`, `typePath`, `strippedLines`),
     `types` (`module`, `name`, `kind`, `range`, `isLocal`, `file`,
-    `strippedLines`), `files` (`path`, `sha256`, `module`, `strippedLines`),
-    `targets` (`name`, `isTest`, `dependencies`), the `index` collector's
-    state and the roll-ups' scopes and `productionLines`, as T0 and the
-    index collector wrote them;
-  - the package's sources on disk (private and fileprivate types, by the
-    tokenizer copied from Scripts/coverage-check.py; current hashes);
+    `strippedLines`, `conformances`), `files` (`path`, `sha256`, `module`,
+    `strippedLines`), `targets` (`name`, `isTest`, `dependencies`), the
+    `index` collector's state and the roll-ups' scopes and
+    `productionLines`, as T0 and the index collector wrote them;
+  - the package's sources on disk (private and fileprivate types, and
+    the comments that mark a declaration as kept, by the tokenizer copied
+    from Scripts/coverage-check.py; current hashes);
   - LineRatio's doc comment (Model/LineRatio.swift, before M7) for the
     ratio's scopes.
 Not the scan JSON's `deadCode` block, `deadLines`, `deadCodeExcluded` or
@@ -941,10 +953,15 @@ hidden-coupling part:
      number from 1 to 1,000,000 or a confidence outside 0 to 100 is bad
      input here, as SwiftStats must refuse it), and no limits for
      dead-but-tested or test-only-production (they take none). The report
-     schema is printed (6 since M7, 7 since issue 182), not failed.
+     schema is printed (6 since M7, 7 since issue 182, 8 since issue 183),
+     not failed.
   n  names: the report's last three signals are hidden-coupling,
      dead-but-tested and test-only-production, in that order, each once,
      right after uneven-clone-mutation.
+  In h, o and d a signal is also left out when its list could only be empty
+     because something is missing (issue 183), with the reason named there
+     as `nothing to judge`; its rule and funnel, its candidates and its
+     empty list are then checked as a computed signal's are.
   h  hidden coupling (design 8.1; plan step 9c):
      pairs: the snapshot's `couplingPair` rows (M3's pairs, written with
      history from M7 on), in ordinal order; they must equal the stored
@@ -957,7 +974,9 @@ hidden-coupling part:
      snapshot predates M7`, `needs index: <state>[, <reason>]`, `the
      snapshot holds no index rows`. A left-out signal lists nothing, has 0
      candidates and states design 8.1's rule text with the limits in force
-     (the funnel optional).
+     (the funnel optional). Nothing to judge: P is above 0 and K is 0;
+     or P is 0 and no production family outside generated files has
+     `familyHistory.changes`, though there are production functions.
      families (PRD 6.6), from every `function` row (any role): a record
      joins the family of its topmost ancestor by `parentKey` (a missing or
      circular parent ends the climb); the family is named by that root's
@@ -1017,7 +1036,9 @@ hidden-coupling part:
      = the root's start line (for a computed property's family, its first
      accessor by key then line; the lowest member line or `familyHistory`'s
      line are accepted and printed), and the payload `coupling` exactly:
-     {partner, partnerFile, support, changesA, changesB, confidence
+     {partner, partnerFile, partnerLine (the partner's root's start line,
+     found as the item's own; absent when the family is in another file
+     than fileB), support, changesA, changesB, confidence
      {support, smaller = min(changesA, changesB)}, modules [A's, B's
      module], sameFile (fileA == fileB), sameModule}; no other payload.
   o  test-only production code (design 8.3):
@@ -1026,13 +1047,20 @@ hidden-coupling part:
      `index`, whatever its state); `needs index: <state>[, <reason>]` (a
      carried run reads `ran`); `the snapshot holds no index rows` (no
      `indexScan` row). A left-out signal lists nothing, has 0 candidates and
-     states design 8.3's rule text (the funnel optional).
+     states design 8.3's rule text (the funnel optional). Nothing to judge:
+     no `function` row has role test or helper, and none has a test
+     referrer (a test the configuration excludes from the scan is still in
+     the index); or N is above 0 and K is 0; or C is 0 and T above 0 (the
+     reason names the targets).
      pool, in the store's row order: `function` rows of role production
      whose `generated` is 0 (a row that doesn't say is left out and
      counted, as M4's signals do), each counted out by the first that
      applies: W no primary USR (`usr` null; counted by `usrReason`); P
      `access` public or open in a target `indexScan.libraryModules` names
-     (target names); V `witness` true; J a `c:` USR; M an entry point:
+     (target names); T in a target only test targets depend on: of type
+     `library`, not one `indexScan.libraryModules` names, with a dependent,
+     and every dependent a test target or such a target itself (the stored
+     report's `targets`); V `witness` true; J a `c:` USR; M an entry point:
      kind func, name `main`, no parameters, its key's last segment holding
      `static func main()`, in a target whose type (the stored report's
      `targets`) is `executable`; D kind deinit; else C, a candidate. A
@@ -1068,7 +1096,10 @@ hidden-coupling part:
      rows` (no `mutationScan` row). `index` is never required (without it
      outskirts' results are mapped by position, `via: location`). A
      left-out signal lists nothing, has 0 candidates and states design
-     8.2's rule text (the funnels optional).
+     8.2's rule text (the funnels optional). Nothing to judge: D - I
+     - Q, the judged ones, is 0 and Q is above 0 (the reason names the
+     targets); or it is above 0 and L and R1 are 0 (the reason names what Q
+     left out).
      the runs' coverage of records, from the rows: a run's entries are its
      `deadDeclaration` rows of hint `unused` and class `production`; a
      record is covered by the entry its `deadRecord` row of that run names
@@ -1086,7 +1117,9 @@ hidden-coupling part:
      nearest one's), else A used; dead with tests as roots when the roots
      run covers a record of its chain. Of the production-dead, I those
      whose chain's outermost covered record isn't themselves (nested in
-     it) are counted apart; the others are judged, each with the mutants
+     it) are counted apart; so are, of the others, Q those in a target only
+     test targets depend on (as T of o; none without an `indexScan` row),
+     whatever their mutants; the rest are judged, each with the mutants
      of itself and every record nested in it. A judged record's mutants
      are the `mutant` rows placed on it or on a record nested in it
      (`place` record, `owner` their keys, in ordinal order); its
@@ -1109,7 +1142,8 @@ hidden-coupling part:
      and printed).
      The rule: design 8.2's text, then "; " and both funnels in its words
      (`N production functions = D production-dead + A used; D = L listed
-     + R with no mutant that ran + F in files without full mutation
+     [+ Q in targets only test targets depend on (<names>), only when above
+     0] + R with no mutant that ran + F in files without full mutation
      results (unresolved or unlisted) + I nested in one of those, judged
      with it; R = R1 ... + R2 only build errors +
      R3 no mutant + R4 ...`; `X unused production declarations = F
@@ -1150,9 +1184,11 @@ Inputs `signals` trusts:
     usr, usrReason, witness, referrersSameModule, referrersOtherModules,
     referrersTests and testReferrers (checked against the scan by `usr`'s
     u7 and u8), `coverageRun`, `functionCoverage`, `mutationScan` and
-    M6's mutation tables, and the stored report's `targets` (name, type)
-    as T0 wrote them;
-  - for dead but tested (d): the `function` columns usrAccessor and the
+    M6's mutation tables, and the stored report's `targets` (name, type,
+    isTest, dependencies) as T0 wrote them;
+  - for dead but tested (d): the stored report's `targets` and
+    `indexScan.libraryModules` as for o, the `function` columns
+    usrAccessor and the
     usr of every row (any role), `deadScan` (present or not),
     `deadDeclaration` (run, ordinal, hint, class, kind, name, ids, file,
     line, accessibility) and `deadRecord` (run, key, declaration, via) of
@@ -1341,6 +1377,7 @@ also a scan whose coverage or index results were carried).
 import argparse
 import bisect
 import ctypes
+import functools
 import glob
 import hashlib
 import json
@@ -8593,13 +8630,42 @@ def report_runs_own(verdict, runs, version, outskirts_real, library_targets, wit
 # dead, mapping part: classes, the records each entry covers, dead lines and
 # the line ratio (design sections 5.3, 5.4, 7, 9.1, 9.2 and 11; plan step 6b)
 
-ENTRY_CLASSES = ("build", "outsideRoot", "test", "unscanned", "fileChanged", "accessor", "local", "production")
+ENTRY_CLASSES = ("build", "outsideRoot", "test", "unscanned", "fileChanged", "accessor", "local", "coding", "marked",
+                 "production")
 DROPPED_CLASSES = ENTRY_CLASSES[:-1]
 # outskirts' nominal kinds and the TypeRecord kinds each is compatible with
 # (actors are classes in the index and in outskirts).
 NOMINAL_ENTRY_KINDS = {"class": {"class", "actor"}, "struct": {"struct"}, "enum": {"enum"},
                        "protocol": {"protocol"}}
 VIA_NAMES = ("usr", "property", "type", "extension", "location")
+# The standard library's and Foundation's protocols that make no type
+# `Codable`, of those the package's types commonly conform to.
+PLAIN_PROTOCOLS = set("""
+    Actor AdditiveArithmetic AsyncIteratorProtocol AsyncSequence BidirectionalCollection BinaryFloatingPoint
+    BinaryInteger CaseIterable Clock CodingKey Collection Comparable ContiguousBytes CustomDebugStringConvertible
+    CustomReflectable CustomStringConvertible DataProtocol Decoder DurationProtocol Encoder Equatable Error
+    ExpressibleByArrayLiteral ExpressibleByBooleanLiteral ExpressibleByDictionaryLiteral ExpressibleByFloatLiteral
+    ExpressibleByIntegerLiteral ExpressibleByNilLiteral ExpressibleByStringInterpolation ExpressibleByStringLiteral
+    FixedWidthInteger FloatingPoint Hashable Identifiable InstantProtocol IteratorProtocol LazyCollectionProtocol
+    LazySequenceProtocol LosslessStringConvertible MutableCollection MutableDataProtocol Numeric OptionSet
+    RandomAccessCollection RandomNumberGenerator RangeExpression RangeReplaceableCollection RawRepresentable Sendable
+    Sequence SetAlgebra SignedInteger SignedNumeric Strideable StringProtocol TextOutputStream TextOutputStreamable
+    UnsignedInteger
+""".split())
+# What an enum can have as raw type without being `Codable`, and `AnyObject`.
+PLAIN_TYPES = {"AnyObject", "String", "Character", "Double", "Float", "Float16", "Float80"} | {
+    sign + bits for sign in ("Int", "UInt") for bits in ("", "8", "16", "32", "64", "128")}
+# The keyed containers' methods that code the compiler writes calls, by what
+# the USR of a member of the container or its protocol starts with.
+CODING_METHODS = (
+    (("s:s22KeyedDecodingContainerV", "s:s30KeyedDecodingContainerProtocolP"),
+     {"decode(_:forKey:)", "decodeIfPresent(_:forKey:)"}),
+    (("s:s22KeyedEncodingContainerV", "s:s30KeyedEncodingContainerProtocolP"),
+     {"encode(_:forKey:)", "encodeIfPresent(_:forKey:)"}),
+)
+# SwiftLint's comment about one line, and how far that line is below it.
+KEPT_COMMENT = re.compile(r"swiftlint:disable:(this|next|previous) (.*)")
+KEPT_OFFSETS = {"this": 0, "next": 1, "previous": -1}
 # outskirts' accessor kinds and the record accessor kinds they stand for.
 OUTSKIRTS_ACCESSORS = {
     "function.accessor.getter": {"get"}, "function.accessor.setter": {"set"},
@@ -8613,7 +8679,9 @@ KIND_GROUPS = ("function", "type", "extension", "property", "enumCase", "paramet
 DESIGN_CLASSES_RULE = ("build, outside the root, test targets (the scanned file's target; an unscanned file's test "
                        "directory or modules), unscanned, files changed during the scan, borrow and mutate accessors "
                        "listed as methods, local declarations (index "
-                       "local property, or a variable inside a function record), else production")
+                       "local property, or a variable inside a function record), unused CodingKeys enums of types "
+                       "that lead to a name from outside the package and unused overloads on the keyed coding "
+                       "containers, unused declarations marked as kept for SwiftLint, else production")
 DESIGN_MAP_RULE = ("outermost unused declarations: by USR to the record (a property's accessor records by role-free "
                    "childOf or accessorOf), a type to every record it owns in any file (extensions folded, as "
                    "outskirts folds them), an extension to the records in its range, else a function by its name "
@@ -8637,6 +8705,29 @@ def kind_group(kind):
     if kind == "module":
         return "import"
     return "other"
+
+
+def kept_lines(source):
+    """The lines of Swift `source` a line comment marks as kept for
+    SwiftLint's `unused_declaration`: the names of rules end at ` - `, where
+    a reason starts. Comments lie between `source_tokens`' tokens."""
+    if "unused_declaration" not in source:
+        return set()
+    lines = set()
+    tokens = source_tokens(source)
+    for index, stop in zip([0] + [token[3] for token in tokens], [token[2] for token in tokens] + [len(source)]):
+        while index < stop:
+            end = past_comment(source, index)
+            if end is None:
+                index += 1
+                continue
+            comment = source[index:end]
+            match = KEPT_COMMENT.search(comment)
+            if match and comment.startswith("//") and not comment.startswith("///") \
+                    and "unused_declaration" in match.group(2).split(" - ")[0].split(" "):
+                lines.add(source.count("\n", 0, index) + 1 + KEPT_OFFSETS[match.group(1)])
+            index = end
+    return lines
 
 
 def function_record_for(kind, record):
@@ -8765,6 +8856,7 @@ class DeadMapping:
                 self.test_directories.append(location[len(package.root) + 1:])
         self.local_usrs = set()
         self.unknown_accessor_usrs = set()      # borrow and mutate accessors' (outskirts has no kind for them)
+        self.kept_cache = {}                    # file -> its lines marked as kept
         self.record_by_usr = {}
         if self.with_index:
             for occurrences in join.occurrences_by_file.values():
@@ -8803,6 +8895,52 @@ class DeadMapping:
         prefix, _, rest = name.partition(":")
         return prefix in ("borrow", "mutate") and (not rest.endswith(")") or rest.startswith("subscript("))
 
+    def reaches_outside(self, declarations):
+        """Whether type records `declarations` conform or inherit, directly
+        or through the scan's own protocols, classes and actors, to a name
+        that none of those has and that may make a type `Codable`."""
+        pending = [name for record in declarations for name in record.get("conformances") or []]
+        seen = set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            named = [record for record in self.types.types if record["name"] == name]
+            if any(record["kind"] in ("protocol", "class", "actor") for record in named):
+                pending += [inherited for record in named for inherited in record.get("conformances") or []]
+            elif name not in PLAIN_PROTOCOLS and name not in PLAIN_TYPES:
+                return True
+        return False
+
+    def is_coding_support(self, kind, name, ids, file, line, column):
+        """Whether an unused entry is `Codable` support that code the
+        compiler writes may use; the index holds nothing of that code."""
+        if kind == "function.method.instance":
+            return any(name in names and any(usr.startswith(prefixes) for usr in ids)
+                       for prefixes, names in CODING_METHODS)
+        if kind != "enum" or name != "CodingKeys":
+            return False
+        keys = self.types.innermost(file, line, column, {"enum"})
+        if keys is None or "CodingKey" not in (keys.get("conformances") or []) \
+                or not keys["name"].endswith(".CodingKeys"):
+            return False
+        owner = keys["name"][:-len(".CodingKeys")]
+        return self.reaches_outside([record for record in self.types.types
+                                     if record["module"] == keys["module"] and record["name"] == owner])
+
+    def is_kept(self, kind, file, line):
+        """Whether an unused entry is marked as kept by a comment."""
+        if kind in ("var.parameter", "module"):
+            return False
+        if file not in self.kept_cache:
+            try:
+                with open(os.path.join(self.package.root, file), encoding="utf-8", errors="replace") as handle:
+                    self.kept_cache[file] = kept_lines(handle.read())
+            except OSError:
+                self.kept_cache[file] = set()
+        return line in self.kept_cache[file]
+
     def entry_class(self, decoded):
         run, hint, text, kind, name, accessibility, attributes, modifiers, ids, modules, file, line, column = decoded
         if file == BUILD_FILE:
@@ -8832,6 +8970,10 @@ class DeadMapping:
             position_rule = eligible and self.in_record(file, line, column)
         if index_rule or position_rule:
             return "local"
+        if hint == "unused" and self.is_coding_support(kind, name, ids, file, line, column):
+            return "coding"
+        if hint == "unused" and self.is_kept(kind, file, line):
+            return "marked"
         return "production"
 
     # ---- mapping (design 5.4)
@@ -9600,20 +9742,24 @@ TEST_REFERRERS_NAMED = 5
 TEST_ONLY_PROSE = (
     "production functions whose only references come from test targets (index: calls, reads and writes; "
     "references within the function's own family don't count, and a property's reads and writes count for its "
-    "reading and writing accessors); public API of library-product modules, witnesses and overrides, @objc "
-    "declarations, entry points of executable targets and deinitializers are left out and counted; either dead or "
+    "reading and writing accessors); public API of library-product modules, code in targets only test targets depend "
+    "on, witnesses and overrides, @objc declarations, entry points of executable targets and deinitializers are left "
+    "out and counted; references from targets only test targets depend on count as production code's; either dead or "
     "missing a production caller; types and properties aren't judged")
 # Design 8.3's funnel with its numbers as groups; `wby` takes a by-reason breakdown of W should the rule add one
-# (design 8.3 counts W "by reason" but its funnel text names no breakdown).
+# (design 8.3 counts W "by reason" but its funnel text names no breakdown), and `tnames` the targets T names.
 TEST_ONLY_FUNNEL = re.compile(
     r"(?P<N>\d+) production functions = (?P<W>\d+) without a USR(?P<wby> \([^()]*\))? \+ (?P<K>\d+) with one; "
-    r"(?P<K2>\d+) = (?P<P>\d+) public API of a library product \+ (?P<V>\d+) witnesses or overrides \+ "
-    r"(?P<J>\d+) @objc \+ (?P<M>\d+) entry points \+ (?P<D>\d+) deinitializers \+ (?P<C>\d+) candidates; "
+    r"(?P<K2>\d+) = (?P<P>\d+) public API of a library product \+ "
+    r"(?P<T>\d+) in targets only test targets depend on(?: \((?P<tnames>.*?)\))? \+ "
+    r"(?P<V>\d+) witnesses or overrides \+ (?P<J>\d+) @objc \+ (?P<M>\d+) entry points \+ "
+    r"(?P<D>\d+) deinitializers \+ (?P<C>\d+) candidates; "
     r"(?P<C2>\d+) = (?P<L>\d+) listed \+ (?P<R>\d+) with a production reference \+ "
     r"(?P<F>\d+) local functions only the code around them can use \+ "
     r"(?P<Z>\d+) with no reference from other code \(not listed: fan-in 0 isn't dead, PRD §7\.6a\)")
 FUNNEL_TERMS = (("N", "production functions"), ("W", "without a USR"), ("K", "with one"), ("K2", "K restated"),
-                ("P", "public API of a library product"), ("V", "witnesses or overrides"), ("J", "@objc"),
+                ("P", "public API of a library product"), ("T", "in targets only test targets depend on"),
+                ("V", "witnesses or overrides"), ("J", "@objc"),
                 ("M", "entry points"), ("D", "deinitializers"), ("C", "candidates"), ("C2", "C restated"),
                 ("L", "listed"), ("R", "with a production reference"),
                 ("F", "local functions only the code around them can use"),
@@ -9632,21 +9778,30 @@ RAN_WITHOUT_COVERAGE = ("killed",)
 UNRUN_ONLY = ("notCovered", "noCoverage")
 WITHOUT_FULL_RESULTS = ("unresolved", "unlisted")
 # Design 8.2's rule text, before the funnels (a left-out signal states it alone).
+# What the rule says before the funnels of results classed by another
+# `classes:` rule than the newest, told by the class it added last.
+OTHER_CLASSES_LIMIT = ("these dead-code results were classed by the rule of another SwiftStats, so code said here to "
+                       "count as used may be listed; scan --index classes them again; ")
+NEWEST_CLASS = "swiftlint:disable:this, :next or :previous unused_declaration"
 DEAD_BUT_TESTED_PROSE = (
     "production functions no production code uses (outskirts with test targets not counted as roots; public API "
-    "of library-product modules, the package modules they re-export and the local packages scanned with them, Codable "
-    "and Equatable/Hashable/Comparable properties retained) whose mutants the tests run (killed, survived or timed out; killed only, for files mutated "
-    "with coverage off); a function nested in a production-dead one (an accessor, a local function) is dead with it, "
-    "and only the outermost is judged and listed, with the mutants of all of them; delete the code and its tests, "
-    "which frees test and mutation time; a function called only from an inactive #if branch reads as unused "
-    "(outskirts' limit); types and properties aren't judged")
+    "of library-product modules, the package modules they re-export and the local packages scanned with them, "
+    "Codable and Equatable/Hashable/Comparable properties retained; Codable support that code the compiler writes "
+    "may use and declarations marked as kept for SwiftLint counted as used) whose mutants the tests run (killed, "
+    "survived or timed out; killed only, for files mutated with coverage off); a function nested in a "
+    "production-dead one (an accessor, a local function) is dead with it, and only the outermost is judged and "
+    "listed, with the mutants of all of them; code in targets only test targets depend on is left out, which only "
+    "a snapshot with index results shows; delete the code and its tests, which frees test and mutation time; a "
+    "function called only from an inactive #if branch reads as unused (outskirts' limit); types and properties "
+    "aren't judged")
 # Design 8.2's two funnels with their numbers as groups. The functions funnel names R1 to R4; `RB` is its R2
 # (only build errors), and `D2`/`RR` the restated D and R. The declarations funnel's F is `FE` here (the
 # functions funnel has its own F); its last clause, "D = the distinct records F, T, E and V cover", may name the
 # four terms by letter, by number or in words (`cover`), which is checked apart.
 DEAD_FUNCTIONS_FUNNEL = re.compile(
     r"(?P<N>\d+) production functions = (?P<D>\d+) production-dead \+ (?P<A>\d+) used; "
-    r"(?P<D2>\d+) = (?P<L>\d+) listed \+ (?P<R>\d+) with no mutant that ran \+ "
+    r"(?P<D2>\d+) = (?P<L>\d+) listed \+ "
+    r"(?:(?P<Q>\d+) in targets only test targets depend on \((?P<qnames>.*?)\) \+ )?(?P<R>\d+) with no mutant that ran \+ "
     r"(?P<F>\d+) in files without full mutation results \(unresolved or unlisted\) \+ "
     r"(?P<I>\d+) nested in one of those, judged with it; "
     r"(?P<RR>\d+) = (?P<R1>\d+) only not covered or no coverage \+ (?P<RB>\d+) only build errors \+ "
@@ -9658,7 +9813,8 @@ DEAD_DECLARATIONS_FUNNEL = re.compile(
     r"(?P<O>\d+) others \(parameters, imports, enum cases, stored properties, typealiases\); "
     r"(?P<DD>\d+) = the distinct records (?P<cover>[^;]+?) cover(?=$|[;,.\s])")
 DEAD_FUNCTION_TERMS = (("N", "production functions"), ("D", "production-dead"), ("A", "used"),
-                       ("D2", "D restated"), ("L", "listed"), ("R", "with no mutant that ran"),
+                       ("D2", "D restated"), ("L", "listed"),
+                       ("Q", "in targets only test targets depend on"), ("R", "with no mutant that ran"),
                        ("F", "in files without full mutation results"),
                        ("I", "nested in one of those, judged with it (review C23)"), ("RR", "R restated"),
                        ("R1", "only not covered or no coverage"), ("RB", "R2: only build errors"),
@@ -9967,6 +10123,9 @@ class SignalRows:
                 self.package_type_usrs.setdefault(row["usr"], (row["module"], row["typePath"], row["typeFile"]))
             self.family_history_lines = {(row["family"], row["file"]): row["line"] for row in rows(
                 "SELECT family, file, line FROM familyHistory WHERE snapshotId = ?", "familyHistory")}
+            self.known_histories = {(row["family"], row["file"]) for row in rows(
+                "SELECT family, file FROM familyHistory WHERE snapshotId = ? AND changes IS NOT NULL "
+                "AND generated = 0", "familyHistory")}
             blob =database.execute("SELECT encoding, data FROM report WHERE snapshotId = ?", (self.id,)).fetchone()
             database.close()
         except sqlite3.Error as error:
@@ -10012,16 +10171,20 @@ class SignalRows:
             return "history was not collected (the snapshot predates M3)"
         return f"history was not collected: {run['state']}" + (f", {run['reason']}" if run["reason"] else "")
 
-    def stored_min_support(self):
-        """`coupling.min_support` from the history collector's stored options (the scan's own cut); nil when
-        absent."""
-        run = self.collectors.get("history")
+    def stored_options(self, name):
+        """The collector `name`'s stored options; none when it has no run or they aren't a list."""
+        run = self.collectors.get(name)
         try:
             options = json.loads(run["options"]) if run is not None and run["options"] else []
         except ValueError:
-            return None
-        for option in options if isinstance(options, list) else []:
-            found = re.fullmatch(r"coupling\.min_support: (\d+)", str(option))
+            return []
+        return [str(option) for option in options] if isinstance(options, list) else []
+
+    def stored_min_support(self):
+        """`coupling.min_support` from the history collector's stored options (the scan's own cut); nil when
+        absent."""
+        for option in self.stored_options("history"):
+            found = re.fullmatch(r"coupling\.min_support: (\d+)", option)
             if found:
                 return int(found.group(1))
         return None
@@ -10045,8 +10208,45 @@ class SignalRows:
         return None
 
 
+def target_list(names):
+    """Target names as the reports write them."""
+    return ", ".join(byte_order(names))
+
+
+def test_only_targets(targets, library):
+    """The targets only test targets depend on (issue 183): judged from each one's dependents up, unlike the
+    tool, which walks down from what production uses. SwiftPM refuses a cycle, so the recursion ends."""
+    dependents = defaultdict(list)
+    for name, target in targets.items():
+        for dependency in target.get("dependencies", []):
+            dependents[nfc_text(dependency)].append(name)
+
+    @functools.cache
+    def only_tests(name):
+        target = targets[name]
+        return (target.get("type") == "library" and name not in library and bool(dependents[name])
+                and all(targets[user].get("isTest") or only_tests(user) for user in dependents[name]))
+
+    return {name for name in targets if only_tests(name)}
+
+
 class TestOnlyProduction:
     """Design 8.3, by its words, over SignalRows."""
+
+    @property
+    def unjudged(self):
+        """Why the list could only be empty (issue 183), None when it could hold something."""
+        if self.left_out is not None:
+            return None
+        if not any(row["role"] in ("test", "helper") for row in self.rows.all_functions) and not any(
+                (row["referrersTests"] or 0) > 0 for row in self.rows.functions):
+            return "the scan found no tests in the package"
+        if self.counts["N"] > 0 and self.counts["K"] == 0:
+            return f"none of the production functions ({self.counts['N']}) has a USR in the index"
+        if self.counts["C"] == 0 and self.counts["T"] > 0:
+            return (f"every production function it could judge ({self.counts['T']}) is in a target only test targets "
+                    f"depend on ({target_list(self.t_targets)})")
+        return None
 
     def __init__(self, rows):
         self.rows = rows
@@ -10055,11 +10255,13 @@ class TestOnlyProduction:
         self.without_by_reason = Counter()
         self.members = defaultdict(list)          # funnel term -> keys
         self.test_only_excluded = Counter()       # exclusion term -> records only tests reference
+        self.t_targets = set()                    # the targets T counted a record out for
         self.problems = []
         self.items = []
         if self.left_out is not None:
             return
         library = set(rows.library_modules)
+        test_only = test_only_targets(rows.targets, library)
         parents = {row["key"]: row["parentKey"] for row in rows.functions}
         for row in rows.functions:
             self.counts["N"] += 1
@@ -10076,7 +10278,9 @@ class TestOnlyProduction:
             if row["witness"] is None:
                 self.problems.append(f"{row['key']}: a USR but witness null")
             only_tests = (tests or 0) > 0 and (same or 0) + (other or 0) == 0
-            term = self.exclusion(row, library)
+            term = self.exclusion(row, library, test_only)
+            if term == "T":
+                self.t_targets.add(row["module"])
             if term is not None:
                 self.counts[term] += 1
                 self.members[term].append(row["key"])
@@ -10105,10 +10309,12 @@ class TestOnlyProduction:
             parent = parents.get(parent)
         return parent is not None
 
-    def exclusion(self, row, library):
-        """The first exclusion of design 8.3 that applies after W: P, V, J, M, D; nil for a candidate."""
+    def exclusion(self, row, library, test_only):
+        """The first exclusion of design 8.3 that applies after W: P, T, V, J, M, D; nil for a candidate."""
         if row["access"] in LIBRARY_ACCESS and row["module"] in library:
             return "P"
+        if row["module"] in test_only:
+            return "T"
         if row["witness"]:
             return "V"
         if row["usr"].startswith("c:"):
@@ -10131,8 +10337,10 @@ class TestOnlyProduction:
 
     def funnel(self):
         counts = self.counts
+        targets = f" ({', '.join(byte_order(self.t_targets))})" if self.t_targets else ""
         return (f"{counts['N']} production functions = {counts['W']} without a USR + {counts['K']} with one; "
-                f"{counts['K']} = {counts['P']} public API of a library product + {counts['V']} witnesses or "
+                f"{counts['K']} = {counts['P']} public API of a library product + {counts['T']} in targets only test "
+                f"targets depend on{targets} + {counts['V']} witnesses or "
                 f"overrides + {counts['J']} @objc + {counts['M']} entry points + {counts['D']} deinitializers + "
                 f"{counts['C']} candidates; {counts['C']} = {counts['L']} listed + {counts['R']} with a production "
                 f"reference + {counts['F']} local functions only the code around them can use + {counts['Z']} with "
@@ -10222,6 +10430,8 @@ def report_test_only_own(verdict, model, show_all):
     if model.left_out is not None:
         verdict.info(f"left out: {model.left_out}")
         return
+    if model.unjudged is not None:
+        verdict.info(f"left out, nothing to judge: {model.unjudged}")
     verdict.info(f"library-product targets (indexScan.libraryModules): {rows.library_modules}")
     executables = sorted(name for name, target in rows.targets.items() if target.get("type") == "executable")
     verdict.info(f"executable targets: {executables}")
@@ -10236,7 +10446,7 @@ def report_test_only_own(verdict, model, show_all):
     if model.test_only_excluded:
         verdict.info("records only tests reference, left out before C: " + ", ".join(
             f"{term} {count}" for term, count in sorted(model.test_only_excluded.items())))
-    for term in ("V", "J", "M", "D"):
+    for term in ("T", "V", "J", "M", "D"):
         if model.members[term]:
             shown = model.members[term] if show_all else model.members[term][:5]
             more = len(model.members[term]) - len(shown)
@@ -10258,8 +10468,8 @@ def report_test_only_own(verdict, model, show_all):
 def compare_test_only(verdict, model, signal, expected):
     verdict.section(f"o   {TEST_ONLY}: left-out reason, rule, funnel, candidates, items, order and payloads")
     actual_left = signal.get("leftOut")
-    verdict.result("left out", actual_left == model.left_out,
-                   f"expected {model.left_out!r}, got {actual_left!r}")
+    wanted_left = model.left_out or model.unjudged
+    verdict.result("left out", actual_left == wanted_left, f"expected {wanted_left!r}, got {actual_left!r}")
     rule = signal.get("rule", "")
     if model.left_out is not None:
         verdict.result("rule states design 8.3's text", rule == TEST_ONLY_PROSE or rule.startswith(
@@ -10283,11 +10493,15 @@ def compare_test_only(verdict, model, signal, expected):
                        for term, name in FUNNEL_TERMS if int(match.group(term)) != wanted[term]]
         verdict.result("every funnel number", not differences, model.funnel() if differences else "")
         verdict.listing(differences)
-        stated = [int(match.group(term)) for term in ("N", "W", "K", "P", "V", "J", "M", "D", "C", "L", "R", "F", "Z")]
-        n, w, k, p, v, j, m, d, c, listed, r, f, z = stated
-        sums = n == w + k and k == p + v + j + m + d + c and c == listed + r + f + z \
+        stated = [int(match.group(term)) for term in ("N", "W", "K", "P", "T", "V", "J", "M", "D", "C", "L", "R", "F",
+                                                         "Z")]
+        n, w, k, p, t, v, j, m, d, c, listed, r, f, z = stated
+        sums = n == w + k and k == p + t + v + j + m + d + c and c == listed + r + f + z \
             and int(match.group("K2")) == k and int(match.group("C2")) == c
         verdict.result("the funnel's parts add up as stated", sums)
+        named = target_list(model.t_targets) or None
+        verdict.result("the targets only test targets depend on", match.group("tnames") == named,
+                       f"expected {named}, got {match.group('tnames')}")
         breakdown = match.group("wby")
         if breakdown is None:
             verdict.info("W isn't broken down by reason in the rule (design 8.3's funnel names no breakdown); "
@@ -10446,6 +10660,20 @@ class DeadRun:
 class DeadButTested:
     """Design 8.2, by its words, over SignalRows."""
 
+    @property
+    def unjudged(self):
+        """Why the list could only be empty (issue 183), None when it could hold something."""
+        judged = self.counts["D"] - self.counts["I"] - self.counts["Q"]
+        if judged == 0 and self.counts["Q"] > 0:
+            return (f"every function no production code uses ({self.counts['Q']}) is in a target only test targets "
+                    f"depend on ({target_list(self.q_targets)})")
+        if judged == 0 or self.counts["L"] > 0 or self.counts["R1"] > 0:
+            return None
+        others = (f", leaving out {self.counts['Q']} in targets only test targets depend on "
+                  f"({target_list(self.q_targets)})" if self.counts["Q"] else "")
+        return (f"none of the functions no production code uses ({judged}{others}) has a mutant that shows whether "
+                "the tests run it")
+
     def __init__(self, rows):
         self.rows = rows
         self.left_out = rows.left_out_dead()
@@ -10455,8 +10683,11 @@ class DeadButTested:
         self.notes = []
         self.items = []
         self.production = self.roots = None
+        self.q_targets = set()                    # the targets Q counted a record out for
         if self.left_out is not None:
             return
+        # Only the index results say what library products offer: without them no target is known to be one.
+        test_only = test_only_targets(rows.targets, set(rows.library_modules)) if rows.index_scan is not None else set()
         by_usr = defaultdict(list)
         for row in rows.all_functions:
             for column in ("usr", "usrAccessor"):
@@ -10503,6 +10734,11 @@ class DeadButTested:
             if self.outermost[key] != key:
                 self.counts["I"] += 1
                 self.members["I"].append(key)
+                continue
+            if row["module"] in test_only:
+                self.counts["Q"] += 1
+                self.members["Q"].append(key)
+                self.q_targets.add(row["module"])
                 continue
             facts = self.mutation_facts(row, sorted(self.nests[key]))
             self.facts[key] = facts
@@ -10594,9 +10830,11 @@ class DeadButTested:
                 "coverageOff": off, "run": run, "disposition": disposition, "unrun": unrun}
 
     def functions_funnel(self):
+        left_out = (f"{self.counts['Q']} in targets only test targets depend on ({target_list(self.q_targets)}) + "
+                    if self.counts["Q"] else "")
         counts = self.counts
         return (f"{counts['N']} production functions = {counts['D']} production-dead + {counts['A']} used; "
-                f"{counts['D']} = {counts['L']} listed + {counts['R']} with no mutant that ran + {counts['F']} in "
+                f"{counts['D']} = {counts['L']} listed + {left_out}{counts['R']} with no mutant that ran + {counts['F']} in "
                 f"files without full mutation results (unresolved or unlisted) + {counts['I']} nested in one of those, "
                 f"judged with it; {counts['R']} = {counts['R1']} only "
                 f"not covered or no coverage + {counts['RB']} only build errors + {counts['R3']} no mutant + "
@@ -10686,6 +10924,8 @@ def report_dead_own(verdict, model, show_all):
     if model.left_out is not None:
         verdict.info(f"left out: {model.left_out}")
         return
+    if model.unjudged is not None:
+        verdict.info(f"left out, nothing to judge: {model.unjudged}")
     index = rows.collectors.get("index")
     verdict.info(f"index collector: {index['state'] if index else 'absent'} (not required: without it outskirts' "
                  "results are mapped by position, via location)")
@@ -10742,10 +10982,10 @@ def compare_funnel(verdict, label, text, pattern, terms, wanted, sums):
     if match is None:
         return None
     differences = [f"{term} ({name}): expected {wanted[term]}, got {match.group(term)}"
-                   for term, name in terms if int(match.group(term)) != wanted[term]]
+                   for term, name in terms if int(match.group(term) or 0) != wanted[term]]
     verdict.result(f"every {label} funnel number", not differences)
     verdict.listing(differences)
-    numbers = {term: int(match.group(term)) for term, _ in terms}
+    numbers = {term: int(match.group(term) or 0) for term, _ in terms}
     verdict.result(f"the {label} funnel's parts add up as stated", sums(numbers))
     return match
 
@@ -10753,7 +10993,8 @@ def compare_funnel(verdict, label, text, pattern, terms, wanted, sums):
 def compare_dead_but_tested(verdict, model, signal, expected):
     verdict.section(f"d   {DEAD_BUT_TESTED}: left-out reason, rule, both funnels, candidates, items, order and payloads")
     actual_left = signal.get("leftOut")
-    verdict.result("left out", actual_left == model.left_out, f"expected {model.left_out!r}, got {actual_left!r}")
+    wanted_left = model.left_out or model.unjudged
+    verdict.result("left out", actual_left == wanted_left, f"expected {wanted_left!r}, got {actual_left!r}")
     rule = signal.get("rule", "")
     if model.left_out is not None:
         verdict.result("rule states design 8.2's text", rule == DEAD_BUT_TESTED_PROSE or rule.startswith(
@@ -10764,9 +11005,14 @@ def compare_dead_but_tested(verdict, model, signal, expected):
     verdict.result("rule's text before the funnels is design 8.2's", rule.startswith(DEAD_BUT_TESTED_PROSE + "; "),
                    "" if rule.startswith(DEAD_BUT_TESTED_PROSE) else f"got {rule[:200]!r}...")
     funnels = rule[len(DEAD_BUT_TESTED_PROSE) + 2:] if rule.startswith(DEAD_BUT_TESTED_PROSE + "; ") else rule
+    current = any(option.startswith("classes: ") and NEWEST_CLASS in option
+                  for option in model.rows.stored_options("periphery"))
+    stated = funnels.startswith(OTHER_CLASSES_LIMIT)
+    verdict.result("says that another rule classed the results just when one did", stated != current,
+                   f"stated: {stated}, classed by the rule this check knows: {current}")
     functions = compare_funnel(
         verdict, "functions", funnels, DEAD_FUNCTIONS_FUNNEL, DEAD_FUNCTION_TERMS, model.expected_function_numbers(),
-        lambda n: n["N"] == n["D"] + n["A"] and n["D2"] == n["D"] and n["D"] == n["L"] + n["R"] + n["F"] + n["I"]
+        lambda n: n["N"] == n["D"] + n["A"] and n["D2"] == n["D"] and n["D"] == n["L"] + n["Q"] + n["R"] + n["F"] + n["I"]
         and n["RR"] == n["R"] and n["R"] == n["R1"] + n["RB"] + n["R3"] + n["R4"])
     wanted = model.expected_declaration_numbers()
     accepted_dd = {wanted["DD"], model.declared_all}
@@ -10807,6 +11053,10 @@ def compare_dead_but_tested(verdict, model, signal, expected):
                            f"expected {mine}, got {stated}")
         else:
             verdict.info(f"D's clause names its terms as {cover!r} (design 8.2: \"F, T, E and V\")")
+    if functions is not None:
+        named = target_list(model.q_targets) or None
+        verdict.result("the targets only test targets depend on", functions.group("qnames") == named,
+                       f"expected {named}, got {functions.group('qnames')}")
     if functions is not None and declarations is not None:
         if declarations.start() < functions.start():
             verdict.info("the declarations funnel comes before the functions funnel (design 8.2 lists it second)")
@@ -11166,6 +11416,21 @@ class HiddenCoupling:
         return HIDDEN_COUPLING_PROSE.format(support=number_text(self.limits["support"]),
                                             confidence=number_text(self.limits["confidence"]))
 
+    @property
+    def unjudged(self):
+        """Why the list could only be empty (issue 183), None when it could hold something."""
+        if self.counts["P"] == 0:
+            known = any(family.role == "production" and not family.generated
+                        and (family.identifier, family.file) in self.rows.known_histories
+                        for named in self.families.values() for family in named)
+            return (None if known or not self.rows.functions else
+                    "none of the package's production functions outside generated files has a history, as when they "
+                    "aren't committed yet")
+        if self.counts["K"] > 0:
+            return None
+        return ("the index didn't see both functions of any production pair that changes together "
+                f"({self.counts['P']})")
+
     def rule(self):
         if self.left_out is not None:
             return self.prose()
@@ -11182,11 +11447,14 @@ class HiddenCoupling:
     @staticmethod
     def payload(item):
         pair, first, second = item["pair"], item["first"], item["second"]
-        return {"coupling": {"partner": pair["familyB"], "partnerFile": pair["fileB"], "support": pair["support"],
-                             "changesA": pair["changesA"], "changesB": pair["changesB"],
-                             "confidence": {"support": pair["support"], "smaller": item["smaller"]},
-                             "modules": [first.module, second.module], "sameFile": pair["fileA"] == pair["fileB"],
-                             "sameModule": first.module == second.module}}
+        coupling = {"partner": pair["familyB"], "partnerFile": pair["fileB"], "support": pair["support"],
+                    "changesA": pair["changesA"], "changesB": pair["changesB"],
+                    "confidence": {"support": pair["support"], "smaller": item["smaller"]},
+                    "modules": [first.module, second.module], "sameFile": pair["fileA"] == pair["fileB"],
+                    "sameModule": first.module == second.module}
+        if second.file == pair["fileB"]:
+            coupling["partnerLine"] = second.line
+        return {"coupling": coupling}
 
 
 def hidden_expected_items(model):
@@ -11211,6 +11479,8 @@ def report_hidden_own(verdict, model, show_all):
     if model.left_out is not None:
         verdict.info(f"left out: {model.left_out}")
         return
+    if model.unjudged is not None:
+        verdict.info(f"left out, nothing to judge: {model.unjudged}")
     run = rows.history_run
     verdict.info(f"history: commit {run['commitHash'][:10]}, window {run['windowDays']} days, "
                  f"{run['windowCommits']} of {run['commits']} commits in the window; couplingPair rows "
@@ -11269,7 +11539,8 @@ def compare_hidden_coupling(verdict, model, signal, expected):
     verdict.section(f"h   {HIDDEN_COUPLING}: left-out reason, rule, funnel, candidates, items, order and payloads")
     compare_coupling_source(verdict, model.rows)
     actual_left = signal.get("leftOut")
-    verdict.result("left out", actual_left == model.left_out, f"expected {model.left_out!r}, got {actual_left!r}")
+    wanted_left = model.left_out or model.unjudged
+    verdict.result("left out", actual_left == wanted_left, f"expected {wanted_left!r}, got {actual_left!r}")
     rule = signal.get("rule", "")
     prose = re.compile(hidden_coupling_prose_pattern())
     found = prose.match(rule)
@@ -11403,13 +11674,13 @@ def signals_mode(arguments):
             dead_items.append(item)
         write_json(arguments.dump, {
             "snapshot": rows.state, "snapshotId": rows.id, "limits": {HIDDEN_COUPLING: limits},
-            "signals": [{"name": HIDDEN_COUPLING, "leftOut": hidden.left_out, "rule": hidden.rule(),
+            "signals": [{"name": HIDDEN_COUPLING, "leftOut": hidden.left_out or hidden.unjudged, "rule": hidden.rule(),
                          "candidates": hidden.counts["N"] if hidden.left_out is None else 0,
                          "items": [dict({key: entry[key] for key in ITEM_KEYS}, **entry["payloads"])
                                    for entry in hidden_expected]},
-                        {"name": DEAD_BUT_TESTED, "leftOut": dead.left_out, "rule": dead.rule(),
+                        {"name": DEAD_BUT_TESTED, "leftOut": dead.left_out or dead.unjudged, "rule": dead.rule(),
                          "candidates": dead.counts["N"] if dead.left_out is None else 0, "items": dead_items},
-                        {"name": TEST_ONLY, "leftOut": model.left_out, "rule": model.rule(),
+                        {"name": TEST_ONLY, "leftOut": model.left_out or model.unjudged, "rule": model.rule(),
                          "candidates": model.counts["N"] if model.left_out is None else 0,
                          "items": [dict({key: entry[key] for key in ITEM_KEYS}, **entry["payloads"])
                                    for entry in expected]}],
@@ -11430,7 +11701,8 @@ def signals_mode(arguments):
         return 0
     verdict.section("t   thresholds: the report lists the hidden-coupling limits this check uses, and none for "
                     "dead but tested or test-only")
-    verdict.info(f"report schema {report.get('schemaVersion')} (6 since M7, 7 since issue 182)")
+    verdict.info(f"report schema {report.get('schemaVersion')} (6 since M7, 7 since issue 182, "
+                 "8 since issue 183)")
     listed_limits = (report.get("thresholds") or {}).get("limits") or {}
     verdict.result("hidden-coupling limits", listed_limits.get(HIDDEN_COUPLING) == limits,
                    f"expected {limits}, got {listed_limits.get(HIDDEN_COUPLING)}")

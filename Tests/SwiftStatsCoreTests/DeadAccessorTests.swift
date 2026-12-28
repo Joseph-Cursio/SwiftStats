@@ -114,16 +114,35 @@ struct DeadAccessorTests {
         #expect(function.dropped["roots"]?.accessor == 0)
     }
 
-    @Test("counts stored before accessors were left out read with none, and new ones read back as written")
+    @Test("""
+        counts stored before accessors, Codable support and marked code were left out read with none, and new ones \
+        read back as written
+        """)
     func storedCounts() throws {
         let old = #"{"build":1,"fileChanged":2,"local":3,"outsideRoot":4,"test":5,"unscanned":6}"#
         let read = try JSONDecoder().decode(DeadCodeDropped.self, from: Data(old.utf8))
         let new = DeadCodeDropped(
-            accessor: 7, build: 1, fileChanged: 2, local: 3, outsideRoot: 4, test: 5, unscanned: 6
+            accessor: 7,
+            build: 1,
+            coding: 8,
+            fileChanged: 2,
+            local: 3,
+            marked: 9,
+            outsideRoot: 4,
+            test: 5,
+            unscanned: 6
         )
 
         #expect(read == DeadCodeDropped(
-            accessor: 0, build: 1, fileChanged: 2, local: 3, outsideRoot: 4, test: 5, unscanned: 6
+            accessor: 0,
+            build: 1,
+            coding: 0,
+            fileChanged: 2,
+            local: 3,
+            marked: 0,
+            outsideRoot: 4,
+            test: 5,
+            unscanned: 6
         ))
         #expect(try JSONDecoder().decode(DeadCodeDropped.self, from: try JSONEncoder().encode(new)) == new)
     }

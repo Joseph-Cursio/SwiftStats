@@ -215,6 +215,18 @@ struct BestPropertyTargetTests {
         #expect(object?["coverage"] == nil)
     }
 
+    @Test("functions with suggestions and no scored mutant leave it out, build errors aside; without any it lists none")
+    func nothingToJudge() throws {
+        let unscored = try Self.signal(Samples.setup { setup in
+            setup.mutants = [Samples.built: [.init(verdict: .buildError)]]
+        })
+        let withoutSuggestions = try Self.signal(Samples.setup { $0.rows = [] })
+
+        #expect(unscored.leftOut == "none of the production functions with a suggestion (9) has a scored mutant")
+        #expect(unscored.rule.contains("; 9 production functions holding 10 suggestions = 0 with mutation results"))
+        #expect(withoutSuggestions.leftOut == nil && withoutSuggestions.items.isEmpty)
+    }
+
     @Test("results that don't list code no test ran add the note that functions no test ran aren't judged")
     func notListed() throws {
         let signal = try Self.signal(Samples.setup { setup in

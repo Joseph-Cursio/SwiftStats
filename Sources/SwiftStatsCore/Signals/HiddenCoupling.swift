@@ -157,8 +157,21 @@ enum HiddenCoupling {
             rule: rule(thresholds: thresholds) + "; " + funnel(tally)
                 + note(limits, minimumSupport: minimumSupport(snapshot)),
             candidates: tally.pairs,
-            scored: scored
+            scored: scored,
+            unjudged: unjudged(tally, snapshot: snapshot)
         )
+    }
+
+    /// Why no pair can be listed: no production function of `snapshot` has
+    /// a history to change together in, or the index didn't see both
+    /// functions of any production pair.
+    private static func unjudged(_ tally: Tally, snapshot: StoredSnapshot) -> String? {
+        guard tally.production > 0 else {
+            return HistorySignals.uncommitted(snapshot, pool: HistorySignals.pool(snapshot))
+        }
+        return tally.judged > 0
+            ? nil
+            : "the index didn't see both functions of any production pair that changes together (\(tally.production))"
     }
 
     /// `pairs` judged over `snapshot`'s families and `index`, its index
@@ -315,6 +328,7 @@ enum HiddenCoupling {
             coupling: SignalItem.Coupling(
                 partner: pair.familyB,
                 partnerFile: pair.fileB,
+                partnerLine: second.file == pair.fileB ? second.startLine : nil,
                 support: pair.support,
                 changesA: pair.changesA,
                 changesB: pair.changesB,

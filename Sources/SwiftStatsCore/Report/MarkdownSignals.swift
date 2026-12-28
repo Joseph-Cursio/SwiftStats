@@ -64,12 +64,14 @@ public enum MarkdownSignals {
         if shown.isEmpty == false {
             lines.append("")
             lines += table(shown, signal: signal.name, markMembers: true)
+            lines += MarkdownFunctionName.note(for: lines)
         }
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// The history section's lines, after its heading.
-    static func history(_ history: HistoryReport) -> [String] {
+    /// The history section's lines, after its heading. `records`, the
+    /// scan's, give the line each coupled family starts on.
+    static func history(_ history: HistoryReport, records: [FunctionRecord]) -> [String] {
         var lines = [
             "\(history.windowCommits) of \(history.commits) commits fall in the window (from \(history.windowStart)); "
                 + "the repository merges by \(history.mergeStyle.rawValue)."
@@ -79,10 +81,11 @@ public enum MarkdownSignals {
         lines += notes("Sweeps (left out of churn, fixes and coupling)", history.sweepCommits)
         lines += ["", "### Change coupling", ""]
         var table = MarkdownTable(header: ["Family", "Changes with", "Together", "Changes"])
+        let lineOf = familyLines(records)
         for pair in history.coupling.prefix(reportedPairs) {
             table.rows.append([
-                display(pair.familyA, file: pair.fileA),
-                display(pair.familyB, file: pair.fileB),
+                display(pair.familyA, file: pair.fileA, line: lineOf[FamilyRef(id: pair.familyA, file: pair.fileA)]),
+                display(pair.familyB, file: pair.fileB, line: lineOf[FamilyRef(id: pair.familyB, file: pair.fileB)]),
                 String(pair.support),
                 "\(pair.changesA) / \(pair.changesB)"
             ])
@@ -92,6 +95,12 @@ public enum MarkdownSignals {
             lines += ["", "Warnings:", ""] + history.warnings.map { "- \($0)" }
         }
         return lines
+    }
+
+    /// The line each family of `records` starts on.
+    private static func familyLines(_ records: [FunctionRecord]) -> [FamilyRef: Int] {
+        let families = FunctionFamily.families(records.map { FunctionRow($0, snapshotId: 0) })
+        return Dictionary(families.map { (FamilyRef($0), $0.startLine) }) { first, _ in first }
     }
 
     /// What the history signals rest on: the history read and, for a
@@ -240,14 +249,12 @@ public enum MarkdownSignals {
         { item in item.history.map(cell) ?? "—" }
     }
 
-    /// A family as a report names it: its key without the module, and where it is.
-    static func display(_ family: String, file: String) -> String {
-        display(family, file: file, line: nil)
-    }
-
-    /// A family as a report names it, with the line it starts on when known.
+    /// A family as a report names it: its key without the module, and
+    /// where it is, with the line it starts on when known. Only then is a
+    /// long name shortened, as the line tells its overloads apart.
     static func display(_ family: String, file: String, line: Int?) -> String {
         let place = line.map { "\(file):\($0)" } ?? file
-        return MarkdownCode.span(HistoryMatcher.stripModule(KeyForm.withoutFile(family, file: file))) + " (\(place))"
+        let name = HistoryMatcher.stripModule(KeyForm.withoutFile(family, file: file))
+        return MarkdownCode.span(line == nil ? name : MarkdownFunctionName.short(name)) + " (\(place))"
     }
 }

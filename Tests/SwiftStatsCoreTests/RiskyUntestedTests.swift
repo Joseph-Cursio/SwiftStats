@@ -80,6 +80,26 @@ struct RiskyUntestedTests {
         #expect(signal.items.map(\.score) == [2] + Array(repeating: 1, count: 18))
     }
 
+    @Test("markers none of which has coverage data leave it out with the reasons; without markers it lists none")
+    func nothingToJudge() throws {
+        let unmeasured = try RiskyFixture.stored(
+            changedBy: "DELETE FROM functionCoverage; DELETE FROM coverageAttachment; DELETE FROM coverageLine"
+        )
+        let unmarked = try RiskyFixture.stored(changedBy: "DELETE FROM finding")
+
+        let left = try SignalHarness.signal(.riskyUntested, of: unmeasured)
+        let empty = try SignalHarness.signal(.riskyUntested, of: unmarked)
+
+        // One more than the fixture's 41: only the coverage rows deleted say
+        // that `GeneratedBox`'s file, which has no function, is generated.
+        #expect(left.leftOut?.hasPrefix("none of the crash and race markers (42) has coverage data: ") == true)
+        #expect(left.leftOut?.contains(" in a function with no coverage data") == true)
+        #expect(left.rule.contains("; 42 markers: 0 tested (0 unsure, counted with other code), 0 untested, "
+            + "42 with no "))
+        #expect(empty.leftOut == nil && empty.items.isEmpty)
+        #expect(empty.rule.contains("; 0 markers: 0 tested "))
+    }
+
     @Test("region coverage orders by the exact share, so shares that print alike still order, and no data is last")
     func regionOrder() {
         let order = { (covered: Int, total: Int) in

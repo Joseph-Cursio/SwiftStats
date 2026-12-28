@@ -106,7 +106,7 @@ Signals combine several measurements. Each is a list that `report` shows and `to
 | `dead-but-tested` | Unused functions that tests still run |
 | `test-only-production` | Production functions that only tests use |
 
-When a signal's data wasn't collected, the report says why instead of listing anything.
+When a signal's data wasn't collected, or nothing in the package can be judged by it, the report says why instead of listing anything.
 
 ## Tools it can use
 

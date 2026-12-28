@@ -96,7 +96,9 @@ enum BestPropertyTarget {
         return SignalComputation(
             rule: rule + "; " + funnel(tally, listed: listed, judge: judge) + notes,
             candidates: tally.withResults,
-            scored: listed.map(\.score)
+            scored: listed.map(\.score),
+            unjudged: tally.functions > 0 && tally.withResults == 0
+                ? "none of the production functions with a suggestion (\(tally.functions)) has a scored mutant" : nil
         )
     }
 

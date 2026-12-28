@@ -5,9 +5,10 @@
 //  Computes the derived signals (PRD §8) from a snapshot's typed rows and
 //  the other inputs the workspace gathers. Each signal declares the inputs
 //  it needs and is left out, with the reason, when one is missing; else it
-//  scores the candidates in its pool. A ranked signal lists the candidates
-//  scoring above zero and keeps the top share of its pool, by nearest
-//  rank, with ties at the cut kept; the others list only their members.
+//  scores the candidates in its pool, and is left out too when its list
+//  could only be empty. A ranked signal lists the candidates scoring above
+//  zero and keeps the top share of its pool, by nearest rank, with ties at
+//  the cut kept; the others list only their members.
 //  Items sort by their signal's key, by default score, highest first, then
 //  subject, file and line, and are ranked by position. Everything listed
 //  carries a member flag, so `top` can show a full list where membership
@@ -191,7 +192,8 @@ public enum SignalEngine {
     }
 
     /// `computation` ranked: sorted by its keys, a ranked signal's
-    /// candidates scoring zero or less dropped, and members marked.
+    /// candidates scoring zero or less dropped, and members marked; left
+    /// out when it scored nothing and says why it couldn't.
     static func result(
         _ signal: SignalName,
         _ computation: SignalComputation,
@@ -207,7 +209,7 @@ public enum SignalEngine {
         )
         return SignalResult(
             name: signal,
-            leftOut: nil,
+            leftOut: computation.scored.isEmpty ? computation.unjudged : nil,
             rule: computation.rule,
             candidates: computation.candidates,
             items: sorted.enumerated().map { offset, entry in

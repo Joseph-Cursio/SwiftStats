@@ -36,6 +36,8 @@ struct CoverageSession {
     static let mergedFile = "swiftstats.profdata"
     /// The file the export is written to, in the build directory.
     static let exportFile = "swiftstats-export.json"
+    /// The file Swift Testing writes its events to, in the build directory.
+    static let eventsFile = "swiftstats-events.jsonl"
     /// The extension of a merged profile.
     private static let profdataExtension = "profdata"
     /// The extension of a test bundle.
@@ -57,6 +59,11 @@ struct CoverageSession {
     /// The flags every `swift` command of the run passes for its build.
     private var buildFlags: [String] {
         Self.buildSystemFlags + ["--enable-code-coverage", "--scratch-path", command.build.path]
+    }
+
+    /// Where Swift Testing writes its events.
+    private var events: URL {
+        command.build.appendingPathComponent(Self.eventsFile)
     }
 
     /// The test bundles in `bin`, each with its executable, sorted by
@@ -137,9 +144,7 @@ struct CoverageSession {
         if let unknown = CoverageBundles.unknownBundles(bundles.map(\.name), testTargets: testTargets) {
             throw CoverageFailure(description: unknown)
         }
-        let test = ["test", "--skip-build"] + buildFlags + arguments
-        let testDisplay = command.display(toolchain.swift, test)
-        let tested = try command.runToEnd(toolchain.swift, test, display: testDisplay)
+        let (testDisplay, tested) = try runTests()
         let profiles = try Self.profiles(in: bin.appendingPathComponent("codecov"))
         if tested.status != 0, profiles.isEmpty {
             throw command.failure(testDisplay, output: tested)
@@ -165,6 +170,7 @@ struct CoverageSession {
             export: export,
             bundles: bundles.map(\.name),
             testStatus: tested.status,
+            failedTests: FailedTests.read(tested, events: events, bundles: bundles.map(\.name)),
             hasExtraProfiles: groups.contains(where: \.hasExtraProfiles),
             counts: counts,
             hasProgramProfiles: groups.count < written.count,
@@ -176,6 +182,14 @@ struct CoverageSession {
                 opening: opening
             )
         )
+    }
+
+    /// Runs the tests on the finished build, accepting every exit status,
+    /// and returns the command as a reason shows it, and what it left.
+    private func runTests() throws -> (display: String, output: ProcessOutput) {
+        let test = ["test", "--skip-build"] + buildFlags + ["--event-stream-output-path", events.path] + arguments
+        let display = command.display(toolchain.swift, test)
+        return (display, try command.runToEnd(toolchain.swift, test, display: display))
     }
 
     /// The bin path of the build directory, as `swift build --show-bin-path`
@@ -233,7 +247,7 @@ struct CoverageSession {
             .map { bin.appendingPathComponent($0) }
         stale += ((try? fileManager.contentsOfDirectory(atPath: command.build.path)) ?? [])
             .filter { name in
-                name == Self.mergedFile || name == Self.exportFile
+                name == Self.mergedFile || name == Self.exportFile || name == Self.eventsFile
                     || (name.hasSuffix(".\(Self.profdataExtension)")
                         && name.dropLast(Self.profdataExtension.count + 1).allSatisfy(\.isNumber))
             }

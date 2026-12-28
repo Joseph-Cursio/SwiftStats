@@ -86,7 +86,7 @@ struct SnapshotDiffPBT {
             index: stored.index,
             build: stored.build,
             deadCode: stored.deadCode,
-            executableTargets: stored.executableTargets,
+            targets: stored.targets,
             syntaxCoupling: stored.syntaxCoupling
         )
     }

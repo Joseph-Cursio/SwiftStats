@@ -35,7 +35,9 @@ struct MutationSignalRequirementTests {
         let full = try Harness.stored(Self.weak, Harness.Setup(store: store))
         let reload = { try store.load(id: full.id) }
 
-        #expect(try Self.reasons(full) == [nil, nil])
+        let oneModule = "the package has one production module, whose test-to-code ratio is the project's, so no "
+            + "function can be listed; signals.genuinely-under-tested.ratio sets a ratio to compare it with"
+        #expect(try Self.reasons(full) == [nil, oneModule])
         try SnapshotHarness.sqlite(url, "UPDATE snapshot SET reportSchemaVersion = 7")
         #expect(try Self.reasons(reload()) == ["the snapshot predates M6", "the snapshot predates M6"])
         try SnapshotHarness.sqlite(url, "UPDATE snapshot SET reportSchemaVersion = 8")

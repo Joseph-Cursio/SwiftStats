@@ -71,6 +71,22 @@ struct ToolDisagreementTests {
         ))
     }
 
+    /// Having no tier is SwiftEffectInference's usual answer, not missing
+    /// data, so an empty list is a real one.
+    @Test("suggestions that all have no body-inferred tier list none, and the signal isn't left out")
+    func noTiers() throws {
+        let row = LedgerFixture.row("0x000000000000000B", "Ledger:func doubled", "idempotence-lifted", 80)
+        let signal = try SignalHarness.signal(.toolDisagreement, of: try SignalHarness.stored(
+            LedgerFixture.files,
+            targets: LedgerFixture.targets,
+            indexes: ["Core": PropertyHarness.index([row])]
+        ))
+
+        #expect(signal.leftOut == nil)
+        #expect(signal.candidates == 1 && signal.items.isEmpty)
+        #expect(signal.rule.contains(", 1 no body-inferred tier, "))
+    }
+
     @Test("the table shows the suggestion, the inference's reasons, anchor and depth, and purity only when not pure")
     func table() throws {
         let signal = try SignalHarness.signal(.toolDisagreement, of: try LedgerFixture.snapshot())

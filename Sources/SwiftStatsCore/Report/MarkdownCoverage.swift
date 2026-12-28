@@ -120,7 +120,7 @@ enum MarkdownCoverage {
             table.rows.append([
                 record.file,
                 String(record.range.start.line),
-                MarkdownCode.span(name),
+                MarkdownCode.span(MarkdownFunctionName.short(name)),
                 covered[record.key]?.lines == nil ? "no data" : MarkdownSignals.tally(covered[record.key]?.lines)
             ])
         }

@@ -4,8 +4,8 @@
 //
 //  What a coverage run that ran leaves for the mapping (M5): the export of
 //  every test bundle over all the run's profiles, the bundles, how the
-//  tests went, which functions each test target's own processes ran, and
-//  which the programs they started did.
+//  tests went and which of them failed, which functions each test target's
+//  own processes ran, and which the programs they started did.
 //
 
 import Foundation
@@ -22,6 +22,8 @@ struct CoverageProfiles: Sendable {
     let bundles: [String]
     /// `swift test`'s exit status: 0 when the tests passed.
     let testStatus: Int32
+    /// The tests that failed, as far as they are known by name.
+    var failedTests: FailedTests = .unknown
     /// Whether some bundle's framework wrote more than one profile (an exit
     /// test's child), so a crash after it may have gone unseen.
     let hasExtraProfiles: Bool

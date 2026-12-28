@@ -180,6 +180,24 @@ struct CloneHotspotTests {
             == "history was not collected: skipped, --no-history")
     }
 
+    @Test("in a package that isn't committed its classes can't be ranked, so it says so; without classes it lists none")
+    func notCommitted() throws {
+        let repository = try CloneRepository()
+        defer { repository.remove() }
+        try repository.commit(["Notes.md": "Notes\n"], "Add notes", day: 0)
+        try repository.repository.write([Self.file: Self.source(tweaks: [:])])
+
+        let withoutClasses = try repository.signal(.cloneHotspot, id: try repository.scan())
+        try repository.report(Self.classes)
+        let withClasses = try repository.signal(.cloneHotspot, id: try repository.scan())
+
+        #expect(withoutClasses.leftOut == nil && withoutClasses.items.isEmpty)
+        #expect(withClasses.leftOut
+            == "none of the package's production functions outside generated files has a history, as when "
+            + "they aren't committed yet")
+        #expect(withClasses.items.isEmpty)
+    }
+
     @Test("a copy that is a whole nested function is measured against its host, whose commits it would score")
     func nestedFunctions() throws {
         let repository = try CloneRepository()

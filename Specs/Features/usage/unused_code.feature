@@ -145,3 +145,118 @@ Feature: Unused code
     Scenario: The unused functions are in a generated file
       When outskirts finds 60 of the package's 80 functions unused, all in a generated file
       Then the report doesn't doubt it
+
+  Rule: Code the compiler may use, or that is marked as kept, isn't listed as unused
+
+    # The compiler writes the code that uses the keys, and its index doesn't show that code. outskirts can't see that a
+    # protocol of another package makes the type Codable. The real case is ArgumentParser's ParsableCommand: the keys of
+    # two of SwiftMutator's commands, Init and Triage, were listed.
+    Scenario: The keys of a type that may be Codable through another library's protocol
+      Given the file Sources/Shop/Price.swift of module Shop:
+        """swift
+        import Foundation
+
+        struct Price: FormatStyle {
+            var digits = 2
+
+            enum CodingKeys: String, CodingKey {
+                case digits = "d"
+            }
+
+            func format(_ value: Double) -> String { String(value) }
+        }
+        """
+      When outskirts lists as unused:
+        | kind | name       | place                      |
+        | enum | CodingKeys | Sources/Shop/Price.swift:6 |
+      Then the report leaves out:
+        | name       | place                      | reason          |
+        | CodingKeys | Sources/Shop/Price.swift:6 | Codable support |
+
+    # Nothing here comes from outside the package but Equatable, so the type isn't Codable and nothing uses the keys.
+    Scenario: The keys of a type that isn't Codable any more
+      Given the file Sources/Shop/Price.swift of module Shop:
+        """swift
+        protocol Priced {
+            var cents: Int { get }
+        }
+
+        struct Price: Equatable, Priced {
+            let cents: Int
+
+            enum CodingKeys: String, CodingKey {
+                case cents
+            }
+        }
+        """
+      When outskirts lists as unused:
+        | kind | name       | place                      |
+        | enum | CodingKeys | Sources/Shop/Price.swift:8 |
+      Then the report lists as unused:
+        | name       | place                      |
+        | CodingKeys | Sources/Shop/Price.swift:8 |
+
+    Scenario: How a property wrapper is read and written
+      Given the file Sources/Shop/TrueOrAbsent.swift of module Shop:
+        """swift
+        @propertyWrapper
+        struct TrueOrAbsent: Codable {
+            var wrappedValue: Bool
+        }
+
+        extension KeyedDecodingContainer {
+            func decode(_ type: TrueOrAbsent.Type, forKey key: Key) throws -> TrueOrAbsent {
+                TrueOrAbsent(wrappedValue: try decodeIfPresent(Bool.self, forKey: key) ?? false)
+            }
+        }
+
+        extension KeyedEncodingContainer {
+            mutating func encode(_ value: TrueOrAbsent, forKey key: Key) throws {
+                if value.wrappedValue { try encode(true, forKey: key) }
+            }
+        }
+
+        struct Order: Codable {
+            @TrueOrAbsent var isPaid: Bool
+        }
+        """
+      When outskirts lists as unused:
+        | kind                     | name              | place                              |
+        | function.method.instance | decode(_:forKey:) | Sources/Shop/TrueOrAbsent.swift:7  |
+        | function.method.instance | encode(_:forKey:) | Sources/Shop/TrueOrAbsent.swift:13 |
+      Then the report leaves out:
+        | name              | place                              | reason          |
+        | decode(_:forKey:) | Sources/Shop/TrueOrAbsent.swift:7  | Codable support |
+        | encode(_:forKey:) | Sources/Shop/TrueOrAbsent.swift:13 | Codable support |
+
+    # The comment is the one SwiftLint reads for its own rule about unused code. outskirts doesn't read it.
+    Scenario: A declaration marked as kept
+      Given the file Sources/Shop/Lock.swift of module Shop:
+        """swift
+        func lock() {} // swiftlint:disable:this unused_declaration - used on Linux only
+        func unlock() {}
+        """
+      When outskirts lists as unused:
+        | kind          | name     | place                     |
+        | function.free | lock()   | Sources/Shop/Lock.swift:1 |
+        | function.free | unlock() | Sources/Shop/Lock.swift:2 |
+      Then the report leaves out:
+        | name   | place                     | reason         |
+        | lock() | Sources/Shop/Lock.swift:1 | marked as kept |
+      And the report lists as unused:
+        | name     | place                     |
+        | unlock() | Sources/Shop/Lock.swift:2 |
+
+  Rule: Each unused declaration is listed once, saying whether tests use it
+
+    # outskirts is run twice, once with what tests use counted as used. The report had a row for each time it found a
+    # function, so one that nothing uses was there twice.
+    Scenario: Tests use one of two unused functions
+      When outskirts finds these functions unused:
+        | function        | also when tests count as users |
+        | onlyTestsCall() | no                             |
+        | neverCalled()   | yes                            |
+      Then the report lists these unused declarations:
+        | name            | used by tests |
+        | neverCalled()   | no            |
+        | onlyTestsCall() | yes           |

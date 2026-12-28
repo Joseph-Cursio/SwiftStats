@@ -143,9 +143,9 @@ enum IndexStoreSamples {
            {"key": "Lib::func two()", "run": "roots", "declaration": 1, "via": "usr"},
            {"key": "Lib::func two()", "run": "production", "declaration": 1, "via": "usr"}],
          "dropped": {
-           "roots": {"accessor": 0,
+           "roots": {"accessor": 0, "coding": 0, "marked": 0,
                      "build": 0, "fileChanged": 0, "local": 0, "outsideRoot": 1, "test": 1, "unscanned": 0},
-           "production": {"accessor": 0,
+           "production": {"accessor": 0, "coding": 0, "marked": 0,
                      "build": 0, "fileChanged": 0, "local": 1, "outsideRoot": 0, "test": 0, "unscanned": 0}},
          "deadLines": {"roots": {"Lib": 1, "Other": 0}, "production": {"Lib": 1}}}
         """

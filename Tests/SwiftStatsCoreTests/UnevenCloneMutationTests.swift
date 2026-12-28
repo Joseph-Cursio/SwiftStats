@@ -240,6 +240,30 @@ struct UnevenCloneMutationTests {
     }
 
     @Test("""
+        classes without two copies with enough scored mutants leave the signal out, with the number set; without \
+        classes it lists none
+        """)
+    func nothingToJudge() throws {
+        var setup = CloneMutationHarness.Setup(
+            files: [Self.file: UnevenHarness.functions(2)],
+            clones: [Self.clone("default", mass: 40, [Self.lines(0), Self.lines(1)])],
+            mutants: Self.mutants(2, .killed, 0)
+        )
+        let snapshot = try CloneMutationHarness.stored(setup)
+        let one = SignalThresholds(limits: ["uneven-clone-mutation": ["mutants": 1]])
+        setup.clones = []
+
+        let left = try MutationSignalHarness.signal(.unevenCloneMutation, of: snapshot)
+        let withOne = try MutationSignalHarness.signal(.unevenCloneMutation, of: snapshot, thresholds: one)
+        let withoutClasses = try Self.signal(setup)
+
+        let text = "none of the clone classes (1) has 2 copies with at least "
+        #expect(left.leftOut == text + "2 scored mutants" && left.rule.contains("; 2 copies of 1 class = "))
+        #expect(withOne.leftOut == text + "1 scored mutant")
+        #expect(withoutClasses.leftOut == nil && withoutClasses.items.isEmpty)
+    }
+
+    @Test("""
         without the clone detector or a mutation run the signal is left out, naming the collector; results not \
         listing code no test ran add a note
         """)

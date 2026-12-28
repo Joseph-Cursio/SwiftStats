@@ -6,7 +6,7 @@
 //  fixture's stored scan with the fake outskirts' recorded runs: the
 //  status, outskirts' version and build, the runs' result counts and the
 //  retained modules, the unused production declarations by kind and one
-//  by one with how they cover records, the dead records and both ratios
+//  by one with whether tests use them and how they cover records, the dead records and both ratios
 //  per production module, the results left out and outskirts' limits;
 //  then the other hints and a build's label, the section when outskirts
 //  failed, and a carried status, with results or without, which names the
@@ -43,24 +43,19 @@ struct MarkdownDeadCodeTests {
         "",
         "No other hints.",
         "",
-        "Unused production declarations:",
+        "Unused production declarations: 8 (6 that tests don't use either, 2 that only tests use, directly or "
+            + "through other code).",
         "",
-        "| Run | Kind | Name | Place | Via | Records covered |",
+        "| Kind | Name | Place | Used by tests | Via | Records covered |",
         "| --- | --- | --- | --- | --- | --- |",
-        "| roots | var.instance | `unusedComputed` | Sources/IndexCore/Accessors.swift:65 | property | 1 |",
-        "| roots | function.free | `unusedHelper()` | Sources/IndexCore/Locals.swift:27 | usr | 1 |",
-        "| roots | function.free | `neverCalled()` | Sources/IndexCore/TestOnly.swift:13 | usr | 1 |",
-        "| roots | extension.struct | `Unused` | Sources/IndexCore/Unused+Extra.swift:1 | extension | 1 |",
-        "| roots | struct | `Unused` | Sources/IndexCore/Unused.swift:3 | type | 2 |",
-        "| roots | function.free | `relay()` | Sources/Kits/Relay.swift:3 | usr | 1 |",
-        "| production | var.instance | `unusedComputed` | Sources/IndexCore/Accessors.swift:65 | property | 1 |",
-        "| production | function.free | `unusedHelper()` | Sources/IndexCore/Locals.swift:27 | usr | 1 |",
-        "| production | function.free | `onlyTestsCall()` | Sources/IndexCore/TestOnly.swift:7 | usr | 1 |",
-        "| production | function.free | `neverCalled()` | Sources/IndexCore/TestOnly.swift:13 | usr | 1 |",
-        "| production | extension.struct | `Unused` | Sources/IndexCore/Unused+Extra.swift:1 | extension | 1 |",
-        "| production | struct | `Unused` | Sources/IndexCore/Unused.swift:3 | type | 2 |",
-        "| production | function.free | `relay()` | Sources/Kits/Relay.swift:3 | usr | 1 |",
-        "| production | function.free | `parseLine(_:)` | Sources/Kits/Support.swift:5 | usr | 1 |",
+        "| var.instance | `unusedComputed` | Sources/IndexCore/Accessors.swift:65 | no | property | 1 |",
+        "| function.free | `unusedHelper()` | Sources/IndexCore/Locals.swift:27 | no | usr | 1 |",
+        "| function.free | `neverCalled()` | Sources/IndexCore/TestOnly.swift:13 | no | usr | 1 |",
+        "| extension.struct | `Unused` | Sources/IndexCore/Unused+Extra.swift:1 | no | extension | 1 |",
+        "| struct | `Unused` | Sources/IndexCore/Unused.swift:3 | no | type | 2 |",
+        "| function.free | `relay()` | Sources/Kits/Relay.swift:3 | no | usr | 1 |",
+        "| function.free | `onlyTestsCall()` | Sources/IndexCore/TestOnly.swift:7 | yes | usr | 1 |",
+        "| function.free | `parseLine(_:)` | Sources/Kits/Support.swift:5 | yes | usr | 1 |",
         "",
         "### Dead records and the test-to-code ratio",
         "",
@@ -80,13 +75,25 @@ struct MarkdownDeadCodeTests {
         "Results left out, per class:",
         "",
         "| Run | Test targets | Local declarations | Outside the package | Under the build directory | Unscanned "
-            + "files | Files changed during the scan | `borrow` and `mutate` accessors |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
-        "| roots | 0 | 1 | 1 | 0 | 0 | 0 | 0 |",
-        "| production | 0 | 1 | 1 | 0 | 0 | 0 | 0 |",
+            + "files | Files changed during the scan | `borrow` and `mutate` accessors | "
+            + "`Codable` support | Marked as kept |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| roots | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |",
+        "| production | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |",
         "",
         "### outskirts' limits",
         ""
+    ]
+
+    /// The section's last three lines, the limits on what is left out.
+    private static let lastLimits: [String] = [
+        "- Unused local variables come back as unused globals once locals are indexed; SwiftStats classes them local "
+            + "and leaves them out.",
+        "- `CodingKeys` enums and `decode`/`encode` overloads come back as unused when only the `Codable` code the "
+            + "compiler writes uses them. SwiftStats leaves out those it may use, so a really unused one can be "
+            + "missed. What is used only inside them is still reported unused.",
+        "- outskirts doesn't read SwiftLint's comments. SwiftStats leaves out a declaration marked "
+            + "`swiftlint:disable:this`, `:next` or `:previous` for `unused_declaration`."
     ]
 
     /// Three entries like `model` with hints other than unused: two
@@ -141,11 +148,11 @@ struct MarkdownDeadCodeTests {
             let section = IndexReportHarness.section("Dead code", of: try IndexReportHarness.markdown(snapshot))
 
             #expect(Array(section.prefix(Self.fixtureLines.count)) == Self.fixtureLines)
-            #expect(section.dropFirst(Self.fixtureLines.count).count == 6)
+            #expect(section.dropFirst(Self.fixtureLines.count).count == 8)
             #expect(section.dropFirst(Self.fixtureLines.count).allSatisfy { $0.hasPrefix("- ") })
-            #expect(section.dropLast().last?.contains("A function, property or type used only in their bodies") == true)
-            #expect(section.last == "- Unused local variables come back as unused globals once locals are indexed; "
-                + "SwiftStats classes them local and leaves them out.")
+            let accessors = section.dropLast(3).last
+            #expect(accessors?.contains("A function, property or type used only in their bodies") == true)
+            #expect(Array(section.suffix(3)) == Self.lastLimits)
         }
     }
 
@@ -161,6 +168,20 @@ struct MarkdownDeadCodeTests {
 
             #expect(lines.contains("outskirts 3.28.0, build sha256:742c60c41c (git:a1e5d6e1 (3.28.0))."))
             #expect(lines.contains("Other hints: roots run 2 assignOnlyProperty; production run 1 redundantProtocol."))
+        }
+    }
+
+    @Test("results that an older rule classed are said to be, before the lists; this build's aren't")
+    func olderRule() async throws {
+        try await IndexHarness.scan(indexed: true) { snapshot in
+            let older = try IndexHarness.classedByOlderRule(snapshot)
+            let said = "Classed by another version of SwiftStats, whose rules differ: what is listed and left out "
+                + "below can differ from what the limits say, until the next `scan --index`."
+            let lines = MarkdownDeadCode.render(older.report, runs: older.info.collectors)
+
+            let place = try #require(lines.firstIndex(of: said))
+            #expect(place < (lines.firstIndex(of: "### Unused declarations") ?? 0))
+            #expect(MarkdownDeadCode.render(snapshot.report, runs: snapshot.info.collectors).contains(said) == false)
         }
     }
 

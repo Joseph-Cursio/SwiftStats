@@ -43,7 +43,10 @@
 //  other than top-level code, where no global can be declared. Only
 //  variables are classed local: a local function is a record of its own,
 //  and a local type owns records, so both stay production code for the
-//  mapping.
+//  mapping. `Codable` support the compiler's own code may use
+//  (`CodingSupport`) and declarations marked as kept (`KeptMarks`) are
+//  looked for only among entries whose hint is unused, in that order: a
+//  marked `decode(_:forKey:)` has the more exact reason.
 //
 
 import Foundation
@@ -70,6 +73,10 @@ struct PeripheryOutput: Sendable {
         /// The USRs whose definitions the index marks local; empty when
         /// the index didn't run.
         let localUSRs: Set<SpelledName>
+        /// The scan's type records.
+        var types: [TypeRecord] = []
+        /// The lines whose declarations are marked as kept, by file.
+        var markedLines: [String: Set<Int>] = [:]
 
         /// The test targets' names.
         var testTargets: Set<String> {
@@ -102,11 +109,16 @@ struct PeripheryOutput: Sendable {
 
     /// The rule the entries are classed by, the collector's `classes:`
     /// option.
-    static let rule = "build, outside the root, test targets (the scanned file's target; an unscanned file's "
-        + "test directory or modules), unscanned, files changed during the scan, "
-        + "borrow and mutate accessors (listed as methods, told by USR), "
-        + "local variables (a variable kind other than a parameter whose USR the index marks local, or lying "
-        + "in a record other than top-level code), else production"
+    static let rule = "build, outside the root, test targets (the scanned file's target; an unscanned file's test "
+        + "directory or modules), unscanned, files changed during the scan, borrow and mutate accessors (listed as "
+        + "methods, told by USR), local variables (a variable kind other than a parameter whose USR the index marks "
+        + "local, or lying in a record other than top-level code), unused CodingKeys enums in a type that conforms, "
+        + "directly or through the package's own types, to a name from outside the package other than Swift's own "
+        + "protocols, AnyObject and raw types, and unused decode, decodeIfPresent, encode and encodeIfPresent "
+        + "(_:forKey:) overloads on the keyed coding containers, unused declarations on a line marked "
+        + "swiftlint:disable:this, :next or :previous unused_declaration, else production"
+    /// The rule among the collector's options.
+    static let ruleOption = "classes: " + rule
     /// The keys every entry holds.
     static let keys = [
         "accessibility", "attributes", "hints", "ids", "kind", "location", "modifiers", "modules", "name"
@@ -209,7 +221,18 @@ struct PeripheryOutput: Sendable {
         if isUnknownAccessor(entry) {
             return .accessor
         }
-        return isLocal(entry, localUSRs: context.localUSRs, records: records) ? .local : .production
+        if isLocal(entry, localUSRs: context.localUSRs, records: records) {
+            return .local
+        }
+        return entry.hint == DeadCodeMapper.unusedHint ? unusedClass(of: entry, context: context) : .production
+    }
+
+    /// The class of `entry`, an unused declaration of production code.
+    private static func unusedClass(of entry: PeripheryEntry, context: Context) -> PeripheryEntryClass {
+        if CodingSupport.holds(entry, types: context.types) {
+            return .coding
+        }
+        return KeptMarks.holds(entry, lines: context.markedLines) ? .marked : .production
     }
 
     /// Whether `entry` is a `borrow` or `mutate` accessor under a function

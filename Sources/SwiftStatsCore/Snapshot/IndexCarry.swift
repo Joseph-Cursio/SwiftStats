@@ -57,7 +57,7 @@ enum IndexCarry {
         (IndexAdapter.name, "references: " + ReferenceGraph.rule),
         (IndexAdapter.name, "types: " + TypeOwnership.rule),
         (IndexAdapter.name, TypeEdges.optionLead + TypeEdges.rule),
-        (PeripheryAdapter.name, "classes: " + PeripheryOutput.rule),
+        (PeripheryAdapter.name, PeripheryOutput.ruleOption),
         (PeripheryAdapter.name, "map: " + DeadCodeMapper.rule)
     ]
 

@@ -7,7 +7,7 @@ Feature: Functions only tests use
 
   In every scenario the files are compiled by the Swift compiler Xcode has selected, and no library product offers the
   package's public functions to other packages. Those of a library product are left out, since only its tests may use
-  them.
+  them. An app uses every module, unless a scenario says otherwise.
 
   Docs/PRD.md §8 gives the whole rule.
 
@@ -109,6 +109,12 @@ Feature: Functions only tests use
             return list.reduce(0, add)
         }
         """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
+        """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
         | function                                                           | used by                 |
@@ -127,6 +133,12 @@ Feature: Functions only tests use
             }
             return Box().area()
         }
+        """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
         """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
@@ -149,6 +161,12 @@ Feature: Functions only tests use
             return Box().side
         }
         """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
+        """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
         | function                                                                         | used by                 |
@@ -170,6 +188,12 @@ Feature: Functions only tests use
             }()
         }
         """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
+        """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
         | function                                                         | used by         |
@@ -186,6 +210,12 @@ Feature: Functions only tests use
         func countDown(from start: Int) {
             if start > 0 { countDown(from: start - 1) }
         }
+        """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
         """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
@@ -205,9 +235,77 @@ Feature: Functions only tests use
             }
         }
         """
+      And the file Tests/KitTests/Other.swift of module KitTests:
+        """swift
+        import Testing
+
+        @Test func nothing() {}
+        """
       When SwiftStats looks for functions that only tests use
       Then the functions are used by:
         | function                                     | used by       |
         | Kit::Row::subscript(_: Int) -> Int           | no other code |
         | Kit::Row::subscript(_: Int) -> Int / { get } | no other code |
         | Kit::Row::subscript(_: Int) -> Int / { set } | no other code |
+
+  Rule: Code in a module only test targets depend on isn't judged
+
+    # Such a module is usually a test helper, which only tests should use. Its functions used to head the list.
+    Scenario: A helper module of the tests
+      Given only test targets depend on module Helpers
+      And the file Sources/Helpers/Check.swift of module Helpers:
+        """swift
+        public func check(_ value: Int) -> Bool { value > 0 }
+        """
+      And the file Sources/Kit/Total.swift of module Kit:
+        """swift
+        public func total() -> Int { 3 }
+        """
+      And the file Tests/KitTests/TotalTests.swift of module KitTests:
+        """swift
+        import Helpers
+        import Kit
+        import Testing
+
+        @Test func adds() { #expect(check(total())) }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                            | used by    |
+        | Helpers::func check(_: Int) -> Bool | left out   |
+        | Kit::func total() -> Int            | tests only |
+      And the report on them counts "1 in targets only test targets depend on (Helpers)"
+
+    Scenario: The same module, which the app depends on too
+      Given the file Sources/Helpers/Check.swift of module Helpers:
+        """swift
+        public func check(_ value: Int) -> Bool { value > 0 }
+        """
+      And the file Sources/Kit/Total.swift of module Kit:
+        """swift
+        public func total() -> Int { 3 }
+        """
+      And the file Tests/KitTests/TotalTests.swift of module KitTests:
+        """swift
+        import Helpers
+        import Kit
+        import Testing
+
+        @Test func adds() { #expect(check(total())) }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the functions are used by:
+        | function                            | used by    |
+        | Helpers::func check(_: Int) -> Bool | tests only |
+        | Kit::func total() -> Int            | tests only |
+      And the report on them counts "0 in targets only test targets depend on"
+
+  Rule: Without tests, the report leaves the list out rather than showing an empty one
+
+    Scenario: A package with no tests
+      Given the file Sources/Kit/Total.swift of module Kit:
+        """swift
+        func total() -> Int { 1 }
+        """
+      When SwiftStats looks for functions that only tests use
+      Then the report leaves the list out, since "the scan found no tests in the package"

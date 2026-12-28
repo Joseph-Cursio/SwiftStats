@@ -94,11 +94,10 @@ extension StatsWorld {
     func compareTypeDependencies() async throws -> TypeDependencies {
         let package = DescribedPackage(name: "Package", targets: try describedTargets())
         let files = try requireFiles()
-        let configuration = configurationText
+        let text = configurationText
         let report = try await OwnThread.run {
-            try Self.indexed(package: package, files: files, configuration: configuration) { store, id in
-                try store.report(id: id)
-            }
+            let read = { (store: SnapshotStore, id: Int64) in try store.report(id: id) }
+            return try Self.indexed(package: package, files: files, configuration: text, attaching: \.self, read: read)
         }
         guard let coupling = report.syntaxCoupling, coupling.crossCheck.notCompared == nil else {
             throw StepFailure("The report doesn't compare the two readings.")

@@ -60,6 +60,9 @@ public extension SignalItem {
         public let partner: String
         /// Its file.
         public let partnerFile: String
+        /// The line it starts on; nil when the snapshot has it in another
+        /// file.
+        public let partnerLine: Int?
         /// Commits in the window changing both families.
         public let support: Int
         /// Commits in the window changing the subject's family.

@@ -13,9 +13,10 @@
 //  project's (U8), or, when the configuration sets `ratio`, below that
 //  (`ModuleRatios`). With one production module whose tests are measured,
 //  the module's ratio is the project's, so without `ratio` nothing can be
-//  listed, as the funnel says first. Items score by unkilled mutants (U13)
-//  and sort by score, highest first, then line coverage, lowest first
-//  (cross-multiplied), subject, file and line. The signal isn't ranked.
+//  listed, as the funnel says first, and the signal is left out. Items
+//  score by unkilled mutants (U13) and sort by score, highest first, then
+//  line coverage, lowest first (cross-multiplied), subject, file and line.
+//  The signal isn't ranked.
 //
 
 /// The genuinely under-tested signal.
@@ -41,6 +42,10 @@ enum GenuinelyUnderTested {
             ratio = thresholds.limit(SignalThresholds.ratio, of: signal)
         }
     }
+
+    /// Why nothing can be listed in a package with one production module.
+    private static let onlyModule = "the package has one production module, whose test-to-code ratio is the project's, "
+        + "so no function can be listed; signals.genuinely-under-tested.ratio sets a ratio to compare it with"
 
     /// Why the signal is left out when the results don't list code no test ran.
     static let notListedReason = notListedReason(cause: "a SwiftMutator build before 13f96a46")
@@ -105,8 +110,16 @@ enum GenuinelyUnderTested {
         return SignalComputation(
             rule: rule(thresholds: thresholds) + "; " + funnel,
             candidates: pool.candidates.count,
-            scored: scored
+            scored: scored,
+            unjudged: pool.unjudged(minimum: limits.mutants)
+                ?? (isOnlyModule(ratios, limits: limits) ? onlyModule : nil)
         )
+    }
+
+    /// Whether the package has one production module, its tests are
+    /// measured, and no ratio is set.
+    private static func isOnlyModule(_ ratios: ModuleRatios, limits: Limits) -> Bool {
+        ratios.modules.map(ratios.standing) == [.notLow] && limits.ratio == nil
     }
 
     /// The funnel's first part, the production modules by where their
@@ -127,7 +140,7 @@ enum GenuinelyUnderTested {
         let counted = "\(count) = \(low) with low test code + "
             + "\(standings.count - low) without; \(low) = \(noTests) with no test code + \(belowProject) below the "
             + "project's ratio" + ratioPart
-        guard standings == [.notLow], limits.ratio == nil else {
+        guard isOnlyModule(ratios, limits: limits) else {
             return counted
         }
         return "one production module: its ratio is the project's, so no function can be listed; " + counted

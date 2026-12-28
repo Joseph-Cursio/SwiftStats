@@ -127,7 +127,8 @@ enum WeakTests {
         return SignalComputation(
             rule: rule(thresholds: thresholds) + "; " + funnel(pool, tally: tally, limits: limits) + notes,
             candidates: pool.candidates.count,
-            scored: scored
+            scored: scored,
+            unjudged: pool.unjudged(minimum: limits.mutants)
         )
     }
 

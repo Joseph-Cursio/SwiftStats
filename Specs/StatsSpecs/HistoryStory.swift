@@ -118,6 +118,16 @@ struct HistoryStory {
         return history
     }
 
+    /// What a report on the last commit says of the signal `name`.
+    func signal(_ name: SignalName) throws -> SignalResult {
+        let workspace = try workspace()
+        let signals = try workspace.signals(id: try workspace.scanWorkingTree().id)
+        guard let signal = signals.first(where: { $0.name == name }) else {
+            throw StepFailure("The report has no signal \(name.rawValue).")
+        }
+        return signal
+    }
+
     /// The diff of the first commit with the last.
     func diff() throws -> SnapshotDiffReport {
         let commits = try repository.commits()
