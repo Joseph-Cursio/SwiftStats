@@ -18,14 +18,14 @@ import Testing
 /// feeding planted defects' rows to its check.
 @Suite("Type edge mask: properties", .tags(.pbt))
 struct TypeEdgeMaskPBT {
-    /// The base runs of both properties, the engine's 100: a run walks an
-    /// edited recording and makes its coupling (tens of milliseconds;
-    /// each fixture's copy is made once per test). The rarest required
-    /// class, an edit dropping or adding a row, fired in 15 to 21 of 100
-    /// runs in four runs at step 9, so 100 runs miss it with chance about
-    /// `(1 - 0.15)^100`, under 10⁻⁷ (design D14's 10⁻⁶); an edit moving a
-    /// mask fired in 53 to 64; each fixture comes in half the runs.
-    static let runs = 100
+    /// The base runs of `countsFollowRows` and `maskMatchesModel`: a run
+    /// walks an edited recording and makes its coupling (tens of
+    /// milliseconds; each fixture's copy is made once per test). The rarest
+    /// required class, an edit dropping or adding a row, came in 180 of
+    /// 1,000 draws of `IndexVariant.drawn` from the fixed seed, so design
+    /// D14 with the margin of a half asks for ln(10⁻⁶) / ln(1 - 0.180 / 1.5),
+    /// which is 109. An edit moving a mask came in 575.
+    static let runs = 110
     /// What the tally counts when an edit leaves the rows' masks other
     /// than the unedited recording's.
     static let movedMask = "an edit moving a mask"
