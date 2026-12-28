@@ -119,6 +119,7 @@ struct FixPatternConfigTests {
             fixExcludePatterns: options.fixExcludePatterns,
             fixBodyPatterns: [],
             fixBodyExcludePatterns: [],
+            fixBranchPatterns: options.fixBranchPatterns,
             repeatWindowDays: options.repeatWindowDays,
             halfLifeDays: options.halfLifeDays,
             bulkFiles: options.bulkFiles,
@@ -138,7 +139,10 @@ struct FixPatternConfigTests {
         #expect(history.fixExcludePatterns == lists.exclude)
         #expect(history.fixBodyPatterns == lists.body)
         #expect(history.fixBodyExcludePatterns == lists.bodyExclude)
-        #expect(Array(history.fixPatterns.prefix(4)) == HistoryOptions.defaultFixPatterns)
+        // The defaults when the files were written, before issue 179.
+        #expect(Array(history.fixPatterns.prefix(4))
+            == [#"^(fix|fixes|fixed)\b"#, #"\bbug\b"#, #"\bregression\b"#, #"^hotfix\b"#])
+        #expect(history.fixBranchPatterns == standard.fixBranchPatterns)
         #expect(history.windowDays == standard.windowDays)
         #expect(history.repeatWindowDays == standard.repeatWindowDays)
         #expect(history.halfLifeDays == standard.halfLifeDays)
@@ -156,6 +160,7 @@ struct FixPatternConfigTests {
                 fixExcludePatterns: lists.exclude,
                 fixBodyPatterns: lists.body,
                 fixBodyExcludePatterns: lists.bodyExclude,
+                fixBranchPatterns: standard.fixBranchPatterns,
                 repeatWindowDays: standard.repeatWindowDays,
                 halfLifeDays: standard.halfLifeDays,
                 bulkFiles: standard.bulkFiles,

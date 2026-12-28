@@ -33,11 +33,12 @@ struct SignalTests {
         return repository
     }
 
-    /// `history`'s four pattern lists, by their `.swiftstats.yml` keys.
+    /// `history`'s five pattern lists, by their `.swiftstats.yml` keys.
     private static func patternLists(of history: HistoryOptions) -> [String: [String]] {
         [
             "fix_patterns": history.fixPatterns, "fix_exclude_patterns": history.fixExcludePatterns,
-            "fix_body_patterns": history.fixBodyPatterns, "fix_body_exclude_patterns": history.fixBodyExcludePatterns
+            "fix_body_patterns": history.fixBodyPatterns, "fix_body_exclude_patterns": history.fixBodyExcludePatterns,
+            "fix_branch_patterns": history.fixBranchPatterns
         ]
     }
 
@@ -49,6 +50,7 @@ struct SignalTests {
               fix_patterns: ["^stop\\\\b"]
               fix_body_patterns: ["^fixes: ", "\\\\bcrash"]
               fix_body_exclude_patterns: ["^co-authored-by:"]
+              fix_branch_patterns: ["^repair/"]
               repeat_window: 7d
               bulk_files: 12
               ignore_revs: [abcdef1234]
@@ -65,6 +67,7 @@ struct SignalTests {
         #expect(configuration.history.fixExcludePatterns == HistoryOptions.defaultFixExcludePatterns)
         #expect(configuration.history.fixBodyPatterns == ["^fixes: ", "\\bcrash"])
         #expect(configuration.history.fixBodyExcludePatterns == ["^co-authored-by:"])
+        #expect(configuration.history.fixBranchPatterns == ["^repair/"])
         #expect(configuration.history.repeatWindowDays == 7)
         #expect(configuration.history.bulkFiles == 12)
         #expect(configuration.history.ignoreRevs == ["abcdef1234"])
@@ -85,13 +88,15 @@ struct SignalTests {
         }
     }
 
-    /// The body pattern keys are read as the subject ones are (PRD
-    /// §10.1): a list of case-insensitive regular expressions, kept as
-    /// written; a configured list replaces the default, and the body
-    /// lists' default is empty.
+    /// The body and branch pattern keys are read as the subject ones are
+    /// (PRD §10.1): a list of case-insensitive regular expressions, kept as
+    /// written; a configured list replaces the default.
     @Test(
         "each pattern list reads as written, and an invalid regex or a non-list is refused naming its key",
-        arguments: ["fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns"]
+        arguments: [
+            "fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns",
+            "fix_branch_patterns"
+        ]
     )
     func patternLists(key: String) throws {
         let text = "history:\n  \(key): ['(?-i)A', 'b|c', 'caf\u{E9}']\n"
@@ -100,14 +105,15 @@ struct SignalTests {
         let standard = HistoryOptions.standard
         let defaults = [
             "fix_patterns": standard.fixPatterns, "fix_exclude_patterns": standard.fixExcludePatterns,
-            "fix_body_patterns": [], "fix_body_exclude_patterns": []
+            "fix_body_patterns": standard.fixBodyPatterns, "fix_body_exclude_patterns": [],
+            "fix_branch_patterns": standard.fixBranchPatterns
         ]
         for (other, list) in lists where other != key {
             #expect(list == defaults[other], "\(other)")
         }
-        // An explicit `[]` replaces the default list. The body keys' default
-        // is already `[]`, so for them this shows only that `[]` is accepted:
-        // there an empty list and a missing key read the same.
+        // An explicit `[]` replaces the default list. The body exclusions'
+        // default is already `[]`, so there this shows only that it is
+        // accepted: an empty list and a missing key read the same.
         let empty = try SwiftStatsConfiguration.parse("history:\n  \(key): []\n", path: "c.yml").history
         #expect(Self.patternLists(of: empty)[key]?.isEmpty == true)
         #expect(empty.recorded.contains("\(key): []"))

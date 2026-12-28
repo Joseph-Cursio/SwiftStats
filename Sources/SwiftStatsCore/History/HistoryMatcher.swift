@@ -69,7 +69,12 @@ enum HistoryMatcher {
             let oldRef = reference(match.old)
             let newRef = FamilyRef(match.new)
             if changed || oldRef != newRef {
-                events.append(HistoryEvent(old: oldRef, new: newRef, changed: changed, method: match.method))
+                var event = HistoryEvent(old: oldRef, new: newRef, changed: changed, method: match.method)
+                event.lines = ChangedLines(
+                    from: allLines(of: match.old, in: movedSide),
+                    to: allLines(of: match.new, in: new)
+                )
+                events.append(event)
             }
         }
         events += similar.unmatchedOld.map { HistoryEvent(old: reference($0), new: nil, changed: true, method: nil) }
@@ -85,7 +90,7 @@ enum HistoryMatcher {
         _ side: CommitSide,
         moduleMoves: [String: String]
     ) -> (side: CommitSide, originalModules: [String: String]) {
-        var movedSide = CommitSide(rows: [], lines: side.lines)
+        var movedSide = CommitSide(rows: [], lines: side.lines, fileLines: side.fileLines)
         var originalModules: [String: String] = [:]
         for row in side.rows {
             guard let module = moduleMoves[row.file], module != row.module else {
@@ -249,6 +254,16 @@ enum HistoryMatcher {
         let rows = family.root.map { [$0] } ?? family.accessors
         let all = rows.flatMap { side.lines[$0.file + "\u{0}" + $0.key] ?? [] }
         return Array(Set(all)).sorted()
+    }
+
+    /// The hashes of every line of a family: its root's, or its accessors'
+    /// together.
+    private static func allLines(of family: FunctionFamily, in side: CommitSide) -> Set<UInt64> {
+        let rows = family.root.map { [$0] } ?? family.accessors
+        return rows.reduce(into: []) { lines, row in
+            let inFile = (side.fileLines[row.file] ?? []).dropFirst(row.startLine - 1)
+            lines.formUnion(inFile.prefix(row.endLine - row.startLine + 1).compactMap(\.self))
+        }
     }
 
     /// The Jaccard similarity of two sorted, unique lists.

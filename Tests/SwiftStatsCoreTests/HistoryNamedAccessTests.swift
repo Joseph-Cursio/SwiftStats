@@ -10,7 +10,8 @@ struct HistoryNamedAccessTests {
     private static let file = "Sources/Lib/Bag.swift"
 
     /// The one family of a repository whose file holds `first` in one
-    /// commit and `second` in the next, a fix.
+    /// commit and `second` in the next, both called fixes. The first one
+    /// adds the family, so it never counts as a fix of it.
     private static func family(first: String, second: String) throws -> FamilyHistory {
         let repository = try HistoryRepository()
         defer { repository.remove() }
@@ -33,7 +34,7 @@ struct HistoryNamedAccessTests {
 
         #expect(family.family.hasSuffix(" @ \(Self.file)") == (isPrivateFirst == false))
         #expect(family.allChanges == 1)
-        #expect(family.fixes == 1)
+        #expect(family.fixes == 0)
         #expect(family.tracedBy == .fileScopedKey)
     }
 
@@ -73,6 +74,6 @@ struct HistoryNamedAccessTests {
         )
 
         #expect(family.allChanges == 2)
-        #expect(family.fixes == 2)
+        #expect(family.fixes == 1)
     }
 }

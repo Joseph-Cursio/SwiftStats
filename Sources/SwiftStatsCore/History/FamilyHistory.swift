@@ -22,9 +22,10 @@ public struct FamilyHistory: Codable, Hashable, Sendable {
     public let sweepChanges: Int?
     /// Commits that ever changed it, sweeps included.
     public let allChanges: Int?
-    /// Fix commits in the window that changed it.
+    /// Fix commits in the window that changed it, the one that added it
+    /// aside. Those that only their merge calls fixes count once per merge.
     public let fixes: Int?
-    /// Fix commits that ever changed it.
+    /// Fix commits that ever changed it, counted alike.
     public let allFixes: Int?
     /// Fix commits weighted by age: each counts 0.5^(age / half-life).
     public let fixScore: Double?
@@ -34,7 +35,8 @@ public struct FamilyHistory: Codable, Hashable, Sendable {
     public let fixRate: Double?
     /// Revert commits in the window that touched it.
     public let reverts: Int?
-    /// Fixes in the window that came within the repeat window of an earlier fix to it.
+    /// Fixes in the window that changed a line of it which another fix had
+    /// changed within the repeat window.
     public let repeatedFixes: Int?
     /// Of its changes in the window, those that also changed a matching test file.
     public let testChanges: Int?

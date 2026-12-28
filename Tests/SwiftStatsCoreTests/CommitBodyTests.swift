@@ -87,9 +87,9 @@ struct CommitBodyTests {
         let standard = Self.facts(subject, body, body: [], bodyExclude: [])
         #expect(standard.isFix == false)
         #expect(standard.matchesFix == false)
-        // The subject patterns never read the body, which says "fixes".
-        let subjectOnly = Self.facts(subject, body, options: .standard, hash: "1111111")
-        #expect(subjectOnly.isFix == false)
+        // The subject patterns never read the body, which says "fix".
+        let subjectOnly = Self.facts(subject, "Fix the checker.\n", body: [], bodyExclude: [])
+        #expect(subjectOnly.subjectMatchesFix == false)
         // A body pattern never reads the subject.
         let other = Self.facts("Tidy the parser", "Nothing to add.\n", body: ["^nothing\\b"], bodyExclude: [])
         #expect(other.subjectMatchesFix == false)
@@ -192,7 +192,8 @@ struct CommitBodyTests {
         try repository.write(["Sources/Lib/Shape.swift": HistorySources.area(extra: "_ = 2\n        ")])
         try repository.commit("Fix the area\n\nOnly the lint changes.\n\nCo-Authored-By: A <a@example.com>", day: 12)
 
-        // The defaults read subjects only.
+        // Without body lists only the subjects count.
+        try repository.write([".swiftstats.yml": "history:\n  fix_body_patterns: []\n"])
         let standard = try repository.history()
         #expect(try #require(standard.family("func area()")).allFixes == 1)
         #expect(standard.fixCommits.map(\.subject) == ["Fix the area"])
@@ -212,6 +213,23 @@ struct CommitBodyTests {
         let notes = history.fixCommits.map { "\($0.subject): \($0.excluded ?? "counted")" }
         #expect(notes == ["Fix the area: excluded-body", "Follow the area through a helper: counted"])
         #expect(history.commitLog.map(\.fix) == [false, true, false])
+    }
+
+    @Test("by default a body says fix by a line that starts with Fixes and an issue, not by closing one", arguments: [
+        ("Fixes #12", true),
+        ("The total was off.\n\nfixes: #12\nCo-Authored-By: A <a@example.com>", true),
+        ("Fixed owner/repo#12", true),
+        ("Fix https://github.com/owner/repo/issues/12", true),
+        ("Closes #12", false),
+        ("Resolves #12", false),
+        ("This also fixes #12", false),
+        ("Fixes the total of #12", false),
+        ("Fixes 12 totals", false),
+        ("Prefixes #12", false),
+        ("", false)
+    ])
+    func defaultBody(body: String, isFix: Bool) {
+        #expect(Self.facts("Round to the penny", body, options: .standard, hash: "1111111").isFix == isFix)
     }
 
     @Test("a revert a body exclusion matches is listed as counting, since it counts as a revert")
@@ -235,11 +253,15 @@ struct CommitBodyTests {
     }
 
     @Test(
-        "with the default options each labelled commit classifies as it did when labelled, whatever its body",
+        "with the default subject lists each labelled commit classifies as it did when labelled, whatever its body",
         arguments: ["SwiftInferProperties", "SwiftProjectLintRules"]
     )
     func defaultsUnchanged(_ name: String) throws {
         let sample: LabelledSample = try LabelFixtureTests.load("FixLabels", name)
+        let standard = HistoryOptions.standard
+        let options = HistoryOptionsRecordTests.options(
+            fix: standard.fixPatterns, exclude: standard.fixExcludePatterns, ignore: []
+        )
         let bodies = ["", "Fix a bug.\nFixes: #1\n\nThe lint warnings.\nCo-Authored-By: A <a@example.com>\n"]
 
         #expect(sample.commits.count == 30)
@@ -250,7 +272,7 @@ struct CommitBodyTests {
         for labelled in sample.commits {
             let files = labelled.excluded == "sweep" ? HistoryOptions.standard.bulkFiles + 1 : 1
             for body in bodies + [labelled.subject + "\n"] {
-                let found = Self.facts(labelled.subject, body, options: .standard, hash: labelled.commit, files: files)
+                let found = Self.facts(labelled.subject, body, options: options, hash: labelled.commit, files: files)
                 let context = Comment(rawValue: labelled.commit)
                 #expect(found.subjectMatchesFix == labelled.matched, context)
                 #expect(found.matchesFix == labelled.matched, context)

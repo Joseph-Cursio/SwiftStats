@@ -4,8 +4,8 @@
 //
 //  What history needs to know about each commit besides its events: when
 //  it was made, whether it is in the window, whether it is a sweep, a fix
-//  (its subject and body matched apart, against their own patterns) or a
-//  revert, and which tests it changed.
+//  (its subject, its body and its merge matched apart, against their own
+//  patterns) or a revert, and which tests it changed.
 //
 
 /// One commit's classification.
@@ -22,6 +22,13 @@ struct CommitFacts: Sendable {
     let subjectMatchesFix: Bool
     /// Whether its body matches one of `history.fix_body_patterns`.
     let bodyMatchesFix: Bool
+    /// Whether the merge that brought it in is called a fix: its branch's
+    /// name matches one of `history.fix_branch_patterns` or its title one of
+    /// `history.fix_patterns`, and neither one of
+    /// `history.fix_exclude_patterns`.
+    let mergeMatchesFix: Bool
+    /// The hash of the merge that brought it in; nil when none did.
+    let merge: String?
     /// Whether its subject matches one of `history.fix_exclude_patterns`.
     let excludedSubject: Bool
     /// Whether its body matches one of `history.fix_body_exclude_patterns`.
@@ -36,12 +43,17 @@ struct CommitFacts: Sendable {
         sweepReason != nil
     }
 
-    /// Whether a fix pattern matches it: its subject one of the subject
-    /// patterns, or its body one of the body patterns. The report lists
-    /// such commits in the window, with why each doesn't count when it
-    /// doesn't.
-    var matchesFix: Bool {
+    /// Whether its own message says it is a fix: its subject matches one of
+    /// the subject patterns, or its body one of the body patterns.
+    var saysFix: Bool {
         subjectMatchesFix || bodyMatchesFix
+    }
+
+    /// Whether a fix pattern matches it, or the merge that brought it in.
+    /// The report lists such commits in the window, with why each doesn't
+    /// count when it doesn't.
+    var matchesFix: Bool {
+        saysFix || mergeMatchesFix
     }
 
     /// Whether an exclusion pattern matches it: its subject one of the

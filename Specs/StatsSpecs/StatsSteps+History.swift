@@ -10,14 +10,29 @@ extension StatsSteps {
         case subject
     }
 
+    /// The columns of `Given the commits, oldest first, that each change
+    /// total():`.
+    enum ChangeColumn: String, CaseIterable {
+        /// The message's first paragraph.
+        case subject
+        /// The branch it was made on, merged after its last commit in a
+        /// row; the main line when left out or empty.
+        case branch
+        /// The number of the one line of the function it changes; the whole
+        /// of it when left out or empty.
+        case line
+    }
+
     /// Defines the steps about a repository's history.
     static func defineHistorySteps(in registry: inout StepRegistry<StatsWorld>) throws {
         try registry.define("the commits, oldest first, that each change total():") { world, context in
             let table = try context.dataTable()
-            _ = try columns(of: table, as: SubjectColumn.self)
-            let messages = try includedRows(of: table).map { WrittenBytes.data(of: $0[0]) }
+            let columns = try columns(of: table, as: ChangeColumn.self)
+            let changes = try includedRows(of: table).map { row in
+                try change(Dictionary(uniqueKeysWithValues: zip(columns, row)))
+            }
             try world.expectFirst(world.historyStory == nil)
-            world.historyStory = try HistoryStory(messages: messages)
+            world.historyStory = try HistoryStory(changes: changes)
         }
         try registry.define("a last commit adds the file {word}") { world, context in
             try world.repositoryStory().addFile(at: WrittenBytes.data(of: text(context)))
@@ -30,12 +45,9 @@ extension StatsSteps {
             let words = context.arguments.map(\.text)
             try world.repositoryStory().set(words[0], to: words[1])
         }
+        try defineFamilySteps(in: &registry)
         try registry.define("SwiftStats reads the history") { world, _ in
             world.history = try world.repositoryStory().history()
-        }
-        try registry.define("total() has {int} changes") { world, context in
-            let family = try world.require(world.history).families.first { $0.family.contains(HistoryStory.function) }
-            try expectEqual(String(family?.allChanges ?? 0), text(context), what: "The number of changes")
         }
         try registry.define("the fixes in the history are:") { world, context in
             let table = try context.dataTable()
@@ -56,6 +68,37 @@ extension StatsSteps {
         }
         try defineExportSteps(in: &registry)
         try defineFolderSteps(in: &registry)
+    }
+
+    /// Defines the steps about what the history says of `total()`.
+    private static func defineFamilySteps(in registry: inout StepRegistry<StatsWorld>) throws {
+        try registry.define("total() has {int} changes") { world, context in
+            let family = try world.require(world.history).families.first { $0.family.contains(HistoryStory.function) }
+            try expectEqual(String(family?.allChanges ?? 0), text(context), what: "The number of changes")
+        }
+        try registry.define("total() has {int} fixes, {int} of them repeated") { world, context in
+            let family = try world.require(world.history).families.first { $0.family.contains(HistoryStory.function) }
+            try expectEqual(
+                [family?.fixes ?? 0, family?.repeatedFixes ?? 0].map(String.init),
+                context.arguments.map(\.text),
+                what: "The number of fixes, then of repeated ones"
+            )
+        }
+    }
+
+    /// The commit a row of `Given the commits, oldest first, that each
+    /// change total():` describes.
+    private static func change(_ cells: [ChangeColumn: String]) throws -> HistoryStory.Change {
+        let branch = cells[.branch] ?? ""
+        let line = cells[.line] ?? ""
+        guard line.isEmpty || Int(line).map((1...HistoryStory.lineCount).contains) == true else {
+            throw StepFailure("\"line\" is a line of total(), a number from 1 to \(HistoryStory.lineCount).")
+        }
+        return HistoryStory.Change(
+            message: WrittenBytes.data(of: cells[.subject] ?? ""),
+            branch: branch.isEmpty ? nil : branch,
+            line: Int(line)
+        )
     }
 
     /// Defines the steps about commits scanned from an export (PRD §10).

@@ -21,6 +21,9 @@ struct HistoryCommit: Hashable, Sendable {
     let body: String
     /// The files it changed in the package.
     let changes: [FileChange]
+    /// The merge that brought it in, once the history has looked for it;
+    /// nil for a commit made on the main line itself.
+    var merge: MergeCommit?
 
     /// Its committer time, or 1970's start when that can't be read, so the
     /// commit counts as an old one.

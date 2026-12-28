@@ -28,6 +28,26 @@ extension StatsStepsTests {
             saying: "2"
         ),
         FailingCase(
+            "a fix too many",
+            twoCommits + """
+                Then total() has 2 fixes, 0 of them repeated
+
+            """,
+            failsAt: "total() has 2 fixes",
+            saying: "The number of fixes, then of repeated ones"
+        ),
+        FailingCase(
+            "a line the function doesn't have",
+            """
+                Given the commits, oldest first, that each change total():
+                  | subject       | line |
+                  | Add the total | 4    |
+
+            """,
+            failsAt: "the commits, oldest first",
+            saying: "a number from 1 to 3"
+        ),
+        FailingCase(
             "a commit wrongly listed as a fix",
             twoCommits + """
                 Then the fixes in the history are:

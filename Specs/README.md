@@ -18,7 +18,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | --- | --- |
 | [Features/identity/function_keys.feature](Features/identity/function_keys.feature) | The key every metric is attached to a function by: what is in it, what stays out, and when it names the file |
 | [Features/api/access_levels.feature](Features/api/access_levels.feature) | Which access level a function in an extension has, however the extension names its type |
-| [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, and why one doesn't |
+| [Features/history/fix_commits.feature](Features/history/fix_commits.feature) | Which commits count as fixes, by their own message or the branch they came from, why one doesn't, and which of a function's changes were fixes |
 | [Features/history/git_text.feature](Features/history/git_text.feature) | That names and messages that aren't UTF-8, and git's settings, leave the history as it is, and that a past commit is scanned without the files macOS can't hold |
 | [Features/configuration/signal_thresholds.feature](Features/configuration/signal_thresholds.feature) | The limits under `signals:` in `.swiftstats.yml`, their defaults and their ranges |
 | [Features/build/diagnostics.feature](Features/build/diagnostics.feature) | How a build's output becomes compiler warnings, which of them the report lists, and how every scan gets all of them |

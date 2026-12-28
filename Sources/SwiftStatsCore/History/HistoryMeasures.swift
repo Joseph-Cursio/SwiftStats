@@ -121,18 +121,17 @@ struct HistoryMeasures {
         let changes = lineage.changes.map { facts[$0] }
         let recent = changes.filter(\.inWindow)
         let counted = recent.filter { fact in fact.isSweep == false }
-        let fixes = changes.filter(\.isFix)
-        let recentFixes = counted.filter(\.isFix)
+        let familyFixes = FamilyFixes(lineage: lineage, facts: facts)
+        let fixes = familyFixes.counted.map { facts[$0] }
+        let recentFixes = fixes.filter(\.inWindow)
         let halfLife = Double(options.halfLifeDays * HistoryCollector.day)
         let score = fixes.reduce(0.0) { total, fix in
             total + pow(Self.halfLifeShare, Double(max(0, anchor - fix.time)) / halfLife)
         }
-        let fixTimes = fixes.map(\.time).sorted()
-        let repeatSpan = options.repeatWindowDays * HistoryCollector.day
-        let repeated = fixTimes.indices.dropFirst().filter { index in
-            fixTimes[index] >= anchor - options.windowDays * HistoryCollector.day
-                && fixTimes[index] - fixTimes[index - 1] <= repeatSpan
-        }.count
+        let repeated = familyFixes.repeated(
+            since: anchor - options.windowDays * HistoryCollector.day,
+            within: options.repeatWindowDays * HistoryCollector.day
+        )
         return FamilyHistory(
             family: family.id,
             file: family.file,

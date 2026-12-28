@@ -14,6 +14,12 @@ import SwiftSyntax
 
 /// Parses file versions.
 enum HistoryParser {
+    /// The words of a line such as `} else {` or `return nil`, which says
+    /// nothing of which place in a function it is.
+    private static let commonWords: Set<String> = [
+        "break", "catch", "continue", "default", "defer", "do", "else", "fallthrough", "false", "nil", "repeat",
+        "return", "true", "try"
+    ]
     /// Bodies shorter than this many normalised lines carry no line hashes.
     static let minimumSimilarLines = 3
     /// The fewest lines a function spans for it to have an inner body.
@@ -35,8 +41,12 @@ enum HistoryParser {
             firstLineColumnOffset: 0
         )
         let records = KeyCollisions.resolve(FunctionCollector.collect(tree, context: context)).records
-        let lines = bodyLines(of: records, sourceLines: sourceLines(of: source))
-        return HistoryFile(rows: records.map { FunctionRow($0, snapshotId: 0) }, lines: lines)
+        let sourceLines = sourceLines(of: source)
+        return HistoryFile(
+            rows: records.map { FunctionRow($0, snapshotId: 0) },
+            lines: bodyLines(of: records, sourceLines: sourceLines),
+            fileLines: sourceLines.map(lineHash)
+        )
     }
 
     /// The lines of `source`, split on Unicode scalars where the parser's
@@ -91,15 +101,28 @@ enum HistoryParser {
         guard last - first >= minimumBodySpan, last <= sourceLines.count else {
             return []
         }
-        var hashes = Set<UInt64>()
-        for line in sourceLines[first..<(last - 1)] {
-            let words = line.split(whereSeparator: \.isWhitespace)
-            guard let head = words.first, head.hasPrefix("//") == false else {
-                continue
-            }
-            hashes.insert(stableHash(words.joined(separator: " ")))
+        return Set(sourceLines[first..<(last - 1)].compactMap(normalised).map(stableHash)).sorted()
+    }
+
+    /// The hash of `line`, or nil when it is blank, a comment, or nothing
+    /// but punctuation and `commonWords`, which any two places of a function
+    /// may share.
+    private static func lineHash(_ line: Substring) -> UInt64? {
+        guard let text = normalised(line) else {
+            return nil
         }
-        return hashes.sorted()
+        let words = text.split { ($0.isLetter || $0.isNumber || $0 == "_") == false }
+        return words.contains { commonWords.contains(String($0)) == false } ? stableHash(text) : nil
+    }
+
+    /// `line` trimmed, with runs of spaces collapsed, or nil when it is
+    /// blank or only a comment.
+    private static func normalised(_ line: Substring) -> String? {
+        let words = line.split(whereSeparator: \.isWhitespace)
+        guard let head = words.first, head.hasPrefix("//") == false else {
+            return nil
+        }
+        return words.joined(separator: " ")
     }
 
     /// FNV-1a over `text`'s UTF-8 bytes; the same in every run.

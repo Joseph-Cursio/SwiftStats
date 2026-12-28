@@ -22,7 +22,8 @@ counts as a fix when its subject matches `fix_patterns` or its body matches
 its body matches `fix_body_exclude_patterns`, and it isn't a sweep (more
 than `bulk_files` Swift files, the fixture's swiftFiles standing in for the
 scan's count, or a commit in `ignore_revs`). A list the file leaves out is
-the default list. Two strata are drawn, in window order:
+the default list. The windows don't say which merge brought a commit in, so
+`fix_branch_patterns` is read and not applied. Two strata are drawn, in window order:
 
 - counted: every counted commit;
 - uncounted: every one of the others, or, for a repository in
@@ -87,15 +88,17 @@ UNCOUNTED_SAMPLE = {"SwiftInferProperties": 80}
 SEED = "{name} fix holdout 2026-12-08"
 # HistoryOptions' defaults, for a list or value the config leaves out.
 DEFAULTS = {
-    "fix_patterns": [r"^(fix|fixes|fixed)\b", r"\bbug\b", r"\bregression\b", r"^hotfix\b"],
-    "fix_exclude_patterns": [r"\b(swiftlint|lint|violations?|warnings?)\b", r"^(style|chore|revert)(\(.*\))?!?:",
-                             r'^revert "'],
-    "fix_body_patterns": [],
+    "fix_patterns": [r"^(fix|fixes|fixed)\b", r"^hotfix\b"],
+    "fix_exclude_patterns": [r"(?<![^\W_])(swiftlint|lint|violations?|warnings?)(?![^\W_])",
+                             r"^(style|chore|revert)(\(.*\))?!?:", r'^revert "'],
+    "fix_body_patterns": [r"^fix(es|ed)?:? \S*(#|/issues/)\d+"],
+    "fix_branch_patterns": [],
     "fix_body_exclude_patterns": [],
     "ignore_revs": [],
     "bulk_files": 30,
 }
-LIST_KEYS = {"fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns", "ignore_revs"}
+LIST_KEYS = {"fix_patterns", "fix_exclude_patterns", "fix_body_patterns", "fix_body_exclude_patterns",
+             "fix_branch_patterns", "ignore_revs"}
 # Line ends ICU's ^ and $ honour that Python's don't.
 FOREIGN_LINE_ENDS = re.compile("[\r\x85\u2028\u2029]")
 FIX_DEFINITION = (

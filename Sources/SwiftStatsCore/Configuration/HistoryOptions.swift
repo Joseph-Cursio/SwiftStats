@@ -3,8 +3,8 @@
 //  SwiftStatsCore
 //
 //  `history:` in `.swiftstats.yml` (PRD §7.13, §10.1): the churn window,
-//  how fix commits (by subject, and by body when body patterns are set)
-//  and revert commits are recognised, which commits are sweeps, and the
+//  how fix commits (by subject, by body and by the merge that brought them
+//  in) and revert commits are recognised, which commits are sweeps, and the
 //  change-coupling floor. Every value is recorded in the history
 //  collector's options, so two runs with different settings never compare.
 //
@@ -13,14 +13,22 @@ import Foundation
 
 /// How the history collector reads git history.
 public struct HistoryOptions: Hashable, Sendable {
-    /// The default subject patterns of a fix commit.
-    public static let defaultFixPatterns = [#"^(fix|fixes|fixed)\b"#, #"\bbug\b"#, #"\bregression\b"#, #"^hotfix\b"#]
+    /// The default subject patterns of a fix commit. A subject that only
+    /// mentions a bug or a regression says nothing of what it did.
+    public static let defaultFixPatterns = [#"^(fix|fixes|fixed)\b"#, #"^hotfix\b"#]
+    /// The default body patterns of a fix commit: a line that starts by
+    /// saying which issue it fixes. `Closes #12` says as much of a feature.
+    public static let defaultFixBodyPatterns = [#"^fix(es|ed)?:? \S*(#|/issues/)\d+"#]
+    /// The default patterns of the names of branches that fix something.
+    public static let defaultFixBranchPatterns = [#"^(fix|bugfix|hotfix)[/_-]"#]
     /// The default subject patterns that stop a matching commit counting as
     /// a fix. A subject that quotes the commit it undoes, as `git revert`
     /// writes it, says nothing of its own; a revert's own words may. A `!`
     /// before the colon marks a breaking change and says no more of a fix.
+    /// They are read against branch names too, where `_` parts words, so
+    /// the first one's words end where a letter or digit doesn't follow.
     public static let defaultFixExcludePatterns = [
-        #"\b(swiftlint|lint|violations?|warnings?)\b"#,
+        #"(?<![^\W_])(swiftlint|lint|violations?|warnings?)(?![^\W_])"#,
         #"^(style|chore|revert)(\(.*\))?!?:"#,
         #"^revert ""#
     ]
@@ -39,8 +47,9 @@ public struct HistoryOptions: Hashable, Sendable {
         windowDays: defaultWindowDays,
         fixPatterns: defaultFixPatterns,
         fixExcludePatterns: defaultFixExcludePatterns,
-        fixBodyPatterns: [],
+        fixBodyPatterns: defaultFixBodyPatterns,
         fixBodyExcludePatterns: [],
+        fixBranchPatterns: defaultFixBranchPatterns,
         repeatWindowDays: defaultRepeatWindowDays,
         halfLifeDays: defaultHalfLifeDays,
         bulkFiles: defaultBulkFiles,
@@ -57,15 +66,20 @@ public struct HistoryOptions: Hashable, Sendable {
     public let fixExcludePatterns: [String]
     /// Case-insensitive regular expressions matched against a commit's
     /// body: a commit whose body matches one is a fix too, unless it is
-    /// excluded. `^` and `$` match at each of the body's lines. None by
-    /// default.
+    /// excluded. `^` and `$` match at each of the body's lines.
     public let fixBodyPatterns: [String]
     /// Case-insensitive regular expressions matched against a commit's
     /// body: a commit whose body matches one is never a fix. `^` and `$`
     /// match at each of the body's lines. None by default.
     public let fixBodyExcludePatterns: [String]
-    /// A fix within this many days after another fix to the same function
-    /// is a repeated fix.
+    /// Case-insensitive regular expressions matched against the name of the
+    /// branch a merge brought a commit in from: a commit from a branch that
+    /// matches one is a fix too, unless it is excluded or one of
+    /// `fixExcludePatterns` matches the branch's name or the merge's title.
+    public let fixBranchPatterns: [String]
+    /// A fix that changes a line of a function which another fix, from
+    /// another merge, changed at most this many days apart is a repeated
+    /// fix.
     public let repeatWindowDays: Int
     /// The age in days at which a fix counts half toward the fix score.
     public let halfLifeDays: Int
@@ -83,10 +97,8 @@ public struct HistoryOptions: Hashable, Sendable {
     /// order, one line per setting. A list is written as a YAML flow
     /// sequence of quoted texts (`YAMLFlowList`), so two different lists
     /// never record the same line; snapshots stored before kept their lists
-    /// joined by ` | ` (patterns) or a space (`ignore_revs`). The body
-    /// pattern lines are recorded even when empty, as `ignore_revs` is, so
-    /// every setting has its line; the default options' text gains
-    /// `fix_body_patterns: []` and `fix_body_exclude_patterns: []`.
+    /// joined by ` | ` (patterns) or a space (`ignore_revs`). An empty list
+    /// is recorded too, so every setting has its line.
     var recorded: [String] {
         [
             "window: \(windowDays)d",
@@ -94,6 +106,7 @@ public struct HistoryOptions: Hashable, Sendable {
             "fix_exclude_patterns: \(YAMLFlowList.text(fixExcludePatterns))",
             "fix_body_patterns: \(YAMLFlowList.text(fixBodyPatterns))",
             "fix_body_exclude_patterns: \(YAMLFlowList.text(fixBodyExcludePatterns))",
+            "fix_branch_patterns: \(YAMLFlowList.text(fixBranchPatterns))",
             "repeat_window: \(repeatWindowDays)d",
             "half_life: \(halfLifeDays)d",
             "bulk_files: \(bulkFiles)",
@@ -109,6 +122,7 @@ public struct HistoryOptions: Hashable, Sendable {
         fixExcludePatterns: [String],
         fixBodyPatterns: [String],
         fixBodyExcludePatterns: [String],
+        fixBranchPatterns: [String],
         repeatWindowDays: Int,
         halfLifeDays: Int,
         bulkFiles: Int,
@@ -120,6 +134,7 @@ public struct HistoryOptions: Hashable, Sendable {
         self.fixExcludePatterns = fixExcludePatterns
         self.fixBodyPatterns = fixBodyPatterns
         self.fixBodyExcludePatterns = fixBodyExcludePatterns
+        self.fixBranchPatterns = fixBranchPatterns
         self.repeatWindowDays = repeatWindowDays
         self.halfLifeDays = halfLifeDays
         self.bulkFiles = bulkFiles

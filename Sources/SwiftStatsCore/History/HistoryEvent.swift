@@ -15,4 +15,6 @@ struct HistoryEvent: Hashable, Sendable {
     let changed: Bool
     /// How old and new were matched; nil when one side is missing.
     let method: MatchMethod?
+    /// The lines of it the commit changed; nil when one side is missing.
+    var lines: ChangedLines?
 }

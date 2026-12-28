@@ -5,14 +5,20 @@
 //  Classifies commits for history (PRD §7.13): sweeps, ignored commits, fixes,
 //  reverts and the tests each commit changed.
 //
-//  A commit is a fix when its subject matches `history.fix_patterns` or its
-//  body matches `history.fix_body_patterns`, unless its subject matches
+//  A commit is a fix when its subject matches `history.fix_patterns`, its
+//  body matches `history.fix_body_patterns` or the merge that brought it in
+//  is called a fix, unless its subject matches
 //  `history.fix_exclude_patterns` or its body matches
-//  `history.fix_body_exclude_patterns`, and it isn't a sweep. Each list is
-//  matched against its own text only: the subject patterns never read the
-//  body. The body is the message after the subject as git gives it (`%b`):
-//  trailers such as `Co-Authored-By:` included, usually ending in a line
-//  break, and empty when the message is only a subject. An empty body is
+//  `history.fix_body_exclude_patterns`, and it isn't a sweep. A merge is
+//  called a fix when the name of the branch it merged matches
+//  `history.fix_branch_patterns` or its title, which stands for a subject,
+//  matches `history.fix_patterns`, and neither matches
+//  `history.fix_exclude_patterns`; a branch or title it doesn't have matches
+//  nothing. Each list is matched against its own text only: the subject
+//  patterns never read the body. The body is the message after the subject
+//  as git gives it (`%b`): trailers such as `Co-Authored-By:` included,
+//  usually ending in a line break, and empty when the message is only a
+//  subject. An empty body is
 //  matched like any text, so a body pattern that matches empty text (`\A`,
 //  `.*`) matches every commit, and a body fix pattern like that makes
 //  every commit that isn't excluded or a sweep a fix. Body patterns
@@ -49,6 +55,8 @@ struct CommitClassifier {
     private let bodyPatterns: [NSRegularExpression]
     /// Compiled body fix-exclusion patterns.
     private let bodyExcludePatterns: [NSRegularExpression]
+    /// Compiled branch name fix patterns.
+    private let branchPatterns: [NSRegularExpression]
     /// Ignored commits, lowercased, full or abbreviated.
     private let ignored: [String]
     /// The sweep threshold.
@@ -65,6 +73,7 @@ struct CommitClassifier {
         excludePatterns = Self.compile(options.fixExcludePatterns, Self.subjectOptions)
         bodyPatterns = Self.compile(options.fixBodyPatterns, Self.bodyOptions)
         bodyExcludePatterns = Self.compile(options.fixBodyExcludePatterns, Self.bodyOptions)
+        branchPatterns = Self.compile(options.fixBranchPatterns, Self.subjectOptions)
         self.ignored = (options.ignoreRevs + ignored).map { hash in hash.lowercased() }
         bulkFiles = options.bulkFiles
         self.windowStart = windowStart
@@ -109,6 +118,15 @@ struct CommitClassifier {
             || commit.body.contains("This reverts commit")
     }
 
+    /// Whether `merge` is called a fix.
+    private func isFix(_ merge: MergeCommit) -> Bool {
+        let title = merge.title.isEmpty ? nil : merge.title
+        let isNamedFix = merge.branch.map { Self.matches(branchPatterns, $0) } ?? false
+        let isTitledFix = title.map { Self.matches(fixPatterns, $0) } ?? false
+        return (isNamedFix || isTitledFix)
+            && [merge.branch, title].compactMap(\.self).contains { Self.matches(excludePatterns, $0) } == false
+    }
+
     /// The facts of `commit`.
     func facts(of commit: HistoryCommit) -> CommitFacts {
         var files = 0
@@ -139,6 +157,8 @@ struct CommitClassifier {
             sweepReason: sweepReason,
             subjectMatchesFix: Self.matches(fixPatterns, commit.subject),
             bodyMatchesFix: Self.matches(bodyPatterns, commit.body),
+            mergeMatchesFix: commit.merge.map(isFix) ?? false,
+            merge: commit.merge?.hash,
             excludedSubject: Self.matches(excludePatterns, commit.subject),
             excludedBody: Self.matches(bodyExcludePatterns, commit.body),
             isRevertCommit: Self.isRevert(commit),

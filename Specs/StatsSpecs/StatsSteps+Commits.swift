@@ -10,6 +10,9 @@ extension StatsSteps {
         case subject
         /// The rest of the message, git's `%b`; empty when left out.
         case body
+        /// The message of the merge that brought it in; none did when left
+        /// out or empty.
+        case merge = "merged by"
         /// The commit's hash; one no list names when left out.
         case hash
         /// How many of the package's Swift files it changed; 1 when left out.
@@ -42,6 +45,10 @@ extension StatsSteps {
                 try logOutput(Dictionary(uniqueKeysWithValues: zip(columns, row)), number: index)
             }
             world.commits = try GitLogReader.commits(in: Data(output.joined().utf8), packagePath: "")
+            for (index, row) in table.rows.dropFirst().enumerated() {
+                let cells = Dictionary(uniqueKeysWithValues: zip(columns, row))
+                world.commits[index].merge = mergeCommit(cells[.merge] ?? "", number: index)
+            }
         }
         try registry.define(".git-blame-ignore-revs holds:") { world, context in
             try world.keep(WrittenBytes.data(of: context.docString().content), at: \.ignoreRevs)
@@ -80,6 +87,17 @@ extension StatsSteps {
         let blobs = ["a", "b"].map { String(repeating: $0, count: hashLength) }.joined(separator: " ")
         let changes = (1...files).map { ":100644 100644 \(blobs) M\0Sources/Lib/File\($0).swift\0" }
         return "\u{01}\(hash)\0" + "0\0\(message)\0\0\n" + changes.joined()
+    }
+
+    /// The merge whose message a row of `Given the commits:` gives, or nil
+    /// for an empty one.
+    private static func mergeCommit(_ message: String, number: Int) -> MergeCommit? {
+        guard message.isEmpty == false else {
+            return nil
+        }
+        // As git does, the subject is the first paragraph.
+        let parts = message.split(separator: "\n\n", maxSplits: 1).map(String.init)
+        return MergeCommit(hash: "merge \(number)", subject: parts[0], body: parts.count > 1 ? parts[1] : "")
     }
 
     /// `text` with the character a feature writes as `<U+0001>`.
