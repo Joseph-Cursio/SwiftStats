@@ -20,13 +20,13 @@
 //  `DeclReferenceExprSyntax`, possibly specialized
 //  (`GenericSpecializationExprSyntax`), that is the base of a
 //  `MemberAccessExprSyntax` whose member name has, in the same file at its
-//  position, an occurrence of a package type or of a constructor of one
-//  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`, nor `A.missing` in an
-//  enum case pattern, where a case is filed beside the type, nor
-//  `A.init(…)`, erratum E18), and likewise for a chain's middle part (`B`
-//  in `A.B.C`, erratum E6); a signature, under a
-//  function or enum case parameter's default value or an attribute's
-//  arguments; an attribute's name, under the name of an attribute, its
+//  position, an occurrence of a package type, of a constructor of one, or
+//  of a typealias (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`, nor
+//  `A.missing` in an enum case pattern, where a case is filed beside the
+//  type, nor `A.init(…)`; erratum E18), and likewise for a chain's middle
+//  part (`B` in `A.B.C`, erratum E6); a signature, under a function or
+//  enum case parameter's default value or an attribute's arguments; an
+//  attribute's name, under the name of an attribute, its
 //  generic arguments included (`@Lines`, `@Boxed<Tag>`); an extension head,
 //  under the generic arguments of an extension's extended type or in its
 //  `where` clause (the extended type's own name is its `extendedBy`
@@ -213,14 +213,15 @@ enum ReferenceSite: CaseIterable, Sendable {
 
         /// Whether `token`, in `file`, qualifies a nested type: the name of
         /// a member type's base type, or the base of a member access whose
-        /// member is a package type or a constructor of one. A member place
-        /// that holds an enum case names a case: an enum case pattern's
-        /// written type is filed there again (erratum E7). A member
-        /// written with the keyword `init` names no type (erratum E18),
-        /// though a constructor is filed there. A chain's
-        /// middle part (`B` in `A.B.C`) qualifies too: the name of a member
-        /// type that is itself a member type's base type, or the member of
-        /// an access that is itself such a base (design §5.3, erratum E6).
+        /// member is a package type, a constructor of one, or a typealias,
+        /// whatever it stands for (erratum E18). A member place that holds
+        /// an enum case names a case: an enum case pattern's written type
+        /// is filed there again (erratum E7). A member written with the
+        /// keyword `init` names no type (erratum E18), though a constructor
+        /// is filed there. A chain's middle part (`B` in `A.B.C`) qualifies
+        /// too: the name of a member type that is itself a member type's
+        /// base type, or the member of an access that is itself such a base
+        /// (design §5.3, erratum E6).
         private mutating func isQualifier(_ token: TokenSyntax, in file: String) -> Bool {
             if let named = token.parent?.as(IdentifierTypeSyntax.self), named.name.id == token.id {
                 return named.parent?.as(MemberTypeSyntax.self)?.baseType.id == named.id
@@ -253,7 +254,9 @@ enum ReferenceSite: CaseIterable, Sendable {
                 return false
             }
             let filed = occurrences(in: file, at: position)
-            return Self.holdsCase(filed) == false && filed.contains(where: namesPackageType)
+            return Self.holdsCase(filed) == false && filed.contains { occurrence in
+                occurrence.kind == IndexSymbolKind.typealias || namesPackageType(occurrence)
+            }
         }
 
         /// The occurrences in `file` at `position`.

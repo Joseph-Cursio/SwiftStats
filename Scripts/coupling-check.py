@@ -2974,8 +2974,9 @@ def mode_rows(args):
 # E10 amends it, the attribute name among the sites, the importing files
 # since token v4 (2026-12-26), and the foreign plain site since v5 (erratum
 # E17, issue 174). Token v6 (2026-12-29) has v5's words: an enum case
-# pattern's base is no qualifier (erratum E7), nor an explicit init's, and a
-# pattern's base is found whatever it spells (erratum E18).
+# pattern's base is no qualifier (erratum E7), nor an explicit init's, a
+# pattern's base is found whatever it spells, and a typealias's base is a
+# qualifier (erratum E18).
 EDGES_RULE = ("v6: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case member, "
@@ -2988,8 +2989,10 @@ SITE_MASK = {"qualifier": MASK_BIT["siteQualifier"], "signature": MASK_BIT["site
              "attributeName": MASK_BIT["siteAttributeName"], "extensionHead": MASK_BIT["siteExtensionHead"],
              "plain": MASK_BIT["sitePlain"]}
 # libIndexStore numbers (indexstore_functions.h): the implicit role, and the
-# enum constant and constructor symbol kinds (design 5.2 bit 8 and 14; 5.3).
+# typealias, enum constant and constructor symbol kinds (design 5.2 bit 8 and
+# 14; 5.3).
 INDEX_ROLE_IMPLICIT = 1 << 8
+INDEX_KIND_TYPEALIAS = 11
 INDEX_KIND_ENUM_CONSTANT = 15
 INDEX_KIND_CONSTRUCTOR = 22
 # Design 5.1's warning, on no file and led by `index: ` so a carry keeps it.
@@ -3185,15 +3188,16 @@ class EdgeModel:
         """Design 5.3 step 2: where the file holds an occurrence (any role)
         whose USR is a package type, or a constructor whose owner (u7's
         `owner`: the childOf chain, or an extension's extended type) is one
-        (reading 60). Not where an enum case stands too: the index files a
-        pattern's written type again at the case name (erratum E7)."""
+        (reading 60), or that is a typealias's (erratum E18). Not where an
+        enum case stands too: the index files a pattern's written type again
+        at the case name (erratum E7)."""
         coupling = self.coupling
         found = set()
         cases = self.case_positions(path)
         for occurrence in coupling.join.occurrences_by_file.get(path, []):
             usr = occurrence["usr"]
-            if usr in coupling.types or (occurrence["kind"] == INDEX_KIND_CONSTRUCTOR
-                                         and coupling.owner(usr) in coupling.types):
+            if (usr in coupling.types or occurrence["kind"] == INDEX_KIND_TYPEALIAS
+                    or (occurrence["kind"] == INDEX_KIND_CONSTRUCTOR and coupling.owner(usr) in coupling.types)):
                 found.add((occurrence["line"], occurrence["column"]))
         return found - cases
 

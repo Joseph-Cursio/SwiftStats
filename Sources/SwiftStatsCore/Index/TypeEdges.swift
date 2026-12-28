@@ -83,7 +83,10 @@ struct TypeEdges {
     /// an enum case pattern (`catch Failure.missing`) and of an explicit
     /// `init` (`Ledger` in `Ledger.init(count: 1)`) by its own place, where
     /// v5 rows call it a qualifier, and finds such a pattern's base whatever
-    /// it spells (`catch Boxed<Int>.missing`, or through a typealias).
+    /// it spells (`catch Boxed<Int>.missing`, or through a typealias); it
+    /// also calls the type a typealias is nested in a qualifier in an
+    /// expression (`Depot` in `Depot.Away.make()`), where v5 rows call it
+    /// plain.
     static let rule = "v6: every non-test referrer of a production type by USR, with the OR of: edge, same or "
         + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
         + "attribute name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case "

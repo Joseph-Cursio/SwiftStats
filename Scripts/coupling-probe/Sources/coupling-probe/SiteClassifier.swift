@@ -28,7 +28,8 @@ struct SiteClassifier {
     let tree: SourceFileSyntax
     /// Whether the file starts with a byte order mark.
     let byteOrderMark: Bool
-    /// Where the index files a package type or a constructor of one.
+    /// Where the index files a package type, a constructor of one or a
+    /// typealias.
     let qualifiers: Set<SitePosition>
     /// Where the index files an enum case.
     let cases: Set<SitePosition>
