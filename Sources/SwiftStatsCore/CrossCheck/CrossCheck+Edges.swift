@@ -149,7 +149,7 @@ extension CrossCheck {
             syntaxEdges[key, default: []].append(edge)
         }
         agreements[.edges] = indexEdges.keys.filter { syntaxEdges[$0] != nil }.count
-        localOwners = localTypeOwners()
+        (localOwners, localSurroundings) = localTypeOwners()
         localPlacements = localTypePlacements()
         for (key, merged) in indexEdges where syntaxEdges[key] == nil {
             listIndexEdge(key, merged)

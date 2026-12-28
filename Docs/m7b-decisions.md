@@ -129,3 +129,11 @@ The property test of the report's round trip found that the reader's comment and
 1. **`CrossCheckFacts(report:)` reads `index.typeEdges` and `index.systemModules` whenever the block holds them**, whatever the run's options. A scan writes them exactly when its run held an `edges:` rule (design §5.4), so the two readings differ only on a report no scan writes, and no output shows it. The code stays, the comment is corrected, and an example states what is read (`edgesWithoutTheOptionAreRead`).
 
 Not taken: going by the run's options in the reader too, a second check of a rule the scan already keeps.
+
+## Decided 2026-12-28, a local type in a local type's stored property (issue 189)
+
+The owner asked for issue 189 to be fixed. The issue listed three ways; this is a fourth, found by scanning about 200 shapes to see what the index credits.
+
+1. **A local type in the initial value or attributes of another local type's stored property** has that other type's owner (design erratum E16), at any depth. Outside every function and type, the outermost local type is the owner. It is what M7 credits, so row 13's sentence and its steps agree again.
+
+Not taken: reading the enclosing function out of SwiftCodeMetrics' key, which gives the same owner with more to parse; having M7 credit the outer local type, which would change stored type edges; and a Known limit, which the notes on the property tests had recommended.

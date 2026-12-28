@@ -25,8 +25,10 @@
 //  whose last name component is its path's, the leftmost (erratum E11);
 //  rule 12's nesting families are
 //  (target, file, outermost name), with a local type's enclosing function
-//  record's and its rule 13 owner's too, and two meet when target and name
-//  agree and their files do or one is empty (design §6.3, erratum E8);
+//  record's and its rule 13 owner's too, and those of the local types
+//  whose stored properties it is in (erratum E16), and two meet when
+//  target and name agree and their files do or one is empty (design §6.3,
+//  erratum E8);
 //  test targets' syntax cycles are out of scope, as their edges are.
 //
 
@@ -132,6 +134,9 @@ struct CrossCheck {
     /// its stored properties' mentions (rules 12 and 13,
     /// `CrossCheck+LocalTypes`).
     var localOwners: [SyntaxTypeIdentity: CrossCheckKey] = [:]
+    /// The local types around each nominal local syntax type that a local
+    /// type's stored property declares, one property in another (rule 12).
+    var localSurroundings: [SyntaxTypeIdentity: Set<CrossCheckKey>] = [:]
     /// The index edges `localTypePlacement` explains: (A, B) where a local
     /// type owned by A has a production syntax edge to B (rule 13).
     var localPlacements: Set<EdgeKey> = []
@@ -319,8 +324,9 @@ struct CrossCheck {
     }
 
     /// The nesting families of `key`: its own, each local holder's
-    /// enclosing function record's, and its owner's (rule 13): a type
-    /// declared in an initial value has no enclosing function record.
+    /// enclosing function record's, its owner's (rule 13), since a type
+    /// declared in an initial value has no enclosing function record, and
+    /// that of the local type whose stored property declares it.
     private func families(of key: CrossCheckKey) -> Set<NestingFamily> {
         let own = NestingFamily(module: key.module, file: key.typeFile, outermost: key.outermost)
         var found: Set<NestingFamily> = [own]
@@ -333,8 +339,12 @@ struct CrossCheck {
                     outermost: CrossCheckKey.outermost(of: path)
                 ))
             }
+            var around = localSurroundings[holder.identity] ?? []
             if let owner = localOwners[holder.identity] {
-                found.insert(NestingFamily(module: owner.module, file: owner.typeFile, outermost: owner.outermost))
+                around.insert(owner)
+            }
+            for type in around {
+                found.insert(NestingFamily(module: type.module, file: type.typeFile, outermost: type.outermost))
             }
         }
         return found

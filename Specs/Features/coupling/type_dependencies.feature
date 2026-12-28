@@ -260,3 +260,40 @@ Feature: Which types a type depends on
       Then the type dependencies are:
         | type   | depends on | found in       | why           |
         | FarOne | Distant    | the index only | nestingFamily |
+
+    # The two are inside a method, or in no function and no type. The index credits what Held names to the type of the
+    # method, here Host, which was once `unclassified`, and else to the first type declared, here Outer.
+    Scenario Outline: A type in the initial value of a property whose type is declared in <place>
+      Given the file Sources/Kit/Host.swift of module Kit:
+        """swift
+        struct Lamp {}
+        <before> struct Outer {
+            let value: Int = { struct Held { let lamp: Lamp }; return 1 }()
+        } <after>
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type       | depends on | found in        | why                |
+        | Held       | Lamp       | the source only | localTypePlacement |
+        | <credited> | Lamp       | the index only  | localTypePlacement |
+
+      Examples:
+        | place                    | before                     | after          | credited |
+        | a method                 | struct Host { func run() { | } }            | Host     |
+        | a global's initial value | let one: Int = {           | ; return 1 }() | Outer    |
+
+    Scenario: A type declared in a method, whose property uses the type its initial value declares
+      Given the file Sources/Kit/Host.swift of module Kit:
+        """swift
+        struct Host {
+            func run() {
+                struct Outer {
+                    let value: Int = { struct Tally { let one = 1 }; return Tally().one }()
+                }
+            }
+        }
+        """
+      When SwiftStats compares the type dependencies with the index
+      Then the type dependencies are:
+        | type | depends on | found in       | why           |
+        | Host | Tally      | the index only | nestingFamily |

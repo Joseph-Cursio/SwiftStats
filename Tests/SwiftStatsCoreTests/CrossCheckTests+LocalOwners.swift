@@ -14,7 +14,8 @@ import Testing
 /// record has a type path (file-scoped too); otherwise the innermost type
 /// record enclosing L's own, outside L's own path, when it is a type's (a
 /// local type whose method declares L, or the type whose stored property's
-/// initial value does); otherwise the first record up the `parentKey`
+/// initial value does, but that type's own owner when it is local itself,
+/// `CrossCheckTests+PropertyOwners`); otherwise the first record up the `parentKey`
 /// chain with a type path (a nested function, in an extension's method
 /// too); otherwise, under an extension's record, the type the extension
 /// names (`CrossCheckTests+OwnerBranches`); none for a free function.

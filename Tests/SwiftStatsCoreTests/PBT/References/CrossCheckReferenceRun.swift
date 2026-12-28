@@ -69,6 +69,10 @@ struct CrossCheckReferenceRun {
     /// Rule 13's owner of every local nominal syntax identity.
     private(set) var owners: [CrossCheckReference.Identity: Key?] = [:]
 
+    /// The local types around a local syntax type by a stored property, one
+    /// property in another (rule 12).
+    private(set) var surroundings: [CrossCheckReference.Identity: Set<Key>] = [:]
+
     /// A run over `facts`.
     init(facts: CrossCheckReference.Facts) {
         self.facts = facts
@@ -81,6 +85,7 @@ struct CrossCheckReferenceRun {
         types = Dictionary(facts.syntaxTypes.map { ($0.identity, $0) }) { first, _ in first }
         records = Dictionary(grouping: facts.typeRecords) { $0.file }
         owners = localOwners()
+        surroundings = localSurroundings()
     }
 
     /// Whether `lhs` comes before `rhs`: family, kind, side, then the key
@@ -177,6 +182,9 @@ struct CrossCheckReferenceRun {
         for holder in syntaxHolders[key] ?? [] where !holder.identity.localTo.isEmpty {
             if let owner = owners[holder.identity].flatMap(\.self) {
                 found.insert(FamilyKey(module: owner.module, typeFile: owner.typeFile, outermost: owner.outermost))
+            }
+            for around in surroundings[holder.identity] ?? [] {
+                found.insert(FamilyKey(module: around.module, typeFile: around.typeFile, outermost: around.outermost))
             }
             guard let function = facts.functionTypes[holder.identity.localTo], let path = function.typePath,
                   !path.isEmpty else {
