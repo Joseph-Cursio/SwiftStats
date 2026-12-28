@@ -177,7 +177,9 @@ extension SyntaxCouplingPBT {
     /// Why it might not: a receiver kind the mapper didn't name, or named
     /// twice, moves the sum; every file of the corpus is walked.
     /// Oracle: postconditions; planted defects: chained calls dropped from
-    /// the receivers, a base name counted per call (meta-test).
+    /// the receivers, a base name counted per call (meta-test). A sum can't
+    /// show two receiver columns swapped:
+    /// `FunctionCouplingMapperPBT.rawValuesMapByTheTable` does.
     /// Tier: Strict (stop-ship).
     @Test(
         "every corpus record's receiver counts sum to its fan-out, its distinct base names no more than its headline",
