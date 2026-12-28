@@ -38,7 +38,7 @@ struct StatsStepsTests {
         + failingForMutationResume + failingForMutationCopy
         + failingForRiskMarkers + failingForTestOnly + failingForDeadButTested
         + failingForUnusedCode + failingForCoupling
-        + failingForWorkingTree + failingForKilledScan + failingForLeftOut
+        + failingForWorkingTree + failingForKilledScan + failingForLeftOut + failingForSwiftLint
 
     /// Every phrase the step definitions match.
     private static func phrases() throws -> [String] {

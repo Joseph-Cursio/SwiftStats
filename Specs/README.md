@@ -35,6 +35,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/mutation/resumed_time_limit.feature](Features/mutation/resumed_time_limit.feature) | When a resumed run's timed-out mutant is tested again, under a longer time limit |
 | [Features/mutation/copied_package.feature](Features/mutation/copied_package.feature) | What is in the copy of the package that mutations are tested in, that a locked file doesn't keep it from being removed, when its submodules make the results no longer stand, and what a build that fails there says |
 | [Features/risk/untested_markers.feature](Features/risk/untested_markers.feature) | When a force unwrap, `try!`, `as!` or `@unchecked Sendable` counts as run by a test |
+| [Features/findings/swiftlint.feature](Features/findings/swiftlint.feature) | Which of SwiftLint's findings are listed when its configuration names the folders to lint |
 | [Features/usage/test_only_functions.feature](Features/usage/test_only_functions.feature) | Which functions only tests use, and how the report counts the others |
 | [Features/usage/dead_but_tested.feature](Features/usage/dead_but_tested.feature) | Which functions the report says to delete with their tests, and that it leaves test helpers out |
 | [Features/usage/unused_code.feature](Features/usage/unused_code.feature) | Whose public code counts as used when unused code is looked for, when the report says the result is probably wrong, which unused code it leaves out because the compiler may use it or it is marked as kept, and how it lists what only tests use |

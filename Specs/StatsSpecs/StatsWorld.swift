@@ -76,6 +76,10 @@ final class StatsWorld {
     var folderStory: FolderStory?
     /// The packages `Given the packages:` made, removed with the scenario.
     var leftOutStory: LeftOutStory?
+    /// The files `Given the file … of no target:` wrote, by path.
+    var untargetedFiles: [String: String] = [:]
+    /// The package's `.swiftlint.yml`.
+    var lintConfiguration: String?
     /// The module `Given only test targets depend on module …` named.
     var testOnlyModule: String?
     /// The build's standard error.
@@ -132,6 +136,8 @@ final class StatsWorld {
     var laggingTests: SignalResult?
     /// What scanning one of the scenario's packages printed.
     var scanned: LeftOutStory.Printed?
+    /// What a scan listed of SwiftLint's findings.
+    var lintFindings: LintFindings?
     /// The diff of the repository's first commit with its last.
     var diff: SnapshotDiffReport?
     /// What a backfill made of each of the repository's commits.
