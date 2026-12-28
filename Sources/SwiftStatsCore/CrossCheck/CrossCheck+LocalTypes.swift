@@ -23,7 +23,11 @@
 //     the types local to the same `localTo` (L's own path): when it is a
 //     type's, the one key whose holders stand on it (a local type, for a
 //     local type's method, or the type whose stored property's initial
-//     value declares L); when it is an extension's, step 3;
+//     value declares L), except that a local type O whose stored property
+//     declares L, in its initial value or its attributes, gives O's own
+//     owner, since O's stored properties lie in no record of O either, or
+//     O when it has none by step 5 (issue 189); when it is an
+//     extension's, step 3;
 //  3. otherwise, the first record up the `localTo` record's `parentKey`
 //     chain with a type path (a nested function, in an extension's method
 //     too);
@@ -36,7 +40,16 @@
 //     static stored property's initial value, or in a function nested
 //     there); none when L's target has no such type (an extension of
 //     another target's type, or of one outside the package);
-//  5. otherwise none (a free function).
+//  5. otherwise, when L is nested in another local type and in no function
+//     and no other type, but in top-level code or a global's initial value
+//     or attributes, the outermost local type around it, which is all M7
+//     has to credit;
+//  6. otherwise none (a free function; a local type of step 5's places that
+//     isn't nested in another).
+//
+//  In step 2's exception L is still in O's nesting family (rule 12), and in
+//  that of the local type whose stored property declares O, and so on, so
+//  these are kept beside the owner.
 //
 
 extension CrossCheck {
@@ -63,6 +76,22 @@ extension CrossCheck {
         let scopes: [String: [CrossCheckFacts.SyntaxType]]
         /// The keys of the nominal syntax types that aren't local.
         let nominals: Set<CrossCheckKey>
+
+        /// The local types whose primary record is among `records`.
+        func locals(on records: [CrossCheckFacts.TypeRecord]) -> [CrossCheckFacts.SyntaxType] {
+            scopes.values.joined().filter { type in
+                primaries[type].map(records.contains) == true
+            }
+        }
+    }
+
+    /// A local type's owner, and the types around it by a stored property.
+    private struct Ownership {
+        /// The type M7 credits with its stored properties.
+        let owner: CrossCheckKey?
+        /// The local type whose stored property declares it, the one whose
+        /// stored property declares that, and so on.
+        var surroundings: Set<CrossCheckKey> = []
     }
 
     /// The nominal key of the type the function record `record` sits
@@ -79,6 +108,31 @@ extension CrossCheck {
         )
     }
 
+    /// Whether `localTo` is a stored property's initial value or its
+    /// attributes, by its last part: `… = <initializer>` or
+    /// `… <attributes>`, before any file and `#if`. A type's own attributes
+    /// (`Host::<attributes>`) and an enum case's default value
+    /// (`case name <default>`) aren't.
+    static func isStoredProperty(_ localTo: String) -> Bool {
+        let scope = withoutRawNames(localTo)
+        let last = scope.range(of: " / ", options: .backwards).map { scope[$0.upperBound...] } ?? scope[...]
+        return last.contains(" = <initializer>") || last.contains(" <attributes>")
+    }
+
+    /// Whether `localTo` is a file's top-level code, or the initial value
+    /// or attributes of a global when no type is around it: a type local to
+    /// it is in no declaration M7 could credit instead.
+    static func isOutsideDeclarations(_ localTo: String) -> Bool {
+        let scope = withoutRawNames(localTo)
+        return scope.contains(" / ") == false && (isStoredProperty(scope) || scope.contains("::<top-level code>"))
+    }
+
+    /// `localTo` without the names in backticks, which can hold any of the
+    /// signs its parts are told by.
+    private static func withoutRawNames(_ localTo: String) -> String {
+        localTo.replacing(/`[^`]*`/, with: "")
+    }
+
     /// The type the extension record `record` names in its own target
     /// (step 4): the key among `nominals` with its target, its name as type
     /// path and its file as type file, else with no type file; nil when
@@ -89,14 +143,18 @@ extension CrossCheck {
             .first(where: nominals.contains)
     }
 
-    /// The owner of each nominal local syntax type that has one; holders
-    /// of one identity that disagree give it none.
-    func localTypeOwners() -> [SyntaxTypeIdentity: CrossCheckKey] {
+    /// The owner of each nominal local syntax type that has one, and the
+    /// local types around each by a stored property; holders of one
+    /// identity that disagree on either give it none.
+    func localTypeOwners() -> (
+        owners: [SyntaxTypeIdentity: CrossCheckKey],
+        surroundings: [SyntaxTypeIdentity: Set<CrossCheckKey>]
+    ) {
         let locals = facts.syntaxTypes.filter { type in
             type.identity.kindClass == .nominal && type.identity.localTo.isEmpty == false
         }
         guard locals.isEmpty == false else {
-            return [:]
+            return ([:], [:])
         }
         let starts = Dictionary(grouping: facts.typeRecords) { record in
             RecordPlace(module: record.module, file: record.file, line: record.range.start.line)
@@ -121,28 +179,106 @@ extension CrossCheck {
             nominals: Set(nominals.map { facts.key(of: $0.identity) })
         )
         var owners: [SyntaxTypeIdentity: Set<CrossCheckKey?>] = [:]
+        var surroundings: [SyntaxTypeIdentity: Set<Set<CrossCheckKey>>] = [:]
         for local in locals {
-            owners[local.identity, default: []].insert(owner(of: local, places: places))
+            let found = ownership(of: local, places: places, inside: [])
+            owners[local.identity, default: []].insert(found.owner)
+            surroundings[local.identity, default: []].insert(found.surroundings)
         }
-        return owners.compactMapValues { found in
-            found.count == 1 ? found.first.flatMap(\.self) : nil
-        }
+        return (
+            owners.compactMapValues { $0.count == 1 ? $0.first.flatMap(\.self) : nil },
+            surroundings.compactMapValues { $0.count == 1 ? $0.first : nil }
+        )
     }
 
-    /// The owner of the nominal local syntax type `local` (steps 1–5).
-    private func owner(of local: CrossCheckFacts.SyntaxType, places: OwnerPlaces) -> CrossCheckKey? {
+    /// The owner of the nominal local syntax type `local` (steps 1–6), and
+    /// the types around it, asked for one that `local`'s stored property
+    /// declares when `inside`, the types asked for before, isn't empty.
+    private func ownership(
+        of local: CrossCheckFacts.SyntaxType,
+        places: OwnerPlaces,
+        inside: Set<CrossCheckFacts.SyntaxType>
+    ) -> Ownership {
         let scope = local.identity.localTo
         let record = facts.functionTypes[scope]
         if let record, let key = Self.typeKey(of: record) {
-            return key
+            return Ownership(owner: key)
         }
         let innermost = innermostRecords(holding: local, places: places)
         let types = innermost.filter { $0.isExtension == false }
         if types.isEmpty == false {
             let keys = types.reduce(into: Set<CrossCheckKey>()) { $0.formUnion(places.standing[$1] ?? []) }
-            return keys.count == 1 ? keys.first : nil
+            guard keys.count == 1, let key = keys.first else {
+                return Ownership(owner: nil)
+            }
+            let around = Self.isStoredProperty(scope) ? places.locals(on: types) : []
+            guard around.isEmpty == false else {
+                return Ownership(owner: key)
+            }
+            return ownership(inPropertyOf: around, key: key, places: places, inside: inside.union([local]))
         }
-        var walked: Set<String> = [scope]
+        if let owner = ownerAround(record, innermost: innermost, places: places) {
+            return Ownership(owner: owner)
+        }
+        let outermost = innermost.isEmpty ? outermostLocal(around: local, places: places) : nil
+        return Ownership(owner: outermost == facts.key(of: local.identity) ? nil : outermost)
+    }
+
+    /// The owner of a local type that a stored property of the local types
+    /// `types`, all of the key `key`, declares: theirs, or `key` when they
+    /// are outside every function and type, nested in nothing. Records of
+    /// one range can hold each other's types, so one of `inside` gives
+    /// none.
+    private func ownership(
+        inPropertyOf types: [CrossCheckFacts.SyntaxType],
+        key: CrossCheckKey,
+        places: OwnerPlaces,
+        inside: Set<CrossCheckFacts.SyntaxType>
+    ) -> Ownership {
+        var owners: Set<CrossCheckKey?> = []
+        var surroundings: Set<CrossCheckKey> = [key]
+        for type in types {
+            guard inside.contains(type) == false else {
+                owners.insert(nil)
+                continue
+            }
+            let found = ownership(of: type, places: places, inside: inside)
+            let isOutside = innermostRecords(holding: type, places: places).isEmpty
+            owners.insert(found.owner ?? (isOutside ? outermostLocal(around: type, places: places) : nil))
+            surroundings.formUnion(found.surroundings)
+        }
+        return Ownership(owner: owners.count == 1 ? owners.first.flatMap(\.self) : nil, surroundings: surroundings)
+    }
+
+    /// The outermost of the local types with `local`'s `localTo` whose
+    /// primary record holds `local`'s, `local` among them, when `localTo`
+    /// is outside every declaration (step 5); nil elsewhere, and when two
+    /// keys stand on that record.
+    private func outermostLocal(around local: CrossCheckFacts.SyntaxType, places: OwnerPlaces) -> CrossCheckKey? {
+        guard Self.isOutsideDeclarations(local.identity.localTo), let primary = places.primaries[local] else {
+            return nil
+        }
+        let holding = (places.scopes[local.identity.localTo] ?? []).filter { other in
+            guard other.identity.module == local.identity.module, let record = places.primaries[other] else {
+                return false
+            }
+            return record.file == primary.file && record.range.start <= primary.range.start
+                && primary.range.end <= record.range.end
+        }
+        let start = holding.compactMap { places.primaries[$0]?.range.start }.min()
+        let keys = Set(holding.filter { places.primaries[$0]?.range.start == start }.map { facts.key(of: $0.identity) })
+        return keys.count == 1 ? keys.first : nil
+    }
+
+    /// Steps 3 and 4 for a local type whose `localTo` names `record`, the
+    /// record of a function without a type path, if any, and which the
+    /// extensions' records `innermost` hold, if any do.
+    private func ownerAround(
+        _ record: CrossCheckFacts.FunctionType?,
+        innermost: [CrossCheckFacts.TypeRecord],
+        places: OwnerPlaces
+    ) -> CrossCheckKey? {
+        var walked: Set<String> = []
         var parent = record?.parentKey
         while let key = parent, walked.insert(key).inserted, let enclosing = facts.functionTypes[key] {
             if let owner = Self.typeKey(of: enclosing) {

@@ -4156,7 +4156,8 @@ class CrossModel:
     def families(self, key):
         """Rule 12's syntax nesting families of a key (reading 79), by
         outermost names without backticks (erratum E12); a local type has
-        its `localTo` record's family and its rule 13 owner's."""
+        its `localTo` record's family, its rule 13 owner's, and those of the
+        local types whose stored properties it is in (issue 189)."""
         module, path, file, _ = key[:4]
         found = {(module, file, path_names(path)[0])}
         for holder in self.syntax_holders.get(key, []):
@@ -4164,8 +4165,10 @@ class CrossModel:
             if record and record[1]:
                 found.add((record[0], record[2] or "", path_names(record[1])[0]))
             owner = self.local_owners.get(holder["identity"]) if holder["localTo"] else None
-            if owner is not None:
-                found.add((owner[0], owner[2], path_names(owner[1])[0]))
+            around = self.local_surroundings.get(holder["identity"], ()) if holder["localTo"] else ()
+            for other in (owner, *around):
+                if other is not None:
+                    found.add((other[0], other[2], path_names(other[1])[0]))
         return found
 
     def one_family(self, first, second):
@@ -4353,7 +4356,7 @@ class CrossModel:
             merged.append(edge)
         self.index_edges = index
         self.syntax_edges = syntax
-        self.local_owners = self.local_type_owners()
+        self.local_owners, self.local_surroundings = self.local_type_owners()
         self.local_placements = self.local_type_placements(syntax)
         self.agreements["edges"] = len(set(index) & set(syntax))
         for (source, target), merged in index.items():
@@ -4440,7 +4443,9 @@ class CrossModel:
         with its stored properties' mentions (reading 90, step 11's review,
         finding 1; reading 103, the audit's findings 1, 4 and 5); holders of
         one identity that disagree give it none. Records are compared by
-        value, not by object."""
+        value, not by object. Beside them, the type around each one that
+        isn't its owner, and those around that one by its stored properties
+        (issue 189)."""
         records_in = defaultdict(set)
         for record in self.type_records:
             records_in[(record["module"], record["file"])].add(self.record_value(record))
@@ -4462,8 +4467,9 @@ class CrossModel:
         for holders in scopes.values():
             for holder in holders:
                 answers[holder["identity"]].add(self.local_owner(holder, places))
-        return {identity: next(iter(found)) for identity, found in answers.items()
-                if len(found) == 1 and None not in found}
+        parts = [{identity: {pair[part] for pair in found} for identity, found in answers.items()} for part in (0, 1)]
+        return tuple({identity: next(iter(found)) for identity, found in part.items()
+                      if len(found) == 1 and None not in found} for part in parts)
 
     @staticmethod
     def extended_type(value, nominals):
@@ -4477,43 +4483,98 @@ class CrossModel:
                 return (module, name, type_file, "nominal")
         return None
 
-    def local_owner(self, holder, places):
-        """Readings 90 and 103: the owner of the local syntax type `holder`.
+    @staticmethod
+    def in_stored_property(local_to):
+        """Whether the last part of `local_to` is a stored property's
+        initial value or attributes, not a type's own attributes or an enum
+        case's default value (issue 189). A name in backticks may hold any
+        of these signs, so it doesn't count."""
+        last = re.sub("`[^`]*`", "", local_to).rsplit(" / ", 1)[-1]
+        return " = <initializer>" in last or " <attributes>" in last
+
+    def outermost_at_top_level(self, holder, places):
+        """For a local syntax type in top-level code or in a global's initial
+        value or attributes, in no function and no type but those it is
+        nested in: the key of the outermost of these, or its own, the only
+        type M7 has to credit (issue 189). Else None."""
+        _, primaries, _, scopes, _ = places
+        scope = re.sub("`[^`]*`", "", holder["localTo"])
+        own = primaries.get(id(holder))
+        if (own is None or " / " in scope or self.innermost_records(holder, places)
+                or not (self.in_stored_property(scope) or "::<top-level code>" in scope)):
+            return None
+        nest = [(primaries[id(other)], other["key"]) for other in scopes[holder["localTo"]]
+                if other["identity"][0] == holder["identity"][0] and id(other) in primaries]
+        nest = [(value, key) for value, key in nest if value[2] == own[2] and value[4] <= own[4] and own[5] <= value[5]]
+        first = min(value[4] for value, _ in nest)
+        keys = {key for value, key in nest if value[4] == first}
+        return next(iter(keys)) if len(keys) == 1 else None
+
+    @staticmethod
+    def innermost_records(holder, places):
+        """Step 2 of local_owner: the innermost type records (one range) of
+        `holder`'s module and file that hold its primary type record, leaving
+        out the primary records of the syntax types with its `localTo`."""
+        records_in, primaries, _, scopes, _ = places
+        primary = primaries.get(id(holder))
+        if primary is None:
+            return []
+        module = holder["identity"][0]
+        path = {primaries[id(other)] for other in scopes[holder["localTo"]]
+                if other["identity"][0] == module and id(other) in primaries}
+        low, high = primary[4], primary[5]
+        around = [item for item in records_in[(module, primary[2])]
+                  if item not in path and item[4] <= low and high <= item[5]]
+        if not around:
+            return []
+        first = max(item[4] for item in around)
+        last = min(item[5] for item in around if item[4] == first)
+        return [item for item in around if (item[4], item[5]) == (first, last)]
+
+    def local_owner(self, holder, places, inside=()):
+        """Readings 90 and 103: the owner of the local syntax type `holder`,
+        or None, and the local types around it by a stored property.
         (1) Its `localTo` record's type, when the record has a type path.
         (2) Else the innermost type records (one range) of its module and
         file that hold its primary type record, leaving out the primary
         records of the syntax types with its `localTo` (its own path): when
         a type's record is among them, the one key whose holders stand on
-        those records, or None. (3) Else (an extension's record, or none)
-        the first record up the `localTo` record's parentKey chain with a
+        those records, or None; but a local type whose stored property
+        declares `holder` gives its own owner, since M7 has no record of it
+        to count from, or itself when (5) finds none (issue 189). (3) Else
+        (an extension's record, or none) the first record up the `localTo` record's parentKey chain with a
         type path. (4) Else, when those innermost records are an
         extension's, the one type they name in the module (extended_type),
         as M7 credits an extension's head; None when they name none or two
-        (another module's type, an external type). (5) Else None, as for a
-        free function. Records are compared by value (reading 103)."""
-        records_in, primaries, standing, scopes, nominals = places
+        (another module's type, an external type). (5) Else, at the top
+        level, the outermost local type it is nested in (issue 189). (6)
+        Else None, as for a free function. Records are compared by value (reading 103)."""
+        _, primaries, standing, scopes, nominals = places
         scope = holder["localTo"]
         record = self.function_records.get(scope)
         owner = self.record_type(record)
         if owner is not None:
-            return owner
-        innermost = []
-        primary = primaries.get(id(holder))
-        if primary is not None:
-            module = holder["identity"][0]
-            path = {primaries[id(other)] for other in scopes[scope]
-                    if other["identity"][0] == module and id(other) in primaries}
-            low, high = primary[4], primary[5]
-            around = [item for item in records_in[(module, primary[2])]
-                      if item not in path and item[4] <= low and high <= item[5]]
-            if around:
-                first = max(item[4] for item in around)
-                last = min(item[5] for item in around if item[4] == first)
-                innermost = [item for item in around if (item[4], item[5]) == (first, last)]
+            return owner, frozenset()
+        innermost = self.innermost_records(holder, places)
         types = [item for item in innermost if not item[3]]
         if types:
             keys = set().union(*(standing.get(item, set()) for item in types))
-            return next(iter(keys)) if len(keys) == 1 else None
+            if len(keys) != 1:
+                return None, frozenset()
+            key = next(iter(keys))
+            around = [other for others in scopes.values() for other in others if primaries.get(id(other)) in types]
+            if not around or not self.in_stored_property(scope):
+                return key, frozenset()
+            inside = (*inside, id(holder))
+            owners, surrounding = set(), {key}
+            for other in around:
+                if id(other) in inside:
+                    owners.add(None)
+                    continue
+                owner, further = self.local_owner(other, places, inside)
+                owners.add(owner or self.outermost_at_top_level(other, places))
+                surrounding |= further
+            return (next(iter(owners)) if len(owners) == 1 else None), frozenset(surrounding)
         seen = {scope}
         parent = record[3] if record else None
         while parent is not None and parent not in seen:
@@ -4523,10 +4584,13 @@ class CrossModel:
                 break
             owner = self.record_type(outer)
             if owner is not None:
-                return owner
+                return owner, frozenset()
             parent = outer[3]
         named = {self.extended_type(item, nominals) for item in innermost} - {None}
-        return next(iter(named)) if len(named) == 1 else None
+        if len(named) == 1:
+            return next(iter(named)), frozenset()
+        outermost = self.outermost_at_top_level(holder, places)
+        return (None if outermost == holder["key"] else outermost), frozenset()
 
     def local_type_placements(self, syntax):
         """The pairs (A, B) for which a production syntax edge L -> B exists,

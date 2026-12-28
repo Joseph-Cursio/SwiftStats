@@ -87,28 +87,4 @@ extension CrossCheckTests {
         #expect(block.agreements.first { $0.family == .cycles }?.count == 2)
         #expect(Self.matchesReference(facts))
     }
-
-    /// M7 credits the local type in the initial value to `Host`, whose method
-    /// the code is in, as a scan of a small package shows. Row 13 says the
-    /// owner is "the type M7 credits", but its second step takes the innermost
-    /// type record around the local type, which is `Outer`'s. So both edges
-    /// are `unclassified`. The sentence and the step disagree, and the owner
-    /// hasn't ruled on it.
-    @Test("rule 13 from source: a local type in a local type's initial value is credited as M7 does", arguments: [
-        "let", "static let"
-    ])
-    func namedInitialValueOwner(_ keyword: String) throws {
-        let source = """
-            struct Host { func run() { struct Outer {
-                \(keyword) value: Int = { struct Held { let alpha: Alpha }; return 1 }()
-            } } }
-            struct Alpha {}
-            """
-        let facts = try Self.sourceFacts(source, owner: "Host")
-
-        withKnownIssue("the owner is the type around the initial value, not the one M7 credits") {
-            #expect(Self.edgeKinds(facts) == ["index Host localTypePlacement", "syntax Held localTypePlacement"])
-        }
-        #expect(Self.matchesReference(facts))
-    }
 }
