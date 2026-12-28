@@ -13,9 +13,9 @@ import Testing
 /// reachability model numbered as design §4 says, are its `cycle`; and
 /// every row and mask equals a model written from §5.2's words over the
 /// same occurrences (`TypeEdgeMaskModel`), so a wrong referrer decision
-/// can't move rows and counts together. Each property has examples
-/// (`+Examples`) and meta-tests feeding planted defects' rows to its
-/// check.
+/// can't move rows and counts together, and every mask keeps §5.2's rules
+/// (`+Rules`). Each property has examples (`+Examples`) and meta-tests
+/// feeding planted defects' rows to its check.
 @Suite("Type edge mask: properties", .tags(.pbt))
 struct TypeEdgeMaskPBT {
     /// The base runs of both properties, the engine's 100: a run walks an
@@ -222,19 +222,25 @@ struct TypeEdgeMaskPBT {
 
     /// Invariant: the rows are exactly the model's (referenced USR,
     /// referrer) pairs, and each row's mask is the model's OR over the
-    /// pair's references.
+    /// pair's references and keeps §5.2's rules: a type mention exactly with
+    /// a site, no reserved bit, the container's target, what a reference is,
+    /// the owner's target on an owner's row alone, never nested and an edge,
+    /// a foreign plain site only with a reference abroad, and an owner's
+    /// plain site only with one at home.
     /// Why it holds: design §5.2's table, read independently
     /// (`TypeEdgeMaskModel`): placement bits from the container's and the
     /// owner's targets, `nested` either way by type paths, `edge` for a
     /// production owner not nested, then implicit, type mention with its
     /// site, enum case member, other member.
     /// Why it might not: the model reuses the resolver's containers and
-    /// the classifier's sites, so a defect there moves both; the rule
-    /// order (implicit before mention before member), placement on
-    /// container rows and the nesting test are the model's own.
-    /// Oracle: model; planted defects: the `nested` bit dropped, a mention
-    /// classed before the implicit role, placement bits on a container row
-    /// (meta-test), and step 9's calibration.
+    /// the classifier's sites, so a defect there moves both, which is what
+    /// the rules are beside it for; the rule order (implicit before mention
+    /// before member), placement on container rows and the nesting test are
+    /// the model's own.
+    /// Oracle: model, and postconditions (`checkRules`); planted defects:
+    /// the `nested` bit dropped, a mention classed before the implicit role,
+    /// placement bits on a container row, and the rules' six (meta-tests),
+    /// and step 9's calibration.
     /// Tier: Strict (stop-ship).
     @Test(
         "every type edge row and mask equals a model written from §5.2's words over the same occurrences",
@@ -255,7 +261,9 @@ struct TypeEdgeMaskPBT {
             }
             let rows = TypeEdgeMaskModel.rows(run.coupling.typeEdges)
             Self.labels(rows, base: bases[variant.fixture]).forEach(tally.fire)
-            if Self.checkMasks(rows: rows, model: TypeEdgeMaskModel.masks(run.input)) == false {
+            let isModels = Self.checkMasks(rows: rows, model: TypeEdgeMaskModel.masks(run.input))
+            let keepsRules = Self.checkRules(rows: run.coupling.typeEdges.rows)
+            if isModels == false || keepsRules == false {
                 PBTTrace.firstFailure(variant, latch: latch)
             }
         }
