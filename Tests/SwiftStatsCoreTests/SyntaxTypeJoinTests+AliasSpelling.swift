@@ -35,4 +35,16 @@ extension SyntaxTypeJoinTests {
         #expect(edges.map(\.line) == [nil])
         #expect(edges.map(\.aliasOnly) == [false])
     }
+
+    @Test("a qualified name whose last part is `Self` isn't read as an alias, and a qualified typealias is")
+    func qualifiedSelf() throws {
+        let harness = try SyntaxCouplingHarness.single(
+            "enum Out { struct Foo {}; typealias `Self` = Foo; typealias Other = Foo }\n"
+                + "struct Named { var one: Out.`Self` }\nstruct Aliased { var one: Out.Other }\n"
+        )
+        let built = harness.built()
+
+        #expect(Self.edges(of: built, from: "Named").map(\.aliasOnly) == [false])
+        #expect(Self.edges(of: built, from: "Aliased").map(\.aliasOnly) == [true])
+    }
 }
