@@ -31,6 +31,16 @@ enum TypeEdgeMaskModel {
         }
     }
 
+    /// A counted reference: the row it counts for, and its bits there.
+    struct Reference {
+        /// The reference.
+        let located: OccurrenceFacts.Located
+        /// The row's key.
+        let pair: Pair
+        /// The bits.
+        let bits: TypeEdgeMask
+    }
+
     /// Whether `first` and `second` are ancestor and descendant, either
     /// way: one module and file scope, one path a dotted prefix of the
     /// other's.
@@ -43,13 +53,20 @@ enum TypeEdgeMaskModel {
 
     /// The rows of `input`'s references and their masks.
     static func masks(_ input: ReferenceGraph.Input) -> [Pair: TypeEdgeMask] {
+        references(input).reduce(into: [:]) { masks, reference in
+            masks[reference.pair, default: []].formUnion(reference.bits)
+        }
+    }
+
+    /// `input`'s references that count, in order.
+    static func references(_ input: ReferenceGraph.Input) -> [Reference] {
         let resolver = ReferenceResolver(input)
         let types = input.ownership.types
         let ownership = input.ownership
         var sites = ReferenceSite.Classifier(parsed: input.parsed, occurrences: input.join.filedOccurrences) { found in
             ReferenceCounting.namesPackageType(found, in: ownership)
         }
-        var masks: [Pair: TypeEdgeMask] = [:]
+        var counted: [Reference] = []
         for located in input.facts.references {
             let occurrence = located.occurrence
             let container = resolver.container(of: located)
@@ -87,9 +104,10 @@ enum TypeEdgeMaskModel {
             } else {
                 bits.insert(.member)
             }
-            masks[Pair(referenced: referenced.text, referrer: referrer), default: []].formUnion(bits)
+            let pair = Pair(referenced: referenced.text, referrer: referrer)
+            counted.append(Reference(located: located, pair: pair, bits: bits))
         }
-        return masks
+        return counted
     }
 
     /// The product's rows of `edges`, keyed as the model keys them.
