@@ -47,4 +47,19 @@ extension SyntaxTypeJoinTests {
         #expect(Self.edges(of: built, from: "Named").map(\.aliasOnly) == [false])
         #expect(Self.edges(of: built, from: "Aliased").map(\.aliasOnly) == [true])
     }
+
+    /// At the reference's offset the other file has `var two`, which the
+    /// name begins and ends with, but for the letter between.
+    @Test("a file whose tokens only begin and end a reference's name doesn't spell it")
+    func nameBegunInOtherFile() throws {
+        let harness = try SyntaxCouplingHarness.files([
+            (name: "A.swift", source: "struct Two {\n#if X\nvar one: varXtwo\n#endif\n}\nstruct varXtwo {}\n"),
+            (name: "B.swift", source: "extension Two { /* padded */var two: Int { 1 } }\n")
+        ])
+        let edges = Self.edges(of: harness.built(), from: "Two")
+
+        #expect(edges.map(\.target.typePath) == ["varXtwo"])
+        #expect(edges.map(\.line) == [nil])
+        #expect(edges.map(\.conditionalReferences) == [1])
+    }
 }
