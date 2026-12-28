@@ -20,8 +20,9 @@
 //  `MemberAccessExprSyntax` whose member name has, in the same file at its
 //  position, an occurrence of a package type or of a constructor of one
 //  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`, nor `A.missing` in an
-//  enum case pattern, where a case is filed beside the type), and likewise
-//  for a chain's middle part (`B` in `A.B.C`, erratum E6); a signature, under a
+//  enum case pattern, where a case is filed beside the type, nor
+//  `A.init(…)`, erratum E18), and likewise for a chain's middle part (`B`
+//  in `A.B.C`, erratum E6); a signature, under a
 //  function or enum case parameter's default value or an attribute's
 //  arguments; an attribute's name, under the name of an attribute, its
 //  generic arguments included (`@Lines`, `@Boxed<Tag>`); an extension head,
@@ -206,7 +207,9 @@ enum ReferenceSite: CaseIterable, Sendable {
         /// a member type's base type, or the base of a member access whose
         /// member is a package type or a constructor of one. A member place
         /// that holds an enum case names a case: an enum case pattern's
-        /// written type is filed there again (erratum E7). A chain's
+        /// written type is filed there again (erratum E7). A member
+        /// written with the keyword `init` names no type (erratum E18),
+        /// though a constructor is filed there. A chain's
         /// middle part (`B` in `A.B.C`) qualifies too: the name of a member
         /// type that is itself a member type's base type, or the member of
         /// an access that is itself such a base (design §5.3, erratum E6).
@@ -229,7 +232,8 @@ enum ReferenceSite: CaseIterable, Sendable {
                specialized.expression.id == base.id {
                 base = Syntax(specialized)
             }
-            guard let access = base.parent?.as(MemberAccessExprSyntax.self), access.base?.id == base.id else {
+            guard let access = base.parent?.as(MemberAccessExprSyntax.self), access.base?.id == base.id,
+                  access.declName.baseName.tokenKind != .keyword(.`init`) else {
                 return false
             }
             // The member's start, its module selector's when it has one:
