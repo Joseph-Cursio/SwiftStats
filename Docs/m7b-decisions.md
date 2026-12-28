@@ -147,3 +147,9 @@ The owner chose to fix issue 174 together with two items of issue 146's list tha
 1. **A plain mention in an extension abroad has its own mask bit**, the fix the decision of 2026-12-26 left possible. An edge with a mention at home that SwiftCodeMetrics doesn't read, and a plain one abroad, is `extensionPlacement`. A plain mention at home still stops it.
 2. **A local type's family reaches every type around it**, not only the nearest, unless a type on the way shares its key with another.
 3. **Where the index has the local type's edge too, `localTypePlacement` needs a mention that its declaration can hold in the owner's**, so an owner's default value, qualifier or member keeps its own kind.
+
+## Decided 2026-12-27, an enum case pattern's base, and the `edges:` rule is `v6`
+
+Preparing the property test of the site classes showed that the scan read an enum case pattern's base (`Plain` in `catch Plain.missing`) as a qualifier. Design erratum E7 calls it plain, or a signature in a default value, so this is a fix and no new ruling (§5.3, corrected under E7).
+
+1. **The rule's token moves from `v5` to `v6`**, since stored masks change. Its words stay `v5`'s. Each package with stored index results needs one `scan --index`, as with `v2` to `v5`. (Erratum E17's change of 2026-12-28 came onto the main branch first and is `v5`.)

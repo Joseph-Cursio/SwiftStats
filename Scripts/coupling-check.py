@@ -2973,8 +2973,9 @@ def mode_rows(args):
 # Design 5.5: the `edges:` option's text, verbatim (reading 54), as erratum
 # E10 amends it, the attribute name among the sites, the importing files
 # since token v4 (2026-12-26), and the foreign plain site since v5 (erratum
-# E17, issue 174).
-EDGES_RULE = ("v5: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
+# E17, issue 174). Token v6 (2026-12-29) has v5's words: an enum case
+# pattern's base is no qualifier (erratum E7).
+EDGES_RULE = ("v6: every non-test referrer of a production type by USR, with the OR of: edge, same or other "
               "target, owner or foreign target, nested, implicit, type mention (qualifier, signature, attribute "
               "name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case member, "
               "other member; and each target's system-module dependencies and its module edges' importing files, "
@@ -3183,15 +3184,23 @@ class EdgeModel:
         """Design 5.3 step 2: where the file holds an occurrence (any role)
         whose USR is a package type, or a constructor whose owner (u7's
         `owner`: the childOf chain, or an extension's extended type) is one
-        (reading 60)."""
+        (reading 60). Not where an enum case stands too: the index files a
+        pattern's written type again at the case name (erratum E7)."""
         coupling = self.coupling
         found = set()
+        cases = self.case_positions(path)
         for occurrence in coupling.join.occurrences_by_file.get(path, []):
             usr = occurrence["usr"]
             if usr in coupling.types or (occurrence["kind"] == INDEX_KIND_CONSTRUCTOR
                                          and coupling.owner(usr) in coupling.types):
                 found.add((occurrence["line"], occurrence["column"]))
-        return found
+        return found - cases
+
+    def case_positions(self, path):
+        """Where the file holds an occurrence (any role) of an enum case."""
+        return {(occurrence["line"], occurrence["column"])
+                for occurrence in self.coupling.join.occurrences_by_file.get(path, [])
+                if occurrence["kind"] == INDEX_KIND_ENUM_CONSTANT}
 
     def sites_request(self):
         return {

@@ -19,8 +19,9 @@
 //  (`GenericSpecializationExprSyntax`), that is the base of a
 //  `MemberAccessExprSyntax` whose member name has, in the same file at its
 //  position, an occurrence of a package type or of a constructor of one
-//  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`), and likewise for a
-//  chain's middle part (`B` in `A.B.C`, erratum E6); a signature, under a
+//  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`, nor `A.missing` in an
+//  enum case pattern, where a case is filed beside the type), and likewise
+//  for a chain's middle part (`B` in `A.B.C`, erratum E6); a signature, under a
 //  function or enum case parameter's default value or an attribute's
 //  arguments; an attribute's name, under the name of an attribute, its
 //  generic arguments included (`@Lines`, `@Boxed<Tag>`); an extension head,
@@ -115,6 +116,12 @@ enum ReferenceSite: CaseIterable, Sendable {
             token.identifier?.name ?? token.text
         }
 
+        /// Whether one of `filed`, the occurrences at one place, is of an
+        /// enum case.
+        private static func holdsCase(_ filed: [IndexOccurrenceFact]) -> Bool {
+            filed.contains { $0.kind == IndexSymbolKind.enumConstant }
+        }
+
         /// Whether `token` lies under a function or enum case parameter's
         /// default value, or an attribute's arguments.
         private static func isSignature(_ token: TokenSyntax) -> Bool {
@@ -197,7 +204,9 @@ enum ReferenceSite: CaseIterable, Sendable {
 
         /// Whether `token`, in `file`, qualifies a nested type: the name of
         /// a member type's base type, or the base of a member access whose
-        /// member is a package type or a constructor of one. A chain's
+        /// member is a package type or a constructor of one. A member place
+        /// that holds an enum case names a case: an enum case pattern's
+        /// written type is filed there again (erratum E7). A chain's
         /// middle part (`B` in `A.B.C`) qualifies too: the name of a member
         /// type that is itself a member type's base type, or the member of
         /// an access that is itself such a base (design §5.3, erratum E6).
@@ -231,7 +240,8 @@ enum ReferenceSite: CaseIterable, Sendable {
             ) else {
                 return false
             }
-            return occurrences(in: file, at: position).contains(where: namesPackageType)
+            let filed = occurrences(in: file, at: position)
+            return Self.holdsCase(filed) == false && filed.contains(where: namesPackageType)
         }
 
         /// The occurrences in `file` at `position`.

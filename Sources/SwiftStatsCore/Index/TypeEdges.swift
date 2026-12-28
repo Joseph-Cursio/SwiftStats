@@ -79,8 +79,10 @@ struct TypeEdges {
     /// selector, and spells a container without regard to the files' order;
     /// v4 counts imports, for the system modules and the module edges, in
     /// the scanned files alone; v5 tells a plain mention in an extension of
-    /// the owner in another target from one at home.
-    static let rule = "v5: every non-test referrer of a production type by USR, with the OR of: edge, same or "
+    /// the owner in another target from one at home; v6 classes the base
+    /// of an enum case pattern (`catch Failure.missing`) by its own place,
+    /// where v5 rows call it a qualifier.
+    static let rule = "v6: every non-test referrer of a production type by USR, with the OR of: edge, same or "
         + "other target, owner or foreign target, nested, implicit, type mention (qualifier, signature, "
         + "attribute name, extension head, plain site, foreign plain site, from SwiftStats' parse), enum case "
         + "member, other member; and each target's system-module dependencies and its module edges' importing "
