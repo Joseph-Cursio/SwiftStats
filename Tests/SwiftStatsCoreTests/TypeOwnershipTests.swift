@@ -32,6 +32,32 @@ struct TypeOwnershipTests {
         [row.referrersSameModule, row.referrersOtherModules, row.referrersTests]
     }
 
+    /// The graph of `harness`'s input with `added` among the occurrences of
+    /// `file`.
+    private static func graph(
+        of harness: CouplingHarness,
+        adding added: [IndexOccurrenceFact],
+        to file: String
+    ) -> ReferenceGraph {
+        let input = harness.input
+        var occurrences = input.join.filedOccurrences
+        occurrences[file, default: []] += added
+        let facts = OccurrenceFacts(
+            occurrences: occurrences,
+            targets: input.targetOfFile,
+            joinable: Set(harness.fixture.measured.files.map(\.path))
+        )
+        return ReferenceGraph(ReferenceGraph.Input(
+            join: input.join,
+            records: input.records,
+            facts: facts,
+            ownership: input.ownership,
+            topLevelLines: input.topLevelLines,
+            testModules: input.testModules,
+            targetOfFile: input.targetOfFile
+        ))
+    }
+
     @Test("""
         an extension member belongs to the package type its extension extends, a member of an extension of \
         Array to no type, and a nested type's member to the nested type
@@ -101,7 +127,6 @@ struct TypeOwnershipTests {
     func positionalContainers() throws {
         let harness = try CouplingHarness()
         defer { harness.remove() }
-        let input = harness.input
         let file = "Sources/IndexCore/Types.swift"
         let reference = { (line: Int, column: Int) in
             OccurrenceFacts.Located(file: file, occurrence: IndexOccurrenceFact(
@@ -127,27 +152,46 @@ struct TypeOwnershipTests {
         let filed = harness.resolver.container(of: between)
         #expect(filed.identity == .file(file) && filed.owner == nil && filed.target == "IndexCore")
 
-        var occurrences = input.join.filedOccurrences
-        occurrences[file, default: []] += [inLedger.occurrence, between.occurrence]
-        let facts = OccurrenceFacts(
-            occurrences: occurrences,
-            targets: input.targetOfFile,
-            joinable: Set(harness.fixture.measured.files.map(\.path))
-        )
-        let graph = ReferenceGraph(ReferenceGraph.Input(
-            join: input.join,
-            records: input.records,
-            facts: facts,
-            ownership: input.ownership,
-            topLevelLines: input.topLevelLines,
-            testModules: input.testModules,
-            targetOfFile: input.targetOfFile
-        ))
+        let graph = Self.graph(of: harness, adding: [inLedger.occurrence, between.occurrence], to: file)
         #expect(harness.graph.typeEdges[Self.ledger]?.contains(Self.alpha) != true)
         #expect(graph.typeEdges[Self.ledger]?.contains(Self.alpha) == true)
         let referrers = graph.typeReferrers[Self.alpha]?.sameModule ?? []
         let before = harness.graph.typeReferrers[Self.alpha]?.sameModule ?? []
         #expect(referrers.subtracting(before) == [.owner(Self.ledger), .container(.file(file))])
+    }
+
+    @Test("a reference from a production type's extension in a test target is a test's and gives no type edge")
+    func extensionInTests() throws {
+        let harness = try CouplingHarness()
+        defer { harness.remove() }
+        // As `extension Ledger { var alpha: Alpha { ... } }` there would.
+        let reference = IndexOccurrenceFact(
+            line: 15,
+            column: 1,
+            roles: IndexSymbolKind.Role.reference | IndexSymbolKind.RelationRole.containedBy,
+            usr: Self.alpha,
+            name: "Alpha",
+            kind: IndexSymbolKind.struct,
+            subkind: IndexSymbolKind.Subkind.plain,
+            properties: 0,
+            relations: [
+                IndexOccurrenceFact.Relation(
+                    roles: IndexSymbolKind.RelationRole.containedBy,
+                    usr: Self.ledger,
+                    name: "Ledger",
+                    kind: IndexSymbolKind.struct,
+                    subkind: IndexSymbolKind.Subkind.plain,
+                    properties: 0
+                )
+            ]
+        )
+
+        let graph = Self.graph(of: harness, adding: [reference], to: "Tests/IndexCoreTests/IndexCoreTests.swift")
+        let before = harness.graph.typeReferrers[Self.alpha]
+        let after = graph.typeReferrers[Self.alpha]
+        #expect(after?.tests.subtracting(before?.tests ?? []) == [.container(.symbol(Self.ledger))])
+        #expect(after?.sameModule == before?.sameModule && after?.otherModules == before?.otherModules)
+        #expect(graph.typeEdges == harness.graph.typeEdges)
     }
 
     @Test("""
