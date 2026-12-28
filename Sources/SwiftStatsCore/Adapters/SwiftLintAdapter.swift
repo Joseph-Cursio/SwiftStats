@@ -11,6 +11,15 @@
 //  because otherwise SwiftLint also applies any `.swiftlint.yml` in the
 //  directories above the package.
 //
+//  A configuration with an `included` list is linted differently: for each
+//  directory it is given, SwiftLint 0.65.1 lints the whole list and not the
+//  directory, so every finding came back once per target (issue 196). So a
+//  package with a configuration is linted with one empty directory first.
+//  With a list that gives the list's findings once, whatever file of the
+//  configuration names it; without one SwiftLint finds no file to lint, and
+//  the targets' directories follow. `SwiftLintAdapter+Included` does this
+//  and reads the list's findings.
+//
 
 import Foundation
 
@@ -19,12 +28,16 @@ enum SwiftLintAdapter {
     /// The collector's name.
     static let name = "swiftlint"
     /// SwiftLint's exit status when it found serious violations.
-    private static let foundErrors: Int32 = 2
+    static let foundErrors: Int32 = 2
     /// The lint run's arguments before the paths.
     static let lintArguments = ["lint", "--reporter", "json", "--quiet", "--force-exclude"]
 
     /// The configuration file SwiftLint reads at a package's root.
     static let configurationName = ".swiftlint.yml"
+    /// The option of a run under a configuration with an `included` list.
+    /// Runs with it don't compare with those before it, which counted the
+    /// list's findings once per target.
+    static let includedOption = "included: the configuration's list, linted once, for these paths only"
     /// How the empty configuration is shown in the collector's options.
     static let emptyConfigurationLabel = "<empty>"
 
@@ -43,7 +56,7 @@ enum SwiftLintAdapter {
         let hasConfig = FileManager.default.fileExists(atPath: root.appendingPathComponent(configurationName).path)
         let paths = paths(of: targets)
         let shownConfig = hasConfig ? configurationName : emptyConfigurationLabel
-        let options = [
+        var options = [
             (lintArguments + ["--config", shownConfig] + paths).joined(separator: " "),
             hasConfig ? "config: the package's .swiftlint.yml" : "config: none, so SwiftLint's defaults"
         ]
@@ -64,15 +77,17 @@ enum SwiftLintAdapter {
             let versionOutput = try ProcessRunner.run(executable: executable.path, arguments: ["version"], in: root)
             let version = String(bytes: versionOutput, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let output = try ProcessRunner.run(
-                executable: executable.path,
-                arguments: lintArguments + ["--config", config] + paths,
-                in: root,
-                accepting: [0, foundErrors]
-            )
+            let command = Command(executable: executable, config: config, root: root)
+            let findings: [RawFinding]
+            if hasConfig, let listed = try command.lintList(givenEmpty: directory) {
+                options.append(includedOption)
+                findings = ListedFiles(targets: targets, root: root).findings(for: listed)
+            } else {
+                findings = try command.lint(paths)
+            }
             return AdapterResult(
                 status: CollectorStatus(name: name, state: .ran, version: version, reason: nil, options: options),
-                findings: try decode(output.output).map { finding(for: $0, root: root) },
+                findings: findings,
                 warnings: nestedConfigurationWarnings(root: root, paths: paths)
             )
         } catch {
@@ -111,6 +126,12 @@ enum SwiftLintAdapter {
 
     /// `violation` as a raw finding, its path relative to `root`.
     static func finding(for violation: SwiftLintViolationRecord, root: URL) -> RawFinding {
+        finding(for: violation, file: violation.file.map { RelativePath.of($0, under: root) } ?? "")
+    }
+
+    /// `violation` as a raw finding in `file`, a path relative to the
+    /// package's folder, or empty for none.
+    static func finding(for violation: SwiftLintViolationRecord, file: String) -> RawFinding {
         RawFinding(
             tool: name,
             rule: violation.ruleIdentifier,
@@ -121,7 +142,7 @@ enum SwiftLintAdapter {
             symbol: nil,
             places: [
                 RawFinding.Place(
-                    file: violation.file.map { RelativePath.of($0, under: root) } ?? "",
+                    file: file,
                     line: violation.line,
                     column: violation.character
                 )

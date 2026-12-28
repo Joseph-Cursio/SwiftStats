@@ -94,12 +94,20 @@ struct SwiftLintAdapterTests {
             ".swiftlint.yml": "opt_in_rules: [force_unwrapping]\n"
         ])
         defer { package.remove() }
-        let tool = try FakeTool.make(outputs: ["0.65.1\n", "[]"], errorText: "", statuses: [0])
+        let tool = try FakeTool.make(
+            outputs: ["0.65.1\n", "", "[]"],
+            errorText: "Error: No lintable files found at paths: ''\n",
+            statuses: [0, 1, 0]
+        )
 
         let report = try package.scan(tools: Self.locator(tool))
 
         let lint = "lint --reporter json --quiet --force-exclude --config .swiftlint.yml Sources/Lib Tests/LibTests"
-        #expect(FakeTool.arguments(of: tool) == ["version", lint])
+        let arguments = FakeTool.arguments(of: tool)
+        #expect(arguments.first == "version")
+        // The empty folder, which SwiftLint finds nothing to lint in.
+        #expect(arguments.dropFirst().first?.contains("json --force-exclude --config .swiftlint.yml /") == true)
+        #expect(arguments.dropFirst(2) == [lint])
         let status = try #require(report.collectors.first { $0.name == "swiftlint" })
         #expect(status.options == [lint, "config: the package's .swiftlint.yml"])
         #expect(report.warnings.map(\.message) == [
