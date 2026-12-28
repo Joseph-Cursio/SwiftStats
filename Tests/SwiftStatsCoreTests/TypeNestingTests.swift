@@ -207,9 +207,9 @@ struct TypeNestingTests {
         #expect(IndexCarry.describesResults(warning))
         #expect(IndexCoupling.unplacedWarning([]) == nil)
         let many = Array(repeating: ownership.unplaced[0], count: 7)
-        #expect(IndexCoupling.unplacedWarning(many)?.message.hasSuffix(
-            Array(repeating: "Demo (\(file):3)", count: 5).joined(separator: ", ") + "; and 2 more"
-        ) == true)
+        let named = Array(repeating: "Demo (\(file):3)", count: 5).joined(separator: ", ")
+        #expect(IndexCoupling.unplacedWarning(many)?.message.hasSuffix(": " + named + "; and 2 more") == true)
+        #expect(IndexCoupling.unplacedWarning(Array(many.prefix(5)))?.message.hasSuffix(": " + named) == true)
     }
 
     @Test("siblings, unrelated types and a type whose name only starts with another's aren't nested")
