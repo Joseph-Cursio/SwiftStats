@@ -10,7 +10,8 @@
 //  byte order mark's record joins; a package's `.swiftlint.yml` setting
 //  of ignores_case_statements reaches the scores and the metrics; the
 //  warnings' texts and order are unchanged; and a subscript with no score
-//  warns unless it's scored through its accessors.
+//  warns unless it's scored through its accessors, which excuse nothing
+//  else they are in.
 //
 
 import Foundation
@@ -168,6 +169,20 @@ struct SyntaxRecordJoinTests {
                 file: "Sources/Lib/File.swift",
                 message: "no complexity score for Lib::Aa::subscript(_: Int) -> Int"
             )
+        ])
+    }
+
+    @Test("a function with no score warns though it holds an accessor, a local computed variable's")
+    func unscoredFunctionAroundAnAccessor() {
+        let beta = "func beta() -> Int {\n    var inner: Int { 1 }\n    return inner\n}\n"
+        let joined = Self.join(records: "func alpha() {}\n" + beta, walked: "func alpha() {}\n")
+        let accessor = joined.records.last
+
+        #expect(accessor?.kind == .accessor)
+        #expect(accessor?.parentKey == "Lib::func beta() -> Int")
+        #expect(joined.warnings.map(\.message) == [
+            "no complexity score for Lib::func beta() -> Int",
+            "no complexity score for Lib::func beta() -> Int / var inner: Int { get }"
         ])
     }
 }
