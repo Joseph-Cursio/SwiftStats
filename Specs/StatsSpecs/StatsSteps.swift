@@ -33,6 +33,8 @@ enum StatsSteps {
         try defineKilledScanSteps(in: &registry)
         try defineLeftOutSteps(in: &registry)
         try defineSwiftLintSteps(in: &registry)
+        try definePackageStorySteps(in: &registry)
+        try defineTerminalSteps(in: &registry)
         return registry
     }
 

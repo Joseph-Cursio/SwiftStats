@@ -124,17 +124,6 @@ struct KilledScanStory {
         }
     }
 
-    /// The `swiftstats` built beside this test bundle.
-    static func swiftstats() -> URL {
-        var info = Dl_info()
-        _ = dladdr(#dsohandle, &info)
-        var bundle = URL(fileURLWithPath: info.dli_fname.map { String(cString: $0) } ?? "/")
-        while bundle.pathExtension != "xctest", bundle.path != "/" {
-            bundle = bundle.deletingLastPathComponent()
-        }
-        return bundle.deletingLastPathComponent().appendingPathComponent("swiftstats")
-    }
-
     /// The file the process `identifier` has open as `descriptor`; nil when
     /// it isn't a file, or the process has ended.
     private static func path(of descriptor: Int32, in identifier: pid_t) -> URL? {
@@ -272,7 +261,7 @@ struct KilledScanStory {
         // coverage run of the specs if it were among the tests' own.
         let profile = folder.appendingPathComponent("scan-%p.profraw").path
         scan.environment = ProcessInfo.processInfo.environment.merging(["LLVM_PROFILE_FILE": profile]) { $1 }
-        scan.executableURL = Self.swiftstats()
+        scan.executableURL = try BuiltTool.swiftstats()
         scan.arguments = ["scan", package.path, "--\(step)", "--no-store", "--format", "json"]
         scan.standardOutput = output
         scan.standardError = FileHandle.nullDevice
