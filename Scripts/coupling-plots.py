@@ -36,6 +36,8 @@ BITS = ("edge", "sameTarget", "otherTarget", "ownerTarget", "foreignTarget", "ne
         "memberCase", "member", "siteAttributeName", "siteForeignPlain")
 # The bits a mask may leave open: the compiler adds occurrences of its own to a pair the source names.
 OPEN_BITS = ("implicit", "member")
+# Those of a constructor's call or a wrapper: the design doesn't say which of its occurrences are implicit.
+CALL_BITS = "implicit member"
 # The kinds of items, in the design's order (section 6.3), without those it marks "fan-out only".
 KINDS = ("buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", "identityShared",
          "crossModuleCycle", "crossModule", "systemModule", "reexport", "testScope", "extensionPlacement",
@@ -47,15 +49,33 @@ KINDS = ("buildConfiguration", "pluginTarget", "noIndexValue", "noSyntaxValue", 
 HOME_EDGE = "edge sameTarget ownerTarget"
 # Such an edge from a plain mention.
 HOME_PLAIN = HOME_EDGE + " typeMention sitePlain"
+# Such an edge from a mention on the way to a type nested in the one named.
+HOME_QUALIFIER = HOME_EDGE + " typeMention siteQualifier"
+# Such an edge from a mention in a default value or in an attribute's arguments.
+HOME_SIGNATURE = HOME_EDGE + " typeMention siteSignature"
+# Such an edge from an attribute's name.
+HOME_ATTRIBUTE = HOME_EDGE + " typeMention siteAttributeName"
+# The calls the compiler adds to a built body are implicit references to the builder.
+HOME_BUILDER = HOME_ATTRIBUTE + " implicit"
+# A type of Ext names a type of Core.
+ACROSS_EDGE = "edge otherTarget ownerTarget"
+# An extension in Ext of a type of Core names a type of Core.
+ABROAD_EDGE = "edge otherTarget foreignTarget"
+# An extension in Ext of a type of Core names a type of Ext.
+ABROAD_OWN_EDGE = "edge sameTarget foreignTarget"
+# A type of Core names another at home, and again in an extension in Ext.
+HOME_ABROAD_EDGE = "edge sameTarget otherTarget ownerTarget foreignTarget"
 # A container's plain mention of a type of its own target, which is no edge.
 BOX_PLAIN = "sameTarget typeMention sitePlain"
 
 SOURCES = ("rows", "limits", "cover", "pairs")
 BASE_FILE = "Sources/Base/Base.swift"
 CORE_FILE = "Sources/Core/Core.swift"
+OTHER_FILE = "Sources/Core/Other.swift"
 EXT_FILE = "Sources/Ext/Ext.swift"
 # The usual type that names another, the usual local type and the usual type named.
 OWN = "OwnNNNN"
+LOC = "LocNNNN"
 TGT = "TgtNNNN"
 # `End.within` of a local type whose function the index's side of a scan doesn't tell.
 UNTOLD = "(untold)"
@@ -293,6 +313,40 @@ def row_only(source, target, kind, must, may=""):
     return Link(end(source), end(target), mask(must, may), False, None, kind)
 
 
+def container_row(text, target, must=BOX_PLAIN, may="", form="record"):
+    """The row of a container that names a type of its own target."""
+    return row_only(Box(form, text), target, "ownerlessReferrer", must, may)
+
+
+def alias_row(target, must=BOX_PLAIN, path=CORE_FILE):
+    """The row of a file whose top-level typealias names `target`."""
+    return container_row(path, target, must, form="file")
+
+
+def local_link(owner, local, kind="nestingFamily"):
+    """`owner` names its own local type, as in `_ = LocNNNN.self`."""
+    return index_only(owner, local, kind, HOME_PLAIN)
+
+
+def placed(owner, local, target, must, may=""):
+    """The declaration of `local` names `target`. The index credits that to
+    `owner`, SwiftCodeMetrics to `local`: two edges, each on one side."""
+    return [index_only(owner, target, "localTypePlacement", must, may),
+            syntax_only(local, target, "localTypePlacement")]
+
+
+def nothing(source, target):
+    """Neither side has the pair."""
+    return Link(end(source), end(target), None, False, None, None)
+
+
+def no_record(name):
+    """The warning on a local type of Core whose enclosing function has no
+    record in the index: one in an initial value, or in an enum case's default
+    value."""
+    return "local type %s in %s: its enclosing function joins no record" % (name, CORE_FILE)
+
+
 def answer(links, cycles=(), warnings=()):
     return Answer(tuple(links), tuple(cycles), tuple(warnings))
 
@@ -372,17 +426,1847 @@ def files_of(package):
 
 
 # --------------------------------------------------------------------------
-# Rows by hand
+# Rows by hand: numbers 1 to 299
 
 
-def hand_rows():
-    """The control: a plain mention, where the two sides agree."""
-    return [case(1, "rows", "C01", "a stored property", """
+def control_rows():
+    """Group C: controls, where the two sides mostly agree."""
+    plain = agree(OWN, TGT, HOME_PLAIN)
+    called = agree(OWN, TGT, HOME_PLAIN, CALL_BITS)
+    conforming = agree(OWN, TGT, HOME_PLAIN, "implicit")
+    return [
+        case(1, "rows", "C01", "a stored property", """
 struct TgtNNNN {}
 struct OwnNNNN {
     var held: TgtNNNN?
 }
-""", [agree(OWN, TGT, HOME_PLAIN)], "d:521")]
+""", [plain], "d:662 d:538 s:1684"),
+        case(2, "rows", "C02", "a parameter and a result", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func pass(_ item: TgtNNNN) -> TgtNNNN { item }
+}
+""", [plain], "d:662 d:538 s:1687"),
+        case(3, "rows", "C02", "a thrown type", """
+struct TgtNNNN: Error {}
+struct OwnNNNN {
+    func risk() throws(TgtNNNN) {}
+}
+""", [plain], "d:662 d:538 s:1687"),
+        case(4, "rows", "C03", "a constructor in a body", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = TgtNNNN() }
+}
+""", [called], "d:662 d:538 d:554 s:1689"),
+        case(5, "rows", "C04", "static members in a body", """
+struct TgtNNNN {
+    static let limit = 1
+    static func reset() {}
+}
+struct OwnNNNN {
+    func run() {
+        _ = TgtNNNN.limit
+        TgtNNNN.reset()
+    }
+}
+""", [agree(OWN, TGT, HOME_PLAIN + " member", "implicit")], "d:662 d:535 d:523 s:1689"),
+        case(6, "rows", "C05", "an enum case's payload", """
+struct TgtNNNN {}
+enum OwnNNNN {
+    case one(TgtNNNN)
+}
+""", [plain], "d:662 d:538 s:1685"),
+        case(7, "rows", "C06", "a conformance", """
+protocol TgtNNNN {}
+struct OwnNNNN: TgtNNNN {}
+""", [conforming], "d:662 d:538 s:1680 s:1699"),
+        case(8, "rows", "C06", "a superclass", """
+class TgtNNNN {}
+class OwnNNNN: TgtNNNN {}
+""", [conforming], "d:662 d:538 s:1680 s:1698"),
+        case(9, "rows", "C06", "a refined protocol", """
+protocol TgtNNNN {}
+protocol OwnNNNN: TgtNNNN {}
+""", [conforming], "d:662 d:538 s:1680 s:1700"),
+        case(10, "rows", "C07", "a generic parameter's constraint", """
+protocol TgtNNNN {}
+struct OwnNNNN<Item: TgtNNNN> {}
+""", [plain], "d:662 d:538 s:1681"),
+        case(11, "rows", "C07", "a type's where clause", """
+protocol TgtNNNN {}
+struct OwnNNNN<Item> where Item: TgtNNNN {}
+""", [plain], "d:662 d:538 s:1681"),
+        case(12, "rows", "C07", "an associated type's constraint", """
+protocol TgtNNNN {}
+protocol OwnNNNN {
+    associatedtype Item: TgtNNNN
+}
+""", [plain], "d:662 d:538 s:1682"),
+        case(13, "rows", "C08", "a member typealias", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    typealias Short = TgtNNNN
+}
+""", [plain], "d:662 d:538 s:1686"),
+        case(14, "rows", "C09", "a wrapper on a stored property", """
+@propertyWrapper
+struct TgtNNNN {
+    var wrappedValue: Int
+}
+struct OwnNNNN {
+    @TgtNNNN var level = 1
+}
+""", [agree(OWN, TGT, HOME_ATTRIBUTE, CALL_BITS)], "d:749 d:563 d:750 s:1688"),
+        case(15, "rows", "C10", "an extension in another file", {
+            CORE_FILE: """
+struct TgtNNNN {}
+struct OwnNNNN {}
+""",
+            OTHER_FILE: """
+extension OwnNNNN {
+    func take(_ item: TgtNNNN) {}
+}
+"""}, [plain], "d:662 d:538 s:235 s:1687"),
+        case(16, "rows", "C11", "an extension's where clause", """
+struct TgtNNNN {}
+struct OwnNNNN<Item> {}
+extension OwnNNNN where Item == TgtNNNN {
+    func open() {}
+}
+""", [agree(OWN, TGT, HOME_EDGE + " typeMention siteExtensionHead")], "d:537 d:662 s:1681"),
+        case(17, "rows", "C12", "an extension's conformance, in another file", {
+            CORE_FILE: """
+protocol TgtNNNN {}
+struct OwnNNNN {}
+""",
+            OTHER_FILE: """
+extension OwnNNNN: TgtNNNN {}
+"""}, [conforming], "d:662 d:538 s:1683"),
+        case(18, "rows", "C13", "an argument of a local variable's attribute", """
+struct TgtNNNN { static let top = 9 }
+@propertyWrapper struct CapNNNN {
+    var wrappedValue: Int
+    init(wrappedValue: Int, _ top: Int) { self.wrappedValue = min(wrappedValue, top) }
+}
+struct OwnNNNN {
+    func run() {
+        @CapNNNN(TgtNNNN.top) var level = 1; level += 1
+    }
+}
+""", [agree(OWN, TGT, HOME_SIGNATURE + " member", "implicit"),
+      index_only(OWN, "CapNNNN", "attributeName", HOME_ATTRIBUTE, CALL_BITS)], "d:755 d:536 d:749 d:725"),
+        case(19, "rows", "C14", "an enum case pattern in a body", """
+enum TgtNNNN: Error { case gone }
+struct OwnNNNN {
+    func risk() throws {}
+    func run() {
+        do { try risk() } catch TgtNNNN.gone {} catch {}
+    }
+}
+""", [agree(OWN, TGT, HOME_PLAIN + " memberCase")], "d:548 d:550 d:662 s:1689"),
+        case(20, "rows", "C15", "an array type's metatype in a body", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = [TgtNNNN].self }
+}
+""", [plain], "d:662 d:538 s:1361 s:3296"),
+        case(21, "rows", "C15", "an array type's constructor in a body", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = [TgtNNNN]() }
+}
+""", [plain], "d:662 d:538 s:1361 s:3296"),
+        case(22, "rows", "C15", "an optional type's metatype in a body", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = TgtNNNN?.self }
+}
+""", [plain], "d:662 d:538 s:1361 s:3296"),
+        case(23, "rows", "C16", "a conditional cast", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run(_ value: Any) { _ = value as? TgtNNNN }
+}
+""", [plain], "d:662 d:538 s:1376 s:1689"),
+        case(24, "rows", "C16", "a type check", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run(_ value: Any) { _ = value is TgtNNNN }
+}
+""", [plain], "d:662 d:538 s:1376 s:1689"),
+        case(25, "rows", "C17", "a generic argument", """
+struct TgtNNNN {}
+struct BoxNNNN<Item> {}
+struct OwnNNNN {
+    var held: BoxNNNN<TgtNNNN>?
+}
+""", [plain, agree(OWN, "BoxNNNN", HOME_PLAIN)], "d:662 d:538 s:1348 s:1684"),
+        case(26, "rows", "C18", "a module's name before the type", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    var held: Core.TgtNNNN?
+}
+""", [plain], "d:546 d:662 s:1380 s:1381"),
+        case(27, "rows", "C18", "a module selector in a type", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    var held: Core::TgtNNNN?
+}
+""", [plain], "d:534 d:754 d:662 s:1380"),
+        case(28, "rows", "C18", "a module selector before a constructor", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = Core::TgtNNNN() }
+}
+""", [called], "d:534 d:754 d:662 s:1380"),
+        case(29, "rows", "C19", "a nested function's parameter", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        func take(_ item: TgtNNNN) {}
+    }
+}
+""", [plain], "d:662 d:538 s:1689 s:3274"),
+        case(30, "rows", "C19", "a closure in a method", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        [1].forEach { _ in _ = TgtNNNN() }
+    }
+}
+""", [called], "d:662 d:538 s:1689"),
+        case(31, "rows", "C20", "a protocol's requirement", """
+struct TgtNNNN {}
+protocol OwnNNNN {
+    func take(_ item: TgtNNNN)
+}
+""", [plain], "d:662 d:538 s:3246"),
+        case(32, "rows", "C20", "a method in a protocol's extension", """
+struct TgtNNNN {}
+protocol OwnNNNN {}
+extension OwnNNNN {
+    func run() { _ = TgtNNNN() }
+}
+""", [called], "d:662 d:538 s:235 s:1689"),
+        case(33, "rows", "C21", "a static property's initial value", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    static let held = TgtNNNN()
+}
+""", [called], "d:662 d:538 s:3239"),
+        case(34, "rows", "C22", "a key path's root", """
+struct TgtNNNN { var total = 1 }
+struct OwnNNNN {
+    let path = \\TgtNNNN.total
+}
+""", [agree(OWN, TGT, HOME_PLAIN + " member", "implicit")], "d:662 d:535 d:538 d:523 s:1346"),
+        case(35, "rows", "C23", "a generic parameter with a type's name", """
+struct TgtNNNN {}
+struct OwnNNNN<TgtNNNN> {
+    var held: TgtNNNN?
+}
+""", [nothing(OWN, TGT)], "d:517 d:662 s:1711"),
+        case(36, "rows", "C24", "an alias of another module's type", {
+            CORE_FILE: """
+public struct TgtNNNN {}
+""",
+            EXT_FILE: """
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN {
+    var held: AliNNNN?
+}
+"""}, [nothing(End(OWN, "Ext"), TGT),
+       row_only(Box("file", EXT_FILE), TGT, None, "otherTarget typeMention sitePlain")], "d:734 d:667 d:512 s:1714"),
+        case(37, "rows", "C25", "a type named directly and through an alias", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN {
+    var one: AliNNNN?
+    var two: TgtNNNN?
+}
+""", [plain, alias_row(TGT)], "d:662 d:538 d:734 d:726"),
+        # The characters before the mention must stand on its line: the index counts bytes.
+        case(38, "rows", "C27", "a mention after characters of several bytes", """
+enum TgtNNNN { struct Item {} }
+/* \u00e9\u00e9 \U0001F9ED */ struct OwnNNNN { var held: TgtNNNN.Item? }
+""", [index_only(OWN, TGT, "qualifierReference", HOME_QUALIFIER),
+      agree(OWN, "TgtNNNN.Item", HOME_PLAIN)], "d:723 d:534 d:535 d:546 s:1392"),
+    ]
+
+
+def condition_rows():
+    """Group B: a type or a reference under an `#if`."""
+    left_out = syntax_only(OWN, TGT, "buildConfiguration")
+    return [
+        case(50, "rows", "B01", "the naming type is inactive", """
+struct TgtNNNN {}
+#if NEVER
+struct OwnNNNN {
+    var held: TgtNNNN?
+}
+#endif
+""", [left_out], "d:710 d:833 s:275", inactive=(OWN,)),
+        case(51, "rows", "B02", "the named type is inactive", """
+#if NEVER
+struct TgtNNNN {}
+struct TwoNNNN { var held: TgtNNNN? }
+#endif
+struct OwnNNNN {
+    #if NEVER
+    var held: TgtNNNN?
+    #endif
+}
+""", [left_out, syntax_only("TwoNNNN", TGT, "buildConfiguration")], "d:710 d:833 s:275", inactive=(TGT, "TwoNNNN")),
+        case(52, "rows", "B03", "a type nested in an inactive one", """
+struct TgtNNNN {}
+#if NEVER
+struct OutNNNN {
+    struct Inn { var held: TgtNNNN? }
+}
+#endif
+""", [syntax_only("OutNNNN.Inn", TGT, "buildConfiguration")], "d:710 d:833 s:275",
+             inactive=("OutNNNN", "OutNNNN.Inn")),
+        case(53, "rows", "B04", "an inactive reference in a body", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        #if !os(macOS)
+        _ = TgtNNNN()
+        #endif
+    }
+}
+""", [left_out], "d:802 d:799 d:833 s:275"),
+        case(54, "rows", "B04", "an inactive stored property", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    #if !os(macOS)
+    var held: TgtNNNN?
+    #endif
+}
+""", [left_out], "d:802 d:799 d:833 s:275"),
+        case(55, "rows", "B05", "a type declared in both branches", """
+struct TgtNNNN {}
+struct OthNNNN {}
+#if NEVER
+struct OwnNNNN { var held: TgtNNNN? }
+#else
+struct OwnNNNN { var held: OthNNNN? }
+#endif
+""", [left_out, agree(OWN, "OthNNNN", HOME_PLAIN)], "d:802 d:710 d:662 s:3289"),
+        case(56, "rows", "B06", "one inactive reference and one outside", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    var held: TgtNNNN?
+    #if NEVER
+    var spare: TgtNNNN?
+    #endif
+}
+""", [agree(OWN, TGT, HOME_PLAIN)], "d:803 d:538"),
+        case(57, "rows", "B07", "an inactive extension of an outside type", """
+struct TgtNNNN {}
+#if NEVER
+extension Array {
+    func take(_ item: TgtNNNN) {}
+}
+#endif
+""", [syntax_only(End("Array", group=True), TGT, "extensionPlacement")], "d:706 d:720 d:802 d:833 s:239"),
+        case(58, "rows", "B08", "a mention through an alias, in an inactive branch", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN {
+    #if NEVER
+    var held: AliNNNN?
+    #endif
+}
+""", [syntax_only(OWN, TGT, "typealiasExpansion"), alias_row(TGT)], "d:734 d:802 d:833 d:726"),
+        case(59, "rows", "B09", "a block the compiler doesn't parse", """
+struct TgtNNNN {}
+#if compiler(>=99.0)
+struct OwnNNNN {
+    var held: TgtNNNN?
+}
+#endif
+""", [left_out], "d:710 d:833 s:275", inactive=(OWN,)),
+        case(60, "rows", "B11", "a reference in an active branch", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    #if os(macOS)
+    var held: TgtNNNN?
+    #endif
+}
+""", [agree(OWN, TGT, HOME_PLAIN)], "d:803 d:538"),
+    ]
+
+
+def family_rows():
+    """Group F: both types in one nesting family."""
+    one, two = "OwnNNNN.One", "OwnNNNN.Two"
+    inner_row = "sameTarget ownerTarget nested typeMention sitePlain"
+    in_run = End(LOC, within="run")
+    in_inner = End(LOC, within="inner")
+    in_value = End(LOC, within="count")
+    middle = End("MidNNNN", within="run")
+
+    def kin(source, target, must=HOME_PLAIN, may=""):
+        return index_only(source, target, "nestingFamily", must, may)
+
+    def ring(*members):
+        return [Cycle("index", tuple(end(member) for member in members), "nestingFamily")]
+
+    return [
+        case(65, "rows", "F01", "two siblings naming each other", """
+enum OwnNNNN {
+    struct One { var twos: [Two] = [] }
+    struct Two { var ones: [One] = [] }
+}
+""", [kin(one, two), kin(two, one)], "d:721 d:832 d:844 s:242", cycles=ring(one, two)),
+        case(66, "rows", "F02", "parent and child naming each other", """
+struct OwnNNNN {
+    var kids: [Inn] = []
+    struct Inn { var host: [OwnNNNN] = [] }
+}
+""", [row_only(OWN, "OwnNNNN.Inn", "nestingFamily", inner_row),
+      row_only("OwnNNNN.Inn", OWN, "nestingFamily", inner_row)], "d:721 d:515 d:832 s:1710"),
+        case(67, "rows", "F03", "a private type and its sibling", """
+struct OwnNNNN {
+    private struct One { var twos: [Two] = [] }
+    struct Two {}
+}
+""", [kin(End(one, file=CORE_FILE), two)], "d:741 d:721 d:832"),
+        case(68, "rows", "F04", "a sibling in another file's extension", {
+            CORE_FILE: """
+struct OwnNNNN {
+    struct Two {}
+}
+""",
+            OTHER_FILE: """
+extension OwnNNNN {
+    struct One { var twos: [Two] = [] }
+}
+"""}, [kin(one, two)], "d:721 d:832 s:235 s:242"),
+        case(69, "rows", "F05", "a type and its local type", """
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { func take(_ host: OwnNNNN) {} }
+        _ = LocNNNN()
+    }
+}
+""", [kin(OWN, in_run, HOME_PLAIN, CALL_BITS), kin(in_run, OWN)], "d:721 d:832 d:844 s:234 s:242",
+             cycles=ring(OWN, in_run)),
+        case(70, "rows", "F06", "a local type of a local type, naming the outermost type", """
+struct OwnNNNN {
+    func run() {
+        struct MidNNNN {
+            func inner() {
+                struct LocNNNN { func take(_ host: OwnNNNN) {} }; _ = LocNNNN.self
+            }
+        }
+        _ = MidNNNN.self
+    }
+}
+""", [kin(in_inner, OWN), kin(OWN, middle), kin(middle, in_inner)], "d:822 d:721 d:832 d:844 s:242",
+             cycles=ring(OWN, middle, in_inner)),
+        case(71, "rows", "F07", "a local type in a property's initial value", """
+struct OwnNNNN {
+    var count: Int = {
+        struct LocNNNN { func size() -> Int { 1 } }
+        return LocNNNN().size()
+    }()
+}
+""", [kin(OWN, in_value, HOME_PLAIN + " member", "implicit")], "d:721 d:832 d:378 s:242",
+             warnings=[no_record(LOC)]),
+        case(72, "rows", "F08", "a local type in a local type's initial value, naming the outermost type", """
+struct OwnNNNN {
+    func run() {
+        struct MidNNNN {
+            var count: Int = {
+                struct LocNNNN { func take(_ host: OwnNNNN) {} }; return 1
+            }()
+        }
+        _ = MidNNNN.self
+    }
+}
+""", [kin(in_value, OWN), kin(OWN, middle)], "d:812 d:721 d:832 d:378 s:242", warnings=[no_record(LOC)]),
+        case(73, "rows", "F09", "two local types of one method", """
+struct OwnNNNN {
+    func run() {
+        struct TwoNNNN {}
+        struct LocNNNN { func take(_ item: TwoNNNN) {} }
+        _ = LocNNNN.self
+    }
+}
+""", [kin(in_run, End("TwoNNNN", within="run")), kin(OWN, in_run)], "d:721 d:832 s:234 s:242"),
+        case(74, "rows", "F10", "siblings in a type written with backticks", """
+struct `OwnNNNN` {
+    struct One { var twos: [Two] = [] }
+    struct Two {}
+}
+""", [kin("`OwnNNNN`.One", "`OwnNNNN`.Two")], "d:721 d:832 s:242"),
+        case(75, "rows", "F11", "an extension that leaves the backticks out", """
+struct `OwnNNNN` {}
+extension OwnNNNN {
+    struct Inn { var host: [OwnNNNN] = [] }
+}
+""", [row_only("OwnNNNN.Inn", "`OwnNNNN`", "nestingFamily", inner_row)], "d:721 d:515 d:832"),
+        case(76, "rows", "F14", "a type nested in an extension, naming the extended type", """
+struct OwnNNNN {}
+extension OwnNNNN {
+    struct Inn { var host: [OwnNNNN] = [] }
+}
+""", [row_only("OwnNNNN.Inn", OWN, "nestingFamily", inner_row)], "d:721 d:515 d:832 s:242"),
+    ]
+
+
+def cycle_rows():
+    """Group K: cycles that one side has, or both."""
+    there = agree(OWN, TGT, HOME_PLAIN)
+    back = agree(TGT, OWN, HOME_PLAIN)
+    pair = (end(OWN), end(TGT))
+    make_own = container_row("makeOwnNNNN", OWN, may=CALL_BITS)
+    take_own = container_row("takeOwnNNNN", OWN)
+    three = End("ThrNNNN")
+    local = End(LOC, within="run")
+    abroad = End("AbrNNNN", "Ext")
+
+    def ring(kind, side="index"):
+        return [Cycle(side, pair, kind)]
+
+    return [
+        case(80, "rows", "K01", "a cycle both sides have", """
+struct OwnNNNN { var held: [TgtNNNN] = [] }
+struct TgtNNNN { var host: [OwnNNNN] = [] }
+""", [there, back], "d:672 d:662 s:1778"),
+        case(81, "rows", "K02", "a cycle closed by a qualifier", """
+struct OwnNNNN {
+    var held: [TgtNNNN] = []
+    struct Inn {}
+}
+struct TgtNNNN { var item: OwnNNNN.Inn? }
+""", [there, agree(TGT, "OwnNNNN.Inn", HOME_PLAIN),
+      index_only(TGT, OWN, "qualifierReference", HOME_QUALIFIER)],
+             "d:844 d:723 d:832 s:1690", cycles=ring("qualifierReference")),
+        case(82, "rows", "K02", "a cycle closed by a default value", """
+struct OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {
+    func take(_ kind: Any.Type = OwnNNNN.self) {}
+}
+""", [there, index_only(TGT, OWN, "signatureExpression", HOME_SIGNATURE)],
+             "d:844 d:724 d:536 d:832", cycles=ring("signatureExpression")),
+        case(83, "rows", "K02", "a cycle closed by a result builder", """
+@resultBuilder
+struct OwnNNNN {
+    var held: TgtNNNN?
+    static func buildBlock(_ part: Int) -> Int { part }
+}
+struct TgtNNNN {
+    @OwnNNNN var count: Int { 1 }
+}
+""", [there, index_only(TGT, OWN, "attributeName", HOME_BUILDER)],
+             "d:844 d:725 d:749 d:751 d:832", cycles=ring("attributeName")),
+        case(84, "rows", "K02", "a cycle closed by an inferred member", """
+struct OwnNNNN {
+    var held: TgtNNNN?
+    var total: Int { 1 }
+}
+func makeOwnNNNN() -> OwnNNNN { OwnNNNN() }
+struct TgtNNNN {
+    func run() { _ = makeOwnNNNN().total }
+}
+""", [there, make_own, index_only(TGT, OWN, "inferredReceiver", HOME_EDGE + " member", "implicit")],
+             "d:844 d:730 d:726 d:832", cycles=ring("inferredReceiver")),
+        case(85, "rows", "K02", "a cycle closed by an implicit enum case", """
+enum OwnNNNN {
+    case calm
+    case full(TgtNNNN)
+}
+func takeOwnNNNN(_ item: OwnNNNN) {}
+struct TgtNNNN {
+    func run() { takeOwnNNNN(.calm) }
+}
+""", [there, take_own, index_only(TGT, OWN, "implicitMemberCase", HOME_EDGE + " memberCase", "implicit")],
+             "d:844 d:731 d:726 d:832", cycles=ring("implicitMemberCase")),
+        case(86, "rows", "K02", "a cycle closed by a literal", """
+struct OwnNNNN: ExpressibleByBooleanLiteral {
+    var held: TgtNNNN?
+    init(booleanLiteral value: Bool) {}
+}
+func takeOwnNNNN(_ item: OwnNNNN) {}
+struct TgtNNNN {
+    func run() { takeOwnNNNN(true) }
+}
+""", [there, take_own, index_only(TGT, OWN, "implicitOnly", HOME_EDGE + " implicit")],
+             "d:844 d:736 d:726 d:832", cycles=ring("implicitOnly")),
+        case(87, "rows", "K02", "a cycle closed by a default value and an extension abroad", {
+            CORE_FILE: """
+public struct OwnNNNN { var held: TgtNNNN? }
+public struct TgtNNNN {
+    func take(_ kind: Any.Type = OwnNNNN.self) {}
+}
+""",
+            EXT_FILE: """
+extension TgtNNNN {
+    func open(_ host: OwnNNNN) {}
+}
+"""}, [there, index_only(TGT, OWN, "extensionPlacement",
+                         HOME_ABROAD_EDGE + " typeMention siteSignature siteForeignPlain")],
+             "d:844 d:720 d:820 d:832", cycles=ring("extensionPlacement")),
+        case(88, "rows", "K03", "a cycle closed through an alias", """
+struct OwnNNNN { var held: [TgtNNNN] = [] }
+typealias AliNNNN = OwnNNNN
+struct TgtNNNN { var host: [AliNNNN] = [] }
+""", [there, alias_row(OWN), syntax_only(TGT, OWN, "typealiasExpansion")], "d:844 d:734 d:833 d:726",
+             cycles=ring("typealiasExpansion", "syntax")),
+        case(89, "rows", "K04", "a cycle of three in the index, of two in the syntax", """
+struct OwnNNNN { var held: [TgtNNNN] = [] }
+struct TgtNNNN {
+    var host: [OwnNNNN] = []
+    func run() { _ = makeThrNNNN().total }
+}
+struct ThrNNNN {
+    var host: [OwnNNNN] = []
+    var total: Int { 1 }
+}
+func makeThrNNNN() -> ThrNNNN { ThrNNNN() }
+""", [there, back, agree(three, OWN, HOME_PLAIN),
+      index_only(TGT, three, "inferredReceiver", HOME_EDGE + " member", "implicit"),
+      container_row("makeThrNNNN", three, may=CALL_BITS)], "d:672 d:844 d:730 d:726 d:832",
+             cycles=[Cycle("index", pair + (three,), "inferredReceiver"),
+                     Cycle("syntax", pair, "inferredReceiver")]),
+        case(90, "rows", "K05", "a cycle with an inactive type", """
+struct OwnNNNN {
+    #if NEVER
+    var held: [TgtNNNN] = []
+    #endif
+}
+#if NEVER
+struct TgtNNNN { var host: [OwnNNNN] = [] }
+#endif
+""", [syntax_only(OWN, TGT, "buildConfiguration"), syntax_only(TGT, OWN, "buildConfiguration")],
+             "d:843 d:710 d:833", inactive=(TGT,), cycles=ring("buildConfiguration", "syntax")),
+        case(91, "rows", "K06", "a cycle across modules beside one in a module", {
+            CORE_FILE: """
+public struct OwnNNNN { var held: [TgtNNNN] = [] }
+public struct TgtNNNN { var host: [OwnNNNN] = [] }
+""",
+            EXT_FILE: """
+extension OwnNNNN {
+    func give() -> AbrNNNN? { nil }
+}
+struct AbrNNNN { var host: OwnNNNN? }
+"""}, [there, back,
+       index_only(OWN, abroad, "crossModule", ABROAD_OWN_EDGE + " typeMention siteForeignPlain"),
+       syntax_only(End(OWN, "Ext", group=True), abroad, "extensionPlacement"),
+       index_only(abroad, OWN, "crossModule", ACROSS_EDGE + " typeMention sitePlain")],
+             "d:715 d:842 d:844 d:716 d:720 d:832 d:833",
+             cycles=[Cycle("index", pair + (abroad,), "crossModuleCycle"),
+                     Cycle("syntax", pair, "crossModule")]),
+        case(92, "rows", "K07", "a cycle closed by a local type's property", """
+struct TgtNNNN { var host: [OwnNNNN] = [] }
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+}
+""", [back, *placed(OWN, local, TGT, HOME_PLAIN)], "d:844 d:722 d:832 d:833",
+             cycles=ring("localTypePlacement")),
+        case(93, "rows", "K10", "a cycle closed by an inactive reference", """
+struct OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {
+    func run() {
+        #if !os(macOS)
+        _ = OwnNNNN()
+        #endif
+    }
+}
+""", [there, syntax_only(TGT, OWN, "buildConfiguration")], "d:802 d:844 d:833",
+             cycles=ring("buildConfiguration", "syntax")),
+    ]
+
+
+def local_type_rows():
+    """Group L: local types that SwiftStats gets right. The others are known
+    limits."""
+    in_run = End(LOC, within="run")
+    in_walk = End(LOC, within="walk")
+    in_value = End(LOC, within="value")
+    return [
+        case(101, "rows", "L01", "a local type in a method", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN) + [nothing(OWN, in_run)], "d:722 d:832 d:833"),
+        case(102, "rows", "L01", "a local type its method also names", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+        _ = LocNNNN.self
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN) + [local_link(OWN, in_run)], "d:722 d:721 s:242"),
+        case(103, "rows", "L02", "in a method of an extension", """
+struct TgtNNNN {}
+struct OwnNNNN {}
+extension OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN), "d:722"),
+        case(104, "rows", "L03", "in a local type's method", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct MidNNNN {
+            func walk() {
+                struct LocNNNN { var held: TgtNNNN? }
+            }
+        }
+    }
+}
+""", placed(End("MidNNNN", within="run"), End(LOC, within="walk"), TGT, HOME_PLAIN)
+             + [nothing(OWN, TGT)], "d:722"),
+        case(105, "rows", "L04", "in a stored property's initial value", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    let value: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()
+}
+""", placed(OWN, in_value, TGT, HOME_PLAIN), "d:722 d:378", warnings=[no_record(LOC)]),
+        case(106, "rows", "L04", "in a lazy property's initial value", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    lazy var value: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()
+}
+""", placed(OWN, in_value, TGT, HOME_PLAIN), "d:722 d:378", warnings=[no_record(LOC)]),
+        case(107, "rows", "L05", "in a nested function", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        func walk() {
+            struct LocNNNN { var held: TgtNNNN? }
+        }
+    }
+}
+""", placed(OWN, End(LOC, within="walk"), TGT, HOME_PLAIN), "d:722"),
+        case(108, "rows", "L05", "in a function nested in an extension's method", """
+struct TgtNNNN {}
+struct OwnNNNN {}
+extension OwnNNNN {
+    func run() {
+        func walk() {
+            struct LocNNNN { var held: TgtNNNN? }
+        }
+    }
+}
+""", placed(OWN, End(LOC, within="walk"), TGT, HOME_PLAIN), "d:722"),
+        case(109, "rows", "L06", "in the initial value of an extension's static property", """
+struct TgtNNNN {}
+struct OwnNNNN {}
+extension OwnNNNN {
+    static let value: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()
+}
+""", placed(OWN, in_value, TGT, HOME_PLAIN), "d:722 d:378", warnings=[no_record(LOC)]),
+        case(110, "rows", "L06", "the same with a private owner", """
+struct TgtNNNN {}
+private struct OwnNNNN {}
+extension OwnNNNN {
+    static let value: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()
+}
+""", placed(End(OWN, file=CORE_FILE), in_value, TGT, HOME_PLAIN), "d:722 d:378",
+             warnings=[no_record(LOC)]),
+        case(111, "rows", "L07", "nested in a local type of a global's initial value", """
+struct TgtNNNN {}
+let globalNNNN: Int = {
+    struct OutNNNN {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+    return 1
+}()
+""", placed(End("OutNNNN", within="global"), End("OutNNNN.LocNNNN", within="global"), TGT, HOME_PLAIN),
+             "d:722 d:810 d:378", warnings=[no_record("OutNNNN"), no_record("OutNNNN.LocNNNN")]),
+        case(112, "rows", "L08", "in the initial value of a local type's stored property", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct OutNNNN {
+            let value: Int = { struct LocNNNN { var held: TgtNNNN? }; return 1 }()
+        }
+    }
+}
+""", placed(OWN, in_value, TGT, HOME_PLAIN) + [nothing(End("OutNNNN", within="run"), TGT)],
+             "d:808 d:810 d:722 d:378", warnings=[no_record(LOC)]),
+        case(113, "rows", "L09", "in the default value of a local enum's case", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        enum OutNNNN {
+            case one(Int = { struct LocNNNN { var held: TgtNNNN? }; return 1 }())
+        }
+    }
+}
+""", placed(End("OutNNNN", within="run"), End(LOC, within="one"), TGT, HOME_SIGNATURE)
+             + [nothing(OWN, TGT)], "d:811 d:824 d:536 d:378", warnings=[no_record(LOC)]),
+        case(114, "rows", "L10", "in a parameter's default value", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run(_ count: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()) {}
+}
+""", placed(OWN, in_run, TGT, HOME_SIGNATURE), "d:722 d:824 d:536"),
+        case(115, "rows", "L11", "the owner's default value and the local type's method", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run(_ kind: Any.Type = TgtNNNN.self) {
+        struct LocNNNN {
+            func take(_ item: TgtNNNN) {}
+        }
+    }
+}
+""", [index_only(OWN, TGT, "signatureExpression", HOME_SIGNATURE),
+      agree(in_run, TGT, HOME_PLAIN)], "d:823 d:724"),
+        case(116, "rows", "L12", "the same, and the local type's stored property", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run(_ kind: Any.Type = TgtNNNN.self) {
+        struct LocNNNN {
+            var held: TgtNNNN?
+            func take(_ item: TgtNNNN) {}
+        }
+    }
+}
+""", [index_only(OWN, TGT, "localTypePlacement", HOME_SIGNATURE + " sitePlain"),
+      agree(in_run, TGT, HOME_PLAIN)], "d:823 d:722"),
+        case(117, "rows", "L13", "the owner and the local type each hold it", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    var held: TgtNNNN?
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+}
+""", [agree(OWN, TGT, HOME_PLAIN), syntax_only(in_run, TGT, "localTypePlacement")], "d:722"),
+        case(118, "rows", "L14", "a local type's conformance", """
+protocol TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN: TgtNNNN {}
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN, "implicit"), "d:722 d:824"),
+        case(119, "rows", "L14", "a local enum's payload", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        enum LocNNNN { case one(TgtNNNN) }
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN), "d:722 d:823"),
+        case(120, "rows", "L14", "a local type's own typealias", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { typealias Kept = TgtNNNN }
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN), "d:722 d:823"),
+        case(121, "rows", "L14", "a local type's constraint", """
+protocol TgtNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN<Item: TgtNNNN> {}
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN), "d:722 d:823"),
+        case(122, "rows", "L15", "a local type that holds an alias", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: AliNNNN? }
+    }
+}
+""", [syntax_only(in_run, TGT, "typealiasExpansion"), nothing(OWN, TGT), alias_row(TGT)], "d:734 d:722 d:726"),
+        case(123, "rows", "L16", "a local type's conformance through a composition's alias", """
+protocol TgtNNNN {}
+protocol TwoNNNN {}
+typealias AliNNNN = TgtNNNN & TwoNNNN
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN: AliNNNN {}
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_EDGE + " implicit")
+             + placed(OWN, in_run, "TwoNNNN", HOME_EDGE + " implicit")
+             + [alias_row(TGT), alias_row("TwoNNNN")], "d:824 d:722 s:3247"),
+        # Both types named Pair must start on one line.
+        case(124, "rows", "L22", "the owner starts on a line with its namesake", """
+struct TgtNNNN {}
+enum OneNNNN { struct Pair { let here = 1 } }; enum OwnNNNN { struct Pair {
+    static let value: Int = { struct LocNNNN { var held: TgtNNNN? }; return 1 }()
+} }
+""", placed("OwnNNNN.Pair", in_value, TGT, HOME_PLAIN) + [nothing("OneNNNN.Pair", TGT)],
+             "d:768 d:769 d:722 d:378", warnings=[no_record(LOC)]),
+        # Both types named LocNNNN must start on one line.
+        case(125, "rows", "L23", "a local type starts on a line with its namesake", """
+struct TgtNNNN {}
+struct LocNNNN {}; enum OwnNNNN { static let value: Int = { struct LocNNNN { var held: TgtNNNN? }
+    return 1
+}() }
+""", [index_only(OWN, TGT, "localTypePlacement", HOME_PLAIN),
+      syntax_only(in_value, TGT, "identityShared")], "d:773 d:714 d:722 d:378",
+             warnings=[no_record(LOC)]),
+        case(126, "rows", "L26", "one name in a method and in the function nested in it", """
+struct TgtNNNN {}
+struct TwoNNNN {}
+struct OwnNNNN {
+    func run() {
+        struct LocNNNN { var held: TgtNNNN? }
+        func walk() {
+            struct LocNNNN { var other: TwoNNNN? }
+            _ = LocNNNN.self
+        }
+        _ = LocNNNN.self
+    }
+}
+""", placed(OWN, in_run, TGT, HOME_PLAIN) + placed(OWN, in_walk, "TwoNNNN", HOME_PLAIN)
+             + [local_link(OWN, in_run), local_link(OWN, in_walk)], "d:374 d:384 d:722 d:721"),
+    ]
+
+
+def qualifier_rows():
+    """Group Q: a type named on the way to one nested in it."""
+    outer = index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER)
+    middle = index_only(OWN, "OutNNNN.Mid", "qualifierReference", HOME_QUALIFIER)
+    # A nested typealias is a member of the type around it (d:523).
+    away = index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER + " member")
+    return [
+        case(131, "rows", "Q01", "a qualifier in a stored property's type", """
+struct OutNNNN { struct Item {} }
+struct OwnNNNN { var held: OutNNNN.Item? }
+""", [outer, agree(OWN, "OutNNNN.Item", HOME_PLAIN)], "d:535 d:723 s:1690"),
+        case(132, "rows", "Q02", "a qualifier and an inferred member", """
+struct OutNNNN {
+    struct Item {}
+    var total = 1
+}
+func makeNNNN() -> OutNNNN { OutNNNN() }
+struct OwnNNNN {
+    var held: OutNNNN.Item?
+    func run() { _ = makeNNNN().total }
+}
+""", [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER + " member", "implicit"),
+      agree(OWN, "OutNNNN.Item", HOME_PLAIN),
+      container_row("makeNNNN", "OutNNNN", may=CALL_BITS)], "d:723 d:726"),
+        case(133, "rows", "Q03", "a chain of three in a type", """
+enum OutNNNN { enum Mid { struct Item {} } }
+struct OwnNNNN { var held: OutNNNN.Mid.Item? }
+""", [outer, middle, agree(OWN, "OutNNNN.Mid.Item", HOME_PLAIN)], "d:543 d:723"),
+        case(134, "rows", "Q04", "a chain of three that makes a value", """
+enum OutNNNN { enum Mid { struct Item {} } }
+struct OwnNNNN {
+    func run() { _ = OutNNNN.Mid.Item() }
+}
+""", [outer, middle, agree(OWN, "OutNNNN.Mid.Item", HOME_PLAIN, CALL_BITS)], "d:544 d:546 d:723 s:3235"),
+        case(135, "rows", "Q04", "a chain of three before .self", """
+enum OutNNNN { enum Mid { struct Item {} } }
+struct OwnNNNN {
+    func run() { _ = OutNNNN.Mid.Item.self }
+}
+""", [outer, middle, agree(OWN, "OutNNNN.Mid.Item", HOME_PLAIN)], "d:544 d:546 d:723 s:3235"),
+        case(136, "rows", "Q04", "a chain with a generic middle part", """
+enum OutNNNN { enum Mid<Kind> { struct Item {} } }
+struct OwnNNNN {
+    var held: OutNNNN.Mid<Int>.Item?
+}
+""", [outer, middle, agree(OWN, "OutNNNN.Mid.Item", HOME_PLAIN)], "d:544 d:723 s:3246"),
+        case(137, "rows", "Q05", "a middle part before a static member", """
+enum OutNNNN {
+    struct Mid { static let shared = Mid() }
+}
+struct OwnNNNN {
+    func run() { _ = OutNNNN.Mid.shared }
+}
+""", [outer, agree(OWN, "OutNNNN.Mid", HOME_PLAIN + " member", "implicit")], "d:546 d:723"),
+        case(138, "rows", "Q06", "an explicit initialiser of a nested type", """
+enum OutNNNN {
+    struct Item { var count: Int }
+}
+struct OwnNNNN {
+    func run() { _ = OutNNNN.Item.init(count: 1) }
+}
+""", [outer, agree(OWN, "OutNNNN.Item", HOME_PLAIN, CALL_BITS)], "d:554 d:723"),
+        case(139, "rows", "Q06", "an explicit initialiser", """
+struct TgtNNNN {}
+struct OwnNNNN {
+    func run() { _ = TgtNNNN.init() }
+}
+""", [agree(OWN, TGT, HOME_PLAIN, CALL_BITS)], "d:554"),
+        case(140, "rows", "Q07", "a nested alias and a static method", """
+struct TgtNNNN { static func make() {} }
+enum OutNNNN { typealias Away = TgtNNNN }
+struct OwnNNNN {
+    func run() { OutNNNN.Away.make() }
+}
+""", [away, agree(OWN, TGT, HOME_EDGE + " member"), agree("OutNNNN", TGT, HOME_PLAIN)], "d:556 d:723 d:734 s:1392"),
+        case(141, "rows", "Q08", "a nested alias before .self", """
+struct TgtNNNN {}
+enum OutNNNN { typealias Away = TgtNNNN }
+struct OwnNNNN {
+    func run() { _ = OutNNNN.Away.self }
+}
+""", [away, syntax_only(OWN, TGT, "typealiasExpansion"),
+      agree("OutNNNN", TGT, HOME_PLAIN)], "d:556 d:723 d:734 s:1392"),
+        case(142, "rows", "Q09", "a nested alias as a type", """
+struct TgtNNNN {}
+enum OutNNNN { typealias Away = TgtNNNN }
+struct OwnNNNN { var held: OutNNNN.Away? }
+""", [away, syntax_only(OWN, TGT, "typealiasExpansion"),
+      agree("OutNNNN", TGT, HOME_PLAIN)], "d:556 d:723 d:734 s:1392"),
+        case(143, "rows", "Q10", "a pattern through a nested alias", """
+enum TgtNNNN: Error { case gone }
+enum OutNNNN { typealias Away = TgtNNNN }
+struct OwnNNNN {
+    func risk() throws {}
+    func run() {
+        do { try risk() } catch OutNNNN.Away.gone {} catch {}
+    }
+}
+""", [away, agree(OWN, TGT, HOME_PLAIN + " memberCase"),
+      agree("OutNNNN", TGT, HOME_PLAIN)], "d:555 d:556 d:723 s:1392"),
+        case(144, "rows", "Q11", "an alias the compiler makes", """
+enum TgtNNNN: Int { case one }
+struct OwnNNNN {
+    func run() { _ = TgtNNNN.RawValue.self }
+}
+""", [agree(OWN, TGT, HOME_QUALIFIER, "member")], "d:556 s:3235"),
+        case(145, "rows", "Q12", "a type nested in a superclass", """
+class TgtNNNN { struct Item {} }
+class SubNNNN: TgtNNNN {}
+struct OwnNNNN { var held: SubNNNN.Item? }
+""", [index_only(OWN, "SubNNNN", "qualifierReference", HOME_QUALIFIER),
+      agree(OWN, "TgtNNNN.Item", HOME_PLAIN),
+      nothing(OWN, TGT),
+      agree("SubNNNN", TGT, HOME_PLAIN, "implicit")], "d:535 d:723 s:3246"),
+        # SwiftCodeMetrics reads the lower-case name in the property's type only.
+        case(146, "rows", "Q13", "a nested type named init", """
+enum OutNNNN { struct `init` {} }
+struct OwnNNNN {
+    var held: OutNNNN.`init`?
+    func run() { _ = OutNNNN.`init`.self }
+}
+""", [agree(OWN, "OutNNNN", HOME_QUALIFIER),
+      agree(OWN, "OutNNNN.`init`", HOME_PLAIN)], "d:554 d:535 s:3235 s:1346"),
+        case(147, "rows", "Q14", "a qualifier in a default value", """
+enum OutNNNN { struct Item {} }
+struct OwnNNNN {
+    func run(_ kind: Any.Type = OutNNNN.Item.self) {}
+}
+""", [outer, index_only(OWN, "OutNNNN.Item", "signatureExpression", HOME_SIGNATURE)], "d:540 d:723 d:724"),
+    ]
+
+
+def default_value_rows():
+    """Group S: default values, and arguments of attributes and extensions."""
+    kind = "signatureExpression"
+    member = index_only(OWN, TGT, kind, HOME_SIGNATURE + " member", "implicit")
+    pattern = index_only(OWN, TGT, kind, HOME_SIGNATURE + " memberCase")
+    shared = """
+struct TgtNNNN {
+    static let shared = TgtNNNN()
+    var total = 1
+}
+"""
+    thrown = "enum TgtNNNN: Error { case gone }\n"
+    boxed = "enum TgtNNNN<Item>: Error { case gone }\n"
+    named = thrown + "typealias AliNNNN = TgtNNNN\n"
+    cases = [
+        case(151, "rows", "S01", "a function's default value", shared + """
+struct OwnNNNN {
+    func run(_ count: Int = TgtNNNN.shared.total) {}
+}
+""", [member], "d:536 d:724"),
+        case(152, "rows", "S01", "an initialiser's default value", shared + """
+struct OwnNNNN {
+    init(_ count: Int = TgtNNNN.shared.total) {}
+}
+""", [member], "d:536 d:724"),
+        case(153, "rows", "S01", "a subscript's default value", shared + """
+struct OwnNNNN {
+    subscript(count: Int = TgtNNNN.shared.total) -> Int { count }
+}
+""", [member], "d:536 d:724"),
+        case(154, "rows", "S02", "an enum case's default value", shared + """
+enum OwnNNNN { case one(Int = TgtNNNN.shared.total) }
+""", [member], "d:536 d:724"),
+        case(155, "rows", "S03", "an argument of a stored property's attribute", """
+enum TgtNNNN { static let top = 1 }
+@propertyWrapper struct CapNNNN {
+    var wrappedValue: Int
+    init(wrappedValue: Int, _ limit: Int) { self.wrappedValue = min(wrappedValue, limit) }
+}
+struct OwnNNNN { @CapNNNN(TgtNNNN.top) var value = 1 }
+""", [member, agree(OWN, "CapNNNN", HOME_ATTRIBUTE, CALL_BITS)], "d:536 d:724 d:749 d:755"),
+        case(156, "rows", "S04", "an extension's generic argument", """
+struct TgtNNNN {}
+struct OwnNNNN<Item> {}
+extension OwnNNNN<TgtNNNN> { func run() {} }
+""", [index_only(OWN, TGT, kind, HOME_EDGE + " typeMention siteExtensionHead")], "d:537 d:724"),
+        case(157, "rows", "S05", "an explicit initialiser in a default value", """
+struct TgtNNNN { var total = 1 }
+struct OwnNNNN {
+    func run(_ count: Int = TgtNNNN.init().total) {}
+}
+""", [member], "d:554 d:536 d:724"),
+        case(158, "rows", "S06", "a pattern in a default value", thrown + """
+func riskNNNN() throws {}
+struct OwnNNNN {
+    func run(_ work: () -> Void = { do { try riskNNNN() } catch TgtNNNN.gone {} catch {} }) {}
+}
+""", [pattern], "d:550 d:724"),
+        case(159, "rows", "S07", "a pattern with generic arguments in a default value", boxed + """
+func riskNNNN() throws {}
+struct OwnNNNN {
+    func run(_ work: () -> Void = { do { try riskNNNN() } catch TgtNNNN<Int>.gone {} catch {} }) {}
+}
+""", [pattern], "d:555 d:724"),
+        case(160, "rows", "S08", "a pattern through an alias in a default value", named + """
+func riskNNNN() throws {}
+struct OwnNNNN {
+    func run(_ work: () -> Void = { do { try riskNNNN() } catch AliNNNN.gone {} catch {} }) {}
+}
+""", [pattern, alias_row(TGT)], "d:555 d:724 d:726"),
+    ]
+    forms = (("a pattern", thrown, TGT, []),
+             ("a pattern with generic arguments", boxed, "TgtNNNN<Int>", []),
+             ("a pattern through an alias", named, "AliNNNN", [alias_row(TGT)]))
+    for step, (words, head, name, more) in enumerate(forms):
+        caught = "do { try riskNNNN() } catch %s.Core::gone {} catch {}" % name
+        cases.append(case(161 + step, "rows", "S09", words + " with a module selector, in a default value",
+                          head + """
+func riskNNNN() throws {}
+struct OwnNNNN {
+    func run(_ work: () -> Void = { %s }) {}
+}
+""" % caught, [pattern] + more, "d:557 d:724"))
+        cases.append(case(164 + step, "rows", "S09", words + " with a module selector, in a body",
+                          head + """
+func riskNNNN() throws {}
+struct OwnNNNN {
+    func run() { %s }
+}
+""" % caught, [agree(OWN, TGT, HOME_PLAIN + " memberCase")] + more, "d:557 s:1689"))
+    return cases + [
+        case(167, "rows", "S10", "a nested alias in a default value", """
+struct TgtNNNN {}
+enum OutNNNN { typealias Away = TgtNNNN }
+struct OwnNNNN {
+    func run(_ kind: Any.Type = OutNNNN.Away.self) {}
+}
+""", [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER + " member"),
+      nothing(OWN, TGT),
+      agree("OutNNNN", TGT, HOME_PLAIN)], "d:556 d:540 d:723 d:724 d:734"),
+        case(168, "rows", "S11", "a pattern in an extension abroad", {
+            CORE_FILE: """
+public enum TgtNNNN: Error { case gone }
+public struct OwnNNNN {}
+""",
+            EXT_FILE: """
+extension OwnNNNN {
+    func risk() throws {}
+    func run() {
+        do { try risk() } catch TgtNNNN.gone {} catch {}
+    }
+}
+"""}, [index_only(OWN, TGT, "extensionPlacement",
+                  ABROAD_EDGE + " typeMention siteForeignPlain memberCase")], "d:550 d:720 d:667"),
+    ]
+
+
+def attribute_name_rows():
+    """Group T: a type named as an attribute."""
+    kind = "attributeName"
+    named = index_only(OWN, TGT, kind, HOME_ATTRIBUTE)
+    wrapped = index_only(OWN, TGT, kind, HOME_ATTRIBUTE, CALL_BITS)
+    built = index_only(OWN, TGT, kind, HOME_BUILDER)
+    builder = """
+@resultBuilder enum TgtNNNN {
+    static func buildBlock(_ parts: Int...) -> Int { 1 }
+}
+"""
+    actor = "@globalActor actor TgtNNNN { static let shared = TgtNNNN() }\n"
+    wrapper = "@propertyWrapper struct TgtNNNN { var wrappedValue: Int }\n"
+    boxed = "struct TagNNNN {}\n@propertyWrapper struct TgtNNNN<Item> { var wrappedValue: Int }\n"
+    return [
+        case(171, "rows", "T01", "a result builder on a computed property", builder + """
+struct OwnNNNN { @TgtNNNN var value: Int { 1 } }
+""", [built], "d:749 d:725 d:516"),
+        case(172, "rows", "T01", "a result builder on a function", builder + """
+struct OwnNNNN { @TgtNNNN func run() -> Int { 1 } }
+""", [built], "d:749 d:725 d:516"),
+        case(173, "rows", "T01", "a result builder on a parameter", builder + """
+struct OwnNNNN { func run(@TgtNNNN _ work: () -> Int) {} }
+""", [named], "d:749 d:725"),
+        case(174, "rows", "T02", "a global actor on a type", actor + """
+@TgtNNNN struct OwnNNNN {}
+""", [named], "d:749 d:725"),
+        case(175, "rows", "T02", "a global actor on a function", actor + """
+struct OwnNNNN { @TgtNNNN func run() {} }
+""", [named], "d:749 d:725"),
+        case(176, "rows", "T02", "a global actor in a parameter's type", actor + """
+struct OwnNNNN { func run(_ work: @TgtNNNN () -> Void) {} }
+""", [named], "d:565 d:749 d:725"),
+        case(177, "rows", "T02", "a global actor on a closure", actor + """
+struct OwnNNNN {
+    func run() { _ = { @TgtNNNN in } }
+}
+""", [named], "d:565 d:749 d:725"),
+        case(178, "rows", "T03", "a property wrapper on a local variable", wrapper + """
+struct OwnNNNN {
+    func run() {
+        @TgtNNNN var value = 1
+        value += 1
+    }
+}
+""", [wrapped], "d:749 d:750 d:725"),
+        case(179, "rows", "T03", "a property wrapper on a parameter", wrapper + """
+struct OwnNNNN { func run(@TgtNNNN value: Int) {} }
+""", [wrapped], "d:749 d:750 d:725"),
+        case(180, "rows", "T04", "a global actor in a stored property's type", actor + """
+struct OwnNNNN { var held: (@TgtNNNN () -> Void)? }
+""", [named], "d:565 d:749 d:725"),
+        case(181, "rows", "T05", "a generic wrapper on a local variable", boxed + """
+struct OwnNNNN {
+    func run() {
+        @TgtNNNN<TagNNNN> var value = 1
+        value += 1
+    }
+}
+""", [wrapped,
+      index_only(OWN, "TagNNNN", kind, HOME_ATTRIBUTE)], "d:563 d:749 d:725"),
+        case(182, "rows", "T06", "a generic wrapper on a stored property", boxed + """
+struct OwnNNNN { @TgtNNNN<TagNNNN> var value = 1 }
+""", [agree(OWN, TGT, HOME_ATTRIBUTE, CALL_BITS),
+      agree(OWN, "TagNNNN", HOME_ATTRIBUTE)], "d:563 d:749 s:1688 s:1346"),
+        case(183, "rows", "T07", "a qualified attribute on a function", """
+enum OutNNNN {
+    @globalActor actor Inner { static let shared = Inner() }
+}
+struct OwnNNNN { @OutNNNN.Inner func run() {} }
+""", [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER),
+      index_only(OWN, "OutNNNN.Inner", kind, HOME_ATTRIBUTE)], "d:563 d:565 d:723 d:725"),
+        case(184, "rows", "T07", "a qualified attribute on a stored property", """
+enum OutNNNN {
+    @propertyWrapper struct Inner { var wrappedValue: Int }
+}
+struct OwnNNNN { @OutNNNN.Inner var value = 1 }
+""", [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER),
+      agree(OWN, "OutNNNN.Inner", HOME_ATTRIBUTE, CALL_BITS)], "d:563 d:565 d:723 d:749"),
+        case(185, "rows", "T08", "a lower-case wrapper on a stored property", """
+@propertyWrapper struct clampedNNNN { var wrappedValue: Int }
+struct OwnNNNN { @clampedNNNN var value = 1 }
+""", [index_only(OWN, "clampedNNNN", kind, HOME_ATTRIBUTE, CALL_BITS)], "d:753 d:725"),
+        case(186, "rows", "T09", "an attribute after a module selector", actor + """
+struct OwnNNNN { @Core::TgtNNNN func run() {} }
+""", [named], "d:754 d:749 d:725"),
+        case(187, "rows", "T10", "a global actor in an extension's where clause", actor + """
+struct OwnNNNN<Item> {}
+extension OwnNNNN where Item == @TgtNNNN () -> Void { func work() {} }
+""", [named], "d:565 d:749 d:725"),
+        case(188, "rows", "T11", "a global actor on a closure in a default value", actor + """
+struct OwnNNNN {
+    func run(_ work: Any = { @TgtNNNN in }) {}
+}
+""", [index_only(OWN, TGT, "signatureExpression", HOME_SIGNATURE)], "d:565 d:724"),
+        case(189, "rows", "T12", "a builder taken from a protocol's requirement", builder + """
+protocol PlanNNNN { @TgtNNNN var value: Int { get } }
+struct OwnNNNN: PlanNNNN { var value: Int { 1 } }
+""", [index_only(OWN, TGT, "implicitOnly", HOME_EDGE + " implicit"),
+      index_only("PlanNNNN", TGT, kind, HOME_ATTRIBUTE),
+      agree(OWN, "PlanNNNN", HOME_PLAIN, "implicit")], "d:752 d:736 d:749 d:725"),
+    ]
+
+
+# A type and a free function that gives a value of it, so that a case can use
+# a member without naming the type.
+TOTALLED = """
+struct TgtNNNN { var total = 1 }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+"""
+TOTALLED_PUBLIC = """
+public struct TgtNNNN { public var total = 1 }
+public func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+"""
+MAKER_ROW = container_row("makeTgtNNNN", TGT, may=CALL_BITS)
+# `HlpNNNN().take(…)` in a method of `OwnNNNN`. The type of the parameter is `TgtNNNN`.
+HELPER_LINKS = [agree(OWN, "HlpNNNN", HOME_PLAIN + " member", "implicit"), agree("HlpNNNN", TGT, HOME_PLAIN)]
+
+
+def across_module_rows():
+    """Group X: a type of Ext names a type of Core."""
+    ext_own = End(OWN, "Ext")
+    helper = [index_only(ext_own, "HlpNNNN", "crossModule", ACROSS_EDGE + " typeMention sitePlain member", "implicit"),
+              agree("HlpNNNN", TGT, HOME_PLAIN)]
+    return [
+        case(201, "rows", "X01", "a stored property's type in another module", {
+            CORE_FILE: "public struct TgtNNNN {}",
+            EXT_FILE: "struct OwnNNNN { var held: TgtNNNN? }",
+        }, [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " typeMention sitePlain")], "d:716 d:667 s:1720"),
+        case(202, "rows", "X02", "a default value naming another module's type", {
+            CORE_FILE: "public struct TgtNNNN {}",
+            EXT_FILE: """
+struct OwnNNNN {
+    func take(_ kind: Any.Type = TgtNNNN.self) {}
+}
+""",
+        }, [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " typeMention siteSignature")], "d:716 d:700 d:536"),
+        case(203, "rows", "X02", "a qualifier from another module", {
+            CORE_FILE: "public enum TgtNNNN { public struct Part {} }",
+            EXT_FILE: "struct OwnNNNN { var held: TgtNNNN.Part? }",
+        }, [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " typeMention siteQualifier"),
+            index_only(ext_own, "TgtNNNN.Part", "crossModule", ACROSS_EDGE + " typeMention sitePlain")],
+             "d:716 d:700 d:535"),
+        case(204, "rows", "X02", "another module's result builder on a parameter", {
+            CORE_FILE: """
+@resultBuilder
+public enum TgtNNNN {
+    public static func buildBlock(_ part: Int) -> Int { part }
+}
+""",
+            EXT_FILE: """
+struct OwnNNNN {
+    func take(@TgtNNNN _ make: () -> Int) {}
+}
+""",
+        }, [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " typeMention siteAttributeName")],
+             "d:716 d:700 d:563"),
+        case(205, "rows", "X02", "another module's enum case, its type never named", {
+            CORE_FILE: """
+public enum TgtNNNN { case fast }
+public struct HlpNNNN {
+    public init() {}
+    public func take(_ kind: TgtNNNN) {}
+}
+""",
+            EXT_FILE: """
+struct OwnNNNN {
+    func work() { HlpNNNN().take(.fast) }
+}
+""",
+        }, helper + [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " memberCase", "implicit")],
+             "d:716 d:700 d:522"),
+        case(206, "rows", "X02", "a member of another module's type, never named", {
+            CORE_FILE: TOTALLED_PUBLIC,
+            EXT_FILE: """
+struct OwnNNNN {
+    func work() { _ = makeTgtNNNN().total }
+}
+""",
+        }, [MAKER_ROW, index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " member", "implicit")],
+             "d:716 d:700 d:523 d:726"),
+        case(207, "rows", "X02", "a literal of another module's type", {
+            CORE_FILE: """
+public struct TgtNNNN: ExpressibleByBooleanLiteral {
+    public init(booleanLiteral value: Bool) {}
+}
+public struct HlpNNNN {
+    public init() {}
+    public func take(_ kind: TgtNNNN) {}
+}
+""",
+            EXT_FILE: """
+struct OwnNNNN {
+    func work() { HlpNNNN().take(true) }
+}
+""",
+        }, helper + [index_only(ext_own, TGT, "crossModule", ACROSS_EDGE + " implicit")], "d:716 d:700 d:516 d:736"),
+    ]
+
+
+def abroad_extension_rows():
+    """Group X: an extension in Ext of a type of Core names a type."""
+    abroad = "extension OwnNNNN { func show(_ item: TgtNNNN) {} }"
+
+    def home_and_abroad(site, may=""):
+        return index_only(OWN, TGT, "extensionPlacement",
+                          HOME_ABROAD_EDGE + " typeMention siteForeignPlain " + site, may)
+
+    return [
+        case(208, "rows", "X03", "an extension abroad naming a type of the owner's module", {
+            CORE_FILE: """
+public struct OwnNNNN {}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: abroad,
+        }, [index_only(OWN, TGT, "extensionPlacement", ABROAD_EDGE + " typeMention siteForeignPlain")],
+             "d:720 d:525 d:667"),
+        case(209, "rows", "X04", "an extension abroad naming a type of its own module", {
+            CORE_FILE: "public struct OwnNNNN {}",
+            EXT_FILE: """
+struct TgtNNNN {}
+extension OwnNNNN { func show(_ item: TgtNNNN) {} }
+""",
+        }, [index_only(OWN, End(TGT, "Ext"), "crossModule", ABROAD_OWN_EDGE + " typeMention siteForeignPlain"),
+            syntax_only(End(OWN, "Ext", group=True), End(TGT, "Ext"), "extensionPlacement")],
+             "d:716 d:720 d:853 d:833"),
+        case(210, "rows", "X05", "a default value at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN {
+    func take(_ kind: Any.Type = TgtNNNN.self) {}
+}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: abroad,
+        }, [home_and_abroad("siteSignature")], "d:820 d:720 d:832"),
+        case(211, "rows", "X06", "a qualifier at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN { var held: TgtNNNN.Part? }
+public enum TgtNNNN { struct Part {} }
+""",
+            EXT_FILE: abroad,
+        }, [home_and_abroad("siteQualifier"),
+            agree(OWN, "TgtNNNN.Part", HOME_PLAIN)], "d:820 d:720 d:535 s:1392"),
+        case(212, "rows", "X06", "an attribute's name at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN {
+    @TgtNNNN func work() {}
+}
+@globalActor
+public actor TgtNNNN {
+    public static let shared = TgtNNNN()
+}
+""",
+            EXT_FILE: abroad,
+        }, [home_and_abroad("siteAttributeName")], "d:820 d:720 d:563"),
+        case(213, "rows", "X06", "a member at home, its type never named, and a plain mention abroad", {
+            CORE_FILE: TOTALLED_PUBLIC + """
+public struct OwnNNNN {
+    func work() { _ = makeTgtNNNN().total }
+}
+""",
+            EXT_FILE: abroad,
+        }, [MAKER_ROW, home_and_abroad("member", "implicit")], "d:820 d:720 d:523 d:726"),
+        case(214, "rows", "X06", "an enum case at home, its type never named, and a plain mention abroad", {
+            CORE_FILE: """
+public enum TgtNNNN { case fast }
+struct HlpNNNN { func take(_ kind: TgtNNNN) {} }
+public struct OwnNNNN {
+    func work() { HlpNNNN().take(.fast) }
+}
+""",
+            EXT_FILE: abroad,
+        }, HELPER_LINKS + [home_and_abroad("memberCase", "implicit")], "d:820 d:720 d:522"),
+        case(215, "rows", "X06", "a literal at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct TgtNNNN: ExpressibleByBooleanLiteral {
+    public init(booleanLiteral value: Bool) {}
+}
+struct HlpNNNN { func take(_ kind: TgtNNNN) {} }
+public struct OwnNNNN {
+    func work() { HlpNNNN().take(true) }
+}
+""",
+            EXT_FILE: abroad,
+        }, HELPER_LINKS + [home_and_abroad("implicit")], "d:820 d:720 d:516"),
+        case(216, "rows", "X06", "an extension's generic argument at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN<Kind> {}
+public struct TgtNNNN {}
+extension OwnNNNN<TgtNNNN> { func work() {} }
+""",
+            EXT_FILE: abroad,
+        }, [home_and_abroad("siteExtensionHead")], "d:820 d:720 d:537"),
+        case(217, "rows", "X07", "a stored property at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN { var held: TgtNNNN? }
+public struct TgtNNNN {}
+""",
+            EXT_FILE: abroad,
+        }, [agree(OWN, TGT, HOME_ABROAD_EDGE + " typeMention sitePlain siteForeignPlain")],
+             "d:662 d:668 d:521 d:525 s:1684"),
+        case(218, "rows", "X09", "a default value at home and another abroad", {
+            CORE_FILE: """
+public struct OwnNNNN {
+    func take(_ kind: Any.Type = TgtNNNN.self) {}
+}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: """
+extension OwnNNNN {
+    func show(_ kind: Any.Type = TgtNNNN.self) {}
+}
+""",
+        }, [index_only(OWN, TGT, "signatureExpression", HOME_ABROAD_EDGE + " typeMention siteSignature")],
+             "d:724 d:720 d:832"),
+        case(219, "rows", "X10", "a default value in an extension abroad only", {
+            CORE_FILE: """
+public struct OwnNNNN {}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: """
+extension OwnNNNN {
+    func show(_ kind: Any.Type = TgtNNNN.self) {}
+}
+""",
+        }, [index_only(OWN, TGT, "extensionPlacement", ABROAD_EDGE + " typeMention siteSignature")],
+             "d:720 d:667 d:519"),
+    ]
+
+
+def abroad_type_rows():
+    """Group X: cycles, nested types and local types with an extension in Ext
+    of a type of Core."""
+    return [
+        case(220, "rows", "X12", "a cycle across modules, closed by an extension abroad", {
+            CORE_FILE: "public struct OwnNNNN {}",
+            EXT_FILE: """
+struct TgtNNNN { var held: OwnNNNN? }
+extension OwnNNNN { func make() -> TgtNNNN? { nil } }
+""",
+        }, [index_only(OWN, End(TGT, "Ext"), "crossModule", ABROAD_OWN_EDGE + " typeMention siteForeignPlain"),
+            syntax_only(End(OWN, "Ext", group=True), End(TGT, "Ext"), "extensionPlacement"),
+            index_only(End(TGT, "Ext"), OWN, "crossModule", ACROSS_EDGE + " typeMention sitePlain")],
+             "d:715 d:842 d:716 d:720",
+             cycles=[Cycle("index", (End(OWN), End(TGT, "Ext")), "crossModuleCycle")]),
+        case(221, "rows", "X13", "a type nested in an extension abroad, naming the extended type", {
+            CORE_FILE: "public struct OwnNNNN {}",
+            EXT_FILE: """
+extension OwnNNNN {
+    struct Note { var held: OwnNNNN? }
+}
+""",
+        # Only two types of one target are `nested`.
+        }, [index_only(End("OwnNNNN.Note", "Ext"), OWN, "crossModule", ACROSS_EDGE + " typeMention sitePlain")],
+             "d:716 d:495 d:515"),
+        case(222, "rows", "X14", "two types nested in an extension abroad", {
+            CORE_FILE: "public struct OwnNNNN {}",
+            EXT_FILE: """
+extension OwnNNNN {
+    struct One { var held: Two? }
+    struct Two {}
+}
+""",
+        }, [index_only(End("OwnNNNN.One", "Ext"), End("OwnNNNN.Two", "Ext"), "nestingFamily",
+                       HOME_PLAIN)], "d:721 s:242"),
+        case(223, "rows", "X16", "a local type in an extension abroad, holding a type of the owner's module", {
+            CORE_FILE: """
+public struct OwnNNNN {}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: """
+extension OwnNNNN {
+    func work() {
+        struct LocNNNN { var held: TgtNNNN? }
+    }
+}
+""",
+        }, [index_only(OWN, TGT, "extensionPlacement", ABROAD_EDGE + " typeMention siteForeignPlain"),
+            nothing(End(LOC, "Ext", within="work"), TGT)], "d:720 d:722 d:667"),
+        case(224, "rows", "X19", "a local type in a default value at home and a plain mention abroad", {
+            CORE_FILE: """
+public struct OwnNNNN {
+    func take(_ size: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()) {}
+}
+public struct TgtNNNN {}
+""",
+            EXT_FILE: "extension OwnNNNN { func show(_ item: TgtNNNN) {} }",
+        }, [index_only(OWN, TGT, "extensionPlacement",
+                       HOME_ABROAD_EDGE + " typeMention siteSignature siteForeignPlain"),
+            syntax_only(End(LOC, within="take"), TGT, "localTypePlacement")], "d:720 d:722 d:820 d:824"),
+    ]
+
+
+def outside_type_rows():
+    """Group E: extensions, mostly of types outside the module. The cases
+    extend the same few types, so a member's name has the case's number too."""
+    head = "sameTarget typeMention siteExtensionHead"
+
+    def from_group(path):
+        return syntax_only(End(path, group=True), TGT, "extensionPlacement")
+
+    return [
+        case(230, "rows", "E01", "an outside type's extension with a `where` clause", """
+struct TgtNNNN {}
+extension Array where Element == TgtNNNN { func workNNNN() {} }
+""", [container_row("Array", TGT, head, form="type"), from_group("Array")], "d:720 d:726 d:706 d:833 s:1681"),
+        case(231, "rows", "E02", "a method in an outside type's extension", """
+struct TgtNNNN {}
+extension String { func takeNNNN(_ item: TgtNNNN) {} }
+""", [container_row("takeNNNN", TGT), from_group("String")], "d:720 d:726 d:491 d:833 s:239"),
+        case(232, "rows", "E02", "an outside type's conformance", """
+protocol TgtNNNN {}
+extension String: TgtNNNN {}
+""", [container_row(TGT, TGT, form="symbol"), from_group("String")], "d:720 d:726 d:491 d:833 s:1683"),
+        case(233, "rows", "E03", "an outside type extended through a typealias", """
+struct TgtNNNN {}
+typealias AliNNNN = String
+extension AliNNNN { func takeNNNN(_ item: TgtNNNN) {} }
+""", [container_row("takeNNNN", TGT), from_group("String")], "d:720 d:726 d:491 d:833 s:3250"),
+        # `|` is in the description of every container of the form `type` (d:491).
+        case(234, "rows", "E04", "an outside type's extension with a generic argument", """
+struct TgtNNNN {}
+extension Array<TgtNNNN> { func workNNNN() {} }
+""", [container_row("Core|Array<TgtNNNN>|", TGT, head, form="type"), nothing(End("Array", group=True), TGT)],
+             "d:726 d:724 d:537 d:691"),
+        case(235, "rows", "E04", "an extension of an array type written with brackets", """
+struct TgtNNNN {}
+extension [TgtNNNN] { func workNNNN() {} }
+""", [container_row("Core|[TgtNNNN]|", TGT, form="type"), nothing(End("Array", group=True), TGT)],
+             "d:726 d:724 d:537 d:691"),
+        case(236, "rows", "E05", "a type nested in an outside type's extension", """
+struct TgtNNNN {}
+extension String {
+    struct OwnNNNN { var held: TgtNNNN? }
+}
+""", [agree("String.OwnNNNN", TGT, HOME_PLAIN)], "d:662 d:774 s:3222 s:1684"),
+        case(237, "rows", "E05", "a type with an escaped name in an outside type's extension", """
+struct TgtNNNN {}
+extension String {
+    struct `OwnNNNN` { var held: TgtNNNN? }
+}
+""", [agree("String.`OwnNNNN`", TGT, HOME_PLAIN)], "d:662 d:681 d:774 s:3222"),
+        case(238, "rows", "E06", "two types nested in an outside type's extension", """
+extension String {
+    struct OwnNNNN { var held: TgtNNNN? }
+    struct TgtNNNN {}
+}
+""", [index_only("String.OwnNNNN", "String.TgtNNNN", "nestingFamily", HOME_PLAIN)], "d:721 s:242 s:3250"),
+        case(239, "rows", "E07", "the module's own type extended through a typealias", """
+struct OwnNNNN {}
+struct TgtNNNN {}
+typealias AliNNNN = OwnNNNN
+extension AliNNNN { func take(_ item: TgtNNNN) {} }
+""", [alias_row(OWN), agree(OWN, TGT, HOME_PLAIN)], "d:662 d:726 s:236"),
+    ]
+
+
+def ownerless_rows():
+    """Group O: a type named in code that no type owns."""
+    return [
+        case(245, "rows", "O01", "a free function", """
+struct TgtNNNN {}
+func takeNNNN(_ item: TgtNNNN) {}
+""", [container_row("takeNNNN", TGT)], "d:726 d:667 d:527"),
+        case(246, "rows", "O02", "a global's initial value", """
+struct TgtNNNN {}
+let heldNNNN = TgtNNNN()
+""", [container_row("heldNNNN", TGT, may=CALL_BITS, form="symbol")], "d:726 d:667 s:220"),
+        case(247, "rows", "O02", "a computed global's body", """
+struct TgtNNNN { var total = 1 }
+var sizeNNNN: Int { TgtNNNN().total }
+""", [container_row("sizeNNNN", TGT, BOX_PLAIN + " member", "implicit")], "d:726 d:667 d:523"),
+        case(248, "rows", "O03", "a top-level typealias", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+""", [alias_row(TGT)], "d:726 d:667"),
+        case(249, "rows", "O05", "a free function naming another module's type", {
+            CORE_FILE: "public struct TgtNNNN {}",
+            EXT_FILE: "func takeNNNN(_ item: TgtNNNN) {}",
+        }, [row_only(Box("record", "takeNNNN"), TGT, None, "otherTarget typeMention sitePlain")], "d:667 d:690 d:512"),
+    ]
+
+
+def never_named_rows():
+    """Groups V, M and Z: the type is used and never named."""
+    inferred = index_only(OWN, TGT, "inferredReceiver", HOME_EDGE + " member", "implicit")
+    picked = index_only(OWN, TGT, "implicitMemberCase", HOME_EDGE + " memberCase", "implicit")
+    unwritten = index_only(OWN, TGT, "implicitOnly", HOME_EDGE + " implicit")
+    case_maker = container_row("makeTgtNNNN", TGT, BOX_PLAIN + " memberCase")
+
+    def member_only(number, row, note, body, cites):
+        text = TOTALLED + "struct OwnNNNN {\n    func work() { %s }\n}" % body
+        return case(number, "rows", row, note, text, [MAKER_ROW, inferred], cites)
+
+    def through_helper(number, row, note, target, argument, link, cites):
+        text = target + """
+struct HlpNNNN { func take(_ item: TgtNNNN) {} }
+struct OwnNNNN {
+    func work() { HlpNNNN().take(%s) }
+}
+""" % argument
+        return case(number, "rows", row, note, text, HELPER_LINKS + [link], cites)
+
+    return [
+        member_only(255, "V01", "a member of a local variable with no written type",
+                    "let made = makeTgtNNNN(); _ = made.total", "d:730 d:523 s:1720"),
+        member_only(256, "V02", "a member of a closure's parameter",
+                    "_ = [makeTgtNNNN()].map { $0.total }", "d:730 d:523 s:1720"),
+        member_only(257, "V02", "a key path with no written root",
+                    r"_ = [makeTgtNNNN()].map(\.total)", "d:730 d:523 s:3220"),
+        through_helper(258, "V03", "an implicit static member",
+                       "struct TgtNNNN { static let shared = TgtNNNN() }", ".shared", inferred, "d:730 d:523 s:1720"),
+        through_helper(259, "V03", "an implicit initialiser",
+                       "struct TgtNNNN { init() {} }", ".init()", inferred, "d:730 d:523 d:554"),
+        case(260, "rows", "V04", "an operator between two values with no written type", """
+struct TgtNNNN {
+    static func == (left: TgtNNNN, right: TgtNNNN) -> Bool { true }
+}
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+struct OwnNNNN {
+    func work() { _ = makeTgtNNNN() == makeTgtNNNN() }
+}
+""", [MAKER_ROW, inferred], "d:730 d:523"),
+        case(261, "rows", "V05", "a value called as a function", """
+struct TgtNNNN { func callAsFunction() -> Int { 1 } }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+struct OwnNNNN {
+    func work() { _ = makeTgtNNNN()() }
+}
+""", [MAKER_ROW, inferred], "d:730 d:523"),
+        case(262, "rows", "V05", "a member looked up dynamically", """
+@dynamicMemberLookup
+struct TgtNNNN { subscript(dynamicMember name: String) -> Int { 1 } }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+struct OwnNNNN {
+    func work() { _ = makeTgtNNNN().size }
+}
+""", [MAKER_ROW, unwritten], "d:736 d:516"),
+        through_helper(265, "M01", "an enum case as an argument", "enum TgtNNNN { case fast }", ".fast", picked,
+                       "d:731 d:522 s:1720"),
+        case(266, "rows", "M02", "an enum case in a pattern", """
+enum TgtNNNN { case fast }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN.fast }
+struct OwnNNNN {
+    func work() {
+        switch makeTgtNNNN() { case .fast: break }
+    }
+}
+""", [case_maker, picked], "d:731 d:522 d:535"),
+        case(267, "rows", "M03", "an enum case in a pattern and another member", """
+enum TgtNNNN { case fast; var size: Int { 1 } }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN.fast }
+struct OwnNNNN {
+    func work() {
+        switch makeTgtNNNN() { case .fast: break }
+        _ = makeTgtNNNN().size
+    }
+}
+""", [case_maker,
+      index_only(OWN, TGT, "inferredReceiver", HOME_EDGE + " memberCase member", "implicit")], "d:730 d:731 d:522"),
+        through_helper(270, "Z01", "a literal", """
+struct TgtNNNN: ExpressibleByBooleanLiteral { init(booleanLiteral value: Bool) {} }
+""", "true", unwritten, "d:736 d:516"),
+        case(271, "rows", "Z02", "a loop over a type that is its own iterator", """
+struct TgtNNNN: Sequence, IteratorProtocol { mutating func next() -> Int? { nil } }
+func makeTgtNNNN() -> TgtNNNN { TgtNNNN() }
+struct OwnNNNN {
+    func work() { for _ in makeTgtNNNN() {} }
+}
+""", [MAKER_ROW, unwritten], "d:736 d:516"),
+        case(272, "rows", "Z02", "a loop over a type with an iterator of the module", """
+struct TgtNNNN: IteratorProtocol { mutating func next() -> Int? { nil } }
+struct SeqNNNN: Sequence { func makeIterator() -> TgtNNNN { TgtNNNN() } }
+func makeSeqNNNN() -> SeqNNNN { SeqNNNN() }
+struct OwnNNNN {
+    func work() { for _ in makeSeqNNNN() {} }
+}
+""", [container_row("makeSeqNNNN", "SeqNNNN", may=CALL_BITS),
+      agree("SeqNNNN", TGT, HOME_PLAIN, CALL_BITS), unwritten,
+      # The loop calls `makeIterator` of the sequence too.
+      index_only(OWN, "SeqNNNN", "implicitOnly", HOME_EDGE + " implicit")], "d:736 d:516"),
+        case(273, "rows", "Z03", "conformances through a typealias of two protocols", """
+protocol OneNNNN {}
+protocol TwoNNNN {}
+typealias AliNNNN = OneNNNN & TwoNNNN
+struct OwnNNNN: AliNNNN {}
+""", [alias_row("OneNNNN"), alias_row("TwoNNNN"),
+      agree(OWN, "OneNNNN", HOME_EDGE + " implicit"), agree(OWN, "TwoNNNN", HOME_EDGE + " implicit")],
+             "d:824 d:662 s:3247"),
+    ]
+
+
+def typealias_rows():
+    """Group Y: a type named through a typealias."""
+    through_alias = syntax_only(OWN, TGT, "typealiasExpansion")
+
+    def of_the_owner(owner):
+        """`Part` names the typealias, a member of the type around it."""
+        return row_only("OwnNNNN.Part", owner, "nestingFamily", "sameTarget ownerTarget nested member")
+    return [
+        case(280, "rows", "Y01", "a typealias nested in another type", """
+struct TgtNNNN {}
+enum DepNNNN { typealias Ali = TgtNNNN }
+struct OwnNNNN { var held: DepNNNN.Ali? }
+""", [through_alias, agree("DepNNNN", TGT, HOME_PLAIN),
+      index_only(OWN, "DepNNNN", "qualifierReference", HOME_QUALIFIER + " member")], "d:734 d:723 d:523 d:556 s:1386"),
+        case(281, "rows", "Y02", "a top-level typealias", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN { var held: AliNNNN? }
+""", [alias_row(TGT), through_alias], "d:734 d:833 d:726"),
+        case(282, "rows", "Y03", "a typealias and a member of the type behind it", """
+struct TgtNNNN { var total = 1 }
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN {
+    var held: AliNNNN?
+    func work() { _ = held?.total }
+}
+""", [alias_row(TGT), agree(OWN, TGT, HOME_EDGE + " member", "implicit")], "d:662 d:523 d:734"),
+        case(283, "rows", "Y04", "a member typealias of a typealias", """
+struct TgtNNNN {}
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN { typealias Held = AliNNNN }
+""", [alias_row(TGT), through_alias], "d:734 s:1391 s:1686"),
+        case(284, "rows", "Y05", "an enclosing type's typealias with its target's name", """
+enum TgtNNNN { struct Seed {} }
+struct OwnNNNN {
+    typealias Seed = TgtNNNN.Seed
+    struct Part { var held: Seed? }
+}
+""", [syntax_only("OwnNNNN.Part", "TgtNNNN.Seed", "typealiasExpansion"),
+      agree(OWN, "TgtNNNN.Seed", HOME_PLAIN), of_the_owner(OWN),
+      index_only(OWN, TGT, "qualifierReference", HOME_QUALIFIER)], "d:734 d:742 d:723 d:515 d:523 d:721"),
+        case(285, "rows", "Y06", "the same, the enclosing type's name escaped where it is declared", """
+enum TgtNNNN { struct Seed {} }
+struct `OwnNNNN` { typealias Seed = TgtNNNN.Seed }
+extension OwnNNNN {
+    struct Part { var held: Seed? }
+}
+""", [syntax_only("OwnNNNN.Part", "TgtNNNN.Seed", "typealiasExpansion"),
+      agree("`OwnNNNN`", "TgtNNNN.Seed", HOME_PLAIN), of_the_owner("`OwnNNNN`"),
+      index_only("`OwnNNNN`", TGT, "qualifierReference", HOME_QUALIFIER)],
+             "d:734 d:742 d:774 d:681 d:515 d:523 d:721"),
+        # The alias's last part, after the dot, is its target's name.
+        case(287, "rows", "Y08", "a typealias whose raw name holds a dot", """
+enum DepNNNN { struct TgtNNNN {} }
+typealias `raw.TgtNNNN` = DepNNNN.TgtNNNN
+struct OwnNNNN { var held: `raw.TgtNNNN`? }
+""", [alias_row("DepNNNN", "sameTarget typeMention siteQualifier"), alias_row("DepNNNN.TgtNNNN"),
+      syntax_only(OWN, "DepNNNN.TgtNNNN", "typealiasExpansion"), nothing(OWN, "DepNNNN")], "d:734 d:535 d:726"),
+        case(288, "rows", "Y12", "a typealias called in a default value", """
+struct TgtNNNN { init() {} }
+typealias AliNNNN = TgtNNNN
+struct OwnNNNN { func take(_ item: Any = AliNNNN()) {} }
+""", [alias_row(TGT),
+      index_only(OWN, TGT, "inferredReceiver", HOME_EDGE + " member", "implicit")], "d:730 d:523 d:724"),
+    ]
+
+
+def hand_rows():
+    return (control_rows() + condition_rows() + family_rows() + cycle_rows()
+            + local_type_rows() + qualifier_rows() + default_value_rows() + attribute_name_rows()
+            + across_module_rows() + abroad_extension_rows() + abroad_type_rows() + outside_type_rows()
+            + ownerless_rows() + never_named_rows() + typealias_rows())
 
 
 # --------------------------------------------------------------------------
@@ -406,13 +2290,19 @@ def packages():
 # What the cases hold in all. The self-check counts again, so that a case or a
 # kind can't go missing unseen.
 COUNTS = {
-    "packages": 1,
-    "cases": 1,
+    "packages": 6,
+    "cases": 217,
     "limits": 0,
-    "sources": {"rows": 1},
-    "rows": {"rows": 1},
+    "sources": {"rows": 217},
+    "rows": {"rows": 156},
     "labels": {},
-    "kinds": {},
-    "must": {"edge": 1, "ownerTarget": 1, "sameTarget": 1, "sitePlain": 1, "typeMention": 1},
-    "may": {},
+    "kinds": {"localTypePlacement": 105, "qualifierReference": 53, "nestingFamily": 49, "ownerlessReferrer": 45,
+        "attributeName": 39, "extensionPlacement": 39, "signatureExpression": 37, "inferredReceiver": 25,
+        "buildConfiguration": 24, "typealiasExpansion": 23, "crossModule": 20, "implicitOnly": 15,
+        "implicitMemberCase": 7, "crossModuleCycle": 2, "identityShared": 2},
+    "must": {"sameTarget": 309, "typeMention": 296, "edge": 275, "ownerTarget": 274, "sitePlain": 200,
+        "member": 44, "siteQualifier": 31, "otherTarget": 30, "siteAttributeName": 26, "siteSignature": 26,
+        "memberCase": 20, "foreignTarget": 18, "implicit": 16, "siteForeignPlain": 16, "nested": 6,
+        "siteExtensionHead": 5},
+    "may": {"implicit": 80, "member": 34},
 }
