@@ -2820,6 +2820,498 @@ def layouts():
 
 
 # --------------------------------------------------------------------------
+# The known limits: numbers 401 to 499
+#
+# The shapes SwiftStats gets wrong. After each, or after a few alike, comes a
+# control: a shape close to it that must come out right.
+
+ISSUE_146 = "SwiftStats issue 146"
+
+
+def results_entry(title):
+    """The entry of `Docs/m7b-results.md` that describes a limit."""
+    return "Docs/m7b-results.md, Known limits: " + title
+
+
+def limits():
+    found = []
+
+    def add(number, row, note, text, links, cites, **more):
+        found.append(case(number, "limits", row, note, text, links, cites, **more))
+
+    limits_of_owners(add)
+    limits_of_lines(add)
+    limits_of_names(add)
+    limits_of_reasons(add)
+    limits_of_mixed_reasons(add)
+    limits_of_extensions(add)
+    limits_of_the_library(add)
+    return found
+
+
+def limits_of_owners(add):
+    """Local types whose owner the cross-check doesn't know. No type encloses
+    those of L17 and L18, so the text printed for `localTypePlacement` would
+    have to speak of the function too."""
+    members = results_entry("E5, local types' members")
+    in_run = End(LOC, within="run()")
+    in_free = End(LOC, within="freeNNNN()")
+    held = "struct LocNNNN { var held: TgtNNNN? }; _ = LocNNNN.self"
+
+    def credited_to(owner, kind="localTypePlacement", family="nestingFamily"):
+        """The index credits the local type's mention to `owner`."""
+        return [index_only(owner, TGT, kind, HOME_PLAIN), local_link(owner, in_run, family),
+                syntax_only(in_run, TGT, kind)]
+
+    def loose(container, local, kind):
+        """No type owns the function, so the index credits the mention to a container."""
+        return [container_row(container, TGT), container_row(container, local), syntax_only(local, TGT, kind)]
+
+    add(401, "L17", "a local type in a free function",
+        "struct TgtNNNN {}\nfunc freeNNNN() { %s }" % held,
+        loose("freeNNNN()", in_free, "localTypePlacement"), "d:722 d:726",
+        limit=Limit("L17", answer(loose("freeNNNN()", in_free, "unclassified")), members))
+    add(402, "L17", "control: the function is a method",
+        "struct TgtNNNN {}\nstruct OwnNNNN { func run() { %s } }" % held,
+        credited_to(OWN), "d:722 d:721")
+
+    in_method = End(LOC, within="runNNNN()")
+    add(403, "L18", "a local type in an extension of a type outside the package",
+        "struct TgtNNNN {}\nextension Int { func runNNNN() { %s } }" % held,
+        loose("runNNNN()", in_method, "localTypePlacement"), "d:722 d:726",
+        limit=Limit("L18", answer(loose("runNNNN()", in_method, "unclassified")), members))
+    add(404, "L18", "control: the extended type is the package's",
+        "struct TgtNNNN {}\nstruct OwnNNNN {}\nextension OwnNNNN { func run() { %s } }" % held,
+        credited_to(OWN), "d:722 d:721")
+
+    named = "struct TgtNNNN {}\nstruct OwnNNNN {}\ntypealias AliNNNN = OwnNNNN\n"
+    add(405, "L19", "a local type in an extension spelled by a typealias",
+        named + "extension AliNNNN { func run() { %s } }" % held,
+        [*credited_to(OWN), alias_row(OWN)], "d:722 d:721 d:813",
+        limit=Limit("L19 alias", answer([*credited_to(OWN, "unclassified", "unclassified"), alias_row(OWN)]), members))
+    add(406, "L19", "control: the typealias is there, the extension doesn't use it",
+        named + "extension OwnNNNN { func run() { %s } }" % held,
+        [*credited_to(OWN), alias_row(OWN)], "d:722 d:721")
+
+    add(407, "L19", "a local type in an extension spelled with the module's name",
+        "struct TgtNNNN {}\nstruct OwnNNNN {}\nextension Core.OwnNNNN { func run() { %s } }" % held,
+        credited_to(OWN), "d:722 d:721",
+        limit=Limit("L19 module", answer(credited_to(OWN, "unclassified", "unclassified")), members))
+    add(408, "L19", "control: the module's name on the local type's property alone",
+        "struct TgtNNNN {}\nstruct OwnNNNN {}\nextension OwnNNNN { func run() { %s } }"
+        % held.replace("held: Tgt", "held: Core.Tgt"),
+        credited_to(OWN), "d:722 d:721")
+
+    # The family's test leaves backticks out, so the owner's edge to its local type keeps its reason.
+    add(409, "L20", "a local type in an extension that leaves out the type's backticks",
+        "struct TgtNNNN {}\nstruct `OwnNNNN` {}\nextension OwnNNNN { func run() { %s } }" % held,
+        credited_to("`OwnNNNN`"), "d:722 d:721 d:412",
+        limit=Limit("L20", answer(credited_to("`OwnNNNN`", "unclassified")),
+                    results_entry("One type spelled with and without backticks")))
+    add(410, "L20", "control: the extension has the backticks too",
+        "struct TgtNNNN {}\nstruct `OwnNNNN` {}\nextension `OwnNNNN` { func run() { %s } }" % held,
+        credited_to("`OwnNNNN`"), "d:722 d:721 d:411")
+
+
+def limits_of_lines(add):
+    """Types the cross-check can't tell apart, or whose record it misses."""
+    first = End("MidNNNN", within="OwnNNNN::let value")
+    second = End("MidNNNN", within="SideNNNN::let value")
+    inner = End(LOC, within="run()")
+    twice = ("struct OwnNNNN {\n"
+             "    let value: Int = {\n"
+             "        struct MidNNNN { func run() {\n"
+             "            struct LocNNNN { func use(_ held: OwnNNNN) {} }\n"
+             "            _ = LocNNNN.self\n"
+             "        } }\n"
+             "        _ = MidNNNN.self\n"
+             "        return 1\n"
+             "    }()\n"
+             "}\n"
+             "struct SideNNNN { let value: Int = { struct %s {}; _ = %s.self; return 1 }() }")
+
+    def family(kind):
+        return [index_only(inner, OWN, kind, HOME_PLAIN), local_link(OWN, first, "identityShared"),
+                local_link("SideNNNN", second, "identityShared"), local_link(first, inner, "identityShared")]
+
+    def ring(kind):
+        """`Own` names `Mid`, which names `Loc`, which names `Own`."""
+        return (Cycle("index", (End(OWN), first, inner), kind),)
+
+    add(411, "F12", "a type names the type two steps out, past a name two types share",
+        twice % ("MidNNNN", "MidNNNN"), family("nestingFamily"), "d:721 d:714 d:841",
+        cycles=ring("identityShared"), warnings=[no_record("MidNNNN")] * 2,
+        limit=Limit("F12", answer(family("unclassified"), ring("unclassified"), [no_record("MidNNNN")] * 2),
+                    results_entry("A local type inside a type that shares its name with another")
+                    + "; the checker's failure is issue 203",
+                    (CheckerFailure("edges", "every typeIndex row its referrer counts and cycle", "Core::MidNNNN"),)))
+    other = End("ElseNNNN", within="SideNNNN::let value")
+    add(412, "F12", "control: the second type has a name of its own",
+        twice % ("ElseNNNN", "ElseNNNN"),
+        [index_only(inner, OWN, "nestingFamily", HOME_PLAIN), local_link(OWN, first),
+         local_link("SideNNNN", other), local_link(first, inner)], "d:721 d:841",
+        cycles=ring("nestingFamily"), warnings=[no_record("MidNNNN"), no_record("ElseNNNN")])
+
+    case_only = HOME_EDGE + " memberCase"
+    shapes = ("enum TgtNNNN { case on }\ntypealias AliNNNN = TgtNNNN\n"
+              "struct OwnNNNN { func run() { struct LocNNNN { %s }; _ = LocNNNN.self } }")
+    local = End(LOC, within="run()")
+
+    def by_case(kind):
+        return [index_only(OWN, TGT, kind, case_only, "implicit"),
+                agree(local, TGT, HOME_PLAIN), local_link(OWN, local), alias_row(TGT)]
+
+    add(413, "L21", "a local type names a type in a method, and in a property only by a case",
+        shapes % "let mode: AliNNNN = .on; func use(_ held: TgtNNNN) {}",
+        by_case("localTypePlacement"), "d:722 d:823 d:824",
+        limit=Limit("L21", answer(by_case("implicitMemberCase")),
+                    results_entry("A type that a local type names in a method and also in a form "
+                                  "without a plain mention")))
+    add(414, "L21", "control: the property alone",
+        shapes % "let mode: AliNNNN = .on",
+        [*placed(OWN, local, TGT, case_only, "implicit"), local_link(OWN, local), alias_row(TGT)], "d:722 d:824")
+
+    one_line = results_entry("Two types starting on one line")
+    namesakes = ("struct TgtNNNN {}\nenum OwnNNNN {}\n"
+                 "enum SideNNNN { struct PairNNNN { let here = 1 } }; extension %sOwnNNNN { struct PairNNNN {\n"
+                 "    static let value: Int = { struct LocNNNN { var held: TgtNNNN? }; "
+                 "_ = LocNNNN.self; return 1 }()\n"
+                 "} }")
+    valued = End(LOC, within="static let value")
+    paired = [index_only("OwnNNNN.PairNNNN", TGT, "localTypePlacement", HOME_PLAIN),
+              local_link("OwnNNNN.PairNNNN", valued), syntax_only(valued, TGT, "localTypePlacement")]
+    # The index names a type nested in an extension by the extension's own spelling. That alone gives today's
+    # answer (limit P04), on two lines as on one, so no case shows what the shared line adds.
+    add(415, "L24", "two types on one line, one in an extension spelled with the module's name",
+        namesakes % "Core.", paired, "d:777 d:722 d:411", warnings=(no_record(LOC),), inactive=("OwnNNNN.PairNNNN",),
+        limit=Limit("L24", answer(
+            [index_only("Core.OwnNNNN.PairNNNN", TGT, "noSyntaxValue", HOME_PLAIN),
+             local_link("Core.OwnNNNN.PairNNNN", valued, "noSyntaxValue"),
+             syntax_only(valued, TGT, "unclassified")], warnings=(no_record(LOC),)), one_line))
+    add(416, "L24", "control: the extension spells the type as its declaration does",
+        namesakes % "", paired, "d:769 d:775 d:722", warnings=(no_record(LOC),))
+
+    twins = ("struct TgtNNNN {}\nstruct OwnNNNN {\n"
+             "    func first() { struct MidNNNN {}; _ = MidNNNN.self }%s"
+             "func second() { struct MidNNNN { func run() { "
+             "struct LocNNNN { var held: TgtNNNN? }; _ = LocNNNN.self } }; _ = MidNNNN.self }\n}")
+    early = End("MidNNNN", within="first()")
+    late = End("MidNNNN", within="second()")
+
+    def nested(kind, family_kind):
+        return [local_link(OWN, early), local_link(OWN, late),
+                index_only(late, TGT, kind, HOME_PLAIN), local_link(late, inner, family_kind),
+                syntax_only(inner, TGT, kind)]
+
+    add(417, "L25", "two local types of one name on one line",
+        twins % "; ", nested("localTypePlacement", "nestingFamily"), "d:778 d:722 d:384",
+        limit=Limit("L25", answer(nested("unclassified", "unclassified")), one_line))
+    add(418, "L25", "control: the two on two lines",
+        twins % "\n    ", nested("localTypePlacement", "nestingFamily"), "d:722 d:384")
+
+
+def limits_of_names(add):
+    """Types and places that SwiftStats and SwiftCodeMetrics write in two ways."""
+    one_file, two_file = "Sources/Core/OneNNNN.swift", "Sources/Core/TwoNNNN.swift"
+    hidden = ("struct %sNNNN {}\nprivate struct OwnNNNN {}\n"
+              "extension %sOwnNNNN { struct DeepNNNN { var held: %sNNNN? } }")
+
+    def deep(spelled):
+        return {one_file: hidden % ("Tgt", spelled, "Tgt"), two_file: hidden % ("Aim", spelled, "Aim")}
+
+    apart = [agree(End("OwnNNNN.DeepNNNN", file=one_file), TGT, HOME_PLAIN),
+             agree(End("OwnNNNN.DeepNNNN", file=two_file), "AimNNNN", HOME_PLAIN)]
+    # The index has the type under the extension's spelling alone.
+    add(419, "P06", "a type in an extension that spells its file's private type with the module's name, in two files",
+        deep("Core."), apart, "d:348 d:352 d:411", inactive=("OwnNNNN.DeepNNNN",),
+        limit=Limit("P06", answer(
+            [index_only("Core.OwnNNNN.DeepNNNN", TGT, "noSyntaxValue", HOME_PLAIN),
+             index_only("Core.OwnNNNN.DeepNNNN", "AimNNNN", "noSyntaxValue", HOME_PLAIN),
+             syntax_only("OwnNNNN.DeepNNNN", TGT, "noIndexValue"),
+             syntax_only("OwnNNNN.DeepNNNN", "AimNNNN", "noIndexValue")]),
+                    results_entry("A type in an extension that spells its file's private type another way")))
+    add(420, "P06", "control: the extensions spell the type as its declaration does",
+        deep(""), apart, "d:348 d:352 d:411")
+
+    classes = ("import Foundation\n\nstruct TgtNNNN {}\n"
+               "@objc(TwinNNNN) class OneNNNN: NSObject { var held: TgtNNNN? }\n"
+               "struct AimNNNN {}\n"
+               "@objc(%sNNNN) class TwoNNNN: NSObject { var held: TgtNNNN?; var more: AimNNNN? }")
+    first = agree("OneNNNN", TGT, HOME_PLAIN)
+    both = [first, agree("TwoNNNN", TGT, HOME_PLAIN), agree("TwoNNNN", "AimNNNN", HOME_PLAIN)]
+    # The index has one type for the two, under the first one's name and with the edges of both.
+    add(421, "P12", "two classes with one Objective-C name",
+        {"Sources/Core/TwinNNNN.swift": classes % "Twin"}, both, "d:495", inactive=("TwoNNNN",),
+        limit=Limit("P12", answer([first, syntax_only("TwoNNNN", TGT, "noIndexValue"),
+                                   index_only("OneNNNN", "AimNNNN", "unclassified", HOME_PLAIN),
+                                   syntax_only("TwoNNNN", "AimNNNN", "noIndexValue")]),
+                    results_entry("Two Objective-C types given one name by @objc(Name)")))
+    add(422, "P12", "control: each has a name of its own",
+        {"Sources/Core/TwinNNNN.swift": classes % "Other"}, both, "d:495")
+
+    branches = ("struct TgtNNNN {}\n#if NEVER\nstruct %s { var held: TgtNNNN? }\n#else\n"
+                "struct OwnNNNN { var held: TgtNNNN? }\n#endif")
+    add(423, "backticks", "one type with backticks in one branch of an #if and without in the other",
+        branches % "`OwnNNNN`",
+        # Both sides should have the first declaration's spelling.
+        [agree("`OwnNNNN`", TGT, HOME_PLAIN)], "d:408 d:356", inactive=("`OwnNNNN`",),
+        limit=Limit("backticks", answer([index_only(OWN, TGT, "noSyntaxValue", HOME_PLAIN),
+                                         syntax_only("`OwnNNNN`", TGT, "buildConfiguration")]),
+                    results_entry("One type spelled with and without backticks")))
+    add(424, "backticks", "control: both branches spell it alike",
+        branches % OWN, [agree(OWN, TGT, HOME_PLAIN)], "d:356 d:408")
+
+    typed = ("struct TgtNNNN {}\nprotocol OneNNNN {}\nprotocol TwoNNNN {}\nstruct OwnNNNN {\n"
+             "    let value: (any OneNNNN%sTwoNNNN)? = {\n"
+             "        struct LocNNNN { var held: TgtNNNN? }\n        _ = LocNNNN.self\n        return nil\n    }()\n}")
+
+    def keyed(spelled):
+        local = End(LOC, within="let value: (any %s)? = <initializer>" % spelled)
+        return [index_only(OWN, TGT, "localTypePlacement", HOME_PLAIN), local_link(OWN, local),
+                syntax_only(local, TGT, "localTypePlacement"),
+                agree(OWN, "OneNNNN", HOME_PLAIN), agree(OWN, "TwoNNNN", HOME_PLAIN)]
+
+    add(425, "spacing", "a local type in an initial value whose property has a space on one side of &",
+        typed % "& ", keyed("OneNNNN & TwoNNNN"), "d:378 d:722", warnings=(no_record(LOC),),
+        limit=Limit("spacing", answer(keyed("OneNNNN&TwoNNNN"), warnings=(no_record(LOC),)), ISSUE_146))
+    add(426, "spacing", "control: a space on both sides",
+        typed % " & ", keyed("OneNNNN & TwoNNNN"), "d:378 d:722", warnings=(no_record(LOC),))
+
+
+def limits_of_reasons(add):
+    """Differences the cross-check has no reason for."""
+    public = "public struct TgtNNNN { public init() {} }\n"
+    never = "\n    #if NEVER\n    var held: TgtNNNN?\n    #endif\n    "
+    owner = "public struct OwnNNNN { %spublic init() {} }"
+    far = "extension OwnNNNN { func far(_ held: TgtNNNN) {} }"
+
+    def abroad(kind):
+        """The edge agrees, thanks to the extension. The referrer is on the syntax side alone."""
+        return Link(End(OWN), End(TGT), mask(ABROAD_EDGE + " typeMention siteForeignPlain"), True, None, kind)
+
+    alias = public + "public typealias AliNNNN = TgtNNNN\n" + owner % "var held: AliNNNN?; "
+    add(427, "A3", "a typealias at home, the type itself in another target's extension",
+        {CORE_FILE: alias, EXT_FILE: far}, [abroad("typealiasExpansion"), alias_row(TGT)], "d:734 d:833",
+        limit=Limit("A3 alias", answer([abroad("unclassified"), alias_row(TGT)]), ISSUE_146))
+    add(428, "A3", "control: the typealias at home alone",
+        alias, [syntax_only(OWN, TGT, "typealiasExpansion"), alias_row(TGT)], "d:734 d:833")
+    hidden = public + owner % never
+    add(429, "A3", "an inactive #if at home, the type itself in another target's extension",
+        {CORE_FILE: hidden, EXT_FILE: far}, [abroad("buildConfiguration")], "d:802 d:833",
+        limit=Limit("A3 #if", answer([abroad("unclassified")]), ISSUE_146))
+    add(430, "A3", "control: the inactive #if at home alone",
+        hidden, [syntax_only(OWN, TGT, "buildConfiguration")], "d:802 d:833")
+
+    home = "public struct OwnNNNN { public init() {} }"
+    extended = ("struct TgtNNNN {}\n"
+                "extension %s { func far() { struct LocNNNN { var held: TgtNNNN? }; _ = LocNNNN.self } }")
+    there = End(LOC, "Ext", within="far()")
+    seen = End(TGT, "Ext")
+    crossing = ABROAD_OWN_EDGE + " typeMention siteForeignPlain"
+
+    def outside(kind):
+        return [index_only(OWN, there, "crossModule", crossing),
+                index_only(OWN, seen, "crossModule", crossing),
+                syntax_only(there, seen, kind)]
+
+    add(431, "A6", "a local type in another target's extension names a type of that target",
+        {CORE_FILE: home, EXT_FILE: extended % OWN}, outside("localTypePlacement"), "d:716 d:722",
+        limit=Limit("A6", answer(outside("unclassified")), ISSUE_146))
+    near = End(OWN, "Ext")
+    add(432, "A6", "control: the extended type is the same target's",
+        {EXT_FILE: "struct OwnNNNN {}\n" + extended % OWN},
+        [index_only(near, seen, "localTypePlacement", HOME_PLAIN), local_link(near, there),
+         syntax_only(there, seen, "localTypePlacement")], "d:722 d:721")
+
+    # Each control gives the typealias another name than its target's.
+    seed = End("OutNNNN.SeedNNNN")
+    out = "enum OutNNNN { struct SeedNNNN {} }\n"
+
+    def spelled(kind):
+        return syntax_only(OWN, seed, kind)
+
+    shapes = (
+        (433, "A12 plain", "at file scope", "typealias %s = OutNNNN.SeedNNNN\nstruct OwnNNNN { var held: %s? }",
+         [alias_row(seed), alias_row("OutNNNN", "sameTarget typeMention siteQualifier")]),
+        (435, "A12 inherited", "in a superclass",
+         "class SupNNNN { typealias %s = OutNNNN.SeedNNNN }\nfinal class OwnNNNN: SupNNNN { var held: %s? }",
+         [index_only("SupNNNN", "OutNNNN", "qualifierReference", HOME_QUALIFIER), agree("SupNNNN", seed, HOME_PLAIN),
+          agree(OWN, "SupNNNN", HOME_PLAIN, CALL_BITS)]),
+        (437, "A12 qualified", "in another type, which qualifies it",
+         "enum RegNNNN { typealias %s = OutNNNN.SeedNNNN }\nstruct OwnNNNN { var held: RegNNNN.%s? }",
+         [index_only("RegNNNN", "OutNNNN", "qualifierReference", HOME_QUALIFIER), agree("RegNNNN", seed, HOME_PLAIN),
+          index_only(OWN, "RegNNNN", "qualifierReference", HOME_QUALIFIER + " member")]))
+    for number, name, where, text, others in shapes:
+        add(number, "A12", "a typealias with its target's own name, " + where,
+            out + text % ("SeedNNNN", "SeedNNNN"), [spelled("typealiasExpansion"), *others], "d:734 d:283",
+            limit=Limit(name, answer([spelled("unclassified"), *others]), ISSUE_146))
+        add(number + 1, "A12", "control: a typealias with a name of its own, " + where,
+            out + text % ("AliNNNN", "AliNNNN"), [spelled("typealiasExpansion"), *others], "d:734 d:283")
+
+
+def limits_of_mixed_reasons(add):
+    """Two mentions of one type, each with a reason of its own."""
+    with_alias = "struct TgtNNNN {}\ntypealias AliNNNN = TgtNNNN\n"
+    never = "    #if NEVER\n    var two: TgtNNNN?\n    #endif\n}"
+
+    def pair(kind):
+        return syntax_only(OWN, TGT, kind)
+
+    add(439, "A19", "one mention through a typealias, one in an inactive #if",
+        with_alias + "struct OwnNNNN {\n    var one: AliNNNN?\n" + never,
+        [pair("typealiasExpansion"), alias_row(TGT)], "d:734 d:802",
+        limit=Limit("A19", answer([pair("unclassified"), alias_row(TGT)]), ISSUE_146))
+    add(440, "A19", "control: the mention in the inactive #if alone",
+        with_alias + "struct OwnNNNN {\n" + never,
+        [pair("buildConfiguration"), alias_row(TGT)], "d:802")
+
+    local = End(LOC, within="second()")
+    owner = ("struct OwnNNNN {\n    func first(_ kind: Any.Type = TgtNNNN.self) {}\n"
+             "    func second() {\n        struct LocNNNN {\n%s\n        }\n        _ = LocNNNN.self\n    }\n}")
+    use = "            func use(_ held: %s) {}"
+
+    def local_differs(own, inner):
+        return [index_only(OWN, TGT, own, HOME_SIGNATURE), syntax_only(local, TGT, inner),
+                local_link(OWN, local)]
+
+    def local_agrees(own, bits=HOME_SIGNATURE):
+        return [index_only(OWN, TGT, own, bits), agree(local, TGT, HOME_PLAIN),
+                local_link(OWN, local)]
+
+    add(441, "A20", "a default value, and a local type's mention through a typealias",
+        with_alias + owner % (use % "AliNNNN"),
+        [*local_differs("signatureExpression", "typealiasExpansion"), alias_row(TGT)], "d:724 d:734 d:824",
+        limit=Limit("A20 alias", answer([*local_differs("localTypePlacement", "localTypePlacement"),
+                                         alias_row(TGT)]), ISSUE_146))
+    add(442, "A20", "control: the local type names the type itself",
+        with_alias + owner % (use % TGT),
+        [*local_agrees("signatureExpression"), alias_row(TGT)], "d:724 d:824")
+    add(443, "A20", "a default value, and a local type's mention in an inactive #if",
+        "struct TgtNNNN {}\n" + owner % ("            #if NEVER\n" + use % TGT + "\n            #endif"),
+        local_differs("signatureExpression", "buildConfiguration"), "d:724 d:802 d:824",
+        limit=Limit("A20 #if", answer(local_differs("localTypePlacement", "localTypePlacement")), ISSUE_146))
+    add(444, "A20", "control: the #if is active",
+        "struct TgtNNNN {}\n" + owner % ("            #if !NEVER\n" + use % TGT + "\n            #endif"),
+        local_agrees("signatureExpression"), "d:724 d:824")
+
+    # 442 and 444 are the nearest controls of the next two.
+    add(457, "A20", "a default value, and a local type's property through a typealias",
+        with_alias + owner % "            var other: AliNNNN?",
+        [*local_differs("signatureExpression", "typealiasExpansion"), alias_row(TGT)], "d:724 d:734 d:824",
+        limit=Limit("A20 alias property", answer([*local_differs("localTypePlacement", "localTypePlacement"),
+                                                  alias_row(TGT)]), ISSUE_146))
+    add(458, "A20", "a default value, and a local type's property in an inactive #if",
+        "struct TgtNNNN {}\n" + owner % "            #if NEVER\n            var other: TgtNNNN?\n            #endif",
+        local_differs("signatureExpression", "buildConfiguration"), "d:724 d:802 d:824",
+        limit=Limit("A20 #if property", answer(local_differs("localTypePlacement", "localTypePlacement")),
+                    ISSUE_146))
+
+    built = ("@resultBuilder struct TgtNNNN { static func buildBlock(_ parts: Int...) -> Int { parts.count } }\n"
+             "struct OwnNNNN {\n    @TgtNNNN func first() -> Int { 1 }\n"
+             "    func second() { struct LocNNNN { %s }; _ = LocNNNN.self }\n}")
+    add(445, "A20", "an attribute's name, and a plain mention in a local type's method",
+        built % "func use(_ held: TgtNNNN) {}", local_agrees("attributeName", HOME_BUILDER),
+        "d:725 d:750 d:824",
+        limit=Limit("A20 attribute", answer(local_agrees("localTypePlacement", HOME_BUILDER)),
+                    ISSUE_146))
+    add(446, "A20", "control: the local type doesn't name the type",
+        built % "", [index_only(OWN, TGT, "attributeName", HOME_BUILDER),
+                     local_link(OWN, local)], "d:725 d:750")
+
+
+def limits_of_extensions(add):
+    """A type in an extension that spells its type another way than the type's
+    path, an empty extension, and a typealias of two protocols."""
+    pin = " { struct PinNNNN { var held: TgtNNNN? } }\nstruct TgtNNNN {}"
+
+    def pinned(number, name, note, text, path, spelled, others=()):
+        """The index names the type by the extension's spelling, `spelled`."""
+        found = End(spelled + ".PinNNNN")
+        today = [index_only(found, TGT, "noSyntaxValue", HOME_PLAIN),
+                 syntax_only(path + ".PinNNNN", TGT, "noIndexValue"), *others]
+        add(number, name.split()[0], note, text + pin, [agree(path + ".PinNNNN", TGT, HOME_PLAIN), *others],
+            "d:411 d:774", limit=Limit(name, answer(today), ISSUE_146 + ", from issue 50"))
+
+    pinned(447, "P04", "a type in an extension spelled with its module",
+           "struct OwnNNNN {}\nextension Core.OwnNNNN", OWN, "Core.OwnNNNN")
+    pinned(448, "P05 alias", "a type in an extension spelled through a typealias",
+           "struct OwnNNNN {}\ntypealias AliNNNN = OwnNNNN\nextension AliNNNN", OWN, "AliNNNN",
+           [alias_row(OWN)])
+    pinned(449, "P05 arguments", "a type in an extension spelled with bound arguments",
+           "struct OwnNNNN<Item> {}\nextension OwnNNNN<Int>", OWN, "OwnNNNN<Int>")
+    add(450, "P04", "control: the extension is spelled as the type is",
+        "struct OwnNNNN {}\nextension OwnNNNN" + pin, [agree("OwnNNNN.PinNNNN", TGT, HOME_PLAIN)], "d:411 d:774")
+    pinned(451, "P05 outside", "a type in an extension of an outside type, spelled with its module",
+           "extension Swift.String", "String", "Swift.String")
+    add(452, "P05", "control: the outside type is spelled without its module",
+        "extension String" + pin, [agree("String.PinNNNN", TGT, HOME_PLAIN)], "d:411 d:774")
+
+    head = HOME_EDGE + " typeMention siteExtensionHead"
+    bound = "struct OwnNNNN<Item> {}\nstruct TgtNNNN {}\nextension OwnNNNN where Item == TgtNNNN "
+    itself = "Core|OwnNNNN|"
+    add(453, "E08", "a type in the head of an extension with nothing in it",
+        bound + "{}", [agree(OWN, TGT, head)], "d:722 d:537 d:662 s:1681",
+        limit=Limit("E08", answer([
+            syntax_only(OWN, TGT, "unclassified"),
+            container_row(itself, TGT, "sameTarget typeMention siteExtensionHead", form="type"),
+            container_row(itself, OWN, may="member", form="type")]),
+                    "SwiftStats issue 202"))
+    add(454, "E08", "control: the extension has a method",
+        bound + "{ func work() {} }", [agree(OWN, TGT, head)], "d:722 d:537 d:662 s:1681")
+
+    both = "protocol TgtNNNN {}\nprotocol FarNNNN {}\ntypealias AliNNNN = TgtNNNN & FarNNNN\n"
+
+    def expanded(kind):
+        return [link for name in (TGT, "FarNNNN")
+                for link in (alias_row(name), syntax_only(OWN, name, kind))]
+
+    add(455, "Y07", "a typealias of two protocols", both + "struct OwnNNNN { var held: (any AliNNNN)? }",
+        expanded("typealiasExpansion"), "d:734 s:3260",
+        limit=Limit("Y07", answer(expanded("unclassified")), ISSUE_146))
+    add(456, "Y07", "control: a typealias of one protocol",
+        both.replace(" & FarNNNN", "") + "struct OwnNNNN { var held: (any AliNNNN)? }",
+        [alias_row(TGT), syntax_only(OWN, TGT, "typealiasExpansion")], "d:734 s:3260")
+
+
+def limits_of_the_library(add):
+    """Types that SwiftCodeMetrics misses or misreads. Its Spec doesn't settle
+    U03 and U04; their right answers are what its issue 40 proposes."""
+
+    def edge(kind):
+        return index_only(OWN, TGT, kind, HOME_PLAIN)
+
+    agreed = [agree(OWN, TGT, HOME_PLAIN)]
+    unread = "SwiftCodeMetrics issue 40"
+    add(461, "U03", "an associated type's default",
+        "struct TgtNNNN {}\nprotocol OwnNNNN { associatedtype Held = TgtNNNN }", agreed, "d:738 s:1346 s:1682",
+        limit=Limit("U03", answer([edge("unclassified")]), unread))
+    add(462, "U03", "control: an associated type's constraint",
+        "protocol TgtNNNN {}\nprotocol OwnNNNN { associatedtype Held: TgtNNNN }", agreed, "d:738 s:1346 s:1682")
+    add(463, "U04", "the constraint of a member typealias's own parameter",
+        "protocol TgtNNNN {}\nstruct OwnNNNN { typealias Held<Item: TgtNNNN> = [Item] }", agreed,
+        "d:738 s:1346 s:1686", limit=Limit("U04", answer([edge("unclassified")]), unread))
+    add(464, "U04", "control: a member typealias's target",
+        "protocol TgtNNNN {}\nstruct OwnNNNN { typealias Held = [any TgtNNNN] }", agreed, "d:738 s:1346 s:1686")
+
+    item = End("OutNNNN.Mid.Item")
+    uses = "\nstruct OwnNNNN { func run() { _ = %s.Item() } }"
+    add(465, "Q15", "a nested type after a specialised middle part, in an expression",
+        "enum OutNNNN { enum Mid<Kind> { struct Item {} } }" + uses % "OutNNNN.Mid<Int>",
+        [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER),
+         index_only(OWN, "OutNNNN.Mid", "qualifierReference", HOME_QUALIFIER),
+         agree(OWN, item, HOME_PLAIN, CALL_BITS)], "d:544 d:723 s:3246",
+        limit=Limit("Q15", answer([
+            index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER),
+            agree(OWN, "OutNNNN.Mid", HOME_QUALIFIER),
+            index_only(OWN, item, "unclassified", HOME_PLAIN, CALL_BITS)]),
+                    "SwiftCodeMetrics issue 41"))
+    add(466, "Q15", "control: the outermost part is the specialised one",
+        "enum OutNNNN<Kind> { struct Item {} }" + uses % "OutNNNN<Int>",
+        [index_only(OWN, "OutNNNN", "qualifierReference", HOME_QUALIFIER),
+         agree(OWN, "OutNNNN.Item", HOME_PLAIN, CALL_BITS)], "d:544 d:723 s:3246")
+
+
+# --------------------------------------------------------------------------
 # The packages
 
 # How many cases an ordinary package holds: few enough to read when it fails.
@@ -2834,26 +3326,30 @@ def packed(name, cases):
 
 def packages():
     """Every package, in the order they are scanned."""
-    return packed("Rows", hand_rows()) + layouts()
+    # Case 421's classes inherit from NSObject.
+    limited = ordinary("Limits", limits())._replace(
+        pairs=(ModulePair("Core", "Foundation", "syntax", "systemModule"),),
+        values=(ModuleValue("Core", "ceAll", "systemModule"),))
+    return packed("Rows", hand_rows()) + layouts() + [limited]
 
 
 # What the cases hold in all. The self-check counts again, so that a case or a
 # kind can't go missing unseen.
 COUNTS = {
-    "packages": 17,
-    "cases": 255,
-    "limits": 0,
-    "sources": {"rows": 255},
-    "rows": {"rows": 191},
+    "packages": 18,
+    "cases": 319,
+    "limits": 34,
+    "sources": {"rows": 255, "limits": 64},
+    "rows": {"rows": 191, "limits": 24},
     "labels": {},
-    "kinds": {"localTypePlacement": 127, "qualifierReference": 57, "nestingFamily": 53, "ownerlessReferrer": 47,
-        "attributeName": 39, "extensionPlacement": 39, "signatureExpression": 37, "buildConfiguration": 28,
-        "crossModule": 27, "identityShared": 25, "inferredReceiver": 25, "typealiasExpansion": 23,
-        "systemModule": 20, "implicitOnly": 15, "pluginTarget": 12, "reexport": 10, "implicitMemberCase": 7,
+    "kinds": {"localTypePlacement": 199, "nestingFamily": 122, "qualifierReference": 75, "ownerlessReferrer": 70,
+        "typealiasExpansion": 50, "signatureExpression": 49, "attributeName": 43, "extensionPlacement": 39,
+        "buildConfiguration": 37, "identityShared": 32, "crossModule": 31, "inferredReceiver": 25,
+        "systemModule": 22, "implicitOnly": 15, "pluginTarget": 12, "reexport": 10, "implicitMemberCase": 7,
         "crossModuleCycle": 2, "testScope": 2},
-    "must": {"sameTarget": 345, "typeMention": 339, "edge": 314, "ownerTarget": 313, "sitePlain": 236,
-        "member": 44, "otherTarget": 37, "siteQualifier": 33, "siteSignature": 29, "siteAttributeName": 26,
-        "memberCase": 20, "foreignTarget": 18, "implicit": 16, "siteForeignPlain": 16, "siteExtensionHead": 7,
+    "must": {"sameTarget": 481, "typeMention": 475, "edge": 429, "ownerTarget": 424, "sitePlain": 347,
+        "member": 46, "siteQualifier": 44, "otherTarget": 39, "siteSignature": 35, "siteAttributeName": 28,
+        "foreignTarget": 22, "memberCase": 22, "siteForeignPlain": 20, "implicit": 18, "siteExtensionHead": 9,
         "nested": 6},
-    "may": {"implicit": 84, "member": 37},
+    "may": {"implicit": 90, "member": 41},
 }
