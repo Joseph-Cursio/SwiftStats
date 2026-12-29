@@ -106,7 +106,7 @@ struct LeftOutStory {
     /// What `swiftstats` with `command` printed in the folder `root`.
     private func run(_ command: String, in root: URL) throws -> ProcessOutput {
         try ProcessRunner.run(
-            executable: KilledScanStory.swiftstats().path,
+            executable: try BuiltTool.swiftstats().path,
             arguments: [command],
             in: root,
             accepting: [0],

@@ -12,36 +12,6 @@ struct SwiftLintStory {
         let rule: String
     }
 
-    /// The stand-in. It finds the lines with `as!`, and lints the whole list
-    /// for each folder it is given, or the folder when there is no list. As
-    /// SwiftLint, it fails when there is no file to lint.
-    private static let tool = """
-        #!/bin/sh
-        if [ "$1" = version ]; then echo 0.65.1; exit 0; fi
-        while [ "$1" != "--config" ]; do shift; done
-        config="$2"
-        shift 2
-        included="$(awk '/^[^ ]/ { on = ($1 == "included:") } on && $1 == "-" { print $2 }' "$config")"
-        for path in "$@"; do
-            find ${included:-"$path"} -name '*.swift'
-        done > "$TMPDIR/linted"
-        if [ ! -s "$TMPDIR/linted" ]; then echo "Error: No lintable files found" >&2; exit 1; fi
-        echo "Done linting! Found some violations, 0 serious in $(wc -l < "$TMPDIR/linted" | tr -d ' ') files." >&2
-        printf '['
-        separator=""
-        while read -r file; do
-            for line in $(grep -n 'as!' "$file" | cut -d : -f 1); do
-                printf '%s{"character": 1, "file": "%s", "line": %s, "reason": "Force casts",' \
-                    "$separator" "$PWD/$file" "$line"
-                printf ' "rule_id": "force_cast", "severity": "Error", "type": "Force Cast"}'
-                separator=","
-            done
-        done < "$TMPDIR/linted"
-        printf ']'
-        exit 2
-
-        """
-
     /// The scenario's folder.
     private let folder: URL
     /// The paths of the targets' files.
@@ -73,13 +43,46 @@ struct SwiftLintStory {
         }
     }
 
+    /// The stand-in, a script that says it is of the version `version` and
+    /// keeps its list of files in the folder `scratch`. It finds the lines
+    /// with `as!`, and lints the whole list for each folder it is given, or
+    /// the folder when there is no list. As SwiftLint, it fails when there is
+    /// no file to lint.
+    static func tool(version: String, scratch: URL) -> String {
+        """
+        #!/bin/sh
+        list="\(scratch.path)/linted"
+        if [ "$1" = version ]; then echo \(version); exit 0; fi
+        while [ "$1" != "--config" ]; do shift; done
+        config="$2"
+        shift 2
+        included="$(awk '/^[^ ]/ { on = ($1 == "included:") } on && $1 == "-" { print $2 }' "$config")"
+        for path in "$@"; do
+            find ${included:-"$path"} -name '*.swift'
+        done > "$list"
+        if [ ! -s "$list" ]; then echo "Error: No lintable files found" >&2; exit 1; fi
+        echo "Done linting! Found some violations, 0 serious in $(wc -l < "$list" | tr -d ' ') files." >&2
+        printf '['
+        separator=""
+        while read -r file; do
+            for line in $(grep -n 'as!' "$file" | cut -d : -f 1); do
+                printf '%s{"character": 1, "file": "%s", "line": %s, "reason": "Force casts",' \
+                    "$separator" "$PWD/$file" "$line"
+                printf ' "rule_id": "force_cast", "severity": "Error", "type": "Force Cast"}'
+                separator=","
+            done
+        done < "$list"
+        printf ']'
+        exit 2
+
+        """
+    }
+
     /// What a scan of the package lists of SwiftLint's findings, in its
     /// order: by file, then line.
     func findings() throws -> [Finding] {
         let executable = folder.appendingPathComponent("swiftlint")
-        // The stand-in's list of files is the scenario's own.
-        let script = Self.tool.replacingOccurrences(of: "$TMPDIR", with: folder.path)
-        try Data(script.utf8).write(to: executable)
+        try Data(Self.tool(version: "0.65.1", scratch: folder).utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
         let scanner = PackageScanner(
             describer: CloneStory.Describer(paths: paths),

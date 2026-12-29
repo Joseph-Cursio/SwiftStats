@@ -76,6 +76,8 @@ final class StatsWorld {
     var folderStory: FolderStory?
     /// The packages `Given the packages:` made, removed with the scenario.
     var leftOutStory: LeftOutStory?
+    /// The package `swiftstats` is run on in a terminal.
+    var packageStory: PackageStory?
     /// The files `Given the file … of no target:` wrote, by path.
     var untargetedFiles: [String: String] = [:]
     /// The package's `.swiftlint.yml`.
@@ -136,6 +138,8 @@ final class StatsWorld {
     var laggingTests: SignalResult?
     /// What scanning one of the scenario's packages printed.
     var scanned: LeftOutStory.Printed?
+    /// What the last command run in a terminal did.
+    var run: BuiltTool.Run?
     /// What a scan listed of SwiftLint's findings.
     var lintFindings: LintFindings?
     /// The diff of the repository's first commit with its last.

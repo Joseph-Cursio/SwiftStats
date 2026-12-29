@@ -131,6 +131,18 @@ struct StoryRepository {
         try git(["checkout", "-q", "-b", name], day: day)
     }
 
+    /// Goes on with the branch `name`, made from the current commit when
+    /// there is none.
+    func checkOut(_ name: String) throws {
+        let isThere = (try? git(["rev-parse", "--verify", "--quiet", "refs/heads/\(name)"], day: 0)) != nil
+        try git(["checkout", "-q"] + (isThere ? [] : ["-b"]) + [name], day: 0)
+    }
+
+    /// Whether every file is committed as it is.
+    func isClean() throws -> Bool {
+        try git(["status", "--porcelain"], day: 0).isEmpty
+    }
+
     /// Merges the branch `name` into the main line on day `day`, with git's
     /// own message.
     func merge(_ name: String, day: Int) throws {
@@ -175,7 +187,8 @@ struct StoryRepository {
                 "-c", "user.name=Specs", "-c", "user.email=specs@example.invalid", "-c", "commit.gpgsign=false"
             ] + arguments,
             in: root,
-            environment: ["GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date]
+            // Without the user's own settings, which may name hooks to run.
+            environment: ["GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_CONFIG_GLOBAL": "/dev/null"]
         )
         return (String(bytes: output, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
