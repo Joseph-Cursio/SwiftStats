@@ -1,6 +1,6 @@
 # Desired outcomes
 
-What people should be able to do with SwiftStats, the features that serve each outcome, and what is missing. **Twelve of the thirteen outcomes have features. The one with none is getting from the README to a first useful list.** The largest gap is in the lists. SwiftStats makes 20, and for 10 of them no scenario shows which functions get on.
+What people should be able to do with SwiftStats, the features that serve each outcome, and what is missing. **Twelve of the thirteen outcomes have features. The one with none is getting from the README to a first useful list.** The largest gap is in the lists. SwiftStats makes 20, and for 10 of them no scenario shows which functions get on. To choose what to do now, start with [what to work on next](#what-to-work-on-next).
 
 SwiftStats is for people who write Swift packages and want to know what to work on next, and for someone reviewing a branch who wants to know whether it made anything worse. Comparing packages for research is a third use, and has no outcome of its own here.
 
@@ -14,13 +14,25 @@ Some words used below:
 A *feature* here is a file of *scenarios*, examples that [run as tests](README.md#reading-a-feature). Each is listed once, under the outcome it mainly serves. Passing scenarios show that SwiftStats does what its specs say, not that an outcome is met. So each outcome ends with a *met when*: how you could tell, and the evidence so far. Before that comes what falls short:
 
 - A **gap** is something the docs promise that no scenario shows. It may work, and may have unit tests. The list of them is [issue 214](https://github.com/Joseph-Cursio/SwiftStats/issues/214).
-- A **mismatch** is something the docs promise that isn't so. Each has an issue.
+- A **mismatch** is something the docs promise that isn't so. Each has an issue, unless it says otherwise.
 - **Not met** is where SwiftStats does what its docs say, and that isn't enough.
 - An **open question** is one that nobody has decided yet. Each has an issue.
 
 What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/SwiftStats/issues/205), and the largest problems under *not met* link to issues of their own.
 
 **How far to trust this page.** The gaps were found on 29 December 2026 by reading the docs, the features and the open issues, and by trying the commands on [swift-algorithms](https://github.com/apple/swift-algorithms) and on small packages made for it. Times and sizes with no link were measured that day, once, on one Mac. Only what matters most to a user is here. Some [rare problems](https://github.com/Joseph-Cursio/SwiftStats/issues/146) are kept in a list of their own. At the end are [how useful the lists were](#how-useful-the-lists-were) when checked by hand, and what is [planned and not built](#planned-and-not-built).
+
+## What to work on next
+
+The most serious first, as judged from this page on 29 December 2026. The order is a suggestion. The first four can tell a user something false, and the fifth costs time. Each was tried that day on small made-up packages, and still happens.
+
+1. **A review can blame a branch for what `main` did.** Someone runs `swiftstats diff main` to review a branch. If `main` has made a function simpler since the branch started, the branch is shown as making it worse. *Decision first:* should `diff main` compare with the commit where the branch started, as a pull request does? *Then a fix, small: one place in the code picks the commit to compare with, and the docs would follow.* [Issue 207](https://github.com/Joseph-Cursio/SwiftStats/issues/207), outcome 5.
+2. **`diff` can say "No changes" when there are some.** Someone who hasn't committed their edits yet gets a comparison without them, and no hint of it. *Fix, small: print a line that says so. The code that picks the commits already knows about the edits.* [Issue 205](https://github.com/Joseph-Cursio/SwiftStats/issues/205) has only the README's part, outcome 5.
+3. **A quick mutation run can keep an old result after the tests change.** `scan --mutation --since` saves time by testing only the files that changed. If only a test changed, it tests nothing again. So a function you have just written a test for stays on `weak-tests`, the list of code that the tests hardly check. One whose test no longer checks anything keeps its good score. The report says so, but not where you would see it at once, and the scan doesn't. This is below `diff` because fewer people run mutation testing. *Fix, small for a warning: one place in the code already prints the scan's other warnings, and the README needs a sentence.* *Decision for more than that:* should a changed test make `--since` test everything again, which can take an hour? No issue yet, outcome 8.
+4. **`unchecked-laws` lists code that is checked.** This list is for a hand-written `==` or `<` that nothing checks. It counts only checks made with one library, SwiftPropertyLaws, so someone who tests their `==` in another way finds it there too. Every scan makes this list. *Change to the wording, small: one row in the README, and the line above the list in the report.* No issue yet, outcome 2.
+5. **You can wait an hour for a list, and then be told that it needs something else too.** Seven of the 20 lists need two things, and the report names only the first that is missing. For three of them, such as `weak-tests`, the first is mutation testing, which often takes an hour or more. Its results are kept while the code stays the same, so the hour isn't lost. *Fix, small: one function writes the message for every list, and stops at the first thing missing.* [Issue 210](https://github.com/Joseph-Cursio/SwiftStats/issues/210), outcome 2.
+
+After these come the 10 lists that no scenario covers ([issue 214](https://github.com/Joseph-Cursio/SwiftStats/issues/214)). They are promises that no scenario checks, but they all have unit tests, so they are below the five. What is [planned and not built](#planned-and-not-built) has a list of its own.
 
 ## 1. I can see which code needs my attention, and which I can leave alone
 
@@ -37,10 +49,12 @@ What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/Sw
   - `weak-tests`, code that the tests run and hardly check;
   - `genuinely-under-tested`, code with few checks in a part of the package with few tests;
   - `best-property-target`, code where a property test may catch what the other tests miss;
-  - `unchecked-laws`, a hand-written `==` or `<` that nothing checks;
+  - `unchecked-laws`, a hand-written `==` or `<` with no check from SwiftPropertyLaws;
   - `untested-property`, in part: the scenarios show which property tests count, not which suggestions get on the list;
   - `missing-template` and `tool-disagreement`, which mostly help the people who build the tools behind them.
-- **Mismatch:** the README says that a plain scan adds [risk markers such as `try!`](../README.md#what-it-measures). It counts `try!`, `as!` and force unwraps only when SwiftProjectLint is installed ([issue 204](https://github.com/Joseph-Cursio/SwiftStats/issues/204)).
+- **Mismatches:**
+  - The README says that a plain scan adds [risk markers such as `try!`](../README.md#what-it-measures). It counts `try!`, `as!` and force unwraps only when SwiftProjectLint is installed ([issue 204](https://github.com/Joseph-Cursio/SwiftStats/issues/204)).
+  - The README says that `unchecked-laws` lists a hand-written `==` or `<` [with no check that it obeys its laws](../README.md#signals). It counts only checks made with [SwiftPropertyLaws](https://github.com/Joseph-Cursio/SwiftPropertyLaws). When tried, a type stayed on the list after its `==` got an ordinary test of those laws. There is no issue yet.
 - **Not met:**
   - Seven of the 20 lists need two things, and the report names only the first that is missing ([issue 210](https://github.com/Joseph-Cursio/SwiftStats/issues/210)). `weak-tests` and `genuinely-under-tested` need `--mutation` and `--coverage`, and `best-property-target` needs `--mutation` and SwiftInferProperties. So you can wait an hour for mutation testing, only to be told that something else is missing too. The others are `risky-untested`, `uneven-clone-testing`, `uneven-clone-mutation` and `dead-but-tested`.
   - `genuinely-under-tested` looks only at modules with less test code than the rest of the package. With one module there is nothing to compare it with, so the list is left out until you set `signals.genuinely-under-tested.ratio` in `.swiftstats.yml`, which the report names.
@@ -67,10 +81,10 @@ What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/Sw
 ## 5. I can tell whether a branch made anything worse
 
 - **Features:** [diff](Features/comparing/diff.feature) and [function_keys](Features/identity/function_keys.feature).
-- **Open question:** what should `swiftstats diff main` compare a branch with? Today it is the newest commit of `main`, so a function that `main` got after the branch started is listed as [removed by the branch](Features/comparing/diff.feature). A pull request compares with the commit where the branch started. See [issue 207](https://github.com/Joseph-Cursio/SwiftStats/issues/207).
+- **Open question:** what should `swiftstats diff main` compare a branch with? Today it is the newest commit of `main`, so a function that `main` got after the branch started is listed as [removed by the branch](Features/comparing/diff.feature). A pull request compares with the commit where the branch started. When tried, a function that `main` had made simpler was also listed under Worse, though the branch never touched it. `swiftstats diff $(git merge-base main HEAD)` shows only what the branch did. See [issue 207](https://github.com/Joseph-Cursio/SwiftStats/issues/207).
 - **Not met:**
   - What the slow scans measure, such as coverage, is compared only if both commits had that scan. `diff` runs none of them, and says what it left out.
-  - `diff` leaves out changes that aren't committed, and doesn't say so. `--include-dirty` adds them, and the README doesn't mention it.
+  - `diff` leaves out changes that aren't committed, and doesn't say so. When they are all there is, it says "No changes." `--include-dirty` adds them, and the README doesn't mention it.
 - **Left out on purpose:** a worse result doesn't fail a build. SwiftStats [reports, and leaves that to linters](../Docs/PRD.md#4-non-goals).
 - **Met when:** a reviewer agrees with what is under Worse, and finds nothing worse that is missing. Not measured.
 
@@ -96,6 +110,7 @@ What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/Sw
 
 - **Features:** [optional_tools](Features/tools/optional_tools.feature), [local_packages](Features/scan/local_packages.feature), [working_tree](Features/snapshots/working_tree.feature), [failed_tests](Features/coverage/failed_tests.feature) and [started_programs](Features/coverage/started_programs.feature).
 - **Not met:**
+  - `scan --mutation --since` keeps the earlier results for code that didn't change, [even when its tests did](../Docs/PRD.md#79-mutation-testing-t3-swiftmutator-m6). When tried, a function stayed on `weak-tests` with none of its 17 mutants caught, after a commit added a test that catches them all. After a commit that took the checks out of that test, the score stayed at 100%. A full `scan --mutation` puts it right. The report says so under Mutation, and in the long line above `weak-tests`. The scan itself doesn't, and the README says only that `--since` retests changed files. There is no issue yet.
   - A package that yours keeps in its own folder is [named and not measured](https://github.com/Joseph-Cursio/SwiftStats/issues/197). Scanning it by itself misses the coverage it gets from your main package's tests.
   - When a tool that every scan uses is missing, such as SwiftProjectLint, the scan itself doesn't say so. Only the report does.
 - **Met when:** nobody takes "not measured" for "nothing wrong". Not measured. In these trials, every list that couldn't be made said why.
@@ -110,7 +125,7 @@ What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/Sw
   - The results belong to one commit. After the next one, even if it only adds a README, the lists that need coverage or mutation results are left out until you run the slow scan again.
   - If you measure coverage with uncommitted changes and then edit a file, a plain `scan` refuses to run, until you measure again or pass `--drop-coverage`. The README doesn't say so.
   - The README doesn't mention `--resume`, which continues a mutation run that was interrupted. `swiftstats help scan` does.
-- **Met when:** nobody waits for a slow result that they already had. Not met, for the reasons above. For mutation results, `--since` shortens the wait.
+- **Met when:** nobody waits for a slow result that they already had. Not met, for the reasons above. For mutation results, `--since` shortens the wait, but keeps old results when only the tests changed, as outcome 8 says.
 
 ## 10. Measuring my package leaves it, and my Mac, as they were
 
@@ -171,7 +186,7 @@ For `best-property-target`, the code was often worth a test, but the property it
 
 ## Planned and not built
 
-These are in the [plan](../Docs/PRD.md#11-milestones), so they aren't gaps. These would help a user most:
+These are in the [plan](../Docs/PRD.md#11-milestones), so they aren't gaps. Of these, the ones that would help a user most are:
 
 - **What else may need the same change** (outcome 3): a list based on what depends on what. Today that is measured, and is on no list.
 - **Code to delete** (outcome 4): whole types that only tests use, not only functions.
