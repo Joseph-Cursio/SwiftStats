@@ -3998,6 +3998,82 @@ def cover():
 
 
 # --------------------------------------------------------------------------
+# The pairs: numbers 801 to 1081, generated
+#
+# One type named twice, in two different ways or places. The first mention is
+# in the owner's own code. The second is there too, or abroad, or in a local
+# type's declaration, or in a local type's function; that is the pair's block.
+
+# The number of each block's first pair.
+BLOCKS = {HOME: 801, ABROAD: 841, DECLARED: 911, USED: 1001}
+
+
+def pair_cells():
+    """Every pair: its number, its two classes and its block. `pairs` leaves
+    some out only after they have their numbers, so that no number changes
+    when the design answers one of them."""
+    names = list(CLASSES)
+    cells = [(one, two, HOME) for step, one in enumerate(names) for two in names[step + 1:]]
+    # Neither side has anything of an alias or an inactive `#if` abroad.
+    cells += [(one, two, ABROAD) for one in names for two in names if two not in ("alias", "inactive")]
+    cells += [(one, two, block) for block in (DECLARED, USED) for one in names for two in names]
+    counts, found = dict(BLOCKS), []
+    for one, two, block in cells:
+        found.append((counts[block], one, two, block))
+        counts[block] += 1
+    return found
+
+
+def pair_case(number, one, two, block):
+    """The class `one` in the owner's own code and the class `two` at `block`."""
+    first, second = CLASSES[one], CLASSES[two]
+    in_property = second.at_home == "stored" if block == HOME else block == DECLARED
+    own = [getattr(first, first.at_home)]
+    other = second.stored if in_property else second.method
+    others = (second.stored_traces if in_property else ()) or second.traces
+    names = [name for name in CLASSES if name in (one, two)]
+    helper = "\n\n".join(part for part in target_text(names) if part)
+    if CAPPED in others:
+        helper += "\n\n" + CAP
+    if block == HOME:
+        own.append(other)
+    elif block in (DECLARED, USED):
+        own.append("func run() {\n    struct LocNNNN {\n%s\n    }\n    _ = LocNNNN.self\n}" % indented(other, 2))
+    text = "struct OwnNNNN {\n%s\n}" % indented("\n".join(own))
+    if block == ABROAD:
+        abroad = "extension OwnNNNN {\n%s\n}" % indented(other)
+        text = {CORE_FILE: (helper + "\n\npublic " + text).replace("TARGET", TGT),
+                EXT_FILE: abroad.replace("TARGET", TGT)}
+    else:
+        text = (closed(helper) + "\n\n" + text).replace("TARGET", TGT)
+    spots = [(HOME, trace) for trace in first.traces] + [(block, trace) for trace in others]
+    links, cites = links_of(End(OWN), LOCALS["method"], spots)
+    links += helper_rows(names)
+    if block in (DECLARED, USED):
+        links.append(local_link(OWN, LOCALS["method"]))
+    labels = (one, two, block)
+    return case(number, "pairs", "pairs", "%s at home, %s %s" % labels, text, links,
+                once(cites + [first.cites, second.cites]), labels=labels)
+
+
+def is_a_limit(each):
+    """Whether the case has the shape of a known limit: a difference the
+    design has no kind for (A3, A19), or a name in a local type that is taken
+    for one its owner is credited with (A20)."""
+    _, second, block = each.labels
+    kinds = {item.kind for link in each.answer.links for item in link.items()}
+    # The owner is credited with a local type's property, but not with one through an alias or in an inactive `#if`.
+    is_the_owners = block == DECLARED and second not in ("alias", "inactive")
+    return "unclassified" in kinds or ("localTypePlacement" in kinds and block in (DECLARED, USED)
+                                       and not is_the_owners)
+
+
+def pairs():
+    """Every pair but the 44 that have the shape of a known limit."""
+    return [each for each in (pair_case(*cell) for cell in pair_cells()) if not is_a_limit(each)]
+
+
+# --------------------------------------------------------------------------
 # The packages
 
 # How many cases an ordinary package holds: few enough to read when it fails.
@@ -4016,33 +4092,33 @@ def packages():
     limited = ordinary("Limits", limits())._replace(
         pairs=(ModulePair("Core", "Foundation", "syntax", "systemModule"),),
         values=(ModuleValue("Core", "ceAll", "systemModule"),))
-    return packed("Rows", hand_rows()) + layouts() + [limited] + packed("Cover", cover())
+    return packed("Rows", hand_rows()) + layouts() + [limited] + packed("Cover", cover()) + packed("Pairs", pairs())
 
 
 # What the cases hold in all. The self-check counts again, so that a case or a
 # kind can't go missing unseen.
 COUNTS = {
-    "packages": 25,
-    "cases": 561,
+    "packages": 31,
+    "cases": 778,
     "limits": 34,
-    "sources": {"rows": 255, "cover": 242, "limits": 64},
-    "rows": {"rows": 191, "limits": 24, "cover": 2},
-    "labels": {"argument": 54, "nested": 45, "private": 35, "abroad": 31, "method": 30, "initializer": 26,
-        "itself": 26, "extension": 25, "free": 25, "attribute": 24, "pattern": 24, "default": 21, "body": 18,
-        "initial": 18, "alias": 12, "case": 11, "member": 11, "plain": 11, "variable": 11, "parameter": 10,
-        "payload": 10, "stored": 10, "typealias": 10, "away": 9, "chain": 9, "escaped": 9, "far": 9, "generic": 9,
-        "module": 9, "selector": 9, "sugar": 9, "aliasCall": 8, "aliasCase": 8, "awayCall": 8, "call": 8,
-        "defaultPattern": 8, "dotCase": 8, "genericCase": 8, "init": 8, "literal": 8, "nestedCase": 8,
-        "onFunction": 8, "onVariable": 8, "self": 8, "shared": 8, "onStored": 5, "implicit": 3, "inactive": 3,
-        "qualifier": 3, "where": 3},
-    "kinds": {"localTypePlacement": 327, "nestingFamily": 182, "ownerlessReferrer": 169,
-        "qualifierReference": 163, "signatureExpression": 121, "extensionPlacement": 88, "typealiasExpansion": 80,
-        "attributeName": 71, "inferredReceiver": 57, "buildConfiguration": 41, "crossModule": 39,
-        "identityShared": 32, "implicitOnly": 31, "implicitMemberCase": 23, "systemModule": 22,
-        "pluginTarget": 12, "reexport": 10, "crossModuleCycle": 2, "testScope": 2},
-    "must": {"typeMention": 879, "sameTarget": 877, "edge": 783, "ownerTarget": 729, "sitePlain": 542,
-        "siteQualifier": 108, "siteAttributeName": 106, "member": 98, "otherTarget": 96, "siteSignature": 86,
-        "foreignTarget": 71, "memberCase": 65, "implicit": 37, "siteForeignPlain": 33, "siteExtensionHead": 12,
+    "sources": {"rows": 255, "cover": 242, "pairs": 217, "limits": 64},
+    "rows": {"rows": 191, "limits": 24, "cover": 2, "pairs": 1},
+    "labels": {"abroad": 80, "attribute": 77, "default": 75, "declared": 67, "used": 66, "case": 65, "member": 65,
+        "plain": 64, "implicit": 57, "qualifier": 57, "argument": 54, "nested": 45, "alias": 41, "home": 35,
+        "private": 35, "inactive": 32, "method": 30, "initializer": 26, "itself": 26, "extension": 25, "free": 25,
+        "pattern": 24, "body": 18, "initial": 18, "variable": 11, "parameter": 10, "payload": 10, "stored": 10,
+        "typealias": 10, "away": 9, "chain": 9, "escaped": 9, "far": 9, "generic": 9, "module": 9, "selector": 9,
+        "sugar": 9, "aliasCall": 8, "aliasCase": 8, "awayCall": 8, "call": 8, "defaultPattern": 8, "dotCase": 8,
+        "genericCase": 8, "init": 8, "literal": 8, "nestedCase": 8, "onFunction": 8, "onVariable": 8, "self": 8,
+        "shared": 8, "onStored": 5, "where": 3},
+    "kinds": {"localTypePlacement": 457, "nestingFamily": 448, "ownerlessReferrer": 342,
+        "qualifierReference": 229, "signatureExpression": 197, "attributeName": 143, "inferredReceiver": 113,
+        "typealiasExpansion": 110, "extensionPlacement": 106, "buildConfiguration": 71, "implicitMemberCase": 69,
+        "implicitOnly": 67, "crossModule": 39, "identityShared": 32, "systemModule": 22, "pluginTarget": 12,
+        "reexport": 10, "crossModuleCycle": 2, "testScope": 2},
+    "must": {"sameTarget": 1495, "typeMention": 1422, "edge": 1234, "ownerTarget": 1174, "sitePlain": 939,
+        "siteAttributeName": 166, "siteQualifier": 160, "otherTarget": 152, "member": 150, "siteSignature": 138,
+        "foreignTarget": 127, "memberCase": 117, "implicit": 89, "siteForeignPlain": 47, "siteExtensionHead": 12,
         "nested": 6},
-    "may": {"implicit": 222, "member": 127},
+    "may": {"implicit": 356, "member": 182},
 }
