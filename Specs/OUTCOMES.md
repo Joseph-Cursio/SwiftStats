@@ -123,8 +123,7 @@ What the README leaves out is in [issue 205](https://github.com/Joseph-Cursio/Sw
 
 ## 11. I can make the lists fit my package
 
-- **Features:** [report_settings](Features/configuration/report_settings.feature) and [signal_thresholds](Features/configuration/signal_thresholds.feature).
-- **Mismatch:** the product document says that a tool's name it doesn't know gives [a warning](../Docs/PRD.md#101-configuration). For a misspelt one, such as `swift-lint`, [only the JSON has it](Features/tools/optional_tools.feature), so a setting that does nothing looks as if it worked. The scenario for it is still to pass. See [issue 206](https://github.com/Joseph-Cursio/SwiftStats/issues/206).
+- **Features:** [report_settings](Features/configuration/report_settings.feature) and [signal_thresholds](Features/configuration/signal_thresholds.feature). The scan also [warns of a misspelt tool's name](Features/tools/optional_tools.feature), since a setting under it does nothing.
 - **Open question:** should a changed limit show in the next plain `report`? The limits are [those set when a report is made](../Docs/PRD.md#8-derived-signals), but any change to `.swiftstats.yml` counts as a change to the package, so `report` [asks for a new scan](Features/configuration/report_settings.feature). `report --commit HEAD` doesn't, and uses the new limit. See [issue 209](https://github.com/Joseph-Cursio/SwiftStats/issues/209).
 - **Not met:** the README explains [a few of the settings](../README.md#configuration). The rest are in the product document, mostly in long paragraphs written for the people who build SwiftStats.
 - **Met when:** someone can take a kind of code they don't care about off every list, and keep the rest. Not measured.

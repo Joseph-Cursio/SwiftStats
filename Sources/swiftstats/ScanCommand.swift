@@ -45,7 +45,8 @@ struct ScanCommand: ParsableCommand {
         skipped, keeps the index results of the snapshot it replaces when the tree, the records, the types, the \
         files and the rules are the same, and otherwise stops without storing anything; --drop-index replaces \
         the snapshot without them instead. A coverage, mutation or index run asked for that fails or is \
-        skipped doesn't fail the scan, which says so on standard error.
+        skipped doesn't fail the scan, which says so on standard error. A name under collectors: that SwiftStats \
+        doesn't know, such as a misspelt one, does nothing, and the scan warns of it there too.
         """
     )
 
@@ -160,11 +161,13 @@ struct ScanCommand: ParsableCommand {
         }
     }
 
-    /// Prints what the scan of `report` leaves out, then what it was asked
-    /// for with `requested` and collected nothing: that doesn't fail it, as
-    /// a failed coverage run never has, but it says so.
+    /// Prints what the scan of `report` leaves out, then the settings that
+    /// did nothing, then what it was asked for with `requested` and collected
+    /// nothing: that doesn't fail it, as a failed coverage run never has, but
+    /// it says so.
     private func printNotices(on report: ScanReport, requested: RequestedTiers) {
         let notices = LeftOutNotice.lines(for: report, isStored: noStore == false)
+            + UnusedKeyNotice.lines(for: report)
             + UnrunNotice.lines(for: report, requested: requested)
         for line in notices {
             FileHandle.standardError.write(Data((line + "\n").utf8))

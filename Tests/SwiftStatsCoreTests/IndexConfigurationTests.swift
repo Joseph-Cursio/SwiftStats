@@ -110,7 +110,7 @@ struct IndexConfigurationTests {
         #expect(configuration.unusedKeys == [
             "collectors.build.options", "collectors.index.options", "collectors.periphery.options"
         ])
-        #expect(PackageScanner.unusedKeyWarnings(configuration).map(\.message).sorted() == [
+        #expect(UnusedKeyNotice.warnings(configuration).map(\.message).sorted() == [
             "`collectors.build.options` is accepted but not used yet; it has no effect on this scan",
             "`collectors.index.options` is accepted but not used yet; it has no effect on this scan",
             "`collectors.periphery.options` is accepted but not used yet; it has no effect on this scan"

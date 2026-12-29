@@ -198,16 +198,6 @@ public struct PackageScanner {
         return (kept, excluded.sorted(by: NFC.precedes))
     }
 
-    /// A warning for each key of `.swiftstats.yml` no collector reads yet.
-    static func unusedKeyWarnings(_ configuration: SwiftStatsConfiguration) -> [ScanWarning] {
-        configuration.unusedKeys.map { key in
-            ScanWarning(
-                file: configuration.source,
-                message: "`\(key)` is accepted but not used yet; it has no effect on this scan"
-            )
-        }
-    }
-
     /// The Sitrep facts of every file, in path order, and a warning for each
     /// type name declared with different first parents.
     private static func sitrep(_ parsedByTarget: [[ParsedFile]]) -> (SitrepReport, [ScanWarning]) {
