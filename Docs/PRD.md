@@ -1,6 +1,6 @@
 # SwiftStats — Product Requirements Document
 
-**Status:** Draft v0.2.48 (2026-12-28). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
+**Status:** Draft v0.2.49 (2026-12-29). Reviewed against the source of every tool it names; see §16 for what changed and `Docs/prd-review-2026-11-17.md` in the repo for the evidence. M0, M1a, M1b, M2, M3, M4, M5, M6, M7 and M7b are built; see `Docs/m0-results.md`, `Docs/m1a-results.md`, `Docs/m1b-results.md`, `Docs/m2-results.md`, `Docs/m3-results.md`, `Docs/m4-results.md`, `Docs/m5-results.md`, `Docs/m6-results.md`, `Docs/m7-results.md` and `Docs/m7b-results.md`; M7b's design and decisions are kept as `Docs/m7b-design-v2.md` and `Docs/m7b-decisions.md`. The property-based tests are built (§11.1, D10); see `Docs/pbt-design.md` and `Docs/pbt-results.md`.
 **Owner:** Joseph Cursio
 **Repo:** `~/xcode_projects/SwiftStats` (SwiftPM, `SwiftStatsCore` library + `swiftstats` CLI)
 **Inspired by:** [Sitrep](https://github.com/twostraws/Sitrep) (Paul Hudson / Hacking with Swift)
@@ -1171,6 +1171,18 @@ Reviewed on 2026-11-17 by checking every claim against the tools' source (full f
 ### v0.2.7 (2026-11-18)
 
 - **§6.2, §11 M2, §13:** SwiftStats records its own build in each snapshot as the `swiftstats` collector (version, commit with a dirty flag, or its executable's hash), since its own code produces most T0 numbers and `schemaVersion` doesn't track their meaning. `diff` compares its measurements only between snapshots from the same build; M2 gains a done-when for it.
+
+### v0.2.49 (2026-12-29, where a type is named)
+
+- **§7.6, type edges (design errata E7 and E18):** four sorts of mention are read by their own place.
+  - The type a `catch` or `case` pattern is written with (`Plain` in `catch Plain.missing`) is no qualifier.
+  - Nor is the base of an explicit initialiser (`Ledger` in `Ledger.init(count: 1)`).
+  - A pattern's base is found with generic arguments, through a typealias and before a module selector. The scan warned that it had no token, or took it for a qualifier.
+  - The type a typealias is nested in (`Depot` in `Depot.Away.make()`) is a qualifier in an expression too.
+
+  An edge that rests on such a mention can change its kind, mostly between `signatureExpression`, `qualifierReference` and `unclassified`. Where the type is also named in another module's extension or in a local type, it can move to or from `extensionPlacement` or `localTypePlacement` too.
+- **`scan --index` again:** the index's `edges:` rule is `v6`, so a plain `scan` of a commit whose index results are older is refused until `scan --index` collects them. No schema change, and no count, edge or cycle changes.
+- **Measured** before v0.2.47's change came under it: on nine packages 91 of 24,170 `typeEdge` rows change, in their site alone, and no difference changes its kind. Three of the nine were scanned again on top of that change, with the same result.
 
 ### v0.2.48 (2026-12-28, USRs of what is written in a function)
 
