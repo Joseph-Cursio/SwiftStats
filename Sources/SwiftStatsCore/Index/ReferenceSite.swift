@@ -11,18 +11,24 @@
 //  selector's position, so the token is the one after `::`. Otherwise the
 //  token isn't found, unless it is an enum case pattern's case name
 //  after a base spelling the mention's name, where the index files the
-//  written type a second time (erratum E7): the base is then the token.
+//  written type a second time (erratum E7), or, when a case is filed there
+//  too, after any base (`catch Boxed<Int>.missing`, or a typealias's name,
+//  erratum E18): the base's last name is then the token. After a module
+//  selector (`catch Plain.Core::missing`) the type is filed at `Core` and
+//  the case at `missing`.
 //  The first class that applies, in this order:
 //  a qualifier, when the token names an `IdentifierTypeSyntax` that is the
 //  base type of a `MemberTypeSyntax` (`A.B` in a type), or a
 //  `DeclReferenceExprSyntax`, possibly specialized
 //  (`GenericSpecializationExprSyntax`), that is the base of a
 //  `MemberAccessExprSyntax` whose member name has, in the same file at its
-//  position, an occurrence of a package type or of a constructor of one
-//  (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`), and likewise for a
-//  chain's middle part (`B` in `A.B.C`, erratum E6); a signature, under a
-//  function or enum case parameter's default value or an attribute's
-//  arguments; an attribute's name, under the name of an attribute, its
+//  position, an occurrence of a package type, of a constructor of one, or
+//  of a typealias (`A.B(…)`, `A.B.self`; not `A.f()` or `A.shared`, nor
+//  `A.missing` in an enum case pattern, where a case is filed beside the
+//  type, nor `A.init(…)`; erratum E18), and likewise for a chain's middle
+//  part (`B` in `A.B.C`, erratum E6); a signature, under a function or
+//  enum case parameter's default value or an attribute's arguments; an
+//  attribute's name, under the name of an attribute, its
 //  generic arguments included (`@Lines`, `@Boxed<Tag>`); an extension head,
 //  under the generic arguments of an extension's extended type or in its
 //  `where` clause (the extended type's own name is its `extendedBy`
@@ -57,7 +63,7 @@ enum ReferenceSite: CaseIterable, Sendable {
         /// constructor of one.
         private let namesPackageType: (IndexOccurrenceFact) -> Bool
         /// Each file's occurrences by position, made once per file when a
-        /// member name is first looked up in it.
+        /// place is first looked up in it.
         private var byPosition: [String: [SourcePosition: [IndexOccurrenceFact]]] = [:]
 
         /// A classifier over `parsed` (by path), member names looked up
@@ -91,8 +97,11 @@ enum ReferenceSite: CaseIterable, Sendable {
         /// and the access's base ends in a token spelling `name`, that base
         /// token: the index files an enum case pattern's written type a
         /// second time at the case name (`catch Failure.missing`, design
-        /// §5.3, erratum E7). Else nil.
-        private static func mentionToken(_ token: TokenSyntax, named name: String) -> TokenSyntax? {
+        /// §5.3, erratum E7). When an enum case is filed at the member name
+        /// too (`isCase`), the base's last name whatever it spells, read
+        /// through its generic arguments: `Boxed` in `Boxed<Int>.missing`,
+        /// or a typealias of the type (erratum E18). Else nil.
+        private static func mentionToken(_ token: TokenSyntax, named name: String, isCase: Bool) -> TokenSyntax? {
             if spelling(token) == name {
                 return token
             }
@@ -101,9 +110,11 @@ enum ReferenceSite: CaseIterable, Sendable {
                   access.ancestorOrSelf(mapping: { $0.as(ExpressionPatternSyntax.self) }) != nil else {
                 return nil
             }
-            let base = access.base?.as(DeclReferenceExprSyntax.self)?.baseName
-                ?? access.base?.as(MemberAccessExprSyntax.self)?.declName.baseName
-            guard let base, spelling(base) == name else {
+            let specialized = isCase ? access.base?.as(GenericSpecializationExprSyntax.self) : nil
+            let written = specialized?.expression ?? access.base
+            let base = written?.as(DeclReferenceExprSyntax.self)?.baseName
+                ?? written?.as(MemberAccessExprSyntax.self)?.declName.baseName
+            guard let base, isCase || spelling(base) == name else {
                 return nil
             }
             return base
@@ -168,16 +179,20 @@ enum ReferenceSite: CaseIterable, Sendable {
 
         /// The site class of the type mention `located`; nil when its file
         /// wasn't parsed, its position lies outside the parsed text, or the
-        /// token there is neither its name nor an enum case pattern's case
-        /// name after it (`mentionToken`).
+        /// token there is neither its name nor the case name of an enum case
+        /// pattern whose base stands for it (`mentionToken`).
         mutating func site(of located: OccurrenceFacts.Located) -> ReferenceSite? {
             let occurrence = located.occurrence
             let position = SourcePosition(line: occurrence.line, column: occurrence.column)
             guard let file = files[located.file],
                   let offset = offsets.offset(of: position, in: located.file),
                   offset >= 0,
-                  let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)),
-                  let token = Self.mentionToken(Self.selected(found), named: occurrence.name) else {
+                  let found = file.tree.token(at: AbsolutePosition(utf8Offset: offset)) else {
+                return nil
+            }
+            let written = Self.selected(found)
+            let isCase = namesCase(written, in: located.file)
+            guard let token = Self.mentionToken(written, named: occurrence.name, isCase: isCase) else {
                 return nil
             }
             if isQualifier(token, in: located.file) {
@@ -197,10 +212,15 @@ enum ReferenceSite: CaseIterable, Sendable {
 
         /// Whether `token`, in `file`, qualifies a nested type: the name of
         /// a member type's base type, or the base of a member access whose
-        /// member is a package type or a constructor of one. A chain's
-        /// middle part (`B` in `A.B.C`) qualifies too: the name of a member
-        /// type that is itself a member type's base type, or the member of
-        /// an access that is itself such a base (design §5.3, erratum E6).
+        /// member is a package type, a constructor of one, or a typealias,
+        /// whatever it stands for (erratum E18). A member place that holds
+        /// an enum case names a case: an enum case pattern's written type
+        /// is filed there again (erratum E7). A member written with the
+        /// keyword `init` names no type (erratum E18), though a constructor
+        /// is filed there. A chain's middle part (`B` in `A.B.C`) qualifies
+        /// too: the name of a member type that is itself a member type's
+        /// base type, or the member of an access that is itself such a base
+        /// (design §5.3, erratum E6).
         private mutating func isQualifier(_ token: TokenSyntax, in file: String) -> Bool {
             if let named = token.parent?.as(IdentifierTypeSyntax.self), named.name.id == token.id {
                 return named.parent?.as(MemberTypeSyntax.self)?.baseType.id == named.id
@@ -220,7 +240,8 @@ enum ReferenceSite: CaseIterable, Sendable {
                specialized.expression.id == base.id {
                 base = Syntax(specialized)
             }
-            guard let access = base.parent?.as(MemberAccessExprSyntax.self), access.base?.id == base.id else {
+            guard let access = base.parent?.as(MemberAccessExprSyntax.self), access.base?.id == base.id,
+                  access.declName.baseName.tokenKind != .keyword(.`init`) else {
                 return false
             }
             // The member's start, its module selector's when it has one:
@@ -231,7 +252,22 @@ enum ReferenceSite: CaseIterable, Sendable {
             ) else {
                 return false
             }
-            return occurrences(in: file, at: position).contains(where: namesPackageType)
+            let filed = occurrences(in: file, at: position)
+            return namesCase(access.declName.baseName, in: file) == false && filed.contains { occurrence in
+                occurrence.kind == IndexSymbolKind.typealias || namesPackageType(occurrence)
+            }
+        }
+
+        /// Whether the index files an enum case at `token`, a name in
+        /// `file`. It files a case at the case's own name, also after a
+        /// module selector, whose module is where it files a type
+        /// (`Plain.Core::missing`).
+        private mutating func namesCase(_ token: TokenSyntax, in file: String) -> Bool {
+            let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+            guard let position = offsets.position(ofOffset: start, in: file) else {
+                return false
+            }
+            return occurrences(in: file, at: position).contains { $0.kind == IndexSymbolKind.enumConstant }
         }
 
         /// The occurrences in `file` at `position`.

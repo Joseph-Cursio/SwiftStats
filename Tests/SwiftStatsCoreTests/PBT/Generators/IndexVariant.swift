@@ -62,6 +62,20 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
         "\(Self.fixtures[fixture]): " + edits.map { "\($0.action) \($0.pick)" }.joined(separator: ", ")
     }
 
+    /// The reference occurrences of symbols `source` defines, by record
+    /// name, then place.
+    static func references(in source: RecordedIndexSource) -> [IndexPlace] {
+        let defined = Set(source.records.values.flatMap { record in
+            record.occurrences.filter { $0.roles & IndexSymbolKind.Role.definition != 0 }.map(\.usr)
+        })
+        return source.records.keys.sorted().flatMap { name in
+            (source.records[name]?.occurrences ?? []).enumerated().filter { _, occurrence in
+                occurrence.roles & IndexSymbolKind.Role.reference != 0 && defined.contains(occurrence.usr)
+            }
+            .map { place, _ in IndexPlace(record: name, index: place) }
+        }
+    }
+
     /// `source` with the edits made: each edit's occurrence among its
     /// reference occurrences of symbols it defines (record name, then
     /// place), dropped or with its
@@ -69,16 +83,7 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
     /// drop winning.
     func applied(to source: RecordedIndexSource) -> RecordedIndexSource {
         let names = source.records.keys.sorted()
-        let defined = Set(source.records.values.flatMap { record in
-            record.occurrences.filter { $0.roles & IndexSymbolKind.Role.definition != 0 }.map(\.usr)
-        })
-        var places: [(name: String, place: Int)] = []
-        for name in names {
-            for (place, occurrence) in (source.records[name]?.occurrences ?? []).enumerated()
-            where occurrence.roles & IndexSymbolKind.Role.reference != 0 && defined.contains(occurrence.usr) {
-                places.append((name, place))
-            }
-        }
+        let places = Self.references(in: source)
         guard places.isEmpty == false else {
             return source
         }
@@ -87,7 +92,7 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
         var toggled: Set<String> = []
         for edit in edits {
             let chosen = places[edit.pick % places.count]
-            let key = "\(chosen.name)#\(chosen.place)"
+            let key = "\(chosen.record)#\(chosen.index)"
             switch edit.action {
             case .drop:
                 dropped.insert(key)
@@ -96,7 +101,7 @@ struct IndexVariant: Sendable, CustomTestStringConvertible {
                 toggled.formSymmetricDifference([key])
 
             case .dropSymbol:
-                if let usr = source.records[chosen.name]?.occurrences[chosen.place].usr {
+                if let usr = chosen.occurrence(in: source)?.usr {
                     droppedSymbols.insert(usr)
                 }
             }

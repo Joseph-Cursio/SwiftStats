@@ -13,19 +13,19 @@ import Testing
 /// reachability model numbered as design §4 says, are its `cycle`; and
 /// every row and mask equals a model written from §5.2's words over the
 /// same occurrences (`TypeEdgeMaskModel`), so a wrong referrer decision
-/// can't move rows and counts together. Each property has examples
-/// (`+Examples`) and meta-tests feeding planted defects' rows to its
-/// check.
+/// can't move rows and counts together, and every mask keeps §5.2's rules
+/// (`+Rules`). Each property has examples (`+Examples`) and meta-tests
+/// feeding planted defects' rows to its check.
 @Suite("Type edge mask: properties", .tags(.pbt))
 struct TypeEdgeMaskPBT {
-    /// The base runs of both properties, the engine's 100: a run walks an
-    /// edited recording and makes its coupling (tens of milliseconds;
-    /// each fixture's copy is made once per test). The rarest required
-    /// class, an edit dropping or adding a row, fired in 15 to 21 of 100
-    /// runs in four runs at step 9, so 100 runs miss it with chance about
-    /// `(1 - 0.15)^100`, under 10⁻⁷ (design D14's 10⁻⁶); an edit moving a
-    /// mask fired in 53 to 64; each fixture comes in half the runs.
-    static let runs = 100
+    /// The base runs of `countsFollowRows` and `maskMatchesModel`: a run
+    /// walks an edited recording and makes its coupling (tens of
+    /// milliseconds; each fixture's copy is made once per test). The rarest
+    /// required class, an edit dropping or adding a row, came in 180 of
+    /// 1,000 draws of `IndexVariant.drawn` from the fixed seed, so design
+    /// D14 with the margin of a half asks for ln(10⁻⁶) / ln(1 - 0.180 / 1.5),
+    /// which is 109. An edit moving a mask came in 575.
+    static let runs = 110
     /// What the tally counts when an edit leaves the rows' masks other
     /// than the unedited recording's.
     static let movedMask = "an edit moving a mask"
@@ -222,19 +222,25 @@ struct TypeEdgeMaskPBT {
 
     /// Invariant: the rows are exactly the model's (referenced USR,
     /// referrer) pairs, and each row's mask is the model's OR over the
-    /// pair's references.
+    /// pair's references and keeps §5.2's rules: a type mention exactly with
+    /// a site, no reserved bit, the container's target, what a reference is,
+    /// the owner's target on an owner's row alone, never nested and an edge,
+    /// a foreign plain site only with a reference abroad, and an owner's
+    /// plain site only with one at home.
     /// Why it holds: design §5.2's table, read independently
     /// (`TypeEdgeMaskModel`): placement bits from the container's and the
     /// owner's targets, `nested` either way by type paths, `edge` for a
     /// production owner not nested, then implicit, type mention with its
     /// site, enum case member, other member.
     /// Why it might not: the model reuses the resolver's containers and
-    /// the classifier's sites, so a defect there moves both; the rule
-    /// order (implicit before mention before member), placement on
-    /// container rows and the nesting test are the model's own.
-    /// Oracle: model; planted defects: the `nested` bit dropped, a mention
-    /// classed before the implicit role, placement bits on a container row
-    /// (meta-test), and step 9's calibration.
+    /// the classifier's sites, so a defect there moves both, which is what
+    /// the rules are beside it for; the rule order (implicit before mention
+    /// before member), placement on container rows and the nesting test are
+    /// the model's own.
+    /// Oracle: model, and postconditions (`checkRules`); planted defects:
+    /// the `nested` bit dropped, a mention classed before the implicit role,
+    /// placement bits on a container row, and the rules' six (meta-tests),
+    /// and step 9's calibration.
     /// Tier: Strict (stop-ship).
     @Test(
         "every type edge row and mask equals a model written from §5.2's words over the same occurrences",
@@ -255,7 +261,9 @@ struct TypeEdgeMaskPBT {
             }
             let rows = TypeEdgeMaskModel.rows(run.coupling.typeEdges)
             Self.labels(rows, base: bases[variant.fixture]).forEach(tally.fire)
-            if Self.checkMasks(rows: rows, model: TypeEdgeMaskModel.masks(run.input)) == false {
+            let isModels = Self.checkMasks(rows: rows, model: TypeEdgeMaskModel.masks(run.input))
+            let keepsRules = Self.checkRules(rows: run.coupling.typeEdges.rows)
+            if isModels == false || keepsRules == false {
                 PBTTrace.firstFailure(variant, latch: latch)
             }
         }

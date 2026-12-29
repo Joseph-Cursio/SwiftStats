@@ -13,10 +13,10 @@
 //  line and message. Also the claimant rules: an internal and a private
 //  type of one name, local types of nested functions in either
 //  SwiftCodeMetrics order and three deep in mixed source order, and
-//  same-named locals at one offset of two files; and the raw-value
-//  mappers, on every SwiftCodeMetrics case and a value none names, warned
-//  once. This file imports SwiftCodeMetrics, so it spells none of the
-//  four names both modules declare.
+//  same-named locals at one offset of two files; and an unknown raw value,
+//  warned once (`SyntaxCouplingBuilderRawTests` walks the values
+//  themselves). This file imports SwiftCodeMetrics, so it spells none of
+//  the four names both modules declare.
 //
 
 import SwiftCodeMetrics
@@ -278,36 +278,6 @@ extension SyntaxTypeJoinTests {
 
         #expect(built.report.types.map(\.typeFile) == ["Sources/Lib/One.swift", "Sources/Lib/Two.swift"])
         #expect(built.warnings.isEmpty)
-    }
-
-    @Test("every SwiftCodeMetrics raw value maps, and one no case names gives the warning's words")
-    func rawValues() throws {
-        let kinds = ["actor", "class", "enum", "extension_group", "protocol", "struct"]
-        let edgeKinds = [
-            "body", "case_payload", "conformance", "constraint", "inheritance",
-            "refinement", "signature", "stored_property", "typealias", "wrapper"
-        ]
-        let reasons = ["fewer_than_two_members", "no_state_use", "no_stored_properties", "not_applicable_kind"]
-        let sample = try SyntaxCouplingHarness.single("struct Alpha {}\n").syntax.modules[0].analysis.types[0]
-        let typeKind = type(of: sample.kind)
-
-        #expect(kinds.allSatisfy { raw in
-            typeKind.init(rawValue: raw) != nil && SyntaxCouplingBuilder.kind(raw)?.rawValue == raw
-        })
-        #expect(edgeKinds.allSatisfy { raw in
-            EdgeKind(rawValue: raw) != nil && SyntaxCouplingBuilder.edgeKind(raw)?.rawValue == raw
-        })
-        #expect(["concrete", "namespace", "protocol", "view"].allSatisfy { raw in
-            TargetClass(rawValue: raw) != nil && SyntaxCouplingBuilder.targetClass(raw)?.rawValue == raw
-        })
-        #expect(reasons.allSatisfy { raw in
-            CohesionNullReason(rawValue: raw) != nil && SyntaxCouplingBuilder.nullReason(raw)?.rawValue == raw
-        })
-        #expect(SyntaxCouplingBuilder.kind("record") == nil)
-        #expect(SyntaxCouplingBuilder.edgeKind("record") == nil)
-        let unknown = SyntaxCouplingBuilder.unknown("edge kind", "record")
-        #expect(unknown.message == "unknown SwiftCodeMetrics edge kind \"record\"")
-        #expect(unknown.file.isEmpty)
     }
 
     @Test("an unknown raw value warns once however often it comes; other warnings are all kept")

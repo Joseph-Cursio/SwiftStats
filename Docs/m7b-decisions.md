@@ -147,3 +147,17 @@ The owner chose to fix issue 174 together with two items of issue 146's list tha
 1. **A plain mention in an extension abroad has its own mask bit**, the fix the decision of 2026-12-26 left possible. An edge with a mention at home that SwiftCodeMetrics doesn't read, and a plain one abroad, is `extensionPlacement`. A plain mention at home still stops it.
 2. **A local type's family reaches every type around it**, not only the nearest, unless a type on the way shares its key with another.
 3. **Where the index has the local type's edge too, `localTypePlacement` needs a mention that its declaration can hold in the owner's**, so an owner's default value, qualifier or member keeps its own kind.
+
+## Decided 2026-12-27, an enum case pattern's base, and the `edges:` rule is `v6`
+
+Preparing the property test of the site classes showed that the scan read an enum case pattern's base (`Plain` in `catch Plain.missing`) as a qualifier. Design erratum E7 calls it plain, or a signature in a default value, so this is a fix and no new ruling (§5.3, corrected under E7).
+
+1. **The rule's token moves from `v5` to `v6`**, since stored masks change. Its words stay `v5`'s. Each package with stored index results needs one `scan --index`, as with `v2` to `v5`. (Erratum E17's change of 2026-12-28 came onto the main branch first and is `v5`.)
+
+## Decided 2026-12-27, the site of a type before a member (design erratum E18)
+
+The same work turned up shapes the design's words class against their meaning or don't name. The owner took the recommended option for each. They are part of `edges: v6`.
+
+1. **An explicit initialiser names no nested type.** `Ledger` in `Ledger.init(count: 1)` has the class it has in `Ledger(count: 1)`, so in a default value its edge is `signatureExpression` and no longer `qualifierReference`. Not taken: keeping the qualifier and saying so in step 2.
+2. **An enum case pattern's base is the mention's token whatever it spells**, when the index files an enum case at the case name: `Boxed` in `catch Boxed<Int>.missing`, and a typealias in `catch Plainly.missing` and `catch Outer.Away.missing`. The warning that such mentions "had no token at their position" ends, and in a default value their edge is `signatureExpression` and no longer `unclassified`. Not taken: reading through generic arguments only, which leaves the typealias; and a Known limit.
+3. **A nested typealias's base is a qualifier in an expression**, as it is in a type: `Depot` in `Depot.Away.make()`, `Depot.Away.self` and `catch Depot.Away.missing`, whatever `Away` stands for. Its edge is `qualifierReference` and no longer `unclassified`. Not taken: a Known limit.

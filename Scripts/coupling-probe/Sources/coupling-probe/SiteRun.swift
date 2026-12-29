@@ -46,7 +46,8 @@ struct SiteRun {
         let classifier = SiteClassifier(
             tree: tree,
             byteOrderMark: source.hasByteOrderMark,
-            qualifiers: Set(file.qualifiers)
+            qualifiers: Set(file.qualifiers),
+            cases: Set(file.cases)
         )
         return SiteFileOutput(
             path: file.path,
