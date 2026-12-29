@@ -2270,6 +2270,556 @@ def hand_rows():
 
 
 # --------------------------------------------------------------------------
+# Layouts: numbers 301 to 399
+#
+# Rows by hand that need a package of their own kind. Where a row is about an
+# import, each case has a target of its own, so that no two cases share a
+# module item.
+
+# One name in two Unicode spellings, which to the compiler are two names.
+COMPOSED, DECOMPOSED = "\u00c9choNNNN", "E\u0301choNNNN"
+# The file with the second spelling.
+MORE_FILE = "Sources/Core/More.swift"
+
+
+def import_case(number, row, note, module, imports, cites):
+    """A case about what `module` imports. Its two types are a control."""
+    text = imports + "\nstruct OwnNNNN { var held: TgtNNNN? }\nstruct TgtNNNN {}"
+    return case(number, "rows", row, note, {"Sources/%s/%s.swift" % (module, module): text},
+                [agree(End(OWN, module), End(TGT, module), HOME_PLAIN)], cites)
+
+
+def across_case(number, row, note, source, target, body, cites):
+    """A case where a type of the target `source` names one of `target`."""
+    return case(number, "rows", row, note, {
+        "Sources/%s/%s.swift" % (target, target): "public struct TgtNNNN {}",
+        "Sources/%s/%s.swift" % (source, source): body,
+    }, [index_only(End(OWN, source), End(TGT, target), "crossModule", ACROSS_EDGE + " typeMention sitePlain")], cites)
+
+
+def reexports_layout():
+    """Core re-exports Base. CShim has no Swift source, so it is no target of
+    the scan, and `cePackage` leaves it out on both sides."""
+    held = "struct OwnNNNN { var held: TgtNNNN? }"
+    cases = (
+        across_case(301, "X17", "a stored property of a type reached through a re-export", "UI", "Base", held,
+                    "d:716 d:667"),
+        across_case(302, "R01", "a signature with a type reached through a re-export", "UI", "Base",
+                    "struct OwnNNNN { func take(_ it: TgtNNNN) {} }", "d:718 d:716 d:835 d:836 d:837"),
+        # App gives UI a dependent, without which UI's instability is 1 on both sides.
+        across_case(303, "R01", "a module that depends on the one with the re-exported pair", "App", "UI", held,
+                    "d:838 d:656 d:716"),
+        across_case(304, "R02", "a re-exporting module imported, nothing of the re-exported one used", "Idle", "Core",
+                    held, "d:718 d:716"),
+        case(305, "rows", "R08", "an import of a C target", {
+            "Sources/Shimmed/Shimmed.swift": """
+import CShim
+struct OwnNNNN {
+    var held: TgtNNNN?
+    func value() -> Int32 { shimValue() }
+}
+struct TgtNNNN {}
+""",
+        }, [agree(End(OWN, "Shimmed"), End(TGT, "Shimmed"), HOME_PLAIN)], "d:789 d:792"),
+        across_case(306, "R09", "a C target and a re-export in one importing module", "Mixed", "Base", """
+import CShim
+struct OwnNNNN {
+    var held: TgtNNNN?
+    func value() -> Int32 { shimValue() }
+}
+""", "d:792 d:793 d:836"),
+        across_case(307, "R11", "a system import and a re-export in one importing module", "Even", "Base",
+                    "import Foundation\n" + held, "d:835 d:836 d:717 d:718"),
+    )
+    return Package(
+        "reexports",
+        manifest("reexports", (
+            '.target(name: "CShim")',
+            '.target(name: "Base")',
+            '.target(name: "Core", dependencies: ["Base"])',
+            '.target(name: "UI", dependencies: ["Core"])',
+            '.target(name: "App", dependencies: ["UI"])',
+            '.target(name: "Idle", dependencies: ["Core"])',
+            '.target(name: "Shimmed", dependencies: ["CShim"])',
+            '.target(name: "Mixed", dependencies: ["CShim", "Core"])',
+            '.target(name: "Even", dependencies: ["Core"])',
+        )),
+        cases,
+        heads={
+            CORE_FILE: "@_exported import Base\n",
+            "Sources/UI/UI.swift": "import Core\n",
+            "Sources/App/App.swift": "import UI\n",
+            "Sources/Idle/Idle.swift": "import Core\n",
+            "Sources/Mixed/Mixed.swift": "import Core\n",
+            "Sources/Even/Even.swift": "import Core\n",
+        },
+        extra={
+            "Sources/CShim/include/CShim.h": "int shimValue(void);\n",
+            "Sources/CShim/CShim.c": '#include "CShim.h"\n\nint shimValue(void) { return 1; }\n',
+        },
+        pairs=(
+            ModulePair("UI", "Base", "index", "reexport"),
+            ModulePair("Mixed", "Base", "index", "reexport"),
+            ModulePair("Even", "Base", "index", "reexport"),
+            ModulePair("Even", "Foundation", "syntax", "systemModule"),
+        ),
+        # Even has a pair on each side, so its `ceAll` is 2 on both.
+        values=(
+            ModuleValue("UI", "ceAll", "reexport"),
+            ModuleValue("UI", "cePackage", "reexport"),
+            ModuleValue("UI", "instability", "reexport"),
+            ModuleValue("Mixed", "ceAll", "reexport"),
+            ModuleValue("Mixed", "cePackage", "reexport"),
+            ModuleValue("Even", "cePackage", "reexport"),
+            ModuleValue("Base", "caDirect", "reexport"),
+        ),
+        cites=("d:646", "d:652", "d:653", "d:654", "d:656", "d:717", "d:718", "d:834", "d:840", "s:1761", "s:1762"),
+    )
+
+
+def systems_layout():
+    """Imports of system modules."""
+    cases = (
+        import_case(311, "R03", "a system import", "Foundational", "import Foundation", "d:717 d:581"),
+        import_case(312, "R04", "a system import in an active #if", "Conditional",
+                    "#if canImport(Darwin)\nimport Darwin\n#endif", "d:710 d:717"),
+        import_case(313, "R05", "a toolchain module the index doesn't record", "Shims", "import SwiftShims",
+                    "d:717 d:743"),
+        import_case(314, "R06", "the same in an active #if", "Builtins",
+                    "#if compiler(>=6.0)\nimport Builtin\n#endif", "d:745 d:710"),
+        import_case(315, "R07", "the same in an inactive #if", "Inactive",
+                    "#if NEVER\nimport SwiftShims\n#endif", "d:745"),
+        import_case(316, "B10", "an import in an inactive #if", "Elsewhere",
+                    "#if canImport(Glibc)\nimport Glibc\n#endif", "d:710"),
+        import_case(317, "R10", "an inactive import and a system import", "Paired",
+                    "#if canImport(Glibc)\nimport Glibc\n#endif\nimport Foundation", "d:840 d:710 d:717"),
+        import_case(318, "R15", "the modules both sides leave out, and the module itself", "Implicit",
+                    "import Swift\nimport _Concurrency\nimport _StringProcessing\nimport Implicit", "d:646 s:1761"),
+        across_case(319, "R12", "a target whose name isn't its module's", "Kitted", "base-kit",
+                    "import base_kit\nstruct OwnNNNN { var held: TgtNNNN? }", "d:650 d:716"),
+    )
+    system = (("Foundational", "Foundation"), ("Conditional", "Darwin"), ("Shims", "SwiftShims"),
+              ("Builtins", "Builtin"), ("Inactive", "SwiftShims"))
+    inactive = (("Elsewhere", "Glibc"), ("Paired", "Glibc"))
+    return Package(
+        "systems",
+        manifest("systems", (
+            '.target(name: "Foundational")',
+            '.target(name: "Conditional")',
+            '.target(name: "Shims")',
+            '.target(name: "Builtins", swiftSettings: [.enableExperimentalFeature("BuiltinModule")])',
+            '.target(name: "Inactive")',
+            '.target(name: "Elsewhere")',
+            '.target(name: "Paired")',
+            '.target(name: "Implicit")',
+            '.target(name: "base-kit")',
+            '.target(name: "Kitted", dependencies: ["base-kit"])',
+        )),
+        cases,
+        pairs=(tuple(ModulePair(source, target, "syntax", "systemModule") for source, target in system)
+               + tuple(ModulePair(source, target, "syntax", "buildConfiguration") for source, target in inactive)
+               + (ModulePair("Paired", "Foundation", "syntax", "systemModule"),)),
+        values=(tuple(ModuleValue(source, "ceAll", "systemModule") for source, _ in system)
+                + tuple(ModuleValue(source, "ceAll", "buildConfiguration") for source, _ in inactive)),
+        cites=("d:646", "d:650", "d:710", "d:717", "d:745", "d:835", "d:840"),
+    )
+
+
+def dependency_layout():
+    """Core imports a package of its own, in a folder of this one."""
+    target_composed, target_decomposed = "\u00c4rmNNNN", "A\u0308rmNNNN"
+    head = "sameTarget typeMention siteExtensionHead"
+    dependency = "Packages/Dep/Sources/Dep/Dep.swift"
+    extension = "extension %s where Item == %s { func %s() {} }"
+    cases = (
+        case(321, "rows", "R13", "an import of another package's module", {
+            dependency: "public struct FarNNNN {}",
+            CORE_FILE: """
+struct OwnNNNN {
+    var far: FarNNNN?
+    var held: TgtNNNN?
+}
+struct TgtNNNN {}
+""",
+        }, [agree(OWN, TGT, HOME_PLAIN)], "d:647 d:650 d:652"),
+        case(322, "rows", "P14", "two spellings of a dependency's type, each extended", {
+            dependency: "public struct %s<Item> {}\npublic struct %s<Item> {}" % (COMPOSED, DECOMPOSED),
+            CORE_FILE: "\n".join((
+                "struct %s {}" % target_composed, extension % (COMPOSED, target_composed, "work"))),
+            MORE_FILE: "\n".join((
+                "struct %s {}" % target_decomposed, extension % (DECOMPOSED, target_decomposed, "play"))),
+        }, [
+            # The two containers are one referrer, whose item is under the spelling that comes first.
+            row_only(Box("type", COMPOSED), target_composed, None, head),
+            row_only(Box("type", DECOMPOSED), target_decomposed, "identityShared", head),
+            # SwiftCodeMetrics reads the two spellings as one name.
+            syntax_only(End(DECOMPOSED, group=True), End(target_composed, shown=target_decomposed), "identityShared"),
+        ], "d:689 d:691 d:679 d:714 d:537"),
+    )
+    return Package(
+        "dependency",
+        manifest("dependency", (
+            '.target(name: "Core", dependencies: [.product(name: "Dep", package: "Dep")])',
+        ), dependencies='    dependencies: [.package(path: "Packages/Dep")],\n'),
+        cases,
+        heads={CORE_FILE: "import Dep\n", MORE_FILE: "import Dep\n"},
+        extra={"Packages/Dep/Package.swift": """// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "Dep",
+    products: [.library(name: "Dep", targets: ["Dep"])],
+    targets: [.target(name: "Dep")],
+    swiftLanguageModes: [.v5]
+)
+"""},
+        cites=("d:647", "d:650", "d:652", "d:653"),
+    )
+
+
+def plugin_layout():
+    """A build-tool plugin. The index reads no unit of it."""
+    own, target = End(OWN, "Plug"), End(TGT, "Plug")
+    paths = (OWN, TGT)
+    help_file = "Plugins/Plug/Help.swift"
+    cases = (
+        case(326, "rows", "P01", "two types of a plugin", {help_file: """
+struct OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {}
+"""}, [syntax_only(own, target, "pluginTarget")], "d:711 d:833", inactive=paths),
+        case(327, "rows", "P01", "two types of a plugin that name each other", {help_file: """
+struct OwnNNNN { var held: [TgtNNNN] = [] }
+struct TgtNNNN { var back: [OwnNNNN] = [] }
+"""}, [syntax_only(own, target, "pluginTarget"), syntax_only(target, own, "pluginTarget")], "d:711 d:843 d:846",
+             cycles=(Cycle("syntax", (own, target), "pluginTarget"),), inactive=paths),
+        case(328, "rows", "P02", "a plugin's imports", {"Plugins/Plug/Imports.swift": """
+import Foundation
+import PackagePlugin
+struct OwnNNNN {
+    var held: TgtNNNN?
+    var place: URL?
+}
+struct TgtNNNN {}
+"""}, [syntax_only(own, target, "pluginTarget")], "d:711 d:745 d:840", inactive=paths),
+    )
+    return Package(
+        "plugin",
+        manifest("plugin", (
+            '.plugin(name: "Plug", capability: .buildTool())',
+            '.target(name: "Core", plugins: ["Plug"])',
+        )),
+        cases,
+        extra={
+            CORE_FILE: "public enum CoreMark {}\n",
+            "Plugins/Plug/Main.swift": """import PackagePlugin
+
+@main
+struct PlugMain: BuildToolPlugin {
+    func createBuildCommands(context: PluginContext, target: Target) async throws -> [Command] { [] }
+}
+""",
+        },
+        pairs=(ModulePair("Plug", "PackagePlugin", "syntax", "pluginTarget"),
+               ModulePair("Plug", "Foundation", "syntax", "pluginTarget")),
+        values=(ModuleValue("Plug", "ceAll", "pluginTarget"),),
+        cites=("d:711", "d:745", "d:835", "d:840"),
+    )
+
+
+def tool_layout():
+    """An executable with top-level code."""
+    main_file, tool_file = "Sources/tool/main.swift", "Sources/tool/Tool.swift"
+    top_level = "tool::<top-level code>"
+    target, local = End(TGT, "tool"), End(LOC, "tool", within="<top-level code>")
+    cases = (
+        case(331, "rows", "P03", "a local type in top-level code", {
+            main_file: """
+do {
+    struct LocNNNN { var held: TgtNNNN? }
+    _ = LocNNNN.self
+}
+""",
+            tool_file: "struct TgtNNNN {}",
+        }, [
+            agree(local, target, HOME_PLAIN),
+            container_row(top_level, local),
+        ], "d:810 d:726 d:491 s:171"),
+        case(332, "rows", "O04", "a type made in top-level code", {
+            main_file: "_ = TgtNNNN()",
+            tool_file: "struct TgtNNNN {}",
+        }, [container_row(top_level, target, may=CALL_BITS)], "d:726 d:491 s:171"),
+    )
+    return Package("tool", manifest("tool", ('.executableTarget(name: "tool")',)), cases, cites=("d:646",))
+
+
+def between_tests(source, target):
+    """An edge between two types of a test target. SwiftCodeMetrics has it, but
+    it isn't compared, so it gives no item."""
+    return Link(source, target, None, True, None, None)
+
+
+def tests_layout():
+    """Two test targets. The scan's index has no row for their types, so the
+    cases list them as inactive."""
+    core_tests, spare_tests = "Tests/CoreTests/CoreTests.swift", "Tests/SpareTests/SpareTests.swift"
+    core_own, spare_own = End(OWN, "CoreTests"), End(OWN, "SpareTests")
+    core_target, spare_target = End(TGT, "CoreTests"), End(TGT, "SpareTests")
+    cases = (
+        case(336, "rows", "X18", "a test type that names a test type and a type of Core", {
+            CORE_FILE: "public struct TgtNNNN {}",
+            core_tests: """
+struct OwnNNNN {
+    var held: FarNNNN?
+    var other: TgtNNNN?
+}
+struct FarNNNN {}
+""",
+        }, [
+            between_tests(core_own, End("FarNNNN", "CoreTests")),
+            nothing(core_own, TGT),
+        ], "d:663 d:719", inactive=(OWN, "FarNNNN")),
+        case(337, "rows", "K09", "two test types that name each other", {spare_tests: """
+struct OwnNNNN { var held: [TgtNNNN] = [] }
+struct TgtNNNN { var back: [OwnNNNN] = [] }
+"""}, [
+            between_tests(spare_own, spare_target),
+            between_tests(spare_target, spare_own),
+        ], "d:670 d:663", inactive=(OWN, TGT)),
+        case(338, "rows", "R14", "a test target's import of XCTest", {core_tests: """
+import XCTest
+final class OwnNNNN: XCTestCase {
+    var held: TgtNNNN?
+    func testHeld() { XCTAssertNil(held) }
+}
+struct TgtNNNN {}
+"""}, [between_tests(core_own, core_target)], "d:717 d:581",
+             inactive=(OWN, TGT)),
+        case(339, "rows", "R14", "a test target's import of Testing", {spare_tests: """
+import Testing
+struct OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {}
+"""}, [between_tests(spare_own, spare_target)], "d:717 d:581",
+             inactive=(OWN, TGT)),
+    )
+    return Package(
+        "tests",
+        manifest("tests", (
+            '.target(name: "Core")',
+            '.testTarget(name: "CoreTests", dependencies: ["Core"])',
+            '.testTarget(name: "SpareTests")',
+        )),
+        cases,
+        heads={core_tests: "import Core\n"},
+        pairs=(ModulePair("CoreTests", "XCTest", "syntax", "systemModule"),
+               ModulePair("SpareTests", "Testing", "syntax", "systemModule")),
+        values=(ModuleValue("CoreTests", "ceAll", "systemModule"), ModuleValue("SpareTests", "ceAll", "systemModule")),
+        tests=("CoreTests", "SpareTests"),
+        cites=("d:645", "d:663", "d:717", "d:719", "d:835"),
+    )
+
+
+def excluded_layout():
+    """A file the build compiles and the scan's configuration leaves out."""
+    skipped = "Sources/Core/Skipped.swift"
+    cases = (
+        case(341, "rows", "R16", "imports and a mention in a file left out by `excluded:`", {
+            CORE_FILE: """
+struct OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {}
+struct FarNNNN {}
+""",
+            skipped: """
+import Base
+import Foundation
+extension OwnNNNN { func far(_ it: FarNNNN) {} }
+""",
+        }, [agree(OWN, TGT, HOME_PLAIN), nothing(OWN, "FarNNNN")], "d:594 d:794"),
+    )
+    return Package(
+        "excluded",
+        manifest("excluded", ('.target(name: "Base")', '.target(name: "Core", dependencies: ["Base"])')),
+        cases,
+        heads={BASE_FILE: "public enum BaseMark {}\n"},
+        config="excluded:\n  - %s\n" % skipped,
+        cites=("d:794",),
+        # The checker's `syntax` mode fails every scan that has `excluded:`.
+        unchecked=("syntax",),
+    )
+
+
+def two_locals(number, row, note, text, cites, functions, shared=()):
+    """A case where `OwnNNNN` has two local types of one name. The first names
+    `TgtNNNN` and the second `FarNNNN`. `functions` holds `End.within` of the
+    two. When they share a key, `shared` holds `End.within` for the links from
+    `OwnNNNN` to them, and the kinds are `identityShared`."""
+    first, second = (End(LOC, within=name) for name in functions)
+    links = [index_only(OWN, TGT, "localTypePlacement", HOME_PLAIN),
+             index_only(OWN, "FarNNNN", "localTypePlacement", HOME_PLAIN)]
+    links += [local_link(OWN, End(LOC, within=name), "identityShared" if shared else "nestingFamily")
+              for name in shared or functions]
+    kind = "identityShared" if shared else "localTypePlacement"
+    links += [syntax_only(first, TGT, kind), syntax_only(second, "FarNNNN", kind)]
+    return case(number, "rows", row, note, text, links, cites)
+
+
+def identities_layout():
+    """Types that share a key, and a file that starts with a byte order mark."""
+    marked_file = "Sources/Core/Marked.swift"
+    cases = (
+        two_locals(350, "P07", "two local types of one name in one method", """
+struct OwnNNNN {
+    func pick(_ flag: Bool) {
+        if flag {
+            struct LocNNNN { var held: TgtNNNN? }
+            _ = LocNNNN.self
+        } else {
+            struct LocNNNN { var other: FarNNNN? }
+            _ = LocNNNN.self
+        }
+    }
+}
+struct TgtNNNN {}
+struct FarNNNN {}
+""", "d:714 d:643 d:384 d:722 d:833", ("pick", "pick"), ("pick",)),
+        two_locals(351, "P08", "two local types of one name in two methods", """
+struct OwnNNNN {
+    func first() {
+        struct LocNNNN { var held: TgtNNNN? }
+        _ = LocNNNN.self
+    }
+    func second() {
+        struct LocNNNN { var other: FarNNNN? }
+        _ = LocNNNN.self
+    }
+}
+struct TgtNNNN {}
+struct FarNNNN {}
+""", "d:643 d:722 d:721", ("first", "second")),
+        case(352, "rows", "P10", "two local types of one name in two initial values", """
+enum OwnNNNN {
+    static let one: Int = {
+        struct LocNNNN { let mark = 1 }
+        return 1
+    }()
+}
+enum FarNNNN {
+    static let two: Int = {
+        struct LocNNNN { var held: TgtNNNN? }
+        return 1
+    }()
+}
+struct TgtNNNN {}
+""", [
+            index_only("FarNNNN", TGT, "localTypePlacement", HOME_PLAIN),
+            syntax_only(End(LOC, within="two"), TGT, "identityShared"),
+            nothing(OWN, TGT),
+        ], "d:643 d:384 d:714 d:722 d:378", warnings=[no_record(LOC)] * 2),
+        case(353, "rows", "P11", "two local types of one name in one enum case's default values", """
+enum OwnNNNN {
+    case pair(
+        Int = { struct LocNNNN { var held: TgtNNNN? }; return 1 }(),
+        Int = { struct LocNNNN { var other: FarNNNN? }; return 1 }()
+    )
+}
+struct TgtNNNN {}
+struct FarNNNN {}
+""", [
+            index_only(OWN, TGT, "localTypePlacement", HOME_SIGNATURE),
+            index_only(OWN, "FarNNNN", "localTypePlacement", HOME_SIGNATURE),
+            syntax_only(End(LOC, within="pair"), TGT, "identityShared"),
+            syntax_only(End(LOC, within="pair"), "FarNNNN", "identityShared"),
+        ], "d:714 d:643 d:384 d:811 d:824 d:378", warnings=[no_record(LOC)]),
+        case(354, "rows", "P13", "a default value that names one of two spellings of a name", {
+            CORE_FILE: "struct OwnNNNN { func pick(_ kind: Any.Type = %s.self) {} }\nstruct %s {}"
+                       % (COMPOSED, COMPOSED),
+            MORE_FILE: "struct %s {}" % DECOMPOSED,
+        }, [index_only(OWN, End(COMPOSED, shown=DECOMPOSED), "identityShared", HOME_SIGNATURE)], "d:679 d:680 d:714"),
+        case(355, "rows", "C26", "a qualifier on line 1, after a byte order mark", {
+            marked_file: "enum ShopNNNN { struct Item {} }",
+        }, [
+            index_only(OWN, "ShopNNNN", "qualifierReference", HOME_QUALIFIER),
+            agree(OWN, "ShopNNNN.Item", HOME_PLAIN, CALL_BITS),
+        ], "d:534 d:723 d:535"),
+    )
+    # Case 355's type has to be on line 1, above the comment that starts a case's part.
+    marked = "\ufeffstruct Own0355 { func make() -> Shop0355.Item { Shop0355.Item() } }\n"
+    return Package("identities", manifest("identities", ('.target(name: "Core")',)), cases,
+                   heads={marked_file: marked}, cites=("d:646",))
+
+
+def foundation_layout():
+    """Rows whose text needs Foundation."""
+    cases = (
+        two_locals(361, "P09", "two local types of one name in two Objective-C methods", """
+final class OwnNNNN: NSObject {
+    @objc func first() {
+        struct LocNNNN { var held: TgtNNNN? }
+        _ = LocNNNN.self
+    }
+    @objc func second() {
+        struct LocNNNN { var other: FarNNNN? }
+        _ = LocNNNN.self
+    }
+}
+struct TgtNNNN {}
+struct FarNNNN {}
+""", "d:643 d:384 d:714 d:722 d:833", ("first", "second"), (UNTOLD,)),
+        case(362, "rows", "U05", "a macro's generic argument", """
+struct OwnNNNN { let test = #Predicate<TgtNNNN> { $0.total == 1 } }
+struct TgtNNNN { var total = 1 }
+""", [agree(OWN, TGT, HOME_PLAIN, CALL_BITS)], "d:538 s:297 s:1346"),
+    )
+    return Package(
+        "foundation", manifest("foundation", ('.target(name: "Core")',)), cases,
+        heads={CORE_FILE: "import Foundation\n"},
+        pairs=(ModulePair("Core", "Foundation", "syntax", "systemModule"),),
+        values=(ModuleValue("Core", "ceAll", "systemModule"),),
+        cites=("d:717", "d:835"),
+    )
+
+
+def observed_layout():
+    """A macro that rewrites the property with the mention."""
+    cases = (
+        case(366, "rows", "U07", "a stored property of an observable class", """
+@Observable
+final class OwnNNNN { var held: TgtNNNN? }
+struct TgtNNNN {}
+""", [agree(OWN, TGT, HOME_PLAIN, "implicit")], "d:538 d:516 s:1684 s:298"),
+    )
+    return Package(
+        "observed", manifest("observed", ('.target(name: "Core")',)), cases,
+        heads={CORE_FILE: "import Observation\n"},
+        pairs=(ModulePair("Core", "Observation", "syntax", "systemModule"),),
+        values=(ModuleValue("Core", "ceAll", "systemModule"),),
+        cites=("d:717", "d:835"),
+    )
+
+
+def moved_layout():
+    """A source location directive, which changes the lines the compiler gives."""
+    cases = (
+        case(371, "rows", "U08", "a qualifier below a source location directive", """
+#sourceLocation(file: "Elsewhere.swift", line: 1)
+struct OwnNNNN { var item: ShopNNNN.Item? }
+#sourceLocation()
+enum ShopNNNN { struct Item {} }
+""", [
+            index_only(OWN, "ShopNNNN", "qualifierReference", HOME_QUALIFIER),
+            agree(OWN, "ShopNNNN.Item", HOME_PLAIN),
+        ], "d:534 d:535 d:723"),
+    )
+    return Package("moved", manifest("moved", ('.target(name: "Core")',)), cases, cites=("d:646",))
+
+
+def layouts():
+    """The packages, one for each layout."""
+    return [reexports_layout(), systems_layout(), dependency_layout(), plugin_layout(), tool_layout(),
+            tests_layout(), excluded_layout(), identities_layout(), foundation_layout(), observed_layout(),
+            moved_layout()]
+
+
+# --------------------------------------------------------------------------
 # The packages
 
 # How many cases an ordinary package holds: few enough to read when it fails.
@@ -2284,25 +2834,26 @@ def packed(name, cases):
 
 def packages():
     """Every package, in the order they are scanned."""
-    return packed("Rows", hand_rows())
+    return packed("Rows", hand_rows()) + layouts()
 
 
 # What the cases hold in all. The self-check counts again, so that a case or a
 # kind can't go missing unseen.
 COUNTS = {
-    "packages": 6,
-    "cases": 217,
+    "packages": 17,
+    "cases": 255,
     "limits": 0,
-    "sources": {"rows": 217},
-    "rows": {"rows": 156},
+    "sources": {"rows": 255},
+    "rows": {"rows": 191},
     "labels": {},
-    "kinds": {"localTypePlacement": 105, "qualifierReference": 53, "nestingFamily": 49, "ownerlessReferrer": 45,
-        "attributeName": 39, "extensionPlacement": 39, "signatureExpression": 37, "inferredReceiver": 25,
-        "buildConfiguration": 24, "typealiasExpansion": 23, "crossModule": 20, "implicitOnly": 15,
-        "implicitMemberCase": 7, "crossModuleCycle": 2, "identityShared": 2},
-    "must": {"sameTarget": 309, "typeMention": 296, "edge": 275, "ownerTarget": 274, "sitePlain": 200,
-        "member": 44, "siteQualifier": 31, "otherTarget": 30, "siteAttributeName": 26, "siteSignature": 26,
-        "memberCase": 20, "foreignTarget": 18, "implicit": 16, "siteForeignPlain": 16, "nested": 6,
-        "siteExtensionHead": 5},
-    "may": {"implicit": 80, "member": 34},
+    "kinds": {"localTypePlacement": 127, "qualifierReference": 57, "nestingFamily": 53, "ownerlessReferrer": 47,
+        "attributeName": 39, "extensionPlacement": 39, "signatureExpression": 37, "buildConfiguration": 28,
+        "crossModule": 27, "identityShared": 25, "inferredReceiver": 25, "typealiasExpansion": 23,
+        "systemModule": 20, "implicitOnly": 15, "pluginTarget": 12, "reexport": 10, "implicitMemberCase": 7,
+        "crossModuleCycle": 2, "testScope": 2},
+    "must": {"sameTarget": 345, "typeMention": 339, "edge": 314, "ownerTarget": 313, "sitePlain": 236,
+        "member": 44, "otherTarget": 37, "siteQualifier": 33, "siteSignature": 29, "siteAttributeName": 26,
+        "memberCase": 20, "foreignTarget": 18, "implicit": 16, "siteForeignPlain": 16, "siteExtensionHead": 7,
+        "nested": 6},
+    "may": {"implicit": 84, "member": 37},
 }
