@@ -40,9 +40,9 @@ What the engine lacks, and what the suites do instead:
 
 ## Layout and selection
 
-- Everything lives in `Tests/SwiftStatsCoreTests/PBT/`: `Support/`, `Generators/`, `References/`, the property suites, their generator meta-tests and the differential exporter. One test target, so the properties reuse the existing test harnesses.
-- A property suite is named `<Subject>PBT`, and only property suites end in `PBT`. Its display name is `"<Subject>: properties"`, and it carries `.tags(.pbt)`. Three of M7b's differ: `CrossCheckShapePBT` is "Cross-check: the block's shape", `CrossCheckReadingPBT` is "Cross-check: facts read from a report", and the comparators' walk is in `ComparatorLawTests` ("Comparators"), which carries the tag but not the suffix.
-- `swift test --filter 'PBT$'` runs the property suites alone, and `--skip 'PBT$'` leaves them out; `ComparatorLawTests` has to be named beside it. `swift test` can't filter by tag (`--filter tag:pbt` matches nothing), so the tag serves Xcode test plans only.
+- Everything but one walk lives in `Tests/SwiftStatsCoreTests/PBT/`: `Support/`, `Generators/`, `References/`, the property suites, their generator meta-tests and the differential exporter. The walk is `SyntaxCouplingBuilderRawTests`, beside the builder's examples. One test target, so the properties reuse the existing test harnesses.
+- A property suite is named `<Subject>PBT`, and only property suites end in `PBT`. Its display name is `"<Subject>: properties"`, and it carries `.tags(.pbt)`. Four of M7b's differ: `CrossCheckShapePBT` is "Cross-check: the block's shape", `CrossCheckReadingPBT` is "Cross-check: facts read from a report", and two walks carry the tag but not the suffix, the comparators' in `ComparatorLawTests` ("Comparators") and the raw values' in `SyntaxCouplingBuilderRawTests` ("Syntax coupling builder: raw values").
+- `swift test --filter 'PBT$'` runs the property suites alone, and `--skip 'PBT$'` leaves them out; `ComparatorLawTests` and `SyntaxCouplingBuilderRawTests` have to be named beside it. `swift test` can't filter by tag (`--filter tag:pbt` matches nothing), so the tag serves Xcode test plans only.
 - Generator meta-tests live in `*GenTests` suites (for example "Build output generator"). Examples past a property's two or three live in `*ExampleTests` suites (`"<Subject>: more examples"`). Neither ends in `PBT`.
 
 ## Writing a property
@@ -151,6 +151,9 @@ One `enum` namespace or input type per file, each with valid, near-valid and unr
 - **Store and diff:** `CompressionGen`, `StoreGen` (decisions over the existing Samples), `DiffSample` and `DiffPair`.
 - **The cross-check's facts:** `CrossCheckFactsGen`, with `withRun` (an index run of any state beside them) and `withReading` (the run's options, the report's schema, chains of `parentKey`s that are whole, cut short or a loop, and the USRs of the function records, by which local types of one name are told apart), `FixtureSubset` and `OrderKeySets`.
 - **The cross-check's planted worlds:** `CrossCheckWorldGen` draws a package both sides agree on (`+World`, `+Locals`), none, one or two causes of one group from the catalogue below (`+Causes`), and the places for them (`+Sites`), and keeps to places a scan could show them at (`+Bounds`, which names the entries no scan gives). `+Rename` draws a rename of such a world, with names past ASCII, names alike but for case and names led by an underscore.
+- **The function coupling (M7b):** `RawCouplingGen` (any raw values for one record, with statuses and receiver kinds SwiftCodeMetrics doesn't have), `FunctionBodyGen` (a file of functions drafted as statements, which `FunctionBodyDraft` spells) and `PlacementEditGen` (joined records of subscripts, accessors and functions, in shapes no scan gives).
+- **The syntax side's join (M7b):** `SyntaxAnalysisGen` edits SwiftCodeMetrics' analysis of one fixed package: records left out, two types on one identity, cycles that lose members, edges no reference counts for. `CreditAddGen` draws the references of one edge in two orders, `ModuleNameListGen` targets that share C99 names, `LocatorLayoutGen` the directories a platform table is looked for in, and `OffsetTextGen` short texts with every kind of line break and a question out of range.
+- **The index's masks (M7b):** `IndexVariant`, a recording with reference occurrences dropped or their role toggled; `IndexVariant.dropOnly`, which only drops, by occurrence or by symbol, and keeps the heads of extensions (`IndexDrops`); and `SiteSnippetGen`, which puts snippets from a table of 26 contexts in one file, with a gap of any style at each joint. Each mention is marked with the class it was given when its snippet was written.
 - **The differential's domain:** `CheckerBuildGen` and `CheckerSegmentGen` for `build-lines` and `segments`; the generators of the cross-check's facts and worlds, and `FixtureSubset`, for `crosscheck`.
 
 ### `References/`
@@ -175,8 +178,14 @@ Each written from a spec, never from the code it checks:
 | `CrossCheckCauses` | R2.18a to e | The meaning M7b design §6.3 prints for each kind, but for 30 of its 111 entries (below) |
 | `CrossCheckWorld` | R2.18 | M7b design §2.3 to §2.5, §3.4 to §3.6, §5.1 to §5.3, §6.2 and §6.3.1, without the deciding rules, and §6.3's list of kinds copied as text |
 | `ReportWriter` | R2.19, and the `crosscheck` export | M7b design §6.1, §6.8 and §5.4, and the report types' doc comments |
+| `CouplingTableModel` | R2.20 | M7b design §1.5 and §2.1 |
+| `FunctionBodyModel` | R2.21 | SwiftCodeMetrics' Spec 2.7, 7.5, 8.1 to 8.3 and 12.4, and M7b design §2.1 and §2.2. It counts drafted statements and parses nothing |
+| `PlacementModel` | R2.21b | M7b design §2.2 |
+| `BuilderJoinModel` | R2.22 | M7b design §2.4, §3.2, §3.3, §3.6 and §3.7, and erratum E15 |
+| `ModuleNameModel` | R2.25 | M7b design §1.2 |
+| `TableLocatorModel` | R2.26 | M7b design §1.4, and one clause from the program's own comment (below) |
 
-M7b's other references are `SyntaxDraftModel` (R2.1 to R2.3), `ReachabilityModel` (the syntax cycles) and `TypeEdgeMaskModel` (the index's masks). `Docs/pbt-results.md`, Group 6, says what each oracle of round 2 shares with the product.
+M7b's other references are `SyntaxDraftModel` (R2.1 to R2.3), `ReachabilityModel` (the syntax cycles) and `TypeEdgeMaskModel` (the index's masks). `IndexDropTable` isn't one: it labels R2.30's draws and judges none, and takes a reference's container from the product's resolver. `Docs/pbt-results.md`, Group 6, says what each oracle of round 2 shares with the product.
 
 **How independent the planted causes are.** An entry of `CrossCheckCauses` is one edit of a world's facts with the kind its item must take, and quotes the sentence it rests on. The first author had read the design without its deciding rules, and not the classifier, its reference or its tests. After the first run against the product some entries were corrected and others added by someone who had read the classifier. The catalogue's header lists them by what they rest on:
 
@@ -187,7 +196,9 @@ M7b's other references are `SyntaxDraftModel` (R2.1 to R2.3), `ReachabilityModel
 
 The other 69 give the kind first predicted. A world's own code says which local types share a key. Only its input goes through the product's `CrossCheckFacts.LocalTypes`, and no expected item is read from it. The header also names the shapes that have no entry, which `CrossCheckReference` alone judges. `ReportWriter` was written before its author read the code that reads a report, but for one condition, taken from §5.4 after the first run: a run with no `edges:` rule leaves `typeEdges` and `systemModules` out.
 
-Some oracles live beside their generators instead: `BuildOutputInterpreter`, `ExportDraft.expected`, `PeripheryEntryDraft.expected`, `KeyFault.expected`, `DiffDraft.expected`, `NameStatusDraft.expected`, `LineShift` and `RenameCase`'s pair outcomes.
+**The references of R2.20 to R2.26** are by authors who had read neither the code nor its tests, but for one of the 26 contexts of R2.23's table (`selectedPatterns`), which came later from an author who had read the product. Each file's header lists the readings its words left open. Two say where a reading came from elsewhere. `BuilderJoinModel` wrote an extension with its module in one warning, and a second reader corrected that from the words of §3.7. `TableLocatorModel` has the clause that names the undecoded files from the program, so it can't judge its wording.
+
+Some oracles live beside their generators instead: the classes of `SiteSnippetGen`'s contexts (R2.23), `BuildOutputInterpreter`, `ExportDraft.expected`, `PeripheryEntryDraft.expected`, `KeyFault.expected`, `DiffDraft.expected`, `NameStatusDraft.expected`, `LineShift` and `RenameCase`'s pair outcomes.
 
 ## The properties, by suite
 
@@ -221,8 +232,17 @@ The named properties are design v2's done-when 2 list; the rest are optional. `D
 | 6 | `ComparatorLawTests` | R2.17 (a walk) |
 | 6 | `CrossCheckWorldPBT` | R2.18a to d (planted causes of modules, edges, cycles and local types), R2.18e (three walks), R2.18f (a rename) |
 | 6 | `CrossCheckReadingPBT` | R2.19 |
+| 6 | `FunctionCouplingMapperPBT` | R2.20, R2.21, R2.21b |
+| 6 | `SyntaxCouplingBuilderPBT` | R2.22 |
+| 6 | `SyntaxCouplingBuilderRawTests` | R2.22b (a walk) |
+| 6 | `ReferenceSitePBT` | R2.23 |
+| 6 | `TreeOffsetsPBT` | R2.24 |
+| 6 | `ModuleNamesPBT` | R2.25 |
+| 6 | `PlatformTableLocatorPBT` | R2.26 |
+| 6 | `TypeEdgeMaskPBT` | the rows' order and counts, and the masks against a model, with R2.29's rules; R2.27 (a walk), R2.30 |
+| 6 | `TypeReferenceAttributionPBT` | R2.28 |
 
-Group 6 came with M7b and isn't in design v2. The table has its cross-check suites; its syntax suites (`SyntaxCouplingPBT`, `SyntaxCouplingStorePBT`, `TypeEdgeMaskPBT`, `TypeDiffPBT`, `SyntaxDraftPBT`, `SyntaxPathsPBT` and `SyntaxMetamorphicPBT`) are in `Docs/pbt-results.md`, Group 6.
+Group 6 came with M7b and isn't in design v2. The table has its cross-check suites and those of round 2's PR 5; its other syntax suites (`SyntaxCouplingPBT`, `SyntaxCouplingStorePBT`, `TypeDiffPBT`, `SyntaxDraftPBT`, `SyntaxPathsPBT` and `SyntaxMetamorphicPBT`) are in `Docs/pbt-results.md`, Group 6.
 
 The model tests (design §5) state the five words: commands, state, preconditions, postconditions and invariants. M2 has one catalogue of perturbations per carry, each labelled compared or ignored as a function of the held snapshot, and checks reflexivity, soundness, monotonicity, order and a fixed point. Every single perturbation and ordered pair is walked, and `propertyCheck` samples sets of three to six. M1 checks the merge against `MergeModel`, then chains of runs.
 
@@ -277,7 +297,7 @@ Never pin a seed, retry, or raise a time limit to make a failure go away. The ch
 
 ## Where the build differs from the plan
 
-- **Selection by name.** The plan selected suites with `--filter tag:pbt`, which matches nothing in `swift test`. The `PBT` suffix does the job, and only property suites carry it; `ComparatorLawTests` is the one property suite without it.
+- **Selection by name.** The plan selected suites with `--filter tag:pbt`, which matches nothing in `swift test`. The `PBT` suffix does the job, and only property suites carry it; `ComparatorLawTests` and `SyntaxCouplingBuilderRawTests`, both walks, are the two property suites without it.
 - **The scale has a ceiling** of 10,000, so `runs(_:)` and the time limit can't overflow.
 - **The first failing input is latched per check,** not per test (`FirstFailureLatch`), so a test run again in one process prints again.
 - **Time.** D4's budget (5 s of wall time over the suite's median, and no property over 1 s) was replaced twice: by an A/B with a 10 s figure for the whole plan (2026-11-28), then by per-test caps of 1, 5 and 20 s with the A/B reported, not gated (2026-11-30 and 2026-12-01).
