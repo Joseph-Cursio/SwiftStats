@@ -111,7 +111,7 @@ extension PackageScanner {
             measured: measured
         )
         let dependencies = dependencies(of: package, root: root, configuration: configuration)
-        let own = measured.warnings + Self.unusedKeyWarnings(configuration) + Self.unbuiltTests(package, root: root)
+        let own = measured.warnings + UnusedKeyNotice.warnings(configuration) + Self.unbuiltTests(package, root: root)
         return ScanOutcome(
             report: ScanReport(
                 schemaVersion: ScanReport.currentSchemaVersion,

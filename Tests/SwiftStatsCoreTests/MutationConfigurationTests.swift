@@ -166,7 +166,7 @@ struct MutationConfigurationTests {
         #expect(configuration.unusedKeys == ["collectors.coverage.options", "collectors.swiftlint.options"])
         #expect(configuration.collectors["coverage"]?.workers == nil)
         #expect(configuration.collectors["swiftmutator"]?.workers == 2)
-        let warnings = PackageScanner.unusedKeyWarnings(configuration).map(\.message)
+        let warnings = UnusedKeyNotice.warnings(configuration).map(\.message)
         #expect(warnings == [
             "`collectors.coverage.options` is accepted but not used yet; it has no effect on this scan",
             "`collectors.swiftlint.options` is accepted but not used yet; it has no effect on this scan"

@@ -132,10 +132,7 @@ Feature: The six tools a scan can use, and doing without them
 
   Rule: A name that isn't a collector's is accepted with a warning
 
-    # The collector is called swiftlint, so this turns nothing off. Docs/PRD.md §10.1 promises a warning. Today only
-    # the JSON has it, so neither the scan nor the report that people read says that the setting does nothing.
-    # https://github.com/Joseph-Cursio/SwiftStats/issues/206
-    @wip
+    # The collector is called swiftlint, so this turns nothing off.
     Scenario: The scan warns of a misspelt name
       Given the configuration:
         """yaml
