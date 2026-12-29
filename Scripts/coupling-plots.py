@@ -3312,6 +3312,692 @@ def limits_of_the_library(add):
 
 
 # --------------------------------------------------------------------------
+# The cover: numbers 501 to 749, generated
+#
+# A form is a way to write a type, a place is where the text goes, and a
+# holder is the type or function around it. The cover holds every two of them
+# that can stand together at least once. A second pass puts the type named in
+# another type, makes it private, and moves it to another module.
+#
+# In a text, `TARGET` stands for the type's name as it is written there, and
+# `MENTION` for a whole form. Helpers are written `public`, for a module that
+# others import; `closed` takes that out where no other module needs them.
+
+
+class Trace(NamedTuple):
+    """What one mention tells the two sides of one type. `bits` are those it
+    sets in the index's row, without the bits that `row_of` works out from
+    where the two types are, and `may` those left open. `bits` is empty when
+    the index has nothing. `read` says how SwiftCodeMetrics gets the type:
+    "direct", "alias" or "inactive" (in an inactive `#if`). It is empty when
+    SwiftCodeMetrics doesn't."""
+    target: End
+    bits: str
+    may: str = ""
+    read: str = ""
+
+
+# --- The answers
+
+# Where a mention stands: in the owner's own code, in an extension of it in
+# another module, in the declaration of its local type, or in a function of
+# that local type. The index credits the third to the owner and the fourth to
+# the local type (d:722, d:823).
+HOME, ABROAD, DECLARED, USED = "home", "abroad", "declared", "used"
+
+
+def row_of(home, abroad=(), far=False):
+    """The mask of the index's row for these traces of one type, or None.
+    `far` says that the type is in another module than the owner."""
+    must, may = set(), set()
+    for trace in home:
+        if trace.bits:
+            must.update(("edge", "ownerTarget", "otherTarget" if far else "sameTarget"), trace.bits.split())
+            may.update(trace.may.split())
+    for trace in abroad:
+        if trace.bits:
+            bits = trace.bits.replace("sitePlain", "siteForeignPlain").split()
+            must.update(("edge", "foreignTarget", "otherTarget"), bits)
+            may.update(trace.may.split())
+    return Mask(frozenset(must), frozenset(may - must)) if must else None
+
+
+def index_kind(bits, far, local_read, local_row):
+    """The kind of an edge only the index has, and the design's line for it.
+    The first that fits counts. `local_read` and `local_row` say whether
+    SwiftCodeMetrics and the index have an edge to the same type from the
+    owner's local type."""
+    if far:
+        return "crossModule", "d:716"
+    if "foreignTarget" in bits and "ownerTarget" not in bits:
+        return "extensionPlacement", "d:720"
+    if "siteForeignPlain" in bits and "sitePlain" not in bits:
+        return "extensionPlacement", "d:720"
+    if local_read and (not local_row or "sitePlain" in bits or "siteAttributeName" in bits):
+        return "localTypePlacement", "d:722"
+    if "sitePlain" in bits:
+        return "unclassified", "d:738"
+    if "siteAttributeName" in bits:
+        return "attributeName", "d:725"
+    if "siteSignature" in bits or "siteExtensionHead" in bits:
+        return "signatureExpression", "d:724"
+    if "siteQualifier" in bits:
+        return "qualifierReference", "d:723"
+    if "member" in bits:
+        return "inferredReceiver", "d:730"
+    if "memberCase" in bits:
+        return "implicitMemberCase", "d:731"
+    return "implicitOnly", "d:736"
+
+
+def syntax_kind(reads, owner_row):
+    """The kind of an edge only SwiftCodeMetrics has, and the design's line for
+    it. `owner_row` says that the edge is a local type's and that the index has
+    one to the same type from its owner."""
+    if owner_row:
+        return "localTypePlacement", "d:722"
+    if all(read == "alias" for read in reads):
+        return "typealiasExpansion", "d:734"
+    if all(read == "inactive" for read in reads):
+        return "buildConfiguration", "d:802"
+    return "unclassified", "d:738"
+
+
+def joined(source, target, row, reads, kind):
+    """One link and the design's line for it. `kind` is a kind and its line,
+    for when only one side has the edge."""
+    if row and reads:
+        both = Link(source, target, row, True, None, None)
+        # The edge agrees. But without `sameTarget` the index has no referrer (d:667), and one that only
+        # SwiftCodeMetrics has takes the kind of its edge's item (d:833), of which there is none here.
+        return (both, "d:662") if both.index_referrer else (both._replace(referrer="unclassified"), "d:833")
+    if row:
+        referrer = kind[0] if "sameTarget" in row.must else None
+        return Link(source, target, row, False, kind[0], referrer), kind[1]
+    if reads:
+        return syntax_only(source, target, kind[0]), kind[1]
+    return nothing(source, target), ""
+
+
+def links_of(owner, local, spots, far=False):
+    """The links from `owner` and from its local type `local`, and the design's
+    lines for them. `spots` are pairs of where a mention stands and a trace."""
+    links, cites = [], []
+    for target in dict.fromkeys(trace.target for _, trace in spots):
+        def at(place):
+            return [trace for spot, trace in spots if spot == place and trace.target == target]
+
+        def reads(*places):
+            return [trace.read for place in places for trace in at(place) if trace.read and not far]
+
+        own_row = row_of(at(HOME) + at(DECLARED), at(ABROAD), far)
+        local_row, local_reads = row_of(at(USED), (), far), reads(DECLARED, USED)
+        # SwiftCodeMetrics has no edge for a mention abroad, where `target` is a type of another module.
+        own_reads = reads(HOME)
+        found = []
+        if at(HOME) or at(DECLARED) or at(ABROAD):
+            kind = (index_kind(own_row.must, far, local_reads, local_row) if own_row
+                    else syntax_kind(own_reads, False))
+            found.append(joined(owner, target, own_row, own_reads, kind))
+        if at(DECLARED) or at(USED):
+            kind = (index_kind(local_row.must, far, (), None) if local_row
+                    else syntax_kind(local_reads, own_row))
+            found.append(joined(local, target, local_row, local_reads, kind))
+        for link, cite in found:
+            links.append(link)
+            cites.append(cite)
+    return links, cites
+
+
+def indented(text, depth=1):
+    return "\n".join("    " * depth + line if line else line for line in text.split("\n"))
+
+
+def closed(text, keyword=""):
+    """`text` with no `public`; `keyword` takes its place at the top level."""
+    return "\n".join(line.replace("public ", keyword if line.startswith("public ") else "")
+                     for line in text.split("\n"))
+
+
+def once(texts):
+    """`texts` joined by spaces, each word once."""
+    return " ".join(dict.fromkeys(" ".join(texts).split()))
+
+
+# --- Forms
+
+
+class Form(NamedTuple):
+    """A way to write a type. `helper` declares what the form needs, and
+    `links` are those the helper gives. `spelled` maps a sort of slot to the
+    text of the form there. In the bits of `traces`, `SITE` stands for the
+    place's site bit."""
+    helper: str
+    spelled: dict
+    traces: tuple
+    cites: str
+    links: tuple = ()
+
+
+PLAIN = "public struct TgtNNNN {}"
+MADE = """public struct TgtNNNN {
+    public init() {}
+}"""
+ALIAS = "\n\npublic typealias AliNNNN = TgtNNNN"
+DEPOT = """
+
+public enum DepotNNNN {
+    public typealias Away = TgtNNNN
+}"""
+FAILURE = """public enum TgtNNNN: Error {
+    case gone
+}"""
+NAMED = "typeMention SITE"
+QUALIFIED = "typeMention siteQualifier"
+SEEN = Trace(End(TGT), NAMED, "", "direct")
+OUTER = Trace(End("OuterNNNN"), QUALIFIED)
+# A nested typealias is a member of the type around it (d:523).
+AWAY = Trace(End("DepotNNNN"), QUALIFIED + " member")
+UNSEEN = Trace(End(TGT), "", "", "alias")
+CALLED = Trace(End(TGT), NAMED, CALL_BITS, "direct")
+CALLED_ALIAS = Trace(End(TGT), "member", "implicit", "alias")
+PATTERN = Trace(End(TGT), NAMED + " memberCase", "", "direct")
+DEPOT_LINK = agree("DepotNNNN", TGT, HOME_PLAIN)
+
+# `away` is a typealias nested in another type. In the forms named `Call` the typealias is called, which names
+# a member of the target. Without the call the index stops at the typealias.
+FORMS = {
+    "plain": Form(PLAIN, {"type": TGT, "head": TGT}, (SEEN,), "d:521"),
+    "call": Form(MADE, {"expression": "TgtNNNN()"}, (CALLED,), "d:521"),
+    "init": Form(MADE, {"expression": "TgtNNNN.init()"}, (CALLED,), "d:554"),
+    "shared": Form(
+        """public struct TgtNNNN {
+    public static let shared = TgtNNNN()
+    public init() {}
+}""",
+        {"expression": "TgtNNNN.shared"},
+        (Trace(End(TGT), NAMED + " member", "implicit", "direct"),), "d:535"),
+    "self": Form(PLAIN, {"expression": "TgtNNNN.self"}, (SEEN,), "d:521"),
+    "nested": Form(
+        """public enum OuterNNNN {
+    public struct TgtNNNN {}
+}""",
+        {"type": "OuterNNNN.TgtNNNN", "head": "OuterNNNN.TgtNNNN", "expression": "OuterNNNN.TgtNNNN.self"},
+        (OUTER, SEEN._replace(target=End("OuterNNNN.TgtNNNN"))), "d:535 d:723"),
+    "chain": Form(
+        """public enum PortNNNN {
+    public enum OuterNNNN {
+        public struct TgtNNNN {}
+    }
+}""",
+        {"type": "PortNNNN.OuterNNNN.TgtNNNN", "expression": "PortNNNN.OuterNNNN.TgtNNNN.self"},
+        (Trace(End("PortNNNN"), QUALIFIED), Trace(End("PortNNNN.OuterNNNN"), QUALIFIED),
+         SEEN._replace(target=End("PortNNNN.OuterNNNN.TgtNNNN"))), "d:543 d:544"),
+    "alias": Form(PLAIN + ALIAS, {"type": "AliNNNN", "expression": "AliNNNN.self"}, (UNSEEN,), "d:734",
+                  (alias_row(TGT),)),
+    "aliasCall": Form(MADE + ALIAS, {"expression": "AliNNNN()"}, (CALLED_ALIAS,), "d:523", (alias_row(TGT),)),
+    "away": Form(PLAIN + DEPOT, {"type": "DepotNNNN.Away", "expression": "DepotNNNN.Away.self"}, (AWAY, UNSEEN),
+                 "d:556", (DEPOT_LINK,)),
+    "awayCall": Form(MADE + DEPOT, {"expression": "DepotNNNN.Away()"}, (AWAY, CALLED_ALIAS), "d:556",
+                     (DEPOT_LINK,)),
+    "generic": Form(PLAIN + "\n\npublic struct BoxNNNN<Item> {}",
+                    {"type": "BoxNNNN<TgtNNNN>", "expression": "BoxNNNN<TgtNNNN>.self"},
+                    (SEEN._replace(target=End("BoxNNNN")), SEEN), "d:521 s:1348"),
+    "sugar": Form(PLAIN, {"type": "[TgtNNNN?]", "expression": "[TgtNNNN?].self"}, (SEEN,), "d:521 s:3296"),
+    "module": Form(PLAIN, {"type": "Core.TgtNNNN", "expression": "Core.TgtNNNN.self"}, (SEEN,), "d:521 s:1380"),
+    "selector": Form(PLAIN, {"type": "Core::TgtNNNN", "expression": "Core::TgtNNNN.self"}, (SEEN,), "d:534 d:754"),
+    "escaped": Form(PLAIN, {"type": "`TgtNNNN`", "expression": "`TgtNNNN`.self"}, (SEEN,), "d:521 s:3224"),
+    "case": Form(FAILURE, {"pattern": "TgtNNNN.gone"}, (PATTERN,), "d:550"),
+    "genericCase": Form(FAILURE.replace(":", "<Item>:"), {"pattern": "TgtNNNN<Int>.gone"}, (PATTERN,), "d:555"),
+    "aliasCase": Form(FAILURE + ALIAS, {"pattern": "AliNNNN.gone"}, (PATTERN,), "d:555", (alias_row(TGT),)),
+    "nestedCase": Form("public enum OuterNNNN {\n%s\n}" % indented(FAILURE), {"pattern": "OuterNNNN.TgtNNNN.gone"},
+                       (OUTER, PATTERN._replace(target=End("OuterNNNN.TgtNNNN"))), "d:548 d:550"),
+    # The place declares the target: a result builder for a function, a wrapper for a variable.
+    "attribute": Form("", {"attribute": TGT}, (SEEN,), "d:563"),
+    "member": Form(
+        """public struct TgtNNNN {
+    public var total: Int { 1 }
+}
+
+public func makeNNNN() -> TgtNNNN { fatalError() }""",
+        {"expression": "makeNNNN().total"}, (Trace(End(TGT), "member", "implicit"),), "d:523",
+        (container_row("makeNNNN", TGT),)),
+    "dotCase": Form(
+        """public enum TgtNNNN {
+    case fast
+}
+
+public func takeNNNN(_ item: TgtNNNN) -> Int { 1 }""",
+        {"expression": "takeNNNN(.fast)"}, (Trace(End(TGT), "memberCase", "implicit"),), "d:522",
+        (container_row("takeNNNN", TGT),)),
+    "literal": Form(
+        """public struct TgtNNNN: ExpressibleByBooleanLiteral {
+    public init(booleanLiteral value: Bool) {}
+}
+
+public func takeNNNN(_ item: TgtNNNN) -> Int { 1 }""",
+        {"expression": "takeNNNN(true)"}, (Trace(End(TGT), "implicit"),), "d:516",
+        (container_row("takeNNNN", TGT),)),
+}
+
+
+# --- Places and holders
+
+
+class Place(NamedTuple):
+    """Where a form is written. `slot` is the sort of text that goes there,
+    `text` a member of the holder, and `site` the mask's bit. `read` says
+    whether SwiftCodeMetrics looks there, and `used` whether it is in a
+    function, so that a local type's mention there is the local type's own.
+    `helper` and `traces` are of what the place itself names, and `may` holds
+    bits that the place leaves open. `free` is the text of a free function,
+    where that isn't `text` with another name."""
+    slot: str
+    text: str
+    site: str
+    read: bool
+    used: bool
+    cites: str
+    helper: str = ""
+    traces: tuple = ()
+    free: str = ""
+    may: str = ""
+
+
+CAP = """@propertyWrapper
+public struct CapNNNN {
+    public init(wrappedValue: Int, _ value: Any) {}
+    public var wrappedValue: Int { 1 }
+}"""
+WRAPPER = """@propertyWrapper
+public struct TgtNNNN {
+    public init(wrappedValue: Int) {}
+    public var wrappedValue: Int { 1 }
+}"""
+BUILDER = """@resultBuilder
+public struct TgtNNNN {
+    public static func buildBlock(_ part: Int) -> Int { part }
+}"""
+FAIL = "public func failNNNN() throws {}"
+CATCH = """do {
+    try failNNNN()
+} catch MENTION {
+} catch {
+}"""
+CAPPED = Trace(End("CapNNNN"), "typeMention siteAttributeName", CALL_BITS, "direct")
+
+# A stored property in an extension must be static. In every other holder `static` is taken out.
+PLACES = {
+    "stored": Place("type", "var held: MENTION?", "sitePlain", True, False, "s:1684"),
+    "parameter": Place("type", "func run(_ item: MENTION) -> MENTION? { nil }", "sitePlain", True, True, "s:1687"),
+    "payload": Place("type", "case one(MENTION)", "sitePlain", True, False, "s:1685"),
+    "typealias": Place("type", "typealias Held = MENTION", "sitePlain", True, False, "s:1686"),
+    "variable": Place("type", "func run() {\n    let item: MENTION? = nil\n    _ = item\n}", "sitePlain", True, True,
+                      "s:1689"),
+    "body": Place("expression", "func run() {\n    _ = MENTION\n}", "sitePlain", True, True, "s:1689"),
+    "initial": Place("expression", "static let made: Any? = MENTION", "sitePlain", True, False, "s:1684 s:3239",
+                     free="func run() {\n    let made: Any? = MENTION\n    _ = made\n}"),
+    "default": Place("expression", "func run(_ item: Any? = MENTION) {}", "siteSignature", False, True, "d:536 d:724"),
+    "argument": Place("expression", "@CapNNNN(MENTION) static var level = 1", "siteSignature", False, False,
+                      "d:536 d:724", CAP, (CAPPED,),
+                      "func run() {\n    @CapNNNN(MENTION) var level = 1\n    _ = level\n}"),
+    "pattern": Place("pattern", "func run() {\n%s\n}" % indented(CATCH), "sitePlain", True, True, "s:1689", FAIL),
+    "defaultPattern": Place("pattern", "func run(\n    _ work: () -> Void = {\n%s\n    }\n) {}" % indented(CATCH, 2),
+                            "siteSignature", False, True, "d:536 d:724", FAIL),
+    "where": Place("head", "func run() {}", "siteExtensionHead", True, False, "d:537 s:1681"),
+    "onFunction": Place("attribute", "@MENTION func run() -> Int { 1 }", "siteAttributeName implicit", False, True,
+                        "d:749 d:516", BUILDER),
+    "onVariable": Place("attribute", "func run() {\n    @MENTION var level = 1\n    _ = level\n}",
+                        "siteAttributeName", False, True, "d:749", WRAPPER, may=CALL_BITS),
+    "onStored": Place("attribute", "@MENTION var level = 1", "siteAttributeName", True, False, "d:749 s:1688",
+                      WRAPPER, may=CALL_BITS),
+}
+
+# `KIND` stands for struct or enum, and `BODY` for the place's text.
+HOLDERS = {
+    "itself": "KIND OwnNNNN {\nBODY\n}",
+    "extension": "struct OwnNNNN {}\n\nextension OwnNNNN {\nBODY\n}",
+    "abroad": "extension OwnNNNN {\nBODY\n}",
+    "nested": "enum HallNNNN {\n    KIND OwnNNNN {\nBODY\n    }\n}",
+    "private": "private KIND OwnNNNN {\nBODY\n}",
+    "method": "struct OwnNNNN {\n    func run() {\n        KIND LocNNNN {\nBODY\n        }\n"
+              "        _ = LocNNNN.self\n    }\n}",
+    "initializer": "struct OwnNNNN {\n    let size: Int = {\n        KIND LocNNNN {\nBODY\n        }\n"
+                   "        return 1\n    }()\n}",
+}
+# How deep a holder indents `BODY`, where that isn't once.
+DEPTHS = {"nested": 2, "method": 3, "initializer": 3}
+OWNERS = {"nested": End("HallNNNN.OwnNNNN"), "private": End(OWN, file=CORE_FILE)}
+LOCALS = {"method": End(LOC, within="run"), "initializer": End(LOC, within="size")}
+
+# Each line has a form and a place, then a number and a holder for each case. A case keeps its number for good.
+COVER_CELLS = """
+plain stored: 501 nested
+plain parameter: 502 initializer
+plain payload: 503 method
+plain typealias: 504 itself
+plain variable: 505 private, 506 free
+plain where: 507 extension, 508 abroad
+call body: 509 method
+call initial: 510 extension
+call default: 511 abroad
+call argument: 512 itself, 513 nested, 514 private, 515 initializer, 516 free
+init body: 517 extension
+init initial: 518 method
+init default: 519 free
+init argument: 520 itself, 521 abroad, 522 nested, 523 private, 524 initializer
+shared body: 525 extension
+shared initial: 526 method
+shared default: 527 free
+shared argument: 528 itself, 529 abroad, 530 nested, 531 private, 532 initializer
+self body: 533 abroad
+self initial: 534 free
+self default: 535 method
+self argument: 536 itself, 537 extension, 538 nested, 539 private, 540 initializer
+nested stored: 541 nested
+nested parameter: 542 extension
+nested payload: 543 itself
+nested typealias: 544 initializer
+nested variable: 545 method
+nested body: 546 private
+nested initial: 547 abroad
+nested default: 548 abroad
+nested argument: 549 free
+nested where: 550 abroad
+chain stored: 551 method
+chain parameter: 552 itself
+chain payload: 553 initializer
+chain typealias: 554 private
+chain variable: 555 nested
+chain body: 556 free
+chain initial: 557 abroad
+chain default: 558 extension
+chain argument: 559 method
+alias stored: 560 method
+alias parameter: 561 itself
+alias payload: 562 method
+alias typealias: 563 private
+alias variable: 564 nested
+alias body: 565 extension
+alias initial: 566 initializer
+alias default: 567 free
+alias argument: 568 abroad
+aliasCall body: 569 extension
+aliasCall initial: 570 method
+aliasCall default: 571 free
+aliasCall argument: 572 itself, 573 abroad, 574 nested, 575 private, 576 initializer
+away stored: 577 method
+away parameter: 578 private
+away payload: 579 itself
+away typealias: 580 nested
+away variable: 581 initializer
+away body: 582 extension
+away initial: 583 abroad
+away default: 584 free
+away argument: 585 abroad
+awayCall body: 586 extension
+awayCall initial: 587 method
+awayCall default: 588 free
+awayCall argument: 589 itself, 590 abroad, 591 nested, 592 private, 593 initializer
+generic stored: 594 method
+generic parameter: 595 method
+generic payload: 596 private
+generic typealias: 597 abroad
+generic variable: 598 extension
+generic body: 599 initializer
+generic initial: 600 free
+generic default: 601 itself
+generic argument: 602 nested
+sugar stored: 603 itself
+sugar parameter: 604 abroad
+sugar payload: 605 method
+sugar typealias: 606 private
+sugar variable: 607 nested
+sugar body: 608 extension
+sugar initial: 609 initializer
+sugar default: 610 free
+sugar argument: 611 abroad
+module stored: 612 initializer
+module parameter: 613 abroad
+module payload: 614 nested
+module typealias: 615 method
+module variable: 616 free
+module body: 617 private
+module initial: 618 abroad
+module default: 619 itself
+module argument: 620 extension
+selector stored: 621 private
+selector parameter: 622 nested
+selector payload: 623 method
+selector typealias: 624 abroad
+selector variable: 625 itself
+selector body: 626 extension
+selector initial: 627 initializer
+selector default: 628 free
+selector argument: 629 abroad
+escaped stored: 630 method
+escaped parameter: 631 free
+escaped payload: 632 method
+escaped typealias: 633 extension
+escaped variable: 634 abroad
+escaped body: 635 nested
+escaped initial: 636 itself
+escaped default: 637 private
+escaped argument: 638 initializer
+case pattern: 639 itself, 640 abroad, 641 nested, 642 private, 643 method, 644 initializer, 645 free
+case defaultPattern: 646 extension
+genericCase pattern: 647 extension, 648 method, 649 free
+genericCase defaultPattern: 650 itself, 651 abroad, 652 nested, 653 private, 654 initializer
+aliasCase pattern: 655 itself, 656 extension, 657 abroad, 658 nested, 659 private, 660 method, 661 initializer
+aliasCase defaultPattern: 662 free
+nestedCase pattern: 663 itself, 664 extension, 665 abroad, 666 nested, 667 private, 668 initializer, 669 free
+nestedCase defaultPattern: 670 method
+attribute onFunction: 671 itself, 672 extension, 673 abroad, 674 nested
+attribute onFunction: 675 private, 676 method, 677 initializer, 678 free
+attribute onVariable: 679 itself, 680 extension, 681 abroad, 682 nested
+attribute onVariable: 683 private, 684 method, 685 initializer, 686 free
+attribute onStored: 687 itself, 688 nested, 689 private, 690 method, 691 initializer
+member body: 692 itself
+member initial: 693 nested
+member default: 694 initializer
+member argument: 695 extension, 696 abroad, 697 private, 698 method, 699 free
+dotCase body: 700 private
+dotCase initial: 701 initializer
+dotCase default: 702 nested
+dotCase argument: 703 itself, 704 extension, 705 abroad, 706 method, 707 free
+literal body: 708 extension
+literal initial: 709 private
+literal default: 710 free
+literal argument: 711 itself, 712 abroad, 713 nested, 714 method, 715 initializer
+"""
+
+
+def cover_cells():
+    """`COVER_CELLS` as tuples of number, form, place and holder."""
+    cells = []
+    for line in COVER_CELLS.strip().split("\n"):
+        pair, holders = line.split(": ")
+        form, place = pair.split()
+        for entry in holders.split(", "):
+            number, holder = entry.split()
+            cells.append((int(number), form, place, holder))
+    return cells
+
+
+def cover_text(form, place, holder):
+    """The text of one cell: one file's, or several by path."""
+    helper = "\n\n".join(part for part in (form.helper, place.helper) if part)
+    mention = form.spelled[place.slot]
+    if holder == "free":
+        body = (place.free or place.text).replace("func run(", "func freeNNNN(")
+        return closed(helper) + "\n\n" + body.replace("MENTION", mention)
+    body = place.text if holder in ("extension", "abroad") else place.text.replace("static ", "")
+    text = HOLDERS[holder].replace("KIND", "enum" if body.startswith("case ") else "struct")
+    text = text.replace("BODY", indented(body, DEPTHS.get(holder, 1)))
+    parameters = "<Item>" if place.slot == "head" else ""
+    if parameters:
+        text = text.replace("struct OwnNNNN", "struct OwnNNNN" + parameters)
+        text = text.replace("extension OwnNNNN", "extension OwnNNNN where Item == MENTION")
+    text = text.replace("MENTION", mention)
+    if holder == "abroad":
+        return {CORE_FILE: "%s\n\npublic struct OwnNNNN%s {}" % (helper, parameters), EXT_FILE: text}
+    return closed(helper) + "\n\n" + text
+
+
+def cover_case(number, form_name, place_name, holder):
+    form, place = FORMS[form_name], PLACES[place_name]
+    traces = [trace._replace(bits=trace.bits.replace("SITE", place.site), may=trace.may or place.may,
+                             read=trace.read if place.read else "") for trace in form.traces]
+    traces += place.traces
+    if holder == "free":
+        links = [container_row("freeNNNN", trace.target, "sameTarget " + trace.bits, trace.may) if trace.bits
+                 else nothing(Box("record", "freeNNNN"), trace.target) for trace in traces]
+        cites = ["d:726"]
+    else:
+        spot = ABROAD if holder == "abroad" else HOME
+        if holder in LOCALS:
+            spot = USED if place.used else DECLARED
+        links, cites = links_of(OWNERS.get(holder, End(OWN)), LOCALS.get(holder), [(spot, each) for each in traces])
+    links = links + list(form.links)
+    if holder == "method":
+        links.append(local_link(OWN, LOCALS["method"]))
+    in_value = holder == "initializer"
+    labels = (form_name, place_name, holder)
+    return case(number, "cover", "cover", "%s, %s, %s" % labels, cover_text(form, place, holder), links,
+                once(cites + [form.cites, place.cites] + ["d:378"] * in_value), labels=labels,
+                warnings=[no_record(LOC)] * in_value)
+
+
+# --- Classes of mention
+
+
+class Mention(NamedTuple):
+    """A class of mention. `stored` is a property that makes one, `method` a
+    function, and `at_home` says which of the two stands in an owner's own
+    code. `traces` are those of either, and `stored_traces` the property's
+    where they differ. `part` is a member the target needs for it, and
+    `helper` what stands beside the target."""
+    stored: str
+    method: str
+    at_home: str
+    traces: tuple
+    cites: str
+    part: str = ""
+    helper: str = ""
+    stored_traces: tuple = ()
+
+
+ALIAS_OF_TARGET = "public typealias AliNNNN = TARGET"
+MAKE = "public func makeNNNN() -> TARGET { fatalError() }"
+TAKE = "public func takeNNNN(_ item: TARGET) -> Int { 1 }"
+WRAPPER_MEMBERS = """public init(wrappedValue: Int) { self = .fast }
+public var wrappedValue: Int { 1 }"""
+LITERAL_INIT = "public init(booleanLiteral value: Bool) { self = .fast }"
+
+CLASSES = {
+    "plain": Mention("var held: TARGET?", "func hold(_ item: TARGET) {}", "stored",
+                     (Trace(End(TGT), "typeMention sitePlain", "", "direct"),), "d:521"),
+    "qualifier": Mention("var part: TARGET.Part?", "func fit(_ item: TARGET.Part) {}", "stored",
+                         (Trace(End(TGT), QUALIFIED),
+                          Trace(End("TgtNNNN.Part"), "typeMention sitePlain", "", "direct")),
+                         "d:535", part="public struct Part {}"),
+    "default": Mention("@CapNNNN(TARGET.self) var level = 1", "func grade(_ kind: Any.Type = TARGET.self) {}",
+                       "method", (Trace(End(TGT), "typeMention siteSignature"),), "d:536",
+                       stored_traces=(Trace(End(TGT), "typeMention siteSignature"), CAPPED)),
+    "attribute": Mention("@TARGET var clamped = 1", "func clamp() {\n    @TARGET var inner = 1\n    _ = inner\n}",
+                         "method", (Trace(End(TGT), "typeMention siteAttributeName", CALL_BITS),), "d:749",
+                         part=WRAPPER_MEMBERS, stored_traces=(CAPPED._replace(target=End(TGT)),)),
+    "member": Mention("let total: Int = makeNNNN().total", "func sum() {\n    _ = makeNNNN().total\n}", "method",
+                      (Trace(End(TGT), "member", "implicit"),), "d:523", part="public var total: Int { 1 }",
+                      helper=MAKE),
+    "case": Mention("let picked: Int = takeNNNN(.fast)", "func pick() {\n    _ = takeNNNN(.fast)\n}", "method",
+                    (Trace(End(TGT), "memberCase", "implicit"),), "d:522", helper=TAKE),
+    "implicit": Mention("let filled: Int = takeNNNN(true)", "func fill() {\n    _ = takeNNNN(true)\n}", "method",
+                        (Trace(End(TGT), "implicit"),), "d:516", part=LITERAL_INIT, helper=TAKE),
+    "alias": Mention("var other: AliNNNN?", "func swap(_ item: AliNNNN) {}", "stored", (UNSEEN,), "d:734",
+                     helper=ALIAS_OF_TARGET),
+    "inactive": Mention("#if NEVER\nvar gone: TARGET?\n#endif", "#if NEVER\nfunc drop(_ item: TARGET) {}\n#endif",
+                        "stored", (Trace(End(TGT), "", "", "inactive"),), "d:802"),
+}
+
+
+def target_text(names):
+    """The target that the classes `names` need, and what stands beside it."""
+    classes = [CLASSES[name] for name in names]
+    parts = [each.part for each in classes if each.part]
+    text = "public enum TgtNNNN%s {\n%s\n}" % (
+        ": ExpressibleByBooleanLiteral" if "implicit" in names else "",
+        indented("\n".join(dict.fromkeys(["case fast"] + parts))))
+    if "attribute" in names:
+        text = "@propertyWrapper\n" + text
+    return text, "\n\n".join(dict.fromkeys(each.helper for each in classes if each.helper))
+
+
+def helper_rows(names, target=End(TGT), path=CORE_FILE):
+    """The rows of what stands beside the target."""
+    found = []
+    if "alias" in names:
+        found.append(alias_row(target, path=path))
+    if "member" in names:
+        found.append(container_row("makeNNNN", target))
+    if "case" in names or "implicit" in names:
+        found.append(container_row("takeNNNN", target))
+    if target.path.startswith("HallNNNN."):
+        hall = End("HallNNNN", target.module)
+        found += [link._replace(target=hall, mask=mask("sameTarget " + QUALIFIED)) for link in found]
+    return found
+
+
+# --- The second pass
+
+# Where the target is, and the number of that place's first case.
+TARGETS = {"nested": 721, "private": 731, "far": 741}
+
+
+def private_members(text):
+    """`text` with its member made private, as it must be to name a private type."""
+    return "\n".join("private " + line if line.startswith(("var ", "func ")) else line for line in text.split("\n"))
+
+
+def target_case(number, name, where):
+    """The class `name` with its target at `where`."""
+    each = CLASSES[name]
+    own = getattr(each, each.at_home)
+    target, helper = target_text([name])
+    spelled, traces = TGT, list(each.traces)
+    path = BASE_FILE if where == "far" else CORE_FILE
+    if where == "nested":
+        spelled = "HallNNNN.TgtNNNN"
+        target = "public enum HallNNNN {\n%s\n}" % indented(target)
+        traces = [trace._replace(target=End("HallNNNN." + trace.target.path)) for trace in traces]
+        if "typeMention" in traces[0].bits:
+            traces.append(Trace(End("HallNNNN"), QUALIFIED))
+    elif where == "private":
+        own = private_members(own)
+        traces = [trace._replace(target=trace.target._replace(file=CORE_FILE)) for trace in traces]
+    else:
+        traces = [trace._replace(target=trace.target._replace(module="Base")) for trace in traces]
+    helper = "\n\n".join(part for part in (target, helper.replace("TARGET", spelled)) if part)
+    own = "struct OwnNNNN {\n%s\n}" % indented(own.replace("TARGET", spelled))
+    if where == "far":
+        text = {path: helper, CORE_FILE: own}
+    else:
+        text = closed(helper, "private " if where == "private" else "") + "\n\n" + own
+    links, cites = links_of(End(OWN), None, [(HOME, trace) for trace in traces], where == "far")
+    links += helper_rows([name], traces[0].target, path)
+    labels = (name, where)
+    return case(number, "cover", "targets", "%s, target %s" % labels, text, links, once(cites + [each.cites]),
+                labels=labels)
+
+
+def cover():
+    cases = [cover_case(*cell) for cell in cover_cells()]
+    for where, first in TARGETS.items():
+        cases += [target_case(first + step, name, where) for step, name in enumerate(CLASSES)]
+    return cases
+
+
+# --------------------------------------------------------------------------
 # The packages
 
 # How many cases an ordinary package holds: few enough to read when it fails.
@@ -3330,26 +4016,33 @@ def packages():
     limited = ordinary("Limits", limits())._replace(
         pairs=(ModulePair("Core", "Foundation", "syntax", "systemModule"),),
         values=(ModuleValue("Core", "ceAll", "systemModule"),))
-    return packed("Rows", hand_rows()) + layouts() + [limited]
+    return packed("Rows", hand_rows()) + layouts() + [limited] + packed("Cover", cover())
 
 
 # What the cases hold in all. The self-check counts again, so that a case or a
 # kind can't go missing unseen.
 COUNTS = {
-    "packages": 18,
-    "cases": 319,
+    "packages": 25,
+    "cases": 561,
     "limits": 34,
-    "sources": {"rows": 255, "limits": 64},
-    "rows": {"rows": 191, "limits": 24},
-    "labels": {},
-    "kinds": {"localTypePlacement": 199, "nestingFamily": 122, "qualifierReference": 75, "ownerlessReferrer": 70,
-        "typealiasExpansion": 50, "signatureExpression": 49, "attributeName": 43, "extensionPlacement": 39,
-        "buildConfiguration": 37, "identityShared": 32, "crossModule": 31, "inferredReceiver": 25,
-        "systemModule": 22, "implicitOnly": 15, "pluginTarget": 12, "reexport": 10, "implicitMemberCase": 7,
-        "crossModuleCycle": 2, "testScope": 2},
-    "must": {"sameTarget": 481, "typeMention": 475, "edge": 429, "ownerTarget": 424, "sitePlain": 347,
-        "member": 46, "siteQualifier": 44, "otherTarget": 39, "siteSignature": 35, "siteAttributeName": 28,
-        "foreignTarget": 22, "memberCase": 22, "siteForeignPlain": 20, "implicit": 18, "siteExtensionHead": 9,
+    "sources": {"rows": 255, "cover": 242, "limits": 64},
+    "rows": {"rows": 191, "limits": 24, "cover": 2},
+    "labels": {"argument": 54, "nested": 45, "private": 35, "abroad": 31, "method": 30, "initializer": 26,
+        "itself": 26, "extension": 25, "free": 25, "attribute": 24, "pattern": 24, "default": 21, "body": 18,
+        "initial": 18, "alias": 12, "case": 11, "member": 11, "plain": 11, "variable": 11, "parameter": 10,
+        "payload": 10, "stored": 10, "typealias": 10, "away": 9, "chain": 9, "escaped": 9, "far": 9, "generic": 9,
+        "module": 9, "selector": 9, "sugar": 9, "aliasCall": 8, "aliasCase": 8, "awayCall": 8, "call": 8,
+        "defaultPattern": 8, "dotCase": 8, "genericCase": 8, "init": 8, "literal": 8, "nestedCase": 8,
+        "onFunction": 8, "onVariable": 8, "self": 8, "shared": 8, "onStored": 5, "implicit": 3, "inactive": 3,
+        "qualifier": 3, "where": 3},
+    "kinds": {"localTypePlacement": 327, "nestingFamily": 182, "ownerlessReferrer": 169,
+        "qualifierReference": 163, "signatureExpression": 121, "extensionPlacement": 88, "typealiasExpansion": 80,
+        "attributeName": 71, "inferredReceiver": 57, "buildConfiguration": 41, "crossModule": 39,
+        "identityShared": 32, "implicitOnly": 31, "implicitMemberCase": 23, "systemModule": 22,
+        "pluginTarget": 12, "reexport": 10, "crossModuleCycle": 2, "testScope": 2},
+    "must": {"typeMention": 879, "sameTarget": 877, "edge": 783, "ownerTarget": 729, "sitePlain": 542,
+        "siteQualifier": 108, "siteAttributeName": 106, "member": 98, "otherTarget": 96, "siteSignature": 86,
+        "foreignTarget": 71, "memberCase": 65, "implicit": 37, "siteForeignPlain": 33, "siteExtensionHead": 12,
         "nested": 6},
-    "may": {"implicit": 90, "member": 41},
+    "may": {"implicit": 222, "member": 127},
 }
