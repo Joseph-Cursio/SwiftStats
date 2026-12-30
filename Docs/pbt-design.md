@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-04 · **Engine:** swift-property-based 2.1.0 (`fbc0b8b`), test target only · **Toolchain:** Apple Swift 6.4.2 (Xcode 27.2), macOS 27.2.1 · **Results:** `Docs/pbt-results.md`
 
-This page is the property-based testing design as built: how the properties are written, run, calibrated and checked against the checkers of M5, M7 and M7b (`coverage-check.py`, `index-check.py` and `coupling-check.py`). It describes the code under `Tests/SwiftStatsCoreTests/PBT/` and `Scripts/differential-check.py` as they stand. Run counts, times, calibration counts, the soak, the differential's counts and every defect's outcome are in `Docs/pbt-results.md`, so this page doesn't repeat them. The plan behind it was design v2 and the owner's decisions on it, named here by their labels (D1 to D17 for the design's conventions, U1 to U23 for the owner's decisions, B1 to B37 for the defects in its section 0).
+This page is the property-based testing design as built: how the properties are written, run, calibrated and checked against the checkers of M5, M7 and M7b (`coverage-check.py`, `index-check.py` and `coupling-check.py`). It describes the code under `Tests/SwiftStatsCoreTests/PBT/`, `Scripts/differential-check.py` and the compiled batch (`Scripts/coupling-batch.py`, `Scripts/coupling-plots.py`) as they stand. Run counts, times, calibration counts, the soak, the differential's counts and every defect's outcome are in `Docs/pbt-results.md`, so this page doesn't repeat them. The plan behind it was design v2 and the owner's decisions on it, named here by their labels (D1 to D17 for the design's conventions, U1 to U23 for the owner's decisions, B1 to B37 for the defects in its section 0).
 
 ## Scope
 
@@ -263,6 +263,26 @@ The first two modes' generators keep to the checkers' accounted domain by constr
 
 **The allow-list** is data in the script. Each entry names its rule, the decision or defect it waits on, and the side believed. An entry explains a disagreement only when changing that one checker rule to the other side's makes the case agree, so an entry can't hide an unrelated difference. Entries leave when their decision lands: B8 and B14 were decided before the script was written, so it never listed them, and the gap-entry rule left on 2026-12-04, when `line_stats` took `CoverageLineIterator`'s rule. A disagreement the checker should own is fixed in the checker, with an example; one SwiftStats should own becomes an example test.
 
+## The compiled batch
+
+The properties and the differential work on facts that a generator made. The compiled batch asks the same questions of real tool output: it writes small Swift packages, runs `swiftstats scan --index` on each, and compares the scan with answers written beforehand. It is run by hand, like the differential, because every package is a build. Round 2's PR 7 added it (2026-12-29).
+
+1. **The cases.** `Scripts/coupling-plots.py` holds the cases and the packages they are written into. A case is a few lines of Swift that name types in one known way. Its answer gives, for each pair of types, the index row's mask, whether SwiftCodeMetrics has the edge, and the kind of the edge's and the referrer's item.
+2. **The run.** `Scripts/coupling-batch.py` writes, scans and judges each package, then runs `coupling-check.py`'s four modes on it, or three where its `syntax` mode can't take the scan. Its docstring has the judgements, the commands and the exit codes.
+
+**When to run it.** Before merging a change to one of these: `CrossCheck/`, `Index/ReferenceSite.swift`, `Index/TypeEdge*.swift`, `Index/TypeOwnership.swift` or `Coupling/SyntaxTypeJoin*` (all in `Sources/SwiftStatsCore`), the SwiftCodeMetrics pin, or the toolchain.
+
+**Where the answers come from.** An answer is written from a sentence of `Docs/m7b-design-v2.md` or of SwiftCodeMetrics' `Docs/Spec.md`, and names its line. Never copy one from a scan: that would only show that SwiftStats agrees with itself. When a run disagrees, read the cited line first. Change the answer only when a sentence says it was wrong; otherwise the product is.
+
+**Four sets of cases.**
+
+- **Rows**, by hand: cases for the causes the design names, for past bugs, and for layouts that need a package of their own (cycles of targets, plugins, executables, test targets, files left out).
+- **The cover**, generated: the ways to write a type, the places it can stand and the declarations around it, so that every two of them that can meet do so at least once. A second part puts the named type inside another type, in private code and in another target.
+- **The pairs**, generated: two mentions of one type, for every two of nine classes and four places of the second. A second mention in another target is never through a typealias or in an inactive `#if`, since neither side has anything of it there. The 44 pairs with the shape of a known limit are left out.
+- **The limits**, by hand: each known wrong answer beside the right one, with a control. Today's answer passes and is counted. When a limit comes out right, the run fails until the list is updated, so the list can't go stale. Only the limits reach `noIndexValue` and `noSyntaxValue`.
+
+The cases are the same in every run. Their counts are written in the file, and the self-check counts again.
+
 ## Calibration
 
 Every named property must detect a planted defect in its subject (D15), always in a scratch copy, never in the working tree.
@@ -291,7 +311,7 @@ Never pin a seed, retry, or raise a time limit to make a failure go away. The ch
 - **Beyond the five groups (U3).** The owner chose E1 (effect convergence) and E2 (type nesting), to be built as PR 8, after this plan's PR 7. Neither is built yet. E3 to E7 were left out, so no property reached B7 (percent rounding) or B13 (Markdown escaping). The owner decided both on 2026-12-04 (U14, U15), and examples test them.
 - **Optional properties not built:** P4.6 (moving a file within its module), P7.5 (`Distribution`'s nearest rank) and the failed-build reason builder. None has a past bug.
 - **Dropped in design v2:** P10.1's reference matcher, P9.3, P15 (C99 name shapes, which would pass M7's own wrong rule), and P5.2, P5.3 and P5.6 (P5.3 was false before U7). P9.1 folded into P15.1, and v1's P8 became E2.
-- **Differential modes not wired:** `anchors`, since `ByteAnchor` ports the same checker code, and `results`, which duplicates P3.5's model. The whole-package checker modes stay milestone checks, but for `coupling-check.py`'s `crosscheck`, wired in on 2026-12-24.
+- **Differential modes not wired:** `anchors`, since `ByteAnchor` ports the same checker code, and `results`, which duplicates P3.5's model. The whole-package checker modes stay milestone checks, but for `coupling-check.py`'s `crosscheck`, wired in on 2026-12-24. All four of `coupling-check.py`'s modes also run on the compiled batch's packages (`syntax` on all but one).
 - **libFuzzer (`Fuzz/`, D16).** Not built. Xcode's Swift 6.4.2 rejects `-sanitize=fuzzer`, and swift.org's 6.4.1 toolchain supports it. When to build it is U12, still open; the design recommends after PR 7. `Tests/Fixtures/FuzzRegressions/` is reserved for its regressions.
 - **Upstream reports (U16).** The engine's `#require` double issue and surrogate trap are the owner's to file, if wanted.
 
